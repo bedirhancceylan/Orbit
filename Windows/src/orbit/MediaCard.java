@@ -1,0 +1,411 @@
+package orbit;
+
+import javax.imageio.*;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import javax.swing.*;
+import javax.swing.Timer;
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Explicitly connected Windows 10 1809+ System Media Transport Controls.
+ * Only a numeric command travels to the fixed worker, never media metadata.
+ * One local process per connected card. No executable, URL or file supplied by a track. */
+public final class MediaCard extends JComponent implements CardGestures.DragRegion {
+    private static final long serialVersionUID=1L;
+    private static final String WORKER="""
+        $ErrorActionPreference='Stop'
+        $ProgressPreference='SilentlyContinue'
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $M=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+        $P=[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+        $S=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+        $asTask=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+          $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+        } | Select-Object -First 1
+        function Complete($op,[Type]$type) {
+          $task=$asTask.MakeGenericMethod($type).Invoke($null,@($op))
+          if (-not $task.Wait(2000)) { throw 'timeout' }
+          return $task.Result
+        }
+        function Text64([string]$value) {
+          [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($value.Substring(0,[Math]::Min(256,$value.Length))))
+        }
+        function Artwork($thumb) {
+          if ($null -eq $thumb) {return ''}
+          $raw=$null
+          $stream=$null
+          try {
+            $raw=Complete ($thumb.OpenReadAsync()) $S
+            if ($raw.Size -le 0 -or $raw.Size -gt 1048576) {return ''}
+            $stream=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($raw)
+            $bytes=New-Object byte[] ([int]$raw.Size)
+            $n=0
+            while ($n -lt $bytes.Length) {
+              $part=$stream.Read($bytes,$n,$bytes.Length-$n)
+              if ($part -le 0) {return ''}
+              $n+=$part
+            }
+            return [Convert]::ToBase64String($bytes)
+          } catch {return ''} finally {
+            if ($stream) {$stream.Dispose()} elseif ($raw) {$raw.Dispose()}
+          }
+        }
+        $manager=Complete ($M::RequestAsync()) $M
+        $last=$null
+        $hasImage=$false
+        while ($null -ne ($request=[Console]::ReadLine())) {
+          try {
+            $session=$manager.GetCurrentSession()
+            if ($null -eq $session) { $last=$null; [Console]::WriteLine('idle'); continue }
+            $meta=Complete ($session.TryGetMediaPropertiesAsync()) $P
+            $key=@($session.SourceAppUserModelId,$meta.Title,$meta.Artist,$meta.AlbumTitle,$meta.TrackNumber) -join [char]0
+            $ok=$true
+            if ($request -ne '0') {
+              if ($last -cne $key) { $ok=$false }
+              elseif ($request -eq '1') { $ok=Complete ($session.TrySkipPreviousAsync()) ([bool]) }
+              elseif ($request -eq '2') {
+                $state=$session.GetPlaybackInfo()
+                if ($state.Controls.IsPlayPauseToggleEnabled) { $ok=Complete ($session.TryTogglePlayPauseAsync()) ([bool]) }
+                elseif ([string]$state.PlaybackStatus -eq 'Playing' -and $state.Controls.IsPauseEnabled) { $ok=Complete ($session.TryPauseAsync()) ([bool]) }
+                elseif ([string]$state.PlaybackStatus -ne 'Playing' -and $state.Controls.IsPlayEnabled) { $ok=Complete ($session.TryPlayAsync()) ([bool]) }
+                else { $ok=$false }
+              }
+              elseif ($request -eq '3') { $ok=Complete ($session.TrySkipNextAsync()) ([bool]) }
+              elseif ($request -match '^4 ([0-9]{1,7})$') {
+                $timeline=$session.GetTimelineProperties()
+                $ticks=$timeline.StartTime.Ticks+[long](($timeline.EndTime.Ticks-$timeline.StartTime.Ticks)*([long]$Matches[1]/1000000.0))
+                $ok=Complete ($session.TryChangePlaybackPositionAsync($ticks)) ([bool])
+              } else { $ok=$false }
+            }
+            $info=$session.GetPlaybackInfo()
+            $controls=$info.Controls
+            $t=$session.GetTimelineProperties()
+            $time=[long](($t.Position-$t.StartTime).TotalMilliseconds)
+            $length=[long](($t.EndTime-$t.StartTime).TotalMilliseconds)
+            $playing=([string]$info.PlaybackStatus -eq 'Playing')
+            $canToggle=$controls.IsPlayPauseToggleEnabled -or ($playing -and $controls.IsPauseEnabled) -or (-not $playing -and $controls.IsPlayEnabled)
+            if ($playing -and $time -ge 0 -and $length -gt 0) {
+              $age=[DateTimeOffset]::Now-$t.LastUpdatedTime
+              if ($age.TotalMilliseconds -gt 0 -and $age.TotalMilliseconds -lt $length) {
+                $rate=1.0
+                if ($null -ne $info.PlaybackRate) {$rate=$info.PlaybackRate}
+                $time+=[long]($age.TotalMilliseconds*$rate)
+              }
+            }
+            $art='-'
+            if ($last -cne $key -or -not $hasImage) {
+              $art=Artwork $meta.Thumbnail
+              $hasImage=($art.Length -gt 0)
+            }
+            $last=$key
+            $parts=@('ok',(Text64 $meta.Title),(Text64 $meta.Artist),$time,$length,[int]$playing,[int]$controls.IsPreviousEnabled,[int]$canToggle,[int]$controls.IsNextEnabled,[int]$controls.IsPlaybackPositionEnabled,[int]$ok,$art)
+            [Console]::WriteLine(($parts -join '|'))
+          } catch { $last=$null; [Console]::WriteLine('error') }
+        }
+        """;
+
+    static final int MAX_LINE=1_410_000;
+    static String readLine(InputStream input) throws IOException {
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream(256);
+        for (int i=0;i<=MAX_LINE;i++) {
+            int next=input.read();
+            if (next<0) throw new EOFException();
+            if (next==10) return bytes.toString(StandardCharsets.US_ASCII);
+            if (next!=13) bytes.write(next);
+        }
+        throw new IOException();
+    }
+    private static String decode(String s) throws IOException {
+        if (s.length()>1700) throw new IOException();
+        return new String(Base64.getDecoder().decode(s),StandardCharsets.UTF_8).replaceAll("\\p{Cntrl}"," ").strip();
+    }
+    static BufferedImage artwork(String encoded) {
+        if (encoded.isEmpty()) return null;
+        try (var stream=new MemoryCacheImageInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(encoded)))) {
+            var readers=ImageIO.getImageReaders(stream);
+            if (!readers.hasNext()) return null;
+            var reader=readers.next();
+            try {
+                reader.setInput(stream,true,true);
+                int w=reader.getWidth(0),h=reader.getHeight(0);
+                if (w<1 || h<1 || w>4096 || h>4096 || (long)w*h>12_000_000) return null;
+                var params=reader.getDefaultReadParam();
+                int step=Math.max(1,Math.max(w,h)/256);
+                params.setSourceSubsampling(step,step,0,0);
+                return reader.read(0,params);
+            } finally {reader.dispose();}
+        } catch (IOException | RuntimeException ex) {return null;}
+    }
+    record Snapshot(String title,String artist,long position,long length,boolean playing,boolean previous,
+            boolean toggle,boolean next,boolean seek,boolean accepted,BufferedImage art) {
+        boolean enabled(int action) {
+            return switch(action) {case 1->previous;case 2->toggle;case 3->next;case 4->seek&&length>0;default->false;};
+        }
+    }
+    static Snapshot parse(String line,Snapshot previous) throws IOException {
+        if (line.equals("idle")) return null;
+        String[] parts=line.split("\\|",-1);
+        if (parts.length!=12 || !parts[0].equals("ok") || line.length()>MAX_LINE) throw new IOException();
+        try {
+            String title=decode(parts[1]),artist=decode(parts[2]);
+            long length=Math.max(0,Long.parseLong(parts[4]));
+            long pos=Math.max(0,Math.min(length,Long.parseLong(parts[3])));
+            boolean[] flags=new boolean[6];
+            for(int i=0;i<6;i++) {
+                if (!parts[5+i].equals("1") && !parts[5+i].equals("0")) throw new IOException();
+                flags[i]=parts[5+i].equals("1");
+            }
+            BufferedImage image=parts[11].equals("-") ?
+                    (previous!=null && previous.title.equals(title) && previous.artist.equals(artist)?previous.art:null)
+                    :artwork(parts[11]);
+            return new Snapshot(title,artist,pos,length,flags[0],flags[1],flags[2],flags[3],flags[4],flags[5],image);
+        } catch (IllegalArgumentException invalid) {throw new IOException();}
+    }
+
+    private static final ScheduledExecutorService TIMEOUT=Executors.newSingleThreadScheduledExecutor(r->{
+        Thread t=new Thread(r,"Orbit media timeout");t.setDaemon(true);return t;
+    });
+    interface Channel {
+        Snapshot query(String command,Snapshot previous) throws IOException;
+        void close();
+    }
+    private static final class Worker implements Channel {
+        private volatile boolean closed;
+        private volatile Process process;
+        private InputStream input;
+        public void close() {
+            closed=true;
+            Process p=process;
+            if (p!=null) p.destroyForcibly();
+        }
+        public Snapshot query(String cmd,Snapshot previous) throws IOException {
+            if (closed) throw new IOException();
+            if (process==null) {
+                String root=System.getenv("SystemRoot");
+                if (!System.getProperty("os.name","").startsWith("Windows") || root==null || !Path.of(root).isAbsolute()) throw new IOException();
+                Path shell=Path.of(root,"System32","WindowsPowerShell","v1.0","powershell.exe");
+                process=new ProcessBuilder(shell.toString(),"-NoLogo","-NoProfile","-NonInteractive",
+                        "-WindowStyle","Hidden","-Command",WORKER).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                if (closed) {close();throw new IOException();}
+                input=new BufferedInputStream(process.getInputStream());
+            }
+            var timeout=TIMEOUT.schedule(this::close,8,TimeUnit.SECONDS);
+            try {
+                OutputStream pipe=process.getOutputStream();
+                pipe.write((cmd+"\n").getBytes(StandardCharsets.US_ASCII));pipe.flush();
+                return parse(readLine(input),previous);
+            } finally {timeout.cancel(false);}
+        }
+    }
+
+    private final Timer ticker;
+    private Snapshot current;
+    private Channel worker;
+    private boolean busy,disposed,failed;
+    private boolean scrubbing,queuedSeek,barPress;
+    private int thumb=-1;
+    private long updated,nextPoll;
+    public static JComponent create(Properties data,Runnable changed,boolean preview) {
+        return new MediaCard(preview,Worker::new);
+    }
+    public static void dispose(JComponent card) {
+        if (card instanceof MediaCard m) {m.disposed=true;m.disconnect();}
+    }
+    MediaCard(boolean preview,java.util.function.Supplier<Channel> connect) {
+        setOpaque(false);setPreferredSize(new Dimension(352,176));
+        ticker=new Timer(500,e->{
+            if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
+            if (current!=null && current.playing()) repaint();
+        });
+        if (preview) return;
+        setToolTipText("");
+        MouseAdapter mouse=new MouseAdapter(){
+            @Override public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e) || disposed) return;
+                barPress=tracksDrag(e.getPoint());
+                if (!barPress || !current.enabled(4)) return;
+                scrubbing=true;
+                queuedSeek=false;
+                thumb=fraction(e.getX());
+                repaint();
+            }
+            @Override public void mouseDragged(MouseEvent e) {
+                if (!scrubbing) return;
+                thumb=fraction(e.getX());
+                repaint();
+            }
+            @Override public void mouseReleased(MouseEvent e) {
+                if (!scrubbing || !SwingUtilities.isLeftMouseButton(e)) return;
+                scrubbing=false;
+                thumb=fraction(e.getX());
+                // Send one seek on release, even if a poll was already running.
+                if (busy) queuedSeek=true;
+                else request("4 "+thumb);
+                repaint();
+            }
+            @Override public void mouseMoved(MouseEvent e) {
+                boolean available=tracksDrag(e.getPoint()) && current.enabled(4);
+                setCursor(Cursor.getPredefinedCursor(available?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
+            }
+            @Override public void mouseClicked(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount()!=1 || e.isConsumed() || disposed
+                        || e.isControlDown() || e.isShiftDown() || barPress) return;
+                int x=e.getX(),y=e.getY();
+                if (worker==null) {
+                    if (x>=138 && y>=89 && y<=145) {
+                        worker=connect.get();failed=false;ticker.start();request("0");
+                    }
+                } else if (x>=305 && y<=42) disconnect();
+                else if (!busy && current!=null) {
+                    int a=action(x,y);
+                    if (a!=4 && current.enabled(a)) request(Integer.toString(a));
+                }
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+    }
+    @Override public boolean tracksDrag(Point local) {
+        return current!=null && action(local.x,local.y)==4;
+    }
+    boolean cancelScrub() {
+        if (!scrubbing && !queuedSeek) return false;
+        resetThumb();
+        repaint();
+        return true;
+    }
+    private void resetThumb() {
+        scrubbing=false;
+        queuedSeek=false;
+        thumb=-1;
+    }
+    private static boolean sameTimeline(Snapshot earlier, Snapshot updated) {
+        return earlier!=null && updated!=null && updated.enabled(4) && earlier.length()==updated.length()
+                && earlier.title().equals(updated.title()) && earlier.artist().equals(updated.artist());
+    }
+    static int action(int x,int y) {
+        if (x<146 || x>335) return 0;
+        if (y>=74 && y<=103) return 4;
+        if (y<108 || y>153) return 0;
+        return x<212 ? 1:x<271 ? 2:3;
+    }
+    static int fraction(int x) {return (int)Math.round(Math.max(0,Math.min(1,(x-151)/177.0))*1_000_000);}
+    @Override public String getToolTipText(MouseEvent e) {
+        if (worker==null) return "Windows medya oturumuna bağlan";
+        if (e.getX()>=305 && e.getY()<=42) return "Bağlantıyı kes";
+        int a=action(e.getX(),e.getY());
+        if (a==0 || current==null) return "Windows medya oturumu";
+        if (!current.enabled(a)) return "Oynatıcı bu işlemi desteklemiyor";
+        return switch(a) {case 1->"Önceki";case 2->"Oynat / duraklat";case 3->"Sonraki";default->"Tıkla veya sürükleyerek konumu seç";};
+    }
+    private void disconnect() {
+        ticker.stop();
+        resetThumb();
+        setCursor(Cursor.getDefaultCursor());
+        if (worker!=null) worker.close();
+        worker=null;busy=false;current=null;repaint();
+    }
+    private void request(String command) {
+        if (disposed || busy || worker==null) return;
+        Channel active=worker;
+        Snapshot prior=current;
+        busy=true;repaint();
+        new SwingWorker<Snapshot,Void>() {
+            protected Snapshot doInBackground() throws IOException {return active.query(command,prior);}
+            protected void done() {
+                if (active!=worker || disposed) return;
+                try {
+                    current=get();
+                    updated=System.nanoTime();
+                    nextPoll=updated+TimeUnit.MILLISECONDS.toNanos(!command.equals("0")?450:current==null?5500:3000);
+                    busy=false;
+                    if (!sameTimeline(prior,current)) resetThumb();
+                    else if (queuedSeek) {
+                        queuedSeek=false;
+                        request("4 "+thumb);
+                    } else if (!scrubbing) thumb=-1;
+                    repaint();
+                } catch (Exception error) {failed=true;disconnect();}
+            }
+        }.execute();
+    }
+
+    private static final Color WHITE=new Color(247,249,255),SOFT=new Color(197,209,235);
+    static void label(Graphics2D g,String text,int x,int y,int width,int size,Color color) {
+        g.setColor(color);g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,size));
+        FontMetrics metrics=g.getFontMetrics();
+        if (metrics.stringWidth(text)>width) {
+            int end=text.length();
+            while (end>0 && metrics.stringWidth(text.substring(0,end)+"…")>width) end--;
+            text=text.substring(0,end)+"…";
+        }
+        g.drawString(text,x,y);
+    }
+    static String mmss(long ms) {long s=ms/1000;return s/60+":"+(s%60<10?"0":"")+s%60;}
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D g=(Graphics2D)graphics.create();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Shape old=g.getClip();
+            g.clip(new RoundRectangle2D.Double(15,26,122,122,26,26));
+            if (current!=null && current.art!=null) {
+                int w=current.art.getWidth(),h=current.art.getHeight(),n=Math.min(w,h);
+                g.drawImage(current.art,15,26,137,148,(w-n)/2,(h-n)/2,(w+n)/2,(h+n)/2,null);
+            } else {
+                g.setPaint(new GradientPaint(16,27,new Color(62,66,156),115,149,new Color(159,76,174)));
+                g.fillRect(15,26,122,122);
+                g.setColor(new Color(255,255,255,206));
+                for(int i=0;i<7;i++) {
+                    int h=new int[]{20,47,33,70,48,28,14}[i];
+                    g.fillRoundRect(37+12*i,87-h/2,6,h,6,6);
+                }
+            }
+            g.setClip(old);
+            if (worker!=null) label(g,"×",313,31,20,19,SOFT);
+            if (current==null) {
+                label(g,"Müzik",151,48,153,20,WHITE);
+                label(g,failed?"Medya erişimi yok":worker==null?"Windows oynatıcısı":busy?"Bağlanıyor…":"Oynatıcı bekleniyor",151,75,194,14,SOFT);
+                if (worker==null) {
+                    g.setColor(new Color(97,129,238,202));g.fillRoundRect(149,96,174,37,28,28);
+                    label(g,failed?"Tekrar dene":"Bağlan",failed?191:209,120,116,15,WHITE);
+                } else label(g,"Oynatıcıda medya başlat.",151,119,193,12,SOFT);
+                return;
+            }
+            Snapshot s=current;
+            label(g,s.title.isBlank()?"Windows medya":s.title,151,42,156,17,WHITE);
+            label(g,s.artist,151,65,181,13,SOFT);
+            long elapsed=s.playing?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
+            long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):Math.min(s.length,s.position+elapsed);
+            int progress=s.length==0?0:(int)Math.round(177.0*pos/s.length);
+            int height=scrubbing?7:5,top=scrubbing?82:83;
+            g.setColor(new Color(255,255,255,66));g.fillRoundRect(151,top,177,height,height,height);
+            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fillRoundRect(151,top,progress,height,height,height);
+            int radius=scrubbing?6:4;
+            if (s.enabled(4)) g.fillOval(151+progress-radius,85-radius,radius*2+1,radius*2+1);
+            if (s.length>0) {
+                label(g,mmss(pos),151,104,90,11,SOFT);label(g,mmss(s.length),287,104,56,11,SOFT);
+            }
+            for (int a=1;a<=3;a++) {
+                int x=240+(a-2)*60;
+                g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
+                if (a==2 && s.playing) {
+                    g.fillRoundRect(x-9,119,6,22,4,4);g.fillRoundRect(x+3,119,6,22,4,4);
+                } else {
+                    int d=a==1?-1:1;
+                    g.fillPolygon(new int[]{x-7*d,x-7*d,x+9*d},new int[]{120,140,130},3);
+                    if (a!=2) g.fillRoundRect(x+10*d-2,120,4,20,3,3);
+                }
+            }
+            if (!s.accepted) label(g,"Komut uygulanamadı",151,162,185,12,new Color(255,199,126));
+        } finally {g.dispose();}
+    }
+}

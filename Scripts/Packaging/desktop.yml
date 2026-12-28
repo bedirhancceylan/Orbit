@@ -1,0 +1,48 @@
+name: Orbit desktop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and build the bundled Windows app
+        shell: pwsh
+        run: |
+          if (!(Test-Path "$env:JAVA_HOME_21_X64/bin/jpackage.exe")) { throw 'JDK 21 missing' }
+          ./Windows/build.ps1 -Jdk $env:JAVA_HOME_21_X64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-Windows
+          path: dist/Orbit-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify universal Mac image
+        run: |
+          bash Scripts/build.sh
+          bash Scripts/verify.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Orbit-macOS
+          path: dist/Orbit.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

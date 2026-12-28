@@ -1,0 +1,1071 @@
+import AppKit
+import WebKit
+import QuartzCore
+import SwiftUI
+import Combine
+import Engine
+import UserNotifications
+
+func constrained(_ point: CGPoint, size: CGSize, to frame: CGRect) -> CGPoint {
+    CGPoint(x: max(frame.minX, min(frame.maxX - size.width, point.x)),
+            y: max(frame.minY, min(frame.maxY - size.height, point.y)))
+}
+
+final class CommandItem: NSMenuItem {
+    let run: () -> Void
+    init(_ name: String, key: String = "", action: @escaping () -> Void) {
+        run = action
+        super.init(title: name, action: #selector(performCommand), keyEquivalent: key)
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError() }
+    @objc func performCommand() { run() }
+}
+
+extension NSMenu {
+    @discardableResult func command(_ title:String, checked:Bool = false, action:@escaping () -> Void) -> CommandItem {
+        let entry = CommandItem(title,action:action)
+        entry.state = checked ? .on : .off
+        addItem(entry)
+        return entry
+    }
+    func child(_ title:String) -> NSMenu {
+        let item = addItem(withTitle:title,action:nil,keyEquivalent:"")
+        let m = NSMenu(title:title); item.submenu = m; return m
+    }
+}
+
+private final class DesktopHost:NSHostingView<DesktopFace> {
+    override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
+    override var mouseDownCanMoveWindow:Bool {false}
+}
+
+final class DeskPanel: NSPanel {
+    let tile: Tile
+    let chrome=PanelChrome()
+    weak var desk: Desktop?
+    let inputSliders=NSHashTable<DeskSlider>.weakObjects()
+    private weak var trackingSlider:DeskSlider?
+    private var ownsSliderGesture=false
+    private func slider(at point:CGPoint)->DeskSlider? {
+        inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
+    }
+    let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
+    private var press:NSEvent?
+    private var grab=CGPoint.zero
+    private var motion:CADisplayLink?
+    private var groupMove:GroupMove?
+    var partOfDrag=false
+    private var pendingCursor:CGPoint?
+    private var discardRelease=false
+    var hasDrag:Bool {press != nil}
+    private var moving = false
+    private var originalPoint = CGPoint.zero
+    private var lastSwipe = Date.distantPast
+    private var temporaryScreen = false
+    var canFit = true
+    private var shade: NSPanel?
+    private var shadeKey = ""
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
+        self.tile = tile
+        self.desk = desk
+        super.init(contentRect: CGRect(origin: tile.origin, size: tile.scaled),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hidesOnDeactivate = false
+        hasShadow = false
+        isMovable = false
+        isMovableByWindowBackground = false
+        ignoresMouseEvents = false
+        animationBehavior = .none
+        acceptsMouseMovedEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        level = Self.desktopLevel
+        chrome.refresh(desk,tile.id)
+        let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
+        host.sizingOptions = []
+        contentView = host
+        arrange(restore:true,avoiding:avoiding)
+        if show { present() }
+    }
+    static var desktopLevel: NSWindow.Level { .init(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) }
+
+    func present() {
+        guard canFit else{return}
+        if contentView==nil,let desk {
+            let view=DesktopHost(rootView:DesktopFace(tile:tile,desk:desk,chrome:chrome))
+            view.sizingOptions=[]
+            contentView=view
+        }
+        orderFrontRegardless()
+        updateShadow()
+    }
+    func conceal() {
+        cancelDrag()
+        orderOut(nil)
+        shade?.orderOut(nil)
+        contentView=nil
+    }
+    func dispose() {
+        cancelDrag()
+        orderOut(nil)
+        if let shade { removeChildWindow(shade); shade.orderOut(nil); shade.contentView=nil; shade.close(); self.shade = nil }
+        contentView = nil
+        close()
+    }
+    // Use a non-interactive child only for the feathered pixels outside the hit box.
+    private func updateShadow() {
+        guard isVisible else { return }
+        let style = tile.finish.surface
+        if style == .clear { shade?.orderOut(nil); return }
+        let padding = ceil(28 * tile.scale)
+        let rect = frame.insetBy(dx:-padding,dy:-padding)
+        let key = "\(style.rawValue) \(frame.size) \(tile.scale)"
+        let panel: NSPanel
+        if let shade { panel = shade }
+        else {
+            panel = NSPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+            panel.isReleasedWhenClosed = false; panel.backgroundColor = .clear
+            panel.hasShadow = false; panel.isOpaque = false; panel.ignoresMouseEvents = true
+            panel.hidesOnDeactivate = false; panel.collectionBehavior = collectionBehavior
+            panel.level = level
+            shade = panel
+        }
+        if key != shadeKey {
+            let shadow = NSHostingView(rootView:SurfaceShadow(size:tile.size,style:style)
+                .scaleEffect(tile.scale).frame(width:rect.width,height:rect.height))
+            shadow.sizingOptions = []; panel.contentView = shadow
+            shadeKey = key
+        }
+        if panel.frame != rect { panel.setFrame(rect,display:true) }
+        if panel.parent == nil { addChildWindow(panel,ordered:.below) }
+        if !panel.isVisible { panel.order(.below,relativeTo: windowNumber) }
+    }
+
+    var needsLayoutUpdate:Bool {
+        let expected=tile.scaled
+        return tile.origin != frame.origin || abs(frame.width-expected.width)>0.51 ||
+            abs(frame.height-expected.height)>0.51 || lastFinish != tile.finish || lastScale != tile.scale
+    }
+    private var lastFinish:Finish?
+    private var lastScale:Double?
+    func arrange(restore: Bool = false,avoiding:[CGRect]?=nil) {
+        guard !hasDrag,!partOfDrag else { return }
+        lastFinish=tile.finish;lastScale=tile.scale
+        let size = tile.windowSize
+        var pos = tile.origin
+        let center = CGPoint(x: pos.x+size.width/2,y:pos.y+size.height/2)
+        let saved = NSScreen.screens.first { $0.displayKey == tile.spot?.screen }
+        guard let display = (restore ? saved : nil) ?? NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? NSScreen.main else { return }
+        let bounds = display.visibleFrame
+        let wasUnable = !canFit
+        canFit = bounds.width >= size.width && bounds.height >= size.height
+        if !canFit { if isVisible {conceal()}; return }
+        if restore {temporaryScreen=tile.spot != nil && saved == nil}
+        if restore, let spot = tile.spot { pos = spot.location(in:bounds,size:size) }
+        let obstacles=avoiding ?? desk?.occupied(excluding:tile) ?? []
+        let density=display.backingScaleFactor
+        let aligned=constrained(CGPoint(x:(pos.x*density).rounded()/density,y:(pos.y*density).rounded()/density),size:size,to:bounds)
+        let proposal=CGRect(origin:aligned,size:size)
+        if obstacles.contains(where:{!$0.insetBy(dx:-6,dy:-6).intersection(proposal).isEmpty}) {
+            guard let free=FreePlacement(in:bounds,size:size,avoiding:obstacles,density:density).nearest(to:pos) else{
+                canFit=false
+                if isVisible {conceal()}
+                if !wasUnable {desk?.noRoom()}
+                return
+            }
+            pos=free
+        } else {pos=aligned}
+        if pos != tile.origin { tile.origin = pos }
+        #if ORBIT_BENCH
+        let rect = CGRect(origin:CGPoint(x:(NSScreen.screens.map{$0.frame.minX}.min() ?? 0) - 4096 - size.width, y:pos.y),size:size)
+        #else
+        let rect = CGRect(origin:pos,size:size)
+        #endif
+        if abs(frame.minX-rect.minX)>0.1 || abs(frame.minY-rect.minY)>0.1 || abs(frame.width-size.width)>0.51 || abs(frame.height-size.height)>0.51 {
+            setFrame(rect,display:true)
+        }
+        if !temporaryScreen {tile.spot = .init(screen:display.displayKey,bounds:bounds,rect:CGRect(origin:pos,size:size))}
+        if wasUnable && desk?.preferences.hidden==false {present()}
+        updateShadow()
+    }
+
+    func manualMove(_ point:CGPoint,validated:Bool=false) {
+        temporaryScreen=false; tile.spot=nil; tile.origin=point
+        arrange(avoiding:validated ? []:nil)
+    }
+    func dragLevel(_ value:NSWindow.Level) {
+        level=value
+        shade?.level=value
+    }
+    func refreshDragMap() {groupMove?.refresh(reproject:true)}
+    private func resetDrag(commit:Bool=false) {
+        motion?.invalidate();motion=nil
+        pendingCursor=nil
+        let group=groupMove
+        groupMove=nil;press=nil;moving=false
+        group?.finish(commit:commit)
+        desk?.resumeReflow()
+    }
+
+    func cancelDrag() {
+        guard hasDrag else{return}
+        resetDrag()
+        discardRelease=true
+    }
+
+    /// A drag across an ordinary button moves the card. Native controls whose
+    /// value itself is dragged must receive their mouse-down immediately.
+    private func tracksContent(_ event:NSEvent)->Bool {
+        let scroll=event.type == .scrollWheel
+        // These modifiers are explicit instructions to move/select the widget.
+        // A previous selection on its own must never steal input from a control.
+        if !scroll && (!event.modifierFlags.intersection([.command,.shift,.option]).isEmpty || chrome.arranging) {return false}
+        let point=event.locationInWindow
+        if scroll && slider(at:point) != nil {return true}
+        var node=contentView?.hitTest(point)
+        while let view=node {
+            if view is NSSlider || view is NSScroller || view is NSText || view is NSTextField ||
+               view is NSStepper || view is NSComboBox || view is WKWebView {return true}
+            node=view.superview
+        }
+        return inputAreas.allObjects.contains{$0.window === self && $0.contains(point,scroll:scroll)}
+    }
+
+    /// Native menus can start a nested tracking loop on mouse-down. Keep the
+    /// original up available to that loop. If it wasn't consumed, forward it
+    /// to the same SwiftUI view immediately, exactly once.
+    private func click(_ down:NSEvent,_ up:NSEvent) {
+        NSApp.postEvent(up,atStart:true)
+        super.sendEvent(down)
+        // AppKit copies posted events and rounds their timestamps to nanoseconds.
+        if let pending=NSApp.nextEvent(matching:.leftMouseUp,until:.distantPast,inMode:.default,dequeue:false),
+           pending.windowNumber==up.windowNumber,pending.eventNumber==up.eventNumber,
+           abs(pending.timestamp-up.timestamp)<0.000001 {
+            _=NSApp.nextEvent(matching:.leftMouseUp,until:.distantPast,inMode:.default,dequeue:true)
+            super.sendEvent(up)
+        }
+    }
+
+    @objc private func moveFrame() {
+        guard let cursor=pendingCursor else{return}
+        pendingCursor=nil
+        groupMove?.update(cursor)
+    }
+
+    private func trackPress(_ down:NSEvent,_ event:NSEvent) {
+        let cursor=convertPoint(toScreen:event.locationInWindow)
+        let up=event.type == .leftMouseUp
+        let dx=cursor.x-grab.x-originalPoint.x,dy=cursor.y-grab.y-originalPoint.y
+        if !moving && dx*dx+dy*dy<16 {
+            if up {
+                resetDrag()
+                if !down.modifierFlags.intersection([.command,.shift]).isEmpty {
+                    desk?.toggleSelection(self)
+                } else if chrome.arranging || chrome.highlighted {
+                    desk?.selectWidgets(chrome.arranging ? [tile.id]:[])
+                } else if !down.modifierFlags.contains(.option) {click(down,event)}
+            }
+            return
+        }
+        pendingCursor=cursor
+        if !moving {
+            moving=true
+            desk?.iconProtection.refresh()
+            groupMove=GroupMove(source:self,grab:grab)
+            if !isKeyWindow {makeKey()}
+            moveFrame()
+            if !up {
+                let link=displayLink(target:self,selector:#selector(moveFrame))
+                motion=link
+                link.add(to:.main,forMode:.common)
+            }
+        } else if !occlusionState.contains(.visible) {moveFrame()}
+        if up {
+            // Revalidate even if the release preceded the next display tick.
+            groupMove?.refresh()
+            pendingCursor=cursor
+            moveFrame()
+            resetDrag(commit:true)
+        }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .keyDown where event.keyCode==53:
+            if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
+            return
+        case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
+            abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
+            desk?.stack(for:tile.id) != nil && !tracksContent(event):
+            if Date.now.timeIntervalSince(lastSwipe)>0.42 {lastSwipe=Date();desk?.rotate(tile.id,by:event.scrollingDeltaX<0 ? 1 : -1)}
+            return
+        case .leftMouseDragged,.leftMouseUp:
+            if ownsSliderGesture {
+                let control=trackingSlider
+                if event.type == .leftMouseUp {
+                    trackingSlider=nil;ownsSliderGesture=false
+                    if control?.window === self {control?.mouseUp(with:event)}
+                } else if control?.window === self {control?.mouseDragged(with:event)}
+                return
+            }
+            if discardRelease {
+                if event.type == .leftMouseUp {discardRelease=false}
+                return
+            }
+            if let press {trackPress(press,event);return}
+        case .leftMouseDown,.rightMouseDown,.otherMouseDown:
+            if hasDrag {
+                cancelDrag()
+                if event.type == .rightMouseDown {return}
+            }
+            if event.type == .leftMouseDown {
+                discardRelease=false
+                trackingSlider=nil;ownsSliderGesture=false
+                if !chrome.highlighted && event.modifierFlags.intersection([.command,.shift]).isEmpty {desk?.selectWidgets([])}
+            }
+            if tile.timer.ringing {
+                tile.acknowledge()
+                discardRelease=event.type == .leftMouseDown
+                return
+            }
+            if event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) {
+                if let contentView {NSMenu.popUpContextMenu(context(),with:event,for:contentView)}
+                return
+            }
+            if event.type == .leftMouseDown && !chrome.arranging &&
+               event.modifierFlags.intersection([.command,.shift,.option]).isEmpty,
+               let slider=slider(at:event.locationInWindow) {
+                trackingSlider=slider;ownsSliderGesture=true
+                slider.mouseDown(with:event)
+                return
+            }
+            if event.type == .leftMouseDown && tile.locked && !event.modifierFlags.intersection([.command,.shift]).isEmpty {return}
+            if event.type == .leftMouseDown && !tile.locked && desk?.writable != false && !tracksContent(event) {
+                press=event
+                originalPoint=frame.origin
+                grab=event.locationInWindow
+                return
+            }
+        default: break
+        }
+        super.sendEvent(event)
+    }
+
+    func context() -> NSMenu {
+        let m = NSMenu()
+        m.command("İçerik ayarları…") { [weak self] in self?.edit() }
+        if !tile.locked {
+            m.command(chrome.highlighted ? orbitText("Seçimden çıkar","Deselect"):orbitText("Seçime ekle","Add to selection")) { [weak self] in
+                if let self {desk?.toggleSelection(self)}
+            }
+        }
+        m.command(orbitText("Toplu seç…","Select widgets…")) { [weak self] in
+            if let desk=self?.desk,!desk.arranging {desk.toggleEditing()}
+        }
+
+        if tile.isStudyMode || tile.panel == .friends {
+            m.command(orbitText("Günlük çalışma","Study history")) { [weak self] in self?.desk?.showFocusHistory() }
+        }
+        m.command("Konum seç…") { [weak self] in self?.moveTile() }
+        m.command("Konumu kilitle",checked:tile.locked) { [weak tile] in tile?.locked.toggle() }
+        if let (mode,title)=tile.availableMode {
+            let modes=m.child(orbitText("Mod","Mode"))
+            modes.autoenablesItems=false
+            for (key,name) in [("",tile.panel?.name ?? tile.title),(mode,title)] {
+                let button=modes.command(name,checked:tile.mode==key){[weak tile] in tile?.setMode(key)}
+                button.isEnabled = !tile.timer.running && !tile.timer.paused && !tile.timer.ringing
+            }
+        }
+        if let desk {desk.addStackMenu(m,tile)}
+        if tile.kind == .timer && !tile.isStudyMode {
+            let size = m.child("Boyut")
+            size.command("1 × 1",checked:tile.compact) { [weak tile] in tile?.compact = true }
+            size.command("2 × 1",checked:!tile.compact) { [weak tile] in tile?.compact = false }
+            let presets = m.child("Süre")
+            presets.autoenablesItems = false
+            for value in Countdown.presets + [90] {
+                let button = presets.command("\(value) dk",checked:tile.timer.duration == value*60) { [weak tile] in tile?.choosePreset(value) }
+                button.isEnabled = !tile.timer.running && !tile.timer.paused
+            }
+            presets.command("Süreyi yaz…") { [weak self] in self?.edit() }
+        }
+        if tile.kind.isTimer || tile.kind == .pomodoro {
+            let sounds = m.child("Alarm sesi")
+            for tone in Tone.allCases {
+                let selected = tile.kind == .pomodoro ? tile.phaseTone == tone : tile.timer.tone == tone
+                sounds.command(tone.menuLabel,checked:selected) { [weak tile] in
+                    guard let tile else { return }
+                    if tile.kind == .pomodoro {
+                        tile.options["phaseTone"] = tone.rawValue; tile.options["sound"] = tone == .silent ? "0" : "1"
+                    } else { tile.timer.tone = tone }
+                    tile.previewTone(tone)
+                }
+            }
+            m.command("Sıfırla") { [weak tile] in
+                guard let tile else { return }
+                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) } else { tile.reset() }
+            }
+        }
+        let styles = m.child("Görünüm")
+        styles.command("Genel",checked:tile.followsStyle) { [weak self] in
+            guard let self, let desk else { return }
+            tile.followsStyle = true; tile.finish = desk.defaultStyle
+        }
+        for f in Finish.surfaces {
+            styles.command(f.surfaceName,checked:!tile.followsStyle && tile.finish.surface == f) { [weak tile] in tile?.followsStyle = false; tile?.finish = f }
+        }
+        m.addItem(.separator())
+        m.command("Çoğalt…") { [weak self] in if let self { desk?.duplicate(tile) } }
+        m.command(orbitText("Bu profilden kaldır","Remove from profile")) {[weak self] in if let self {desk?.detach(tile)}}
+        m.command("Kaldır…") { [weak self] in if let self { desk?.remove(tile) } }
+        return m
+    }
+    func edit() { desk?.show(tile) }
+    func moveTile() { desk?.beginPlacement(tile) }
+}
+
+final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDelegate {
+    @Published var preferences = Preferences()
+    @Published var board=OrbitBoard()
+    @Published var arranging=false {
+        didSet { for (id,p) in panels {p.chrome.refresh(self,id)} }
+    }
+    let iconProtection=IconProtection()
+    let marquee=DesktopMarquee()
+    var pendingReflow=false
+    var protectDesktopColumns=false
+    var selectedWidgets=Set<UUID>()
+    var isDesktopIdle:Bool {sleeping || screenLocked || sessionHidden}
+    @Published var tab:OrbitTab = .all
+    @Published var firstRun=false
+    @Published var message:String?
+    @Published var query=""
+    @Published var searchRequest=0
+    @Published var settingsVisible=false
+    @Published var connectionsVisible=false
+    @Published var socialVisible=false
+    @MainActor lazy var social=Community(focus:focus)
+    private var sessionHidden=false
+    private var screenLocked=false
+    private var sleeping=false
+    let focus=FocusStore()
+    var historyWindow:NSPanel?
+    var hub:OrbitHubPanel?
+    var hubIsVisible:Bool {hub?.isVisible==true}
+    var prior:NSRunningApplication?
+    let hotkeys=OrbitKeys()
+    var itemsByID=[UUID:Tile]()
+    var timed=[UUID:Tile]()
+    var editStart:OrbitProfile?
+    var controlWindow:NSWindow?
+    var displayRetry:DispatchWorkItem?
+    var hasStarted=false
+    var sequence=0
+    var quitting=false
+    var recoveredCount=0
+    var backupInfo:String?
+    var escapeMonitor:Any?
+    var isReadOnly:Bool {!writable}
+    @Published var items: [Tile] = []
+    @Published var editing: Tile?
+    @Published var failure: String?
+    var panels: [UUID: DeskPanel] = [:]
+    var changes: [UUID: AnyCancellable] = [:]
+    var placement: PlacementPanel?
+    var interruptingPlacement=false
+    var catalogDragMonitor:Any?
+    var admissionWindow: NSWindow?
+    var window: NSWindow?
+    private(set) var catalogInMenuBar = false
+    @Published private(set) var opening:UUID?
+    var status: NSStatusItem?
+    #if ORBIT_BENCH
+    var benchTicker:Bool {ticker?.isValid == true}
+    var benchPending:Bool {pending != nil}
+    #endif
+    private var ticker: Timer?
+    private var pending: DispatchWorkItem?
+    var writable = true
+    private var activity: NSObjectProtocol?
+    let file: LayoutFile
+    init(file: LayoutFile = LayoutFile(url: URL.applicationSupportDirectory.appendingPathComponent("KiyiDesktop/layout.json"))) {
+        self.file = file
+        super.init()
+        focus.onChange = { [weak self] in self?.scheduleSave() }
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleIdentifier=="local.kiyi.desktop" {
+            UNUserNotificationCenter.current().delegate=self
+        }
+        if requireFirstLogin() {return}
+        finishLaunching()
+    }
+    @MainActor func finishLaunching(resumeFriends:Bool=true) {
+        guard !hasStarted,!quitting else{return}
+        protectDesktopColumns=true
+        restore()
+        if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
+        configureMenus()
+        iconProtection.start(self)
+        marquee.start(self)
+        let workspace=NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self,selector:#selector(sessionStatus(_:)),name:NSWorkspace.sessionDidResignActiveNotification,object:nil)
+        workspace.addObserver(self,selector:#selector(sessionStatus(_:)),name:NSWorkspace.sessionDidBecomeActiveNotification,object:nil)
+        for name in ["com.apple.screenIsLocked","com.apple.screenIsUnlocked"] {
+            DistributedNotificationCenter.default().addObserver(self,selector:#selector(sessionStatus(_:)),name:.init(name),object:nil)
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(resumeCommunity),name:NSWorkspace.didWakeNotification,object:nil)
+        registerShortcuts()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(sleepNow),name:NSWorkspace.willSleepNotification,object:nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(displays),name:NSWorkspace.didWakeNotification,object:nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(displays),name:NSWorkspace.activeSpaceDidChangeNotification,object:nil)
+        escapeMonitor=NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+            guard let self else{return event}
+            if event.keyCode==53,let placement {
+                placement.end(at:nil);return nil
+            }
+            if event.keyCode==53,let active=panels.values.first(where:{$0.hasDrag}) {
+                active.cancelDrag();return nil
+            }
+            if event.keyCode==53,!selectedWidgets.isEmpty {
+                marquee.cancel();selectWidgets([]);return nil
+            }
+            if event.keyCode==53, arranging, editing==nil && !hubIsVisible {
+                finishEditing(cancel:true);return nil
+            }
+            return event
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(tick), name: NSWorkspace.didWakeNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        tick()
+        let request=NSAppleEventManager.shared().currentAppleEvent
+        if !Self.backgroundLaunch(request) {
+            show(animateLaunch:true)
+        }
+    }
+
+    // The preference to start at login is independent of how this particular
+    // process was launched. Respect the launch event, not the saved preference.
+    static func backgroundLaunch(_ event:NSAppleEventDescriptor?) -> Bool {
+        guard let event,event.eventID == AEEventID(kAEOpenApplication) else{return false}
+        let reason=event.paramDescriptor(forKeyword:AEKeyword(keyAEPropData))?.enumCodeValue
+        return [keyAELaunchedAsLogInItem,keyAELaunchedAsServiceItem].contains { key in
+            event.paramDescriptor(forKeyword:AEKeyword(key)) != nil || reason==key
+        }
+    }
+    func searchCatalog(){dismissOpening();searchRequest &+= 1}
+    @objc func sessionStatus(_ note:Notification) {
+        let name=note.name
+        DispatchQueue.main.async { [weak self] in
+            guard let self,!self.quitting else{return}
+            switch name {
+            case NSWorkspace.sessionDidResignActiveNotification:self.sessionHidden=true
+            case NSWorkspace.sessionDidBecomeActiveNotification:self.sessionHidden=false
+            case .init("com.apple.screenIsLocked"):self.screenLocked=true
+            case .init("com.apple.screenIsUnlocked"):self.screenLocked=false
+            default:return
+            }
+            if self.sessionHidden || self.screenLocked {
+                self.interruptPlacement()
+                self.social.sleep()
+                self.focus.sleep(self.items)
+                self.flush()
+            } else if !self.sleeping {self.social.wake();self.tick()}
+        }
+    }
+    @MainActor @objc func resumeCommunity(){
+        sleeping=false
+        if !sessionHidden && !screenLocked {social.wake();tick()}
+    }
+    @objc func sleepNow() {
+        interruptPlacement()
+        sleeping=true
+        MainActor.assumeIsolated {social.sleep()}
+        focus.sleep(items)
+        flush()
+    }
+    func restore() {
+        do {
+            if let archive=try file.load() {
+                // Verify migration before display-dependent placement, clock reconciliation or
+                // reading an old timer could change a single field in the recovered records.
+                if archive.version == 1 && archive.quarantine == nil {
+                    do {try file.commit(archive)}
+                    catch {
+                        loadArchive(archive,readingOnly:true)
+                        failure="Dönüşüm kaydedilemedi. "+error.localizedDescription
+                        return
+                    }
+                }
+                loadArchive(archive)
+                if writable && !timed.isEmpty {scheduleSave()}
+            } else {
+                writable=true;failure=nil;firstRun=true
+                hasStarted=true
+            }
+        } catch {
+            writable=false
+            failure=(error as? LayoutFile.Problem)?.errorDescription ?? "Kayıt açılamadı."
+        }
+    }
+    func loadArchive(_ archive:LayoutFile.Archive,readingOnly:Bool=false) {
+        historyWindow?.close()
+        interruptPlacement()
+        hasStarted=false
+        pending?.cancel();pending=nil
+        changes.removeAll()
+        panels.values.forEach{$0.dispose()};panels.removeAll()
+        items.removeAll();itemsByID.removeAll();timed.removeAll()
+        preferences=archive.preferences ?? Preferences()
+        if protectDesktopColumns && preferences.avoidDesktopIcons == false {
+            iconProtection.configureColumns(preferences.reserveColumns != false,displays:NSScreen.screens.map(\.visibleFrame))
+        }
+        board=archive.board ?? OrbitBoard(archive.items)
+        OrbitLanguage.english=board.english
+        focus.restore(archive.focus ?? FocusArchive())
+        recoveredCount=archive.quarantine?.count ?? 0
+        writable = !readingOnly && recoveredCount==0
+        failure=writable ? nil : "Salt okunur · Ayrılan kayıt: \(recoveredCount)"
+        for row in archive.items { track(Tile(row,preview:!writable && (row.kind.isTimer || row.kind == .stopwatch || row.kind == .pomodoro)),restoring:true) }
+        if !board.orphans.isEmpty { message="Eksik kayda ait konum sayısı: " + String(board.orphans.count) }
+        applyProfile()
+        MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
+        firstRun=items.isEmpty && writable
+        hasStarted=true
+    }
+    func applicationDidResignActive(_ notification:Notification) {
+        if placement?.isCatalogDrag == true {interruptPlacement()}
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let admissionWindow {admissionWindow.makeKeyAndOrderFront(nil)} else {bringBackCatalog()}
+        return true
+    }
+    func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        guard social.sharing else{return .terminateNow}
+        var replied=false
+        let done: @MainActor ()->Void = {
+            guard !replied else{return}
+            replied=true;sender.reply(toApplicationShouldTerminate:true)
+        }
+        Task{@MainActor in await self.social.finish();done()}
+        DispatchQueue.main.asyncAfter(deadline:.now()+1.5){done()}
+        return .terminateLater
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        quitting=true
+        iconProtection.stop();marquee.stop()
+        historyWindow?.close()
+        interruptPlacement()
+        if let escapeMonitor {NSEvent.removeMonitor(escapeMonitor)}
+        DistributedNotificationCenter.default().removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+        hotkeys.stop()
+        displayRetry?.cancel();ticker?.invalidate()
+        MainActor.assumeIsolated {social.sleep()}
+        focus.sleep(items)
+        flush()
+        for tile in items {
+            if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
+            tile.stopSound()
+            if tile.panel == .three {tile.studySession.shutdown()}
+        }
+        closeHub()
+        panels.values.forEach{$0.dispose()}
+        if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if let status {NSStatusBar.system.removeStatusItem(status)}
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    private func configureMenus() {
+        let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        bar.button?.image = OrbitMark.template
+        bar.button?.setAccessibilityLabel("Orbit")
+        bar.button?.toolTip = "Orbit • Hub"
+        bar.button?.target=self
+        bar.button?.action=#selector(statusAction)
+        bar.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
+        status = bar
+        let main = NSMenu()
+        let app = main.addItem(withTitle: "Orbit", action: nil, keyEquivalent: "")
+        app.submenu = NSMenu()
+        app.submenu?.addItem(CommandItem(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()})
+        app.submenu?.addItem(CommandItem(orbitText("Widget ara…","Find widget…"),key:"f"){[weak self] in
+            guard let self else{return}
+            if self.hubIsVisible {self.searchCatalog();return}
+            if self.window?.isVisible != true {self.show()}
+            self.searchCatalog()
+        })
+        app.submenu?.addItem(CommandItem(orbitText("Ayarlar…","Settings…"),key:","){[weak self] in self?.settings()})
+        app.submenu?.addItem(CommandItem(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()})
+        app.submenu?.addItem(CommandItem("Orbit’ten Çık", key: "q") { NSApp.terminate(nil) })
+        let edit = main.addItem(withTitle: "Düzen", action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: "Düzen")
+        edit.submenu = editMenu
+        for (title,key,action) in [("Geri Al","z","undo:"),("Kes","x","cut:"),("Kopyala","c","copy:"),("Yapıştır","v","paste:"),("Tümünü Seç","a","selectAll:"),("Kapat","w","performClose:")] {
+            editMenu.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+        let windows = main.addItem(withTitle:orbitText("Pencere","Window"), action:nil, keyEquivalent:"")
+        let windowMenu = NSMenu(title:windows.title)
+        windows.submenu = windowMenu
+        windowMenu.addItem(CommandItem(orbitText("Menü çubuğuna küçült","Minimize to menu bar"),key:"m") { [weak self] in
+            self?.window?.performMiniaturize(nil)
+        })
+        windowMenu.addItem(.separator())
+        windowMenu.command(orbitText("Orbit kataloğu","Orbit catalog")) { [weak self] in self?.bringBackCatalog() }
+        windowMenu.command(orbitText("Açılışı yeniden oynat","Replay introduction")) { [weak self] in
+            self?.show(preserveSelection:true,animateLaunch:true)
+        }
+        NSApp.mainMenu = main
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.command(catalogInMenuBar ? orbitText("Pencereyi geri getir","Restore window") : orbitText("Orbit kataloğu","Orbit catalog")) { [weak self] in self?.bringBackCatalog() }
+        menu.command("Orbit Hub") { [weak self] in self?.toggleHub() }
+        menu.command(orbitText("Günlük çalışma","Study history")) { [weak self] in self?.showFocusHistory() }
+        let profiles=menu.child(orbitText("Profil","Profile"))
+        for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
+        menu.command(arranging ? "Bitti":"Masaüstünü düzenle") { [weak self] in self?.toggleEditing() }
+        if board.undo != nil {menu.command("Son düzeni geri al") { [weak self] in self?.undoLayout() }}
+        menu.addItem(.separator())
+        menu.command("Widget ekle…") { [weak self] in self?.show() }
+        menu.command("Yeni Timer…") { [weak self] in
+            guard let self else { return }
+            show(Tile(PanelID.timer.record(style:preferences.style,scale:preferences.scale),preview:true))
+        }
+        menu.command("Pomodoro…") { [weak self] in self?.show(Tile(Record(kind:.pomodoro,locked:false),preview:true)) }
+        if !items.isEmpty {
+            let list = menu.child("Widget düzenle")
+            for (i,item) in items.enumerated() {
+                let suffix = item.kind.isTimer ? "   " + item.timer.display(at:.now) : ""
+                list.command("\(i+1) · " + item.title + suffix) { [weak self] in self?.show(item) }
+            }
+        }
+        let style = menu.child("Varsayılan görünüm")
+        for value in Finish.surfaces {
+            style.command(value.surfaceName,checked:preferences.style == value) { [weak self] in
+                guard let self else { return }
+                preferences.style = value
+                refreshDefaults()
+            }
+        }
+        let scale = menu.child("Genel ölçek")
+        for value in Metrics.scales {
+            scale.command("%\(Int((value*100).rounded()))",checked:preferences.scale == value) { [weak self] in
+                guard let self else { return }
+                preferences.scale = value
+                refreshDefaults()
+            }
+        }
+        menu.command(preferences.hidden ? "Tümünü göster" : "Tümünü gizle") { [weak self] in self?.toggleVisibility() }
+        menu.addItem(.separator())
+        if MainActor.assumeIsolated({ social.origin != nil }) {
+            menu.command(orbitText("Hesap ve arkadaşlar…","Account and friends…")) { [weak self] in self?.showCommunity() }
+        }
+        menu.command(orbitText("Bağlantılar…","Connections…")) { [weak self] in self?.showConnections() }
+        menu.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in self?.addExamples() }
+        menu.command(orbitText("Tüm widget’lar…","All widgets…")) { [weak self] in self?.show() }
+        if items.contains(where: { $0.timer.ringing }) {
+            menu.command("Alarmları sustur") { [weak self] in self?.items.filter { $0.timer.ringing }.forEach { $0.acknowledge() } }
+        }
+        if placement != nil { menu.command("Yerleştirmeyi iptal et") { [weak self] in self?.placement?.end(at:nil) } }
+        menu.addItem(.separator())
+        menu.command(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()}
+        menu.command(orbitText("Ayarlar…","Settings…")){[weak self] in self?.settings()}
+        menu.command(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()}
+        menu.addItem(CommandItem("Orbit’ten Çık",key:"q") { NSApp.terminate(nil) })
+    }
+
+    private func updateDock(visible:Bool) {
+        guard !quitting, let app=NSApp, app.activationPolicy() != .prohibited else {return}
+        let policy:NSApplication.ActivationPolicy = visible ? .regular : .accessory
+        if app.activationPolicy() != policy { _ = app.setActivationPolicy(policy) }
+    }
+    private func setParked(_ parked:Bool) {
+        catalogInMenuBar=parked
+        let description = parked ? orbitText("Orbit • Pencereyi geri getir","Orbit • Restore window") : "Orbit • Hub"
+        status?.button?.toolTip=description
+        status?.button?.setAccessibilityLabel(description)
+    }
+    func parkCatalog(_ catalog:CatalogWindow) {
+        guard catalog===window, !catalogInMenuBar, !quitting, catalog.attachedSheet==nil else{return}
+        if catalog.styleMask.contains(.fullScreen) {
+            guard !catalog.parkAfterFullScreen else{return}
+            catalog.parkAfterFullScreen=true
+            catalog.toggleFullScreen(nil)
+            return
+        }
+        // Never hide the app as a whole. Keep both the inspector and any
+        // in-progress edits in the same window, without a second tile in Dock.
+        dismissOpening()
+        closeHub()
+        setParked(true)
+        catalog.orderOut(nil)
+        updateDock(visible:false)
+    }
+    func bringBackCatalog(){
+        guard !quitting else{return}
+        show(preserveSelection:true)
+    }
+    func dismissOpening(_ id:UUID?=nil) {
+        guard let current=opening, id == nil || id==current else {return}
+        opening=nil
+    }
+    func show(_ tile:Tile?=nil,activate:Bool=true,preserveSelection:Bool=false,animateLaunch:Bool=false) {
+        guard !quitting else {return}
+        interruptPlacement()
+        closeHub()
+        if arranging {finishEditing(cancel:false)}
+        if !preserveSelection {
+            dismissOpening()
+            editing=tile
+            settingsVisible=false;connectionsVisible=false;socialVisible=false
+        }
+        setParked(false)
+        updateDock(visible:true)
+        if animateLaunch && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && window?.attachedSheet==nil {
+            opening=UUID()
+        }
+        let win:NSWindow
+        if let window {win=window}
+        else {
+            let available=NSScreen.main?.visibleFrame ?? CGRect(x:0,y:0,width:1100,height:800)
+            let frame=CGRect(x:0,y:0,width:min(1160,available.width-24),height:min(794,available.height-24))
+            let catalog=CatalogWindow(contentRect:frame,styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
+            catalog.owner=self;win=catalog
+            win.title="Orbit";win.titleVisibility = .hidden;win.titlebarAppearsTransparent=true
+            win.contentMinSize=CGSize(width:540,height:400)
+            win.isReleasedWhenClosed=false
+            win.isMovableByWindowBackground=true
+            win.delegate=self
+            // Keep titlebar, keyboard and menu on the same action.
+            if let yellow=catalog.standardWindowButton(.miniaturizeButton) {
+                yellow.target=catalog
+                yellow.action=#selector(NSWindow.performMiniaturize(_:))
+            }
+            win.center();window=win
+        }
+        if win.isMiniaturized {win.deminiaturize(nil)}
+        if win.contentView as? NSHostingView<Library> == nil {
+            let host=NSHostingView(rootView:Library(desk:self));host.sizingOptions=[]
+            win.contentView=host
+        }
+        if activate {NSApp.activate(ignoringOtherApps:true);win.makeKeyAndOrderFront(nil)}
+        else {win.orderFrontRegardless()}
+    }
+    func closeLibrary() {
+        if placement != nil {interruptPlacement()}
+        let closing=window
+        closing?.delegate=nil
+        closing?.orderOut(nil)
+        closing?.contentView=nil
+        closing?.close()
+        clearCatalog()
+    }
+    private func clearCatalog() {
+        dismissOpening()
+        window=nil;editing=nil;settingsVisible=false;connectionsVisible=false;socialVisible=false
+        setParked(false)
+        updateDock(visible:false)
+    }
+    func toggleVisibility() {
+        if arranging {finishEditing(cancel:false)}
+        preferences.hidden.toggle()
+        selectWidgets([]);marquee.displaysChanged()
+        if !preferences.hidden {iconProtection.refresh(force:true)}
+        for p in panels.values { if preferences.hidden { p.conceal() } else { p.present() } }
+        save()
+    }
+    func useDefaults(_ tile:Tile) {
+        tile.followsStyle = true; tile.followsScale = true
+        tile.finish = defaultStyle; tile.scale = defaultScale
+    }
+    func duplicate(_ tile:Tile) {
+        var row = tile.record; row.id = UUID(); row.spot = nil
+        if tile.kind.isTimer { row.timer.reset();row.options=row.options.filter{!$0.key.lowercased().contains("session") && !$0.key.lowercased().contains("runid")} }
+        if tile.kind == .pomodoro { ClockRun.reset(&row.options) }
+        let copy=Tile(row,preview:true);if tile.kind.isTimer {copy.reset()};beginPlacement(copy)
+    }
+    /// Pack into unused space, never moving a previously placed window.
+    static func sampleLayout(in bounds: CGRect, scale: Double, occupied: [CGRect], ids:[PanelID]=[.weather,.timer,.clock,.batteries,.system]) -> [(PanelID,CGRect,Double)] {
+        for s in [scale,min(scale,1.0),min(scale,0.85),0.75,0.65] {
+            var taken = occupied
+            var result: [(PanelID,CGRect,Double)] = []
+            let spacing = round(16*s)
+            let available = bounds.insetBy(dx:spacing,dy:spacing)
+            for id in ids {
+                let size = CGSize(width:id.size.width*s,height:id.size.height*s)
+                var points = [CGPoint(x:available.minX,y:available.maxY)]
+                for rect in taken {
+                    points += [CGPoint(x:rect.maxX+spacing,y:rect.maxY),CGPoint(x:rect.minX,y:rect.minY-spacing),
+                               CGPoint(x:available.minX,y:rect.minY-spacing),CGPoint(x:rect.maxX+spacing,y:available.maxY)]
+                }
+                let boxes = points.map { CGRect(x:$0.x,y:$0.y-size.height,width:size.width,height:size.height) }
+                let fits = boxes.filter { r in available.contains(r) && !taken.contains(where:{ $0.insetBy(dx:-spacing+0.1,dy:-spacing+0.1).intersects(r) }) }
+                if let best = fits.min(by: { a,b in a.minX == b.minX ? a.maxY>b.maxY : a.minX<b.minX }) {
+                    taken.append(best); result.append((id,best,s))
+                }
+            }
+            if result.count == ids.count { return result }
+        }
+        return []
+    }
+    func addExamples() {
+        guard let screen = NSScreen.main else { return }
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.map(\.frame))
+        if layout.isEmpty {show();message="Boş alan yetersiz. Kartları tek tek ekleyebilirsin.";return}
+        rememberLayout()
+        firstRun=false
+        if preferences.hidden { toggleVisibility() }
+        for (id,rect,s) in layout {
+            var record = id.record(style:defaultStyle,scale:s)
+            record.origin = rect.origin
+            install(Tile(record))
+        }
+        save()
+    }
+
+    func track(_ tile:Tile,restoring:Bool) {
+        if !restoring { applyConnectionDefaults(tile) }
+        tile.desktop=self
+        itemsByID[tile.id]=tile
+        if tile.kind.isTimer || tile.kind == .pomodoro || tile.kind == .stopwatch {timed[tile.id]=tile}
+        items.append(tile)
+        if tile.kind.isTimer {focus.update(tile,at:Date(),restoring:restoring)}
+        changes[tile.id]=tile.objectWillChange.debounce(for:.milliseconds(3),scheduler:DispatchQueue.main).sink { [weak self,weak tile] _ in
+            guard let self,let tile,hasStarted,!quitting,item(tile.id) === tile else{return}
+            if let panel=panels[tile.id],panel.needsLayoutUpdate,!panel.partOfDrag,!panel.hasDrag {
+                panel.arrange()
+                if panels.values.contains(where:{!$0.canFit}) {reflowDesktop()}
+            }
+            if tile.locked && selectedWidgets.contains(tile.id) {selectWidgets(selectedWidgets.subtracting([tile.id]))}
+            if let stack=stack(for:tile.id),stack.members.contains(where:{ self.item($0)?.scaled != tile.scaled }){
+                board.current.unstack(tile.id)
+                reconcile()
+            }
+            if tile.kind.isTimer {focus.update(tile,at:.now);tick()}
+            if tile.kind == .pomodoro || tile.kind == .stopwatch {tick()}
+            scheduleSave()
+        }
+    }
+    @discardableResult func install(_ tile: Tile) -> DeskPanel {
+        if let panel=panels[tile.id] {return panel}
+        if item(tile.id)==nil {track(tile,restoring:false)}
+        let panel=DeskPanel(tile,desk:self,show:!preferences.hidden)
+        if preferences.hidden {panel.conceal()}
+        panels[tile.id]=panel
+        board.current.put(OrbitLocation(tile.record))
+        firstRun=false
+        return panel
+    }
+    func remove(_ tile:Tile) {
+        let alert=NSAlert()
+        alert.messageText="“\(tile.title)” tüm profillerden silinsin mi?"
+        alert.informativeText="Etkilenen profiller: "+board.profiles.filter{$0.contains(tile.id)}.map(\.title).joined(separator:", ")+"\nKartın yerel içeriği silinir. Dosyalar ve çalışma geçmişi korunur."
+        alert.addButton(withTitle:"Tüm profillerden sil");alert.addButton(withTitle:"Vazgeç")
+        NSApp.activate(ignoringOtherApps:true)
+        if alert.runModal() == .alertFirstButtonReturn {deletePermanently(tile)}
+    }
+    @objc func displays() {
+        selectWidgets([])
+        iconProtection.displayChanged()
+        placement?.refreshScreens()
+        marquee.displaysChanged()
+        displayRetry?.cancel()
+        let retry=DispatchWorkItem { [weak self] in
+            guard let self else{return}
+            if NSScreen.screens.isEmpty {displays();return}
+            for panel in panels.values where panel.hasDrag {panel.cancelDrag()}
+            reconcile()
+            scheduleSave()
+        }
+        displayRetry=retry
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.35,execute:retry)
+    }
+    @objc func tick() { refreshCounters(periodic:false) }
+    func refreshCounters(periodic:Bool) {
+        let now = Date()
+        var active = false
+        for tile in timed.values where tile.kind.isTimer && (tile.timer.running || tile.timer.ringing) {
+            focus.update(tile,at:now)
+            active = active || tile.timer.running || tile.timer.ringing
+        }
+        for tile in timed.values where !tile.isPreview && tile.kind == .pomodoro {
+            if let tone = tile.phaseAlarm(at: now) { tile.previewTone(tone) }
+            active = active || ClockRun(tile.options).running
+        }
+        MainActor.assumeIsolated {social.updateCounters(timed.values,at:now,periodic:periodic)}
+        if active && ticker == nil {
+            let timer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.refreshCounters(periodic:true) }
+            timer.tolerance = 0.05
+            RunLoop.main.add(timer, forMode: .common)
+            ticker = timer
+        } else if !active {
+            ticker?.invalidate()
+            ticker = nil
+        }
+        if active && activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Zamanlayıcı alarmı")
+        } else if !active, let value = activity {
+            ProcessInfo.processInfo.endActivity(value); activity = nil
+        }
+    }
+    func scheduleSave() {
+        guard writable && hasStarted && !quitting else{return}
+        if pending != nil {return}
+        let work=DispatchWorkItem {[weak self] in self?.save()}
+        pending=work
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.16,execute:work)
+    }
+    func snapshot() -> LayoutFile.Archive {
+        capture()
+        var saved=board
+        if let start=editStart,arranging {saved.current=start}
+        let rows=items.map(\.record)
+        saved.normalize(rows)
+        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:MainActor.assumeIsolated {social.counterDay})
+    }
+    func save() {
+        pending?.cancel();pending=nil
+        guard writable && hasStarted && !quitting else{return}
+        sequence += 1
+        let current=sequence
+        file.enqueue(snapshot()){[weak self] issue in
+            guard let self,sequence==current else{return}
+            if let issue {failure="Kaydedilemedi. "+issue.localizedDescription}
+            else if failure != nil {failure=nil}
+        }
+    }
+    func flush() {
+        pending?.cancel();pending=nil;sequence += 1
+        guard writable && hasStarted else{return}
+        do {try file.commit(snapshot());failure=nil}
+        catch {failure="Kaydedilemedi. "+error.localizedDescription}
+    }
+}
+
+extension Desktop:NSWindowDelegate {
+    func windowDidExitFullScreen(_ notification:Notification) {
+        guard let catalog=notification.object as? CatalogWindow,catalog.parkAfterFullScreen else{return}
+        catalog.parkAfterFullScreen=false
+        parkCatalog(catalog)
+    }
+    func windowDidFailToExitFullScreen(_ window:NSWindow) {
+        (window as? CatalogWindow)?.parkAfterFullScreen=false
+    }
+    func windowWillClose(_ notification:Notification){
+        guard let closing=notification.object as? NSWindow else{return}
+        if closing===historyWindow {historyWindow=nil;closing.contentView=nil;return}
+        guard closing===window else{return}
+        if placement != nil {interruptPlacement()}
+        closing.contentView=nil
+        clearCatalog()
+    }
+}

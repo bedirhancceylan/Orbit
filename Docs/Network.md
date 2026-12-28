@@ -1,0 +1,22 @@
+# Orbit • Ağ ve eşzamanlı yanıtlar
+
+Bağlantıyı kullanıcı başlatır. Önizleme ağa bağlanmaz. Hava kartlarında koordinatlar yalnız açık bağlantı ile gönderilir. Radar altlığı için MapKit, Apple Haritalar’a seçilen bölgeyi iletir. Open-Meteo, CAMS ve RainViewer seçilen koordinatları, Yahoo Finance hisse sembolünü, Coinbase işlem çiftini, OpenLigaDB lig kodunu, GitHub herkese açık depo adını alır. ECB XML döviz listesi indirilirken baz para ve tutar bu Mac'te kalır. RSS ve uptime yalnız kullanıcının girdiği HTTPS adresini kullanır. İstek alan sunucu IP adresini görebilir. Üçüncü tarafların erişilebilirliği, kapsamı veya veri güncelliği garanti edilmez.
+
+## İsteğe bağlı bağlantılar
+
+- [Şehir araması](Forecast.md) için arama metni yalnız **Ara** veya Return ile gönderilir. Hazır şehirlerden birini seçmek arama yapmaz.
+- [Now Playing](Personal.md) Apple Music’in sağladığı kapağı yerel olarak gösterir. Spotify kapaklarını etkinleştirirsen Orbit, oynatıcının verdiği kapak adresini `i.scdn.co` üzerinden açar. Bu sunucu kapak kimliğini ve IP adresini görür. Kapak verisi bellekte kalır.
+- [AI Limitleri](Limits.md) Codex bağlantısı için bu Mac’teki imzalı Codex aracını kullanır. Giriş ve kota sorguları sağlayıcının kendi oturumunda yapılır. Diğer sağlayıcılarda tarayıcıdan kullanım sayfası açılır.
+- [Yerel hesap](Accounts.md) bu Mac’te çalışır. Arkadaş sunucusu ve Google için ayrı oturumlar kullanılır. İmzalı hesap istekleri anonim veri önbelleğine girmez. Başarılı giriş sonrası saklanan oturum bir sonraki açılışta arkadaş listesini alabilir. Durum paylaşımı her açılışta ayrıca onay gerektirir.
+
+## İstek yaşam döngüsü
+
+- [OrbitNetwork](../Sources/Desk/Network/OrbitNetwork.swift) aynı URL, içerik türü ve kullanıcı kapsamındaki eşzamanlı çağrıları birleştirir. Bu sürümde yalnız anonim kapsam vardır. Bir izleyici kapanırsa diğerleri beklemeye devam eder. Son izleyici de çıkınca görev iptal edilir. Eski isteğin sonucu yeni isteğin kimliğiyle eşleşmediğinde atılır.
+- OrbitNetwork üzerinden GET ve HEAD geçici URLSession kullanır. Apple Haritalar kendi ağ katmanını kullanır. Çerez deposu, kalıcı kimlik bilgisi, yönlendirme ve HTTP önbelleği kapalıdır. Kaynağın yanıt vermesi için 8 saniye, tek aktarım için toplam 15 saniye sınır vardır. Web sayfası önizlemesi ayrıca WebKit kullanır.
+- Zaman aşımı, kopma veya HTTP 429, 500, 502, 503 ve 504 için en fazla iki otomatik tekrar yapılır. Temel bekleme 0,5 ve 1,5 saniyedir. Retry-After daha uzunsa ona uyulur. Sunucu 8 saniyeden uzun bekleme isterse otomatik tekrar yapılmaz. 429 süresi dolana kadar aynı çağrı tekrar ağa çıkmaz. Uptime tek HEAD isteğinin gerçek kodunu gösterir.
+- Çevrimdışı, erişim reddi, boş yanıt, yanlış tip, boyut aşımı ve sunucu hatası ayrı mesaj üretir. JSON, XML ve Spotify kapak görsellerinin üst sınırı 4 MiB’dır. Radar karesi en fazla 1 MiB ve 256 × 256 piksel PNG olabilir. İçerik tipi, temel alanlar ve sayı aralıkları doğrulanır. Konum değişikliği eski ölçümleri temizler. Aynı konum için güncelleme başarısızsa son başarılı ölçümün alındığı zaman korunur.
+- Son alınan değerler uygulamanın kullanıcıya gösterdiği bağlamla sınırlıdır. Saat, verinin bu Mac'e alındığı andır. Sağlayıcının gözlem veya işlem saati farklı olabilir. Çevrimdışı kayıtlardan süreye bağlı uyarı üretilmez.
+
+## Doğrulama
+
+`swift test --filter OrbitNetworkTests` sahte ağ, gecikmeli sağlayıcı ve kullanıcı verisi içermeyen test yanıtlarıyla çalışır. O21 denemelerinde gerçek servis çağrısı yapılmaz. Çevrimiçi servislerin o andaki veri formatı, TLS bağlantısı, lisans koşulları ve gerçek ağ performansı bu testlerle doğrulanmaz.

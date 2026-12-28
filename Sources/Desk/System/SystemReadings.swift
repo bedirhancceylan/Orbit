@@ -1,0 +1,390 @@
+import AppKit
+import IOKit
+import IOKit.ps
+
+// The samplers only read metadata. Call them from a background task on placed tiles.
+enum SystemReadings {
+    struct Ticks: Equatable {
+        var user, system, nice, idle: UInt32
+        func utilization(since old: Ticks) -> Double? {
+            let busy = Double(user &- old.user) + Double(system &- old.system) + Double(nice &- old.nice)
+            let total = busy + Double(idle &- old.idle)
+            return total > 0 ? busy / total : nil
+        }
+    }
+
+    static func cpu() -> [Ticks] {
+        var cores: natural_t = 0
+        var info: processor_info_array_t?
+        var count: mach_msg_type_number_t = 0
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        guard host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &cores, &info, &count) == KERN_SUCCESS,
+              let info else { return [] }
+        defer {
+            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: info)),
+                          vm_size_t(Int(count) * MemoryLayout<integer_t>.stride))
+        }
+        guard Int(count) >= Int(cores) * Int(CPU_STATE_MAX) else { return [] }
+        return (0..<Int(cores)).map { core in
+            func value(_ state: Int32) -> UInt32 {
+                UInt32(bitPattern: info[core * Int(CPU_STATE_MAX) + Int(state)])
+            }
+            return Ticks(user: value(CPU_STATE_USER), system: value(CPU_STATE_SYSTEM),
+                         nice: value(CPU_STATE_NICE), idle: value(CPU_STATE_IDLE))
+        }
+    }
+
+    struct Machine {
+        var ticks = [Ticks]()
+        var memory: UInt64?
+        var memoryFractions: [Double] = []
+        var memoryTotal = ProcessInfo.processInfo.physicalMemory
+        var gpu: Double?
+        var disk: Disk?
+        var processes: [Program] = []
+    }
+
+    static func machine(activity: Bool) -> Machine {
+        var result = Machine(ticks: cpu())
+        var stats = vm_statistics64_data_t()
+        let length = MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride
+        var count = mach_msg_type_number_t(length)
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        let err = withUnsafeMutablePointer(to: &stats) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: length) {
+                host_statistics64(host, HOST_VM_INFO64, $0, &count)
+            }
+        }
+        if err == KERN_SUCCESS {
+            let app = max(0, Int64(stats.internal_page_count) - Int64(stats.purgeable_count))
+            let pages = [app, Int64(stats.wire_count), Int64(stats.compressor_page_count)]
+            result.memory = UInt64(pages.reduce(0, +)) * UInt64(vm_kernel_page_size)
+            if activity, result.memoryTotal > 0 {
+                result.memoryFractions = pages.map { Double($0) * Double(vm_kernel_page_size) / Double(result.memoryTotal) }
+            }
+        }
+        if activity {
+            if let output = command("/bin/ps", ["-Aco", "pid=,%cpu=,rss=,comm="]) {
+                result.processes = programs(output)
+            }
+        } else {
+            result.disk = disk(URL(fileURLWithPath: "/"))
+            result.gpu = registry("IOAccelerator", ["PerformanceStatistics"]).compactMap { data -> Double? in
+                let stats = data["PerformanceStatistics"] as? [String: Any]
+                guard let percent = (stats?["Device Utilization %"] as? NSNumber)?.doubleValue,
+                      (0...100).contains(percent) else { return nil }
+                return percent / 100
+            }.max()
+        }
+        return result
+    }
+
+    struct Program {
+        var name: String
+        var cpu: Double
+        var bytes: Int64
+    }
+    static func programs(_ output: String) -> [Program] {
+        output.split(separator: "\n").compactMap { line in
+            let fields = line.split(maxSplits: 3, whereSeparator: \.isWhitespace)
+            guard fields.count == 4, Int(fields[0]) != nil, let load = Double(fields[1]), load.isFinite, load >= 0,
+                  let rss = Int64(fields[2]), rss >= 0, rss <= Int64.max / 1024 else { return nil }
+            return Program(name: (String(fields[3]) as NSString).lastPathComponent, cpu: load, bytes: rss * 1024)
+        }
+    }
+
+    struct Network {
+        struct Counts { let received, sent: UInt32 }
+        var when: TimeInterval
+        var interfaces: [String: Counts]
+        var ip: String?
+        func rate(since previous: Self) -> (down: Double, up: Double)? {
+            let dt = when - previous.when
+            guard dt > 0, dt < 5 else { return nil }
+            var down = 0.0, up = 0.0, matches = 0
+            for (name, now) in interfaces {
+                guard let old = previous.interfaces[name] else { continue }
+                // Darwin's if_data counters wrap at 4 GiB.
+                down += Double(now.received &- old.received)
+                up += Double(now.sent &- old.sent)
+                matches += 1
+            }
+            return matches == 0 ? nil : (down / dt, up / dt)
+        }
+    }
+
+    static func network(includeAddress: Bool = true) -> Network {
+        var sample = Network(when: Date.timeIntervalSinceReferenceDate, interfaces: [:])
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let head else { return sample }
+        defer { freeifaddrs(head) }
+        var current: UnsafeMutablePointer<ifaddrs>? = head
+        while let ptr = current {
+            let item = ptr.pointee
+            current = item.ifa_next
+            guard item.ifa_flags & UInt32(IFF_UP) != 0, let address = item.ifa_addr else { continue }
+            let name = String(cString: item.ifa_name)
+            guard name.hasPrefix("en") || name.hasPrefix("pdp_ip") else { continue }
+            if Int32(address.pointee.sa_family) == AF_LINK, let raw = item.ifa_data {
+                let data = raw.assumingMemoryBound(to: if_data.self).pointee
+                sample.interfaces[name] = .init(received: data.ifi_ibytes, sent: data.ifi_obytes)
+            }
+            if includeAddress, Int32(address.pointee.sa_family) == AF_INET, sample.ip == nil {
+                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(address, socklen_t(address.pointee.sa_len), &host,
+                               socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    sample.ip = String(cString: host)
+                }
+            }
+        }
+        return sample
+    }
+
+    struct Disk: Identifiable {
+        var id: URL
+        var name: String
+        var free, total: Int
+        var readOnly: Bool
+        var fraction: Double { min(1, max(0, 1 - Double(free) / Double(total))) }
+    }
+    static func disk(_ url: URL) -> Disk? {
+        guard let props = try? url.resourceValues(forKeys: [
+            .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
+            .volumeIsReadOnlyKey, .volumeIsLocalKey
+        ]), props.volumeIsLocal == true, let total = props.volumeTotalCapacity, total > 0,
+            let free = props.volumeAvailableCapacity else { return nil }
+        return .init(id: url, name: props.volumeLocalizedName ?? url.lastPathComponent, free: free,
+                     total: total, readOnly: props.volumeIsReadOnly == true)
+    }
+    static func volumes() -> [Disk] {
+        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsLocalKey],
+                                                        options: .skipHiddenVolumes) ?? []
+        return urls.filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true }
+            .compactMap(disk).sorted { $0.id.path < $1.id.path }
+    }
+
+    // Registry properties vary by model and OS. Never substitute missing telemetry with zero.
+    static func registry(_ name: String, _ keys: [String]) -> [[String: Any]] {
+        var iterator = io_iterator_t()
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(name), &iterator) == KERN_SUCCESS
+            else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var rows: [[String: Any]] = []
+        while true {
+            let service = IOIteratorNext(iterator)
+            guard service != 0 else { break }
+            defer { IOObjectRelease(service) }
+            var values: [String: Any] = [:]
+            for key in keys {
+                values[key] = IORegistryEntryCreateCFProperty(service, key as CFString,
+                                                               kCFAllocatorDefault, 0)?.takeRetainedValue()
+            }
+            if !values.isEmpty { rows.append(values) }
+        }
+        return rows
+    }
+
+    struct Power {
+        var level: Double?
+        var charging = false, plugged = false
+        var minutes: Int?
+        var adapterWatts: Int?
+        var netWatts: Double?
+        var celsius: Double?
+        var cycles: Int?
+        var thermal = ProcessInfo.processInfo.thermalState
+    }
+    static func power() -> Power {
+        var p = Power()
+        if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+           let sources = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] {
+            for source in sources {
+                guard let values = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue()
+                    as? [String: Any], values[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
+                if let maxLevel = values[kIOPSMaxCapacityKey] as? Double, maxLevel > 0,
+                   let current = values[kIOPSCurrentCapacityKey] as? Double, (0...maxLevel).contains(current) {
+                    p.level = min(1, max(0, current / maxLevel))
+                }
+                p.charging = values[kIOPSIsChargingKey] as? Bool == true
+                p.plugged = values[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
+                let time = values[p.charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int
+                if let time, time > 0 { p.minutes = time }
+                break
+            }
+        }
+        if let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] {
+            if let watts = adapter[kIOPSPowerAdapterWattsKey] as? Int, watts > 0 { p.adapterWatts = watts }
+        }
+        if let raw = registry("AppleSmartBattery", ["Amperage", "InstantAmperage", "Voltage",
+                                                     "Temperature", "CycleCount"]).first {
+            p.cycles = raw["CycleCount"] as? Int
+            if let number = raw["Temperature"] as? NSNumber {
+                let temp = number.doubleValue / 100
+                if (-30...95).contains(temp) { p.celsius = temp }
+            }
+            if let amp = (raw["InstantAmperage"] ?? raw["Amperage"]) as? NSNumber,
+               let voltage = raw["Voltage"] as? NSNumber {
+                let watts = Double(amp.int32Value) * voltage.doubleValue / 1_000_000
+                if voltage.doubleValue > 0 && abs(watts) <= 300 { p.netWatts = watts }
+            }
+        }
+        return p
+    }
+
+    struct Accessory: Hashable {
+        let name: String
+        let detail: String
+        let icon: String
+    }
+    static func devices() -> [Accessory] {
+        let keys = ["Product", "BatteryPercent", "Transport", "Built-In"]
+        let sources = ["IOHIDDevice", "AppleDeviceManagementHIDEventService", "IOHIDEventService"]
+        var byName: [String: Accessory] = [:]
+        for row in sources.flatMap({ registry($0, keys) }) {
+            guard let name = row["Product"] as? String, !name.isEmpty,
+                  row["Built-In"] as? Bool != true else { continue }
+            let link = row["Transport"] as? String ?? ""
+            guard ["Bluetooth", "USB", "Bluetooth Low Energy"].contains(link) || row["BatteryPercent"] != nil else { continue }
+            var detail = link.isEmpty ? "HID" : link
+            if let level = row["BatteryPercent"] as? Int, (0...100).contains(level) {
+                detail += " · %\(level)"
+            } else if byName[name] != nil { continue }
+            byName[name] = Accessory(name: name, detail: detail, icon: "keyboard")
+        }
+        return byName.values.sorted { $0.name < $1.name }
+    }
+    static func usbDevice(_ row: [String: Any]) -> Accessory {
+        // IOUSBHost's USBSpeed is the negotiated USB speed class, not throughput.
+        let hub = row["bDeviceClass"] as? Int == 9
+        let label = hub ? "USB Hub" : "USB"
+        let title = (row["USB Product Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let product = title.flatMap { $0.isEmpty ? nil : $0 } ?? label
+        var detail = label
+        if let index = row["USBSpeed"] as? Int {
+            let speeds = ["1.5 Mb/s", "12 Mb/s", "480 Mb/s", "5 Gb/s", "10 Gb/s", "20 Gb/s"]
+            if speeds.indices.contains(index) { detail += " · " + speeds[index] }
+        }
+        return .init(name: product, detail: detail, icon: hub ? "externaldrive.connected.to.line.below" : "cable.connector")
+    }
+
+    static func ports(includeBuiltIn: Bool = false) -> [Accessory] {
+        var rows: [Accessory] = []
+        let source = power()
+        if let watts = source.adapterWatts {
+            rows.append(.init(name: "Adaptör", detail: "\(watts) W kapasite", icon: "powerplug"))
+        } else if source.plugged {
+            rows.append(.init(name: "Adaptör", detail: "Harici güç", icon: "powerplug"))
+        } else if includeBuiltIn, let level = source.level {
+            rows.append(.init(name: "Bu Mac", detail: "Pil · %\(Int((level * 100).rounded()))", icon: "battery"))
+        }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 32)
+        var count: UInt32 = 0
+        var builtIn: Accessory?
+        if CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success {
+            for display in ids.prefix(Int(count)) {
+                let size = "\(CGDisplayPixelsWide(display)) × \(CGDisplayPixelsHigh(display))"
+                if CGDisplayIsBuiltin(display) != 0 {
+                    builtIn = .init(name: "Dahili ekran", detail: size, icon: "display")
+                } else {
+                    rows.append(.init(name: "Harici ekran", detail: size, icon: "display"))
+                }
+            }
+        }
+        for row in registry("IOUSBHostDevice", ["USB Product Name", "bDeviceClass", "USBSpeed", "Built-In"]) {
+            guard includeBuiltIn || row["Built-In"] as? Bool != true else { continue }
+            rows.append(usbDevice(row))
+        }
+        if includeBuiltIn, let builtIn { rows.append(builtIn) }
+        return rows
+    }
+
+    // Executables and arguments are constants. No shell, file paths, credentials or user input.
+    static func command(_ path: String, _ arguments: [String], deadline: TimeInterval = 8) -> String? {
+        let task = Process(), pipe = Pipe()
+        task.executableURL = URL(fileURLWithPath: path)
+        task.arguments = arguments
+        task.environment = ["LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+        task.standardInput = FileHandle.nullDevice
+        task.standardOutput = pipe
+        task.standardError = FileHandle.nullDevice
+        do { try task.run() } catch { return nil }
+        let timeout = DispatchWorkItem { if task.isRunning { task.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + deadline, execute: timeout)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        timeout.cancel()
+        guard task.terminationStatus == 0 else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    struct Listener: Hashable {
+        var pid: Int
+        var program: String
+        var port: Int
+        var address: String
+        var url: URL? {
+            guard ["127.0.0.1", "[::1]", "*"].contains(address) else { return nil }
+            let scheme = [443, 8443].contains(port) ? "https" : "http"
+            return URL(string: "\(scheme)://\(address == "*" ? "127.0.0.1" : address):\(port)/")
+        }
+    }
+    static func listeners(_ output: String) -> [Listener] {
+        var pid: Int?, program = ""
+        var rows = Set<Listener>()
+        for line in output.split(separator: "\n") {
+            switch line.first {
+            case "p": pid = Int(line.dropFirst()); program = ""
+            case "c": program = String(line.dropFirst())
+            case "n":
+                guard let pid, !program.isEmpty, let split = line.lastIndex(of: ":"),
+                      let port = Int(line[line.index(after: split)...]), (1...65535).contains(port) else { continue }
+                rows.insert(.init(pid: pid, program: program, port: port, address: String(line[..<split].dropFirst())))
+            default: break
+            }
+        }
+        return rows.sorted { ($0.port, $0.pid, $0.address) < ($1.port, $1.pid, $1.address) }
+    }
+
+    struct Backup {
+        var running: Bool?
+        var phase: String?
+        var percent: Double?
+        var destination: String?
+        var last: Date?
+    }
+    static func backup() -> Backup {
+        var result = Backup()
+        if let output = command("/usr/bin/tmutil", ["status"]),
+           let start = output.firstIndex(of: "{"),
+           let data = String(output[start...]).data(using: .utf8),
+           let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            result.running = (dict["Running"] as? NSString)?.boolValue ?? dict["Running"] as? Bool
+            result.phase = dict["BackupPhase"] as? String
+            if let raw = dict["Percent"] { result.percent = Double(String(describing: raw)) }
+            if let path = dict["DestinationMountPoint"] as? String {
+                result.destination = (path as NSString).lastPathComponent
+            }
+        }
+        // Never pass -m (would cause a mount) and never escalate if tmutil denies access.
+        if let date = command("/usr/bin/tmutil", ["latestbackup", "-t"]) {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+            result.last = formatter.date(from: date.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return result
+    }
+
+    struct Speed {
+        let down, up: Double
+        let latency: Double?
+        static func parse(_ json: String) -> Self? {
+            guard let dict = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                  let down = dict["dl_throughput"] as? Double, let up = dict["ul_throughput"] as? Double,
+                  down.isFinite && up.isFinite && down >= 0 && up >= 0 else { return nil }
+            return Speed(down: down / 1e6, up: up / 1e6, latency: dict["base_rtt"] as? Double)
+        }
+    }
+}

@@ -1,0 +1,40 @@
+# Sistem, ses ve bağlantı araçları
+
+Bu widget’lar katalog önizlemesinde veri toplamıyor. Masaüstüne yerleşen paneller kendi örnekleme döngülerini başlatıyor. Pencere başka bir uygulamanın arkasındayken de örnekleme sürebilir. Kartın kaldırılması döngüyü sonlandırır. Panel kilidi yalnızca konumu korur.
+
+## Bu Mac’ten okunan bilgiler
+
+| Kart | Nasıl çalışır | Kapsam |
+| --- | --- | --- |
+| Sistem | Mach çekirdek sayaçları, VM istatistikleri ve başlangıç birimi kapasitesi | CPU grafiği yaklaşık bir dakikalık örnekleri içerir. RAM tahmini dahili, kablolu ve sıkıştırılmış sayfalardan temizlenebilir sayfaları düşer. GPU yüzdesi yalnızca IOAccelerator bu alanı sunuyorsa görünür. |
+| İşlemci yükü | Çekirdek başına çubuklar ve en yoğun üç işlem | CPU veya RAM düğmesiyle sırala. `ps` işlem başına CPU oranını verir, birden çok çekirdek kullanan bir işlem %100’ü aşabilir. RAM değeri RSS’tir. Komut satırı argümanları toplanmaz. |
+| Pil | IOKit güç kaynağı verileri | Dahili pilin yüzdesi ve sistem sağladığında kalan süre, adaptör gücü, döngü sayısı görünür. |
+| Pil gücü | AppleSmartBattery akım ve gerilim değerlerini çarpar | Pile giren veya çıkan net güç ve son 721 örnek (yaklaşık bir saat) görünür. Bu değer Mac’in toplam tüketimini veya elektrik maliyetini göstermez. |
+| Pil sıcaklığı | Pil sensörü ile macOS ısıl durumunu yan yana gösterir | Model pil sensörünü paylaşmayabilir. İşlemci sıcaklığı ve fan RPM ölçümü yoktur. |
+| Giriş aygıtları | HID kayıtlarından USB ve Bluetooth cihazları | Desteklenen cihazlarda şarj yüzdesi görünür. Eşleştirme, bağlantı kesme ve tüm kulaklık modellerinin algılanması desteklenmez. |
+| USB ve ekranlar | IOUSBHostDevice, Core Graphics, IOKit adaptör bilgileri | Bildirilen USB bağlantı sınıfı, harici ekran çözünürlüğü ve adaptör kapasitesi görünür. Port başına tüketim ve boş port tespiti yoktur. |
+| Kamera ve mikrofon | Core Media IO çalışma bayrağı ve Core Audio ses girişini kullanan işlemler | İki saniyede bir kontrol edilir. Etkinliğin kart tarafından gözlendiği süre gösterilir. Sanal ses girişleri de sayılabilir. Kamera sahibini tanımlamaz. Kayıt almaz ve kullanım geçmişi yazmaz. |
+| Ses aygıtları | Core Audio cihaz menüleri ve düzey kaydırıcıları | Yalnızca menüden seçim veya kaydırıcıyı oynatma sistemdeki varsayılan ses aygıtını veya düzeyini değiştirir. Sabit çıkışlarda düzey denetimi yoktur. Uygulama başına mikser içermez. |
+| Ağ trafiği | `getifaddrs` ile fiziksel ağ arayüzlerinin sayaçları | IP ve birer saniyelik yaklaşık aktarım hızları görünür. VPN gibi sanal arayüzler toplama eklenmez. Bir arayüzün sayacı saniyede 4 GiB’den fazla trafikle birden çok kez dönerse ölçüm eksik kalabilir. |
+| Diskler | Bağlı yerel disklerin kapasitesi ve boş alanı | Satıra tıklamak Finder’ı açar. Dosyaları taramaz veya diski çıkarmaz. |
+| Time Machine | `tmutil status` ve `tmutil latestbackup -t` | Çalışma durumu ve sistem paylaşırsa ilerleme ve son tarih. Güncel macOS sürümlerinde son tarih çoğunlukla ek erişim gerektirir. Uygulama yetki yükseltmez, disk bağlama komutu çalıştırmaz. |
+| Uygulama süresi | “İzlemeyi başlat” sonrasında NSWorkspace ile öndeki uygulama adını beş saniyede bir örnekler | Geçmiş günleri içe aktarmaz. Günlük ad ve süre toplamlarını yerel widget ayarlarında tutar. Beş dakika boşta durur. “Durdur ve sil” bu veriyi kaldırır. |
+| Yerel sunucular | `lsof` ile bu kullanıcının TCP dinleyicilerini listeler | “Tüm TCP” sık kullanılan geliştirme portları filtresini açar. Yerel bağlantı düğmesi tarayıcıyı açar. Kart kendisi porta bağlanmaz ve süreç sonlandırmaz. |
+
+Donanım kayıtlarındaki özellikler işletim sistemi ve modele göre değişir. Kullanılabilir veri yoksa kart bu durumu belirtir veya ilgili alanı gizler. Örnek değerler gerçek bir ölçüm olarak gösterilmez.
+
+## İsteğe bağlı çevrimiçi kartlar
+
+Ağ araçları ilk yerleştirmede veya uygulama tekrar açıldığında kendiliğinden bağlanmaz. Açık bir onayla başlatılır. Kaynak girilen kartlar onaylanan adresi veya depo adını yerel düzende saklar. Çöp simgesi adresi unutur. Herkese açık, hassas veri içermeyen adres kullan. Kullanıcı adı, parola, sorgu ve fragment içeren kaynak URL’leri kabul edilmez. Sunucular IP adresini ve istek yolunu görebilir.
+
+- **Hız testi** için “Ölç…” ve ardından “Ağ testini başlat” seçilir. Apple’ın `networkQuality -c` komutu test trafiği gönderir ve indirir. Özellikle hızlı bağlantılarda yüzlerce MB aktarım olabilir. “Durdur” işlemi sonlandırır. Test planlanmaz ve sonuç diske yazılmaz.
+- **GitHub** ve **Pull request’ler** için `sahip/depo` biçiminde herkese açık bir repo adı girilir. GitHub REST API’nin anonim erişim kotası geçerlidir. İlk kart yıldız, fork, ana dal ve issues yanıtının ilk sayfasındaki PR olmayan açık kayıtları gösterir. İkinci kart açık PR’ların ilk sayfasını getirir. Kişisel bildirim, özel repo, inceleme isteği ve CI durumu alınmaz. [Issues API](https://docs.github.com/en/rest/issues/issues) ve [Pull requests API](https://docs.github.com/en/rest/pulls/pulls) ayrıdır.
+- **Erişilebilirlik** bir HTTPS adresine 1, 5 veya 15 dakikada bir HEAD gönderir. Son 24 kontrolün durum kodları ve son yanıt süresi görünür. Bir servisin HEAD yöntemini reddetmesi, GET ile de ulaşılamayacağı anlamına gelmez. “Durdur” veya kartı kaldırma döngüyü bitirir.
+- **Haberler** bir UTF-8 RSS veya Atom akışından ilk 40 başlığı okur. Yalnız HTTPS yazı bağlantıları açılır. DTD ve harici XML öğeleri kabul edilmez. Başlık bağlantısına tıklamak varsayılan tarayıcıya geçer.
+- **Web sayfası** [geçici WebKit veri deposu](https://developer.apple.com/documentation/webkit/wkwebsitedatastore/nonpersistent%28%29) kullanır. Sayfa ve alt kaynakları, üçüncü taraf içerikleri dahil, ağ erişimi gerektirebilir. Form gönderme, sayfalar arası gezinme ve JavaScript kapalıdır. Bazı siteler bu yüzden eksik görünebilir. Ölçek ayarı ve elle yenileme desteklenir.
+
+GitHub ve RSS yanıtı başına sınır 4 MiB’dir. HTTP yönlendirmeleri izlenmez. Doğrudan son HTTPS adresini kullan. Web sayfasında, haberlerde ve GitHub’da otomatik zamanlanmış yenileme yoktur.
+
+## Doğrulama
+
+`Tests/System/SystemTests.swift` sayaç taşması, uyku aralığı, işlem ve ağ testi çıktısı, TCP portu ve yerel URL kurallarını sınar. `Tests/Tools/DevTests.swift` URL, depo adı, GitHub JSON, RSS ve Atom örneklerini ağ kullanmadan sınar. Gerçek cihaz seçimi, kamera ve mikrofon kullanımı, kişisel yedekler, çalışan uygulamalar ile dış sunucular bu testlerin kapsamı dışındadır.

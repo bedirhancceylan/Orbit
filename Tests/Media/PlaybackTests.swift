@@ -1,0 +1,164 @@
+import AppKit
+import Carbon
+import ImageIO
+import XCTest
+@testable import Desk
+
+private enum PlaybackFixture {
+    static let imageURL = URL(string:"https://i.scdn.co/image/" + String(repeating:"ab",count:20))!
+    static func snapshot(_ source: PersonalMusicSource = .apple, id: String = "1", elapsed: Double = 12) -> PersonalMusicTrack {
+        .init(source:source,title:"Test track",artist:"Artist",playing:false,elapsed:elapsed,
+              duration:source == .spotify ? 200_000 : 200,id:id,album:"Album",artworkURL:imageURL)
+    }
+    static func image(_ side: Int) -> CGImage? {
+        CGContext(data:nil,width:side,height:side,bitsPerComponent:8,bytesPerRow:side*4,
+                  space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+    }
+}
+
+/// Synthetic data only. No events are sent, no network transport or player is used.
+final class PlaybackTests: XCTestCase {
+    @MainActor private func waitFor(_ predicate: @MainActor () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(2)
+        while !predicate() && Date() < deadline { try await Task.sleep(for:.milliseconds(10)) }
+        XCTAssertTrue(predicate())
+    }
+
+    func testArtworkSpecifierAndSeekPositionEvent() throws {
+        let spec = try PersonalMusicEvents.firstArtwork()
+        XCTAssertEqual(spec.descriptorType, DescType(typeObjectSpecifier))
+        let event = try PersonalMusicEvents.seekEvent(target:.currentProcess(),seconds:63.25)
+        XCTAssertEqual(event.eventClass, AEEventClass(kAECoreSuite))
+        XCTAssertEqual(event.eventID, AEEventID(kAESetData))
+        XCTAssertEqual(event.paramDescriptor(forKeyword:AEKeyword(keyDirectObject))?.descriptorType, DescType(typeObjectSpecifier))
+        XCTAssertEqual(event.paramDescriptor(forKeyword:AEKeyword(keyAEData))?.doubleValue,63.25)
+        for n in [Double.nan, .infinity, -1, 1e10] {
+            XCTAssertThrowsError(try PersonalMusicEvents.seekEvent(target:.currentProcess(),seconds:n))
+        }
+    }
+
+    @MainActor func testSeekUnitsLimitsAndLabels() {
+        for source in PersonalMusicSource.allCases {
+            let track = PlaybackFixture.snapshot(source)
+            XCTAssertEqual(track.target(fraction:0.25),50)
+            XCTAssertEqual(track.target(fraction:1),199.75)
+            XCTAssertEqual(track.target(fraction:-1),0)
+            XCTAssertNil(track.target(fraction:.nan))
+        }
+        let stream = PersonalMusicTrack(source:.apple,title:"Live",artist:nil,playing:true,elapsed:10,duration:nil)
+        XCTAssertNil(stream.target(fraction:0.5))
+        XCTAssertEqual(PlaybackPosition.clock(65),"1:05")
+        XCTAssertEqual(PlaybackPosition.clock(3661.4),"1:01:01")
+        XCTAssertEqual(PlaybackPosition.clock(.infinity),"–:––")
+        XCTAssertEqual(PlaybackKnob.fraction(x:55,width:110),0.5)
+        XCTAssertEqual(PlaybackKnob.fraction(x:-30,width:110),0)
+        XCTAssertEqual(PlaybackKnob.fraction(x:155,width:110),1)
+    }
+
+    func testOnlyCanonicalSpotifyCoverURLIsAllowed() {
+        let valid = PlaybackFixture.imageURL.absoluteString
+        XCTAssertEqual(PlaybackArtwork.spotifyURL(valid),PlaybackFixture.imageURL)
+        for url in ["https://i.scdn.co/image/a",valid+"?query",valid+"#file",valid+"/more",
+                    valid.replacingOccurrences(of:"https:",with:"http:"),
+                    valid.replacingOccurrences(of:"i.scdn.co",with:"i.scdn.co.other.test"),
+                    valid.replacingOccurrences(of:"i.scdn.co",with:"invalid@i.scdn.co"),
+                    valid.replacingOccurrences(of:"image/",with:"image/../"),"file:///tmp/image"] {
+            XCTAssertNil(PlaybackArtwork.spotifyURL(url))
+        }
+    }
+
+    func testThumbnailBoundsAndInvalidBytes() throws {
+        XCTAssertNil(PlaybackArtwork.thumbnail(Data()))
+        XCTAssertNil(PlaybackArtwork.thumbnail(Data("<html></html>".utf8)))
+        let bytes = NSMutableData()
+        let writer = try XCTUnwrap(CGImageDestinationCreateWithData(bytes,"public.png" as CFString,1,nil))
+        CGImageDestinationAddImage(writer,try XCTUnwrap(PlaybackFixture.image(800)),nil)
+        XCTAssertTrue(CGImageDestinationFinalize(writer))
+        let image = try XCTUnwrap(PlaybackArtwork.thumbnail(bytes as Data))
+        XCTAssertEqual(image.width,440)
+        XCTAssertEqual(image.height,440)
+    }
+
+    @MainActor func testScrubbingCommitsOnceAndRejectsStaleMouseUp() throws {
+        let slider = PlaybackKnob(frame:CGRect(x:0,y:0,width:110,height:18))
+        slider.minValue=0; slider.maxValue=1
+        slider.identity=PlaybackFixture.snapshot().identity
+        var values = [Double]()
+        slider.commit = { fraction,_ in values.append(fraction) }
+        func event(_ type:NSEvent.EventType,_ x:CGFloat) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with:type,location:CGPoint(x:x,y:8),modifierFlags:[],
+                                             timestamp:0,windowNumber:0,context:nil,eventNumber:1,clickCount:1,pressure:1))
+        }
+        slider.mouseDown(with:try event(.leftMouseDown,5))
+        slider.mouseDragged(with:try event(.leftMouseDragged,33))
+        XCTAssertTrue(values.isEmpty)
+        slider.mouseUp(with:try event(.leftMouseUp,55))
+        XCTAssertEqual(values,[0.5])
+        slider.mouseDown(with:try event(.leftMouseDown,80))
+        slider.mouseUp(with:try event(.leftMouseUp,80))
+        XCTAssertEqual(values,[0.5,0.75])
+        slider.mouseDown(with:try event(.leftMouseDown,55))
+        slider.identity=PlaybackFixture.snapshot(id:"2").identity
+        slider.mouseUp(with:try event(.leftMouseUp,15))
+        XCTAssertEqual(values,[0.5,0.75])
+    }
+
+    @MainActor func testSeekGuardsAndRemovalOfAllEphemeralState() async throws {
+        let tile = Tile(PanelID.music.record())
+        let player = PersonalMusicSession(tile:tile,seek:{ id, seconds in
+            XCTAssertEqual(id,PlaybackFixture.snapshot().identity)
+            XCTAssertEqual(seconds,50)
+            return .success(PlaybackFixture.snapshot(elapsed:seconds))
+        },artwork:{ _ in PlaybackFixture.image(20) }) { source,_,_ in .success(PlaybackFixture.snapshot(source)) }
+        let host = UUID()
+        player.display(host,visible:true)
+        player.connect(.apple)
+        try await waitFor { !player.pending && player.cover != nil }
+        player.seek(0.5,identity:PlaybackFixture.snapshot(id:"old").identity)
+        XCTAssertFalse(player.pending)
+        player.seek(0.25,identity:PlaybackFixture.snapshot().identity)
+        try await waitFor { !player.pending }
+        XCTAssertEqual(player.track?.elapsed,50)
+        XCTAssertEqual(tile.options,["pMusicSource":"Music"])
+        player.display(host,visible:false)
+        XCTAssertNil(player.track)
+        XCTAssertNil(player.cover)
+    }
+
+    @MainActor func testOnlineCoverRequiresExplicitConsentAndIsClearedOnChange() async throws {
+        let tile = Tile(PanelID.music.record())
+        let player = PersonalMusicSession(tile:tile,artwork:{ track in
+            PlaybackFixture.image(track.identity.id == "2" ? 24 : 15)
+        }) { source,command,_ in .success(PlaybackFixture.snapshot(source,id:command == .next ? "2" : "1")) }
+        player.display(UUID(),visible:true)
+        player.connect(.spotify)
+        try await waitFor { !player.pending }
+        XCTAssertFalse(player.spotifyCovers)
+        XCTAssertNil(player.cover)
+        player.setSpotifyCovers(true)
+        try await waitFor { player.cover?.width == 15 }
+        player.send(.next)
+        XCTAssertNil(player.cover)
+        try await waitFor { player.cover?.width == 24 }
+        player.setSpotifyCovers(false)
+        XCTAssertNil(player.cover)
+        player.disconnect()
+        XCTAssertTrue(tile.options.isEmpty)
+    }
+
+    @MainActor func testFailedSeekKeepsTrackAndShowsFeedback() async throws {
+        let tile = Tile(PanelID.music.record())
+        let player = PersonalMusicSession(tile:tile,seek:{ _,_ in .failure(.seekRejected) }) {
+            source,_,_ in .success(PlaybackFixture.snapshot(source))
+        }
+        player.display(UUID(),visible:true)
+        player.connect(.apple)
+        try await waitFor { !player.pending }
+        player.seek(0.5,identity:PlaybackFixture.snapshot().identity)
+        try await waitFor { !player.pending }
+        XCTAssertTrue(player.seekRejected)
+        XCTAssertNotNil(player.track)
+        XCTAssertNil(player.issue)
+        player.disconnect()
+    }
+}

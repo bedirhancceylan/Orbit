@@ -1,0 +1,221 @@
+import SwiftUI
+import Combine
+
+struct ForecastPlace: Equatable, Hashable {
+    let name: String
+    let latitude: Double
+    let longitude: Double
+    static let presets: [Self] = [
+        .init(name:"İstanbul",latitude:41.0082,longitude:28.9784),
+        .init(name:"Tuzla",latitude:40.8167,longitude:29.3),
+        .init(name:"Ankara",latitude:39.9334,longitude:32.8597),
+        .init(name:"İzmir",latitude:38.4237,longitude:27.1428),
+        .init(name:"Bursa",latitude:40.195,longitude:29.06),
+        .init(name:"Antalya",latitude:36.8969,longitude:30.7133),
+        .init(name:"Eskişehir",latitude:39.7767,longitude:30.5206),
+        .init(name:"Adana",latitude:36.99,longitude:35.33),
+        .init(name:"Konya",latitude:37.8714,longitude:32.4846),
+        .init(name:"Trabzon",latitude:41.0027,longitude:39.7168),
+        .init(name:"Gaziantep",latitude:37.0662,longitude:37.3833),
+        .init(name:"Kayseri",latitude:38.7225,longitude:35.4875)
+    ]
+    var coordinates: String { "\(latitude), \(longitude)" }
+    var displayName: String { name.isEmpty ? coordinates : name }
+    var isValid: Bool { (-90...90).contains(latitude) && (-180...180).contains(longitude) }
+    static func parse(_ coordinates:String, name:String="") -> Self? {
+        guard coordinates.utf8.count <= 80 else{return nil}
+        let parts = coordinates.components(separatedBy:",")
+        guard parts.count == 2,
+              let lat = Double(parts[0].trimmingCharacters(in:.whitespacesAndNewlines)),
+              let lon = Double(parts[1].trimmingCharacters(in:.whitespacesAndNewlines)) else{return nil}
+        let point = Self(name:String(name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(40)),latitude:lat,longitude:lon)
+        return point.isValid ? point : nil
+    }
+}
+
+extension Tile {
+    // Old layouts may contain coordinates from a one-time request. They
+    // cannot opt a user in to periodic downloads.
+    var forecastPlace: ForecastPlace? {
+        guard options["forecastEnabled"] == "1",let coordinates=options["forecastLocation"] else{return nil}
+        return ForecastPlace.parse(coordinates,name:options["forecastLabel"] ?? "")
+    }
+    var forecastStateLabel: String {
+        guard forecastPlace != nil else{return orbitText("Konum seç","Choose location")}
+        if forecasts.loading {return orbitText("Yenileniyor","Refreshing")}
+        if !forecasts.error.isEmpty {
+            return forecasts.value == nil ? orbitText("Bağlanamadı","Disconnected") : orbitText("Güncel değil","Stale")
+        }
+        if forecasts.value == nil {return orbitText("Konum hazır","Location ready")}
+        return orbitText("Bağlı","Connected")
+    }
+    @MainActor func connectForecast(name:String,latitude:Double,longitude:Double) {
+        guard let panel, [.weather,.air,.radar].contains(panel) else{return}
+        let place=ForecastPlace(name:name,latitude:latitude,longitude:longitude)
+        guard place.isValid else{return}
+        var copy=options
+        copy.removeValue(forKey:"forecastDeclined")
+        copy["forecastEnabled"]="1"
+        copy["forecastLocation"]=place.coordinates
+        copy["forecastLabel"]=String(name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(40))
+        options=copy
+        if !isPreview {forecasts.configure(panel,place:place)}
+    }
+    @MainActor func disconnectForecast() {
+        var copy=options
+        for key in ["forecastLocation","forecastLabel","forecastEnabled"] {copy.removeValue(forKey:key)}
+        copy["forecastDeclined"]="1"
+        options=copy
+        forecasts.disconnect()
+    }
+}
+
+enum ForecastSource {
+    static func name(_ id:PanelID) -> String {
+        switch id {
+        case .air:return "CAMS · Open-Meteo"
+        case .radar:return "RainViewer · Apple Maps"
+        default:return "Open-Meteo"
+        }
+    }
+    static func minutes(_ id:PanelID) -> Int {
+        switch id {
+        case .air:return 60
+        case .radar:return 10
+        default:return 15
+        }
+    }
+}
+
+// One request and one deferred refresh per placed tile, shared by the
+// desktop, Hub and inspector. Leaving the last view stops both.
+final class ForecastSession:ObservableObject {
+    @Published var value:ForecastResult?
+    @Published var error=""
+    @Published var loading=false
+    @Published var updated:Date?
+    var stamp:String {updated?.formatted(date:.omitted,time:.shortened) ?? ""}
+    var request:Task<Void,Never>?
+    var generation=UUID()
+    var location=""
+    var listeners=0
+    var provider:ForecastProviding = ForecastWebProvider()
+    private var nextRefresh:Task<Void,Never>?
+    private var channel:PanelID?
+    private var lastAttempt:Date?
+
+    func cancel() {
+        request?.cancel();request=nil;generation=UUID();loading=false
+        nextRefresh?.cancel();nextRefresh=nil
+    }
+    func disconnect() {
+        channel=nil
+        clear()
+    }
+    private func clear() {
+        cancel();value=nil;updated=nil;location="";error="";lastAttempt=nil
+    }
+    func appear(_ id:PanelID,place:ForecastPlace?) {
+        listeners += 1
+        guard let place else{return}
+        configure(id,place:place)
+    }
+    func disappear() {
+        listeners=max(0,listeners-1)
+        if listeners==0 {
+            if loading {lastAttempt=nil}
+            cancel()
+        }
+    }
+    func configure(_ id:PanelID,place:ForecastPlace) {
+        if channel != id || place.coordinates != location {clear()}
+        channel=id
+        location=place.coordinates
+        resume()
+    }
+    func resume() {
+        guard let channel,listeners>0,!loading,!location.isEmpty else{return}
+        let elapsed=Date().timeIntervalSince(lastAttempt ?? .distantPast)
+        let interval=error.isEmpty ? Double(ForecastSource.minutes(channel)*60) : 180
+        if elapsed < 0 || elapsed >= interval {load(channel,location);return}
+        nextRefresh?.cancel()
+        nextRefresh=Task { @MainActor [weak self] in
+            do {try await Task.sleep(for:.seconds(interval-elapsed))} catch{return}
+            guard !Task.isCancelled else{return}
+            self?.resume()
+        }
+    }
+    func load(_ id:PanelID,_ address:String) {
+        guard !loading || address != location else{return}
+        if location != address {clear()} else {cancel()}
+        location=address;loading=true;error=""
+        let identity=generation, provider=self.provider
+        request=Task { @MainActor [weak self] in
+            let result:Result<ForecastResult,Error>
+            do {result = .success(try await provider.read(id,at:address))}
+            catch {result = .failure(error)}
+            guard let self,!Task.isCancelled,identity==generation else{return}
+            switch result {
+            case .success(let reading):value=reading;updated=Date()
+            case .failure(let issue):error=issue.localizedDescription
+            }
+            lastAttempt=Date()
+            loading=false
+            resume()
+        }
+    }
+    deinit {request?.cancel();nextRefresh?.cancel()}
+}
+
+struct ForecastSettings:View {
+    @ObservedObject var tile:Tile
+    let id:PanelID
+    @State private var point: ForecastPlace?
+    @ObservedObject var feed:ForecastSession
+    init(tile:Tile,id:PanelID){self.tile=tile;self.id=id;self.feed=tile.forecasts}
+    var body:some View {
+        if id != .desk {
+            VStack(alignment:.leading,spacing:9) {
+                Text(orbitText("Konum","Location")).font(.headline)
+                PlaceChooser(current:point) { point = $0.place }
+                let service=ForecastSource.name(id)
+                let minutes=ForecastSource.minutes(id)
+                Text(orbitText("Bağlandığında kart açıkken koordinatlar \(service) ile paylaşılır. \(minutes) dakikada bir yenilenir. GPS kullanılmaz.",
+                               "While connected and visible, the widget shares coordinates with \(service) every \(minutes) minutes. No GPS access."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                HStack {
+                    if tile.forecastPlace != nil {
+                        Button(orbitText("Bağlantıyı kes","Disconnect")){tile.disconnectForecast()}
+                    }
+                    Spacer()
+                    if feed.loading {ProgressView().controlSize(.small)}
+                    Button(action:{
+                        guard let point else{return}
+                        if tile.forecastPlace == point && !tile.isPreview {feed.load(id,point.coordinates)}
+                        else {tile.connectForecast(name:point.name,latitude:point.latitude,longitude:point.longitude)}
+                    }) {
+                        Text(tile.isPreview ? orbitText("Eklenince bağlan","Connect on placement") :
+                                (tile.forecastPlace == point ? orbitText("Yenile","Refresh") : orbitText("Bağlan","Connect")))
+                    }.disabled(point == nil || (point == tile.forecastPlace && (tile.isPreview || feed.loading)))
+                }
+                if tile.isPreview,let place=tile.forecastPlace {
+                    Label(place.displayName,systemImage:"checkmark.circle").foregroundStyle(.green)
+                }
+                if !feed.error.isEmpty {Text(feed.error).font(.caption).foregroundStyle(.orange)}
+                if id == .radar {
+                    Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!)
+                } else {
+                    HStack {
+                        Link("Open-Meteo",destination:URL(string:"https://open-meteo.com/")!)
+                        if id == .air {Link("CAMS ENSEMBLE",destination:URL(string:"https://open-meteo.com/en/docs/air-quality-api")!)}
+                        Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+                    }.font(.caption)
+                }
+            }
+            .onAppear {
+                point = tile.forecastPlace ?? ForecastPlace.parse(tile.options["forecastLocation"] ?? "", name:tile.options["forecastLabel"] ?? "")
+            }
+            .onChange(of:tile.forecastPlace){_,value in point = value}
+        }
+    }
+}

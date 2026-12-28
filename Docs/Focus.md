@@ -1,0 +1,55 @@
+# Orbit • Sayaç ve Ders Odak
+
+Klasik Timer'da süreyi dakika veya `mm:ss` olarak yazıp doğrula. Örneğin 90 dakika için `90` veya `90:00` kullan. 1×1 ve 2×1, önayarlar, etiket, ses ve çalma süresi aynı sayaca bağlıdır. Ses ile macOS bildirimi ayrı tercihlerdir. İlk bildirim izni yalnız ayardan istenir. Reddedilse de sayaç çalışır. Bildirimde ders adı veya başka özel veri gösterilmez. Sistem bildirimine ikinci bir ses eklenmez. Uygulama tamamen kapalıyken alarm zamanlanmaz.
+
+Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock üzerinden izler. Saat ileri veya geri taşınırsa kayıtlı bitişi düzeltir. Uygulamanın kapalı olduğu aralıkta yalnız kayıtlı bitiş tarihi kullanılabilir. O aralıkta sistem saati de değişmişse gerçek geçen süre garanti edilemez. Açılışta önceden çalmış alarm veya eski bitiş tekrar çalınmaz.
+
+## Ders Odak
+
+1. Timer ayarlarından **Ders Odak** modunu seç. Masaüstündeki 2 × 1 kartın rakamlarına veya **Özel** düğmesine tıkla.
+2. Konunu yaz. Saat simgesinden en son kullanılan 20 farklı konuya ulaşabilirsin. Süreleri doğrudan gir veya odak / mola seçimlerinden birini kullan. 25/5, 50/10 ve 90/15 dakika çiftleri hazırdır. `26:20` girişi 26 dakika 20 saniyedir.
+3. **Odaklan** ile başlat. Duraklama sırasında **Devam et** aynı turu sürdürür. Sıfırladığında o ana kadar çalıştığın süre geçmişte kalır. Mola ve sonraki tur elle başlar. Widget görünmese de sayaç çalışmaya devam eder.
+
+![Ders Odak ayarları](Previews/FocusReady.png)
+
+[Açık görünüm](Previews/FocusLight.png) · [Duraklatılmış tur](Previews/FocusSettings.png) · [Özel süre](Previews/FocusCustom.png) · [Klasik Timer](Previews/Window-TimerEditor.png) · [Pomodoro](Previews/Window-Pomodoro.png)
+
+## Konular ve geçmiş
+
+Girdiğin konu, kartla birlikte saklanır. Çalışmaya başladığında turun kaydına yazılır. Devam eden veya duraklatılmış bir çalışmaya yeni ad verirsen önceki saniyeleri dahil o turun tamamı yeni konuya geçer. İki konuyu ayırmak istiyorsan önce turu sıfırla, sonra yeni konuyu yaz ve başlat. Mola veya bitiş sonrasında yazılan ad geçmiş turları değiştirmez. Önceki sürümde ad verilmeden başlayıp sonradan konu girilmiş ve hâlâ açık olan bir çalışma ilk yeniden yüklemede bu konuyu alır. Eski sürümlerde kaydedilmiş, tamamlanmış isimsiz turların konusu kendiliğinden tahmin edilmez.
+
+Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **… → Günlük çalışma** kullan. Orbit menüsü, Hub, Çalışıyorum kartının **Bugün** göstergesi ve Ders Odak ayarlarındaki **Geçmiş** düğmesi de aynı pencereyi açar. Grafikte günlere tıkla, oklarla birer gün gez veya tarihe basıp takvimden istediğin günü seç. **Bugün** son yedi güne geri döner.
+
+- **Konular** aynı konuya ait turları toplar. Büyük/küçük harf ve fazladan boşluk farkları gruplamayı etkilemez. Günlük satırlar saat, dakika, saniye biçimindedir. Gece yarısını geçen süreler günlere bölünür.
+- **Oturumlar** seçili günle kesişen turları listeler. Kaleme bas, konuyu veya süreyi düzelt ve **Kaydet** seç. Yalnız adı değiştirirsen süre dilimleri ve kalan süre korunur. Devam eden çalışma için doğrudan kartın konu alanını kullan.
+- Konular yerel arşivde tutulur. Bunları görmek için arkadaş sunucusuna bağlanman gerekmez. [Arkadaş paylaşımı](Accounts.md) için ayrı bir HTTPS sunucusu gerekir. Bu özelliği açarsan arkadaşların çalışma durumunu ve bugünkü toplam süreni görür. Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır.
+
+![Dört tur ve üç konulu örnek gün](Previews/FocusHistory.png)
+
+[Önceki gün](Previews/FocusPastDay.png) · [Tur listesi](Previews/FocusSessions.png) · [Kalemle düzenleme](Previews/FocusSessionEdit.png) · [Kayıt sonrası](Previews/FocusRenamed.png)
+
+## Çalışıyorum kartı
+
+Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.
+
+Etkin bir çalışma yoksa devam eden mola **Moladasın** olarak görünür. Duraklatılmış, sıfırlanmış ve alarm çalan sayaçlar süreye eklenmez. Paylaşım açıksa, o sırada etkin tur olmadığında arkadaşların seni çevrimiçi görür. Mac uyuduğunda, oturum kilitlendiğinde veya Orbit’ten çıkıldığında durumun **Dışarıda** olur.
+
+**Bugün · Tüm sayaçlar** arşivdeki saat dilimine göre o günün net toplamını gösterir. Aynı saniyede çalışan sayaçlar bir kez sayılır. Ders Odak dışındaki sayaçların yalnızca o günkü etkin zaman aralıkları yerel düzenle kaydedilir. Mola, uyku, kilitli oturum ve Orbit’in kapalı kaldığı süre otomatik toplama dahil edilmez. **Günlük çalışma** ve **Ders Odak · Son 7 gün** konu geçmişine dayanır. Diğer sayaçlar bu geçmişe otomatik ders kaydı eklemez.
+
+Örneğin 30 dakika Timer çalıştırıp bunun son 10 dakikasında Ders Odak ile fizik çalışırsan **Bugün · Tüm sayaçlar** 30 dakika, **Günlük çalışma → Konular** fizik için 10 dakika gösterir.
+
+## Çalışma süresi nasıl hesaplanır?
+
+Ders Odak turları otomatik kaydedilir. Klasik Timer ve bağımsız Pomodoro otomatik olarak günlük döküme eklenmez.
+
+Odakta SuspendingClock ile yalnız cihazın uyanık olduğu süre ölçülür. Duraklama, uyku ve mola süreleri çalışmaya eklenmez. Normal çıkışta, uykuya geçince ve oturumu kilitlediğinde Ders Odak duraklar. Beklenmedik kapanışta son kalıcı kontrol noktasından duraklatılmış halde açılır. Kontrol noktası aralığı yaklaşık 10 saniyedir. Kapanmadan hemen önceki kaydedilememiş süreyi **Günlük çalışma → Oturumlar** bölümünden düzeltebilirsin.
+
+Hızlı panelde Bugün ve Son 7 gün, arşivde yazan saat dilimine göre hesaplanır. Çakışan saniyeler ilk başlayana, aynı anda başlayan aralıklar ders adı sırasına göre tek kez yazılır. **Oturumlar** sekmesinde durmuş veya tamamlanmış kaydın etiketini ve süresini düzenleyip onayla. Duraklatılmış oturumun düzeltilen süresi hedeften küçük olmalıdır. Kalan süre buna göre güncellenir. Süre kısaltılırsa sondan kesilir, uzatılırsa son aralık genişler.
+
+## Klasik Timer ile çalışmayı kaydetme
+
+Sayaç bitince alarmı kapatıp **Çalışma olarak kaydet** seçeneğini kullan. Orbit aynı turu bir kez ekler. Elle kayıtta toplam süre, bitişten geriye doğru tek bir aralık olarak işlenir. Sayacı duraklattıysan veya Mac uyuduysa sürenin günler arasındaki dağılımı yaklaşık olabilir.
+
+## Doğrulama
+
+`swift test --filter FocusTests` ve `swift test --filter TopicHistoryTests` sahte saat ve bildirim katmanları kullanır. O06–O10 için çift tıklama, reset, bağımsız sayaçlar, uyku, kurtarma, 15 dakika net çalışma, takvim sınırları, 23 saatlik gün, çakışma, yinelenen kayıtları önleme, arşiv düzeltme ve saat sıçramalarını sınar. `Scripts/focus.sh` uygulamanın kendi test pencerelerinde konu ve süre girişi, gün seçimi, kalemle düzenleme ve kayıt işlemini sınar. Ekran görüntüleri sentetik verilerle üretilir. Fiziksel uyku ve izinli macOS bildirimi bu testlerin dışında kalır.

@@ -1,0 +1,65 @@
+# Çalışma alanı, araçlar ve yerel veri
+
+Katalogdan bir widget seç, masaüstüne yerleştir ve kartın üzerindeki kontrolleri kullan. Boyut, görünüm, konum ve silme işlemleri sağ tık menüsünde. Katalog önizlemeleri dosya okumaz, kamera açmaz, komut çalıştırmaz ve izin istemez.
+
+## Çalışma alanı
+
+| Widget | Kullanım ve sınırlar |
+| --- | --- |
+| Not | Doğrudan yaz, **+** ile sekme ekle, silmeyi onayla. Dört font, dört boyut ve beş kâğıt rengi var. Metinler düzen dosyasında düz metin olarak tutulur. |
+| Günün sözü | Yerel hazır cümlelerin arasında tıklayarak ilerle. Günlük, saatlik veya elle değişim seç. **Düzenle** alanına satır başına bir söz yazabilirsin. |
+| Fotoğraflar | **Seç** ile bir görsel veya klasör seç. Klasörün ilk düzeyindeki görseller ad sırasıyla gösterilir. Elle veya 10, 30, 120 saniyelik geçiş seç. Klasör listesini yenilemek için yeniden seç. |
+| Uygulamalar | Uygulama paketini ekle, adına tıklayarak çalıştır. Yeşil nokta çalışan uygulamaları gösterir. Liste 5 saniyede bir denetlenir. |
+| Kestirmeler | Kestirmeler’deki tam adı ekle. En fazla 12 kayıt desteklenir. Tıklayıp onayladığında macOS `shortcuts://run-shortcut` URL’sini açar. Çalışma sonucu izlenmez. |
+| Akıllı ev | En fazla 6 sahneyi mevcut Kestirmeler üzerinden çalıştırır. Bu kestirmelerin işlemleri ve olası veri aktarımları kendi yapılandırmana bağlıdır. Home Assistant bağlantısı veya canlı cihaz durumu yok. |
+| Git projesi | Güvendiğin çalışma klasörünü seç. Yerel `git status` ve `git log` dakikada bir çalışır. Branch, stage durumu, izlenmeyen öğeler, çakışmalar, upstream farkları ve dört commit okunur. Fetch yok. Alt modüller atlanır, izlenmeyen klasörler tek kayıt sayılabilir. Büyük çıktıda 256 KB sınırı bildirilir. |
+| Okuma listesi | http/https adresini ekle veya URL bırak. Adrese tıklamak tarayıcıyı açar, onay işareti yerel listeden çıkarır. Adres başlığı veya önizlemesi indirilmez. |
+
+Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın yerel düzen dosyasında saklanır. Gizli anahtar içeren bir bağlantıyı okuma listesine ekleme. Bir yolu kaldırmak ilgili dosyayı silmez.
+
+## Araçlar
+
+- **Pano** yalnızca **İzlemeyi başlat** sonrasında değişen metinleri tutar. Son 20 benzersiz metin bellekte kalır. Durdurunca silinir. 64 KiB üzerindeki metinleri ve bazı gizli veya geçici pano türlerini atlar. Her uygulama hassas içeriği etiketlemez.
+- **Dosya rafı** bir dosyayı eklemeyi veya sürükleyip bırakmayı, açmayı, dışarı sürüklemeyi ve listeden çıkarmayı destekler. Dosya kopyası oluşturmaz.
+- **Klasör** seçilen tek klasörün ilk düzeyini yaklaşık 5 saniyede bir günceller. Gizli dosyalar gösterilmez. Tıklama varsayılan uygulamayı açar.
+- **Çöp Sepeti** açıldığında değil, **Say** düğmesine bastığında Finder’dan Automation izniyle öğe sayısını sorgular. 30 saniyede bir yeniler. Çöpü boşaltmaz veya boyutunu taramaz.
+- **Hesap makinesi** tuşları, klavyeyle ifadeleri, ondalık virgülü, işlem önceliğini, parantezleri ve yüzdeyi destekler. Örneğin `200 + 10%` sonucu `220`. **Sütun topla** ile panodaki her satır ayrı ifade olarak değerlendirilir. Geçmiş bellekte en fazla 25 işlem tutar.
+- **Birim çevirici** uzunluk, kütle, sıcaklık, hız, alan, hacim, zaman, veri ve oranları dönüştürür. Özel birim tanımlama yok.
+- **Parola üreteci** yalnızca **Üret** ile sistemin rastgele sayı üretecini kullanır. 8–32 karakter, isteğe bağlı semboller ve teorik bit sayısı sunar. Kopyalama, gizli ve geçici işaretli sistem panosuna yazar. **Unut** panoya daha önce yazılmış metni silmez. Uygulama parolayı düzen dosyasına yazmaz.
+- **Araç kutusu** bir süre boyunca veya durdurana kadar boşta uyumayı önlemek için IOKit assertion kullanır. Ekranı açık tutmak isteğe bağlıdır. Kalıcı enerji tercihlerini değiştirmez. Sistem anahtarları veya diski çıkarma işlemi yok.
+- **Dosya araçları** PNG, JPG ve HEIC dönüştürme, küçültme, tek PDF sayfasını görsele aktarma, Vision ile metin veya QR okuma ve metinden QR PNG oluşturma sunar. Toplu PDF dışa aktarımı yok. Tam çözünürlükte dönüştürme 48 megapiksel ile sınırlı. Kaynak dosya değiştirilmez. Kayıt için yeni dosya adı seç.
+- **Terminal** dokuz salt okunur komutu elle veya 5, 15, 60 saniyede bir çalıştırır. Menüdeki komutları tam olarak gir. Serbest shell, pipe veya ek argüman desteklenmez.
+- **Metin karşılaştır** satır veya sözcük bazında ekleme ve çıkarmaları gösterir. Sözcük modunda boşluk farklarını yok sayar. Metinler bellektedir. Toplam 1.600 satır veya sözcük ve 128 KiB altındaki girdiler desteklenir.
+
+## İsteğe bağlı bağlantılar
+
+**Anımsatıcılar** erişim istendiğinde EventKit kullanır. Tamamlanmamış kayıtlar son tarihe ya da önceliğe göre sıralanır. Geciken tarihler kırmızıdır. Görevi bitirme veya yarına taşıma ancak onaydan sonra Anımsatıcılar’a kaydedilir. İlgili hesabın kendi eşzamanlama kuralları geçerlidir.
+
+**Keyif → Müzik** bağlandığında açık Apple Music veya Spotify uygulamasıyla Apple Events üzerinden haberleşir. Başlık ve sanatçı görünür. Oynat, duraklat, önceki ve sonraki düğmelerini kullanabilirsin. Bu görünüm kapak görseli indirmez. Albüm kapağı ve parça içinde ileri ya da geri gitmek için **Tümü → [Now Playing](Personal.md)** kartını kullan.
+
+**Ayna** yalnızca **Kamerayı aç** düğmesi ve macOS izni ile çalışır. AVFoundation önizlemesi ses girişi veya dosya çıktısı oluşturmaz. Pencere tamamen kapandığında macOS’un occlusion bildirimi, uyku veya kullanıcı değişimi kamerayı durdurur. Kısmen görünür pencere açık kabul edilir. Yeniden başlatmak için düğmeye bas.
+
+## AI Limitleri
+
+Kartı **Geliştirme** veya **Tümü** sekmesinden ekle. **Codex → ChatGPT ile giriş yap** seçeneği, bu Mac’te kurulu imzalı Codex aracını kullanır. Tarayıcıda giriş yaptığında Codex CLI, Orbit için ayrı bir oturum açar. Kod editöründeki oturumun ayrı kalır. Kart görünürken hesabın sunduğu kalan kullanım yüzdelerini ve yenilenme saatlerini dakikada bir günceller. Dairesel okla elle yenileyebilirsin.
+
+Claude, Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıcının kullanım sayfasına gider. Bu hizmetlerin limitleri kartta gösterilmez. Codex aracı bulunamadığında da tarayıcıdan kullanım sayfasına ulaşabilirsin. [Giriş, limitler ve oturumu kapatma](Limits.md) hakkında ayrıntılı bilgi alabilirsin.
+
+## Yerel CSV’den gelir özeti
+
+Dosyayı kendin seçersin. **Yenile** aynı dosyayı tekrar okur. **Kapat** ile oturumdaki seçim bırakılır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
+
+**Gelir** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Desteklenen başlık örneği aşağıda.
+
+```csv
+date,currency,amount
+2026-03-21,TRY,125.25
+2026-03-21,TRY,-5.25
+2026-03-22,EUR,8.00
+```
+
+`tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
+
+## Test kapsamı
+
+`Tests/Tools/WorkTests.swift` yapay girdilerle ifade çözümleme, birim dönüşümü, metin farkı, Git durum ayrıştırma, sınırlı komut listesi, CSV özetleri ve PNG biçiminde QR üretimini denetler. Kişisel dosyalar, parola üretimi, aygıtlar, izinler ve diğer uygulamaların otomasyonu bu testlerde kullanılmaz.

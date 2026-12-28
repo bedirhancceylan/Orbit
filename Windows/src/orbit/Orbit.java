@@ -1,0 +1,352 @@
+package orbit;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.nio.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.List;
+import java.util.concurrent.*;
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.plaf.basic.BasicTextFieldUI;
+import javax.swing.text.JTextComponent;
+
+/** Windows entry point. All model changes are made on the Swing event thread. */
+public final class Orbit implements Gallery.Host {
+    final Board board;
+    final Gallery gallery;
+    JFrame frame;
+    private WindowsDesktop desktop;
+    private TrayIcon tray;
+    private Writer writer;
+    private boolean closing;
+    private Rectangle normalBounds;
+    private final Color border=new Color(50,52,70);
+    Orbit(Board board) {
+        this.board=board;
+        gallery=new Gallery(board,this);
+        scrollbars(gallery);
+        gallery.query.setUI(new BasicTextFieldUI(){
+            @Override protected void paintSafely(Graphics graphics){
+                super.paintSafely(graphics);
+                if(!gallery.query.getText().isEmpty()||gallery.query.hasFocus())return;
+                Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);g.setColor(Cards.muted);
+                g.setFont(gallery.query.getFont().deriveFont(12f));
+                g.drawString("Widget ara    Ctrl + F",13,(gallery.query.getHeight()+9)/2);g.dispose();
+            }
+        });
+    }
+    private static void scrollbars(Container current){
+        if(current instanceof JScrollPane pane){
+            JScrollBar bar=pane.getVerticalScrollBar();bar.setOpaque(false);
+            bar.setUI(new BasicScrollBarUI(){
+                private JButton empty(){JButton b=new JButton();b.setPreferredSize(new Dimension());return b;}
+                @Override protected JButton createDecreaseButton(int direction){return empty();}
+                @Override protected JButton createIncreaseButton(int direction){return empty();}
+                @Override protected void paintTrack(Graphics g,JComponent c,Rectangle r){}
+                @Override protected void paintThumb(Graphics g,JComponent c,Rectangle r){
+                    g.setColor(isThumbRollover()?Cards.muted:new Color(75,78,104));
+                    g.fillRoundRect(r.x+2,r.y,Math.max(2,r.width-3),r.height,6,6);
+                }
+            });
+            return;
+        }
+        for(Component child:current.getComponents())if(child instanceof Container sub)scrollbars(sub);
+    }
+    public static void main(String[] args) {
+        if(args.length>0){
+            // These paths are deliberately independent of user accounts, settings and Explorer.
+            System.setProperty("java.awt.headless","true");
+            try{
+                if(args.length!=2)throw new IllegalArgumentException();
+                command(args[0],Path.of(args[1]));
+            }catch(Exception ex){
+                System.err.println("Orbit doğrulama komutu tamamlanamadı. "+ex.getClass().getSimpleName());
+                System.exit(1);
+            }
+            return;
+        }
+        if(GraphicsEnvironment.isHeadless())throw new IllegalStateException("Orbit bir Windows masaüstü gerektirir.");
+        try{
+            String base=System.getenv("LOCALAPPDATA");
+            if(base==null||base.isBlank()||!Path.of(base).isAbsolute())throw new IOException();
+            Path home=Path.of(base).resolve("Orbit");
+            Board data=new Board(home);
+            TimeCards.initialize(home);
+            SwingUtilities.invokeLater(()->{
+                try{new Orbit(data).start();}
+                catch(RuntimeException ex){
+                    JOptionPane.showMessageDialog(null,"Masaüstü açılamadı. Orbit’i yeniden başlat.","Orbit",JOptionPane.ERROR_MESSAGE);
+                    System.exit(1);
+                }
+            });
+        }catch(Exception ex){
+            boolean inUse=ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten");
+            JOptionPane.showMessageDialog(null,inUse?"Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla.":
+                "Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.",
+                "Orbit",inUse?JOptionPane.INFORMATION_MESSAGE:JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    void start(){
+        frame=new JFrame("Orbit");
+        frame.setUndecorated(true);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        frame.setIconImages(List.of(Cards.icon(16),Cards.icon(32),Cards.icon(48),Cards.icon(128)));
+        frame.setContentPane(content());
+        Rectangle area=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        int w=Math.min(1160,area.width),h=Math.min(794,area.height);
+        frame.setMinimumSize(new Dimension(Math.min(840,w),Math.min(525,h)));
+        frame.setBounds(area.x+(area.width-w)/2,area.y+(area.height-h)/2,w,h);
+        frame.addWindowListener(new WindowAdapter(){
+            public void windowClosing(WindowEvent event){hideCatalog();}
+            public void windowIconified(WindowEvent event){if(tray!=null)hideCatalog();}
+        });
+        writer=new Writer(board,()->status("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et."));
+        desktop=new WindowsDesktop(this);
+        tray=installTray();
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::shortcut);
+        showCatalog();
+        desktop.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(()->{
+            try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
+        },"Orbit • son kayıt"));
+        if(tray==null)status("Bildirim alanı kullanılamıyor. Küçültülen katalog görev çubuğunda kalır.");
+    }
+    private boolean shortcut(KeyEvent e){
+        if(e.getID()!=KeyEvent.KEY_PRESSED||!e.isControlDown()||e.isAltDown()||e.isShiftDown())return false;
+        Component source=e.getComponent();
+        Window target=source instanceof Window w?w:SwingUtilities.getWindowAncestor(source);
+        if(target!=frame&&!desktop.tiles.containsKey(target))return false;
+        if(e.getKeyCode()==KeyEvent.VK_Z&&(!(source instanceof JTextComponent)||source==gallery.query&&gallery.query.getText().isEmpty())){undo();return true;}
+        if(e.getKeyCode()==KeyEvent.VK_F){showCatalog();gallery.query.requestFocusInWindow();gallery.query.selectAll();return true;}
+        return false;
+    }
+    /** Same chrome for the interactive window and the headless catalog capture. */
+    private JPanel content(){
+        JPanel pane=new JPanel(new BorderLayout());pane.setBackground(Cards.bg);
+        pane.setBorder(BorderFactory.createLineBorder(border));pane.add(gallery);
+        JPanel title=new JPanel(new BorderLayout());title.setBackground(new Color(24,25,37));title.setPreferredSize(new Dimension(0,34));
+        JLabel caption=new JLabel("   Orbit  /  Masaüstüm");caption.setForeground(Cards.muted);
+        caption.setFont(new Font("Dialog",Font.BOLD,12));title.add(caption);
+        JPanel buttons=Gallery.plain(new GridLayout(1,3,3,0));
+        String[] names={"−","□","×"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
+        for(int i=0;i<3;i++){
+            JButton b=Gallery.button(names[i],i==1?this::maximize:this::hideCatalog);
+            b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
+            b.setBackground(i==2?new Color(82,44,62):title.getBackground());b.setToolTipText(hints[i]);
+            b.getAccessibleContext().setAccessibleName(hints[i]);buttons.add(b);
+        }
+        title.add(buttons,BorderLayout.EAST);pane.add(title,BorderLayout.NORTH);
+        MouseAdapter drag=new MouseAdapter(){
+            Point grab;
+            public void mousePressed(MouseEvent e){
+                if(SwingUtilities.isLeftMouseButton(e))grab=SwingUtilities.convertPoint(caption,e.getPoint(),frame);
+            }
+            public void mouseDragged(MouseEvent e){
+                if(grab==null||normalBounds!=null)return;
+                Point p=e.getLocationOnScreen();Rectangle r=WindowsDesktop.screen(p);
+                int x=Math.max(r.x+100-frame.getWidth(),Math.min(r.x+r.width-100,p.x-grab.x));
+                int y=Math.max(r.y,Math.min(r.y+r.height-34,p.y-grab.y));
+                frame.setLocation(x,y);
+            }
+            public void mouseReleased(MouseEvent e){grab=null;}
+            public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2)maximize();}
+        };
+        caption.addMouseListener(drag);caption.addMouseMotionListener(drag);
+        JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new JLabel("  ◢ ");
+        grip.setForeground(Cards.muted);grip.setPreferredSize(new Dimension(26,14));
+        grip.setCursor(Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR));
+        MouseAdapter size=new MouseAdapter(){
+            Point start;Dimension initial;
+            public void mousePressed(MouseEvent e){start=e.getLocationOnScreen();initial=frame.getSize();}
+            public void mouseDragged(MouseEvent e){
+                if(start==null||normalBounds!=null)return;
+                Point p=e.getLocationOnScreen();Dimension min=frame.getMinimumSize();
+                frame.setSize(Math.max(min.width,initial.width+p.x-start.x),Math.max(min.height,initial.height+p.y-start.y));
+            }
+            public void mouseReleased(MouseEvent e){start=null;}
+        };
+        grip.addMouseListener(size);grip.addMouseMotionListener(size);
+        bottom.add(grip,BorderLayout.EAST);pane.add(bottom,BorderLayout.SOUTH);return pane;
+    }
+    private void maximize(){
+        if(normalBounds==null){
+            normalBounds=frame.getBounds();frame.setBounds(WindowsDesktop.screen(WindowsDesktop.center(normalBounds)));
+        }else{frame.setBounds(normalBounds);normalBounds=null;}
+    }
+    private TrayIcon installTray(){
+        if(!SystemTray.isSupported())return null;
+        try{
+            PopupMenu menu=new PopupMenu();
+            MenuItem open=new MenuItem("Orbit’i aç"),group=new MenuItem("Toplu seç"),leave=new MenuItem("Orbit’ten çık");
+            open.addActionListener(e->showCatalog());group.addActionListener(e->arrange());leave.addActionListener(e->exit());
+            MenuItem mute=new MenuItem("Alarmları sustur");
+            mute.addActionListener(e->silence());
+            menu.add(open);menu.add(group);menu.add(mute);menu.addSeparator();menu.add(leave);
+            TrayIcon icon=new TrayIcon(Cards.icon(32),"Orbit",menu);icon.setImageAutoSize(true);
+            icon.addMouseListener(new MouseAdapter(){
+                public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))showCatalog();}
+            });
+            icon.addActionListener(e->showCatalog());SystemTray.getSystemTray().add(icon);return icon;
+        }catch(AWTException|RuntimeException ex){return null;}
+    }
+    void status(String text){gallery.status.setText(text);gallery.status.setToolTipText(text);}
+    void showCatalog(){
+        if(closing)return;
+        desktop.finishArrange();desktop.cancel();
+        if(WindowsDesktop.screens().stream().noneMatch(r->r.intersects(frame.getBounds()))){
+            frame.setLocationRelativeTo(null);normalBounds=null;
+        }
+        frame.setExtendedState(Frame.NORMAL);frame.setVisible(true);frame.toFront();frame.requestFocus();
+    }
+    @Override public void hideCatalog(){
+        desktop.cancel();
+        if(tray!=null)frame.setVisible(false);
+        else frame.setExtendedState(Frame.ICONIFIED);
+    }
+    @Override public void addCard(String kind,Point where){desktop.add(kind,where);}
+    @Override public void ghost(String kind,Point where,BufferedImage image){desktop.ghost(kind,where,image);}
+    @Override public void cancel(){desktop.cancel();}
+    @Override public void favorite(String kind){
+        if(!board.stars.add(kind))board.stars.remove(kind);
+        gallery.refresh();changed();
+    }
+    @Override public void arrange(){desktop.arrange();}
+    @Override public void undo(){desktop.cancel();desktop.undo();}
+    @Override public void silence(){
+        int count=0;
+        for(var tile:desktop.tiles.values())if(TimeCards.silence(tile.view()))count++;
+        status(count==0?"Şu anda çalan alarm yok.":"Alarmlar susturuldu.");
+    }
+    @Override public void icons(boolean on){
+        board.protectIcons=on;changed();
+        if(on)desktop.readIcons();
+        else {desktop.icons=List.of();desktop.reflow();}
+        status(on?"Explorer simgeleri izleniyor.":"Yalnızca Orbit kartları birbirinden ayrı tutuluyor.");
+    }
+    void changed(){
+        if(!EventQueue.isDispatchThread()){EventQueue.invokeLater(this::changed);return;}
+        if(!closing)writer.schedule(board.snapshot());
+    }
+    @Override public void exit(){
+        if(closing)return;
+        closing=true;desktop.cancel();desktop.finishArrange();
+        try{
+            writer.schedule(board.snapshot());
+            writer.finishPending();
+        }catch(Exception ex){
+            closing=false;showCatalog();
+            if(JOptionPane.showConfirmDialog(frame,"Son değişiklikler kaydedilemedi. Kaydetmeden çıkılsın mı?",
+                "Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+            closing=true;
+        }
+        desktop.stop();writer.close();
+        if(tray!=null)SystemTray.getSystemTray().remove(tray);
+        frame.dispose();
+        try{board.close();}catch(IOException ignored){}
+        System.exit(0);
+    }
+
+    /** Coalesce rapid edits. Only immutable snapshots reach the one I/O thread. */
+    static final class Writer implements AutoCloseable {
+        private final Board board;
+        private final Runnable failed;
+        private final ScheduledThreadPoolExecutor queue=new ScheduledThreadPoolExecutor(1,r->{
+            Thread t=new Thread(r,"Orbit • çalışma alanı");t.setDaemon(true);return t;
+        });
+        private ScheduledFuture<?> pending;
+        private Properties latest;
+        Writer(Board board,Runnable failed){this.board=board;this.failed=failed;queue.setRemoveOnCancelPolicy(true);}
+        synchronized void schedule(Properties snapshot){
+            if(queue.isShutdown())return;
+            latest=snapshot;
+            if(pending!=null)pending.cancel(false);
+            pending=queue.schedule(()->{
+                try{write(snapshot);}catch(IOException|RuntimeException ex){EventQueue.invokeLater(failed);}
+            },240,TimeUnit.MILLISECONDS);
+        }
+        private void write(Properties data)throws IOException{
+            board.save(data);
+            synchronized(this){if(latest==data)latest=null;}
+        }
+        void finishPending()throws Exception{
+            Future<?> task;
+            synchronized(this){
+                if(queue.isShutdown()||latest==null)return;
+                if(pending!=null)pending.cancel(false);
+                Properties snapshot=latest;
+                task=queue.submit(()->{write(snapshot);return null;});
+            }
+            task.get(8,TimeUnit.SECONDS);
+        }
+        @Override public synchronized void close(){
+            if(pending!=null)pending.cancel(false);
+            queue.shutdown();
+        }
+    }
+
+    static void command(String option,Path output)throws Exception{
+        // Refuse a pre-existing path, including a link. CREATE_NEW also closes
+        // the race between rendering and opening the requested destination.
+        if(Files.exists(output,LinkOption.NOFOLLOW_LINKS))throw new FileAlreadyExistsException(output.toString());
+        switch(option){
+            case "--icon" -> Files.write(output,iconBytes(),StandardOpenOption.CREATE_NEW);
+            case "--self-test" -> {
+                SwingUtilities.invokeAndWait(Orbit::checkPreviews);
+                Files.writeString(output,"OK",StandardOpenOption.CREATE_NEW);
+            }
+            case "--preview" -> {
+                Path scratch=Files.createTempDirectory("orbit-preview-");
+                try(Board temp=new Board(scratch)){
+                    BufferedImage page=new BufferedImage(1160,794,BufferedImage.TYPE_INT_ARGB);
+                    SwingUtilities.invokeAndWait(()->{
+                        JPanel pane=new Orbit(temp).content();pane.setSize(page.getWidth(),page.getHeight());Cards.layout(pane);
+                        Graphics2D g=page.createGraphics();Cards.quality(g);pane.printAll(g);g.dispose();
+                    });
+                    Files.write(output,png(page),StandardOpenOption.CREATE_NEW);
+                }finally{
+                    Files.deleteIfExists(scratch.resolve("orbit.lock"));Files.deleteIfExists(scratch);
+                }
+            }
+            default -> throw new IllegalArgumentException();
+        }
+    }
+    static void checkPreviews(){
+        if(Cards.list.isEmpty()||new HashSet<>(Cards.list).size()!=Cards.list.size())throw new IllegalStateException();
+        for(String kind:Cards.list){
+            BufferedImage image=Cards.preview(kind);Dimension size=Cards.size(kind);
+            if(image.getWidth()!=size.width||image.getHeight()!=size.height)throw new IllegalStateException(kind);
+            int visible=0;
+            for(int x=2;x<size.width;x+=2)for(int y=2;y<size.height;y+=2){
+                int rgb=image.getRGB(x,y);
+                if((rgb>>>24)>128&&((rgb&255)>140||((rgb>>>8)&255)>140||((rgb>>>16)&255)>140))visible++;
+            }
+            if(visible<12)throw new IllegalStateException("Boş önizleme: "+kind);
+        }
+    }
+    private static byte[] png(BufferedImage image)throws IOException{
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        if(!ImageIO.write(image,"png",buffer))throw new IOException();
+        return buffer.toByteArray();
+    }
+    static byte[] iconBytes()throws IOException{
+        int[] sizes={16,20,24,32,40,48,64,128,256};
+        int offset=6+16*sizes.length;
+        List<byte[]> data=new ArrayList<>();
+        for(int size:sizes)data.add(png(Cards.icon(size)));
+        int total=offset+data.stream().mapToInt(a->a.length).sum();
+        ByteBuffer ico=ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN);
+        ico.putShort((short)0).putShort((short)1).putShort((short)sizes.length);
+        for(int i=0;i<sizes.length;i++){
+            int size=sizes[i],length=data.get(i).length;
+            ico.put((byte)size).put((byte)size).putShort((short)0).putShort((short)1).putShort((short)32);
+            ico.putInt(length).putInt(offset);offset+=length;
+        }
+        for(byte[] item:data)ico.put(item);
+        return ico.array();
+    }
+}

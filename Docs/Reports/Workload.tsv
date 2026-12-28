@@ -1,0 +1,7 @@
+revision	run	writes14ms	searches80ms
+before	1	100.19	94.71
+before	2	100.01	93.84
+before	3	100.86	95.13
+after	1	53.85	7.67
+after	2	51.86	7.59
+after	3	50.81	7.60

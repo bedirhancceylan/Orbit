@@ -1,0 +1,246 @@
+import Foundation
+import Darwin
+
+/// All reads and writes go through one serial writer. A process lock and exact
+/// snapshot comparison guard even unbundled launches from Xcode.
+final class LayoutFile {
+    enum Problem:Error,LocalizedError {
+        case newer, unreadable, corrupt, readOnly, conflict, invalid, full
+        var errorDescription:String? {
+            switch self {
+            case .newer:return "Bu kayıt daha yeni bir Orbit sürümü gerektiriyor."
+            case .unreadable:return "Kayıt okunamıyor. Erişimi kontrol et."
+            case .corrupt:return "Kayıt biçimi bozuk. Özgün dosya korunuyor."
+            case .readOnly:return "Dizine yazma izni yok."
+            case .conflict:return "Başka bir sürüm düzeni değiştirdi. Diskteki kayıt korunuyor."
+            case .invalid:return "Kayıt bütünlük denetimini geçemedi."
+            case .full:return "Diskte yeterli boş alan yok."
+            }
+        }
+    }
+    enum Step { case staging, takeover }
+    struct Archive: Codable {
+        var version=2
+        var items:[Record]
+        var preferences:Preferences?
+        var board:OrbitBoard?
+        var focus:FocusArchive?
+        var counterDay:[StudySpan]?
+        var quarantine:[Data]?
+    }
+    let url:URL
+    private let queue=DispatchQueue(label:"Orbit.layout.writer",qos:.utility)
+    private var previous:Data?
+    // Safe to reuse only while file bytes match the last verified read. The
+    // lock and byte comparisons before both staging and takeover still apply.
+    private var preserveLegacy=false
+    private var preserveRetired=false
+    private var loaded=false
+    private var damaged=false
+    var inject:((Step)throws->Void)?
+    init(url:URL){self.url=url}
+    var backup:URL {url.appendingPathExtension("last-good")}
+    var legacy:URL {url.appendingPathExtension("pre-orbit")}
+    var beforeRetirement:URL {url.appendingPathExtension("pre-4-1")}
+    var staged:URL {url.appendingPathExtension("pending")}
+
+    static func decode(_ data:Data) throws -> Archive {
+        try readArchive(data).archive
+    }
+
+    private static func isLivingDesk(_ row:Record) -> Bool {
+        row.panel == .desk && row.kind == .mac && row.options["orbitMode"] == "living"
+    }
+
+    /// Decode surviving rows, timers and focus history from the original bytes
+    /// even if an older enum case prevents decoding the archive as a whole.
+    private struct Recovery:Decodable {
+        struct Item:Decodable {
+            let value:Record?
+            init(from decoder:Decoder) throws { value = try? Record(from:decoder) }
+        }
+        let version:Int
+        let items:[Item]
+        let focus:FocusArchive?
+        let counterDay:[StudySpan]?
+        let preferences:Preferences?
+        let quarantine:[Data]?
+    }
+    private struct BoardOnly:Decodable { let board:OrbitBoard? }
+
+    /// Only these exact historical identifiers are eligible for retirement.
+    /// Validate the full record against the existing schema with the obsolete
+    /// identifiers omitted. Never use the validation stand-in as a widget.
+    private static func retiredID(_ object:Any, decoder:JSONDecoder) -> UUID? {
+        guard var fields = object as? [String:Any], let kind = fields["kind"] as? String else {return nil}
+        let oldCourse = kind == "folder" && fields["panel"] as? Int == 24
+        let oldTokens = kind == "ai" && (fields["panel"] == nil || fields["panel"] is NSNull)
+        guard oldCourse || oldTokens else {return nil}
+        fields.removeValue(forKey:"panel")
+        fields["kind"] = Kind.folder.rawValue
+        guard let bytes = try? JSONSerialization.data(withJSONObject:fields),
+              let row = try? decoder.decode(Record.self,from:bytes),
+              OrbitLocation(row).valid, row.timer.validForStorage else {return nil}
+        return row.id
+    }
+
+    private static func readArchive(_ data:Data) throws -> (archive:Archive, retired:Bool) {
+        guard data.count<64*1024*1024 else {throw Problem.corrupt}
+        let decoder=JSONDecoder()
+        var archive:Archive
+        var removed=Set<UUID>()
+        var removedFavorite=false
+        var seen=Set<UUID>()
+        func valid(_ row:Record) -> Bool {
+            OrbitLocation(row).valid && row.timer.validForStorage &&
+                (row.panel.map{$0.kind==row.kind} ?? true) && seen.insert(row.id).inserted
+        }
+        // Intact layouts, including layouts with only a retired desk mode,
+        // need just one decode. Unknown identifiers enter the recovery path.
+        if let intact=try? decoder.decode(Archive.self,from:data),
+           intact.items.count < 20000, intact.items.allSatisfy(valid) {
+            archive=intact
+            for row in intact.items where isLivingDesk(row) {removed.insert(row.id)}
+            if !removed.isEmpty {archive.items.removeAll {removed.contains($0.id)}}
+        } else {
+            guard let tree=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any],
+                  let version=tree["version"] as? Int else {throw Problem.corrupt}
+            if version>2 {throw Problem.newer}
+            guard version>=1,let list=tree["items"] as? [Any],list.count<20000,
+                  let recovery=try? decoder.decode(Recovery.self,from:data),
+                  recovery.version==version,recovery.items.count==list.count else {throw Problem.corrupt}
+            let board:OrbitBoard?
+            if let current=try? decoder.decode(BoardOnly.self,from:data) {
+                board=current.board
+            } else {
+                guard var fields=tree["board"] as? [String:Any],
+                      let ids=fields["favorites"] as? [Any],
+                      ids.contains(where:{$0 as? Int == 24}) else {throw Problem.corrupt}
+                fields["favorites"]=ids.filter{$0 as? Int != 24}
+                guard let cleaned=try? decoder.decode(OrbitBoard.self,from:JSONSerialization.data(withJSONObject:fields)) else {throw Problem.corrupt}
+                board=cleaned
+                removedFavorite=true
+            }
+            archive=Archive(version:version,items:[],preferences:recovery.preferences,board:board,
+                            focus:recovery.focus,counterDay:recovery.counterDay)
+            var rejected=recovery.quarantine ?? []
+            seen.removeAll(keepingCapacity:true)
+            for (item,raw) in zip(recovery.items,list) {
+                if let row=item.value,valid(row) {
+                    if isLivingDesk(row) {removed.insert(row.id)}
+                    else {archive.items.append(row)}
+                } else if item.value == nil,let id=retiredID(raw,decoder:decoder),seen.insert(id).inserted {
+                    removed.insert(id)
+                } else {
+                    rejected.append(try JSONSerialization.data(withJSONObject:raw,options:[.fragmentsAllowed,.sortedKeys]))
+                }
+            }
+            archive.quarantine=rejected.isEmpty ? nil : rejected
+        }
+        if archive.version>2 {throw Problem.newer}
+        guard archive.version>=1,archive.version==1 || (archive.board != nil && archive.focus != nil) else {throw Problem.corrupt}
+        if let p=archive.preferences, !(0.65...2).contains(p.scale){throw Problem.invalid}
+        if let focus=archive.focus,!focus.validForStorage {throw Problem.invalid}
+        if let spans=archive.counterDay,!PresenceDay.valid(spans,calendar:archive.focus?.calendar ?? .current) {
+            throw Problem.invalid
+        }
+        if archive.board == nil {archive.board=OrbitBoard(archive.items)}
+        archive.board?.normalize(archive.items)
+        // Normalization already repairs every profile, undo, stacks and pins.
+        // Discard only intentional removals from the orphan recovery list.
+        if !removed.isEmpty {archive.board?.orphans.removeAll {removed.contains($0.id)}}
+        if archive.focus == nil {archive.focus=FocusArchive()}
+        return (archive,removedFavorite || !removed.isEmpty)
+    }
+
+    private func contents() throws -> Data? {
+        do {
+            let values=try url.resourceValues(forKeys:[.isSymbolicLinkKey,.fileSizeKey,.isRegularFileKey])
+            guard values.isSymbolicLink != true, values.isRegularFile==true, (values.fileSize ?? 0)<64*1024*1024 else {throw Problem.unreadable}
+            return try Data(contentsOf:url)
+        } catch let e as CocoaError where e.code == .fileReadNoSuchFile || e.code == .fileNoSuchFile {return nil}
+        catch {throw Problem.unreadable}
+    }
+    func load() throws -> Archive? {
+        try queue.sync {
+            damaged=true
+            let bytes=try contents()
+            let loadedFile=try bytes.map(Self.readArchive)
+            let record=loadedFile?.archive
+            preserveLegacy=record?.version==1
+            preserveRetired=loadedFile?.retired ?? false
+            previous=bytes; loaded=true; damaged=record?.quarantine != nil
+            return record
+        }
+    }
+    func read() throws -> [Record] {
+        let a=try load()
+        if a?.quarantine != nil {throw Problem.invalid}
+        return a?.items ?? []
+    }
+    func inspectBackup() throws -> Archive {
+        try queue.sync {
+            for candidate in [backup,beforeRetirement,legacy] {
+                if let data=try? Data(contentsOf:candidate),let a=try? Self.decode(data),a.quarantine==nil{return a}
+            }
+            throw Problem.unreadable
+        }
+    }
+    func save(_ records:[Record],preferences:Preferences?=nil)throws {
+        try commit(Archive(items:records,preferences:preferences,board:OrbitBoard(records),focus:FocusArchive()))
+    }
+    func commit(_ archive:Archive)throws {try queue.sync {try write(archive)}}
+    func enqueue(_ archive:Archive,completion:@escaping (Problem?)->Void) {
+        queue.async {
+            let issue:Problem?
+            do {try self.write(archive);issue=nil}
+            catch {issue=error as? Problem ?? .readOnly}
+            DispatchQueue.main.async {completion(issue)}
+        }
+    }
+    private func write(_ snapshot:Archive)throws {
+        guard !damaged, !snapshot.items.contains(where:Self.isLivingDesk) else {throw Problem.invalid}
+        let directory=url.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            let lock=Darwin.open(url.appendingPathExtension("lock").path,O_CREAT|O_RDWR|O_NOFOLLOW,0o600)
+            guard lock>=0 else {throw Problem.readOnly}
+            defer {Darwin.close(lock)}
+            guard flock(lock,LOCK_EX|LOCK_NB)==0 else {throw Problem.conflict}
+            defer {flock(lock,LOCK_UN)}
+            let current=try contents()
+            guard (loaded && current==previous) || (!loaded && current==nil) else {throw Problem.conflict}
+            var a=snapshot
+            a.version=2
+            let encoder=JSONEncoder()
+            encoder.outputFormatting=[.sortedKeys]
+            let bytes=try encoder.encode(a)
+            guard bytes != current else {return}
+            if let original=current {
+                func preserveOnce(_ destination:URL) throws {
+                    if !FileManager.default.fileExists(atPath:destination.path) {
+                        try original.write(to:destination,options:.atomic)
+                    }
+                    guard try Data(contentsOf:destination)==original else {throw Problem.conflict}
+                }
+                if preserveLegacy {try preserveOnce(legacy)}
+                if preserveRetired {try preserveOnce(beforeRetirement)}
+                try original.write(to:backup,options:.atomic)
+            }
+            try inject?(.staging)
+            try bytes.write(to:staged,options:.atomic)
+            defer { if FileManager.default.fileExists(atPath:staged.path) {try? FileManager.default.removeItem(at:staged)} }
+            let checked=try Self.decode(Data(contentsOf:staged))
+            guard checked.items==a.items, checked.board==a.board,
+                  checked.focus==a.focus, checked.counterDay==a.counterDay, checked.preferences==a.preferences,
+                  checked.quarantine==nil else{throw Problem.invalid}
+            try inject?(.takeover)
+            guard try contents()==current else {throw Problem.conflict}
+            guard Darwin.rename(staged.path,url.path)==0 else{throw errno==ENOSPC ? Problem.full : Problem.readOnly}
+            previous=bytes;loaded=true
+            preserveLegacy=false;preserveRetired=false
+        } catch let issue as Problem {throw issue}
+        catch let error as CocoaError where error.code == .fileWriteOutOfSpace {throw Problem.full}
+        catch {throw Problem.readOnly}
+    }
+}

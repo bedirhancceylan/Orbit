@@ -1,0 +1,12 @@
+phase	sec	cpuPct	cpuPeakPct	MiB	peakMiB	highMiB	threads	visible	panels	hosted	subscriptions	listeners	requests	timers	ticker	pending	retainedWindows	retainedHosts
+idle	3.05	0.74	0.85	126.42	126.42	142.61	12	10	5	5	8	0	0	0	0	0	0	0
+hub	3.04	0.81	1.04	131.28	131.62	142.61	6	11	5	5	8	0	0	0	0	0	0	0
+updates	3.98	28.35	33.05	128.88	136.19	142.61	11	11	5	5	8	0	0	1	1	0	0	0
+hub50	6.32	55.23	64.10	132.38	132.50	142.61	7	10	5	5	8	0	0	1	1	0	0	0
+profiles50	3.86	36.86	42.09	130.64	132.36	142.61	11	10	5	5	8	0	0	1	1	0	0	0
+hiddenTimer	3.06	0.39	0.53	123.81	123.81	142.61	11	0	5	0	8	0	0	1	1	0	0	0
+recovered	3.05	0.63	0.96	129.02	129.06	142.61	7	10	5	5	8	0	0	0	0	0	0	0
+hidden	3.05	0.72	1.39	123.59	123.66	142.61	7	0	5	0	8	0	0	0	0	0	0	0
+shown	3.05	0.79	0.97	128.91	128.97	142.61	7	10	5	5	8	0	0	0	0	0	0	0
+# PASS · 50 Hub cycles, 50 profile switches, 50 updates, 5 search checks, layout reload
+# released 366 windows and 376 hosting views, including warm-up

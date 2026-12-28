@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>Orbit</string>
+    <key>CFBundleDisplayName</key><string>Orbit</string>
+    <key>CFBundleExecutable</key><string>Orbit</string>
+    <key>CFBundleIdentifier</key><string>local.kiyi.desktop</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>4.3.3</string>
+    <key>CFBundleVersion</key><string>14</string>
+    <key>CFBundleIconFile</key><string>Orbit.icns</string>
+    <key>CFBundleDevelopmentRegion</key><string>tr</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSUIElement</key><true/>
+    <key>LSMultipleInstancesProhibited</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Orbit’te takvim widget’ında seçtiğin günün etkinliklerini göstermek için takvim erişimi gerekiyor.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Orbit’te seçtiğin anımsatıcıları listelemek ve onayladığın görevleri güncellemek için erişim gerekiyor.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Orbit, widget’ları dosyaların üzerine koymamak için Finder’dan masaüstü simgelerinin konumlarını alır. Seçtiğin özelliklerde çöp sayısını almak ve müzik çaları denetlemek için de Otomasyon kullanılır.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Orbit, Ayna widget’ını açtığında yerel, kaydedilmeyen kamera önizlemesi için erişim gerekiyor.</string>
+</dict>
+</plist>

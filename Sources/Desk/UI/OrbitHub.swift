@@ -1,0 +1,172 @@
+import SwiftUI
+
+extension OrbitMark {
+    static let icon = NSImage(size:CGSize(width:64,height:64),flipped:false) { _ in
+        guard let c=NSGraphicsContext.current?.cgContext else{return false}
+        c.saveGState(); c.scaleBy(x:1/16,y:1/16); draw(c,small:true); c.restoreGState()
+        return true
+    }
+}
+
+extension Desktop {
+    func draft(_ id:PanelID, in group:OrbitTab = .all)->Tile {
+        let t=Tile(id.record(style:defaultStyle,scale:defaultScale),preview:true)
+        if group == .study || (group == .campus && id == .calendar) {
+            if let (mode,_)=t.availableMode {t.setMode(mode)}
+        }
+        return t
+    }
+    func lookup(_ query:String,group:OrbitTab)->[PanelID] {
+        let needle=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))
+        let list=group.kinds
+        guard !needle.isEmpty else{return group == .favorites ? list.filter{board.favorites.contains($0)} : list}
+        return list.filter{ id in
+            guard group != .favorites || board.favorites.contains(id) else{return false}
+            if id.searchKey.contains(needle) {return true}
+            return id == .three && items.contains { $0.panel == .three && $0.subjectKey.contains(needle) }
+        }
+    }
+}
+
+struct OrbitProfileMenu:View {
+    @ObservedObject var desk:Desktop
+    @State private var editing=false
+    var body:some View {
+        Menu {
+            ForEach(Array(desk.board.profiles.enumerated()),id:\.element.id){ i,p in
+                Button {desk.selectProfile(p.id)} label:{
+                    Label(p.title,systemImage:p.id==desk.board.active ? "checkmark":p.type.icon)
+                }.keyboardShortcut(KeyEquivalent(Character(String((i+1)%10))),modifiers:.command)
+            }
+            Divider()
+            Button(orbitText("Profili düzenle…","Edit profile…")){editing=true}
+            Menu(orbitText("Profil ekle","Add profile")){
+                ForEach(ProfileType.allCases,id:\.self){ type in
+                    Button(type.title){
+                        let p=OrbitProfile(type:type)
+                        desk.board.profiles.append(p);desk.selectProfile(p.id)
+                    }
+                }
+            }
+        } label:{
+            Label(desk.current.title,systemImage:desk.current.type.icon).lineLimit(1)
+        }.frame(maxWidth:143).popover(isPresented:$editing){ProfileEditor(desk:desk)}
+    }
+}
+
+private struct ProfileEditor:View {
+    @ObservedObject var desk:Desktop
+    @Environment(\.dismiss) private var dismiss
+    @State private var name=""
+    @State private var deleting=false
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            Text(orbitText("Profili düzenle","Edit profile")).font(.headline)
+            TextField(desk.current.type.title,text:$name).textFieldStyle(.roundedBorder)
+            Picker(orbitText("Ekran","Display"),selection:Binding(get:{desk.current.display ?? desk.preferredDisplay?.displayKey ?? 0},set:{key in
+                if let screen=NSScreen.screens.first(where:{$0.displayKey==key}) {desk.changeDisplay(screen)}
+            })){
+                ForEach(NSScreen.screens,id:\.displayKey){screen in Text(screen.localizedName).tag(screen.displayKey)}
+            }
+            Picker(orbitText("Görünüm","Style"),selection:Binding(get:{desk.current.style},set:{desk.board.current.style=$0;desk.refreshDefaults()})){
+                Text(orbitText("Genel","Default")).tag(Finish?.none)
+                ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag(Optional($0))}
+            }
+            Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{desk.current.scale},set:{desk.board.current.scale=$0;desk.refreshDefaults()})){
+                Text(orbitText("Genel","Default")).tag(Double?.none)
+                ForEach(Metrics.scales,id:\.self){Text("%\(Int(($0*100).rounded()))").tag(Optional($0))}
+            }
+            Divider()
+            HStack{
+                Button(orbitText("Profili sil","Delete profile"),role:.destructive){deleting=true}.disabled(desk.board.profiles.count<2)
+                Spacer()
+                Button(orbitText("Bitti","Done")){
+                    desk.board.current.name=String(name.trimmingCharacters(in:.whitespacesAndNewlines).prefix(24));desk.save();dismiss()
+                }.keyboardShortcut(.defaultAction)
+            }
+        }.padding(17).frame(width:318).onAppear{name=desk.current.name}
+        .confirmationDialog(orbitText("Profil silinsin mi? Widget’ların ve geçmişin korunur.","Delete profile? Widgets and history will be kept."),isPresented:$deleting){
+            Button(orbitText("Profili sil","Delete profile"),role:.destructive){dismiss();desk.removeProfile(desk.board.active)}
+        }
+    }
+}
+
+struct OrbitHub:View {
+    @ObservedObject var desk:Desktop
+    @State private var search=""
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var typing:Bool
+    private var tiles:[Tile] {
+        var used=Set<UUID>()
+        let group=desk.current.placements.compactMap{desk.item($0.id)}
+        let inProfiles=desk.board.pinned.isEmpty ? Set<UUID>() : Set(desk.board.profiles.flatMap{$0.placements.map(\.id)})
+        let overflow=desk.items.filter{desk.board.pinned.contains($0.id) && !inProfiles.contains($0.id)}
+        let list=desk.activeTimers+group.filter{desk.board.pinned.contains($0.id)}+desk.visibleItems+overflow
+        let key=PanelID.normalized(search)
+        return list.filter { t in used.insert(t.id).inserted && t.catalogMatches(key) }
+    }
+    var body:some View {
+        VStack(spacing:0) {
+            HStack(spacing:10) {
+                Image(nsImage:OrbitMark.icon).resizable().frame(width:33,height:33)
+                OrbitProfileMenu(desk:desk)
+                HStack{
+                    Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+                    TextField(orbitText("Ara","Search"),text:$search).textFieldStyle(.plain).focused($typing)
+                        .onSubmit{if let id=desk.catalog(search,group:search.isEmpty ? .favorites:.all).first {desk.show(id.draft(in:desk))}}
+                }.padding(7).background(.primary.opacity(0.06),in:Capsule())
+                Button {desk.toggleEditing()} label:{Image(systemName:"slider.horizontal.3")}.help(orbitText("Masaüstünü düzenle","Edit desktop"))
+                Button {desk.show()} label:{Image(systemName:"plus")}.help(orbitText("Kataloğu aç","Open catalog"))
+                Button {desk.openMenu()} label:{Image(systemName:"ellipsis")}.help(orbitText("Orbit menüsü","Orbit menu"))
+            }.buttonStyle(.borderless).padding(.horizontal,15).frame(height:58)
+            Divider()
+            ScrollView {
+                VStack(alignment:.leading,spacing:14){
+                    let choices=desk.catalog(search,group:search.isEmpty ? .favorites:.all)
+                    if !choices.isEmpty {
+                        ScrollView(.horizontal,showsIndicators:false) {
+                            HStack{
+                                ForEach(choices) {id in
+                                    Button {desk.show(id.draft(in:desk))} label:{Label(id.name,systemImage:search.isEmpty ? "star.fill":id.kind.icon)}
+                                }
+                            }
+                        }
+                    }
+                    let shown=tiles
+                    if shown.isEmpty {
+                        ContentUnavailableView(orbitText("Masaüstüne ekle","Add to desktop"),systemImage:"square.grid.2x2")
+                        Button(orbitText("Kataloğu aç","Open catalog")){desk.show()}.frame(maxWidth:.infinity)
+                    } else {
+                        LazyVGrid(columns:[GridItem(.adaptive(minimum:236),spacing:12,alignment:.top)],alignment:.center,spacing:12){
+                            ForEach(shown){ t in HubTile(desk:desk,tile:t) }
+                        }
+                    }
+                    Divider()
+                    FocusSummary(store:desk.focus,open:desk.showFocusHistory)
+                }.padding(.horizontal,16).padding(.vertical,14)
+            }
+        }.background(scheme == .dark ? Color.rgb(0x181b2c).opacity(0.94):Color.rgb(0xf3f5ff).opacity(0.93)).background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
+        .overlay(RoundedRectangle(cornerRadius:22,style:.continuous).strokeBorder(.primary.opacity(0.16)))
+        .onChange(of:desk.searchRequest){_,_ in typing=true}
+        .background(Button(""){typing=true}.keyboardShortcut("f").hidden())
+    }
+}
+private struct HubTile: View {
+    let desk:Desktop
+    @ObservedObject var tile:Tile
+    var body:some View {
+        let fit=min(1,242/tile.size.width,204/tile.size.height)
+        VStack(spacing:5){
+            HStack{
+                Text(tile.modeTitle).font(.callout.weight(.medium)).lineLimit(1)
+                Spacer()
+                Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.help(orbitText("Hub’a sabitle","Pin to Hub"))
+                Button{desk.show(tile)}label:{Image(systemName:"ellipsis.circle")}.help(orbitText("Ayrıntılar","Details"))
+            }.padding(.horizontal,4).buttonStyle(.borderless)
+            Card(tile:tile,shadow:false).scaleEffect(fit)
+                .frame(width:tile.size.width*fit,height:tile.size.height*fit)
+                .background {OrbitBackdrop(mode:tile.panel?.rawValue ?? 0).clipShape(RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*fit,style:.continuous))}
+        }
+    }
+}

@@ -1,0 +1,109 @@
+import Foundation
+
+enum StudyTopic {
+    static func clean(_ text:String) -> String {
+        String(text.prefix(72)).split(whereSeparator:\.isWhitespace).joined(separator:" ")
+    }
+    static func name(_ text:String) -> String {
+        let value=clean(text)
+        return value.isEmpty ? orbitText("Odak","Focus") : value
+    }
+    static func key(_ name:String) -> String {
+        name.replacingOccurrences(of:"İ",with:"i").folding(options:.caseInsensitive,locale:nil)
+    }
+    static func grouped(_ values:[String:Double]) -> [String:Double] {
+        // Keep a deterministic spelling even when an older archive mixes case.
+        var display=[String:String](), result=[String:Double]()
+        for raw in values.keys.sorted() {
+            let label=name(raw), id=key(label)
+            if display[id]==nil {display[id]=label}
+            result[display[id] ?? label,default:0] += values[raw] ?? 0
+        }
+        return result
+    }
+}
+
+/// A bounded calendar page. Use the exact next local midnight, including when
+/// a daylight saving transition makes the day shorter or longer than 24 hours.
+struct FocusWeek {
+    let dates:[Date]
+    let today:Date
+    var totals=[Date:[String:Double]]()
+    var ids=[Date:Set<UUID>]()
+    init(around day:Date, now:Date, snapshot:FocusArchive) {
+        let cal=snapshot.calendar
+        today=cal.startOfDay(for:now)
+        // Keep the most recent seven days on one page, even on Mondays.
+        let distance=max(0,cal.dateComponents([.day],from:cal.startOfDay(for:day),to:today).day ?? 0)
+        let first=cal.date(byAdding:.day,value:-(6+(distance/7)*7),to:today) ?? day
+        let boundaries=(0...7).compactMap {cal.date(byAdding:.day,value:$0,to:first)}
+        dates=Array(boundaries.prefix(7))
+        guard boundaries.count==8 else{return}
+        var days=Array(repeating:FocusArchive(timeZone:snapshot.timeZone),count:7)
+        let stop=min(now,boundaries[7])
+        // Index spans rather than session start dates: pauses may last several days.
+        for row in snapshot.sessions.values {
+            for span in row.spans where span.start<stop && span.end>first {
+                for i in 0..<7 where span.end>boundaries[i] && span.start<boundaries[i+1] {
+                    let date=boundaries[i]
+                    guard date<=today else{break}
+                    ids[date,default:[]].insert(row.id)
+                    if date==today {continue}
+                    // Retain the original start to preserve precedence across midnight.
+                    days[i].sessions[row.id,default:FocusEntry(id:row.id,widget:row.widget,label:row.label,started:row.started)].spans.append(span)
+                }
+            }
+        }
+        for i in 0..<7 where !days[i].sessions.isEmpty {
+            totals[boundaries[i]]=days[i].totals(from:boundaries[i],through:boundaries[i+1])
+        }
+    }
+}
+
+extension FocusStore {
+    func week(containing date:Date) -> FocusWeek {
+        let calendar=archive.calendar, day=calendar.startOfDay(for:date), instant=now()
+        if let page=weekPage,page.today==calendar.startOfDay(for:instant),page.dates.contains(day) {return page}
+        let page=FocusWeek(around:day,now:instant,snapshot:report())
+        weekPage=page
+        return page
+    }
+    func day(_ date:Date) -> [String:Double] {
+        let calendar=archive.calendar, start=calendar.startOfDay(for:date), today=calendar.startOfDay(for:now())
+        if start==today {return summary().today}
+        if start>today {return [:]}
+        return week(containing:start).totals[start] ?? [:]
+    }
+    func recentTopics() -> [String] {
+        if let cached=recentNames {return cached}
+        var newest=[String:(Date,String)]()
+        for row in archive.sessions.values {
+            let name=StudyTopic.clean(row.label)
+            let key=StudyTopic.key(name)
+            guard !name.isEmpty,key != "odak",key != "focus" else{continue}
+            let time=row.spans.last?.end ?? row.started
+            if let last=newest[key],last.0>time || (last.0==time && last.1<=name) {continue}
+            newest[key]=(time,name)
+        }
+        let names=newest.values.sorted {$0.0==$1.0 ? $0.1<$1.1 : $0.0>$1.0}.map(\.1)
+        recentNames=names
+        return names
+    }
+
+    /// The user's edit renames the entire unfinished focus turn. Do not touch
+    /// its clock, pause state or completion credit, even for sub-second spans.
+    func setTopic(_ text:String, for tile:Tile) {
+        let input=String(text.prefix(72))
+        if tile.label != input {tile.label=input}
+        guard !tile.isPreview,tile.isStudyMode else{return}
+        if !tile.studyBreak,(tile.timer.running || tile.timer.paused),
+           let run=tile.timer.runID {
+            if tile.options["studyLabel"] != input {tile.options["studyLabel"]=input}
+            let label=StudyTopic.name(input)
+            if let row=archive.sessions[run],row.widget==tile.id,!row.completed,row.label != label {
+                archive.sessions[run]?.label=label
+            }
+        }
+        onChange?()
+    }
+}

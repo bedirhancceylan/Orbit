@@ -1,0 +1,94 @@
+# Orbit widget kataloğu
+
+**Tümü** sekmesinde 27 ana kart ve 73 araç görünümü var. Her tasarım burada bir kez listelenir. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
+
+Orbit 4.1’de Ders Masam kartı, Yaşayan Masa modu ve dosyadan token sayan eski araç kaldırıldı. Normal [Desk](Desk.md), [Bugünün Üçü](Study.md) ve [Ders Odak geçmişi](Focus.md) kullanılmaya devam eder. Eski düzeninde kaldırılan bir kart veya favori varsa ilk kayıtta özgün düzenin bir kopyası `layout.json.pre-4-1` adıyla aynı klasörde tutulur. Eski 24 numarası başka bir karta atanmadı.
+
+## Kategori rehberi
+
+Önizlemeyi veya kart adını masaüstüne sürükle. Yıldız favorilere ekler. ⌘F ile seçili kategoride Türkçe ya da İngilizce ara. Tüm seçeneklerde aramak için önce **Tümü**’nü seç.
+
+Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.swift) nerede bulunduğunu gösterir. **Ders** ve **Kampüs** sık kullanılan araçlara kısayollar içerir. Kum saati ayrıca **3B ve görsel**, Sahne **Keyif**, Ses aygıtları ise **Sistem** altında da bulunur. Aynı tasarımı hangi kategoride yıldızlarsan yıldızla, **Favoriler**’e tek kez eklenir.
+
+| Kategori | Araçlar |
+| --- | --- |
+| Ders | Pomodoro, Kronometre, Kum saati, Not, Okuma listesi, Anımsatıcılar, Molalar, Hesap makinesi |
+| Kampüs | Anımsatıcılar, Takvim, Dünya haritası, Polen, Not |
+| Günlük | Takvim, Anımsatıcılar, Hava durumu, Hava kalitesi, Yağış radarı, Haberler, Akıllı ev |
+| [Saat ve sayaç](Previews/Category-time.png) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
+| Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
+| [Geliştirme](Previews/Category-code.png) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
+| Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ trafiği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
+| Sağlık | Molalar, Nefes, Su, Polen |
+| Finans | Döviz, Hisse, Kripto, Gelir |
+| Araçlar | Hesap makinesi, Birim çevirici, Parola üreteci, Araç kutusu, Dosya araçları |
+| Keyif | Müzik, Ses aygıtları, Fotoğraflar, Futbol, Günün sözü |
+| 3B ve görsel | Kır evi, Bilgisayarım, Sahne, Dünya haritası, Ay, Güneş, Yıldızlar, Ayna |
+
+## 27 ana kart
+
+Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Desktop/PanelID.swift) sırasıyla masaüstüne eklenen kartları anlatır. Galeri önizlemeleri örnek içerik gösterebilir. Kartın seçeneklerine sağ tık menüsünden ulaşabilirsin. Denenen özellikler ve izin gerektiren işlemler için [doğrulama raporuna](Validation.md) bak.
+
+| ID | Kart ve işlev anahtarı | İlk görünüm ve veri kaynağı | Etkileşim ve sınır |
+| --- | --- | --- | --- |
+| 01 | Air Quality · `air` · 3 × 2 | Konum seçimiyle CAMS ve Open-Meteo. | Saatte bir hava kalitesi ve kirleticiler. UV ve polen kapsamı değişir. |
+| 02 | Countdown · `countdown` · 1 × 2 | Yerel saat, ilk hedef gelecek yılbaşı. | Başlık ve hedef tarih değişebilir. Bir gün 24 saat sayılır. Hedefte sıfırda kalır, alarm çalmaz. |
+| 03 | Clock · `clock` · 2 × 1 | Yerel saat veya seçilen saat dilimi. | Analog ibreler ve sayısal saat birlikte ilerler. 12 veya 24 saat biçimi seçilebilir. |
+| 04 | Files · `dropZone` · 2 × 1 | Boş raf ve seçilen dosyalar. | Dosya seç veya sürükle. Üç kayıtlık sayfalar. Kaldırma yalnızca bağlantıyı siler. |
+| 05 | Timer · `timer` · 1 × 1 veya 2 × 1 | Yerel, başlangıçta 5 dakika. | 1 × 1 ve 2 × 1, bağımsız sayaçlar, etiket, elle süre girişi, duraklatma, sıfırlama ve bitiş alarmı. Uyku ve kapalı uygulama sınırları aşağıda. |
+| 06 | Day Progress · `day` · 2 × 2 | Yerel veya seçilen saat diliminde gün uzunluğu. | Yüzde ve kalan süre yaz saatine uyar. Profil konumuyla güneş yayı yerel olarak hesaplanır. Konum yoksa saat yayı gösterilir. |
+| 07 | System · `system` · 2 × 1 | İki saniyede bir yerel ölçüm. | Mach sayaçları, donanım sunarsa GPU, yaklaşık RAM ve başlangıç diski. |
+| 08 | Currency · `currencies` · 2 × 1 | ECB günlük referans kurları. | TRY, EUR, USD, GBP, CHF. Üç çapraz kur. Tek sefer veya altı saatte bir kontrol. |
+| 09 | CPU History · `activity` · 2 × 1 | Mach işlemci sayaçları. | Saniyede bir çekirdek ortalaması. En fazla 60 örnek bellekte kalır. |
+| 10 | Audio Device · `audio` · 2 × 1 | Varsayılan Core Audio çıkışı. | Düzey değişikliği ayrı onay ve sürgü etkileşimi gerektirir. Desteklemeyen çıkışta kontrol kapalıdır. |
+| 11 | Stock · `stocks` · 2 × 1 | Sembol seçimiyle Yahoo Finance. | Son fiyat, değişim ve grafik. Tek sefer veya 15 dakikada bir sorgu. Hizmet erişimi değişebilir. |
+| 12 | Now Playing · `music` · 2 × 1 | Music veya Spotify masaüstü uygulaması. | [Parça denetimi](Personal.md) için Otomasyon izni gerekir. Süre çubuğuna tıklayabilir veya sürükleyebilirsin. Müzik’ten gelen kapak yerel olarak gösterilir. Spotify kapakları ayrı onayla çevrimiçi alınır. |
+| 13 | Weather · `weather` · 4 × 3¹ | Konum seçimiyle Open-Meteo. | 15 dakikada bir güncellenir. Saat seçimi, haftalık tahmin, yağış ve gün ışığı. |
+| 14 | Batteries · `battery` · 2 × 1 | 30 saniyede bir yerel pil verisi. | Mac ve yüzde bildiren HID aygıtları. Birden fazla sayfa desteklenir. |
+| 15 | Network · `network` · 2 × 1 | Yerel arayüzlerdeki bayt sayaçları. | Alma ve gönderme hızı. Harici sunucuya bağlanmaz. |
+| 16 | Desk · `mac` · 2 × 2 | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
+| 17 | Rain Radar · `radar` · 2 × 2 | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
+| 18 | Storage · `disks` · 2 × 1 | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
+| 19 | CPU & Memory · `activity` · 2 × 2 | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek dağılımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
+| 20 | Calendar · `calendar` · 2 × 2 | Yerel Gregoryen takvim, pazartesi başlangıcı. | Gün ve ay seçimi, bugüne dönüş. **Sıradaki ve Teslimler** modunda el ile kayıt, yerel ICS dosyası ve izinli EventKit okuma var. |
+| 21 | Clipboard · `clipboard` · 2 × 1 | Başlangıçta kapalı. | Onaydan sonra kopyalanan son iki metin bellekte tutulur. Durdurunca silinir. Hassas içerik filtresi her metni tanıyamaz. |
+| 22 | Devices · `ports` · 2 × 2 | Bu Mac’te güç, USB, ekran ve bağlı birimler. | 10 saniyede bir veya elle yenileme. Dörtten fazla kayıt için sayfalama. Fiziksel boş port sayısı tahmin edilmez. |
+| 23 | Caffeine · `toolbox` · 2 × 1 | Başlatma bekler. | Onayla IOKit üzerinden 1–720 dakika boşta sistem uykusunu önler. Ekran uyuyabilir. Yeniden başlatıldığında kilit alınmaz. |
+| 25 | Bugünün Üçü · `reminders` · 2 × 2 | Boş yerel görev listesi. İsteğe bağlı Anımsatıcılar. | Üç etkin görev sınırı, sıra, tamamla, geri al, geçmiş ve Ders Odak. Harici yazma izin gerektirir. [Kullanım](Study.md) |
+| 26 | Kampüsten Çıkış · `clock` · 2 × 1 | Güzergâh seçilmesini bekler. Yerel tarife ve özel günler. | Yürüme süresi ve güvenlik payı, ters yön, süre kontrolü, isteğe bağlı tek bildirim. [Geçerlilik ve kapsam](Campus.md) |
+| 27 | Çalışıyorum · `clock` · 3 × 2 | Çalışan sayaçların durumu ve [günlük süre](Focus.md). | Mevcut sayaçları izler. Yeni sayaç oluşturmaz. Kişisel çalışma özeti yerel hesapla da kullanılabilir. [Arkadaş paylaşımı](Accounts.md) ayrı bir HTTPS sunucusu yapılandırıldığında kullanılabilir. |
+| 28 | [AI Limitleri](Limits.md) · `aiLimits` · 3 × 2 | **Geliştirme** veya **Tümü** sekmesinden eklenir. | İmzalı Codex aracı kuruluysa **ChatGPT ile giriş yap** seçeneğini kullan. Kart görünürken hesabın bildirdiği kalan yüzdeleri ve yenilenme saatlerini dakikada bir günceller. Claude, Cursor ve GitHub Copilot için kullanım sayfası tarayıcıda açılır. |
+
+¹ Weather’ın özel referans alanı 486 × 361 pt. Diğer alanlar 118 pt birim ve 16 pt aralıktan oluşur. Ders Odak 2 × 1 boyutundadır.
+
+**Ek modlar** kart ayarlarından veya sağ tık menüsünden açılır. Timer’da [Ders Odak](Focus.md) ile çalışma ve mola sürelerini, Calendar’da [Sıradaki ve Teslimler](Campus.md) ile yaklaşan ders ve teslim tarihlerini takip edebilirsin.
+
+Bağlantılar ekranında seçilen konum, kartın ayarları ve isteğe bağlı yenileme tercihi yerel olarak saklanır. Eski tek seferlik sorgular otomatik bağlantı izni oluşturmaz. Yeni bir kartta veri eksikse bağlanma, tekrar deneme veya kullanılabilirlik durumu görünür.
+
+Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [tarih, dosya, fiyat ve medya](Personal.md) belgelerinde yer alır.
+
+### Timer ve Pomodoro
+
+- **Timer** üzerinde rakamlara tıkla. `90`, `90:00` ve `1:30:00` aynı 90 dakikayı verir. Tek sayı dakikadır. `0:30` otuz saniyedir. Klavye girişi 1 saniye ile 24 saat arasını, dolayısıyla 1–120 dakikanın tamamını kapsar. **90 dk** kısayolu da vardır.
+- Geniş görünümdeki 1, 3, 5, 10 ve 25 düğmeleri boşta süre seçer. Başlatmak için ▶ düğmesine bas. Çalışan veya duraklatılan turda yazılan yeni süre sıfırlama ya da bitişten sonra geçerli olur.
+- 14 macOS sesi ve **Sessiz** seçeneği vardır. Timer bir kez, 10 saniye, 30 saniye veya durdurana kadar çalabilir. Çalarken karta tıkla veya menüden **Alarmları sustur** seç.
+- Kalan süre kayıtlı bitiş zamanından hesaplanır. Mac uyurken, kapalıyken veya uygulama çalışmazken ses çıkmaz. Uyanma ya da uygulamayı yeniden açma sırasında en fazla 60 saniye gecikmiş bir bitiş alarmı başlatılır. Daha eski bitişler sessiz kalır. Önceden başlatılmış alarm tekrar çalmaz. Açık uygulamada monotonik saat kullanılır. Uygulama kapalıyken değişen duvar saati geri yüklemeyi etkileyebilir.
+- **Saat ve sayaç → Pomodoro** için odak, mola ve uzun mola süreleri aynı biçimde yazılır. Devam eden döngüyü önce sıfırla. Geçiş sesi seçilebilir. Uygulama, kartın üstü kapalıyken de etkin aşamanın bitişini izler. Uyku sırasında kaçan geçişler sırayla çalmaz.
+
+## İşlevler ve veri kaynakları
+
+İlk [katalog araştırması](https://bettermacwidgets.de/widgets) dokuz gruptaki 77 başlığı ve [Timer](https://bettermacwidgets.de/widgets/timer) tasarımını ele aldı. Bu tablo 73 aracın işlevlerini araştırmadaki gruplara göre özetler. Güncel kenar çubuğu için yukarıdaki kategori rehberini kullan.
+
+| İşlev grubu | Araç sayısı | Orbit’teki kapsam ve sınırlar |
+| --- | --- | --- |
+| [3D](Data.md) | 4 | **Kum saati** süreyi iki hazneyle gösterir. **Kır evi** yerel ışığı ve isteğe bağlı hava verisini kullanır. **Bilgisayarım** pil durumunu gösterir. **Sahne** açık oynatıcıyı denetler. SceneKit modelleri stilizedir. Parçacık fiziği ve ses analizi yok. |
+| Everyday | 10 | [Saat, Sade saat, Takvim](Clock.md), [Anımsatıcılar, Müzik](Work.md), [Hava durumu, Hava kalitesi, Yağış radarı](Data.md), [Haberler ve Ses aygıtları](System.md). Takvim ve Anımsatıcılar EventKit izniyle, oynatıcı Apple Events ile çalışır. Core Audio cihaz ve düzey seçimi sunar. Uygulama başına ses mikseri yoktur. |
+| [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ trafiği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık pil sensörüne bağlıdır. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan devir sayısı ölçülmez. |
+| [Workspace](Work.md) | 9 | **Not, Günün sözü, Fotoğraflar, Uygulamalar, Kestirmeler, Akıllı ev, [Web sayfası](System.md), Git projesi, Okuma listesi.** Ev sahneleri mevcut Kestirmeler üzerinden çalışır. Git yerel durumu okur. Web görünümünde JavaScript ve gezinme kapalıdır. |
+| [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati İngilizcedir. Dünya saati 12 bölgeye kadar destekler. |
+| [Wellbeing](Clock.md) | 4 | **Molalar, Nefes, Su ve [Polen](Data.md).** İlk üçü kullanıcının başlattığı yerel oturumlardır. Sağlık hizmetlerinden veri almazlar. Polen tahmini konuma ve mevsime bağlıdır. |
+| [Tools and data](Work.md) | 15 | **Pano, Dosya rafı, Klasör, Çöp Sepeti, Hesap makinesi, Birim çevirici, [Döviz, Hisse, Kripto](Data.md), Parola üreteci, Araç kutusu, Dosya araçları, Gelir, Terminal, Metin karşılaştır.** Pano takibi en fazla 20 benzersiz metin tutar. Çöp yalnızca sayılır. Gelir yerel CSV’den okunur. Terminal dokuz salt okunur komutla sınırlıdır. |
+| [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Erişilebilirlik.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
+| [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
+
+Orbit’in masaüstü panelleri uygulama çalışırken görünür. Kilit ekranı, WidgetKit uzantısı, serbest widget editörü ve App Intents ile sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.
