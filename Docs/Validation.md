@@ -20,6 +20,7 @@
 | Yerel okumalar | Önceki derlemede CPU, bellek, GPU, ağ arayüzü sayaçları, pil, başlangıç diski, ekran, bağlı birim ve varsayılan ses çıkışı bu Mac’te salt okunur kontrol edildi. |
 | AI Limitleri | Kurulu imzalı Codex aracı geçici hesap dizininde, ağ kapalıyken başlatıldı. Oturum açılmadığı doğrulandı. Ayrı bir yerel kontrolde, HOME ile CODEX_HOME aynı test dizini olduğunda macOS varsayılan anahtar zincirini bulamadı (−25307). HOME, Mac kullanıcısının ana klasörü olduğunda sorgu başarılı oldu. Anahtar zinciri kayıtları okunmadı veya değiştirilmedi. Ayrı çalışma dizini ve persist_failed hata durumu test edildi. Yüzde, yenileme ve hata akışlarında sentetik yanıtlar kullanıldı. |
 | İlk açılış | Paketin ayrı kimlikle imzalanmış kopyası normal çıkışta giriş tamamlanmadan hesap veya düzen yazmadı. 24 kartlı eski test düzeninin kimlikleri iki açılışta da korundu. Özgün dosya yedeği bayt düzeyinde eşleşti. |
+| Paket içeriği | [Dağıtım kontrolü](../Scripts/QA/DistributionPrivacy.swift) imzalı Mac paketinde yalnızca çalıştırılabilir dosya, simge, kullanıcı kılavuzu, Info.plist ve imza kaydı bulunduğunu denetler. Dosyalarda kullanıcı klasörü veya derleme dizini yolu saptanırsa doğrulama durur. |
 | Paket | arm64 ve x86_64 kesitleri, macOS 15 alt sınırı, ad hoc imza, sıkıştırılmış imaj, Finder yerleşimi, arka plan ve Applications bağlantısı doğrulandı. İmajdaki kopya ile dist/Orbit.app eşleşti. |
 | Güncelleme | Önceki sürümde izole bir kurulum kopyasında atomik değişimden hemen sonra hata oluşturuldu. Eski uygulamanın bütün dosyaları geri geldi. Başarılı ikinci denemede ve aynı paketin tekrarında da içerik karşılaştırıldı. Bu sürümde kurulu Orbit normal çıkışla kapandı ve derleme 10’dan 11’e yerinde güncellendi. Yeniden açılan /Applications/Orbit.app ile dist/Orbit.app eşleşti. İmza geçerli ve sonraki kontrol güncelleme gerektirmiyor. |
 
@@ -43,7 +44,7 @@ Scripts/bench.sh
 
 ## Windows
 
-Java 17 hedefiyle derlenen Windows istemcisinde yedi test programı macOS üzerinde çalıştırıldı. Ayrıca gerçek Swing pencerelerinde katalog, iki sayaç, sürükleme iptali, çakışma ve konum kayıtları kontrol edildi. Taşınabilir arşivden çıkarılan JAR da sınandı. Katalog görüntüsü Java tarafından üretildi. Windows çalışma ortamı içeren ZIP için Windows üzerinde `Windows/build.ps1` ile derleme gerekir. Explorer, WinRT, Windows bildirim alanı ve gerçek Windows kullanıcı oturumu bu Mac’te doğrulanmadı.
+Java 17 hedefiyle derlenen Windows istemcisinde yedi test programı macOS üzerinde çalıştırıldı. Ayrıca gerçek Swing pencerelerinde katalog, iki sayaç, sürükleme iptali, çakışma ve konum kayıtları kontrol edildi. [İki ayrı Windows profilinde](../Windows/tests/orbit/BoardTest.java) ilk profilin çalışma konusu, kartları ve favorileri ikincide görülmedi. Taşınabilir arşivden çıkarılan JAR da sınandı. Katalog görüntüsü Java tarafından üretildi. Windows çalışma ortamı içeren ZIP için Windows üzerinde `Windows/build.ps1` ile derleme gerekir. Explorer, WinRT, Windows bildirim alanı ve gerçek Windows kullanıcı oturumu bu Mac’te doğrulanmadı.
 
 ## Doğrulanmayan ortamlar
 

@@ -35,6 +35,17 @@ public final class BoardTest {
             writer.finishPending();expected=board.snapshot();
             check(!error.get(),"Writer failure");
         }
+        // A fresh Windows user must not see another account's widgets, paths,
+        // favorites or timer labels, even when a saved profile exists nearby.
+        Path second=Files.createTempDirectory(home,"profile-");
+        try(Board clean=new Board(second)){
+            check(clean.items.isEmpty() && clean.stars.isEmpty(),"New user inherited an old workspace");
+            check(!Files.exists(second.resolve("workspace.properties")),"Fresh profile seeded before first edit");
+            check(!clean.snapshot().toString().contains("Çalışma"),"Private subject crossed profiles");
+        }finally{
+            Files.deleteIfExists(second.resolve("orbit.lock"));
+            Files.deleteIfExists(second);
+        }
         try(Board restored=new Board(home)){
             check(restored.items.size()==3,"Item count");
             check(restored.snapshot().equals(expected),"Round-trip data");

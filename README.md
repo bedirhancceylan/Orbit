@@ -31,6 +31,14 @@ Orbit, masaüstünde çalışan bir widget kataloğudur. Ders çalışırken bir
 
 İki uygulama sayaçlar, çalışma geçmişi ve masaüstü yerleşimi için her kullanıcının kendi bilgisayarında ayrı kayıt tutar. Platformlar arasında otomatik eşitleme yapılmaz. Ağ kullanan kartlar bağlantı gerektirir. Katalog görselleri test verisiyle üretilmiştir. Sürüm bilgisi [Info.plist](Resources/Info.plist) üzerinden yönetilir.
 
+## İlk açılış ve gizlilik
+
+Her kullanıcı kendi düzeniyle başlar. Mac paketi hesap, dosya listesi, anahtar, cihaz kimliği veya önceki bir kullanıcının çalışma geçmişini içermez. Windows kayıtları oturum açan kullanıcının `%LOCALAPPDATA%\Orbit` klasöründe tutulur. Yeni bir hesapta diğer kullanıcıların kartları yüklenmez. Güncelleme mevcut kullanıcının kayıtlarını korur.
+
+- Sistem kartları ölçümleri çalıştıkları cihazdan alır. Katalogda görülen aygıtlar yalnızca tasarım önizlemesidir.
+- Finder ve Explorer simge koruması ad ve içerik gerektirmez. Ekrandaki yerleşim için sınırlar bellekte işlenir.
+- Hava durumu için şehrini seç. Yerel dosya ve proje kartları için ilgili öğeyi kendin bağla. Bağlantı gerektiren özellikler için [veri kaynakları ve izinlere](Docs/Network.md) bak.
+
 ## Windows
 
 ![Orbit’in Windows katalog önizlemesi](Docs/Previews/Windows.png)
