@@ -32,7 +32,7 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 - **Dosya rafı** bir dosyayı eklemeyi veya sürükleyip bırakmayı, açmayı, dışarı sürüklemeyi ve listeden çıkarmayı destekler. Dosya kopyası oluşturmaz.
 - **Klasör** seçilen tek klasörün ilk düzeyini yaklaşık 5 saniyede bir günceller. Gizli dosyalar gösterilmez. Tıklama varsayılan uygulamayı açar.
 - **Çöp Sepeti** açıldığında değil, **Say** düğmesine bastığında Finder’dan Automation izniyle öğe sayısını sorgular. 30 saniyede bir yeniler. Çöpü boşaltmaz veya boyutunu taramaz.
-- **Hesap makinesi** tuşları, klavyeyle ifadeleri, ondalık virgülü, işlem önceliğini, parantezleri ve yüzdeyi destekler. Örneğin `200 + 10%` sonucu `220`. **Sütun topla** ile panodaki her satır ayrı ifade olarak değerlendirilir. Geçmiş bellekte en fazla 25 işlem tutar.
+- **Hesap makinesi** ile bir ifade yaz veya tuşları kullan. Örneğin 200’e yüzde 10 eklemek için `200 + 10%` yaz. Sonuç 220 olur. `200 × 10%` ise 200’ün yüzde 10’unu, yani 20’yi verir. Birden fazla tutar için [Sütun topla](#sütun-topla) seçeneğini kullan.
 - **Birim çevirici** uzunluk, kütle, sıcaklık, hız, alan, hacim, zaman, veri ve oranları dönüştürür. Özel birim tanımlama yok.
 - **Parola üreteci** yalnızca **Üret** ile sistemin rastgele sayı üretecini kullanır. 8–32 karakter, isteğe bağlı semboller ve teorik bit sayısı sunar. Kopyalama, gizli ve geçici işaretli sistem panosuna yazar. **Unut** panoya daha önce yazılmış metni silmez. Uygulama parolayı düzen dosyasına yazmaz.
 - **Araç kutusu** bir süre boyunca veya durdurana kadar boşta uyumayı önlemek için IOKit assertion kullanır. Ekranı açık tutmak isteğe bağlıdır. Kalıcı enerji tercihlerini değiştirmez. Sistem anahtarları veya diski çıkarma işlemi yok.
@@ -59,6 +59,16 @@ Kamerayı durdurmak için **Kapat**’a bas. Kart tamamen gizlendiğinde, Mac uy
 Kartı **Geliştirme** kategorisinden veya ⌘F ile arayarak ekle. **Codex → ChatGPT ile giriş yap** seçeneği, bu Mac’te kurulu imzalı Codex aracını kullanır. Tarayıcıda giriş yaptığında Codex CLI, Orbit için ayrı bir oturum açar. Kod editöründeki oturumun ayrı kalır. Kart görünürken hesabın sunduğu kalan kullanım yüzdelerini ve yenilenme saatlerini dakikada bir günceller. Dairesel okla elle yenileyebilirsin.
 
 Claude, Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıcının kullanım sayfasına gider. Bu hizmetlerin limitleri kartta gösterilmez. Codex aracı bulunamadığında da tarayıcıdan kullanım sayfasına ulaşabilirsin. [Giriş, limitler ve oturumu kapatma](Limits.md) hakkında ayrıntılı bilgi alabilirsin.
+
+## Sütun topla
+
+1. Her satırda bir sayı olacak şekilde değerleri kopyala. **Hesap makinesi**’nde **Sütun topla**’ya bas. Kart o andaki pano içeriğini bir kez okur.
+2. Okunamayan bir değer varsa toplam bekler. Örnekte üçüncü satırdaki metni **Düzenle** ile aç, 5 yazıp **Tamam**’a bas. Dört satırın toplamı 65 olur. Aynı satırı **Hariç tut** ile çıkarırsan toplam 60 olur.
+3. Satırları kontrol ettikten sonra **Onayla**’ya bas. **Vazgeç** ile işlemi iptal edebilirsin.
+
+<img src="Showcase/assets/cards/sutun-kontrol.png" width="286" alt="Dört satırdan üçü okundu. Üçüncü satır düzenlenebilir veya hariç tutulabilir."> <img src="Showcase/assets/cards/sutun-sonuc.png" width="286" alt="Üçüncü satır 5 olarak düzeltildi. Dört satırın toplamı 65 ve Onayla düğmesi etkin.">
+
+Kart en fazla 2.000 satır okur. Boş satırları atlar ve diğer satırların özgün numaralarını korur. Her satıra tek bir sayı yaz. Örneğin 10 + 3 ifadesini önce hesaplayıp 13 olarak gir.
 
 ## Yerel CSV’den gelir özeti
 

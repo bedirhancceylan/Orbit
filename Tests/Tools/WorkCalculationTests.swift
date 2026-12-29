@@ -1,0 +1,84 @@
+import XCTest
+@testable import Desk
+
+final class WorkCalculationTests:XCTestCase {
+    private let tr=OrbitFormat(choice:.turkish)
+    private let en=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
+
+    func testPercentFollowsExpressionStructure() throws {
+        let examples:[(String,Double)]=[
+            ("200 + 10%",220),("200 − 10%",180),("200 × 10%",20),("200 ÷ 10%",2000),
+            ("100 + 2 × 50%",101),("200 + 10% + 10%",242),("10%",0.1),
+            ("200 + (5 + 5)%",220),("200 + (5 × 2)%",220),("200 - 5% × 2",199.9),
+            ("100 - 50% + 10%",55),("200 + 10% / 2",200.05),("200 + (10%)",220)
+        ]
+        for format in [tr,en] {
+            for (input,expected) in examples {
+                XCTAssertEqual(try WorkMath.evaluate(input,format:format),expected,accuracy:1e-9,input)
+            }
+            for bad in ["10%%","(10%)%","3 ÷ 0","","2 +","1 2","NaN","inf","1e400","9 % %","2USD"] {
+                XCTAssertThrowsError(try WorkMath.evaluate(bad,format:format),bad)
+            }
+        }
+    }
+
+    func testRegionalNumbersPreserveSeparators() throws {
+        XCTAssertEqual(try WorkMath.number("1.234,50",format:tr),1234.5)
+        XCTAssertEqual(try WorkMath.number("1,234.50",format:en),1234.5)
+        XCTAssertEqual(try WorkMath.number("1.234",format:tr),1234)
+        XCTAssertEqual(try WorkMath.number("1.234",format:en),1.234)
+        XCTAssertEqual(try WorkMath.number("  −1.234.567,8  ",format:tr),-1234567.8)
+        XCTAssertEqual(try WorkMath.number("+1,234,567.8",format:en),1234567.8)
+        for value in ["1 2","12.34","1.234,","1234.567","1,23.000","1,234.50","₺12","10%"] {
+            XCTAssertThrowsError(try WorkMath.number(value,format:tr),value)
+        }
+        for value in ["12,34","1,234.","1,23,456","1,000,000,","1.2,00","1.234,50","$10"] {
+            XCTAssertThrowsError(try WorkMath.number(value,format:en),value)
+        }
+        let regional=OrbitFormat(choice:.system,languages:["en-US"],region:Locale(identifier:"tr_TR"))
+        XCTAssertEqual(try WorkMath.number("1.234,50",format:regional),1234.5)
+        XCTAssertEqual(WorkMath.render(1200,format:tr),"1.200")
+        XCTAssertEqual(WorkMath.render(1200,format:en),"1,200")
+        XCTAssertEqual(WorkMath.render(try WorkMath.result("0,1+0,2",format:tr),format:tr),"0,3")
+    }
+
+    func testReviewUsesPhysicalRowsAndNeverTotalsUnresolvedInputs() throws {
+        var draft=try WorkColumnDraft("10\n20\nhatalı\n30",format:tr)
+        XCTAssertEqual(draft.unresolved,1)
+        XCTAssertNil(draft.total)
+        draft.exclude(3)
+        XCTAssertEqual(draft.total,60)
+        XCTAssertEqual(draft.remaining.count,3)
+        draft.exclude(3)
+        XCTAssertNil(draft.total)
+        draft.edit(3,text:"5")
+        XCTAssertEqual(draft.total,65)
+        XCTAssertEqual(draft.rows.map(\.id),[1,2,3,4])
+        let trDraft=try WorkColumnDraft("1.234,50\r\n \r\n−34,50\r\n",format:tr)
+        XCTAssertEqual(trDraft.blanks,1)
+        XCTAssertEqual(trDraft.rows.map(\.id),[1,3])
+        XCTAssertEqual(trDraft.total,1200)
+        XCTAssertEqual(try WorkColumnDraft("1,234.50\n-34.50",format:en).total,1200)
+        XCTAssertNil(try WorkColumnDraft("1 2\n10+3",format:en).total)
+        XCTAssertNil(try WorkColumnDraft("\n  \n",format:tr).total)
+        var none=try WorkColumnDraft("hatalı",format:tr)
+        none.exclude(1)
+        XCTAssertNil(none.total)
+        XCTAssertThrowsError(try WorkColumnDraft(String(repeating:"1\n",count:2001),format:tr))
+    }
+
+    func testConversionUsesRawMagnitude() throws {
+        let units=WorkUnit.sets[0].1
+        let original=Double(1)
+        let feet=units[0].convert(original,to:units[1])
+        XCTAssertEqual(WorkConversion(feet,format:tr)?.short,"≈ 3,281")
+        XCTAssertEqual(WorkConversion(feet,format:en)?.short,"≈ 3.281")
+        var value=original
+        for _ in 0..<10 {
+            value=units[1].convert(units[0].convert(value,to:units[1]),to:units[0])
+        }
+        XCTAssertEqual(value,original,accuracy:1e-14)
+        XCTAssertNil(WorkConversion(.infinity,format:tr))
+        XCTAssertEqual(WorkConversion(32,format:en)?.short,"32")
+    }
+}

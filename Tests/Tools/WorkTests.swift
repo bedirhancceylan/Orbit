@@ -3,10 +3,10 @@ import XCTest
 
 final class WorkTests: XCTestCase {
     func testExpressionParser() throws {
-        XCTAssertEqual(try WorkMath.evaluate("3,5 + 4 × (2 − 1)"),7.5)
+        XCTAssertEqual(try WorkMath.evaluate("3,5 + 4 × (2 − 1)",format:OrbitFormat(choice:.turkish)),7.5)
         XCTAssertEqual(try WorkMath.evaluate("200 + 10%"),220)
         XCTAssertEqual(try WorkMath.evaluate("100 + 2 × 50%"),101)
-        XCTAssertEqual(try WorkMath.evaluate("1\n2.5\n-1"),2.5)
+        XCTAssertEqual(try WorkMath.evaluate("1\n2.5\n-1",format:OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))),2.5)
         XCTAssertEqual(try WorkMath.evaluate("2e2 / 10"),20)
         XCTAssertThrowsError(try WorkMath.evaluate("1/0"))
         XCTAssertThrowsError(try WorkMath.evaluate("1..0"))
