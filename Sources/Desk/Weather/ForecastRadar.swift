@@ -9,12 +9,19 @@ struct ForecastRadar: View {
     private var item:Int { min(max(0,selected ?? model.captions.count-1),max(0,model.captions.count-1)) }
     private var live:Bool {place != nil}
     private var name:String {place?.displayName ?? model.place}
-    private var caption:String {
-        guard model.captions.indices.contains(item) else{return "–"}
-        if model.dates.indices.contains(item),!Calendar.current.isDateInToday(model.dates[item]) {
-            return model.dates[item].formatted(.dateTime.day().month(.twoDigits).hour().minute())
+    private var caption:String { label(item) }
+    private func label(_ index:Int) -> String {
+        guard model.captions.indices.contains(index) else{return "–"}
+        if model.dates.indices.contains(index) {
+            let date=model.dates[index], format=OrbitFormat.current
+            let day=Calendar.current.isDateInToday(date) ? "" : format.date(date,template:"d MMM")+" "
+            return day+format.time(date)
         }
-        return model.captions[item]
+        if !live {
+            let minutes=(index+1-model.captions.count)*10
+            return minutes == 0 ? orbitText("Şimdi","Now") : OrbitFormat.current.minutes(minutes)
+        }
+        return model.captions[index]
     }
 
     var body: some View {
@@ -58,24 +65,24 @@ struct ForecastRadar: View {
                 .offset(x:live ? 118 : 112,y:live ? 118 : 158)
             HStack(spacing:0) {
                 ForEach(model.captions.indices,id:\.self) { i in
-                    Button { selected = i } label: {
+                    ForecastSelection(preview:!live) { selected = i } label: {
                         Capsule().fill(item == i ? Color.rgb(0x1884F2) : .white.opacity(0.31))
                             .frame(width:item == i ? 13 : 6,height:item == i ? 8 : 6)
                             .frame(width:item == i ? 16 : 10,height:20)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain)
-                        .accessibilityLabel("Radar · " + model.captions[i])
+                        .accessibilityLabel("Radar · " + label(i))
                         .accessibilityAddTraits(item == i ? .isSelected : [])
-                        .help(model.captions[i])
+                        .help(label(i))
                 }
             }.padding(.horizontal,7).background(.black.opacity(0.56),in:Capsule())
-                .offset(x:10,y:live ? 202 : 220)
+                .frame(width:232).offset(x:10,y:194)
             Group {
-                if live {Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
+                if live {Link("RainViewer · Apple Maps",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
             }
             .font(.system(size:10,weight:.medium)).foregroundStyle(.white.opacity(0.88))
             .padding(.horizontal,8).frame(height:20).background(.black.opacity(0.53),in:Capsule())
-            .frame(width:232,alignment:.trailing).offset(x:10,y:live ? 202 : 220)
+            .frame(width:232).offset(x:10,y:220)
         }.frame(width:252,height:252).clipped()
         .onChange(of:model.dates) {_,_ in selected=nil}
     }

@@ -18,14 +18,16 @@ struct ForecastHour {
 
 struct WeatherReading {
     let place: String, condition: String, now: Int, currentCode: Int, feels: Int, minimum: Int, maximum: Int
-    let rainMessage: String, intensities: [Double], hours: [ForecastHour], days: [ForecastDay]
+    let hours: [ForecastHour], days: [ForecastDay]
     let times: [String], temperatures: [Double], rise: String, set: String, sun: Double?
     // Interval start in the forecast location, paired with the following hour’s total.
-    var hourlyRain: [(hour:String, mm:Double)] = []
+    var hourlyRain: [(hour:String, mm:Double?)] = []
 }
 
 struct AtmosphereReading {
     let index: Int, descriptors: [String], history: [Double?], ultraviolet: String, pollen: [String]
+    var uvValue: Double?
+    var hours: [(hour:String,particles:Double?)] = []
     var description: String {
         switch index {
         case ...20: return "Good"
@@ -51,9 +53,8 @@ enum ForecastExamples {
     static let coordinates = "47.57, 10.29"
     static let radarCoordinates = "48.14, 11.58"
     static let weather = WeatherReading(
-        place: "Rettenberg", condition: "Rain", now: 28, currentCode: 61, feels: 26, minimum: 22, maximum: 31,
-        rainMessage: "Rain stops in 75 min", intensities: [1,0.97,0.84,0.77,0.66,0.55,0.44,0.42,0.36,0.25,0.20,0.12,0.07,0,0,0,0,0],
-        hours: zip(["Now","10","11","12","13"], zip([61,63,51,3,3], [28,29,30,30,29])).map {
+        place: "Rettenberg", condition: "Overcast", now: 28, currentCode: 3, feels: 26, minimum: 22, maximum: 31,
+        hours: zip(["Now","11","12","13","14"], zip([3,3,3,61,63], [28,29,30,30,29])).map {
             ForecastHour(name: $0, icon: $1.0, degrees: $1.1)
         },
         days: [
@@ -65,13 +66,17 @@ enum ForecastExamples {
             .init(name: "Sun", icon: 61, low: 19, high: 26),
             .init(name: "Mon", icon: 3, low: 21, high: 29)
         ],
-        times: ["Now","11","13","15","17","19"],
+        times: ["Now","12","14","16","18","20"],
         temperatures: [28,29.4,30,29.8,29.5,28.7,28.6,27.8,27.3,26.6,26.2,26,25.1,24.9,24.5,24,23,22.9],
-        rise: "06:30", set: "20:45", sun: 0.26)
+        rise: "06:30", set: "20:45", sun: 0.26,
+        hourlyRain: zip((10...20).map {String($0)+":00"}, [0,0,0,0.4,1.2,2.1,3.2,1.8,1.1,0.5,0.2]).map {($0,$1)})
     static let air = AtmosphereReading(
         index: 34, descriptors: ["10","16","71","14"],
         history: [34,33,33,32,32,31,30,29,30,33,38,43,47,45,42,38,36,34,32,31,31,30,29,28],
-        ultraviolet: "4.2 · Moderate", pollen: ["38","6","0"])
+        ultraviolet: "4.2 · Moderate", pollen: ["38","6","0"],uvValue:4.2,
+        hours: [10,11,13,16,15,14,15,15,16,18,16,12,11,9,6,6,8,9,9,10,11,12,12,10].enumerated().map {
+            (String(format:"%02d:00",($0.offset+10)%24),Double($0.element))
+        })
     static let radar = RegionRain(place: "München", captions: Array(stride(from: -120, through: 0, by: 10)).map {
         $0 == 0 ? "Now" : "\($0) min"
     }, frames: [])
@@ -112,7 +117,7 @@ struct ForecastWebProvider: ForecastProviding {
         let fields: [(String,String)]
         if id == .air {
             let measures = "european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,uv_index,birch_pollen,grass_pollen,alder_pollen"
-            fields = [("current",measures),("hourly","european_aqi"),("forecast_days","2")]
+            fields = [("current",measures),("hourly","european_aqi,pm2_5"),("forecast_days","2")]
         } else {
             fields = [("current","temperature_2m,weather_code,apparent_temperature,is_day"),
                       ("hourly","temperature_2m,weather_code,precipitation,apparent_temperature,is_day"),
@@ -160,13 +165,19 @@ struct ForecastWebProvider: ForecastProviding {
             let hourly = try OrbitPayload.optionalNumbers(hours["european_aqi"],in:0...10000)
             guard hourly.count == times.count else { throw OrbitNetworkError.malformed }
             let curve = Array(hourly.dropFirst(index).prefix(24))
+            let particles=try hours["pm2_5"].map {try OrbitPayload.optionalNumbers($0,in:0...100000)}
+            guard particles == nil || particles?.count == times.count else {throw OrbitNetworkError.malformed}
+            let slots=(index..<(index + curve.count)).map { i in
+                (String(times[i].suffix(5)), particles?[i])
+            }
+            let uvValue = OrbitPayload.number(now["uv_index"],in:0...100)
             var uv = "–"
-            if let v = OrbitPayload.number(now["uv_index"],in:0...100) {
+            if let v = uvValue {
                 let label = v < 3 ? "Low" : v < 6 ? "Moderate" : v < 8 ? "High" : v < 11 ? "Very high" : "Extreme"
                 uv = String(format:"%.1f",v) + " · " + label
             }
             return .air(.init(index: aqi, descriptors: ["pm2_5","pm10","ozone","nitrogen_dioxide"].map(quantity),
-                              history: curve, ultraviolet: uv, pollen: ["birch_pollen","grass_pollen","alder_pollen"].map(quantity)))
+                              history: curve, ultraviolet: uv, pollen: ["birch_pollen","grass_pollen","alder_pollen"].map(quantity),uvValue:uvValue,hours:slots))
         }
         guard let daily = root["daily"] as? Object, let dates = daily["time"] as? [String],
               let code = now["weather_code"] as? Int, OrbitPayload.number(now["weather_code"],in:0...99) != nil,
@@ -184,7 +195,7 @@ struct ForecastWebProvider: ForecastProviding {
         let weather = try codes(daily["weather_code"])
         let temp = try OrbitPayload.numbers(hours["temperature_2m"],in:-130...130)
         let icons = try codes(hours["weather_code"])
-        let precipitation = try OrbitPayload.numbers(hours["precipitation"],in:0...10000)
+        let precipitation = try OrbitPayload.optionalNumbers(hours["precipitation"],in:0...10000)
         guard dates.count >= 8, dates.count == highs.count, lows.count == dates.count, weather.count == dates.count,
               times.count >= index+11, times.count == temp.count, times.count == icons.count, times.count == precipitation.count,
               zip(lows,highs).allSatisfy({ $0 <= $1 }), dates.first == String(local.prefix(10)),
@@ -212,11 +223,14 @@ struct ForecastWebProvider: ForecastProviding {
                          feels:i == 0 ? feels : perceived,night:dayFlag == 0)
         }
         // Each hourly precipitation value covers the preceding hour.
-        let precip = Array(precipitation.dropFirst(index+1).prefix(11))
-        let total = precip.reduce(0,+)
-        let maximum = max(0.1,precip.max() ?? 0)
-        let message = String(format: "%d h · %.1f mm",precip.count,total)
         day.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let rain = try (index..<(index+11)).map { i -> (hour:String,mm:Double?) in
+            guard let start=day.date(from:times[i]) else {throw OrbitNetworkError.malformed}
+            let hour=String(times[i].suffix(5))
+            guard times.indices.contains(i+1),let finish=day.date(from:times[i+1]),
+                  finish.timeIntervalSince(start)==3600 else {return (hour,nil)}
+            return (hour,precipitation[i+1])
+        }
         var sun: Double?
         if let start = day.date(from: rise as? String ?? ""), let end = day.date(from: set as? String ?? ""),
            end > start {
@@ -235,10 +249,71 @@ struct ForecastWebProvider: ForecastProviding {
         default: condition = "–"
         }
         return .weather(.init(place:coordinates, condition:condition,now:current,currentCode:code,feels:feels,
-                              minimum:lo, maximum:hi,rainMessage:message,intensities:precip.map { $0/maximum },
+                              minimum:lo, maximum:hi,
                               hours:temperatures, days:week, times:stride(from:0,through:10,by:2).map { names[$0] },
                               temperatures:period, rise:(rise as? String).map { String($0.suffix(5)) } ?? "–",
                               set:(set as? String).map { String($0.suffix(5)) } ?? "–",sun:sun,
-                              hourlyRain:precip.enumerated().map{(String(times[index+$0.offset].suffix(5)),$0.element)}))
+                              hourlyRain:rain))
+    }
+}
+
+// Open-Meteo supplies local wall times for the requested city. Changing the
+// display format must not reinterpret them in the Mac's time zone.
+enum ForecastLabels {
+    static func clock(_ input:String, compact:Bool = false, format:OrbitFormat = .current) -> String {
+        SourceFormatting.clock(input,compact:compact,format:format)
+    }
+
+    static func weekday(_ name:String,format:OrbitFormat = .current) -> String {
+        guard !format.english, let i=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].firstIndex(of:name) else {return name}
+        return ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"][i]
+    }
+
+    static func condition(_ name:String) -> String {
+        let labels=["Clear sky":"Açık","Partly cloudy":"Parçalı bulutlu","Overcast":"Kapalı",
+                    "Fog":"Sis","Snow":"Kar","Thunderstorms":"Gök gürültülü","Rain":"Yağmur"]
+        return orbitText(labels[name] ?? name,name)
+    }
+
+    static func quality(_ name:String) -> String {
+        let labels=["Good":"İyi","Fair":"Makul","Moderate":"Orta","Poor":"Kötü","Very poor":"Çok kötü",
+                    "Extremely poor":"Son derece kötü","Low":"Düşük","High":"Yüksek","Very high":"Çok yüksek","Extreme":"Aşırı"]
+        return orbitText(labels[name] ?? name,name)
+    }
+
+    static func ultraviolet(_ model:AtmosphereReading) -> String {
+        guard let value=model.uvValue else {return "–"}
+        let level = value < 3 ? "Low" : value < 6 ? "Moderate" : value < 8 ? "High" : value < 11 ? "Very high" : "Extreme"
+        return OrbitFormat.current.number(value,digits:1) + " · " + quality(level)
+    }
+}
+
+/// The labels already refer to the forecast city's wall clock. Missing amounts
+/// stay missing, including when an earlier hour might have been wet.
+enum RainWindow {
+    static func amount(_ mm:Double?) -> String {
+        guard let mm else {return "–"}
+        let value=SourceFormatting.number(mm,format:.current,digits:0...6)
+        return value+" mm"
+    }
+
+    static func summary(hours:[String],amounts:[Double?]) -> String {
+        guard !hours.isEmpty,amounts.count==hours.count else {return "–"}
+        var unknown=false
+        for (hour,value) in zip(hours,amounts) {
+            guard let value else {unknown=true;continue}
+            if value > 0 {
+                let time=ForecastLabels.clock(hour)
+                guard time != "–" else {return "–"}
+                let label=unknown ? "" : orbitText("İlk yağış tahmini","First expected rain")+" · "
+                return label+time+" · "+amount(value)
+            }
+        }
+        return unknown ? "–" : orbitText("Bu aralıkta yağış görünmüyor","No rain forecast in this window")
+    }
+
+    static func tick(_ hour:String) -> String {
+        let label=ForecastLabels.clock(hour,compact:true)
+        return label.replacingOccurrences(of:" AM",with:"A").replacingOccurrences(of:" PM",with:"P")
     }
 }

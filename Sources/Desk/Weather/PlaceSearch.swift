@@ -87,7 +87,8 @@ struct PlaceSearch {
     @Published var query = "" { didSet { if oldValue != query { cancel() } } }
     @Published private(set) var loading = false
     @Published private(set) var results: [PlaceMatch]?
-    @Published private(set) var problem: String?
+    @Published private var issue: OrbitNetworkError?
+    var problem: String? { issue?.localizedDescription }
     private(set) var request: Task<Void, Never>?
     private let service: PlaceSearch
 
@@ -98,7 +99,7 @@ struct PlaceSearch {
         request = nil
         loading = false
         results = nil
-        problem = nil
+        issue = nil
     }
 
     func submit() {
@@ -113,7 +114,7 @@ struct PlaceSearch {
                 self?.results = rows
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.problem = OrbitNetworkError.describe(error).localizedDescription
+                self?.issue = OrbitNetworkError.describe(error)
             }
             self?.loading = false
             self?.request = nil

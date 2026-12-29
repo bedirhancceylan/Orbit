@@ -66,7 +66,7 @@ enum InkState {
     case today(InkDay)
     case timer(left:Double,total:Double,running:Bool,caption:String,study:Bool,rest:Bool,canSet:Bool)
     case battery(Double,charging:Bool,plugged:Bool)
-    case rain([String],[Double],selected:Int)
+    case rain([String],[Double?],selected:Int)
     case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
     case cpu(Double,[Double],String,Double?,frozen:Bool)
     case shuttle(String,String,Double,scheduled:Bool)
@@ -78,7 +78,7 @@ enum InkState {
         case let .timer(left,_,running,_,_,rest,_):return running && left>0 && !rest
         case let .music(_,_,playing,_,_):return playing
         case let .battery(value,charging,_):return charging && value<1
-        case let .rain(_,values,_):return values.contains{$0>0}
+        case let .rain(_,values,_):return values.contains{($0 ?? 0)>0}
         case let .limits(values):return values.contains{($0.remaining ?? 0)>0}
         case let .shuttle(_,_,progress,scheduled):return scheduled && progress>0 && progress<1
         default:return false
@@ -276,27 +276,36 @@ struct InkSurface: View {
             }
         }
     }
-    @ViewBuilder private func rain(_ labels:[String],_ values:[Double],_ selected:Int)->some View {
-        if labels.indices.contains(selected),values.indices.contains(selected) {
-            Image(systemName:"cloud.rain.fill").font(.system(size:30)).foregroundStyle(C.blue).position(x:41,y:32)
-            label(number(values[selected])+" mm",70,33,124,27)
-            ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:210,y:34)
-            label(labels[selected],217,34,81,20,C.blue,.trailing)
+    @ViewBuilder private func rain(_ labels:[String],_ values:[Double?],_ selected:Int)->some View {
+        if labels.count==values.count,values.indices.contains(selected) {
+            let time=ForecastLabels.clock(labels[selected])
+            let amount=RainWindow.amount(values[selected])
+            let summary=RainWindow.summary(hours:labels,amounts:values)
+            Image(systemName:"cloud.rain.fill").font(.system(size:24)).foregroundStyle(C.blue).position(x:34,y:24)
+                .accessibilityHidden(true)
+            label(amount,58,22,114,24)
+            ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:192,y:23)
+            label(time,208,22,91,17,C.blue,.trailing)
+            label(summary,18,47,284,12,C.white)
+            label("Open-Meteo · CC BY 4.0",18,154,284,10.5,C.gray)
             let step=286.0/Double(values.count)
             ForEach(values.indices,id:\.self){i in
+                let x=17+step*(Double(i)+0.5)
+                if values[i] == nil {label("–",x-10,110,20,16,C.gray,.center)}
                 if i%2==0 {
-                    label(String(labels[i].prefix(2)),17+step*(Double(i)+0.5)-15,147,30,14,i==selected ? C.white:C.gray,.center)
+                    label(RainWindow.tick(labels[i]),x-16,136,32,11.5,i==selected ? C.white:C.gray,.center)
                 }
             }
-            Color.clear.frame(width:286,height:97).contentShape(Rectangle())
+            Color.clear.frame(width:286,height:85).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
                 .focusable().onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
                     let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
                     action(.hour(max(0,min(values.count-1,next))));return .handled
                 }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
-                .accessibilityValue(labels[selected]+" · "+number(values[selected])+" mm")
+                .accessibilityValue(time+" · "+amount)
+                .accessibilityHint(summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().position(x:160,y:104)
+                .widgetInput().position(x:160,y:100)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {

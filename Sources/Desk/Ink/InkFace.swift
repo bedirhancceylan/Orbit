@@ -209,12 +209,13 @@ private struct InkWeather: View {
     @ObservedObject var feed:ForecastSession
     let visible:Bool
     @State private var index=0
+    @State private var choosing=false
     @State private var listening=false
     private var state:InkState {
         guard let place=tile.forecastPlace else {
-            return .empty(.rain,orbitText("Konum seçilmedi","No location selected"),action:orbitText("Konum seç","Choose location"))
+            return .empty(.rain,"",action:orbitText("Şehir seç","Choose city"))
         }
-        if !feed.error.isEmpty {return .empty(.rain,feed.error,action:orbitText("Yeniden dene","Retry"))}
+        if !feed.error.isEmpty {return .empty(.rain,feed.error,action:orbitText("Tekrar dene","Retry"))}
         guard feed.location==place.coordinates,case .weather(let reading)=feed.value,!reading.hourlyRain.isEmpty else {
             return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
         }
@@ -227,9 +228,12 @@ private struct InkWeather: View {
             case .hour(let i):index=i
             case .configure:
                 if let place=tile.forecastPlace {feed.load(.weather,place.coordinates)}
-                else {tile.desktop?.show(tile)}
+                else {choosing=true}
             default:break
             }
+        }
+        .popover(isPresented:$choosing) {
+            ForecastSettings(tile:tile,id:.weather).frame(width:276).padding(16)
         }
         .onChange(of:visible,initial:true){_,shown in
             if shown && !listening {listening=true;feed.appear(.weather,place:tile.forecastPlace)}

@@ -13,7 +13,7 @@ struct PlaceChooser: View {
         Button { visible = true } label: {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(capsule ? .white : Color.accentColor)
-                Text(current?.displayName ?? orbitText("Şehir ara", "Search cities"))
+                Text(current?.displayName ?? orbitText("Şehir seç", "Choose city"))
                     .lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 2)
                 Image(systemName: "chevron.down").font(.caption.weight(.medium)).opacity(0.7)
@@ -128,7 +128,7 @@ struct PlaceBrowser: View {
             VStack(spacing: 9) {
                 Image(systemName: "wifi.exclamationmark").font(.title)
                 Text(message).multilineTextAlignment(.center)
-                Button(orbitText("Yeniden dene", "Retry")) { search.submit() }.buttonStyle(.bordered)
+                Button(orbitText("Tekrar dene", "Retry")) { search.submit() }.buttonStyle(.bordered)
                 Button(orbitText("Hazır şehirleri göster", "Show quick picks")) { search.query = "" }.buttonStyle(.link)
             }.frame(maxWidth: .infinity)
         } else if matches.isEmpty {

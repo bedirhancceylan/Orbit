@@ -91,10 +91,11 @@ enum ForecastSource {
 // desktop, Hub and inspector. Leaving the last view stops both.
 final class ForecastSession:ObservableObject {
     @Published var value:ForecastResult?
-    @Published var error=""
+    @Published private var issue: SourceIssue?
+    var error:String {issue?.message ?? ""}
     @Published var loading=false
     @Published var updated:Date?
-    var stamp:String {updated?.formatted(date:.omitted,time:.shortened) ?? ""}
+    var stamp:String {updated.map { OrbitFormat.current.time($0) } ?? ""}
     var request:Task<Void,Never>?
     var generation=UUID()
     var location=""
@@ -113,7 +114,7 @@ final class ForecastSession:ObservableObject {
         clear()
     }
     private func clear() {
-        cancel();value=nil;updated=nil;location="";error="";lastAttempt=nil
+        cancel();value=nil;updated=nil;location="";issue=nil;lastAttempt=nil
     }
     func appear(_ id:PanelID,place:ForecastPlace?) {
         listeners += 1
@@ -148,7 +149,7 @@ final class ForecastSession:ObservableObject {
     func load(_ id:PanelID,_ address:String) {
         guard !loading || address != location else{return}
         if location != address {clear()} else {cancel()}
-        location=address;loading=true;error=""
+        location=address;loading=true;issue=nil
         let identity=generation, provider=self.provider
         request=Task { @MainActor [weak self] in
             let result:Result<ForecastResult,Error>
@@ -157,7 +158,7 @@ final class ForecastSession:ObservableObject {
             guard let self,!Task.isCancelled,identity==generation else{return}
             switch result {
             case .success(let reading):value=reading;updated=Date()
-            case .failure(let issue):error=issue.localizedDescription
+            case .failure(let problem):issue=SourceIssue(problem)
             }
             lastAttempt=Date()
             loading=false
@@ -180,23 +181,29 @@ struct ForecastSettings:View {
                 PlaceChooser(current:point) { point = $0.place }
                 let service=ForecastSource.name(id)
                 let minutes=ForecastSource.minutes(id)
-                Text(orbitText("Bağlandığında kart açıkken koordinatlar \(service) ile paylaşılır. \(minutes) dakikada bir yenilenir. GPS kullanılmaz.",
-                               "While connected and visible, the widget shares coordinates with \(service) every \(minutes) minutes. No GPS access."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                HStack {
-                    if tile.forecastPlace != nil {
-                        Button(orbitText("Bağlantıyı kes","Disconnect")){tile.disconnectForecast()}
+                if let point {
+                    let same = tile.forecastPlace == point
+                    if !same {
+                        Text(orbitText("Kart açıkken koordinatlar \(service) ile \(minutes) dakikada bir paylaşılır.",
+                                       "While the card is open, coordinates are shared with \(service) every \(minutes) minutes."))
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
-                    Spacer()
-                    if feed.loading {ProgressView().controlSize(.small)}
-                    Button(action:{
-                        guard let point else{return}
-                        if tile.forecastPlace == point && !tile.isPreview {feed.load(id,point.coordinates)}
-                        else {tile.connectForecast(name:point.name,latitude:point.latitude,longitude:point.longitude)}
-                    }) {
-                        Text(tile.isPreview ? orbitText("Eklenince bağlan","Connect on placement") :
-                                (tile.forecastPlace == point ? orbitText("Yenile","Refresh") : orbitText("Bağlan","Connect")))
-                    }.disabled(point == nil || (point == tile.forecastPlace && (tile.isPreview || feed.loading)))
+                    HStack {
+                        if tile.forecastPlace != nil {
+                            Button(orbitText("Bağlantıyı kes","Disconnect")){tile.disconnectForecast()}
+                        }
+                        Spacer()
+                        if feed.loading {ProgressView().controlSize(.small)}
+                        if !tile.isPreview || !same {
+                            Button(action:{
+                                if same {feed.load(id,point.coordinates)}
+                                else {tile.connectForecast(name:point.name,latitude:point.latitude,longitude:point.longitude)}
+                            }) {
+                                Text(tile.isPreview ? orbitText("Eklenince bağlan","Connect on placement") :
+                                        (same ? orbitText("Yenile","Refresh") : orbitText("Bağlan","Connect")))
+                            }.disabled(same && feed.loading)
+                        }
+                    }
                 }
                 if tile.isPreview,let place=tile.forecastPlace {
                     Label(place.displayName,systemImage:"checkmark.circle").foregroundStyle(.green)

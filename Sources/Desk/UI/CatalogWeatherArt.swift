@@ -490,31 +490,3 @@ struct CatalogWeatherArt: View {
         }.frame(width:277)
     }
 }
-
-enum RainWindow {
-    static func amount(_ mm:Double?) -> String {
-        guard let mm else {return "–"}
-        let value=SourceFormatting.number(mm,format:.current,digits:0...6)
-        return value+" mm"
-    }
-
-    static func summary(hours:[String],amounts:[Double?]) -> String {
-        guard !hours.isEmpty,amounts.count==hours.count else {return "–"}
-        var unknown=false
-        for (hour,value) in zip(hours,amounts) {
-            guard let value else {unknown=true;continue}
-            if value > 0 {
-                let time=SourceFormatting.clock(hour)
-                guard time != "–" else {return "–"}
-                let label=unknown ? "" : orbitText("İlk yağış tahmini","First expected rain")+" · "
-                return label+time+" · "+amount(value)
-            }
-        }
-        return unknown ? "–" : orbitText("Bu aralıkta yağış görünmüyor","No rain forecast in this window")
-    }
-
-    static func tick(_ hour:String) -> String {
-        let label=SourceFormatting.clock(hour,compact:true)
-        return label.replacingOccurrences(of:" AM",with:"A").replacingOccurrences(of:" PM",with:"P")
-    }
-}

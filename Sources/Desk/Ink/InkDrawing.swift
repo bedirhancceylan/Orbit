@@ -72,23 +72,24 @@ struct InkDrawing {
             }
         }
     }
-    func rain(_ values:[Double],selected:Int,drops:Bool=true) {
+    func rain(_ values:[Double?],selected:Int,drops:Bool=true) {
         guard !values.isEmpty else{return}
-        let step=286/Double(values.count), high=max(0.1,values.max() ?? 0)
+        let step=286/Double(values.count), high=max(0.1,values.compactMap{$0}.max() ?? 0)
         for (i,value) in values.enumerated() {
-            let x=17+step*(Double(i)+0.5), count=Int((9*value/high).rounded())
-            if selected==i {fill(.init(x:x-step/2+1,y:57,width:step-2,height:79),7,.color(C.hex(0x12283f)))}
+            let x=17+step*(Double(i)+0.5)
+            if selected==i {fill(.init(x:x-step/2+1,y:58,width:step-2,height:68),7,.color(C.hex(0x12283f)))}
+            guard let value else {continue}
+            let count=Int(ceil(9*value/high))
             for j in 0..<count {
-                let y=126-Double(j)*7.3
+                let y=119-Double(j)*6.6
                 let z=(time*0.77+Double(i)*0.18+Double(j)*0.106).truncatingRemainder(dividingBy:1)
                 let box=CGRect(x:x-8.7,y:y,width:17.4,height:4.7)
                 fill(box,2.35,.color(i==selected ? C.hex(0xa1dbff):C.hex(0x3399f9)))
                 fill(box,2.35,.color(.white.opacity(0.12+0.48*pow(z,5))))
             }
-            if count==0 {fill(.init(x:x-7,y:127,width:14,height:2.5),1,.color(C.hex(0x465567)))}
             if drops && value>0 && count<8 {
                 let phase=(time*1.25+random(Double(i))).truncatingRemainder(dividingBy:1)
-                let y=55+phase*(67-Double(count)*7.3)
+                let y=58+phase*(54-Double(count)*6.6)
                 line(x+1,y,x,y+3,C.blue.opacity(0.9*sin(.pi*phase)),2)
             }
         }
