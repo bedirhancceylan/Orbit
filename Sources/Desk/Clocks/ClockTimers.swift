@@ -146,8 +146,8 @@ extension ClockTile {
 
     func countdown(_ now: Date) -> some View {
         let initial = Calendar.current.dateInterval(of: .year, for: now)?.end ?? now.addingTimeInterval(86400)
-        let target = Date(timeIntervalSince1970: Double(tile.options["target"] ?? "") ?? initial.timeIntervalSince1970)
-        let started = Date(timeIntervalSince1970: Double(tile.options["since"] ?? "") ?? now.timeIntervalSince1970)
+        let target = Date(timeIntervalSince1970: ClockMath.timestamp(tile.options["target"]) ?? initial.timeIntervalSince1970)
+        let started = Date(timeIntervalSince1970: ClockMath.timestamp(tile.options["since"]) ?? now.timeIntervalSince1970)
         let duration = target.timeIntervalSince(started)
         let diff = max(0, Int(ceil(target.timeIntervalSince(now))))
         let values = [diff/86400, (diff/3600)%24, (diff/60)%60, diff%60]

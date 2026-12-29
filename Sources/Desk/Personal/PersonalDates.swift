@@ -52,7 +52,7 @@ struct PersonalDateModel {
         clock = parts
         twelve = options["12h"] == "1"
         func saved(_ key:String) -> Date? {
-            guard let stamp = Double(options[key] ?? ""), (-62135596800 ... 253402300799).contains(stamp) else { return nil }
+            guard let stamp = ClockMath.timestamp(options[key]) else { return nil }
             return Date(timeIntervalSince1970:stamp)
         }
         let name = options["pHeading"] ?? ""

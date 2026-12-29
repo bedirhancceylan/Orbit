@@ -26,6 +26,32 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(ClockMath.mmss(7200), "120:00")
     }
 
+    func testMalformedClockOptionsAreSafeToRestoreAndRender() {
+        for raw in ["nan", "inf", "-inf", "1e309", "-1e40", "1e40"] {
+            let bad = ClockRun(["anchor": raw, "elapsed": raw])
+            XCTAssertFalse(bad.running)
+            XCTAssertEqual(bad.elapsed(.now), 0)
+            let seconds = Double(raw)!
+            XCTAssertEqual(ClockMath.stopwatch(seconds), "00:00.00")
+            XCTAssertEqual(ClockMath.mmss(seconds), "00:00")
+            XCTAssertEqual(ClockCycle(elapsed: seconds, focusMinutes: 25, restMinutes: 5, longMinutes: 15).step, 0)
+        }
+        let paused = ClockRun(["anchor": "inf", "elapsed": "12.5"])
+        XCTAssertEqual(paused.elapsed(.now), 12.5)
+        XCTAssertEqual(ClockMath.timestamp("-3600"), -3600)
+        XCTAssertEqual(ClockMath.timestamp("253402300799"), 253402300799)
+        XCTAssertNil(ClockMath.timestamp("253402300800"))
+    }
+
+    @MainActor func testOversizedBreakIntervalCannotOverflow() {
+        let tile = Tile(Record(kind: .breaks))
+        tile.options = ["eyes": String(Int.max), "stand": "30"]
+        let clock = ClockTile(tile: tile)
+        XCTAssertEqual(clock.int("eyes", 20), 20)
+        XCTAssertEqual(clock.int("stand", 50), 30)
+        XCTAssertEqual(tile.options["eyes"], String(Int.max))
+    }
+
     func testPomodoroBoundariesAndLongRest() {
         func state(_ seconds: Double) -> ClockCycle {
             ClockCycle(elapsed: seconds, focusMinutes: 25, restMinutes: 5, longMinutes: 15)

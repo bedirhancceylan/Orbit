@@ -48,7 +48,10 @@ struct ClockTile: View {
     }
 
     func int(_ key: String, _ fallback: Int) -> Int {
-        Int(tile.options[key] ?? "") ?? fallback
+        // Count and interval options are non-negative. Bound them before
+        // multiplying by 60 or combining seven daily totals.
+        guard let value = Int(tile.options[key] ?? ""), (0...Int(Int32.max)).contains(value) else { return fallback }
+        return value
     }
 
     func value(_ key: String, _ fallback: String) -> Binding<String> {

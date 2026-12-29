@@ -7,12 +7,12 @@ struct ClockRun {
     var running: Bool { anchor != nil }
 
     init(_ options: [String: String]) {
-        offset = max(0, Double(options["elapsed"] ?? "") ?? 0)
-        anchor = Double(options["anchor"] ?? "")
+        offset = ClockMath.duration(Double(options["elapsed"] ?? "") ?? 0)
+        anchor = ClockMath.timestamp(options["anchor"])
     }
 
     func elapsed(_ now: Date) -> TimeInterval {
-        offset + max(0, anchor.map { now.timeIntervalSince1970 - $0 } ?? 0)
+        ClockMath.duration(offset + max(0, anchor.map { now.timeIntervalSince1970 - $0 } ?? 0))
     }
 
     func toggle(_ now: Date, options: inout [String: String]) {
@@ -36,11 +36,12 @@ struct ClockCycle {
         self.init(elapsed: elapsed, focusSeconds: focusMinutes*60, restSeconds: restMinutes*60, longSeconds: longMinutes*60)
     }
     init(elapsed: TimeInterval, focusSeconds: Int, restSeconds: Int, longSeconds: Int) {
+        let elapsed = ClockMath.duration(elapsed)
         let work = Double(max(1,focusSeconds))
         let rest = Double(max(1,restSeconds))
         let pause = Double(max(1,longSeconds))
         let total = 4 * work + 3 * rest + pause
-        let within = max(0, elapsed).truncatingRemainder(dividingBy: total)
+        let within = elapsed.truncatingRemainder(dividingBy: total)
         round = min(3, Int(within / (work + rest)))
         let position = within - Double(round) * (work + rest)
         focus = position < work
@@ -53,19 +54,31 @@ struct ClockCycle {
 enum ClockMath {
     static let tr = Locale(identifier: "tr_TR")
 
+    // Layout options are strings. Double accepts "inf", "nan" and values
+    // outside Int range even when the layout itself is valid JSON.
+    static func duration(_ seconds: TimeInterval) -> TimeInterval {
+        (0...1e12).contains(seconds) ? seconds : 0
+    }
+
+    static func timestamp(_ raw: String?) -> TimeInterval? {
+        guard let raw, let stamp = Double(raw),
+              (-62_135_596_800...253_402_300_799).contains(stamp) else { return nil }
+        return stamp
+    }
+
     static func progress(_ component: Calendar.Component, _ date: Date, calendar: Calendar = .autoupdatingCurrent) -> Double {
         guard let interval = calendar.dateInterval(of: component, for: date), interval.duration > 0 else { return 0 }
         return date.timeIntervalSince(interval.start) / interval.duration
     }
 
     static func stopwatch(_ seconds: TimeInterval) -> String {
-        let cs = Int((max(0, seconds) * 100).rounded(.down))
-        return String(format: "%02d:%02d.%02d", cs / 6000, (cs / 100) % 60, cs % 100)
+        let cs = Int((duration(seconds) * 100).rounded(.down))
+        return String(format: "%02ld:%02ld.%02ld", cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
     static func mmss(_ seconds: TimeInterval) -> String {
-        let count = max(0, Int(ceil(seconds)))
-        return String(format: "%02d:%02d", count / 60, count % 60)
+        let count = Int(ceil(duration(seconds)))
+        return String(format: "%02ld:%02ld", count / 60, count % 60)
     }
 
     static func dayKey(_ date: Date, calendar: Calendar = .autoupdatingCurrent) -> String {
