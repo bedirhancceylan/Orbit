@@ -114,3 +114,7 @@ Java 17 hedefiyle derlenen Windows istemcisinde yedi test programı macOS üzeri
 ### Doğrulanmayan ortamlar
 
 Fiziksel Intel Mac, gerçek uyku ve yeniden başlatma, farklı bir macOS hesabındaki izinler, başka bir ağdaki arkadaş cihazı, canlı OAuth, gerçek Apple Music ve Spotify parçaları, sağlayıcı kota ve hava yanıtları bu turda sınanmadı. Arkadaş hesabı ve paylaşım için özel HTTPS sunucusu gerekir. Yerel hesap sunucudan bağımsızdır. Apple notarization ve Developer ID yoktur. Kurulu uygulama yeniden imzalandığında macOS bazı izinleri yeniden isteyebilir.
+
+## 29 Aralık 2026 · Kart köşeleri
+
+Kartın dışını görmek için `bash Scripts/qa.sh ink-corners .build/Review/Corners` çalıştır. Araç yalnızca kendi test penceresini ve onun arka planını alır. Ders Odak için tüm yüzeyleri, diğer Seçki kartları için camı üç ölçekte denetler. Seçim açıkken ve kapalıyken sürekli köşe çizgisinin dışındaki pikselleri karşılaştırır. Ekranın desteklemediği yoğunluklar için pencere yerine ekran dışı çizim kullanır.

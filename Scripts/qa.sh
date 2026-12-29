@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 source Scripts/sources.sh
 mode="${1:-}"; shift || true
 case "$mode" in
+    ink-corners) tests=(InkCorners);;
     ink) tests=(InkQA);;
     ink-energy) tests=(InkEnergy);;
     smoke) tests=(Smoke Interaction Presentation LocalReadings);;
@@ -15,7 +16,7 @@ case "$mode" in
     quota-clock) tests=(QuotaClock);;
     live-preview) tests=(LivePreview);;
     preview) tests=(Entry);;
-    *) echo "Use ink, ink-energy, smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
+    *) echo "Use ink, ink-corners, ink-energy, smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
 esac
 out="$PWD/.build/QA"
 mkdir -p "$out/Modules" "$PWD/.build/Review"

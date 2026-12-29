@@ -38,6 +38,20 @@ extension NSMenu {
 private final class DesktopHost:NSHostingView<DesktopFace> {
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
     override var mouseDownCanMoveWindow:Bool {false}
+    override var isOpaque:Bool {false}
+    func applyBoundary(_ tile:Tile) {
+        wantsLayer=true
+        guard let layer else{return}
+        let ink=tile.inkDesign != nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.isOpaque=false
+        layer.backgroundColor=NSColor.clear.cgColor
+        layer.cornerCurve = .continuous
+        layer.cornerRadius=ink ? tile.cardRadius*tile.scale:0
+        layer.masksToBounds=ink
+        CATransaction.commit()
+    }
 }
 
 final class DeskPanel: NSPanel {
@@ -96,6 +110,7 @@ final class DeskPanel: NSPanel {
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
+        host.applyBoundary(tile)
         contentView = host
         if let avoiding {arrange(restore:true,avoiding:avoiding)}
         else {manualMove(tile.origin)}
@@ -108,6 +123,7 @@ final class DeskPanel: NSPanel {
         if contentView==nil,let desk {
             let view=DesktopHost(rootView:DesktopFace(tile:tile,desk:desk,chrome:chrome))
             view.sizingOptions=[]
+            view.applyBoundary(tile)
             contentView=view
         }
         orderFrontRegardless()
@@ -128,6 +144,20 @@ final class DeskPanel: NSPanel {
     }
     // Use a non-interactive child only for the feathered pixels outside the hit box.
     private func updateShadow() {
+        (contentView as? DesktopHost)?.applyBoundary(tile)
+        if tile.inkDesign != nil {
+            // A classic shadow uses the smaller glass radius. Do not leave
+            // its window behind a newly selected Ink face, even when hidden.
+            if let shade {
+                removeChildWindow(shade)
+                shade.orderOut(nil)
+                shade.contentView=nil
+                shade.close()
+                self.shade=nil
+                shadeKey=""
+            }
+            return
+        }
         guard isVisible else { return }
         let style = tile.finish.surface
         if style == .clear { shade?.orderOut(nil); return }
@@ -157,14 +187,16 @@ final class DeskPanel: NSPanel {
 
     var needsLayoutUpdate:Bool {
         lastOrigin != tile.origin || lastSize != tile.windowSize ||
-            lastFinish != tile.finish || lastScale != tile.scale
+            lastFinish != tile.finish || lastScale != tile.scale || lastInk != (tile.inkDesign != nil)
     }
     private var lastFinish:Finish?
     private var lastScale:Double?
+    private var lastInk=false
 
     // A style change or a timer edit must never commit a temporary displacement.
     func arrange(restore:Bool=false,avoiding:[CGRect]?=nil) {
         guard !hasDrag,!partOfDrag else{return}
+        lastInk=tile.inkDesign != nil
         let size=tile.windowSize
         if !restore,canFit,lastOrigin==tile.origin,layoutFrame.size==size {
             lastFinish=tile.finish;lastScale=tile.scale
@@ -199,6 +231,7 @@ final class DeskPanel: NSPanel {
     }
 
     private func applyLayout(_ rect:CGRect?) {
+        lastInk=tile.inkDesign != nil
         lastOrigin=tile.origin;lastSize=tile.windowSize;lastFinish=tile.finish;lastScale=tile.scale
         guard let rect else {
             iconOffsetFrame=nil
@@ -881,7 +914,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let window {win=window}
         else {
             let available=NSScreen.main?.visibleFrame ?? CGRect(x:0,y:0,width:1100,height:800)
-            let frame=CGRect(x:0,y:0,width:min(1160,available.width-24),height:min(794,available.height-24))
+            let frame=CGRect(x:0,y:0,width:min(952,available.width-24),height:min(696,available.height-24))
             let catalog=CatalogWindow(contentRect:frame,styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
             catalog.owner=self;win=catalog
             win.title="Orbit";win.titleVisibility = .hidden;win.titlebarAppearsTransparent=true

@@ -80,6 +80,7 @@ struct InkFace:View {
         }.frame(width:320,height:168)
             .disabled(tile.desktop?.writable == false)
             .background(MeterVisibility(visible:$visible))
+            .clipShape(RoundedRectangle(cornerRadius:tile.cardRadius,style:.continuous))
             .onDisappear {visible=false}
     }
 }

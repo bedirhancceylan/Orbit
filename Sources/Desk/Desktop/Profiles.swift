@@ -341,8 +341,10 @@ struct DesktopFace:View {
         ScaledFace(tile:tile,shadow:false)
         .background {
             // A Clear card still has a grab surface, excluding its rounded corners.
-            RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
-                .fill(.black.opacity(0.012))
+            if tile.inkDesign == nil {
+                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
+                    .fill(.black.opacity(0.012))
+            }
         }
         .overlay {
             if chrome.highlighted {

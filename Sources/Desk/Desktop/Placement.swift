@@ -113,12 +113,12 @@ final class PlacementPanel:NSPanel {
         collectionBehavior=[.canJoinAllSpaces,.ignoresCycle,.stationary]
         // Nonzero window pixels also cover the gaps between lines of text.
         // Keep window alpha at 1. Very low *window* alpha disables mouse input.
-        backgroundColor=NSColor.black.withAlphaComponent(0.025)
+        backgroundColor=source.inkDesign == nil ? NSColor.black.withAlphaComponent(0.025):.clear
         ignoresMouseEvents=false
         let surface=PlacementSurface(frame:CGRect(origin:.zero,size:cardSize))
         let dummy=Tile(source.record,preview:true)
         let art=ScaledFace(tile:dummy,shadow:false)
-            .overlay(RoundedRectangle(cornerRadius:dummy.cardRadius*dummy.scale)
+            .overlay(RoundedRectangle(cornerRadius:dummy.cardRadius*dummy.scale,style:.continuous)
                 .strokeBorder(.white.opacity(0.85),style:StrokeStyle(lineWidth:1.5,dash:[5,4])))
             .frame(width:cardSize.width,height:cardSize.height)
             .allowsHitTesting(false)
@@ -126,7 +126,7 @@ final class PlacementPanel:NSPanel {
         // Older NSView-backed cards need a hosting view instead of ImageRenderer.
         let renderer=ImageRenderer(content:art)
         renderer.scale=displays.map(\.density).max() ?? 1
-        if source.panel != nil,let image=renderer.cgImage {
+        if source.inkDesign == nil,source.panel != nil,let image=renderer.cgImage {
             surface.wantsLayer=true
             surface.layer?.contents=image
             surface.layer?.contentsGravity = .resize
