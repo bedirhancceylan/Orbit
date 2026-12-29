@@ -1,185 +1,547 @@
 import SwiftUI
 
-struct InkGapFace:View {
-    typealias C=InkColor
-    let plan:GapPlan
-    let minutes:Int
-    var interactive=false
-    var conflict=false
-    var adjust:(Int)->Void = {_ in}
-    var start:()->Void = {}
-    var configure:()->Void = {}
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var dragging=false
+struct GapPalette {
+    let dark:Bool
+    var card:Color { .rgb(dark ? 0x08090b:0xfcfdfd) }
+    var text:Color { .rgb(dark ? 0xf7f9fc:0x151920) }
+    var sub:Color { .rgb(dark ? 0xb4bcca:0x4d5869) }
+    var ink:Color { .rgb(dark ? 0x60f0d1:0x096b58) }
+    var onInk:Color { .rgb(dark ? 0x0d211c:0xffffff) }
+    var bar:Color { .rgb(dark ? 0x283038:0xdfe4ea) }
+    var busy:Color { .rgb(dark ? 0x616c7e:0x8995a3) }
+    var ruler:Color { .rgb(dark ? 0x8995a5:0x627086) }
+    var past:Color { .rgb(dark ? 0x27c19b:0x08715a) }
+    var future:Color { .rgb(dark ? 0xa1f1d7:0x7cdbc0) }
+    var warning:Color { .rgb(dark ? 0xffbf85:0x8e4000) }
+    var step:Color { .rgb(dark ? 0x22262e:0xecf0f4) }
+}
 
-    static func sample(active:Bool)->Self {
-        var calendar=Calendar(identifier:.gregorian)
-        calendar.timeZone = .current
-        let now=calendar.date(from:DateComponents(year:2026,month:12,day:28,hour:14)) ?? .distantPast
-        let events=[CampusEvent(title:"",start:now+2400,end:now+4050),
-                    CampusEvent(title:"",start:now+5400,end:now+6390)]
-        return Self(plan:GapPlan(at:now,events:events),minutes:active ? 36:25)
-    }
-    private func time(_ date:Date)->String {
-        CampusClock.format(date,"HH:mm",zone:.current)
-    }
-    private var title:String {
-        switch plan.source {
-        case .free:return orbitText("Serbest odak","Free focus")
-        case .loading:return orbitText("Takvim okunuyor","Reading calendar")
-        case .unavailable:return orbitText("Ajandayı kontrol et","Check calendar")
-        case .agenda:
-            guard let slot=plan.slot else{return orbitText("İki saat dolu","No room for 2h")}
-            let length=Int(slot.duration/60)
-            return orbitText("\(length) dk boş","\(length) min free")
+private struct GapAxis:View {
+    let plan:GapPlan
+    let colors:GapPalette
+    let start:Date?
+    var edge:Double
+    let spans:[StudySpan]
+    let position:Date
+    let finished:Bool
+    let ready:Bool
+    let mode:GapRibbon.Mode
+    let active:Bool
+    var dragging=false
+    var catalogPulse:CGFloat?
+    var twelveHour:Bool?
+    private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
+    private func tick(_ index:Int)->String {
+        let date=plan.origin+Double(index*1800)
+        let value=stamp(date)
+        guard index>0 else {return value}
+        let before=stamp(date-1800)
+        for text in [" AM"," PM","ÖÖ ","ÖS "] where before.contains(text) && value.contains(text) {
+            return value.replacingOccurrences(of:text,with:"")
         }
+        return value
     }
-    private var caption:String {
-        guard let slot=plan.slot else{return ""}
-        if plan.source == .free {return orbitText("Ajanda yok","No agenda")}
-        return time(slot.start)+" – "+time(slot.end)
+    private var description:String {
+        var parts=(0...4).map{stamp(plan.origin+Double($0*1800))}
+        if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
+        for interval in plan.busy where interval.start<plan.origin+GapPlan.horizon {
+            parts.append(orbitText("Meşgul","Busy")+" "+stamp(interval.start)+" – "+stamp(interval.end))
+        }
+        if let date=plan.limits.departure {parts.append(orbitText("Çıkış ","Leave ")+stamp(date))}
+        return parts.joined(separator:", ")
     }
-    private var ready:Bool {plan.canStart(minutes) && !conflict}
-    private func step(_ delta:Int)->some View {
-        let enabled=(GapPlan.shortest...GapPlan.longest).contains(minutes+delta) && minutes+delta <= plan.capacity
-        let name = delta<0 ? orbitText("Bir dakika azalt","One minute less"):orbitText("Bir dakika ekle","One minute more")
-        return Button {adjust(minutes+delta)} label:{
-            Image(systemName:delta<0 ? "minus":"plus").font(.system(size:14,weight:.bold))
-                .frame(width:35,height:36).contentShape(Rectangle())
-        }.help(name).accessibilityLabel(name).disabled(!enabled).opacity(enabled ? 1:0.34)
-    }
+
     var body:some View {
-        ZStack {
-            C.black
-            HStack(alignment:.center,spacing:4) {
-                Text(title).font(.system(size:23,weight:.semibold)).tracking(-0.72)
-                    .lineLimit(1).minimumScaleFactor(0.76).layoutPriority(1)
-                Spacer(minLength:0)
-                Text(caption).font(.system(size:13,weight:.medium)).monospacedDigit()
-                    .foregroundStyle(C.gray).lineLimit(1).minimumScaleFactor(0.75)
-                Button(action:configure) {
-                    Image(systemName:"calendar").font(.system(size:16,weight:.medium)).foregroundStyle(C.mint)
-                        .frame(width:31,height:32).contentShape(Rectangle())
-                }.help(orbitText("Ajandayı düzenle","Edit agenda")).accessibilityLabel(orbitText("Ajandayı düzenle","Edit agenda"))
-            }.frame(width:281).position(x:162,y:32)
-            if plan.source == .loading || plan.source == .unavailable {
-                Button(action:configure) {
-                    Label(orbitText("Takvim ayarları","Calendar settings"),systemImage:"calendar.badge.clock")
-                        .font(.system(size:16,weight:.semibold)).foregroundStyle(C.black)
-                        .padding(.horizontal,18).frame(height:36).background(C.mint,in:Capsule())
-                }.position(x:160,y:104)
-            } else {
-                ribbon
-                if plan.slot != nil {
-                    HStack(spacing:0) {
-                        HStack(spacing:0) {
-                            step(-1)
-                            Text(orbitText("\(minutes) dk","\(minutes) min")).font(.system(size:16,weight:.semibold))
-                                .monospacedDigit().contentTransition(.numericText(value:Double(minutes)))
-                                .frame(width:64).lineLimit(1).minimumScaleFactor(0.84)
-                            step(1)
-                        }.frame(width:140,height:36).background(C.hex(0x222427),in:Capsule())
-                        Spacer(minLength:6)
-                        Button(action:start) {
-                            HStack(spacing:6) {
-                                if ready {Image(systemName:"play.fill").font(.system(size:12))}
-                                Text(ready ? orbitText("Başlat","Start") : conflict ? orbitText("Odak etkin","In focus"):
-                                        orbitText("Şimdi dolu","Busy now"))
-                                    .font(.system(size:16,weight:.semibold))
-                            }.lineLimit(1).minimumScaleFactor(0.75).frame(width:119,height:36)
-                                .foregroundStyle(ready ? C.black:C.gray)
-                                .background(ready ? C.mint:C.hex(0x222427),in:Capsule())
-                        }.disabled(!ready)
-                    }.frame(width:274).position(x:160,y:131)
-                } else {
-                    Text(orbitText("5 dakikalık boşluk bulunamadı.","No five-minute slot found."))
-                        .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).position(x:160,y:131)
-                }
-            }
-        }.buttonStyle(InkPress()).foregroundStyle(C.white)
-        .frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
-        .animation(reduced || dragging ? nil:.snappy(duration:0.22),value:minutes)
-    }
-    private var ribbon:some View {
-        let start=plan.slot.map{plan.fraction($0.start)} ?? 0
-        let length=Double(minutes*60)/GapPlan.horizon
-        return VStack(spacing:0) {
-            GapRibbon(plan:plan,from:start,to:start+length,active:dragging)
-                .frame(width:272,height:39)
+        ZStack(alignment:.top) {
+            let ribbon=GapRibbon(mode:mode,plan:plan,start:start,edge:edge,spans:spans,
+                                 position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0)
+            if catalogPulse != nil {ribbon.picture(at:0,emphasis:0)}
+            else {ribbon}
             ZStack {
-                ForEach(0..<5,id:\.self) {step in
-                    Text(time(plan.now+Double(step)*1800))
-                        .monospacedDigit().foregroundStyle(step==0 ? C.white:C.gray)
-                        .font(.system(size:11,weight:.medium))
-                        .position(x:max(16,min(260,2+Double(step)*68)),y:7)
+                ForEach(0...4,id:\.self) { i in
+                    Text(tick(i)).font(.system(size:11.5,weight:.semibold))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.77)
+                        .foregroundStyle(i==0 ? colors.text:colors.sub)
+                        .frame(width:i==0 || i==4 ? 47:i==1 || i==3 ? 43:56,alignment:i==0 ? .leading:i==4 ? .trailing:.center)
+                        .position(x:i==0 ? 24:i==4 ? 256:CGFloat(i)*70,y:8)
                 }
-            }.frame(width:276,height:14)
-        }.contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance:0).onChanged{point in
-            guard plan.slot != nil else{return}
-            dragging=true
-            let fraction=point.location.x/276-start
-            adjust(plan.minutes(Int((fraction*GapPlan.horizon/60).rounded())))
-        }.onEnded{_ in dragging=false})
-        .background {if interactive {Color.clear.widgetInput()}}
-        .accessibilityElement()
-        .accessibilityLabel(orbitText("Odak süresi","Focus duration"))
-        .accessibilityValue(orbitText("\(minutes) dakika","\(minutes) minutes"))
-        .accessibilityAdjustableAction {action in adjust(plan.minutes(minutes+(action == .increment ? 1:-1)))}
-        .position(x:160,y:76)
+            }.frame(width:280,height:16).offset(y:40)
+        }.frame(width:280,height:56,alignment:.top).accessibilityElement(children:.ignore)
+            .accessibilityLabel(description)
     }
 }
 
-private struct GapRibbon:View,Animatable {
-    typealias C=InkColor
-    var plan:GapPlan
-    var from:Double
-    var to:Double
-    var active:Bool
-    var animatableData:AnimatablePair<Double,Double> {
-        get{.init(from,to)}
-        set{from=newValue.first;to=newValue.second}
-    }
+/// Static catalog data shares the installed card’s drawing. Only the common
+/// catalog pulse can emphasize the chosen boundary. There is no local clock.
+struct GapCatalogArtwork:View {
+    private let pulse:CGFloat=0
+    private let colors=GapPalette(dark:true)
+    static let example:GapPlan = {
+        let calendar=Calendar(identifier:.gregorian)
+        let date=DateComponents(year:2026,month:12,day:28,hour:0,minute:19,second:3)
+        let now=calendar.date(from:date)!
+        let event=calendar.date(bySettingHour:1,minute:14,second:0,of:now)!
+        return GapPlan(at:now,events:[CampusEvent(id:"example",title:"",kind:.meeting,start:event,end:event+60)])
+    }()
     var body:some View {
-        Canvas {ctx,size in
-            let w=size.width, y=size.height/2
-            let d=InkDrawing(ctx:ctx,time:0)
-            let a=from*w,b=to*w
-            // The dotted guide shows spare time. Busy stripes keep their
-            // meaning even without colour and remain tied to the real clock.
-            for step in 0...60 {
-                let x=w*Double(step)/60
-                if step%15==0 {d.line(x,5,x,size.height-5,C.hex(0x54585f),1)}
-                else {d.dot(x,y,1.25,C.hex(0x50565b))}
+        let plan=Self.example
+        let minutes=plan.minutes(25)
+        let title=orbitText("\(plan.fullMinutes) dk boş","\(plan.fullMinutes) min free")
+        let edge=plan.fraction(plan.now+Double(minutes*60))
+        ZStack(alignment:.topLeading) {
+            colors.card
+            HStack(spacing:6) {
+                Text(title).font(.system(size:title.count>14 ? 19:22,weight:.semibold)).tracking(-0.35)
+                    .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
+                Spacer(minLength:0)
+                if let slot=plan.slot {
+                    let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):OrbitFormat.current.time(slot.start)
+                    Text(a+" – "+OrbitFormat.current.time(slot.end))
+                        .font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
+                        .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+                        .foregroundStyle(colors.sub)
+                }
+                Image(systemName:"calendar").font(.system(size:15,weight:.medium))
+                    .padding(.horizontal,7).frame(minWidth:32,minHeight:32).foregroundStyle(colors.ink)
+            }.frame(width:281,height:34).position(x:163.5,y:32)
+            GapAxis(plan:plan,colors:colors,start:plan.now,edge:edge,spans:[],position:plan.now,
+                    finished:false,ready:true,mode:.still,active:false,catalogPulse:pulse)
+                .position(x:160,y:76)
+            HStack(spacing:8) {
+                HStack(spacing:0) {
+                    Image(systemName:"minus").font(.system(size:14,weight:.medium)).frame(width:36)
+                    Text(OrbitFormat.current.minutes(minutes)).frame(width:68)
+                    Image(systemName:"plus").font(.system(size:14,weight:.medium)).frame(width:36)
+                }.font(.system(size:16,weight:.medium)).monospacedDigit()
+                    .frame(width:140,height:36).background(colors.step,in:Capsule())
+                Spacer(minLength:0)
+                HStack(spacing:7) {
+                    Image(systemName:"play.fill").font(.system(size:13,weight:.semibold))
+                    Text(orbitText("Başlat","Start")).font(.system(size:15,weight:.semibold))
+                }.frame(width:119,height:36).foregroundStyle(colors.onInk).background(colors.ink,in:Capsule())
+            }.frame(width:274,height:36).position(x:160,y:131)
+        }.frame(width:320,height:168).foregroundStyle(colors.text)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+
+private struct GapButtonStyle:ButtonStyle {
+    func makeBody(configuration:Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7:1)
+    }
+}
+
+struct InkGapFace:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var desk:Desktop
+    let plan:GapPlan
+    let now:Date
+    let minutes:Int
+    let reference:Date
+    let visible:Bool
+    let refresh:() -> Void
+    @Environment(\.accessibilityReduceMotion) private var systemReduced
+    private var reduced:Bool {
+        #if ORBIT_INK_QA
+        systemReduced || GapDrawProbe.reduceMotion
+        #else
+        systemReduced
+        #endif
+    }
+    @Environment(\.colorScheme) private var scheme
+    @State private var plans=false
+    @State private var dragging:Double?
+    @State private var dragStart:Double?
+    @FocusState private var handleFocus:Bool
+    @State private var input=""
+    @State private var typing=false
+    @State private var changed=false
+    @State private var decision:GapEndRequest?
+    @State private var inspecting=false
+    @State private var lastStart:Date?
+    @FocusState private var numberFocus:Bool
+
+    static func sample(active:Bool) -> GapCatalogArtwork {GapCatalogArtwork()}
+
+    private var colors:GapPalette {GapPalette(dark:true)}
+    private var ready:Bool {tile.timer.phase == .ready}
+    private var finished:Bool {tile.timer.ringing || tile.timer.phase == .finished}
+    private var ringing:Bool {tile.timer.ringing && tile.timer.tone != .silent}
+    private var conflict:Bool {desk.gapConflict(tile)}
+    private var changeNotice:Bool {
+        changed || (tile.timer.paused && desk.needsGapReview(tile,at:now) && decision==nil)
+    }
+    private var unavailable:Bool {plan.source == .unavailable || plan.source == .loading}
+    private var entry:FocusEntry? {desk.focus.gapEntry(tile)}
+    private var left:TimeInterval {tile.timer.remaining(at:now)}
+    private var fit:Int? {
+        guard tile.timer.paused,!changeNotice,decision==nil else {return nil}
+        if case .shorter(let value)=plan.resume(left) {return value}
+        return nil
+    }
+    private var typed:Int? {
+        guard typing,!input.isEmpty,input.allSatisfy({$0.isASCII && $0.isNumber}),let n=Int(input),
+              n>=GapPlan.shortest,n<=plan.capacity else {return nil}
+        return n
+    }
+    private var chosen:Int {dragging.map{Int($0.rounded())} ?? typed ?? minutes}
+    private var start:Date? {
+        if ready {return plan.slot?.start}
+        return tile.gapRun?.started ?? entry?.spans.first?.start ?? reference
+    }
+    private var end:Date? {
+        if ready {return start.map{$0+Double(chosen*60)}}
+        if finished {return entry?.spans.last?.end ?? now}
+        return now+(fit.map{Double($0*60)} ?? left)
+    }
+    private var conflictDuringRun:Bool {
+        guard tile.timer.running,let end else {return false}
+        return plan.limits.end.map{$0<end} ?? false
+    }
+    private var rush:Bool {
+        if let original=tile.gapRun?.originalLeave,let revised=plan.limits.departure,revised<original {return true}
+        return conflictDuringRun
+    }
+    private var warning:Bool {
+        unavailable || changeNotice || rush || fit != nil || conflict || tile.gapRun?.departureLost==true
+    }
+    private var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
+    private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
+    private var title:String {
+        if finished {
+            let total=Int((entry?.seconds ?? 0)/60)
+            return total>0 ? orbitText("\(total) dk tamamlandı","\(total) min complete"):orbitText("Tur bitti","Session complete")
+        }
+        if tile.timer.paused {return orbitText("Duraklatıldı","Paused")}
+        if tile.timer.running {
+            let total=Int((tile.gapRun?.target ?? Double(tile.timer.activeDuration))/60)
+            return orbitText("\(total) dk odak","\(total) min focus")
+        }
+        if let slot=plan.slot,plan.source == .agenda || plan.limits.departure != nil {
+            if slot.start>now {
+                let value=time(slot.start)
+                return orbitText("\(value)'ta boş","Free at \(value)")
             }
-            for busy in plan.busy {
-                let l=w*plan.fraction(busy.start), r=w*plan.fraction(busy.end)
-                guard r>l else{continue}
-                let shape=Path(roundedRect:CGRect(x:l,y:y-10,width:max(1,r-l),height:20),cornerRadius:min(7,(r-l)/2))
-                d.ctx.fill(shape,with:.color(C.hex(0x422633)))
-                var mask=d.ctx
-                mask.clip(to:shape)
-                for x in stride(from:l-10,through:r+10,by:5) {
-                    var path=Path()
-                    path.move(to:CGPoint(x:x,y:y+10))
-                    path.addLine(to:CGPoint(x:x+9,y:y-10))
-                    mask.stroke(path,with:.color(C.hex(0xff8c8b).opacity(0.8)),lineWidth:2.8)
+            return orbitText("\(plan.fullMinutes) dk boş","\(plan.fullMinutes) min free")
+        }
+        return orbitText("Boşluğum","Focus Window")
+    }
+    private var intervalDescription:String {
+        guard ready,let slot=plan.slot,plan.source == .agenda || plan.limits.departure != nil else {return title}
+        let a=OrbitFormat.current.time(slot.start,twelveHour:twelveHour,seconds:true)
+        let b=OrbitFormat.current.time(slot.end,twelveHour:twelveHour,seconds:true)
+        let value=plan.fullMinutes
+        return a+" – "+b+" · "+orbitText("\(value) tam dakika kullanılabilir","\(value) full minutes available")
+    }
+    private var status:String {
+        if desk.saveIssue != nil {return orbitText("Kaydedilemedi","Couldn’t save")}
+        if finished {return end.map(time) ?? ""}
+        if decision != nil {return orbitText("Kalan ","Left ")+tile.timer.display(at:now)}
+        if conflict {return orbitText("Odak zaten açık","Focus already active")}
+        if changeNotice {return orbitText("Aralık değişti","Window changed")}
+        if tile.gapRun?.departureLost==true {return orbitText("Çıkış doğrulanamıyor","Departure unavailable")}
+        if let fit {return orbitText("\(fit) dk sığıyor","\(fit) min fit")}
+        if let leave=plan.limits.departure,plan.limits.reasons.first == .departure || rush {
+            let stamp=time(leave)
+            if let old=tile.gapRun?.originalLeave,leave<old {
+                return orbitText("Çıkış erkene alındı","Earlier departure")+" · "+stamp
+            }
+            if let old=tile.gapRun?.originalLeave,leave>old {
+                return orbitText("Çıkış değişti","Departure changed")+" · "+stamp
+            }
+            return orbitText("Çıkış ","Leave ")+stamp
+        }
+        if conflictDuringRun {return orbitText("Aralık değişti","Window changed")}
+        if plan.source == .loading {return orbitText("Takvim okunuyor…","Reading calendar…")}
+        if plan.source == .unavailable {return orbitText("Planı düzenle","Edit plans")}
+        if ready && plan.source == .free {return ""}
+        if ready,let slot=plan.slot {
+            if slot.start>now && plan.needsNowLabel {
+                let value=time(slot.end)
+                return orbitText("\(value)'ye kadar","Until \(value)")
+            }
+            let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):time(slot.start)
+            return a+" – "+time(slot.end)
+        }
+        if ready {return orbitText("2 saatte yer yok","No slot in 2 hr")}
+        guard let end else {return ""}
+        let value=time(end)
+        return orbitText("\(value)'e kadar","Until \(value)")
+    }
+
+    var body:some View {
+        ZStack(alignment:.topLeading) {
+            colors.card
+            header.frame(width:281,height:34).position(x:163.5,y:32)
+            track.position(x:160,y:76)
+            controls.frame(width:274,height:36).position(x:160,y:131)
+                .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
+                    view.opacity(opacity)
+                } keyframes:{_ in
+                    MoveKeyframe(0.74)
+                    CubicKeyframe(1,duration:0.18)
+                }
+        }.frame(width:320,height:168)
+            .foregroundStyle(colors.text).buttonStyle(GapButtonStyle())
+            .clipShape(RoundedRectangle(cornerRadius:34,style:.continuous))
+            .accessibilityElement(children:.contain)
+            .accessibilityLabel(orbitText("Boşluğum","Focus Window"))
+            .onChange(of:tile.timer.phase) { _,_ in
+                if !ready {typing=false;dragging=nil}
+                if !tile.timer.paused {decision=nil}
+                if finished {changed=false}
+            }
+            .onChange(of:tile.options["interrupted"]) { _,value in
+                if value=="1" {decision=nil;plans=false}
+            }
+            .onKeyPress(.escape) {
+                if typing {typing=false;numberFocus=false;return .handled}
+                if let decision {cancel(decision);return .handled}
+                return .ignored
+            }
+    }
+
+    private var header:some View {
+        HStack(spacing:6) {
+            Text(title)
+                .font(.system(size:title.count>14 ? 19:22,weight:.semibold)).tracking(-0.35)
+                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
+                .accessibilityHint(intervalDescription).help(intervalDescription)
+            Spacer(minLength:0)
+            if !status.isEmpty {
+                Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
+                    .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+                    .foregroundStyle(warning ? colors.warning:colors.sub)
+            }
+            let plansLabel=orbitText("Plan ekle","Add plans")
+            Button {plans.toggle()} label:{
+                HStack(spacing:6) {
+                    Image(systemName:"calendar").font(.system(size:15,weight:.medium))
+                    if ready && status.isEmpty {Text(plansLabel).font(.system(size:13,weight:.semibold))}
+                }.padding(.horizontal,7).frame(minWidth:32,minHeight:32)
+                    .foregroundStyle(colors.ink).contentShape(Rectangle())
+            }.accessibilityLabel(ready && status.isEmpty ? plansLabel:orbitText("Planım","My plans"))
+                .popover(isPresented:$plans) {
+                    InkGapSettings(tile:tile,close:{plans=false;refresh()})
+                }
+        }
+    }
+
+    private var motion:GapRibbon.Mode {
+        if reduced {return .still}
+        if !visible || start==nil {return .hidden}
+        if finished {return .finished}
+        if tile.timer.paused {return .paused}
+        return .playing
+    }
+    private var track:some View {
+        let spans=entry?.spans ?? []
+        let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0/120} ?? end.map(plan.fraction) ?? 0
+        return ZStack {
+            GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
+                    position:finished ? (end ?? now):now,finished:finished,
+                    ready:ready,mode:motion,active:dragging != nil || handleFocus,dragging:dragging != nil,twelveHour:twelveHour)
+                .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
+            if ready,!typing,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
+                Color.clear.frame(width:32,height:32)
+                    // The ribbon draws its own circular focus indicator at the end marker.
+                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
+                    .accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(OrbitFormat.current.minutes(chosen))
+                    .accessibilityAdjustableAction { direction in
+                        choose(chosen+(direction == .increment ? 1:-1))
+                    }
+                    .onKeyPress(.leftArrow) {choose(chosen-1);return .handled}
+                    .onKeyPress(.rightArrow) {choose(chosen+1);return .handled}
+                    .highPriorityGesture(DragGesture(minimumDistance:0,coordinateSpace:.named("gapStrip"))
+                        .onChanged { value in
+                            if dragStart==nil {dragStart=Double(chosen)}
+                            let minute=(dragStart ?? Double(chosen))+value.translation.width*120/280
+                            dragging=max(Double(GapPlan.shortest),min(Double(plan.capacity),minute))
+                        }.onEnded { _ in
+                            let value=chosen
+                            dragging=nil
+                            dragStart=nil
+                            choose(value)
+                        })
+                    .background {if visible {Color.clear.widgetInput()}}
+                    .position(x:280*edge,y:22)
+            }
+            if typing {
+                HStack(spacing:5) {
+                    ForEach([5,15,25,50].filter{$0<=plan.capacity},id:\.self) { value in
+                        Button(OrbitFormat.current.minutes(value)) {choose(value)}
+                            .font(.system(size:13,weight:.semibold)).lineLimit(1)
+                            .frame(maxWidth:.infinity,minHeight:36)
+                            .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(colors.ruler))
+                    }
+                }.frame(width:280,height:56).background(colors.card)
+            } else if inspecting,let start,let end {
+                Button {inspecting=false} label:{
+                    VStack(spacing:4) {
+                        Text(time(start)+" – "+time(end)).monospacedDigit()
+                        Text(reason).foregroundStyle(colors.sub)
+                    }.font(.system(size:13,weight:.semibold))
+                    .frame(width:280,height:56).background(colors.card)
                 }
             }
-            guard b>a else{return}
-            var glow=d.ctx
-            glow.addFilter(.blur(radius:5))
-            glow.fill(Path(roundedRect:CGRect(x:a,y:y-9,width:b-a,height:18),cornerRadius:8),with:.color(C.mint.opacity(0.32)))
-            let tint=Gradient(colors:[C.hex(0x55cce5),C.mint,C.hex(0xc2ffd3)])
-            let fill=GraphicsContext.Shading.linearGradient(tint,startPoint:CGPoint(x:a,y:0),endPoint:CGPoint(x:b,y:0))
-            for x in stride(from:a+1.5,to:b,by:4.5) {
-                let f=(x-a)/(b-a)
-                let half=8+7*sin(f * .pi)
-                d.fill(.init(x:x-1.6,y:y-half,width:3.2,height:2*half),1.6,fill)
+        }.frame(width:280,height:56).coordinateSpace(name:"gapStrip")
+    }
+
+    private var reason:String {
+        var names=[String]()
+        if plan.limits.reasons.contains(.departure) {names.append(orbitText("Çıkış","Departure"))}
+        if plan.limits.reasons.contains(.calendar) {names.append(orbitText("Takvim","Calendar"))}
+        return names.isEmpty ? OrbitFormat.current.minutes(chosen):names.joined(separator:" · ")
+    }
+
+    @ViewBuilder private var controls:some View {
+        HStack(spacing:8) {
+            if ringing {
+                caption(orbitText("Süre doldu","Time’s up"))
+                primary(orbitText("Sustur","Silence")) {tile.acknowledge()}
+            } else if let issue=desk.saveIssue,ready || finished {
+                caption(orbitText("Kaydedilemedi","Couldn’t save"))
+                if issue.canRetry {
+                    primary(orbitText("Tekrar dene","Retry"),enabled:!desk.retryingSave) {desk.retrySave()}
+                }
+            } else if let decision {
+                minor(orbitText("Vazgeç","Cancel"),width:70) {cancel(decision)}
+                    .keyboardShortcut(.cancelAction)
+                let value=Int(decision.elapsed/60)
+                let save=value>0 ? orbitText("\(value) dk kaydet","Save \(value) min"):
+                    decision.elapsed>=1 ? orbitText("\(Int(decision.elapsed)) sn kaydet","Save \(Int(decision.elapsed)) sec"):
+                    orbitText("Bitir","End")
+                primary(save) {
+                    _=desk.confirmEndGap(tile,request:decision)
+                    self.decision=nil
+                    refresh()
+                }.keyboardShortcut(.defaultAction)
+            } else if finished {
+                if let start,let end {
+                    caption(time(start)+" – "+time(end))
+                } else {Spacer(minLength:0)}
+                primary(orbitText("Yeni aralık","Find time")) {
+                    if tile.timer.ringing {tile.acknowledge()}
+                    _=desk.resetGap(tile)
+                    changed=false
+                    inspecting=false
+                    refresh()
+                }.accessibilityLabel(orbitText("Yeni aralık","Find the next free slot"))
+            } else if ready {
+                if plan.slot==nil || unavailable {
+                    Spacer(minLength:0)
+                    primary(orbitText("Planı düzenle","Edit plans")) {plans=true}
+                } else {
+                    duration
+                    primary(orbitText("Başlat","Start"),icon:"play.fill",
+                            enabled:!conflict && plan.canStart(chosen) && (!typing || typed != nil)) {
+                        let selected=chosen
+                        if let typed {choose(typed)}
+                        let ok=desk.startGap(tile,minutes:selected,at:desk.focus.now(),expected:plan)
+                        if ok {lastStart = .now}
+                        changed = !ok
+                        inspecting=false
+                        refresh()
+                    }
+                }
+            } else {
+                Text(tile.timer.display(at:now)).monospacedDigit().font(.system(size:24,weight:.semibold))
+                    .tracking(-1.05).lineLimit(1).minimumScaleFactor(0.79).frame(width:76)
+                minor(rush ? orbitText("Şimdi bitir","End now"):orbitText("Bitir","End")) {
+                    decision=desk.beginEndingGap(tile)
+                    refresh()
+                }
+                if tile.timer.running {
+                    primary(orbitText("Duraklat","Pause"),icon:"pause.fill") {
+                        guard lastStart.map({Date().timeIntervalSince($0)>0.24}) ?? true else {return}
+                        _=desk.pauseGap(tile)
+                        refresh()
+                    }
+                } else if changeNotice {
+                    primary(orbitText("Kontrol et","Check again")) {
+                        changed = !desk.reassessGap(tile,at:desk.focus.now())
+                        refresh()
+                    }.accessibilityLabel(orbitText("Uygun süreyi yeniden kontrol et","Check available time again"))
+                } else if let fit {
+                    primary(orbitText("\(fit) dk sürdür","Resume \(fit) min")) {resume(fit)}
+                } else {
+                    primary(orbitText("Sürdür","Resume"),icon:"play.fill",
+                            enabled:!conflict && plan.resume(left) == .all) {resume(nil)}
+                }
             }
-            d.line(b,y-15,b,y+15,C.white,2)
-            d.dot(b,y,active ? 6.5:5,C.white)
-            d.dot(b,y,2,C.hex(0x178573))
         }
+    }
+    private func cancel(_ request:GapEndRequest) {
+        changed = !desk.cancelEndGap(tile,request:request)
+        decision=nil
+        refresh()
+    }
+    private func resume(_ accepted:Int?) {
+        changed = !desk.resumeGap(tile,acceptingMinutes:accepted,at:desk.focus.now())
+        refresh()
+    }
+    private func choose(_ value:Int) {
+        guard (GapPlan.shortest...GapPlan.longest).contains(value),value<=plan.capacity else {return}
+        tile.options["gapMinutes"]=String(value)
+        numberFocus=false
+        typing=false
+        changed=false
+        refresh()
+    }
+    private var duration:some View {
+        HStack(spacing:0) {
+            adjust(-1)
+            if typing {
+                TextField("",text:$input)
+                    .focused($numberFocus).widgetInput().textFieldStyle(.plain).multilineTextAlignment(.center)
+                    .onAppear {numberFocus=true}
+                    .onSubmit {if let typed {choose(typed)}}
+                    .onExitCommand {typing=false}
+                    .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}
+                    .accessibilityLabel(orbitText("Süre","Duration"))
+                    .foregroundStyle(typed==nil ? colors.warning:colors.text).frame(width:68)
+            } else {
+                Button(OrbitFormat.current.minutes(minutes)) {input=String(minutes);typing=true}
+                    .frame(width:68,height:36)
+            }
+            adjust(1)
+        }.font(.system(size:16,weight:.medium)).monospacedDigit()
+            .frame(width:140,height:36).background(colors.step,in:Capsule())
+    }
+    private func adjust(_ step:Int) -> some View {
+        let enabled=(5...90).contains(chosen+step) && chosen+step<=plan.capacity
+        return Button {choose(chosen+step)} label:{
+            Image(systemName:step<0 ? "minus":"plus").font(.system(size:14,weight:.medium))
+                .frame(width:36,height:36).contentShape(Rectangle())
+                .foregroundStyle(enabled ? colors.text:colors.ruler)
+        }.disabled(!enabled).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
+    }
+
+    private func primary(_ text:String,icon:String?=nil,enabled:Bool=true,action:@escaping ()->Void) -> some View {
+        HStack(spacing:0) {
+            Spacer(minLength:0)
+            Button(action:action) {
+                HStack(spacing:7) {
+                    if let icon {Image(systemName:icon).font(.system(size:13,weight:.semibold))}
+                    Text(text).font(.system(size:text.count>13 ? 13:15,weight:.semibold))
+                        .lineLimit(2).minimumScaleFactor(0.84).multilineTextAlignment(.center)
+                }.padding(.horizontal,7).frame(width:119,height:36)
+                .foregroundStyle(enabled ? colors.onInk:colors.sub)
+                .background(enabled ? colors.ink:colors.step,in:Capsule()).contentShape(Capsule())
+            }.disabled(!enabled)
+        }
+    }
+    private func minor(_ text:String,width:CGFloat?=nil,action:@escaping ()->Void) -> some View {
+        Button(action:action) {
+            Text(text).font(.system(size:13,weight:.semibold)).lineLimit(2)
+                .minimumScaleFactor(0.86).multilineTextAlignment(.center)
+                .padding(.horizontal,4).frame(width:width ?? (text.count>8 ? 62:50),height:36)
+                .background(colors.step,in:Capsule()).contentShape(Capsule())
+        }
+    }
+    private func caption(_ text:String) -> some View {
+        Text(text).font(.system(size:14,weight:.medium)).lineLimit(2).minimumScaleFactor(0.86)
+            .frame(maxWidth:.infinity,alignment:.leading)
     }
 }

@@ -226,24 +226,6 @@ extension Desktop {
             message=selected.modeTitle+orbitText(" masaüstüne eklendi."," added to desktop.")
         }
     }
-    func detach(_ tile:Tile){
-        rememberLayout()
-        board.current.remove(tile.id);reconcile()
-        editing=nil;save()
-    }
-    func deletePermanently(_ tile:Tile) {
-        focus.remove(tile)
-        if tile.panel == .calendar || tile.panel == .shuttle {tile.campus.remove(tile)}
-        if tile.panel == .three {MainActor.assumeIsolated { tile.studySession.shutdown() }}
-        tile.stopSound();tile.desktop=nil
-        changes.removeValue(forKey:tile.id)
-        panels.removeValue(forKey:tile.id)?.dispose()
-        for i in board.profiles.indices {board.profiles[i].remove(tile.id)}
-        board.pinned.remove(tile.id);board.undo=nil;editStart?.remove(tile.id)
-        itemsByID[tile.id]=nil;timed[tile.id]=nil;items.removeAll{$0.id==tile.id}
-        if editing?.id==tile.id {editing=nil}
-        reconcile();tick();save()
-    }
     func startFocus(label:String,minutes:Int){
         guard (1...1440).contains(minutes) else{return}
         if let occupied=items.first(where:{$0.isStudyMode && ($0.timer.running || $0.timer.paused || $0.timer.ringing)}) {

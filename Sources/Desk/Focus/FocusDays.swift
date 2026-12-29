@@ -50,7 +50,7 @@ struct FocusWeek {
                     ids[date,default:[]].insert(row.id)
                     if date==today {continue}
                     // Retain the original start to preserve precedence across midnight.
-                    days[i].sessions[row.id,default:FocusEntry(id:row.id,widget:row.widget,label:row.label,started:row.started)].spans.append(span)
+                    days[i].sessions[row.id]=row
                 }
             }
         }
@@ -77,32 +77,32 @@ extension FocusStore {
     func recentTopics() -> [String] {
         if let cached=recentNames {return cached}
         var newest=[String:(Date,String)]()
-        for row in archive.sessions.values {
-            let name=StudyTopic.clean(row.label)
+        func include(_ label:String,at time:Date) {
+            let name=StudyTopic.clean(label)
             let key=StudyTopic.key(name)
-            guard !name.isEmpty,key != "odak",key != "focus" else{continue}
-            let time=row.spans.last?.end ?? row.started
-            if let last=newest[key],last.0>time || (last.0==time && last.1<=name) {continue}
+            guard !name.isEmpty,key != "odak",key != "focus" else{return}
+            if let last=newest[key],last.0>time || (last.0==time && last.1<=name) {return}
             newest[key]=(time,name)
+        }
+        for row in archive.sessions.values {
+            include(row.label,at:row.spans.last?.end ?? row.started)
+            for (index,topic) in row.spanTopics ?? [:] where row.spans.indices.contains(index) {
+                include(topic,at:row.spans[index].end)
+            }
         }
         let names=newest.values.sorted {$0.0==$1.0 ? $0.1<$1.1 : $0.0>$1.0}.map(\.1)
         recentNames=names
         return names
     }
 
-    /// The user's edit renames the entire unfinished focus turn. Do not touch
-    /// its clock, pause state or completion credit, even for sub-second spans.
+    /// Apply the committed topic to subsequent work only.
     func setTopic(_ text:String, for tile:Tile) {
         let input=String(text.prefix(72))
         if tile.label != input {tile.label=input}
         guard !tile.isPreview,tile.isStudyMode else{return}
-        if !tile.studyBreak,(tile.timer.running || tile.timer.paused),
-           let run=tile.timer.runID {
+        if !tile.studyBreak && (tile.timer.running || tile.timer.paused) {
+            switchTopic(StudyTopic.name(input),for:tile)
             if tile.options["studyLabel"] != input {tile.options["studyLabel"]=input}
-            let label=StudyTopic.name(input)
-            if let row=archive.sessions[run],row.widget==tile.id,!row.completed,row.label != label {
-                archive.sessions[run]?.label=label
-            }
         }
         onChange?()
     }

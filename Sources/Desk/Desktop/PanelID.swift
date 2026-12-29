@@ -109,9 +109,3 @@ struct Preferences: Codable, Equatable {
 extension NSScreen {
     var displayKey: UInt32 { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0 }
 }
-
-/// The app defaults to Turkish unless the user has chosen English in the app.
-enum OrbitLanguage {
-    static var english = false
-}
-func orbitText(_ tr: String, _ en: String) -> String { OrbitLanguage.english ? en : tr }

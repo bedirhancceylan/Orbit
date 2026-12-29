@@ -1,0 +1,308 @@
+import XCTest
+@testable import Desk
+
+final class GapWindowTests:XCTestCase {
+    @MainActor private final class Scenario {
+        final class Time {
+            let base:Date
+            var elapsed:TimeInterval=0
+            var now:Date {base+elapsed}
+            init(_ base:Date) {self.base=base}
+        }
+        let time:Time
+        let desk:Desktop
+        let tile:Tile
+        var now:Date {time.now}
+        var plan:GapPlan {desk.gapPlan(for:tile,at:now)}
+        var left:TimeInterval {tile.timer.remaining(at:now)}
+        var saved:TimeInterval {desk.focus.gapEntry(tile)?.seconds ?? 0}
+        init(_ base:Date=CampusClock.date(2026,12,28,14)) {
+            let clock=Time(base)
+            time=clock
+            desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+            desk.focus.now={clock.now}
+            desk.focus.reading={.init(continuous:clock.elapsed,awake:clock.elapsed)}
+            desk.focus.archive.timeZone="Europe/Istanbul"
+            desk.focus.announce={_,_ in XCTFail("Unrequested alert")}
+            tile=Tile(PanelID.timer.record())
+            tile.options[InkDesign.key]="1"
+            tile.options["orbitGap"]="1"
+            tile.setMode("focus")
+            tile.timer.tone = .silent
+            register(tile)
+        }
+        func register(_ card:Tile) {
+            card.desktop=desk
+            desk.items.append(card)
+            desk.itemsByID[card.id]=card
+            desk.board.current.put(OrbitLocation(card.record))
+        }
+        func busy(_ minute:Int) {
+            let begin=time.base+Double(minute*60)
+            tile.campusAgenda.saved=[.init(title:"Test",kind:.meeting,start:begin,end:begin+1800)]
+        }
+        func shuttle() -> Tile {
+            let card=Tile(PanelID.shuttle.record())
+            register(card)
+            var schedule=CampusPlan.example
+            schedule.custom[0].byDay=[2:[871,942]]
+            card.campusPlan=schedule
+            tile.gapDeparture=GapDeparture(card:card.id,plan:schedule,at:now)
+            return card
+        }
+        @discardableResult func start(_ minutes:Int=25) -> Bool {desk.startGap(tile,minutes:minutes,at:now)}
+        func advance(_ seconds:TimeInterval) {time.elapsed+=seconds}
+        func update() {desk.focus.update(tile,at:now)}
+    }
+
+    @MainActor func testB01B03OneTimerAcrossPauseAndResume() async throws {
+        let s=Scenario(),card=s.tile
+        s.busy(45)
+        let frame=card.size,initial=s.plan
+        XCTAssertTrue(s.start())
+        let id=try XCTUnwrap(card.timer.runID)
+        s.advance(600)
+        s.update()
+        let run=try XCTUnwrap(card.gapRun)
+        XCTAssertEqual(s.saved/run.target,0.4,accuracy:0.0001)
+        XCTAssertEqual(s.left,900)
+        XCTAssertEqual(card.size,frame)
+        XCTAssertEqual(card.inkDesign,.gap)
+        XCTAssertFalse(s.desk.gapConflict(card))
+        XCTAssertEqual(s.desk.gapPlan(for:card,at:s.now,origin:run.origin(at:s.now,fallback:s.now)).busy,initial.busy)
+        XCTAssertTrue(s.desk.pauseGap(card))
+        s.advance(120)
+        XCTAssertEqual(s.left,900)
+        XCTAssertTrue(s.desk.resumeGap(card,at:s.now))
+        XCTAssertEqual(s.now+s.left,s.time.base+27*60)
+        s.advance(900);s.update()
+        XCTAssertEqual(card.timer.runID,id)
+        XCTAssertEqual(s.saved,1500)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+        XCTAssertEqual(s.desk.focus.archive.sessions[id]?.spans.count,2)
+    }
+
+    @MainActor func testB02FiveMinuteThresholdAndExplicitShorterOffer() async throws {
+        let s=Scenario()
+        s.busy(7)
+        XCTAssertTrue(s.plan.canStart(5))
+        XCTAssertFalse(s.plan.canStart(4))
+        s.advance(1)
+        XCTAssertFalse(s.start(5))
+        XCTAssertTrue(GapPlan(at:s.now,events:[]).canStart(90))
+        XCTAssertFalse(GapPlan(at:s.now,events:[]).canStart(91))
+        let a=Scenario()
+        a.busy(28)
+        XCTAssertTrue(a.start())
+        a.advance(600)
+        XCTAssertTrue(a.desk.pauseGap(a.tile))
+        a.advance(120)
+        XCTAssertEqual(a.plan.resume(a.left),.shorter(14))
+        XCTAssertFalse(a.desk.resumeGap(a.tile,at:a.now))
+        XCTAssertEqual(a.left,900)
+        XCTAssertTrue(a.desk.resumeGap(a.tile,acceptingMinutes:14,at:a.now))
+        XCTAssertEqual(a.left,840)
+        XCTAssertEqual(a.tile.gapRun?.target,1440)
+        a.advance(840);a.update()
+        XCTAssertEqual(a.saved,1440)
+        XCTAssertEqual(a.desk.focus.archive.completedCount,1)
+    }
+
+    @MainActor func testB04LocalBusyEditRemoveUndoAndDSTAreExplicit() async throws {
+        let s=Scenario(),zone=CampusClock.istanbul.timeZone
+        var agenda=CampusAgenda()
+        XCTAssertFalse(agenda.setBusy(from:s.now,to:s.now,zone:zone,editing:nil))
+        XCTAssertTrue(agenda.setBusy(from:s.now+27*60,to:s.now+55*60,zone:zone,editing:nil))
+        let original=try XCTUnwrap(agenda.localBusyTimes.first)
+        XCTAssertEqual(GapPlan(at:s.now,events:agenda.saved).capacity,25)
+        XCTAssertTrue(agenda.setBusy(from:s.now+18*60,to:s.now+55*60,zone:zone,editing:original))
+        let current=try XCTUnwrap(agenda.localBusyTimes.first)
+        XCTAssertFalse(agenda.removeBusy(original))
+        XCTAssertTrue(agenda.removeBusy(current))
+        XCTAssertTrue(agenda.undoBusyRemoval(current))
+        XCTAssertFalse(agenda.undoBusyRemoval(current))
+        XCTAssertEqual(agenda.saved,[current])
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Berlin"))
+        let spring=try XCTUnwrap(calendar.date(from:.init(year:2026,month:3,day:29)))
+        let fall=try XCTUnwrap(calendar.date(from:.init(year:2026,month:10,day:25)))
+        XCTAssertTrue(GapManualTime(day:spring,minute:135,calendar:calendar).choices.isEmpty)
+        let repeated=GapManualTime(day:fall,minute:135,calendar:calendar).choices
+        XCTAssertEqual(repeated.count,2)
+        if repeated.count==2 {XCTAssertEqual(repeated[1].timeIntervalSince(repeated[0]),3600)}
+    }
+
+    @MainActor func testB05UnavailableDoesNotImplyFreeTime() async {
+        let s=Scenario()
+        s.tile.options["campusAgenda"]="{"
+        XCTAssertEqual(s.plan.source,.unavailable)
+        XCTAssertFalse(s.start())
+        XCTAssertEqual(s.tile.options["campusAgenda"],"{")
+        XCTAssertTrue(CampusSession.isPartial(count:2000))
+        for source in [GapPlan.Source.unavailable,.loading] {
+            let plan=GapPlan(at:s.now,events:[],source:source)
+            XCTAssertFalse(plan.canStart(25))
+            XCTAssertEqual(plan.resume(120),.unavailable)
+        }
+        let timeless=CampusEvent(title:"Test",kind:.homework,start:s.now,end:s.now+86400,allDay:true)
+        XCTAssertTrue(GapPlan(at:s.now,events:[timeless]).canStart(25))
+        var occupied=timeless
+        occupied.kind = .meeting
+        XCTAssertFalse(GapPlan(at:s.now,events:[occupied]).canStart(5))
+    }
+
+    @MainActor func testB06MissingSourceDoesNotEndOrMoveTheSession() async throws {
+        let s=Scenario(),bus=s.shuttle()
+        XCTAssertEqual(s.plan.capacity,18)
+        XCTAssertTrue(s.start(18))
+        let run=try XCTUnwrap(s.tile.timer.runID)
+        s.advance(420)
+        s.desk.board.current.remove(bus.id)
+        XCTAssertTrue(s.desk.refreshGapDeparture(s.tile,at:s.now))
+        XCTAssertNil(s.tile.gapRun?.departure)
+        XCTAssertNil(s.tile.gapDeparture)
+        XCTAssertEqual(s.tile.timer.runID,run)
+        XCTAssertTrue(s.tile.timer.running)
+        XCTAssertEqual(s.left,660)
+        s.advance(660);s.update()
+        XCTAssertEqual(s.saved,1080)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+        XCTAssertEqual(s.tile.inkDesign,.gap)
+    }
+
+    @MainActor func testRetimedBusAndCancellationDoNotSelectTheFollowingDeparture() async throws {
+        for delta in [-15,15] {
+            let s=Scenario(),bus=s.shuttle()
+            let original=try XCTUnwrap(s.tile.gapDeparture)
+            XCTAssertTrue(s.start(18))
+            s.advance(300)
+            bus.campusPlan.custom[0].byDay=[2:[871+delta,942]]
+            XCTAssertTrue(s.desk.refreshGapDeparture(s.tile,at:s.now))
+            XCTAssertEqual(s.tile.gapRun?.departure?.leave,original.leave+Double(delta*60))
+            XCTAssertEqual(s.left,780)
+            bus.campusPlan.custom[0].byDay=[2:[942]]
+            XCTAssertTrue(s.desk.refreshGapDeparture(s.tile,at:s.now))
+            XCTAssertNil(s.tile.gapRun?.departure)
+            XCTAssertEqual(s.left,780)
+        }
+    }
+
+    @MainActor func testB11B12EndDecisionFreezesNetTimeAndCannotCompleteTwice() async throws {
+        for save in [false,true] {
+            let s=Scenario()
+            s.busy(27)
+            XCTAssertTrue(s.start())
+            s.advance(1380)
+            let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+            XCTAssertEqual(request.elapsed,1380)
+            XCTAssertEqual(s.desk.beginEndingGap(s.tile),request)
+            s.advance(180);s.update()
+            XCTAssertFalse(s.tile.timer.ringing)
+            XCTAssertEqual(s.left,120)
+            if save {
+                XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+                XCTAssertFalse(s.desk.confirmEndGap(s.tile,request:request))
+                XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+            } else {
+                XCTAssertFalse(s.desk.cancelEndGap(s.tile,request:request))
+                XCTAssertTrue(s.tile.timer.paused)
+                XCTAssertEqual(s.left,120)
+                XCTAssertTrue(s.desk.needsGapReview(s.tile,at:s.now))
+            }
+            XCTAssertEqual(s.saved,1380)
+        }
+    }
+
+    @MainActor func testB13ExactSecondsMatterEvenForShortTails() async throws {
+        for wait in [180,181] {
+            let s=Scenario()
+            s.busy(30)
+            XCTAssertTrue(s.start())
+            s.advance(1380)
+            let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+            s.advance(Double(wait))
+            XCTAssertEqual(s.desk.cancelEndGap(s.tile,request:request),wait==180)
+            XCTAssertEqual(s.tile.timer.running,wait==180)
+            XCTAssertEqual(s.left,120)
+        }
+        let s=Scenario()
+        XCTAssertEqual(GapPlan(at:s.now,events:[],explicitEnd:s.now+199).resume(200),.unavailable)
+        XCTAssertEqual(GapPlan(at:s.now,events:[],explicitEnd:s.now+200).resume(200),.all)
+    }
+
+    @MainActor func testB14FirstBoundaryWinsAndTheDepartureWinsATie() async {
+        let s=Scenario()
+        s.busy(27)
+        let event=s.tile.campusAgenda.saved
+        for offset in [1200,1500,1600] {
+            let plan=GapPlan(at:s.now,events:event,departure:s.now+Double(offset))
+            XCTAssertEqual(plan.limits.end,s.now+Double(min(offset,1500)))
+            XCTAssertEqual(plan.limits.reasons,offset==1200 ? [.departure]:offset==1500 ? [.departure,.calendar]:[.calendar])
+        }
+        s.busy(18)
+        let calendar=GapPlan(at:s.now,events:s.tile.campusAgenda.saved,departure:s.now+1500)
+        XCTAssertEqual(calendar.limits.end,s.now+960)
+        XCTAssertEqual(calendar.limits.reasons,[.calendar])
+    }
+
+    @MainActor func testB15LongPauseAcrossMidnightRequiresExplicitReassessment() async throws {
+        let s=Scenario(CampusClock.date(2026,12,28,23,44))
+        XCTAssertTrue(s.start())
+        let run=try XCTUnwrap(s.tile.timer.runID)
+        s.advance(600)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(8400)
+        XCTAssertFalse(s.desk.resumeGap(s.tile,at:s.now))
+        XCTAssertTrue(s.desk.reassessGap(s.tile,at:s.now))
+        XCTAssertTrue(s.tile.timer.paused)
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        s.advance(900);s.update()
+        XCTAssertEqual(s.desk.focus.day(s.time.base).values.reduce(0,+),600)
+        XCTAssertEqual(s.desk.focus.day(s.now).values.reduce(0,+),900)
+        XCTAssertEqual(s.tile.timer.runID,run)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+
+    @MainActor func testB16NaturalEndWinsARaceAndDuplicateStartDoesNotRestart() async throws {
+        let s=Scenario()
+        XCTAssertTrue(s.start())
+        let id=s.tile.timer.runID
+        XCTAssertFalse(s.start())
+        s.advance(1500)
+        XCTAssertNil(s.desk.beginEndingGap(s.tile))
+        XCTAssertNil(s.desk.beginEndingGap(s.tile))
+        XCTAssertEqual(s.saved,1500)
+        XCTAssertEqual(s.tile.timer.runID,id)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+        s.tile.acknowledge()
+        XCTAssertTrue(s.desk.resetGap(s.tile))
+        XCTAssertEqual(s.tile.timer.phase,.ready)
+        XCTAssertNil(s.tile.gapRun)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+}
+
+extension GapWindowTests {
+    @MainActor func testK03FreeTitleChangeDoesNotInterruptAProtectedDeparture() async throws {
+        let s=Scenario()
+        _=s.shuttle()
+        s.busy(27)
+        s.tile.campusAgenda.saved.append(CampusEvent(source:"example",title:"Announcement",
+            start:s.now,end:s.now+3600,available:true))
+        let plan=s.plan
+        XCTAssertEqual(plan.capacity,18)
+        s.tile.campusAgenda.saved[1].title="Updated"
+        XCTAssertEqual(s.plan.signature,plan.signature)
+        XCTAssertTrue(s.desk.startGap(s.tile,minutes:18,at:s.now,expected:plan))
+        let run=try XCTUnwrap(s.tile.timer.runID)
+        s.advance(420)
+        s.tile.campusAgenda.saved[1].title="New title"
+        s.update()
+        XCTAssertEqual(s.left,660)
+        XCTAssertTrue(s.tile.timer.running)
+        s.advance(660)
+        s.update()
+        XCTAssertEqual(s.desk.focus.archive.sessions[run]?.seconds,1080)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+}

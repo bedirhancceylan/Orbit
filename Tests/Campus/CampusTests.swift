@@ -112,8 +112,10 @@ final class CampusTests:XCTestCase {
         plan.custom[0].byDay[3] = [430]
         let tomorrow = plan.window(at:day)
         XCTAssertTrue(tomorrow.exception)
-        XCTAssertEqual(tomorrow.state,.tomorrow)
-        XCTAssertEqual(tomorrow.departures.first,CampusClock.date(2026,12,29,7,10))
+        XCTAssertEqual(tomorrow.state,.holiday)
+        XCTAssertTrue(tomorrow.departures.isEmpty)
+        XCTAssertNil(tomorrow.alertDate)
+        XCTAssertEqual(plan.window(at:CampusClock.date(2026,12,29)).departures.first,CampusClock.date(2026,12,29,7,10))
         plan.walk = Int.max
         XCTAssertEqual(plan.window(at:day).state,.invalid)
         XCTAssertNil(plan.window(at:day).alertDate)

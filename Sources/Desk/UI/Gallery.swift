@@ -50,7 +50,8 @@ struct Library:View {
                 if !mini {side;Divider()}
                 VStack(spacing:0){
                     toolbar(mini)
-                    if let note=desk.failure ?? desk.message {banner(note)}
+                    if desk.failure != nil {LayoutNotice(desk:desk).padding(.horizontal,16)}
+                    else if let note=desk.message {banner(note)}
                     browser(width:min(width-44,666))
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
@@ -173,13 +174,8 @@ struct Library:View {
             Image(systemName:"exclamationmark.circle").foregroundStyle(.orange)
             Text(text).font(.callout)
             Spacer()
-            if desk.failure != nil {
-                Button(orbitText("Yeniden dene","Retry")){if desk.isReadOnly {desk.restore()} else {desk.save()}}
-                Button(orbitText("Yedeği incele","Inspect backup")){
-                    do {desk.loadArchive(try desk.file.inspectBackup(),readingOnly:true);desk.failure="Doğrulanmış yedek · Salt okunur"}
-                    catch {desk.failure="Doğrulanmış yedek bulunamadı."}
-                }.disabled(!desk.isReadOnly)
-            } else { Button {desk.message=nil} label:{Image(systemName:"xmark")} }
+            Button {desk.message=nil} label:{Image(systemName:"xmark")}
+                .accessibilityLabel(orbitText("Kapat","Close"))
         }.padding(9).background(.orange.opacity(0.1)).padding(.horizontal,16)
     }
     private func browser(width:CGFloat)->some View {

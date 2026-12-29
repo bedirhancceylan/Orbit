@@ -5,16 +5,17 @@ import Darwin
 /// snapshot comparison guard even unbundled launches from Xcode.
 final class LayoutFile {
     enum Problem:Error,LocalizedError {
-        case newer, unreadable, corrupt, readOnly, conflict, invalid, full
+        case newer, unreadable, corrupt, readOnly, conflict, invalid, full, temporary
         var errorDescription:String? {
             switch self {
-            case .newer:return "Bu kayıt daha yeni bir Orbit sürümü gerektiriyor."
-            case .unreadable:return "Kayıt okunamıyor. Erişimi kontrol et."
-            case .corrupt:return "Kayıt biçimi bozuk. Özgün dosya korunuyor."
-            case .readOnly:return "Dizine yazma izni yok."
-            case .conflict:return "Başka bir sürüm düzeni değiştirdi. Diskteki kayıt korunuyor."
-            case .invalid:return "Kayıt bütünlük denetimini geçemedi."
-            case .full:return "Diskte yeterli boş alan yok."
+            case .newer:return orbitText("Bu kayıt daha yeni bir Orbit sürümü gerektiriyor.","This layout requires a newer version of Orbit.")
+            case .unreadable:return orbitText("Kayıt okunamıyor. Erişimi kontrol et.","Cannot read the file. Check access.")
+            case .corrupt:return orbitText("Kayıt biçimi bozuk. Özgün dosya korunuyor.","The file is damaged. The original is preserved.")
+            case .readOnly:return orbitText("Dizine yazma izni yok.","This folder is read-only.")
+            case .conflict:return orbitText("Düzen başka bir yerde değişti.","The layout changed elsewhere.")
+            case .invalid:return orbitText("Kayıt bütünlük denetimini geçemedi.","The layout failed validation.")
+            case .full:return orbitText("Diskte yeterli boş alan yok.","Not enough disk space.")
+            case .temporary:return orbitText("Geçici bir sorun nedeniyle kayıt tamamlanamadı.","A temporary issue prevented saving.")
             }
         }
     }
@@ -37,6 +38,9 @@ final class LayoutFile {
     private var preserveRetired=false
     private var loaded=false
     private var damaged=false
+    // An explicit successful load is the only way to establish a new base.
+    // A queued flush must not write past a lock conflict on an older edit.
+    private var conflicted=false
     var inject:((Step)throws->Void)?
     init(url:URL){self.url=url}
     var backup:URL {url.appendingPathExtension("last-good")}
@@ -169,7 +173,7 @@ final class LayoutFile {
             let record=loadedFile?.archive
             preserveLegacy=record?.version==1
             preserveRetired=loadedFile?.retired ?? false
-            previous=bytes; loaded=true; damaged=record?.quarantine != nil
+            previous=bytes; loaded=true; conflicted=false; damaged=record?.quarantine != nil
             return record
         }
     }
@@ -199,6 +203,7 @@ final class LayoutFile {
         }
     }
     private func write(_ snapshot:Archive)throws {
+        guard !conflicted else {throw Problem.conflict}
         guard !damaged, !snapshot.items.contains(where:Self.isLivingDesk) else {throw Problem.invalid}
         let directory=url.deletingLastPathComponent()
         do {
@@ -225,7 +230,6 @@ final class LayoutFile {
                 }
                 if preserveLegacy {try preserveOnce(legacy)}
                 if preserveRetired {try preserveOnce(beforeRetirement)}
-                try original.write(to:backup,options:.atomic)
             }
             try inject?(.staging)
             try bytes.write(to:staged,options:.atomic)
@@ -236,11 +240,36 @@ final class LayoutFile {
                   checked.quarantine==nil else{throw Problem.invalid}
             try inject?(.takeover)
             guard try contents()==current else {throw Problem.conflict}
-            guard Darwin.rename(staged.path,url.path)==0 else{throw errno==ENOSPC ? Problem.full : Problem.readOnly}
+            // Do not replace a last-good backup with an invalid draft, or
+            // touch it when an external edit arrived during staging.
+            if let current {
+                try current.write(to:backup,options:.atomic)
+                guard try contents()==current else {throw Problem.conflict}
+            }
+            guard Darwin.rename(staged.path,url.path)==0 else {
+                switch errno {
+                case ENOSPC, EDQUOT:throw Problem.full
+                case EACCES, EPERM, EROFS:throw Problem.readOnly
+                default:throw Problem.temporary
+                }
+            }
             previous=bytes;loaded=true
             preserveLegacy=false;preserveRetired=false
-        } catch let issue as Problem {throw issue}
+        } catch let issue as Problem {
+            if issue == .conflict {conflicted=true}
+            throw issue
+        }
         catch let error as CocoaError where error.code == .fileWriteOutOfSpace {throw Problem.full}
-        catch {throw Problem.readOnly}
+        catch let error as CocoaError where error.code == .fileWriteNoPermission || error.code == .fileWriteVolumeReadOnly {throw Problem.readOnly}
+        catch {throw Problem.temporary}
+    }
+}
+
+extension LayoutFile.Problem {
+    var canRetry:Bool { self == .full || self == .temporary }
+    var saveMessage:String {
+        self == .conflict
+            ? localizedDescription
+            : orbitText("Değişiklikler kaydedilemedi","Changes not saved")
     }
 }

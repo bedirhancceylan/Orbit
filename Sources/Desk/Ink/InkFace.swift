@@ -68,11 +68,9 @@ struct InkFace:View {
                 case .lens:InkLens(live:visible)
                 case .shelf:InkShelf(tile:tile,visible:visible)
                 case .gap:
-                    if tile.timer.phase != .ready {
-                        InkTimer(tile:tile,visible:visible,reduced:reduced)
-                    } else if let desk=tile.desktop {
+                    if let desk=tile.desktop {
                         InkGap(tile:tile,desk:desk,visible:visible)
-                    }
+                    } else {GapCatalogArtwork()}
                 case .battery,.cpu,.network:
                     InkMeter(design:design,session:tile.meterSession,visible:visible)
                 case .rain:InkWeather(tile:tile,feed:tile.forecasts,visible:visible)

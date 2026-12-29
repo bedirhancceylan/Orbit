@@ -1,0 +1,135 @@
+import XCTest
+@testable import Desk
+
+/// Only private files under the test runner's temporary directory.
+final class LayoutSaveTests:XCTestCase {
+    @MainActor private func fixture() throws -> (Desktop,Tile) {
+        let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let file=LayoutFile(url:dir.appendingPathComponent("layout.json"))
+        addTeardownBlock {try? FileManager.default.removeItem(at:dir)}
+        let desk=Desktop(file:file)
+        desk.restore()
+        let tile=Tile(PanelID.timer.record())
+        tile.label="A"
+        desk.track(tile,restoring:true)
+        desk.flush()
+        XCTAssertNil(desk.failure)
+        return (desk,tile)
+    }
+
+    @MainActor private func until(_ check:()->Bool) async throws {
+        for _ in 0..<500 {
+            if check() {return}
+            try await Task.sleep(for:.milliseconds(10))
+        }
+        XCTFail("Writer did not settle")
+    }
+
+    @MainActor func testDiskFullRetainsLatestChangesAndOnlyRetriesOnRequest() async throws {
+        let (desk,tile)=try fixture()
+        let file=desk.file,original=try Data(contentsOf:file.url)
+        file.inject={_ in throw LayoutFile.Problem.full}
+        tile.label="B"
+        desk.save()
+        try await until {desk.saveIssue == .full}
+        file.inject=nil
+        let sequence=desk.sequence
+        tile.label="C"
+        desk.save()
+        desk.scheduleSave()
+        XCTAssertEqual(sequence,desk.sequence)
+        XCTAssertEqual(try Data(contentsOf:file.url),original)
+        desk.retrySave()
+        let retry=desk.sequence
+        desk.retrySave()
+        XCTAssertEqual(retry,desk.sequence)
+        try await until {!desk.retryingSave}
+        XCTAssertNil(desk.failure)
+        XCTAssertEqual(try LayoutFile(url:file.url).read().first?.label,"C")
+        XCTAssertEqual(try Data(contentsOf:file.backup),original)
+    }
+
+    @MainActor func testPendingRetryCommitsOnlyNewestCompleteStateBeforeClearingWarning() async throws {
+        let (desk,tile)=try fixture()
+        let file=desk.file
+        file.inject={_ in throw LayoutFile.Problem.temporary}
+        tile.label="B"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.temporary)
+        let release=DispatchSemaphore(value:0)
+        defer {release.signal();release.signal()}
+        let staged=DispatchSemaphore(value:0)
+        file.inject={step in
+            if step == .takeover {
+                staged.signal()
+                if release.wait(timeout:.now()+10) != .success {throw LayoutFile.Problem.temporary}
+            }
+        }
+        desk.retrySave()
+        try await until {staged.wait(timeout:.now()) == .success}
+        tile.label="C"
+        desk.board.current.name="C"
+        desk.scheduleSave()
+        release.signal()
+        try await until {staged.wait(timeout:.now()) == .success}
+        XCTAssertNotNil(desk.failure)
+        XCTAssertTrue(desk.retryingSave)
+        release.signal()
+        try await until {!desk.retryingSave}
+        let saved=try XCTUnwrap(LayoutFile(url:file.url).load())
+        XCTAssertEqual(saved.items.first?.label,"C")
+        XCTAssertEqual(saved.board?.current.title,"C")
+        XCTAssertNil(desk.failure)
+    }
+
+    @MainActor func testExternalChangeDuringStagingStopsEveryWriteAndKeepsLastGoodBackup() throws {
+        let (desk,tile)=try fixture()
+        let file=desk.file
+        tile.label="B"
+        desk.flush()
+        let backup=try Data(contentsOf:file.backup)
+        let other=LayoutFile(url:file.url)
+        var external=try XCTUnwrap(other.load())
+        external.items[0].label="D"
+        let bytes=try JSONEncoder().encode(external)
+        file.inject={step in
+            if step == .takeover {try bytes.write(to:file.url,options:.atomic)}
+        }
+        tile.label="C"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        let stopped=desk.sequence
+        file.inject=nil
+        desk.retrySave()
+        desk.scheduleSave()
+        desk.save()
+        desk.flush()
+        desk.restore()
+        XCTAssertEqual(desk.sequence,stopped)
+        XCTAssertTrue(desk.item(tile.id) === tile)
+        XCTAssertEqual(tile.label,"C")
+        XCTAssertEqual(try Data(contentsOf:file.url),bytes)
+        XCTAssertEqual(try Data(contentsOf:file.backup),backup)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:file.staged.path))
+    }
+
+    @MainActor func testExitCancellationDoesNotStopTimerOrDismissDraft() throws {
+        let (desk,tile)=try fixture()
+        let before=try Data(contentsOf:desk.file.url)
+        desk.file.inject={_ in throw LayoutFile.Problem.full}
+        let draft=desk.draft(.clock)
+        desk.editing=draft
+        tile.timer.start(minutes:25,at:.now)
+        let run=tile.timer.runID
+        XCTAssertFalse(desk.approveExit {false})
+        XCTAssertTrue(tile.timer.running)
+        XCTAssertEqual(tile.timer.runID,run)
+        XCTAssertTrue(desk.editing===draft)
+        XCTAssertFalse(desk.quitting)
+        XCTAssertNotNil(desk.failure)
+        XCTAssertTrue(desk.approveExit {true})
+        desk.file.inject=nil
+        desk.flush()
+        XCTAssertEqual(try Data(contentsOf:desk.file.url),before)
+    }
+}

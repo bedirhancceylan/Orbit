@@ -11,11 +11,35 @@ enum CampusCategory: String, CaseIterable, Codable {
         case .meeting: return orbitText("Görüşme","Meeting")
         }
     }
+    private static func words(_ text:String) -> [String] {
+        let locale=Locale(identifier:"tr_TR")
+        return text.lowercased(with:locale).replacingOccurrences(of:"ı",with:"i")
+            .folding(options:.diacriticInsensitive,locale:locale)
+            .split(whereSeparator:{!$0.isLetter && !$0.isNumber}).map(String.init)
+    }
+    static func sourceCategory(_ value:String) -> Self? {
+        for category in value.split(separator:",") {
+            switch words(String(category)).joined(separator:" ") {
+            case "class","classes","lesson","ders","dersler","lecture":return .lesson
+            case "meeting","meetings","toplanti","gorusme","office hours":return .meeting
+            case "exam","exams","sinav","sinavlar","quiz","midterm","vize","final":return .exam
+            case "homework","assignment","assignments","odev","odevler","deadline","teslim","son teslim":return .homework
+            default:continue
+            }
+        }
+        return nil
+    }
     static func guess(_ title:String) -> Self {
-        let t = title.lowercased().replacingOccurrences(of:"ı",with:"i").folding(options:.diacriticInsensitive,locale:.current)
-        if ["exam","sinav","quiz","vize","final","midterm"].contains(where:t.contains) { return .exam }
-        if ["teslim","odev","due","homework","assignment","deadline"].contains(where:t.contains) { return .homework }
-        if ["gorusme","meeting","toplanti","office hour"].contains(where:t.contains) { return .meeting }
+        let tokens=words(title),values=Set(tokens)
+        if !values.isDisjoint(with:["teslim","teslimi","teslimin","teslimler","teslimleri","teslimine","teslimini",
+                                    "odev","odevi","odevin","odevler","odevleri","odevini","odevine",
+                                    "assignment","assignments","homework","deadline","deadlines"]) {return .homework}
+        if !values.isDisjoint(with:["meeting","meetings","gorusme","gorusmesi","toplanti","toplantisi"])
+            || (values.contains("office") && !values.isDisjoint(with:["hour","hours"])) {return .meeting}
+        if !values.isDisjoint(with:["review","revision","practice","rehearsal","tekrar","tekrari","hazirlik"]) {return .lesson}
+        if !values.isDisjoint(with:["exam","exams","sinav","sinavi","sinavlar","sinavlari","sinavina",
+                                   "quiz","quizzes","vize","vizesi","midterm","midterms"]) {return .exam}
+        if values.contains("final") && values.isDisjoint(with:["project","presentation","draft"]) {return .exam}
         return .lesson
     }
 }
@@ -33,15 +57,29 @@ struct CampusEvent: Codable, Identifiable, Equatable {
     var end: Date
     var allDay = false
     var timeZone = TimeZone.current.identifier
+    // Absent from older snapshots. Only a positive source signal is free.
+    var available:Bool?
+    var guessedAllDay:Bool?
+    var shownAsFree:Bool {available==true && source != "manual"}
+    var blocksFocus:Bool {
+        if shownAsFree {return false}
+        // An all-day external meeting cannot become free from an inferred title.
+        return !(allDay && kind == .homework && guessedAllDay != true)
+    }
+    func pastDue(at date:Date) -> Bool {
+        kind == .homework && (allDay ? end<=date:start<date)
+    }
     var zone: TimeZone { TimeZone(identifier:timeZone) ?? .current }
     func active(at date: Date) -> Bool {
         if allDay || end > start { return end > date }
         return start >= date
     }
     var timeLabel:String {
-        allDay ? orbitText("Tüm gün","All day") : CampusClock.format(start,"HH:mm",zone:zone)
+        if allDay && kind == .homework {return orbitText("Saat belirtilmedi","No time set")}
+        return allDay ? orbitText("Tüm gün","All day") : CampusClock.format(start,"HH:mm",zone:zone)
     }
     func timeLeft(at date:Date) -> String {
+        if pastDue(at:date) {return orbitText("Teslim zamanı geçti","Past due")}
         if allDay {
             var cal = Calendar(identifier:.gregorian)
             cal.timeZone = zone
@@ -50,8 +88,7 @@ struct CampusEvent: Codable, Identifiable, Equatable {
         }
         if start <= date { return orbitText("Şimdi","Now") }
         let minutes = Int(min(9_999_999,ceil(start.timeIntervalSince(date)/60)))
-        if minutes < 60 { return orbitText("\(minutes) dk","\(minutes) min") }
-        if minutes < 24*60 { return orbitText("\(minutes/60) sa \(minutes%60) dk","\(minutes/60)h \(minutes%60)m") }
+        if minutes < 24*60 { return OrbitFormat.current.duration(minutes:minutes) }
         return CampusClock.format(start,"d MMM",zone:zone)
     }
 
@@ -77,9 +114,40 @@ struct CampusAgenda: Codable, Equatable {
     var calendarID:String?
     var imported:[String:Date] = [:]
 
+    var categoryOverrides:[String:CampusCategory]?
+
+    func resolved(_ event:CampusEvent) -> CampusEvent {
+        guard let correction=categoryOverrides?[event.id] else {return event}
+        var copy=event
+        copy.kind=correction
+        copy.guessedAllDay=nil
+        return copy
+    }
+
+    func events(live:[CampusEvent]=[]) -> [CampusEvent] {
+        let rows=saved+live
+        return categoryOverrides?.isEmpty == false ? rows.map(resolved):rows
+    }
+
+    @discardableResult mutating func correct(_ row:CampusEvent,to category:CampusCategory?,live:[CampusEvent]=[]) -> Bool {
+        let matches=(saved+live).filter{$0.id==row.id}
+        guard row.source != "manual",matches.count==1,let current=matches.first,resolved(current)==row else {return false}
+        var corrections=categoryOverrides ?? [:]
+        corrections[row.id]=category
+        categoryOverrides=corrections.isEmpty ? nil:corrections
+        return true
+    }
+
+    mutating func removeImport(_ source:String) {
+        for row in saved where row.source==source {categoryOverrides?[row.id]=nil}
+        imported[source]=nil
+        saved.removeAll{$0.source==source}
+    }
+
+
     func next(at now:Date, live:[CampusEvent] = []) -> [CampusEvent] {
         var seen = Set<String>()
-        return (saved + live).filter { enabled.contains($0.kind) && $0.active(at:now) && seen.insert($0.id).inserted }
+        return events(live:live).filter { enabled.contains($0.kind) && $0.active(at:now) && seen.insert($0.id).inserted }
             .sorted { $0.start == $1.start ? ($0.title,$0.id) < ($1.title,$1.id) : $0.start < $1.start }
     }
 
@@ -92,35 +160,44 @@ struct CampusAgenda: Codable, Equatable {
         for entry in snapshot.events { entries[entry.id] = entry }
         for key in snapshot.cancelled { entries[key] = nil }
         guard entries.count <= CampusICS.maximum else { throw CampusICS.Failure.size }
+        for old in saved where old.source==snapshot.source && entries[old.id]==nil {
+            categoryOverrides?[old.id]=nil
+        }
         saved = entries.values.sorted { $0.id < $1.id }
         imported[snapshot.source] = now
     }
 
-    static let preview:Self = {
+    static var preview:Self {
         let day = CampusClock.date(2026,12,28,9,20)
         let zone = CampusClock.istanbul.timeZone.identifier
         let rows:[(String,String,CampusCategory,Double)] = [
-            ("CS306 · Databases","FENS G077",.lesson,40),
-            ("MATH 203 · Quiz","FASS 1089",.exam,190),
-            ("CS301 · Office hours","FENS",.meeting,340),
-            ("CS306 · Project","",.homework,640)
+            (orbitText("CS306 · Veritabanları","CS306 · Databases"),"FENS G077",.lesson,40),
+            (orbitText("MATH 203 · Kısa sınav","MATH 203 · Quiz"),"FASS 1089",.exam,190),
+            (orbitText("CS301 · Görüşme saati","CS301 · Office hours"),"FENS",.meeting,340),
+            (orbitText("CS306 · Proje","CS306 · Project"),"",.homework,640)
         ]
         return .init(saved:rows.enumerated().map { i,r in
             let start = day.addingTimeInterval(r.3*60)
             return CampusEvent(id:String(i),title:r.0,room:r.1,kind:r.2,start:start,end:start+1800,timeZone:zone)
         })
-    }()
+    }
 }
 
 enum CampusICS {
     static let maximum = 1500
     static let bytes = 2_000_000
-    enum Failure: Error { case malformed, unsupported, size }
+    enum Failure: Error { case malformed, unsupported, size, empty }
+    static func notice(imported:Int,skipped:Int) -> String {
+        let events=imported==1 ? "1 event imported":"\(imported) events imported"
+        let tasks=skipped==1 ? "1 task skipped":"\(skipped) tasks skipped"
+        return orbitText("\(imported) etkinlik alındı · \(skipped) görev atlandı",events+" · "+tasks)
+    }
     struct Snapshot {
         let source:String
         var events:[CampusEvent] = []
         var masters = Set<String>()
         var cancelled = Set<String>()
+        var skippedTasks=0
     }
     private struct Field {
         var value:String
@@ -161,19 +238,37 @@ enum CampusICS {
         guard logical.first?.uppercased() == "BEGIN:VCALENDAR",logical.last?.uppercased() == "END:VCALENDAR" else { throw Failure.malformed }
         var rows:[Row] = [], current:Row = [:], inside = false, nested = 0
         var zone = defaultZone
-        var cancelAll = false
-        let allowed:Set<String> = ["UID","SUMMARY","LOCATION","CATEGORIES","DTSTART","DTEND","DURATION","STATUS","RECURRENCE-ID","EXDATE","RRULE","RDATE","SEQUENCE"]
+        var cancelAll = false,skippedTasks=0,skipDepth=0
+        let allowed:Set<String> = ["UID","SUMMARY","LOCATION","CATEGORIES","DTSTART","DTEND","DURATION","STATUS","RECURRENCE-ID","EXDATE","RRULE","RDATE","SEQUENCE","TRANSP"]
         for line in logical {
             guard let colon = line.firstIndex(of:":") else { throw Failure.malformed }
             let parts = line[..<colon].split(separator:";")
             guard let key = parts.first?.uppercased() else { throw Failure.malformed }
             let value = String(line[line.index(after:colon)...])
-            if key == "BEGIN" && value.uppercased() == "VEVENT" {
+            let component=value.uppercased()
+            if skipDepth>0 {
+                if key=="BEGIN" {
+                    guard component != "VEVENT",component != "VCALENDAR" else {throw Failure.malformed}
+                    skipDepth+=1
+                } else if key=="END" {
+                    guard component != "VCALENDAR",skipDepth>1 || component=="VTODO" else {throw Failure.malformed}
+                    skipDepth-=1
+                }
+                continue
+            }
+            if key=="BEGIN" && component=="VTODO" {
+                guard !inside else {throw Failure.malformed}
+                skippedTasks+=1
+                skipDepth=1
+                continue
+            }
+            if key == "BEGIN" && component == "VEVENT" {
                 guard !inside else { throw Failure.malformed }
                 inside = true; current = [:]; continue
             }
             if key == "END" && value.uppercased() == "VEVENT" {
-                guard inside, nested == 0, rows.count < maximum else { throw Failure.malformed }
+                guard inside, nested == 0 else { throw Failure.malformed }
+                guard rows.count < maximum else {throw Failure.size}
                 inside = false; rows.append(current); continue
             }
             if !inside {
@@ -197,8 +292,9 @@ enum CampusICS {
             }
             current[key,default:[]].append(field)
         }
-        guard !inside else { throw Failure.malformed }
-        var snapshot = Snapshot(source:source)
+        guard !inside,skipDepth==0 else { throw Failure.malformed }
+        guard !rows.isEmpty else {throw Failure.empty}
+        var snapshot = Snapshot(source:source,skippedTasks:skippedTasks)
         // Process exceptions last so file order cannot bring back moved or cancelled rows.
         for exceptions in [false,true] {
             for row in rows where (row["RECURRENCE-ID"] != nil) == exceptions {
@@ -232,13 +328,15 @@ enum CampusICS {
         let dayCount = cal.dateComponents([.day],from:start,to:end).day ?? 1
         let title = CampusEvent.safeText(field("SUMMARY")?.value ?? "")
         let room = CampusEvent.safeText(field("LOCATION")?.value ?? "",limit:96)
-        let kind = CampusCategory.guess(title+" "+(field("CATEGORIES")?.value ?? ""))
+        let category=(row["CATEGORIES"] ?? []).compactMap{CampusCategory.sourceCategory($0.value)}.first
+        let kind=category ?? CampusCategory.guess(title)
+        let free=row["TRANSP"]?.count==1 && field("TRANSP")?.value.uppercased()=="TRANSPARENT"
         let excluded = Set(try (row["EXDATE"] ?? []).flatMap { try $0.dates(zone:zone) })
         var occurrences:Set<Date> = [start]
         if let rule = field("RRULE") {
             let repeatRule = try recurrence(rule.value,cal:cal)
             guard let limit = cal.date(byAdding:.year,value:2,to:start) else { throw Failure.malformed }
-            for date in repeatRule.recurrences(of:start,in:start..<limit).prefix(maximum) {
+            for date in repeatRule.recurrences(of:start,in:start..<limit).prefix(maximum+1) {
                 occurrences.insert(date)
             }
         }
@@ -249,7 +347,8 @@ enum CampusICS {
             let finish = all ? cal.date(byAdding:.day,value:dayCount,to:date) ?? end : date.addingTimeInterval(end.timeIntervalSince(start))
             result.events.append(CampusEvent(id:key,source:result.source,series:series,
                 title:title.isEmpty ? orbitText("Etkinlik","Event"):title,room:room,kind:kind,
-                start:date,end:finish,allDay:all,timeZone:zone.identifier))
+                start:date,end:finish,allDay:all,timeZone:zone.identifier,
+                available:free ? true:nil,guessedAllDay:all && category==nil ? true:nil))
         }
     }
     private static func add(_ duration:String, at date:Date, cal:Calendar) throws -> Date {
@@ -285,7 +384,8 @@ enum CampusICS {
         }
         var rule = Rule(calendar:calendar,frequency:freq,interval:interval,matchingPolicy:.strict)
         if let count = values["COUNT"] {
-            guard let n = Int(count), n > 0, n <= maximum, values["UNTIL"] == nil else { throw Failure.unsupported }
+            guard let n = Int(count), n > 0, values["UNTIL"] == nil else { throw Failure.unsupported }
+            guard n<=maximum else {throw Failure.size}
             rule.end = .afterOccurrences(n)
         }
         if let until = values["UNTIL"] { rule.end = .afterDate(try Field(value:until).time(fallback:cal.timeZone).0) }

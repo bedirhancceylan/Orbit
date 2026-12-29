@@ -1,32 +1,40 @@
 # Boşluğum
 
-**macOS · Seçki → Yeni**
+**macOS · Ders → Boşluğum** · [Kart dizini](../README.md#kartlar)
 
-Bir sonraki dersine kadar ne kadar çalışabileceğini gör. Boşluğum önündeki iki saat içinde en az beş dakikalık ilk uygun aralığı bulur. Etkinlikten önce iki dakika pay bırakır.
+<img src="../assets/cards/boslugum.png" width="320" alt="Saat 00.19. Boşluğum 01.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
 
-<img src="../assets/next/boslugum.webp" width="520" alt="Boşluğum kartında 14.00 ile 14.38 arası boş ve 25 dakika seçili">
+*Orbit’in macOS önizlemesi · Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-en.png)*
 
-*macOS · Örnek verilerle 38 dakikalık aralık · [İngilizce görünüm](../assets/next/boslugum-en.webp)*
+**Ders aranda ne kadar zaman var?** Boşluğum’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
-## İki ders arasında
+## İki ders arasında 25 dakika
 
-1. **Seçki → Yeni** bölümünden **Boşluğum**’u ekle. Karttaki takvim simgesini aç.
-2. **Takvimleri göster** ile Mac’teki takvimlerinden birini seç. İstersen meşgul olduğun saatleri elle ekle veya **ICS ekle** ile bir takvim dosyası kullan.
-3. Kartın önerdiği süreyi kontrol et. Aralığa sığdığı sürece **−** ve **+** ile birer dakika değiştirebilirsin.
-4. Aralık başladıysa **Başlat**’a bas. Odak turu aynı kartta başlar.
+1. **Kart ekle → Ders** bölümünde **Boşluğum**’un yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
+2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 00.19’da başlayan turun bitişi 00.44 olarak görünür.
+3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 00.46’da bitecek şekilde devam eder.
 
-Örneğin saat 13.20 ve bir sonraki ders 13.50’de başlıyor. İki dakikalık payı ayırınca kartta **28 dk boş** görünür. 25 dakikalık bir tur başlatırsan 13.45’te biter.
+<img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 00.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 00.46.">
 
-## Hangi kayıtlar kullanılır?
+<img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="00.19 ile 00.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
 
-Kart kendi kayıtlarını ve bu profildeki **Sıradaki ve Teslimler** kartlarını kullanabilir. Yalnızca bu karta eklediğin saatleri görmek için **Bu profildeki Sıradaki kartlarını kullan** seçeneğini kapat. Takvim erişimi isteğe bağlıdır. ICS dosyası içe aktardığın haliyle kalır.
+*macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
 
-## Başlatamıyorsan
+## Süre nasıl belirlenir?
 
-Şu an meşgulsen ilerideki aralık gösterilebilir. Tur kendiliğinden başlamaz. Başka bir odak turu açıksa önce ona dön. Takvim değiştiyse yeni aralığı kontrol et.
+Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 01.14’teyse iki dakika pay bırakır. Saat 00.19’u birkaç saniye geçtiğinde 01.12’ye kadar **52 tam dakika** kalır.
 
-Odak süresi 5 ile 90 dakika arasındadır. Ajanda kullanmıyorsan **Serbest odak** ile kendin süre seçebilirsin. Bu durumda kart, o saatlerin takviminde boş olduğunu doğrulamaz.
+Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
+
+<details>
+<summary>Focus Window · English</summary>
+
+**How much time do you have?** Pick a focus window and keep your plans in sight. Pause and resume on the same timeline.
+
+<img src="../assets/cards/boslugum-en.png" width="320" alt="Focus Window on macOS with 52 minutes free and a 25-minute session selected.">
+
+</details>
 
 ---
 
-[Kart rehberi](../README.md#kartlar) · [Kart ayarları](../Arayuz.md)
+[Önceki · Bugünkü çalışma](04-bugunku-calisma.md) · [Kart ayarları](../Arayuz.md) · [Sonraki · Dosya İskelesi](dosya-iskelesi.md)

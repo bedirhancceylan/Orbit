@@ -545,6 +545,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var displayRetry:DispatchWorkItem?
     var hasStarted=false
     var sequence=0
+    private var writerTicket:Int?
+    @Published private(set) var saveIssue:LayoutFile.Problem?
+    @Published private(set) var retryingSave=false
+    private var discardOnQuit=false
     var quitting=false
     var recoveredCount=0
     var backupInfo:String?
@@ -674,6 +678,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         flush()
     }
     func restore() {
+        guard saveIssue==nil else {return}
         do {
             if let archive=try file.load() {
                 // Verify migration before display-dependent placement, clock reconciliation or
@@ -682,22 +687,26 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                     do {try file.commit(archive)}
                     catch {
                         loadArchive(archive,readingOnly:true)
-                        failure="Dönüşüm kaydedilemedi. "+error.localizedDescription
+                        failure=orbitText("Dönüşüm kaydedilemedi. ","Migration could not be saved. ")+error.localizedDescription
                         return
                     }
                 }
                 loadArchive(archive)
                 if writable && !timed.isEmpty {scheduleSave()}
             } else {
-                writable=true;failure=nil;firstRun=true
+                // A vanished source is not permission to replace unreadable data.
+                guard failure==nil else {return}
+                writable=true;firstRun=true
                 hasStarted=true
             }
         } catch {
             writable=false
-            failure=(error as? LayoutFile.Problem)?.errorDescription ?? "Kayıt açılamadı."
+            failure=(error as? LayoutFile.Problem)?.errorDescription ?? orbitText("Kayıt açılamadı.","Cannot read the layout.")
         }
     }
     func loadArchive(_ archive:LayoutFile.Archive,readingOnly:Bool=false) {
+        guard saveIssue==nil else {return}
+        writerTicket=nil
         closeCardPanel()
         historyWindow?.close()
         interruptPlacement()
@@ -715,9 +724,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         focus.restore(archive.focus ?? FocusArchive())
         recoveredCount=archive.quarantine?.count ?? 0
         writable = !readingOnly && recoveredCount==0
-        failure=writable ? nil : "Salt okunur · Ayrılan kayıt: \(recoveredCount)"
+        failure=writable ? nil : orbitText("Ayrılan kayıt sayısı · ","Isolated records · ")+String(recoveredCount)
         for row in archive.items { track(Tile(row,preview:!writable && (row.kind.isTimer || row.kind == .stopwatch || row.kind == .pomodoro)),restoring:true) }
-        if !board.orphans.isEmpty { message="Eksik kayda ait konum sayısı: " + String(board.orphans.count) }
+        if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
         applyProfile()
         MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
         firstRun=items.isEmpty && writable
@@ -732,6 +741,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
+        // Ask before winding down sharing, the focus session or the editor.
+        guard approveExit(discard:confirmDiscardOnExit) else{return .terminateCancel}
         guard social.sharing || social.circle.needsFinish else{return .terminateNow}
         var replied=false
         let done: @MainActor ()->Void = {
@@ -756,7 +767,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         displayRetry?.cancel();ticker?.invalidate()
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
-        flush()
+        if !discardOnQuit {flush()}
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()
@@ -981,10 +992,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         tile.finish = defaultStyle; tile.scale = defaultScale
     }
     func duplicate(_ tile:Tile) {
-        var row = tile.record; row.id = UUID(); row.spot = nil
-        if tile.kind.isTimer { row.timer.reset();row.options=row.options.filter{!$0.key.lowercased().contains("session") && !$0.key.lowercased().contains("runid")} }
-        if tile.kind == .pomodoro { ClockRun.reset(&row.options) }
-        let copy=Tile(row,preview:true);if tile.kind.isTimer {copy.reset()};beginPlacement(copy)
+        guard writable,!quitting,!tile.isPreview else{return}
+        beginPlacement(Tile(tile.duplicateRecord(),preview:true))
     }
     /// Pack into unused space, never moving a previously placed window.
     static func sampleLayout(in bounds: CGRect, scale: Double, occupied: [CGRect], ids:[PanelID]=[.weather,.timer,.clock,.batteries,.system]) -> [(PanelID,CGRect,Double)] {
@@ -1031,7 +1040,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         itemsByID[tile.id]=tile
         if tile.kind.isTimer || tile.kind == .pomodoro || tile.kind == .stopwatch {timed[tile.id]=tile}
         items.append(tile)
-        if tile.kind.isTimer {focus.update(tile,at:Date(),restoring:restoring)}
+        if tile.kind.isTimer {focus.update(tile,at:focus.now(),restoring:restoring)}
         var lastLocked=tile.locked
         changes[tile.id]=tile.objectWillChange.debounce(for:.milliseconds(3),scheduler:DispatchQueue.main).sink { [weak self,weak tile] _ in
             guard let self,let tile,hasStarted,!quitting,item(tile.id) === tile else{return}
@@ -1063,14 +1072,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         firstRun=false
         return panel
     }
-    func remove(_ tile:Tile) {
-        let alert=NSAlert()
-        alert.messageText="“\(tile.title)” tüm profillerden silinsin mi?"
-        alert.informativeText="Etkilenen profiller: "+board.profiles.filter{$0.contains(tile.id)}.map(\.title).joined(separator:", ")+"\nKartın yerel içeriği silinir. Dosyalar ve çalışma geçmişi korunur."
-        alert.addButton(withTitle:"Tüm profillerden sil");alert.addButton(withTitle:"Vazgeç")
-        NSApp.activate(ignoringOtherApps:true)
-        if alert.runModal() == .alertFirstButtonReturn {deletePermanently(tile)}
-    }
     @objc func displays() {
         // Reject mouse-up from the old screen coordinates immediately. Waiting
         // for the debounced projection could otherwise commit a fallback move.
@@ -1089,7 +1090,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     @objc func tick() { refreshCounters(periodic:false) }
     func refreshCounters(periodic:Bool) {
-        let now = Date()
+        let now = focus.now()
         var active = false
         for tile in timed.values where tile.kind.isTimer && (tile.timer.running || tile.timer.ringing) {
             focus.update(tile,at:now)
@@ -1116,7 +1117,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
     }
     func scheduleSave() {
-        guard writable && hasStarted && !quitting else{return}
+        guard writable && hasStarted && !quitting,saveIssue==nil || retryingSave else{return}
+        if writerTicket != nil {sequence &+= 1;return}
         if pending != nil {return}
         let work=DispatchWorkItem {[weak self] in self?.save()}
         pending=work
@@ -1130,22 +1132,71 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         saved.normalize(rows)
         return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:MainActor.assumeIsolated {social.counterDay})
     }
+    // Keep edits in the live model while a write is pending. Only one
+    // complete archive can be queued from here. When it finishes, serialize
+    // the latest state once, never replay intermediate edits after a failure.
     func save() {
         pending?.cancel();pending=nil
-        guard writable && hasStarted && !quitting else{return}
-        sequence += 1
+        guard writable && hasStarted && !quitting,saveIssue==nil || retryingSave else{return}
+        sequence &+= 1
+        guard writerTicket==nil else{return}
         let current=sequence
+        writerTicket=current
         file.enqueue(snapshot()){[weak self] issue in
-            guard let self,sequence==current else{return}
-            if let issue {failure="Kaydedilemedi. "+issue.localizedDescription}
-            else if failure != nil {failure=nil}
+            guard let self,writerTicket==current else{return}
+            writerTicket=nil
+            if let issue {finishWrite(issue)}
+            else if sequence != current {save()}
+            else {finishWrite(nil)}
         }
     }
+    func retrySave() {
+        guard writable,hasStarted,!quitting,!retryingSave,writerTicket==nil,saveIssue?.canRetry==true else{return}
+        retryingSave=true
+        save()
+    }
+    private func finishWrite(_ issue:LayoutFile.Problem?) {
+        if retryingSave {retryingSave=false}
+        if saveIssue != issue {saveIssue=issue}
+        if let issue {
+            message=nil
+            failure=issue.saveMessage
+        } else if failure != nil {failure=nil}
+    }
+    @discardableResult func commitLayout(_ archive:LayoutFile.Archive)->Bool {
+        guard writable,hasStarted,!discardOnQuit,saveIssue?.canRetry != false else{return false}
+        pending?.cancel();pending=nil
+        sequence &+= 1
+        writerTicket=nil
+        do {try file.commit(archive);finishWrite(nil);return true}
+        catch {finishWrite(error as? LayoutFile.Problem ?? .temporary);return false}
+    }
     func flush() {
-        pending?.cancel();pending=nil;sequence += 1
-        guard writable && hasStarted else{return}
-        do {try file.commit(snapshot());failure=nil}
-        catch {failure="Kaydedilemedi. "+error.localizedDescription}
+        guard writable,hasStarted,!discardOnQuit,saveIssue?.canRetry != false else{return}
+        commitLayout(snapshot())
+    }
+
+    func approveExit(discard:()->Bool)->Bool {
+        guard writable,hasStarted else{return true}
+        if saveIssue==nil || retryingSave {flush()}
+        guard saveIssue != nil else{return true}
+        guard discard() else{return false}
+        discardOnQuit=true
+        return true
+    }
+
+    @MainActor private func confirmDiscardOnExit()->Bool {
+        let alert=NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText=orbitText("Değişiklikler kaydedilemedi","Changes not saved")
+        alert.informativeText=orbitText("Çıkarsan son kayıttan sonraki değişiklikler kaybolacak.",
+                                        "If you quit, changes since the last save will be lost.")
+        let cancel=alert.addButton(withTitle:orbitText("Geri dön","Go back"))
+        cancel.keyEquivalent="\r"
+        let discard=alert.addButton(withTitle:orbitText("Kaydetmeden çık","Quit without saving"))
+        discard.hasDestructiveAction=true
+        discard.keyEquivalent=""
+        return alert.runModal() == .alertSecondButtonReturn
     }
 }
 

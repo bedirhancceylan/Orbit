@@ -1,0 +1,106 @@
+import SwiftUI
+
+/// A save failure never borrows the dismiss action of a transient notice.
+/// In particular, retrying a write must not reload the file being edited.
+struct LayoutNotice:View {
+    @ObservedObject var desk:Desktop
+    @Environment(\.colorScheme) private var scheme
+    @State private var reviewing=false
+    @State private var verified:LayoutFile.Archive?
+    @State private var checked=false
+    private var style:ShellStyle {ShellStyle(scheme)}
+    private var readOnly:String {orbitText("Salt okunur","Read-only")}
+    private var needsBackup:Bool {
+        if desk.isReadOnly {return true}
+        guard let issue=desk.saveIssue else{return false}
+        return !issue.canRetry && issue != .conflict
+    }
+    private var heading:String {
+        if desk.isReadOnly {return orbitText("Düzen açılamadı","Layout unavailable")+" · "+readOnly}
+        return orbitText("Değişiklikler kaydedilemedi","Changes not saved")
+    }
+    private var reason:String {
+        if desk.isReadOnly && checked && verified==nil {
+            return orbitText("Doğrulanmış yedek yok.","No verified backup.")
+        }
+        if let issue=desk.saveIssue {return issue.localizedDescription}
+        return desk.failure ?? ""
+    }
+    var body:some View {
+        let color=desk.isReadOnly ? style.warning:style.danger
+        ViewThatFits(in:.horizontal) {
+            HStack(spacing:12) {description(color).fixedSize();actions.fixedSize()}
+            VStack(alignment:.leading,spacing:8) {description(color);actions}
+        }
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .padding(.horizontal,14).padding(.vertical,10)
+        .background(color.opacity(0.09),in:RoundedRectangle(cornerRadius:13,style:.continuous))
+        .overlay(RoundedRectangle(cornerRadius:13,style:.continuous).strokeBorder(color.opacity(0.25)))
+        .task(id:needsBackup) {
+            verified=nil
+            checked=false
+            guard needsBackup else {return}
+            let file=desk.file
+            let value=await Task.detached(priority:.utility) {try? file.inspectBackup()}.value
+            guard !Task.isCancelled else{return}
+            verified=value
+            checked=true
+        }
+        .sheet(isPresented:$reviewing) {
+            if let verified {review(verified)}
+        }
+    }
+
+    private func description(_ color:Color)->some View {
+        HStack(alignment:.top,spacing:10) {
+            Image(systemName:desk.isReadOnly ? "lock.fill":"exclamationmark.triangle.fill")
+                .foregroundStyle(color).font(.system(size:16))
+            VStack(alignment:.leading,spacing:3) {
+                Text(heading).font(ShellStyle.action).foregroundStyle(style.text)
+                Text(reason).font(ShellStyle.body).foregroundStyle(style.muted)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+        }.accessibilityElement(children:.combine)
+    }
+    private var actions:some View {
+        HStack(spacing:7) {
+            if needsBackup && (verified != nil || desk.isReadOnly) {
+                Button(desk.isReadOnly ? orbitText("Yedeği incele","Review backup"):orbitText("Kurtarma seçenekleri","Recovery options")) {
+                    guard verified != nil else{return}
+                    reviewing=true
+                }.buttonStyle(ShellButton(.quiet)).disabled(verified==nil)
+            }
+            if desk.isReadOnly || desk.saveIssue?.canRetry==true {
+                Button(orbitText("Yeniden dene","Retry")) {
+                    if desk.isReadOnly {desk.restore()} else {desk.retrySave()}
+                }.buttonStyle(ShellButton()).disabled(desk.retryingSave)
+            }
+        }
+    }
+    /// A failed save can have a live timer and an unsaved draft. Inspect
+    /// backup titles without swapping out the active board or mounting cards.
+    private func review(_ archive:LayoutFile.Archive)->some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                Text(orbitText("Yedeği incele","Review backup")).font(ShellStyle.section)
+                Spacer()
+                Label(readOnly,systemImage:"lock").foregroundStyle(style.warning)
+            }
+            Text(orbitText("İnceleme sırasında dosyaya yazılmaz.","Reviewing will not write to the file."))
+                .foregroundStyle(style.muted)
+            ScrollView {
+                LazyVStack(alignment:.leading,spacing:10) {
+                    ForEach(archive.items,id:\.id) {row in
+                        let tile=Tile(row,preview:true)
+                        Label(tile.modeTitle,systemImage:row.kind.icon).font(ShellStyle.action)
+                        Card(tile:tile,shadow:false)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                            .frame(maxWidth:.infinity)
+                            .padding(.bottom,12)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+            HStack {Spacer();Button(orbitText("Kapat","Close")){reviewing=false}.keyboardShortcut(.cancelAction)}
+        }.padding(22).frame(width:422,height:358).background(style.window)
+    }
+}

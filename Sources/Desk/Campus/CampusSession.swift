@@ -47,10 +47,24 @@ enum CampusAccess {
     }
 }
 
+extension CampusEvent {
+    // The adapter accepts only the fields rendered by Orbit. Availability is
+    // conservative: unsupported, tentative and unknown statuses all block.
+    static func reading(id:String,title:String,room:String,start:Date,end:Date,allDay:Bool,
+                        zone:TimeZone,availability:EKEventAvailability,status:EKEventStatus) -> CampusEvent? {
+        guard status != .canceled,end>=start,!allDay || end>start else {return nil}
+        let name=safeText(title)
+        return CampusEvent(id:id,source:"ek",title:name.isEmpty ? orbitText("Etkinlik","Event"):name,
+            room:safeText(room,limit:96),kind:.guess(name),start:start,end:end,allDay:allDay,timeZone:zone.identifier,
+            available:availability == .free ? true:nil,guessedAllDay:allDay ? true:nil)
+    }
+}
+
 private struct CampusReading {
     var calendars:[String:String] = [:]
     var rows:[CampusEvent] = []
     var missing = false
+    var partial = false
 }
 
 private actor CampusReader {
@@ -75,14 +89,16 @@ private actor CampusReader {
         }
         guard let until = Calendar.current.date(byAdding:.day,value:120,to:date) else { return result }
         let predicate = store.predicateForEvents(withStart:date,end:until,calendars:[selected])
-        for event in store.events(matching:predicate).prefix(2000) where event.status != .canceled {
+        let records=store.events(matching:predicate)
+        result.partial=CampusSession.isPartial(count:records.count)
+        for event in records.prefix(CampusSession.readLimit) where event.status != .canceled {
             if Task.isCancelled { return CampusReading() }
-            guard let start = event.startDate,let end = event.endDate else { continue }
-            let name = CampusEvent.safeText(event.title ?? "")
-            let key = CampusEvent.key(identifier,event.calendarItemIdentifier,event.occurrenceDate ?? start)
-            result.rows.append(.init(id:key,source:"ek",title:name.isEmpty ? orbitText("Etkinlik","Event"):name,
-                room:CampusEvent.safeText(event.location ?? "",limit:96),kind:.guess(name),
-                start:start,end:end,allDay:event.isAllDay,timeZone:(event.timeZone ?? .current).identifier))
+            guard let start=event.startDate,let end=event.endDate else {result.partial=true;continue}
+            let key=CampusEvent.key(identifier,event.calendarItemIdentifier,event.occurrenceDate ?? start)
+            guard let row=CampusEvent.reading(id:key,title:event.title ?? "",room:event.location ?? "",
+                start:start,end:end,allDay:event.isAllDay,zone:event.timeZone ?? .current,
+                availability:event.availability,status:event.status) else {result.partial=true;continue}
+            result.rows.append(row)
         }
         return result
     }
@@ -90,13 +106,20 @@ private actor CampusReader {
 
 /// One per Tile. All views share the EventKit request, transient data and notification owner.
 final class CampusSession: ObservableObject {
+    static let readLimit=2000
+    static func isPartial(count:Int) -> Bool {count>=readLimit}
+    static func canRefresh(preview:Bool,visible:Bool,idle:Bool) -> Bool {!preview && visible && !idle}
+    @Published private(set) var partialCalendar=false
     @Published private(set) var live:[CampusEvent] = []
     @Published private(set) var calendars:[String:String] = [:]
-    @Published private(set) var accessError:String?
+    @Published private var accessMessage:(()->String)?
+    var accessError:String? { accessMessage?() }
     @Published private(set) var updated:Date?
-    @Published private(set) var note:String?
+    @Published private var noteMessage:(()->String)?
+    var note:String? { noteMessage?() }
     @Published private(set) var reading = false
     @Published private(set) var importBusy = false
+    @Published private(set) var importFailed = false
     @Published private(set) var alertBusy = false
     private var selected:String?
     private var readTask:Task<Void,Never>?
@@ -128,40 +151,40 @@ final class CampusSession: ObservableObject {
 
     // Stale results from the previous source must never authorize a focus session.
     func hasGapReading(_ key:String,at date:Date)->Bool {
-        guard selected==key,calendars[key] != nil,let updated,!reading,accessError==nil else{return false}
+        guard !partialCalendar,selected==key,calendars[key] != nil,let updated,!reading,accessError==nil else{return false}
         return (-1...180).contains(date.timeIntervalSince(updated))
     }
 
     private func clearCalendar() {
         readTask?.cancel(); requestID = UUID()
-        selected = nil; live = []; calendars = [:]; updated = nil; reading = false; reader = nil
+        selected = nil; live = []; partialCalendar=false; calendars = [:]; updated = nil; reading = false; reader = nil
     }
     @MainActor func disconnect(_ tile:Tile) {
         clearCalendar()
-        accessError = nil
+        accessMessage = nil
         tile.campusAgenda.calendarID = nil
     }
     @MainActor func refresh(_ tile:Tile, prompt:Bool=false, force:Bool=false) {
-        guard !tile.isPreview,!badAgenda else { return }
+        guard !tile.isPreview,!badAgenda,tile.desktop?.isDesktopIdle != true else { return }
         let id = tile.campusAgenda.calendarID
         guard prompt || id != nil || !calendars.isEmpty else { return }
         let access = EKEventStore.authorizationStatus(for:.event)
         guard CampusAccess.canRead(access) || (prompt && access == .notDetermined) else {
             clearCalendar()
-            accessError = CampusAccess.message(access)
+            accessMessage = { CampusAccess.message(access) }
             return
         }
         if selected == id {
             if reading { return }
             if !force,let updated,Date.now.timeIntervalSince(updated) < 300 { return }
         } else {
-            live = []; updated = nil
+            live = []; updated = nil; partialCalendar=false
         }
         let token = UUID()
         requestID = token
         readTask?.cancel()
         reading = true; selected = id
-        accessError = nil
+        accessMessage = nil
         let provider = reader ?? CampusReader()
         reader = provider
         readTask = Task { @MainActor [weak self,weak tile] in
@@ -170,7 +193,7 @@ final class CampusSession: ObservableObject {
                 catch {
                     guard self?.requestID == token else { return }
                     self?.clearCalendar()
-                    self?.accessError = orbitText("Takvim izni alınamadı.","Calendar access could not be granted.")
+                    self?.accessMessage = { orbitText("Takvim izni alınamadı.","Calendar access could not be granted.") }
                     return
                 }
             }
@@ -179,12 +202,13 @@ final class CampusSession: ObservableObject {
             let status = EKEventStore.authorizationStatus(for:.event)
             guard CampusAccess.canRead(status) else {
                 clearCalendar()
-                accessError = CampusAccess.message(status)
+                accessMessage = { CampusAccess.message(status) }
                 return
             }
+            partialCalendar=results.partial
             updated = Date(); live = results.rows; calendars = results.calendars; reading = false
-            if results.missing { accessError = orbitText("Kaynak bulunamadı. Takvimi yeniden seç.","Calendar unavailable. Select it again.") }
-            else if results.calendars.isEmpty { accessError = orbitText("Okunabilir takvim yok.","No readable calendars.") }
+            if results.missing { accessMessage = { orbitText("Kaynak bulunamadı. Takvimi yeniden seç.","Calendar unavailable. Select it again.") } }
+            else if results.calendars.isEmpty { accessMessage = { orbitText("Okunabilir takvim yok.","No readable calendars.") } }
         }
     }
     @MainActor func importFile(_ tile:Tile, replacing:String?=nil) {
@@ -195,7 +219,8 @@ final class CampusSession: ObservableObject {
         if let type = UTType(filenameExtension:"ics") { panel.allowedContentTypes = [type] }
         guard panel.runModal() == .OK, let url = panel.url,url.isFileURL else { return }
         importBusy = true
-        note = nil
+        importFailed = false
+        noteMessage = nil
         let source = replacing ?? CampusEvent.digest(url.standardizedFileURL.path)
         fileTask = Task { @MainActor [weak self,weak tile] in
             defer { self?.importBusy = false }
@@ -213,18 +238,26 @@ final class CampusSession: ObservableObject {
                 let batch = try await withTaskCancellationHandler(operation:{ try await work.value },onCancel:{ work.cancel() })
                 guard !Task.isCancelled,let tile, let self else { return }
                 var model = tile.campusAgenda
+                guard !badAgenda,!tile.isPreview,tile.desktop?.isDesktopIdle != true,tile.desktop?.writable != false,
+                      replacing.map({model.imported[$0] != nil}) ?? true else {throw CampusICS.Failure.malformed}
                 try model.merge(batch,at:.now)
                 tile.campusAgenda = model
-                note = orbitText("Anlık kopya güncellendi.","Calendar snapshot updated.")
+                let imported=batch.events.count,skipped=batch.skippedTasks
+                noteMessage = {
+                    skipped>0 ? CampusICS.notice(imported:imported,skipped:skipped):
+                        orbitText("Anlık kopya güncellendi.","Calendar snapshot updated.")
+                }
             } catch {
                 guard !Task.isCancelled else { return }
+                self?.importFailed=true
                 if let reason = error as? CampusICS.Failure {
                     switch reason {
-                    case .size: self?.note = orbitText("Sınır 2 MB ve 1500 etkinlik.","Limit of 2 MB and 1,500 events.")
-                    case .unsupported: self?.note = orbitText("Saat dilimi veya tekrar desteklenmiyor. Apple Takvim’i bağlayabilirsin.","Unsupported time zone or recurrence. Connect Apple Calendar instead.")
-                    case .malformed: self?.note = orbitText("Geçersiz takvim. Önceki kayıtlar korundu.","Invalid calendar. Existing entries were kept.")
+                    case .size: self?.noteMessage = { orbitText("Takvim sınırı aşıldı. Önceki kayıtlar korundu.","Calendar limit reached. Existing entries were kept.") }
+                    case .empty: self?.noteMessage = { orbitText("Bu dosyada okunabilen etkinlik yok.","No supported events in this file.") }
+                    case .unsupported: self?.noteMessage = { orbitText("Saat dilimi veya tekrar desteklenmiyor. Apple Takvim’i bağlayabilirsin.","Unsupported time zone or recurrence. Connect Apple Calendar instead.") }
+                    case .malformed: self?.noteMessage = { orbitText("Geçersiz takvim. Önceki kayıtlar korundu.","Invalid calendar. Existing entries were kept.") }
                     }
-                } else { self?.note = orbitText("Dosya okunamadı. Yeniden seç.","File unavailable. Select it again.") }
+                } else { self?.noteMessage = { orbitText("Dosya okunamadı. Yeniden seç.","File unavailable. Select it again.") } }
             }
         }
     }
@@ -238,7 +271,7 @@ final class CampusSession: ObservableObject {
     private var packaged:Bool { Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil }
     func cancelAlert(_ tile:Tile) {
         let hadRequest = alertBusy || tile.campusPlan.alarm != nil
-        alarmTask?.cancel(); alertBusy = false; note = nil
+        alarmTask?.cancel(); alertBusy = false; noteMessage = nil
         if !tile.isPreview && packaged && hadRequest {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:[alertID(tile)])
         }
@@ -255,7 +288,7 @@ final class CampusSession: ObservableObject {
     }
     @MainActor func notify(_ tile:Tile) {
         guard !alertBusy,!tile.isPreview, let when = tile.campusPlan.window(at:.now).alertDate else { return }
-        guard packaged else { note = orbitText("Bildirim için Orbit.app’i aç.","Launch Orbit.app to enable notifications."); return }
+        guard packaged else { noteMessage = { orbitText("Bildirim için Orbit.app’i aç.","Launch Orbit.app to enable notifications.") }; return }
         let key = alertID(tile)
         let preceding = alarmTask
         alertBusy = true
@@ -270,7 +303,7 @@ final class CampusSession: ObservableObject {
                 if status == .notDetermined { authorized = try await center.requestAuthorization(options:[.alert]) }
                 guard !Task.isCancelled else { return }
                 guard authorized else {
-                    self?.note = orbitText("Bildirim izni kapalı. Sistem Ayarları → Bildirimler → Orbit.","Alerts disabled. System Settings → Notifications → Orbit.")
+                    self?.noteMessage = { orbitText("Bildirim izni kapalı. Sistem Ayarları → Bildirimler → Orbit.","Alerts disabled. System Settings → Notifications → Orbit.") }
                     return
                 }
                 guard let tile,tile.campusPlan.window(at:.now).alertDate == when else { return }
@@ -285,8 +318,8 @@ final class CampusSession: ObservableObject {
                     return
                 }
                 tile.campusPlan.alarm = when
-                self?.note = nil
-            } catch { if !Task.isCancelled { self?.note = orbitText("Bildirim zamanlanamadı.","Could not schedule the alert.") } }
+                self?.noteMessage = nil
+            } catch { if !Task.isCancelled { self?.noteMessage = { orbitText("Bildirim zamanlanamadı.","Could not schedule the alert.") } } }
         }
     }
     deinit { readTask?.cancel(); fileTask?.cancel(); alarmTask?.cancel() }

@@ -1,108 +1,177 @@
 import SwiftUI
 import EventKit
 
-/// Distances on the ribbon are elapsed seconds, including on days that
-/// cross midnight or daylight-saving changes. No agenda titles are copied.
+struct GapLimits:Equatable {
+    enum Reason { case departure, calendar, selected, previous }
+    var calendar:Date?
+    var departure:Date?
+    var selected:Date?
+    var previous:Date?
+    var end:Date? { [calendar,departure,selected,previous].compactMap{$0}.min() }
+    var reasons:[Reason] {
+        guard let end else {return []}
+        var values=[Reason]()
+        if departure==end {values.append(.departure)}
+        if calendar==end {values.append(.calendar)}
+        if selected==end {values.append(.selected)}
+        if values.isEmpty && previous==end {values.append(.previous)}
+        return values
+    }
+}
+
+/// Start and end are absolute instants, never screen positions or clock labels.
 struct GapPlan: Equatable {
-    static let horizon: TimeInterval = 2*3600
-    static let lead: TimeInterval = 120
-    static let shortest = 5
-    static let longest = 90
-    enum Source { case free, agenda, loading, unavailable }
+    static let horizon:TimeInterval=7200
+    static let lead:TimeInterval=120
+    static let shortest=5
+    static let longest=90
+    enum Source {case free,agenda,loading,unavailable}
     let now:Date
+    let origin:Date
     let source:Source
     let busy:[DateInterval]
     let slot:DateInterval?
+    let limits:GapLimits
+    let sourceIDs:[UUID]
+    let selection:GapDeparture?
+    let blocked:Bool
+    let signature:[DateInterval]
 
-    init(at now:Date, events:[CampusEvent], source:Source = .agenda) {
-        self.now = now
-        self.source = source
+    init(at now:Date,events:[CampusEvent],source:Source = .agenda,departure:Date?=nil,
+         explicitEnd:Date?=nil,previous:Date?=nil,origin:Date?=nil,
+         sourceIDs:[UUID]=[],selection:GapDeparture?=nil) {
+        self.now=now
+        self.source=source
+        self.sourceIDs=sourceIDs
+        self.selection=selection
+        self.origin=origin ?? now
+        let until=now+Self.horizon
+        var boundaries=GapLimits(departure:departure,selected:explicitEnd,previous:previous)
         guard source == .agenda || source == .free else {
-            busy=[]; slot=nil
+            busy=[];slot=nil;limits=boundaries;blocked=true;signature=[]
             return
         }
-        let until = now+Self.horizon
-        // An event just beyond the right edge can still shorten the last
-        // session. Zero-duration deadlines reserve their start minute.
-        let rows = events.compactMap { event -> DateInterval? in
-            let start = max(event.start,now)
-            let end = min(until+Self.lead,max(event.end,event.start+60))
-            return end > start ? DateInterval(start:start,end:end):nil
-        }.sorted{$0.start<$1.start}
-        var merged = [DateInterval]()
+        let rows=events.compactMap { event -> DateInterval? in
+            guard event.blocksFocus,
+                  event.start.timeIntervalSinceReferenceDate.isFinite,
+                  event.end.timeIntervalSinceReferenceDate.isFinite else {return nil}
+            let end=event.end>event.start ? event.end:event.start+60
+            guard end>(origin ?? now),event.start<until+Self.lead else {return nil}
+            return .init(start:event.start,end:end)
+        }.sorted{$0.start==$1.start ? $0.end<$1.end : $0.start<$1.start}
+        signature=rows
+        var merged=[DateInterval]()
         for row in rows {
-            if let last = merged.last, row.start <= last.end {
-                merged[merged.count-1] = DateInterval(start:last.start,end:max(last.end,row.end))
-            } else { merged.append(row) }
+            let clipped=DateInterval(start:max(row.start,origin ?? now),end:min(row.end,until+Self.lead))
+            if let last=merged.last,clipped.start<=last.end {
+                merged[merged.count-1]=DateInterval(start:last.start,end:max(last.end,clipped.end))
+            } else { merged.append(clipped) }
         }
         busy=merged
-        var cursor=now, first:DateInterval?
-        for range in merged {
-            let limit = min(until,range.start-Self.lead)
-            if limit.timeIntervalSince(cursor) >= Double(Self.shortest*60) {
-                first=DateInterval(start:cursor,end:limit)
+        let current=merged.first{$0.end>now}
+        blocked=current.map{$0.start<=now} ?? false
+        let external=min(until,boundaries.end ?? until)
+        boundaries.calendar=current.map{$0.start-Self.lead}
+        limits=boundaries
+        var cursor=now,first:DateInterval?
+        for range in merged where range.end>now {
+            let end=min(external,range.start-Self.lead)
+            if end.timeIntervalSince(cursor)>=Double(Self.shortest*60) {
+                first=DateInterval(start:cursor,end:end)
                 break
             }
-            cursor = range.end
+            cursor=max(cursor,range.end)
         }
-        if first == nil, until.timeIntervalSince(cursor) >= Double(Self.shortest*60) {
-            first=DateInterval(start:cursor,end:until)
+        if first==nil && external.timeIntervalSince(cursor)>=Double(Self.shortest*60) {
+            first=DateInterval(start:cursor,end:external)
         }
         slot=first
     }
-    var capacity:Int {min(Self.longest,Int((slot?.duration ?? 0)/60))}
-    func minutes(_ preferred:Int)->Int { min(capacity,max(Self.shortest,preferred)) }
+
+    var fullMinutes:Int {max(0,Int((slot?.duration ?? 0)/60))}
+    var capacity:Int {min(Self.longest,fullMinutes)}
+    var needsNowLabel:Bool {
+        guard let slot else {return false}
+        let a=floor(slot.start.timeIntervalSinceReferenceDate/60)
+        let b=floor(slot.end.timeIntervalSinceReferenceDate/60)
+        return Int(b-a) != fullMinutes
+    }
+    func minutes(_ preferred:Int)->Int {min(capacity,max(Self.shortest,preferred))}
     func canStart(_ duration:Int)->Bool {
-        slot?.start == now && (Self.shortest...Self.longest).contains(duration) && duration <= capacity
+        slot?.start==now && (Self.shortest...Self.longest).contains(duration) && duration<=capacity
     }
-    func fraction(_ date:Date)->Double {
-        min(1,max(0,date.timeIntervalSince(now)/Self.horizon))
+    var availableSeconds:TimeInterval {
+        guard !blocked else {return 0}
+        return max(0,min(Double(Self.longest*60),limits.end?.timeIntervalSince(now) ?? Self.horizon))
     }
+    enum Resume:Equatable {case all, shorter(Int), unavailable}
+    func resume(_ seconds:TimeInterval)->Resume {
+        guard seconds.isFinite,seconds>0 else {return .unavailable}
+        if seconds<=availableSeconds {return .all}
+        let minutes=Int(availableSeconds/60)
+        return minutes>=Self.shortest ? .shorter(minutes):.unavailable
+    }
+    func fraction(_ date:Date)->Double {min(1,max(0,date.timeIntervalSince(origin)/Self.horizon))}
 }
 
 extension Desktop {
-    // Read only the active profile. The user may also keep this card separate.
     func gapSources(for card:Tile)->[Tile] {
-        guard card.options["gapLocalOnly"] != "1" else{return [card]}
-        return [card] + current.placements.compactMap { row in
-            guard let source=item(row.id), source.panel == .calendar,
-                  source.mode == "upcoming", !source.isPreview else { return nil }
+        guard card.options["gapLocalOnly"] != "1",card.options["gapManualOnly"] != "1",
+              card.options["gapDepartureOnly"] != "1" else {return [card]}
+        return [card]+current.placements.compactMap { row in
+            guard let source=item(row.id),source.panel == .calendar,source.mode=="upcoming",
+                  !source.isPreview else {return nil}
             return source
         }
     }
-    @MainActor func gapPlan(for card:Tile,at now:Date)->GapPlan {
-        var events=[CampusEvent](), linked=false
-        for tile in gapSources(for:card) {
-            let agenda=tile.campusAgenda, session=tile.campus
-            if session.badAgenda {return GapPlan(at:now,events:[],source:.unavailable)}
-            if session.importBusy {return GapPlan(at:now,events:[],source:.loading)}
-            var rows=agenda.saved
-            if let key=agenda.calendarID {
-                guard CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event)),session.accessError==nil else {
-                    return GapPlan(at:now,events:[],source:.unavailable)
-                }
-                guard session.live.count<2000 else{return GapPlan(at:now,events:[],source:.unavailable)}
-                guard session.hasGapReading(key,at:now) else{return GapPlan(at:now,events:[],source:.loading)}
-                linked=true
-                rows += session.live
-            }
-            events += rows.filter{agenda.enabled.contains($0.kind) && max($0.end,$0.start+60)>now}
+
+    func gapShuttles() -> [Tile] {
+        current.placements.compactMap { row in
+            guard let source=item(row.id),source.panel == .shuttle,!source.isPreview else {return nil}
+            return source
         }
-        return GapPlan(at:now,events:events,source:linked || !events.isEmpty ? .agenda:.free)
     }
-    /// Always check again on click. A just-arrived meeting must never silently
-    /// shorten a session the person already selected.
-    @MainActor @discardableResult func startGap(_ tile:Tile,minutes:Int,at now:Date = .now)->Bool {
-        guard writable,!quitting,!tile.isPreview,tile.inkDesign == .gap,
-              item(tile.id) === tile, current.contains(tile.id), tile.timer.phase == .ready,inkFocus==nil,
-              gapPlan(for:tile,at:now).canStart(minutes) else{return false}
-        focus.start(tile:tile,label:tile.label.isEmpty ? InkDesign.gap.name:tile.label,minutes:minutes)
-        guard tile.timer.running else{return false}
-        tick()
-        save()
-        return true
+
+    @MainActor func gapPlan(for card:Tile,at now:Date,origin:Date?=nil,usePrevious:Bool=true) -> GapPlan {
+        let run=card.gapRun
+        if run?.withoutPlan==true {return GapPlan(at:now,events:[],source:.free,origin:origin)}
+        let picked=run == nil ? card.gapDeparture:run?.departure
+        let source=picked.flatMap { choice in gapShuttles().first{$0.id==choice.card} }
+        let verified=source.flatMap { picked?.checked(in:$0.campusPlan,at:now) }
+        let previous=usePrevious ? run?.safeEnd:nil
+        let manual=card.options["gapManualOnly"]=="1"
+        let departureOnly=card.options["gapDepartureOnly"]=="1" && picked != nil
+        let sources=gapSources(for:card)
+        var events=[CampusEvent](),linked=false
+        func make(_ type:GapPlan.Source) -> GapPlan {
+            GapPlan(at:now,events:events,source:type,departure:verified?.leave,
+                    previous:previous,origin:origin,sourceIDs:sources.map(\.id),selection:verified)
+        }
+        if picked != nil && verified==nil && run==nil {return make(.unavailable)}
+        if departureOnly {return make(verified==nil ? .unavailable:.free)}
+        for tile in sources {
+            let agenda=tile.campusAgenda,session=tile.campus
+            if session.badAgenda {return make(.unavailable)}
+            if manual {
+                events+=agenda.localBusyTimes
+                continue
+            }
+            if session.importBusy {return make(.loading)}
+            if session.accessError != nil || session.importFailed {return make(.unavailable)}
+            var live=[CampusEvent]()
+            if let key=agenda.calendarID {
+                guard CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event)),
+                      !session.partialCalendar,!CampusSession.isPartial(count:session.live.count) else {return make(.unavailable)}
+                guard session.hasGapReading(key,at:now) else {return make(.loading)}
+                linked=true
+                live=session.live
+            }
+            events+=agenda.events(live:live).filter {agenda.enabled.contains($0.kind) && max($0.end,$0.start+60)>(origin ?? now)}
+        }
+        return make(linked || !events.isEmpty ? .agenda:.free)
     }
 }
+
 
 private struct GapSourceObserver:View {
     @ObservedObject var tile:Tile
@@ -139,120 +208,64 @@ struct InkGap:View {
     @ObservedObject var tile:Tile
     @ObservedObject var desk:Desktop
     let visible:Bool
-    @State private var editor = false
-    @State private var now = Date.now
-    @State private var warning = false
-    var body:some View {
-        let sources = desk.gapSources(for:tile)
-        let plan = desk.gapPlan(for:tile,at:now)
-        let minutes = plan.minutes(Int(tile.options["gapMinutes"] ?? "") ?? 25)
-        InkGapFace(plan:plan,minutes:minutes,interactive:true,conflict:desk.inkFocus != nil,adjust:{ value in
-            if value != minutes {tile.options["gapMinutes"] = String(value)}
-        }, start:{
-            if !desk.startGap(tile,minutes:minutes) {now = .now;warning=true}
-        }, configure:{editor=true})
-        .background {
-            ForEach(sources) {source in
-                GapSourceObserver(tile:source,session:source.campus,visible:visible) {now = .now}
-            }
-        }
-        .onReceive(desk.focus.objectWillChange) {_ in if visible {now = .now}}
-        .task(id:visible) {
-            guard visible else{return}
-            while !Task.isCancelled {
-                now = .now
-                do {try await Task.sleep(for:.seconds(15))} catch{return}
-            }
-        }
-        .alert(orbitText("Odak başlatılamadı","Couldn’t start focus"),isPresented:$warning) {
-            Button(orbitText("Tamam","OK"),role:.cancel){}
-        } message:{
-            Text(desk.inkFocus != nil ? orbitText("Bir odak zaten etkin.","A focus session is already active."):
-                    orbitText("Ajanda değişti. Yeni aralığı kontrol et.","Your agenda changed. Check the new window."))
-        }
-        .popover(isPresented:$editor) {
-            ScrollView {InkGapSettings(tile:tile).padding(18)}
-                .frame(width:350,height:404).preferredColorScheme(.dark)
-        }
-    }
-}
+    @State private var now:Date
+    @State private var reference:Date
 
-struct InkGapSettings:View {
-    @ObservedObject var tile:Tile
-    @ObservedObject var session:CampusSession
-    @State private var begin = Date.now+1800
-    @State private var length = 30
-    init(tile:Tile) {self.tile=tile;self.session=tile.campus}
+    init(tile:Tile,desk:Desktop,visible:Bool) {
+        self.tile=tile
+        self.desk=desk
+        self.visible=visible
+        let date=desk.focus.now()
+        _now=State(initialValue:date)
+        _reference=State(initialValue:date)
+    }
+
+    private var live:Bool {visible && !desk.isDesktopIdle && !desk.preferences.hidden}
+    private func refresh() {
+        let date=desk.focus.now()
+        now=date
+        if tile.timer.phase == .ready {reference=date}
+        if live {desk.refreshGapDeparture(tile,at:date)}
+    }
+    private func deferRefresh() {
+        DispatchQueue.main.async {if live {refresh()}}
+    }
+    private var origin:Date {
+        if tile.timer.phase == .ready {return now}
+        if let run=tile.gapRun {return run.origin(at:now,fallback:reference)}
+        let start=min(now,desk.focus.gapEntry(tile)?.spans.first?.start ?? reference)
+        return start+floor(now.timeIntervalSince(start)/GapPlan.horizon)*GapPlan.horizon
+    }
+
     var body:some View {
-        let agenda=tile.campusAgenda
-        VStack(alignment:.leading,spacing:13) {
-            Text(orbitText("Odak aralığı","Focus window")).font(.title3.bold())
-            Toggle(orbitText("Bu profildeki Sıradaki kartlarını kullan","Include Upcoming cards in this profile"),
-                   isOn:Binding(get:{tile.options["gapLocalOnly"] != "1"},set:{tile.options["gapLocalOnly"] = $0 ? nil:"1"}))
-            Text(orbitText("Orbit iki saat içinde en az 5 dakika boşluk arar. Etkinlikten önce 2 dakika bırakır.",
-                           "Orbit finds a gap of at least 5 minutes within two hours and leaves 2 minutes before events."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-            if session.badAgenda {
-                Text(orbitText("Ajanda okunamadı. Kayıtlar korundu.","Can’t read this agenda. Records retained."))
-            } else {
-                Divider()
-                DatePicker(orbitText("Meşgul","Busy from"),selection:$begin,displayedComponents:[.date,.hourAndMinute])
-                HStack {
-                    Stepper(orbitText("\(length) dk","\(length) min"),value:$length,in:5...180,step:5)
-                    Spacer()
-                    Button(orbitText("Aralık ekle","Block time")) {
-                        let date=Calendar.current.dateInterval(of:.minute,for:begin)?.start ?? begin
-                        tile.campusAgenda.saved.append(CampusEvent(title:orbitText("Meşgul","Busy"),kind:.meeting,
-                            start:date,end:date+Double(length*60)))
-                    }.buttonStyle(.borderedProminent).tint(.teal).disabled(agenda.saved.count>=CampusICS.maximum || begin+Double(length*60) <= Date.now)
+        let sources=desk.gapSources(for:tile)
+        let shuttles=desk.gapShuttles()
+        let calendarActive=live && tile.options["gapManualOnly"] != "1" &&
+            tile.options["gapDepartureOnly"] != "1" && tile.gapRun?.withoutPlan != true
+        let plan=desk.gapPlan(for:tile,at:now,origin:origin)
+        let minutes=plan.minutes(Int(tile.options["gapMinutes"] ?? "") ?? 25)
+        InkGapFace(tile:tile,desk:desk,plan:plan,now:now,minutes:minutes,reference:reference,
+                   visible:live,refresh:refresh)
+            .background {
+                ForEach(sources) {source in
+                    GapSourceObserver(tile:source,session:source.campus,visible:calendarActive,changed:deferRefresh)
                 }
-                ForEach(agenda.saved.filter{$0.source=="manual"}.sorted{$0.start<$1.start}) {event in
-                    HStack {
-                        Text(CampusClock.format(event.start,"d MMM · HH:mm",zone:.current)+" – "+CampusClock.format(event.end,"HH:mm",zone:.current))
-                        Spacer()
-                        Button(orbitText("Kaldır","Remove")) {tile.campusAgenda.saved.removeAll{$0.id==event.id}}
-                            .buttonStyle(.link)
-                    }.font(.callout)
-                }
-                if !tile.isPreview {
-                    Divider()
-                    HStack {
-                        Button(orbitText("Takvimleri göster","Show calendars")) {session.refresh(tile,prompt:true,force:true)}
-                            .disabled(session.reading)
-                        Button(orbitText("ICS ekle","Add ICS")) {session.importFile(tile)}.disabled(session.importBusy)
-                    }
-                    if !session.calendars.isEmpty && CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event)) {
-                        Picker(orbitText("Takvim","Calendar"),selection:Binding(get:{agenda.calendarID ?? ""},set:{key in
-                            if key.isEmpty {session.disconnect(tile)}
-                            else {tile.campusAgenda.calendarID=key; session.refresh(tile,force:true)}
-                        })) {
-                            Text(orbitText("Yok","None")).tag("")
-                            ForEach(session.calendars.keys.sorted(),id:\.self){key in
-                                Text(session.calendars[key] ?? "").tag(key)
-                            }
+                ForEach(shuttles) {source in
+                    Color.clear.frame(width:0,height:0)
+                        .onReceive(source.$options.map{$0["campusPlan"]}.removeDuplicates().dropFirst()) {_ in
+                            if live {deferRefresh()}
                         }
-                    } else if agenda.calendarID != nil {
-                        Button(orbitText("Bağlantıyı kes","Disconnect")) {session.disconnect(tile)}
-                    }
-                    if let message=session.accessError ?? session.note { Text(message).font(.caption) }
-                    ForEach(agenda.imported.keys.sorted(),id:\.self) {key in
-                        HStack {
-                            Text("ICS · "+(agenda.imported[key]?.formatted(date:.abbreviated,time:.shortened) ?? ""))
-                            Spacer()
-                            Button(orbitText("Kaldır","Remove")) {
-                                var updated=tile.campusAgenda
-                                updated.imported[key]=nil
-                                updated.saved.removeAll{$0.source==key}
-                                tile.campusAgenda=updated
-                            }.buttonStyle(.link)
-                        }.font(.callout)
-                    }
-                    Text(orbitText("Takvim erişimi isteğe bağlı. Yalnızca seçilen takvim okunur. ICS dosyaları içe aktarıldığı haliyle kalır.",
-                                   "Calendar access is optional. Only the chosen calendar is read. ICS files remain snapshots."))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                 }
             }
-        }.frame(maxWidth:.infinity,alignment:.leading)
-            .environment(\.locale,Locale(identifier:orbitText("tr_TR","en_GB")))
+            .onChange(of:shuttles.map(\.id)) {_,_ in if live {refresh()}}
+            .onChange(of:tile.timer.phase) {_,_ in refresh()}
+            .onReceive(desk.focus.objectWillChange) {_ in if live {deferRefresh()}}
+            .task(id:live) {
+                guard live else {return}
+                while !Task.isCancelled {
+                    refresh()
+                    do {try await Task.sleep(for:.seconds(1))} catch {return}
+                }
+            }
     }
 }

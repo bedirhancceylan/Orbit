@@ -16,6 +16,19 @@ struct FocusEntry: Codable, Equatable, Identifiable {
     let started: Date
     var spans: [StudySpan] = []
     var completed = false
+    // Only frozen spans carry a label. Older archives have a single label per
+    // session. Keep raw StudySpan free of labels for the shared time counters.
+    var spanTopics:[Int:String]?
+    func topic(at index:Int) -> String { spanTopics?[index] ?? label }
+    mutating func changeTopic(to next:String) {
+        guard next != label else {return}
+        if !spans.isEmpty {
+            var frozen=spanTopics ?? [:]
+            for index in spans.indices where frozen[index]==nil {frozen[index]=label}
+            spanTopics=frozen
+        }
+        label=next
+    }
     var seconds: Double { spans.reduce(0) { $0 + $1.seconds } }
 }
 
@@ -32,7 +45,8 @@ struct FocusArchive: Codable, Equatable {
     var validForStorage: Bool {
         guard sessions.allSatisfy({ id, s in
             id == s.id && s.started.timeIntervalSinceReferenceDate.isFinite &&
-            s.spans.allSatisfy(\.valid) && s.seconds <= Double(DurationText.limit)+0.001 &&
+            s.spans.allSatisfy(\.valid) && s.spanTopics?.keys.allSatisfy(s.spans.indices.contains) != false &&
+            s.seconds <= Double(DurationText.limit)+0.001 &&
             (!s.completed || s.seconds > 0)
         }) else { return false }
         guard !pots.isEmpty else { return true }
@@ -61,6 +75,7 @@ struct FocusArchive: Codable, Equatable {
             edited.append(StudySpan(start:from,end:from+left))
         }
         row.spans = edited
+        row.spanTopics = row.spanTopics?.filter { edited.indices.contains($0.key) }
         row.label = String(label.prefix(72))
         sessions[id] = row
     }
@@ -76,7 +91,10 @@ struct FocusArchive: Codable, Equatable {
 
     func totals(from start:Date,through date:Date) -> [String:Double] {
         let slices = sessions.values.flatMap { row -> [(Date,Date,String)] in
-            row.spans.filter { $0.end > start && $0.start < date }.map { ($0.start,min(date,$0.end),row.label) }
+            row.spans.enumerated().compactMap { index,span in
+                guard span.end>start,span.start<date else {return nil}
+                return (span.start,min(date,span.end),row.topic(at:index))
+            }
         }.sorted { a,b in a.0 == b.0 ? a.2 < b.2 : a.0 < b.0 }
         var cursor = start
         var totals: [String:Double] = [:]
@@ -111,6 +129,7 @@ final class FocusStore: ObservableObject {
     var announce: (Tile,UUID) -> Void = StudyAlerts.deliver
     var cancelAlert: (UUID) -> Void = StudyAlerts.cancel
     private var previousTap: [UUID:Double] = [:]
+    var gapDecisions:[UUID:GapEndRequest]=[:]
     private struct Anchor {
         let id:UUID
         let baseline:ClockReading
@@ -156,6 +175,7 @@ final class FocusStore: ObservableObject {
         anchors.removeAll()
         suspended.removeAll()
         previousTap.removeAll()
+        gapDecisions.removeAll()
         archive=saved
         refreshLight()
     }
@@ -203,9 +223,9 @@ final class FocusStore: ObservableObject {
         let end = archive.calendar.dateInterval(of:.day,for:date)?.end ?? date
         let active = Set(anchors.values.filter { $0.study && !$0.rest }.map(\.id))
         var tail = FocusArchive(timeZone:archive.timeZone)
-        for (key,var row) in archive.sessions {
-            row.spans = row.spans.filter { $0.end > date }
-            if active.contains(key) || !row.spans.isEmpty { tail.sessions[key] = row }
+        for (key,row) in archive.sessions where active.contains(key) || row.spans.contains(where:{$0.end>date}) {
+            // Keep original span indices. Totals already clip at the cache boundary.
+            tail.sessions[key] = row
         }
         summaryBase = SummaryBase(date:date,endOfDay:end,history:totals,tail:tail,last:date,result:totals)
         return totals
@@ -218,8 +238,26 @@ final class FocusStore: ObservableObject {
         if next != light { light = next }
     }
 
+    var hasRunningStudyBreak:Bool {
+        let sample=reading()
+        return anchors.values.contains { anchor in
+            guard anchor.study,anchor.rest else {return false}
+            let awake=sample.awake-anchor.baseline.awake
+            let total=sample.continuous-anchor.baseline.continuous
+            return awake>=0 && awake<anchor.left && total-awake<=1
+        }
+    }
+
+    private func anotherStudy(_ tile:Tile) -> Bool {
+        if anchors.contains(where:{ $0.key != tile.id && $0.value.study }) {return true}
+        return suspended.values.contains { work in
+            guard let other=work.tile else {return false}
+            return other.id != tile.id && other.isStudyMode && other.timer.paused
+        }
+    }
+
     func start(tile:Tile,label:String,minutes:Int) {
-        guard (1...1440).contains(minutes), !tile.timer.running, !tile.timer.paused, !tile.timer.ringing else { return }
+        guard !tile.isPreview,!anotherStudy(tile),(1...1440).contains(minutes), !tile.timer.running, !tile.timer.paused, !tile.timer.ringing else { return }
         tile.setStudyMode(true)
         tile.label = String(label.prefix(72))
         tile.configureStudy(work:minutes*60, rest:minutes == 25 ? 300 : 600)
@@ -228,6 +266,8 @@ final class FocusStore: ObservableObject {
     }
 
     func toggle(_ tile:Tile) {
+        guard !tile.isPreview else {return}
+        if tile.isStudyMode && !tile.timer.running && !tile.timer.ringing && anotherStudy(tile) {return}
         let date = now(), clock = reading()
         if let last = previousTap[tile.id], clock.continuous-last < 0.085 { return }
         previousTap[tile.id] = clock.continuous
@@ -244,6 +284,8 @@ final class FocusStore: ObservableObject {
             tile.options["creditTarget"] = String(tile.timer.duration)
         }
         if tile.isStudyMode, !tile.timer.paused {
+            tile.options["inkTaskID"]=nil
+            tile.options["inkTaskCardID"]=nil
             let nextBreak = tile.timer.phase == .finished && !tile.studyBreak
             tile.options["studyBreak"] = nextBreak ? "1" : "0"
             tile.timer.configure(seconds:nextBreak ? tile.studyRest : tile.studyWork)
@@ -255,12 +297,27 @@ final class FocusStore: ObservableObject {
         update(tile,at:date)
     }
 
+    // A topic edit partitions one run at a single monotonic instant. It must
+    // neither reset the timer nor create a second completion or notification.
+    func switchTopic(_ label:String,for tile:Tile) {
+        guard let run=tile.timer.runID,let existing=archive.sessions[run],
+              existing.widget==tile.id,!existing.completed,existing.label != label else {return}
+        if var anchor=anchors[tile.id],anchor.id==run,anchor.study,!anchor.rest {
+            let elapsed=max(anchor.recorded,min(anchor.left,reading().awake-anchor.baseline.awake))
+            record(anchor,elapsed:elapsed,done:false)
+            anchor.recorded=elapsed
+            anchors[tile.id]=anchor
+        }
+        archive.sessions[run]?.changeTopic(to:label)
+    }
+
     private func record(_ anchor:Anchor, elapsed:Double, done:Bool) {
         guard anchor.study, !anchor.rest, elapsed > 0, var row = archive.sessions[anchor.id], !row.completed else { return }
         if elapsed > anchor.recorded {
             let begin = anchor.wall+anchor.recorded
             let end = anchor.wall+elapsed
-            if let previous = row.spans.last, previous.end == begin, anchor.recorded > 0 {
+            if let previous = row.spans.last, previous.end == begin, anchor.recorded > 0,
+               row.spanTopics?[row.spans.count-1] == nil {
                 row.spans[row.spans.count-1].end = end
             } else { row.spans.append(.init(start:begin,end:end)) }
         }
@@ -286,18 +343,20 @@ final class FocusStore: ObservableObject {
             // one was still unnamed. Never replace a saved, named session.
             if StudyTopic.clean(tile.options["studyLabel"] ?? "").isEmpty,
                ["Odak","Focus",""].contains(row.label),!StudyTopic.clean(tile.label).isEmpty {
-                setTopic(tile.label,for:tile)
+                tile.options["studyLabel"]=tile.label
+                archive.sessions[id]?.label=StudyTopic.name(tile.label)
             }
         }
         if restoring, tile.isStudyMode, tile.timer.running {
             let saved = tile.timer.runID.flatMap { archive.sessions[$0]?.seconds } ?? 0
-            let left = tile.studyBreak ? Double(tile.options["breakRemaining"] ?? "") ?? Double(tile.timer.activeDuration) : Double(tile.timer.activeDuration) - saved
+            let target=tile.gapRun?.target ?? Double(tile.timer.activeDuration)
+            let left = tile.studyBreak ? Double(tile.options["breakRemaining"] ?? "") ?? Double(tile.timer.activeDuration) : target - saved
             tile.timer.checkpoint(remaining:max(0.001,left))
             tile.options["interrupted"] = "1"
             onChange?()
         }
         guard tile.timer.running, let id = tile.timer.runID else {
-            if tile.timer.paused, tile.isStudyMode, !tile.studyBreak, let id = tile.timer.runID {
+            if tile.timer.paused, tile.isStudyMode, let id = tile.timer.runID {
                 suspended[id] = PausedWork(tile:tile)
             }
             if anchors.removeValue(forKey:tile.id) != nil { refreshLight() }
@@ -356,12 +415,47 @@ final class FocusStore: ObservableObject {
         let left = max(0.001,anchor.left-elapsed)
         record(anchor,elapsed:min(anchor.left,elapsed),done:false)
         tile.timer.checkpoint(remaining:left)
-        if anchor.study && !anchor.rest { suspended[anchor.id] = PausedWork(tile:tile) }
+        if anchor.study { suspended[anchor.id] = PausedWork(tile:tile) }
         if interrupted { tile.options["interrupted"] = "1" }
         refreshLight()
         onChange?()
     }
+    func pauseGapTimer(_ tile:Tile) -> Bool {
+        guard tile.inkDesign == .gap,tile.timer.running,!tile.studyBreak else {return false}
+        let date=now()
+        update(tile,at:date)
+        guard tile.timer.running else {return false}
+        pause(tile,at:date)
+        previousTap[tile.id]=nil
+        return tile.timer.paused
+    }
+
+    func resumeGapTimer(_ tile:Tile,remaining:TimeInterval) -> Bool {
+        guard tile.inkDesign == .gap,tile.timer.paused,!tile.studyBreak,!anotherStudy(tile),
+              remaining>0,remaining<=tile.timer.remaining(at:now()) else {return false}
+        previousTap[tile.id]=nil
+        tile.timer.checkpoint(remaining:remaining)
+        toggle(tile)
+        return tile.timer.running
+    }
+
+    func gapEntry(_ tile:Tile) -> FocusEntry? {
+        guard let run=tile.timer.runID,var row=archive.sessions[run],row.widget==tile.id else {return nil}
+        if let anchor=anchors[tile.id],anchor.id==run,anchor.study,!anchor.rest {
+            let elapsed=min(anchor.left,reading().awake-anchor.baseline.awake)
+            if elapsed>anchor.recorded {
+                row.spans.append(.init(start:anchor.wall+anchor.recorded,end:anchor.wall+elapsed))
+            }
+        }
+        return row
+    }
+
     func sleep(_ items:[Tile]) {
+        gapDecisions.removeAll()
+        for tile in items where tile.inkDesign == .gap && (tile.timer.running || tile.timer.paused) {
+            tile.options["interrupted"]="1"
+            if var run=tile.gapRun {run.needsReview=true;tile.gapRun=run}
+        }
         for tile in items where tile.kind.isTimer && tile.timer.running {
             let date = now()
             update(tile,at:date)
@@ -376,10 +470,12 @@ final class FocusStore: ObservableObject {
         tile.stopSound()
         tile.timer.silence()
         tile.options["inkTaskID"]=nil
+        tile.options["inkTaskCardID"]=nil
         onChange?()
     }
 
     func remove(_ tile:Tile) {
+        gapDecisions[tile.id]=nil
         tile.timerNoticeToken = nil
         if let id = tile.timer.runID { suspended[id] = nil }
         if let id = tile.timer.runID, tile.options["timerNotify"] == "1" { cancelAlert(id) }
@@ -405,8 +501,14 @@ final class FocusStore: ObservableObject {
         }
     }
     func allowedSeconds(_ id:UUID) -> Int {
-        if let tile = suspended[id]?.tile, tile.timer.runID == id, tile.timer.paused { return tile.timer.activeDuration-1 }
-        return DurationText.limit
+        guard let row=archive.sessions[id] else {return 0}
+        let end=row.spans.last?.end ?? row.started
+        let available=row.seconds+max(0,now().timeIntervalSince(end))
+        var limit=DurationText.limit
+        if let tile=suspended[id]?.tile,tile.timer.runID==id,tile.timer.paused {
+            limit=min(limit,tile.timer.activeDuration-1)
+        }
+        return Int(min(Double(limit),available))
     }
     @discardableResult func rename(_ id:UUID,to text:String)->Bool {
         let name=StudyTopic.clean(text)
@@ -423,12 +525,16 @@ final class FocusStore: ObservableObject {
         let label=StudyTopic.clean(label)
         guard !active(id), archive.sessions[id] != nil, !label.isEmpty,
               seconds > 0, seconds <= allowedSeconds(id) else { return false }
+        var edited=archive
+        edited.correct(id,label:label,seconds:seconds)
+        let instant=now()
+        guard edited.sessions[id]?.spans.allSatisfy({$0.end<=instant})==true else {return false}
         if let tile = suspended[id]?.tile, tile.timer.runID == id, tile.timer.paused {
             tile.timer.checkpoint(remaining:Double(tile.timer.activeDuration-seconds))
             tile.options["studyLabel"] = label
             tile.label=label
         }
-        archive.correct(id,label:label,seconds:seconds)
+        archive=edited
         onChange?()
         return true
     }

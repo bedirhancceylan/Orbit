@@ -2,6 +2,7 @@ import Foundation
 
 /// Only origin departures count. An intermediate arrival is never a departure.
 enum CampusClock {
+    static var locale:Locale { OrbitFormat.current.locale }
     static var istanbul: Calendar {
         var cal = Calendar(identifier:.gregorian)
         if let zone = TimeZone(identifier:"Europe/Istanbul") { cal.timeZone = zone }
@@ -11,14 +12,20 @@ enum CampusClock {
         istanbul.date(from:.init(year:y,month:m,day:d,hour:h,minute:min)) ?? .distantPast
     }
     static func format(_ date:Date, _ pattern:String, zone:TimeZone = istanbul.timeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier:orbitText("tr_TR","en_GB"))
-        formatter.calendar = Calendar(identifier:.gregorian)
-        formatter.timeZone = zone
-        formatter.dateFormat = pattern
-        return formatter.string(from:date)
+        let display=OrbitFormat.current
+        if pattern=="HH:mm" {return display.time(date,zone:zone)}
+        let fields=pattern.replacingOccurrences(of:"HH:mm",with:"").filter(\.isLetter)
+        let day=display.date(date,zone:zone,template:fields)
+        guard pattern.contains("HH:mm") else {return day}
+        return day+(pattern.contains("·") ? " · ":" ")+display.time(date,zone:zone)
     }
-    static func clock(_ date:Date) -> String { format(date, "HH:mm") }
+
+    // Official timetable comparisons and editable schedule syntax always use
+    // Istanbul's 24-hour clock. They must not depend on the UI language.
+    static func clock(_ date:Date) -> String {
+        let parts=istanbul.dateComponents([.hour,.minute],from:date)
+        return String(format:"%02d:%02d",parts.hour ?? 0,parts.minute ?? 0)
+    }
 }
 
 struct CampusRoute: Codable, Identifiable, Equatable {
@@ -34,6 +41,9 @@ struct CampusRoute: Codable, Identifiable, Equatable {
     var special: [String:[Int]] = [:]
     var official = false
 
+    var departureStop:String {
+        official && outbound && station=="Kampüs" ? orbitText("Kampüs","Campus") : station
+    }
     var direction: String {
         let campus = orbitText("Kampüs","Campus")
         return outbound ? campus + " → " + name : name + " → " + campus
@@ -129,6 +139,9 @@ struct CampusPlan: Codable, Equatable {
     }
     func window(at date:Date) -> Window {
         guard let route = current else { return Window(state: favorite == nil ? .choose : .invalid) }
+        guard [date,route.first,route.last].allSatisfy({$0.timeIntervalSinceReferenceDate.isFinite}) else {
+            return Window(state:.invalid)
+        }
         let cal = CampusClock.istanbul, today = calDay(date)
         let start = calDay(route.first), end = calDay(route.last)
         guard TimeZone(identifier:"Europe/Istanbul") != nil, end >= start,
@@ -137,6 +150,11 @@ struct CampusPlan: Codable, Equatable {
         if today < start { return Window(state:.later) }
         if today > end { return Window(state:.expired) }
         let special = route.special[CampusRoute.key(today)] != nil
+        // A day explicitly marked empty must not fall through to a later
+        // departure. A service after midnight may still require leaving today.
+        if route.times(today).isEmpty {
+            return Window(state:special ? .holiday:.noService,exception:special)
+        }
         var rides:[Date] = []
         for offset in 0...366 {
             guard let day = cal.date(byAdding:.day,value:offset,to:today), day <= end else { break }
@@ -149,10 +167,7 @@ struct CampusPlan: Codable, Equatable {
             }
             if rides.count == 2 { break }
         }
-        guard let firstRide = rides.first else {
-            if !route.times(today).isEmpty { return Window(state:.lastPassed) }
-            return Window(state:special ? .holiday:.noService)
-        }
+        guard let firstRide = rides.first else { return Window(state:.lastPassed,exception:special) }
         let leave = firstRide.addingTimeInterval(-Double(walk+buffer)*60)
         let daysAhead = cal.dateComponents([.day],from:today,to:calDay(leave)).day ?? 0
         let delta = leave.timeIntervalSince(date)
