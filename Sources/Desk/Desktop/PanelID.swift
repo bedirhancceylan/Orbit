@@ -33,7 +33,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
         case .music: return (("Şimdi çalıyor","Now Playing"), .music, banner)
         case .weather: return (("Hava durumu","Weather"), .weather, CGSize(width: 486, height: 361))
         case .batteries: return (("Piller","Batteries"), .battery, banner)
-        case .network: return (("Ağ","Network"), .network, banner)
+        case .network: return (("Ağ etkinliği","Network Activity"), .network, banner)
         case .desk: return (("Çalışma masası","Desk"), .mac, square)
         case .radar: return (("Yağış radarı","Rain Radar"), .radar, square)
         case .storage: return (("Depolama","Storage"), .disks, banner)

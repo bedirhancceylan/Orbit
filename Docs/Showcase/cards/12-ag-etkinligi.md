@@ -2,11 +2,17 @@
 
 [Ink 01](../README.md) · **macOS**
 
-![macOS · Mbps cinsinden indirme ve gönderme hızları](../assets/cards/12-ag-etkinligi.png)
+**Ağ hareketini iki yönde gör.** Son 30 saniyede gönderilen ve alınan veriyi karşılaştır. Trafik durduğunda çizgi de durur.
+
+<img src="../assets/cards/12-ag-etkinligi-sifir.png" width="320" alt="Gönderme ve indirme 0 Mbps. İki yön aynı düz çizgide."> <img src="../assets/cards/12-ag-etkinligi.png" width="320" alt="İndirme 8 Mbps, gönderme 2 Mbps. İki yön aynı ölçeği kullanıyor.">
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Kart, Mac’in ağ arayüzlerindeki veri akışını Mbps cinsinden gösterir. Ölçüm için test trafiği oluşturmaz. Bağlantının kapasitesini sınamak istersen **Hız testi** aracını ayrıca başlat.
+## Network Activity
+
+**See traffic in both directions.** Compare data sent and received over the last 30 seconds. When traffic stops, the line stays flat.
+
+<img src="../assets/cards/12-ag-etkinligi-sifir-en.png" width="320" alt="Download and upload are both 0 Mbps on the same baseline."> <img src="../assets/cards/12-ag-etkinligi-en.png" width="320" alt="Download at 8 Mbps and upload at 2 Mbps, shown at the same scale.">
 
 [Ağ ölçümleri](../../System.md)
 

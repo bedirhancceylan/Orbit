@@ -49,7 +49,7 @@ enum Kind: String, Codable, CaseIterable, Identifiable {
         case .temperature: return ("Pil sıcaklığı", "thermometer.medium", "Temperature", "Sistem")
         case .devices: return ("Giriş aygıtları", "keyboard", "Devices", "Sistem")
         case .cameraMic: return ("Kamera ve mikrofon", "mic", "Camera & Mic", "Sistem")
-        case .network: return ("Ağ trafiği", "arrow.up.arrow.down", "Network", "Sistem")
+        case .network: return ("Ağ etkinliği", "arrow.up.arrow.down", "Network Activity", "Sistem")
         case .disks: return ("Diskler", "internaldrive", "Disks", "Sistem")
         case .ports: return ("USB ve ekranlar", "cable.connector", "Ports", "Sistem")
         case .timeMachine: return ("Time Machine", "clock.arrow.circlepath", "Time Machine", "Sistem")

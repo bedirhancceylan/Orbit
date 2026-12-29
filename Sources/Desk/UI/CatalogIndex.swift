@@ -51,6 +51,7 @@ extension PanelID {
         case .shuttle:return "campus shuttle servis kampüs ring otobüs ulaşım"
         case .calendar:return "calendar sıradaki ders teslimler exam upcoming takvim"
         case .desk:return "desk mac kahve bilgisayar steam mirror"
+        case .network:return "Ağ trafiği Network"
         default:return ""
         }
     }

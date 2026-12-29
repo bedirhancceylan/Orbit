@@ -1,6 +1,6 @@
 # Orbit · Bu Mac’in verileri
 
-**System**, **CPU History**, **Batteries**, **Network**, **Storage**, **CPU & Memory** ve **Devices** masaüstüne eklendiğinde bu Mac’in değerlerini okur. Önceki sürümden kalan kartlarda eski örnek seçimi geçersizdir. Kartları yeniden eklemene veya ayarlarda bir anahtar aramana gerek yok. Katalogdaki küçük resimler ve görsel karşılaştırma sahneleri sabit veriler kullanır.
+**System**, **CPU History**, **Batteries**, **Network Activity**, **Storage**, **CPU & Memory** ve **Devices** masaüstüne eklendiğinde bu Mac’in değerlerini okur. Önceki sürümden kalan kartlarda eski örnek seçimi geçersizdir. Kartları yeniden eklemene veya ayarlarda bir anahtar aramana gerek yok. Katalogdaki küçük resimler ve görsel karşılaştırma sahneleri sabit veriler kullanır.
 
 Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını görebilirsin. Bu kartlar internete istek göndermez. Yerel disk adları, bağlı aygıtlar, işlem listesi ve ölçümler düzen dosyasına kaydedilmez. Kartı kaldırmadan okumaları durdurmak için kartı gizleyebilirsin. Aynı kart Hızlı erişim’de veya ayarlarda hâlâ görünüyorsa ortak ölçüm sürer.
 
@@ -11,7 +11,7 @@ Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını g
 | 07 | System | 2 sn | CPU, GPU, yaklaşık RAM kullanımı ve başlangıç diski. GPU değerini donanım macOS’a bildirirse görebilirsin. Çizgi eksik veriyi belirtir. |
 | 09 | CPU History | 1 sn | Mach işlemci sayaçlarından ortalama yük ve en fazla 60 ölçüm. Her görünür oturum kendi geçmişini oluşturur. |
 | 14 | Batteries | 30 sn | Dahili pil ve macOS’a pil yüzdesi bildiren HID aygıtları. Yalnızca Mac pili varsa güç durumu ve sağlanan ek bilgiler de görünür. Üçten fazla aygıtta karta tıklayarak ilerle. Bazı Bluetooth kulaklıklar pil bilgisini bu arayüzden paylaşmaz. |
-| 15 | Network | 1 sn | Yerel ağ arayüzlerinin gelen ve giden bayt sayaçları. Ortak ölçekli iki eğri aynı anda ölçülen trafiği gösterir. Uyku sonrası uzun aralıkta geçmiş sıfırlanır. |
+| 15 | Network Activity | 1 sn | [Ağ etkinliği](System.md#ağ-etkinliği) iki yönün hızını aynı ölçekte gösterir. Karta tıklayarak son 30 saniyedeki en yüksek hızı ve ölçülen sürenin ortalamasını incele. Uyku ve bağlantı kesintileri ortalamaya katılmaz. |
 | 18 | Storage | 10 sn | Bağlı yerel birimler. Metin boş alanı, halka ve çubuklar doluluğu gösterir. İkiden fazla diskte halkaya tıklayarak ilerle. Diske tıklayarak Finder’da aç. |
 | 19 | CPU & Memory | 3 sn | Çekirdek yükü, yaklaşık bellek kullanımı, App, Wired ve Compressed dağılımı ve en yoğun üç işlem. Bir işlemin yükü %100’ü aşabilir. Sağ üstteki ok Etkinlik Monitörü’nü açar. |
 | 22 | Devices | 10 sn veya elle | Güç kaynağı, ekranlar, USB aygıtları, bağlı yerel birimler ve başlangıç diski. Dört satırdan fazla kayıtta alttaki sayfa düğmesiyle ilerle. Sağ alttaki yenile düğmesi taramayı tekrarlar. Solda son tarama saati yer alır. |

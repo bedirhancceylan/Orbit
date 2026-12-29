@@ -35,7 +35,7 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | [Saat ve sayaç](Previews/Category-time.png) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
 | [Geliştirme](Previews/Category-code.png) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
-| Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ trafiği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
+| Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |
 | Araçlar | Hesap makinesi, Birim çevirici, Parola üreteci, Araç kutusu, Dosya araçları |
@@ -62,7 +62,7 @@ Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Des
 | 12 | Now Playing · `music` · 2 × 1 | Music veya Spotify masaüstü uygulaması. | [Parça denetimi](Personal.md) için Otomasyon izni gerekir. Süre çubuğuna tıklayabilir veya sürükleyebilirsin. Müzik’ten gelen kapak yerel olarak gösterilir. Spotify kapakları ayrı onayla çevrimiçi alınır. |
 | 13 | Weather · `weather` · 4 × 3¹ | Konum seçimiyle Open-Meteo. | 15 dakikada bir güncellenir. Saat seçimi, haftalık tahmin, yağış ve gün ışığı. |
 | 14 | Batteries · `battery` · 2 × 1 | 30 saniyede bir yerel pil verisi. | Mac ve yüzde bildiren HID aygıtları. Birden fazla sayfa desteklenir. |
-| 15 | Network · `network` · 2 × 1 | Yerel arayüzlerdeki bayt sayaçları. | Alma ve gönderme hızı. Harici sunucuya bağlanmaz. |
+| 15 | Network Activity · `network` · 2 × 1 | Yerel arayüzlerdeki bayt sayaçları. | Alma ve gönderme hızı. Karta tıklayarak son 30 saniyenin ortalamasını ve en yüksek hızını incele. Harici sunucuya bağlanmaz. |
 | 16 | Desk · `mac` · 2 × 2 | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
 | 17 | Rain Radar · `radar` · 2 × 2 | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
 | 18 | Storage · `disks` · 2 × 1 | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
@@ -100,7 +100,7 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | --- | --- | --- |
 | [3D](Data.md) | 4 | **Kum saati** süreyi iki hazneyle gösterir. **Kır evi** yerel ışığı ve isteğe bağlı hava verisini kullanır. **Bilgisayarım** pil durumunu gösterir. **Sahne** açık oynatıcıyı denetler. SceneKit modelleri stilizedir. Parçacık fiziği ve ses analizi yok. |
 | Everyday | 10 | [Saat, Sade saat, Takvim](Clock.md), [Anımsatıcılar, Müzik](Work.md), [Hava durumu, Hava kalitesi, Yağış radarı](Data.md), [Haberler ve Ses aygıtları](System.md). Takvim ve Anımsatıcılar EventKit izniyle, oynatıcı Apple Events ile çalışır. Core Audio cihaz ve düzey seçimi sunar. Uygulama başına ses mikseri yoktur. |
-| [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ trafiği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık pil sensörüne bağlıdır. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan devir sayısı ölçülmez. |
+| [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık pil sensörüne bağlıdır. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan devir sayısı ölçülmez. |
 | [Workspace](Work.md) | 9 | **Not, Günün sözü, Fotoğraflar, Uygulamalar, Kestirmeler, Akıllı ev, [Web sayfası](System.md), Git projesi, Okuma listesi.** Ev sahneleri mevcut Kestirmeler üzerinden çalışır. Git yerel durumu okur. Web görünümünde JavaScript ve gezinme kapalıdır. |
 | [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati İngilizcedir. Dünya saati 12 bölgeye kadar destekler. |
 | [Wellbeing](Clock.md) | 4 | **Molalar, Nefes, Su ve [Polen](Data.md).** İlk üçü kullanıcının başlattığı yerel oturumlardır. Sağlık hizmetlerinden veri almazlar. Polen tahmini konuma ve mevsime bağlıdır. |

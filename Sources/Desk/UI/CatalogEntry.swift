@@ -101,6 +101,7 @@ extension Kind {
         case .convert:return "ölçü dönüştürücü"
         case .clipboard:return "kopyala paste"
         case .note:return "notlar notes"
+        case .network:return PanelID.network.alias
         default:return ""
         }
     }

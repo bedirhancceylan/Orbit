@@ -17,7 +17,6 @@ struct InkLayers:NSViewRepresentable {
     private var timer:(end:Date,total:Double,study:Bool)?
     private var signature=""
     private var moving=[CALayer]()
-    private var streams=[CALayer]()
     private var arm:CALayer?
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
@@ -59,7 +58,6 @@ struct InkLayers:NSViewRepresentable {
         signature=""
         moving.removeAll()
         arm=nil
-        streams.removeAll()
         scene.sublayers=nil
     }
     private func startLink(){
@@ -81,24 +79,12 @@ struct InkLayers:NSViewRepresentable {
         case .music:key="record"
         case .shuttle(_,_,let progress,_):key="bus\(Int(191*progress))"
         case .limits(let readings):key="limits\(readings.map{$0.remaining})"
-        case .network(let down,let up):key="wave\(down>0)\(up>0)"
         default:clear();return
         }
         if key==signature {
             switch state {
             case .timer(let left,let total,_,_,let study,_,_):
                 timer=(date+left,total,study)
-            case .network(let down,let up):
-                for (layer,value) in zip(streams,[down,up]) where value>0 {
-                    let next=Self.flowSpeed(value)
-                    guard abs(layer.speed-next)>0.001 else{continue}
-                    // Map the original local time to the new rate to preserve phase.
-                    let now=CACurrentMediaTime(),local=layer.convertTime(now,from:nil)
-                    CATransaction.begin();CATransaction.setDisableActions(true)
-                    layer.speed=next
-                    layer.timeOffset=local-(now-layer.beginTime)*Double(next)
-                    CATransaction.commit()
-                }
             case .music(_,_,_,let position,_):
                 CATransaction.begin();CATransaction.setDisableActions(true)
                 arm?.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
@@ -149,7 +135,6 @@ struct InkLayers:NSViewRepresentable {
             stylus.anchorPoint=CGPoint(x:0.5,y:0.15)
             stylus.position=CGPoint(x:134,y:31)
             stylus.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
-        case .network(let down,let up):network(down,up)
         case .rain(_,let values,_):rain(values)
         case .battery(let level,_,_):power(level)
         case .shuttle(_,_,let progress,_):bus(progress)
@@ -225,42 +210,6 @@ struct InkLayers:NSViewRepresentable {
 }
 
 private extension InkLayerHost {
-    static func flowSpeed(_ rate:Double)->Float {
-        Float(4/min(10,max(3,12/sqrt(max(0.01,rate)))))
-    }
-    func network(_ down:Double,_ up:Double) {
-        // A group of periodic Bezier waves moves exactly one wavelength per
-        // cycle. No path is recomputed as the compositor advances the scene.
-        for (index,rate) in [down,up].enumerated() {
-            let sign=index==0 ? 1.0 : -1.0
-            let ink=index==0 ? 0x60f0d1:0xb398ff
-            let group=CALayer()
-            group.frame=CGRect(x:0,y:0,width:320,height:168)
-            let period=index==0 ? 254.0:286.0, amplitude=rate>0 ? 22.0:0.0
-            for n in 0...10 {
-                let stroke=CAShapeLayer(),path=CGMutablePath()
-                let phase=Double(n)/10
-                for k in stride(from:-320.0,through:650,by:2.5) {
-                    let a=k * .pi*2/period+phase*1.55+Double(index)*0.3
-                    let y=107+sign*amplitude*(sin(a)+0.32*cos(2*a-2.7*phase))+(phase-0.5)*18
-                    if k == -320 {path.move(to:CGPoint(x:k,y:y))}
-                    else {path.addLine(to:CGPoint(x:k,y:y))}
-                }
-                stroke.path=path
-                stroke.strokeColor=color(ink);stroke.fillColor=nil
-                stroke.opacity=n==5 ? 0.98:0.38
-                stroke.lineWidth=n==5 ? 1.8:0.63
-                stroke.contentsScale=3
-                group.addSublayer(stroke)
-            }
-            scene.addSublayer(group)
-            streams.append(group)
-            if rate>0 {
-                group.speed=Self.flowSpeed(rate)
-                loop(group,"transform.translation.x",0,-sign*period,4)
-            }
-        }
-    }
     func rain(_ values:[Double]) {
         let high=max(0.1,values.max() ?? 0)
         for (i,v) in values.enumerated() where v>0 {

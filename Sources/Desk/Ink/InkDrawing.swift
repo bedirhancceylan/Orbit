@@ -171,31 +171,4 @@ struct InkDrawing {
         }
         g.fill(circle,with:gradient(40,104,[.clear,C.black.opacity(0.53),.clear]))
     }
-    func network(down:Double,up:Double) {
-        for (direction,rate) in [down,up].enumerated() {
-            let ink=direction==0 ? C.cyan:C.purple, sign=direction==0 ? 1.0 : -1.0
-            let t=time*sign*min(3,sqrt(rate)*0.24)
-            let amp=rate>0 ? 23.0 : 0
-            for i in 0..<13 {
-                var path=Path()
-                let phase=Double(i)/12
-                for x in stride(from:0.0,through:320,by:4) {
-                    let a=x*0.021+phase*1.8+t
-                    let b=x*0.035-phase+t*0.4
-                    let y=105+sign*amp*(sin(a)+0.34*cos(b))+(phase-0.5)*19
-                    let pt=CGPoint(x:x,y:y)
-                    if x==0 {path.move(to:pt)} else {path.addLine(to:pt)}
-                }
-                ctx.stroke(path,with:.color(ink.opacity(i==6 ? 0.98:0.3)),lineWidth:i==6 ? 1.9:0.55)
-                if rate>0 {
-                    for n in 0..<3 {
-                        let u=random(Double(i*23+n))+t*0.22
-                        let x=(u-floor(u))*320
-                        let a=x*0.021+phase*1.8+t, b=x*0.035-phase+t*0.4
-                        dot(x,105+sign*amp*(sin(a)+0.34*cos(b))+(phase-0.5)*19,1.1,ink.opacity(0.78))
-                    }
-                }
-            }
-        }
-    }
 }

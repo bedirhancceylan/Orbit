@@ -89,18 +89,10 @@ struct SystemThumbnail: View {
                 privacy("mic.fill",orbitText("Mikrofon","Microphone"),"02:18",gold)
             }
         case .network:
-            VStack(spacing:10) {
-                header("192.0.2.18",mint)
-                HStack(spacing:14) {
-                    VStack(alignment:.leading,spacing:12) {
-                        Label("12.4 MB/s",systemImage:"arrow.down").foregroundStyle(mint)
-                        Label("860 KB/s",systemImage:"arrow.up").foregroundStyle(sky)
-                    }.font(.system(size:18,weight:.bold))
-                    ZStack {
-                        Spark(values:levels,color:mint,width:3,dot:true,area:0.22)
-                        Spark(values:[0.06,0.1,0.12,0.05,0.19,0.24,0.15,0.1,0.19,0.16],color:sky,width:2.5,dash:[5,4])
-                    }.frame(height:92)
-                }
+            VStack(spacing:4) {
+                Label("192.0.2.18",systemImage:"network")
+                    .font(.system(size:13,weight:.medium)).frame(width:310,alignment:.leading)
+                NetworkTrafficFace(frame:.example,style:.tool)
             }
         case .disks:
             VStack(spacing:15) {

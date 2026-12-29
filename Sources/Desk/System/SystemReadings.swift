@@ -96,51 +96,69 @@ enum SystemReadings {
     }
 
     struct Network {
-        struct Counts { let received, sent: UInt32 }
+        struct Counts {
+            let received, sent: UInt64
+            let index: UInt32
+            let wide: Bool
+            init(received: UInt32, sent: UInt32, index: UInt32 = 0) {
+                self.received = UInt64(received)
+                self.sent = UInt64(sent)
+                self.index = index
+                wide = false
+            }
+            init(inbound: UInt64, outbound: UInt64, index: UInt32) {
+                received = inbound
+                sent = outbound
+                self.index = index
+                wide = true
+            }
+            func delta(from old: Counts) -> (Double, Double)? {
+                guard index == old.index, wide == old.wide else { return nil }
+                func change(_ a: UInt64, _ b: UInt64) -> Double? {
+                    if b >= a { return Double(b - a) }
+                    // Some systems only supply 32-bit counters. Only the
+                    // boundary case is considered a wrap. Any other decrease
+                    // starts a new baseline instead of creating a 4 GiB spike.
+                    guard !wide, a >= 0xffff_0000, b < 0x1_0000 else { return nil }
+                    return Double(0x1_0000_0000 - a + b)
+                }
+                guard let down = change(old.received, received), let up = change(old.sent, sent)
+                    else { return nil }
+                return (down, up)
+            }
+        }
         var when: TimeInterval
         var interfaces: [String: Counts]
         var ip: String?
+        var uptime: TimeInterval?
+        var failed = false
+
+        func elapsed(since previous: Self) -> TimeInterval? {
+            let wall = when - previous.when
+            guard !failed, !previous.failed, wall >= 0.1, wall < 5 else { return nil }
+            if let uptime, let last = previous.uptime {
+                let dt = uptime - last
+                guard dt >= 0.1, dt < 5, abs(dt - wall) < 0.35 else { return nil }
+                return dt
+            }
+            return wall
+        }
+
         func rate(since previous: Self) -> (down: Double, up: Double)? {
-            let dt = when - previous.when
-            guard dt > 0, dt < 5 else { return nil }
+            guard let dt = elapsed(since: previous) else { return nil }
             var down = 0.0, up = 0.0, matches = 0
-            for (name, now) in interfaces {
+            for (name, current) in interfaces {
                 guard let old = previous.interfaces[name] else { continue }
-                // Darwin's if_data counters wrap at 4 GiB.
-                down += Double(now.received &- old.received)
-                up += Double(now.sent &- old.sent)
+                guard let change = current.delta(from: old) else { return nil }
+                down += change.0
+                up += change.1
                 matches += 1
             }
             return matches == 0 ? nil : (down / dt, up / dt)
         }
     }
 
-    static func network(includeAddress: Bool = true) -> Network {
-        var sample = Network(when: Date.timeIntervalSinceReferenceDate, interfaces: [:])
-        var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0, let head else { return sample }
-        defer { freeifaddrs(head) }
-        var current: UnsafeMutablePointer<ifaddrs>? = head
-        while let ptr = current {
-            let item = ptr.pointee
-            current = item.ifa_next
-            guard item.ifa_flags & UInt32(IFF_UP) != 0, let address = item.ifa_addr else { continue }
-            let name = String(cString: item.ifa_name)
-            guard name.hasPrefix("en") || name.hasPrefix("pdp_ip") else { continue }
-            if Int32(address.pointee.sa_family) == AF_LINK, let raw = item.ifa_data {
-                let data = raw.assumingMemoryBound(to: if_data.self).pointee
-                sample.interfaces[name] = .init(received: data.ifi_ibytes, sent: data.ifi_obytes)
-            }
-            if includeAddress, Int32(address.pointee.sa_family) == AF_INET, sample.ip == nil {
-                var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                if getnameinfo(address, socklen_t(address.pointee.sa_len), &host,
-                               socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
-                    sample.ip = String(cString: host)
-                }
-            }
-        }
-        return sample
-    }
+    static func network(includeAddress: Bool = false) -> Network { Network.read(includeAddress: includeAddress) }
 
     struct Disk: Identifiable {
         var id: URL

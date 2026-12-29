@@ -15,13 +15,21 @@ Bu widget’lar katalog önizlemesinde veri toplamıyor. Masaüstüne yerleşen 
 | USB ve ekranlar | IOUSBHostDevice, Core Graphics, IOKit adaptör bilgileri | Bildirilen USB bağlantı sınıfı, harici ekran çözünürlüğü ve adaptör kapasitesi görünür. Port başına tüketim ve boş port tespiti yoktur. |
 | Kamera ve mikrofon | Core Media IO çalışma bayrağı ve Core Audio ses girişini kullanan işlemler | İki saniyede bir kontrol edilir. Etkinliğin kart tarafından gözlendiği süre gösterilir. Sanal ses girişleri de sayılabilir. Kamera sahibini tanımlamaz. Kayıt almaz ve kullanım geçmişi yazmaz. |
 | Ses aygıtları | Core Audio cihaz menüleri ve düzey kaydırıcıları | Yalnızca menüden seçim veya kaydırıcıyı oynatma sistemdeki varsayılan ses aygıtını veya düzeyini değiştirir. Sabit çıkışlarda düzey denetimi yoktur. Uygulama başına mikser içermez. |
-| Ağ trafiği | `getifaddrs` ile fiziksel ağ arayüzlerinin sayaçları | IP ve birer saniyelik yaklaşık aktarım hızları görünür. VPN gibi sanal arayüzler toplama eklenmez. Bir arayüzün sayacı saniyede 4 GiB’den fazla trafikle birden çok kez dönerse ölçüm eksik kalabilir. |
+| Ağ etkinliği | Fiziksel ağ arayüzlerinin 64 bit bayt sayaçları. Bu okuma başarısız olursa `getifaddrs` ile 32 bit sayaçlara dönülür. | Alınan ve gönderilen veri aynı zaman aralığında izlenir. Yalnız bağımsız araç yerel IPv4 adresini de gösterebilir. |
 | Diskler | Bağlı yerel disklerin kapasitesi ve boş alanı | Satıra tıklamak Finder’ı açar. Dosyaları taramaz veya diski çıkarmaz. |
 | Time Machine | `tmutil status` ve `tmutil latestbackup -t` | Çalışma durumu ve sistem paylaşırsa ilerleme ve son tarih. Güncel macOS sürümlerinde son tarih çoğunlukla ek erişim gerektirir. Uygulama yetki yükseltmez, disk bağlama komutu çalıştırmaz. |
 | Uygulama süresi | “İzlemeyi başlat” sonrasında NSWorkspace ile öndeki uygulama adını beş saniyede bir örnekler | Geçmiş günleri içe aktarmaz. Günlük ad ve süre toplamlarını yerel widget ayarlarında tutar. Beş dakika boşta durur. “Durdur ve sil” bu veriyi kaldırır. |
 | Yerel sunucular | `lsof` ile bu kullanıcının TCP dinleyicilerini listeler | “Tüm TCP” sık kullanılan geliştirme portları filtresini açar. Yerel bağlantı düğmesi tarayıcıyı açar. Kart kendisi porta bağlanmaz ve süreç sonlandırmaz. |
 
 Donanım kayıtlarındaki özellikler işletim sistemi ve modele göre değişir. Kullanılabilir veri yoksa kart bu durumu belirtir veya ilgili alanı gizler. Örnek değerler gerçek bir ölçüm olarak gösterilmez.
+
+## Ağ etkinliği
+
+Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Düz çizgi alınan, kesik çizgi gönderilen veriyi gösterir. [Ink 01 kartında](Showcase/cards/12-ag-etkinligi.md) iki yön aynı anda kbps veya Mbps kullanır. Klasik kart ve bağımsız araç saniyedeki bayt miktarını gösterir. Örneğin 1 MB/s, 8 Mbps’ye karşılık gelir.
+
+Ölçüm başladıktan sonra karta tıkla. Son 30 saniyede her yönün en yüksek hızını ve ortalamasını görebilirsin. Bağlantı kesildiğinde çizgide boşluk kalır. Ortalama yalnızca ölçülen süreyi kapsar. İki yönde de trafik sıfırsa iki çizgi aynı tabanda birleşir.
+
+Yerel ağdaki aktarımlar da sayılır. VPN tüneli gibi sanal arayüzler toplama eklenmez. Kart ölçüm için trafik oluşturmaz. Bağlantının kapasitesini sınamak istersen **Hız testi** aracını ayrıca başlat.
 
 ## İsteğe bağlı çevrimiçi kartlar
 

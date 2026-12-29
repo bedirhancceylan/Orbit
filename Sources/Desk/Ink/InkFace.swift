@@ -33,7 +33,9 @@ struct InkMotion:View {
     @State private var start=Date.now
     var body:some View {
         let active=state.animate(visible:visible,reduced:reduced)
-        if preview,case .timer=state {
+        if preview,case .network(let frame)=state {
+            NetworkTrafficFace(frame:frame,style:.ink).allowsHitTesting(false)
+        } else if preview,case .timer=state {
             InkReadings(minimumInterval:1,paused:!active){date in
                 InkSurface(state:state.demoFrame(active ? max(0,date.timeIntervalSince(start)):0),
                            animatedAt:active ? date:nil,action:action)
@@ -58,7 +60,7 @@ struct InkFace:View {
                 if case let .rain(hours,values,_)=design.sample {
                     InkSurface(state:.rain(hours,values,selected:selected)){if case .hour(let i)=$0 {selected=i}}
                 } else {
-                    InkMotion(state:design.sample,visible:visible).allowsHitTesting(design == .limits)
+                    InkMotion(state:design.sample,visible:visible,preview:design == .network).allowsHitTesting(design == .limits)
                 }
             } else {
                 switch design {
@@ -173,8 +175,7 @@ extension MeterReadings {
                 return .cpu(cpu,cores,ram?.detail ?? "—",ram?.number,frozen:frozen)
             }
         case .network:
-            if unavailable {return .empty(design,orbitText("Ağ bağlantısı yok","Offline"),action:nil)}
-            if let rates=trafficMbps {return .network(rates.down,rates.up)}
+            if let traffic {return .network(traffic)}
         default:break
         }
         return .empty(design,unavailable ? orbitText("Ölçüm alınamadı","Unavailable"):orbitText("Ölçülüyor…","Measuring…"),action:nil)
@@ -191,8 +192,14 @@ private struct InkMeter:View {
     var body:some View {
         let state=(frozen ?? session.snapshot)?.ink(design,frozen:frozen != nil) ??
             .empty(design,orbitText("Ölçülüyor…","Measuring…"),action:nil)
-        InkMotion(state:state,visible:visible) { event in
-            if case .freeze=event {frozen=frozen == nil ? session.snapshot:nil}
+        Group {
+            if design == .network {
+                NetworkTrafficFace(frame:session.snapshot?.traffic ?? .warming, style:.ink, interactive:true)
+            } else {
+                InkMotion(state:state,visible:visible) { event in
+                    if case .freeze=event {frozen=frozen == nil ? session.snapshot:nil}
+                }
+            }
         }.onChange(of:visible && frozen==nil,initial:true){_,enabled in
             session.request(client,kind:channel,enabled:enabled,preview:false)
         }.onDisappear {session.request(client,kind:channel,enabled:false,preview:false)}

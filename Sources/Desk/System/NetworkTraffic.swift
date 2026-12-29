@@ -1,0 +1,177 @@
+import Foundation
+
+/// One SI unit per pair. Choose it from the larger *unrounded* rate.
+struct NetworkRatePair: Equatable {
+    let down: MeterReadings.Rate
+    let up: MeterReadings.Rate
+
+    init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool = OrbitLanguage.english) {
+        guard let sample, sample.down.isFinite, sample.up.isFinite, min(sample.down, sample.up) >= 0 else {
+            down = .init(number: "—", unit: "")
+            up = down
+            return
+        }
+        let unit: String, factor: Double
+        if bits {
+            let small = sample.peak > 0 && sample.peak < 1
+            unit = small ? "kbps" : "Mbps"
+            factor = small ? 1000 : 1
+        } else {
+            switch sample.peak * 125_000 {
+            case 1_000_000_000...: unit = "GB/s"; factor = 0.000125
+            case 1_000_000...: unit = "MB/s"; factor = 0.125
+            case 1000...: unit = "kB/s"; factor = 125
+            default: unit = "B/s"; factor = 125_000
+            }
+        }
+        func show(_ value: Double) -> MeterReadings.Rate {
+            let scaled = value * factor
+            let rounded = (scaled * 10).rounded() / 10
+            let text = value > 0 && scaled < 0.1 ? "<0.1" :
+                String(format: rounded == rounded.rounded() ? "%.0f" : "%.1f",
+                       locale: Locale(identifier: "en_US_POSIX"), rounded)
+            return .init(number: english ? text : text.replacingOccurrences(of: ".", with: ","), unit: unit)
+        }
+        down = show(sample.down)
+        up = show(sample.up)
+    }
+}
+
+struct NetworkTrafficFrame: Equatable {
+    enum Status { case warming, unavailable, disconnected, quiet, active }
+    struct Reading: Equatable {
+        let end: TimeInterval
+        let span: TimeInterval
+        let down: Double // Decimal Mbps in both directions, never a formatted value.
+        let up: Double
+        var start: TimeInterval { end - span }
+        var peak: Double { max(down, up) }
+        func follows(_ previous: Reading) -> Bool { abs(start - previous.end) < 0.000_001 }
+    }
+
+    static let seconds: TimeInterval = 30
+    static let warming = Self()
+    let samples: [Reading]
+    let now: TimeInterval
+    let status: Status
+    let ceiling: Double
+    var last: Reading? { status == .active || status == .quiet ? samples.last : nil }
+    var hasActivity: Bool { samples.contains { $0.peak > 0 } }
+    var hasHistory: Bool { samples.contains { $0.span > 0 } }
+
+    init(samples: [Reading] = [], now: TimeInterval = 0, status: Status = .warming, ceiling: Double = 10) {
+        self.samples = samples
+        self.now = now
+        self.status = status
+        self.ceiling = ceiling
+    }
+
+    // A session may expand to the next 1–2–5 tier but never auto-zooms
+    // just because the peak scrolled out of view.
+    static func tier(_ speed: Double) -> Double {
+        var base = 10.0
+        while speed > base {
+            if speed <= 2 * base { return 2 * base }
+            if speed <= 5 * base { return 5 * base }
+            base *= 10
+        }
+        return base
+    }
+
+    struct Summary {
+        let coverage: Double
+        let average: Reading
+        let peak: Reading
+        var coverageLabel: String? {
+            guard coverage < NetworkTrafficFrame.seconds - 0.000_001 else { return nil }
+            let n = coverage < 1 ? "<1" : String(Int(coverage + 0.000_001))
+            return orbitText("\(n) sn ölçüldü", "\(n) s measured")
+        }
+    }
+
+    /// Clip partially visible intervals before weighting. A missing interval
+    /// contributes neither traffic nor seconds to either average.
+    var summary: Summary? {
+        let start = now - Self.seconds
+        var elapsed = 0.0, download = 0.0, upload = 0.0, peakDown = 0.0, peakUp = 0.0
+        for sample in samples {
+            let span = min(sample.span, sample.end - start)
+            guard span > 0 else { continue }
+            elapsed += span
+            download += sample.down * span
+            upload += sample.up * span
+            peakDown = max(peakDown, sample.down)
+            peakUp = max(peakUp, sample.up)
+        }
+        guard elapsed > 0 else { return nil }
+        return Summary(coverage: elapsed,
+                       average: Reading(end: now, span: elapsed, down: download / elapsed, up: upload / elapsed),
+                       peak: Reading(end: now, span: elapsed, down: peakDown, up: peakUp))
+    }
+
+    // Explicit gallery data only. Never used while waiting for a live reading.
+    static let example: Self = {
+        let down: [Double] = [0.7,0.62,1.6,2.1,4.05,3.5,3.1,1,1.2,0.55,0.6,1.6,3.2,7.5,7.3,6.8,6.9,5.9,3,2.7,3.7,2.9,1.4,2.2,2.3,5,6.5,7.2,7,8]
+        let up: [Double] = [0.1,0,0.28,0.45,0.68,0.4,0.3,0.3,0.49,0.3,0.39,1.2,1.4,0.9,0.7,1.1,2.7,2.5,2.3,1.3,1,1.36,1.1,0.5,0.7,0.8,1.2,1.7,1.2,2]
+        let readings = down.indices.map { Reading(end: Double($0 + 1), span: 1, down: down[$0], up: up[$0]) }
+        return Self(samples: readings, now: 30, status: .active)
+    }()
+}
+
+struct NetworkTrafficSampler {
+    private var baseline: SystemReadings.Network?
+    private var history: [NetworkTrafficFrame.Reading]
+    private var ceiling: Double
+    private var previousTime: TimeInterval?
+
+    /// Resume a visible history without retaining any previous counters,
+    /// interface names or addresses while hidden.
+    init(keeping previous: NetworkTrafficFrame? = nil) {
+        history = previous?.samples ?? []
+        ceiling = previous?.ceiling ?? 10
+        previousTime = previous?.now
+    }
+
+    mutating func consume(_ sample: SystemReadings.Network) -> NetworkTrafficFrame {
+        typealias Frame = NetworkTrafficFrame
+        let now = sample.when
+        guard now.isFinite else {
+            baseline = nil
+            return Frame(samples: history, now: previousTime ?? 0, status: .unavailable, ceiling: ceiling)
+        }
+        if let previousTime, now < previousTime {
+            history.removeAll(keepingCapacity: true)
+            baseline = nil
+        }
+        previousTime = now
+        history.removeAll { $0.end <= now - Frame.seconds }
+        if history.isEmpty { ceiling = 10 }
+
+        let status: Frame.Status
+        if sample.failed || sample.interfaces.isEmpty {
+            baseline = nil
+            status = sample.failed ? .unavailable : .disconnected
+        } else {
+            if let before = baseline, before.interfaces.keys == sample.interfaces.keys,
+               let dt = sample.elapsed(since: before), dt < 2.5,
+               let rate = sample.rate(since: before) {
+                let point = Frame.Reading(end: now, span: now - before.when,
+                                          down: rate.down / 125_000, up: rate.up / 125_000)
+                history.append(point)
+                if history.count > 60 { history.removeFirst(history.count - 60) }
+                status = point.peak == 0 ? .quiet : .active
+                if point.peak > ceiling {
+                    ceiling = Frame.tier(point.peak)
+                } else if ceiling > 10, history.allSatisfy({ $0.peak == 0 }),
+                          history.reduce(0, { $0 + $1.span }) >= Frame.seconds - 0.000_001,
+                          zip(history, history.dropFirst()).allSatisfy({ $1.follows($0) }) {
+                    ceiling = 10
+                }
+            } else {
+                status = .warming
+            }
+            baseline = sample
+        }
+        return Frame(samples: history, now: now, status: status, ceiling: ceiling)
+    }
+}

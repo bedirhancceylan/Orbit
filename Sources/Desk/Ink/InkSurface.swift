@@ -46,7 +46,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
         case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
         case .limits:return .limits([.init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:"16:40"),.init(label:orbitText("7 gün","7 days"),remaining:42,renewal:orbitText("Cuma","Friday"))])
-        case .network:return .network(86.4,12.8)
+        case .network:return .network(.example)
         }
     }
 }
@@ -69,7 +69,7 @@ enum InkState {
     case cpu(Double,[Double],String,Double?,frozen:Bool)
     case shuttle(String,String,Double,scheduled:Bool)
     case limits([InkQuota])
-    case network(Double,Double)
+    case network(NetworkTrafficFrame)
     case empty(InkDesign,String,action:String?)
     var moves:Bool {
         switch self {
@@ -78,7 +78,6 @@ enum InkState {
         case let .battery(value,charging,_):return charging && value<1
         case let .rain(_,values,_):return values.contains{$0>0}
         case let .limits(values):return values.contains{($0.remaining ?? 0)>0}
-        case let .network(down,up):return down>0 || up>0
         case let .shuttle(_,_,progress,scheduled):return scheduled && progress>0 && progress<1
         default:return false
         }
@@ -168,7 +167,7 @@ struct InkSurface: View {
                 for (i,q) in quotas.prefix(2).enumerated(){
                     d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:animatedAt == nil ? q.remaining.map{$0/100}:nil,right:i==1)
                 }
-            case let .network(down,up):if animatedAt == nil {d.network(down:down,up:up)}
+            case .network:break
             case .empty,.today,.upcoming,.tasks,.gap,.shelf,.lens,.overlap:break
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
@@ -211,9 +210,8 @@ struct InkSurface: View {
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
                     quota(i,q).position(x:values.count==1 ? 160:85+Double(i)*150,y:84)
                 }
-            case let .network(down,up):
-                rate(down,false).position(x:84,y:37)
-                rate(up,true).position(x:237,y:37)
+            case .network(let frame):
+                NetworkTrafficFace(frame: frame, style: .ink)
             case let .empty(.upcoming,message,option):
                 InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekleyin.","Add an event for today."),button:option,action:action)
             case let .empty(kind,message,option):
@@ -329,15 +327,5 @@ struct InkSurface: View {
                 Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(i==0 ? C.mint:C.sky)
             }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
         }.disabled(value.renewal==nil)
-    }
-    private func rate(_ value:Double,_ upload:Bool)->some View {
-        HStack(spacing:6) {
-            Image(systemName:upload ? "arrow.up":"arrow.down").font(.system(size:23,weight:.bold)).foregroundStyle(upload ? C.purple:C.cyan)
-            Text(number(value)).font(.system(size:26,weight:.medium)).monospacedDigit()
-            Text("Mbps").font(.system(size:13)).foregroundStyle(C.gray)
-        }.lineLimit(1).minimumScaleFactor(0.6).frame(width:145)
-            .accessibilityElement(children:.ignore)
-            .accessibilityLabel(upload ? orbitText("Yükleme","Upload"):orbitText("İndirme","Download"))
-            .accessibilityValue(number(value)+" Mbps")
     }
 }

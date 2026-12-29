@@ -62,7 +62,8 @@ struct MeterReadings {
     var cpuHistory: [Double] = []
     var down: [Double] = []
     var up: [Double] = []
-    var trafficMbps:(down:Double,up:Double)?
+    var traffic: NetworkTrafficFrame?
+    var localAddress: String?
     var download = Rate(number: "–", unit: "MB/s")
     var upload = Rate(number: "–", unit: "KB/s")
 
@@ -116,9 +117,7 @@ enum MeterExamples {
 struct MeterSource {
     private typealias SR = SystemReadings
     private var ticks = [SR.Ticks]()
-    private var previous: SR.Network?
-    private var downloads = [Double]()
-    private var uploads = [Double]()
+    private var traffic = NetworkTrafficSampler()
     private var history = [Double]()
 
     static func interval(for id: PanelID) -> Int {
@@ -131,24 +130,25 @@ struct MeterSource {
         }
     }
 
+    mutating func resumeTraffic(_ previous: NetworkTrafficFrame) {
+        traffic = NetworkTrafficSampler(keeping: previous)
+    }
+
     mutating func network(_ value: SystemReadings.Network) -> MeterReadings {
+        let frame = traffic.consume(value)
         var result = MeterReadings()
-        defer { previous = value }
-        result.unavailable = value.interfaces.isEmpty
-        guard let previous, let rates = value.rate(since: previous) else {
-            downloads = []
-            uploads = []
-            return result
+        result.localAddress = value.ip
+        result.traffic = frame
+        result.unavailable = frame.status == .disconnected || frame.status == .unavailable
+        if let latest = frame.last {
+            // Compatibility values for existing consumers. All three faces
+            // plot frame.samples directly against frame.ceiling.
+            let peak = max(1.0 / 125_000, frame.samples.map(\.peak).max() ?? 0)
+            result.down = frame.samples.map { $0.down / peak }
+            result.up = frame.samples.map { $0.up / peak }
+            result.download = .transfer(latest.down * 125_000)
+            result.upload = .transfer(latest.up * 125_000)
         }
-        if downloads.count == 60 { downloads.removeFirst(); uploads.removeFirst() }
-        downloads.append(rates.down)
-        uploads.append(rates.up)
-        let peak = max(1, downloads.max() ?? 0, uploads.max() ?? 0)
-        result.down = downloads.map { $0 / peak }
-        result.up = uploads.map { $0 / peak }
-        result.trafficMbps=(rates.down*8/1e6,rates.up*8/1e6)
-        result.download = MeterReadings.Rate.transfer(rates.down)
-        result.upload = MeterReadings.Rate.transfer(rates.up)
         return result
     }
 
@@ -238,7 +238,7 @@ struct MeterSource {
         var result = MeterReadings()
         switch id {
         case .network:
-            return network(SR.network(includeAddress: false))
+            return network(SR.network())
         case .cpu:
             return processor(SR.cpu())
         case .activity, .system:

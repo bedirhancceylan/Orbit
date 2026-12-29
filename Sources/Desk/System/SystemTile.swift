@@ -6,13 +6,14 @@ struct SystemTile: View {
     var body: some View {
         Group {
             if tile.isPreview {
-                preview
+                if tile.kind == .network { SystemThumbnail(kind: .network) }
+                else { preview }
             } else {
                 switch tile.kind {
                 case .audio: SystemAudio()
                 case .cameraMic: SystemPrivacy()
                 case .system, .activity: SystemMachine(activity: tile.kind == .activity, tint: tile.tint)
-                case .network: SystemNetwork(tint: tile.tint)
+                case .network: SystemNetwork()
                 case .battery, .energy, .temperature: SystemPower(kind: tile.kind, tint: tile.tint)
                 case .ports, .devices, .servers, .disks: SystemLists(kind: tile.kind)
                 case .timeMachine: SystemBackup()
@@ -31,7 +32,7 @@ struct SystemTile: View {
         case .cameraMic: return ("Kamera ve ses girişinin kullanım süresini izle. Görüntü veya ses kaydı yapılmaz.", "Core Media IO · Core Audio")
         case .system: return ("CPU, bellek ve disk kullanımını izle. Desteklenen Mac’lerde GPU yükü de görünür.", "Mach · IOKit")
         case .activity: return ("Çekirdek yüklerini ve CPU veya RAM tüketimine göre ilk üç işlemi gör.", "Mach · ps")
-        case .network: return ("Anlık indirme, yükleme ve yerel IP adresini gör. İnternete istek gönderilmez.", "Ağ arayüzü sayaçları")
+        case .network: return (orbitText("İndirme, yükleme ve yerel IP adresini gör. İnternete istek gönderilmez.", "See download, upload and the local IP address. No internet request is sent."), "")
         case .battery: return ("Şarj yüzdesi, döngü sayısı ve macOS’un kalan süre tahminini takip et.", "IOKit · güç kaynakları")
         case .energy: return ("Pil ile Mac arasındaki güç akışını izle. Adaptör ve priz tüketimi ayrıca ölçülmez.", "Pil gerilimi ve akımı")
         case .temperature: return ("Mac’in ısıl durumunu ve sensör paylaşılıyorsa pil sıcaklığını gör.", "ProcessInfo · IOKit")
@@ -210,34 +211,23 @@ private struct SystemMachine: View {
 }
 
 private struct SystemNetwork: View {
-    var tint: Color
-    var body: some View {
-        SystemSample(every: 1, limit: 61, read: { SR.network() }) { sample, history in
-            let rates = zip(history, history.dropFirst()).map { $1.rate(since: $0) }
-            let current = rates.last ?? nil
-            VStack(spacing: 10) {
-                HStack {
-                    Label(sample.ip ?? "Ağ trafiği", systemImage: "network").lineLimit(1)
-                    Spacer()
-                    Text(sample.interfaces.isEmpty ? "Bağlantı yok" : "\(rates.count) örnek")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                SystemTrace(series: [(rates.map { $0?.down }, tint), (rates.map { $0?.up }, .orange)])
-                    .frame(height: 54)
-                HStack {
-                    speed(current?.down, icon: "arrow.down", color: tint)
-                    Spacer()
-                    speed(current?.up, icon: "arrow.up", color: .orange)
-                }
-            }
-        }
+    @StateObject private var session = MeterSession { source, _ in
+        source.network(SR.network(includeAddress: true))
     }
-    private func speed(_ rate: Double?, icon: String, color: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon).foregroundStyle(color)
-            Text(rate.map { sysSize(Int64($0)) + "/s" } ?? "—")
-                .font(.system(size: 16, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+    @State private var client = UUID()
+    @State private var visible = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Label(session.snapshot?.localAddress ?? orbitText("Ağ trafiği", "Network traffic"), systemImage: "network")
+                .font(.system(size: 13, weight: .medium)).lineLimit(1)
+                .frame(width: 310, alignment: .leading)
+            NetworkTrafficFace(frame: session.snapshot?.traffic ?? .warming, style: .tool, interactive: true)
         }
+        .background(MeterVisibility(visible: $visible))
+        .onChange(of: visible, initial: true) { _, on in
+            session.request(client, kind: .network, enabled: on, preview: false)
+        }.onDisappear { session.request(client, kind: .network, enabled: false, preview: false) }
     }
 }
 

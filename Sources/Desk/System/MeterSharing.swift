@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// A card can have multiple hosts. Demand belongs to a mounted view, but
 /// measuring, retaining the history and publishing results belong to its Tile.
@@ -7,6 +8,9 @@ import SwiftUI
     private var clients = Set<UUID>()
     private var worker: Task<Void,Never>?
     private var channel: PanelID?
+    private var networkPower = Set<AnyCancellable>()
+    private var retainedTraffic: NetworkTrafficFrame?
+    private var suspensions: Set<String> = []
     private var lastRefresh: ContinuousClock.Instant?
     var stamp: String {
         snapshot?.measuredAt?.formatted(date: .omitted, time: .standard) ?? ""
@@ -22,6 +26,7 @@ import SwiftUI
             if clients.isEmpty {
                 worker?.cancel()
                 worker = nil
+                if let frame = snapshot?.traffic { retainedTraffic = frame }
                 channel = nil
                 lastRefresh = nil
                 if snapshot != nil { snapshot = nil }
@@ -30,7 +35,44 @@ import SwiftUI
         }
         clients.insert(client)
         guard worker == nil else { return }
+        if kind == .network, networkPower.isEmpty {
+            let center = NSWorkspace.shared.notificationCenter
+            let distributed = DistributedNotificationCenter.default()
+            for (name, pause, resume, source) in [
+                ("sleep", NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, center),
+                ("display", NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, center),
+                ("session", NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, center),
+                ("lock", .init("com.apple.screenIsLocked"), .init("com.apple.screenIsUnlocked"), distributed as NotificationCenter)
+            ] {
+                for event in [pause, resume] {
+                    source.publisher(for: event)
+                        .receive(on: RunLoop.main)
+                        .sink { [weak self] _ in self?.networkSleep(event == pause, reason: name) }
+                        .store(in: &networkPower)
+                }
+            }
+        }
+        if kind == .network, !suspensions.isEmpty {
+            channel = kind
+            return
+        }
         start(kind)
+    }
+
+    /// Sleep, display suspension, user switching and locking can overlap.
+    /// Wake needs two fresh counters, even if the card stayed mounted.
+    func networkSleep(_ paused: Bool, reason: String = "sleep") {
+        if paused {
+            guard suspensions.insert(reason).inserted else { return }
+        } else {
+            guard suspensions.remove(reason) != nil, suspensions.isEmpty else { return }
+        }
+        guard channel == .network, !clients.isEmpty else { return }
+        worker?.cancel()
+        worker = nil
+        if let frame = snapshot?.traffic { retainedTraffic = frame }
+        snapshot = nil
+        if !paused { start(.network) }
     }
 
     /// A manual scan belongs to all views of this same placed card. Throttle
@@ -46,8 +88,10 @@ import SwiftUI
 
     private func start(_ kind: PanelID) {
         channel = kind
+        let previous = kind == .network ? retainedTraffic : nil
         worker = Task.detached(priority: .utility) { [weak self, sample] in
             var source = MeterSource()
+            if let previous { source.resumeTraffic(previous) }
             // Deltas need a second reading. Avoid a three-second blank first
             // paint when the card becomes visible after occlusion.
             var warmup = [PanelID.cpu, .system, .activity, .network].contains(kind)
@@ -65,7 +109,10 @@ import SwiftUI
     }
 
     private func accept(_ value: MeterReadings) {
-        if !Task.isCancelled && !clients.isEmpty { snapshot = value }
+        if !Task.isCancelled && !clients.isEmpty {
+            snapshot = value
+            if channel == .network { retainedTraffic = nil }
+        }
     }
     deinit { worker?.cancel() }
 }

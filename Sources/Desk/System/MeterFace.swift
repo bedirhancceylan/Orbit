@@ -32,8 +32,8 @@ struct MeterSettings: View {
             return orbitText("Halka ve çubuklar doluluğu gösterir. Sayılar boş alanı gösterir. Diske tıklayarak Finder’da aç.",
                              "Rings and bars show space used. Numbers show free space. Click a volume to open it in Finder.")
         case .network:
-            return orbitText("Yerel ağ arayüzlerinin sayaçlarını okur. İnternete istek göndermez.",
-                             "Reads local network interface counters. No internet requests.")
+            return orbitText("Düz çizgi indirmeyi, kesikli çizgi yüklemeyi gösterir. Son 30 saniye bu Mac’te ölçülür.",
+                             "The solid line shows downloads and the dashed line shows uploads over the last 30 seconds on this Mac.")
         case .batteries:
             return orbitText("Dahili pil ve macOS’a pil yüzdesi bildiren HID aygıtları görünür. Diğer aygıtlar için karta tıkla.",
                              "Shows the internal battery and HID devices reporting a battery level to macOS. Click for the next page.")
@@ -75,7 +75,7 @@ struct MeterFace: View {
             case .system: MeterSystem(data: data)
             case .activity: MeterActivity(data: data)
             case .batteries: MeterBatteries(data: data, sampled: sampled)
-            case .network: MeterNetwork(data: data)
+            case .network: NetworkTrafficFace(frame: live ? (data.traffic ?? .warming) : .example, style: .compact, interactive: live)
             case .storage: MeterStorage(data: data, sampled: sampled)
             case .cpu: MeterCPU(data: data, live: live)
             case .devices: MeterDevices(data: data, sampled: sampled, refresh: { session.refreshDevices() })
@@ -234,36 +234,6 @@ private extension View {
     @ViewBuilder func ifMeterPaging(_ paging: Bool, next: @escaping () -> Void) -> some View {
         if paging { Button(action: next) { self }.help("Diğer aygıtları göster") }
         else { self }
-    }
-}
-
-private struct MeterNetwork: View {
-    var data: MeterReadings
-    var body: some View {
-        ZStack {
-            rate(data.download, symbol: "arrow.down", color: MeterInk.mint)
-                .position(x: 69, y: 47)
-            rate(data.upload, symbol: "arrow.up", color: MeterInk.blue)
-                .position(x: 69, y: 74)
-            ZStack {
-                if data.down.isEmpty {
-                    Text(data.unavailable ? orbitText("Arayüz yok", "No interface") : orbitText("Ölçülüyor…","Measuring…"))
-                        .font(.caption).foregroundStyle(MeterInk.secondary)
-                }
-                Spark(values: data.down, color: MeterInk.mint, width: 1.6, dot: true, area: 0.14)
-                Spark(values: data.up, color: MeterInk.blue, width: 1.35, dot: true, dash: [5, 2])
-            }.frame(width: 102, height: 74).position(x: 190, y: 57)
-        }.frame(width: 252, height: 118)
-    }
-    private func rate(_ rate: MeterReadings.Rate, symbol: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 15.5, weight: .bold)).foregroundStyle(color)
-            Text(rate.number).font(.system(size: 20.5, weight: .regular, design: .rounded)).monospacedDigit()
-            Text(rate.unit).font(.system(size: 10.6)).foregroundStyle(MeterInk.secondary)
-        }.lineLimit(1).frame(width: 116, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(symbol == "arrow.down" ? "İndirme" : "Yükleme")
-            .accessibilityValue(rate.number + " " + rate.unit)
     }
 }
 
