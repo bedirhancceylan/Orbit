@@ -4,7 +4,7 @@ Katalogda **Geliştirme → AI Limitleri** kartını masaüstüne ekle. Üstte s
 
 ## Codex
 
-1. **ChatGPT ile giriş yap** düğmesine bas. [Kartın görüntüsüne bak](Previews/LimitsConnect.png). Orbit, bu Mac’te kurulu ve OpenAI imzası doğrulanmış yerel Codex programını arar. Codex uygulaması, bazı bağımsız CLI kurulumları ve VS Code’un resmi uzantısı desteklenir. İmzalı bir program bulunamazsa tarayıcı seçeneği kalır.
+1. **ChatGPT ile giriş yap** düğmesine bas. [Kartın görüntüsüne bak](Previews/LimitsConnect.png). Orbit önce Codex uygulamasını, ardından `/Applications` veya `~/Applications` içindeki ChatGPT uygulamasıyla gelen Codex CLI’ı arar. Bazı bağımsız CLI kurulumları ve VS Code’un resmi uzantısı da desteklenir. Yalnızca OpenAI imzası doğrulanan program çalıştırılır. Uygun program bulunamazsa tarayıcı seçeneği kalır.
 2. Tarayıcıdaki [ChatGPT oturumunu](https://learn.chatgpt.com/docs/auth) tamamla. Giriş akışını Codex yönetir. Orbit parolanı istemez ve API anahtarı almaz. Bu işlem sağlayıcıya bağlanır.
 3. Kart, hesabın bildirdiği limit pencereleri için kalan oranı ve varsa yenilenme tarihini gösterir. Birden fazla pencere varsa her birinin sınırı ayrıdır. Codex kartı görünürken Orbit dakikada bir güncel limitleri ister. Birden çok kart aynı isteği paylaşır. **Yenile** düğmesiyle beklemeden güncelleyebilirsin. Süresi dolan değeri yeni kota olarak yorumlama. Sağlayıcı veri vermiyorsa [Codex kullanım sayfasından](https://chatgpt.com/codex/settings/usage) kontrol et.
 

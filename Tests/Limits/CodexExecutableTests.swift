@@ -20,6 +20,14 @@ final class CodexExecutableTests: XCTestCase {
         XCTAssertTrue(paths.allSatisfy { $0.hasSuffix("/codex") && !$0.contains("/.codex/") })
     }
 
+    func testBundledChatGPTCLIIsConsideredAfterBothCodexApps() throws {
+        let home = try scratch()
+        let paths = CodexExecutable.standaloneCandidates(home: home).map(\.path)
+        let codex = "/Applications/Codex.app/Contents/Resources/codex"
+        let chatGPT = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+        XCTAssertEqual(Array(paths.prefix(4)), [codex, home.path + codex, chatGPT, home.path + chatGPT])
+    }
+
     func testExtensionDiscoveryUsesNativeVersionAndNumericOrder() throws {
         #if arch(arm64)
         let platform = "arm64", foreign = "x64", binary = "macos-aarch64"

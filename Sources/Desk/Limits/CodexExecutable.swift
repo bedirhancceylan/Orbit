@@ -28,8 +28,11 @@ enum CodexExecutable {
 
     static func standaloneCandidates(home: URL) -> [URL] {
         let app = "Applications/Codex.app/Contents/Resources/codex"
+        let chatGPT = "Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
         var urls = [URL(fileURLWithPath: "/" + app, isDirectory: false),
-                    home.appendingPathComponent(app, isDirectory: false)]
+                    home.appendingPathComponent(app, isDirectory: false),
+                    URL(fileURLWithPath: "/" + chatGPT, isDirectory: false),
+                    home.appendingPathComponent(chatGPT, isDirectory: false)]
         // npm's bin/codex can point to a JavaScript launcher. Locate the native
         // package directly instead of running any script or interpreting its text.
         for prefix in [URL(fileURLWithPath: "/opt/homebrew", isDirectory: true),
