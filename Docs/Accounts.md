@@ -1,5 +1,11 @@
 # Orbit’te hesap ve arkadaşlar
 
+## Hesap açmadan durum paylaşma
+
+Mac’te **Yakınlar ve hesap…** menüsünü veya **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. [Yakınlar’da eşleşmek](Showcase/cards/yakinlar.md) için davet kodunu yalnızca seçtiğin kişiye gönder. İki taraf da onayladıktan sonra her kişi için paylaşımı ayrı açabilirsin. Durum iletileri şifrelenerek [ntfy.sh üzerinden](Network.md) gönderilir. Günlük toplamın, konuların ve dosyaların cihazında kalır.
+
+Mac’te **Özel sunucu ve hesap** ayrı bir seçenektir. Bu hesapla paylaşırsan onayladığın sunucu arkadaşların günlük toplamını da görür. Yakınlar’daki kişiler ve tercihler özel hesaba aktarılmaz.
+
 ## İlk giriş
 
 [Karşılama](Showcase/assets/screens/karsilama.webp) yalnızca yeni ve boş bir Mac profilinde açılır. **Bu Mac’te başla** hesabı veya daveti olmayan kullanıcıyı çevrimdışı Seçki’ye götürür. Kart örnekleri izin istemez, sunucuya bağlanmaz ve sayaç başlatmaz. **Hesapla devam et** aşağıdaki kayıt ve davet seçeneklerini açar.
@@ -9,8 +15,8 @@ Mevcut hesap doğrulaması ve Mac kimliğiyle çevrimdışı açma koşulları k
 İlk sürümlerden kalan hesapsız düzenler aynı macOS kullanıcısıyla açılır. Bu sürümden önce hesabı ve tüm koruma izleri silinmiş bir düzeni eski bir hesapsız düzenden ayırt etmek mümkün değildir.
 
 - **Bu Mac’te parolalı bir yerel hesap oluşturmak için** adını, soyadını, e-posta adresini ve en az 15 karakterlik parolanı gir. **Hesap oluştur ve başla** düğmesine bas. Bu işlem e-posta göndermez ve adres sahipliğini doğrulamaz. **Bu Mac’te oturumumu açık tut** seçimi için macOS Keychain kullanılır. Parolanı unutursan **Parolamı unuttum** üzerinden Mac’in kimlik doğrulamasını tamamla.
-- **Bir Orbit sunucusuna katılmak için** ilk ekrandan **Arkadaş davetim veya sunucu hesabım var** seçeneğine gir. Sunucu sahibi bir HTTPS adresi ve davet kodu verdiyse aşağıdaki adımları uygula. Mevcut hesapta **Giriş yap** ile devam et.
-- **Daha önce yerel hesap açtıysan** katalogdaki **Arkadaşlar** düğmesini veya **Çalışıyorum → Arkadaş ekle** yolunu kullan. Yerel hesabın otomatik olarak sunucuya taşınmaz. Ayrı bir parola kullan.
+- **Bir Orbit sunucusuna katılmak için** ilk ekrandan **Özel sunucu hesabım var** seçeneğine gir. Sunucu sahibi bir HTTPS adresi ve davet kodu verdiyse aşağıdaki adımları uygula. Mevcut hesapta **Giriş yap** ile devam et.
+- **Daha önce yerel hesap açtıysan** **Yakınlar ve hesap… → Özel sunucu ve hesap** yolunu kullan. Yerel hesabın otomatik olarak sunucuya taşınmaz. Ayrı bir parola kullan.
 
 İlk girişte sunucuyu seçersen bu düzeni o sunucu ve hesapla açabilirsin. Sunucuya erişilemiyorsa veya oturumun yoksa **Mac kimliğini doğrula ve çevrimdışı aç** ile yalnızca bu cihazdaki düzene girebilirsin. Bu işlem sunucuda oturum açmaz ve paylaşımı etkinleştirmez. Sunucuya erişimin sürekli olmayacaksa önce yerel hesap oluşturup arkadaş sunucusuna ayarlardan bağlan. Bir arkadaş sunucusuna yalnızca sahibine güveniyorsan giriş yap. Sunucuya ilettiğin hesap bilgilerini sunucu yöneticisi işler.
 

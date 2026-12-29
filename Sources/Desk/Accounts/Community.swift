@@ -4,6 +4,10 @@ import UserNotifications
 
 extension Desktop {
     func showCommunity(){
+        if cardPanel != nil || window?.isVisible != true || catalogInMenuBar {
+            showPeersPanel()
+            return
+        }
         if socialVisible,let window {NSApp.activate(ignoringOtherApps:true);window.makeKeyAndOrderFront(nil);return}
         show()
         socialVisible=true
@@ -13,6 +17,7 @@ extension Desktop {
 @MainActor final class Community:ObservableObject {
     private static let serverKey="OrbitCommunityOrigin"
     private static let restoreKey="OrbitCommunityResume"
+    let circle:OrbitPeerCircle
     private let focus:FocusStore
     private let defaults:UserDefaults
     private var api:CommunityAPI?
@@ -69,13 +74,15 @@ extension Desktop {
             currentCounter=sample.activity
             dailyCounters.invalidate()
         }
+        circle.observe(localState == .study ? .study : localState == .rest ? .rest : .clear)
         if resumeAfterSample {
             resumeAfterSample=false
             begin(resuming:true)
         } else if old != localState {publish()}
     }
     init(focus:FocusStore,defaults:UserDefaults = .standard,serviceURL:String?=Bundle.main.object(forInfoDictionaryKey:"OrbitServiceURL") as? String,
-         fetchOptions:@escaping OptionsReader = { try await $0.post("options") }) {
+         circle:OrbitPeerCircle?=nil, fetchOptions:@escaping OptionsReader = { try await $0.post("options") }) {
+        self.circle=circle ?? OrbitPeerCircle(vault:StudyAlerts.available ? .local:nil)
         self.focus=focus;self.defaults=defaults
         self.fetchOptions=fetchOptions
         let fixed=serviceURL.flatMap(CommunityAPI.origin)
@@ -325,6 +332,7 @@ extension Desktop {
     }
     func sleep(){
         guard !asleep else{return}
+        circle.sleep()
         dailyCounters.suspend(at:focus.now())
         asleep=true;listener?.cancel();pulse?.cancel()
         nextCounterTransition = .distantPast
@@ -343,6 +351,7 @@ extension Desktop {
     }
     func finish() async {
         sleep()
+        await circle.finish()
         await sender?.value
     }
 }

@@ -18,7 +18,7 @@ struct FriendsFace:View {
     @ObservedObject var tile:Tile
     var body:some View {
         if let desk=tile.desktop {
-            CircleDashboard(model:desk.social,focus:desk.focus,desk:desk)
+            CircleDashboard(model:desk.social,circle:desk.social.circle,focus:desk.focus,desk:desk)
         } else {
             VStack(alignment:.leading,spacing:18){
                 Label(orbitText("Çalışıyorum","Studying"),systemImage:"book.fill").font(.title3.bold())
@@ -31,6 +31,8 @@ struct FriendsFace:View {
 }
 private struct CircleDashboard:View {
     @ObservedObject var model:Community
+    @ObservedObject var circle:OrbitPeerCircle
+    @State private var showingPeers=false
     @ObservedObject var focus:FocusStore
     var desk:Desktop
     private var state:FriendState{model.localState}
@@ -43,13 +45,17 @@ private struct CircleDashboard:View {
             HStack {
                 Label(orbitText("Çalışıyorum","Studying"),systemImage:model.origin==nil ? "book.fill":"person.2.fill").font(.system(size:16,weight:.semibold))
                 Spacer()
-                if model.origin==nil {
-                    Button {desk.showCommunity()} label:{
-                        Label(orbitText("Arkadaş ekle","Add friend"),systemImage:"person.badge.plus")
-                            .font(.caption.bold()).padding(.horizontal,10).frame(height:26)
-                            .background(.white.opacity(0.12),in:Capsule())
-                    }.help(orbitText("Arkadaş sunucusuna bağlan","Join a friends server"))
-                } else {
+                Button {showingPeers=true} label:{
+                    Label(circle.offer != nil ? orbitText("Davet","Invite") :
+                          circle.people.isEmpty ? orbitText("Arkadaş ekle","Add friend"):orbitText("Yakınlar","Close friends"),
+                          systemImage:circle.people.isEmpty ? "person.badge.plus":"person.2.fill")
+                        .font(.caption.bold()).padding(.horizontal,10).frame(height:28)
+                        .background(.white.opacity(0.13),in:Capsule())
+                }.help(orbitText("Arkadaşlarını yönet","Manage friends"))
+                 .popover(isPresented:$showingPeers) {
+                    OrbitPeerPane(circle:circle){showingPeers=false}
+                 }
+                if model.origin != nil {
                     Button{desk.showCommunity()}label:{
                         Label(status,systemImage:model.sharing ? "dot.radiowaves.left.and.right":"lock.fill").font(.caption.bold())
                             .padding(.horizontal,10).frame(height:26).background(.white.opacity(0.12),in:Capsule())
@@ -82,7 +88,9 @@ private struct CircleDashboard:View {
                 }
             }
             Divider().overlay(.white.opacity(0.2))
-            if model.origin==nil {
+            if !circle.people.isEmpty && model.friends.isEmpty {
+                OrbitPeerStrip(circle:circle){showingPeers=true}
+            } else if model.origin==nil {
                 localSummary
             } else if model.friends.isEmpty || model.offline {
                 VStack(spacing:10) {
@@ -141,6 +149,12 @@ struct CommunitySheet:View {
     var required=false
     var onBack:(()->Void)?=nil
     @Environment(\.colorScheme) private var scheme
+    var standalone=false
+    private func dismissSheet(){
+        if standalone {desk.closeCardPanel()}
+        else {desk.socialVisible=false}
+    }
+    @State private var privateAccount=false
     @State private var address=""
     @State private var attempt=0
     @State private var invite=""
@@ -160,6 +174,13 @@ struct CommunitySheet:View {
         return orbitText("Orbit’e giriş","Sign in to Orbit")
     }
     var body:some View {
+        if !required && !privateAccount {
+            OrbitPeerPane(circle:model.circle,account:{privateAccount=true}){dismissSheet()}
+        } else {
+            accountSheet
+        }
+    }
+    private var accountSheet:some View {
         VStack(spacing:0){
             ZStack(alignment:.topTrailing){
                 OrbitBackdrop(mode:1)
@@ -174,7 +195,7 @@ struct CommunitySheet:View {
                     Spacer()
                 }.foregroundStyle(.white).padding(.leading,24).padding(.trailing,88).frame(maxHeight:.infinity)
                 if !required || (onBack != nil && !model.authenticated) {
-                    Button{if required {onBack?()} else {desk.socialVisible=false}}label:{
+                    Button{if required {onBack?()} else {dismissSheet()}}label:{
                         Text(required ? orbitText("Geri","Back"):orbitText("Bitti","Done")).font(.callout.bold()).padding(.horizontal,13).frame(height:27)
                             .foregroundStyle(.white).background(.white.opacity(0.17),in:Capsule())
                     }.buttonStyle(.plain).padding(16).keyboardShortcut(.cancelAction).disabled(required && model.busy)
@@ -187,6 +208,11 @@ struct CommunitySheet:View {
             }
             ScrollView {
                 VStack(alignment:.leading,spacing:18){
+                    if !required {
+                        Button {privateAccount=false} label:{
+                            Label(orbitText("Yakınlar · Hesapsız eşleş","Close friends · Pair without an account"),systemImage:"person.2.fill")
+                        }.buttonStyle(.borderless)
+                    }
                     if let me=model.me {account(me)}
                     else if model.authenticated {
                         Label(orbitText("Oturum geri yükleniyor","Restoring session"),systemImage:"arrow.clockwise")
@@ -204,7 +230,7 @@ struct CommunitySheet:View {
             Button(orbitText("Paylaş","Share")){model.share(true)}
             Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
         } message:{
-            Text(orbitText("Onayladığın arkadaşların bugünkü toplam süreni ve çalışma veya mola durumunu görür. Timer, kum saati, kronometre, Ders Odak ve Pomodoro’nun çalışan süreleri paylaşılır. Konu adların gizli kalır. Orbit’ten çıkınca paylaşım durur.","Approved friends see your daily total and live study or break status. Time from Timer, Hourglass, Stopwatch, Study Focus and Pomodoro counts while running. Topic names stay private. Sharing stops on quit."))
+            Text(orbitText("Onayladığın arkadaşların bugünkü toplam süreni ve çalışma veya mola durumunu görür. Sayaç, kum saati, kronometre, Ders Odak ve Pomodoro’nun çalışan süreleri paylaşılır. Konu adların gizli kalır. Orbit’ten çıkınca paylaşım durur.","Approved friends see your daily total and live study or break status. Time from Timer, Hourglass, Stopwatch, Study Focus and Pomodoro counts while running. Topic names stay private. Sharing stops on quit."))
         }
         .alert(orbitText("Arkadaşlıktan çıkarılsın mı?","Remove friend?"),isPresented:Binding(get:{candidate != nil},set:{if !$0 {candidate=nil}}),presenting:candidate){p in
             Button(orbitText("Çıkar","Remove"),role:.destructive){Task{await model.friend("remove",p.code)}}

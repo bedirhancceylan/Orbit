@@ -36,7 +36,7 @@ public final class StudioTest {
                 }
             }finally{Cards.dispose(key,(JComponent)card.getComponent(0));}
         }
-        for(String kind:List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.limits","breathe","weather","timer","stopwatch","music","stars","cube","water")){
+        for(String kind:List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.limits","breathe","weather","timer","stopwatch","music","stars","cube","water","nearby")){
             var card=Cards.sample(kind);var sample=(JComponent)card.getComponent(0);
             try{
                 var still=render(card,1);
@@ -55,7 +55,7 @@ public final class StudioTest {
                 gallery.active=section;gallery.refresh();Cards.layout(pane);Cards.layout(pane);
                 var grid=gallery.grid;int items=grid.getComponentCount();
                 check(items>0,"empty view "+section);
-                if(section.equals("Tümü"))check(items==45&&grid.sections.size()==7,"grouped");
+                if(section.equals("Tümü"))check(items==Ink.catalog.size()&&grid.sections.size()==7,"grouped");
                 if(section.equals("Seçki"))check(items==Ink.picks.size(),"picks");
                 int limit=grid.getPreferredSize().height;
                 for(int i=0;i<items;i++){
@@ -90,6 +90,6 @@ public final class StudioTest {
         try(Board b=new Board(root)){
             SwingUtilities.invokeAndWait(()->{cards();gallery(b);});icons();
         }finally{Files.deleteIfExists(root.resolve("orbit.lock"));Files.delete(root);}
-        System.out.println("Studio · 45 faces × 4 scales, 13 animated previews, 5 widths, 9 ICO entries passed");
+        System.out.println("Studio · 46 faces × 4 scales, 14 animated previews, 5 widths, 9 ICO entries passed");
     }
 }

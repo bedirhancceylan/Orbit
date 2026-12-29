@@ -11,10 +11,10 @@ final class Cards {
     static final Color bg=new Color(0x191b20),side=new Color(0x15171b),muted=new Color(0xb2bac7),blue=new Color(0x6b91f6);
     static final List<String> time=List.of("timer","pomodoro","stopwatch");
     static final List<String> list;
-    static {var all=new ArrayList<>(time);all.add("limits");all.add("music");all.addAll(Tools.kinds());list=List.copyOf(all);}
-    static String name(String k){if(Ink.pick(k))return Ink.label(k);return switch(k){case "music"->"Müzik";case "timer"->"Zamanlayıcı";case "pomodoro"->"Ders odağı";case "stopwatch"->"Kronometre";case "limits"->"AI Limitleri";default->Tools.name(k);};}
-    static String category(String k){k=Ink.base(k);return k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
-    static Dimension size(String k){k=Ink.base(k);return (time.contains(k)||k.equals("music"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
+    static {var all=new ArrayList<>(time);all.add("limits");all.add("music");all.add("nearby");all.addAll(Tools.kinds());list=List.copyOf(all);}
+    static String name(String k){if(Ink.pick(k))return Ink.label(k);return switch(k){case "nearby"->"Yakınlar";case "music"->"Müzik";case "timer"->"Zamanlayıcı";case "pomodoro"->"Ders odağı";case "stopwatch"->"Kronometre";case "limits"->"AI Limitleri";default->Tools.name(k);};}
+    static String category(String k){k=Ink.base(k);return k.equals("nearby")?"Ders":k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
+    static Dimension size(String k){k=Ink.base(k);return (time.contains(k)||k.equals("music")||k.equals("nearby"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
     static JComponent create(String k,Properties data,Runnable changed,boolean preview) {
         boolean ink=Ink.pick(k) || Ink.marked(data);
         String kind=Ink.base(k);
@@ -23,6 +23,7 @@ final class Cards {
         return card;
     }
     private static JComponent build(String k,Properties data,Runnable changed,boolean preview) {
+        if(k.equals("nearby"))return new NearbyCard(preview);
         if(time.contains(k))return TimeCards.create(k,data,changed,preview);
         if(k.equals("music"))return MediaCard.create(data,changed,preview);
         if(k.equals("limits"))return UsageCard.create(data,changed,preview);
@@ -33,7 +34,7 @@ final class Cards {
         if(time.contains(k))TimeCards.dispose(card);
         else if(k.equals("music"))MediaCard.dispose(card);
         else if(k.equals("limits"))UsageCard.dispose(card);
-        else Tools.dispose(card);
+        else if(!k.equals("nearby"))Tools.dispose(card);
     }
     static void quality(Graphics2D g) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);

@@ -103,7 +103,7 @@ final class UsageProtocol {
     }
 
     /** Strict, bounded decoder for app-server lines. Never include payloads in errors. */
-    private static final class Json {
+    static final class Json {
         private final String line;
         private int pos;
         private static final Pattern NUMBER = Pattern.compile("-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?(?:[Ee][+-]?[0-9]+)?");

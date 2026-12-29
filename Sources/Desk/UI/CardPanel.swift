@@ -68,4 +68,17 @@ extension Desktop {
         cardPanel=panel
         panel.makeKeyAndOrderFront(nil)
     }
+    func showPeersPanel() {
+        guard !quitting,let screen=cardPanel?.screen ?? preferredDisplay else{return}
+        if let cardPanel,cardPanel.cardID==nil {cardPanel.makeKeyAndOrderFront(nil);return}
+        let source=cardPanel?.frame ?? visibleItems.first(where:{$0.panel == .friends}).flatMap{panels[$0.id]?.frame}
+        closeCardPanel()
+        let host=NSHostingView(rootView:CommunitySheet(desk:self,model:MainActor.assumeIsolated{social},standalone:true).ignoresSafeArea())
+        let panel=CardPanel(desk:self,cardID:nil,size:host.fittingSize,anchor:source ?? .zero,area:screen.visibleFrame)
+        panel.title=orbitText("Yakınlar ve hesap","Close friends and account")
+        panel.contentView=host
+        if source==nil {panel.center()}
+        cardPanel=panel
+        panel.makeKeyAndOrderFront(nil)
+    }
 }

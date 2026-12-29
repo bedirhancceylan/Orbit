@@ -198,7 +198,7 @@ struct Inspector: View {
             case .friends:
                 Text(orbitText("Çalışan sayaçların günlük toplama otomatik eklenir.","Running timers count towards your daily total."))
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
-                Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){desk.showCommunity()}
+                Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){desk.showPeersPanel()}
             case .clock where tile.inkDesign == .overlap:InkOverlapSettings(tile:tile)
             case .files where tile.inkDesign == .lens:
                 Label(orbitText("Yerel metin tanıma","Local text recognition"),systemImage:"text.viewfinder").font(.headline)

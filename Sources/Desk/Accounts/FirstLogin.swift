@@ -217,7 +217,7 @@ struct FirstLogin:View {
                                 Button {issue="";pass="";confirmation="";remote=true} label:{
                                     HStack {
                                         Image(systemName:"person.2.fill").foregroundStyle(Color.accentColor)
-                                        Text("Arkadaş davetim veya sunucu hesabım var")
+                                        Text("Özel sunucu hesabım var")
                                         Spacer()
                                         Image(systemName:"chevron.right")
                                     }.font(.system(size:13,weight:.semibold)).padding(12).background(.tint.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
@@ -246,7 +246,7 @@ struct FirstLogin:View {
                                 Button(reset ? "Girişe dön":"Parolamı unuttum") {pass="";confirmation="";issue="";reset.toggle()}
                                 .buttonStyle(.link)
                             }
-                            Text(signUp ? "Yerel hesabın ve çalışmaların bu Mac’te saklanır. Arkadaşlarınla paylaşmak için daha sonra sunucuya bağlanabilirsin.":"Parolanı sıfırlamak için Mac’in kimlik doğrulaması gerekir.")
+                            Text(signUp ? "Yerel hesabın ve çalışmaların bu Mac’te saklanır. Yakınlar ile çalışma durumunu ayrıca paylaşabilirsin.":"Parolanı sıfırlamak için Mac’in kimlik doğrulaması gerekir.")
                                 .foregroundStyle(.secondary).font(.caption).fixedSize(horizontal:false,vertical:true)
                         }
                     }.disabled(busy).padding(.horizontal,30).padding(.vertical,16).textFieldStyle(.roundedBorder)

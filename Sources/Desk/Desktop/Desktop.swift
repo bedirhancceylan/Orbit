@@ -588,6 +588,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         guard !hasStarted,!quitting else{return}
         protectDesktopColumns=true
         restore()
+        if StudyAlerts.available {social.circle.start()}
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
         iconProtection.start(self)
@@ -731,7 +732,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
-        guard social.sharing else{return .terminateNow}
+        guard social.sharing || social.circle.needsFinish else{return .terminateNow}
         var replied=false
         let done: @MainActor ()->Void = {
             guard !replied else{return}
@@ -814,7 +815,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         menu.removeAllItems()
         menu.command(catalogInMenuBar ? orbitText("Pencereyi geri getir","Restore window"):orbitText("Kart ekle…","Add a card…"),symbol:"plus") { [weak self] in self?.bringBackCatalog() }
         menu.command(orbitText("Hızlı erişim","Quick access"),symbol:"square.grid.2x2") { [weak self] in self?.toggleHub() }
-        menu.command(orbitText("Hesap ve arkadaşlar…","Account and friends…"),symbol:"person.2"){[weak self] in self?.showCommunity()}
+        menu.command(orbitText("Yakınlar ve hesap…","Close friends and account…"),symbol:"person.2"){[weak self] in self?.showPeersPanel()}
         menu.command(orbitText("Günlük çalışma","Study history"),symbol:"chart.bar.xaxis") { [weak self] in self?.showFocusHistory() }
         let add=menu.child(orbitText("Hızlı ekle","Quick add"))
         for design in [InkDesign.timer,.study,.gap,.shelf,.lens,.overlap] {

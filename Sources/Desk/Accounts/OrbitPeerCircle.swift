@@ -1,0 +1,468 @@
+import Combine
+import Foundation
+
+/// Accountless, opt-in peers. Never reads the clipboard, private server token,
+/// study history or desktop files. Only observe(.study/.rest/.clear) crosses
+/// the boundary from Community.
+@MainActor final class OrbitPeerCircle: ObservableObject {
+    typealias Wire = OrbitPeerWire
+    typealias Kind = Wire.Kind
+    typealias Packet = Wire.Envelope
+    struct Person: Identifiable, Equatable {
+        let id: UUID
+        let alias: String
+        let sharing: Bool
+        let status: Kind?
+    }
+    struct Offer: Equatable {
+        let alias: String
+        let ticket: String?
+        let check: String?
+        let expiry: Date
+        let issuer: Bool
+    }
+    enum Issue { case invalid, name, full, expired, declined, disconnected, storage, limited, removed }
+    @Published private(set) var people: [Person] = []
+    @Published private(set) var offer: Offer?
+    @Published private(set) var connected = false
+    @Published private(set) var issue: Issue?
+    var busy: Bool { sender != nil || (!outbox.isEmpty && storage.retryAfter <= now()) }
+    var needsFinish: Bool { busy || !announced.isEmpty || offer != nil }
+    var full: Bool { people.count >= 3 }
+
+    private struct Pending {
+        let invitation: Wire.Invitation
+        let alias: String
+        var key: Data?
+        var outgoing: Wire.Channel? { key.map { .init($0, invitation.issuer ? .ab : .ba) } }
+        var incoming: Wire.Channel? { key.map { .init($0, invitation.issuer ? .ba : .ab) } }
+    }
+    private struct Delivery {
+        let packet: Packet
+        let kind: Kind
+        let deadline: Date
+        var failures = 0
+    }
+
+    private let relay: any OrbitPeerRelay
+    private let vault: OrbitPeerVault?
+    private let now: () -> Date
+    private var storage = OrbitPeerStorage()
+    private var pending: Pending?
+    private var local = Kind.clear
+    private var latest: [UUID: Wire.Frame] = [:]
+    private var announced: [UUID: Date] = [:]
+    private var suspended = false
+    private var started = false
+    private var storageFailed = false
+    private var pulse: Task<Void, Never>?
+    private var listener: Task<Void, Never>?
+    private var subscription = UUID()
+    private var subscribed = [String]()
+    private var sender: Task<Void, Never>?
+    private var outbox = [Delivery]()
+    private var sendAfter = Date.distantPast
+    // A dead subscription stops all presence POSTs. A broken publish path
+    // with a healthy socket has one shared retry budget, not one per friend.
+    private var linkLost = false
+    private var publishFailures = 0
+    private var revealing: Task<Void, Never>?
+
+    init(relay: any OrbitPeerRelay = OrbitPeerHTTPS(), vault: OrbitPeerVault? = nil,
+         now: @escaping () -> Date = Date.init) {
+        self.relay = relay
+        self.vault = vault
+        self.now = now
+    }
+
+    deinit { pulse?.cancel(); listener?.cancel(); sender?.cancel(); revealing?.cancel() }
+
+    /// Called after local unlock and the first counter sample. No saved pairs
+    /// and no invitation means no subscription, timers, writes or POSTs.
+    func start() {
+        guard !started else { return }
+        started = true
+        do { storage = try vault?.load() ?? .init() }
+        catch { storageFailed = true; issue = .storage; return }
+        reconcile()
+        refresh()
+    }
+
+    @discardableResult func invite(alias: String) -> Bool {
+        guard let name = prepare(alias) else { return false }
+        pending = Pending(invitation: .init(now: now()), alias: name)
+        refresh()
+        return true
+    }
+
+    @discardableResult func join(_ text: String, alias: String) -> Bool {
+        guard let name = prepare(alias) else { return false }
+        let code = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let invite = try? Wire.Invitation(text: code, now: now()), let key = invite.shared else {
+            issue = .invalid
+            return false
+        }
+        pending = Pending(invitation: invite, alias: name, key: key)
+        refresh()
+        enqueue(.request, invite.channel, applicant: invite.publicKey, until: invite.expiry)
+        return true
+    }
+
+    private func prepare(_ alias: String) -> String? {
+        start()
+        guard !storageFailed, !suspended, pending == nil else { return nil }
+        guard !full else { issue = .full; return nil }
+        guard let name = OrbitPeerRecord.localName(alias),
+              !people.contains(where: { $0.alias.localizedCaseInsensitiveCompare(name) == .orderedSame })
+        else { issue = .name; return nil }
+        issue = nil
+        return name
+    }
+
+    func approve() {
+        guard let pending, pending.invitation.issuer, let channel = pending.outgoing else { return }
+        guard pending.invitation.expiry > now() else { cancel(); issue = .expired; return }
+        if confirm(pending) { enqueue(.approve, channel, until: pending.invitation.expiry) }
+    }
+
+    private func confirm(_ item: Pending) -> Bool {
+        guard let key = item.key, !full, !suspended else { return false }
+        storage.people.append(.init(id: UUID(), alias: item.alias, key: key, issuer: item.invitation.issuer))
+        guard save() else { storage.people.removeLast(); return false }
+        pending = nil
+        issue = nil
+        refresh()
+        return true
+    }
+
+    func cancel() {
+        guard let item = pending else { return }
+        pending = nil
+        outbox.removeAll { $0.packet.topic == item.invitation.channel.topic }
+        if let outbound = item.outgoing {
+            enqueue(item.invitation.issuer ? .deny : .remove, outbound)
+        }
+        refresh()
+    }
+
+    func share(_ flag: Bool, with id: UUID) {
+        guard !storageFailed, let i = storage.people.firstIndex(where: { $0.id == id }),
+              storage.people[i].sharing != flag else { return }
+        storage.people[i].sharing = flag
+        guard save() else { return }
+        reconcile()
+        refresh()
+    }
+
+    func remove(_ id: UUID, notify: Bool = true) {
+        guard let i = storage.people.firstIndex(where: { $0.id == id }) else { return }
+        let person = storage.people.remove(at: i)
+        announced[id] = nil
+        latest[id] = nil
+        outbox.removeAll { $0.packet.topic == person.outgoing.topic }
+        if notify { enqueue(.remove, person.outgoing) }
+        save()
+        refresh()
+    }
+
+    func reset() {
+        cancel()
+        for person in storage.people { remove(person.id) }
+        // Retain the rate budget even after all pairs have been forgotten.
+    }
+
+    func observe(_ value: Kind) {
+        guard value.active || value == .clear else { return }
+        let waking = suspended
+        suspended = false
+        guard waking || local != value else { return }
+        local = value
+        if started { reconcile(changed: true); refresh() }
+    }
+
+    func sleep() {
+        guard !suspended else { return }
+        suspended = true
+        local = .clear
+        latest.removeAll()
+        cancel()
+        reconcile()
+        refresh()
+    }
+
+    func finish() async {
+        sleep()
+        await sender?.value
+    }
+
+    /// One publication per state transition and one renewal per active pair
+    /// every four minutes. Paused/idle people do not produce a heartbeat.
+    private func reconcile(changed: Bool = false) {
+        let date = now()
+        for person in storage.people {
+            let id = person.id
+            if !suspended && person.sharing && local.active {
+                if !changed, let sent = announced[id], date >= sent, date.timeIntervalSince(sent) < 240 { continue }
+                announced[id] = date
+                enqueue(local, person.outgoing)
+            } else if announced.removeValue(forKey: id) != nil {
+                enqueue(.clear, person.outgoing)
+            }
+        }
+    }
+
+    private func refresh() {
+        if let pending {
+            let invite = pending.invitation
+            offer = Offer(alias: pending.alias, ticket: invite.issuer && pending.key == nil ? invite.text : nil,
+                          check: pending.key.map(Wire.check), expiry: invite.expiry, issuer: invite.issuer)
+        } else { offer = nil }
+        var channels = storage.people.map { $0.incoming.topic }
+        if let pending {
+            if pending.key == nil { channels.append(pending.invitation.channel.topic) }
+            if let key = pending.incoming { channels.append(key.topic) }
+        }
+        subscribe(suspended || storageFailed ? [] : channels.sorted())
+        present()
+        maintainClock()
+    }
+
+    private func present() {
+        let date = now()
+        let display = storage.people.map { person -> Person in
+            let frame = latest[person.id]
+            let live = connected && !suspended && frame.map {
+                $0.kind.active && $0.sent <= date + 30 && $0.sent + 300 > date
+            } == true
+            return Person(id: person.id, alias: person.alias, sharing: person.sharing, status: live ? frame?.kind : nil)
+        }
+        if people != display { people = display }
+    }
+
+    private func maintainClock() {
+        if outbox.isEmpty && (suspended || (pending == nil && storage.people.isEmpty)) {
+            pulse?.cancel()
+            pulse = nil
+        } else if pulse == nil {
+            pulse = Task { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    guard let self else { return }
+                    self.tick()
+                }
+            }
+        }
+    }
+
+    func tick() {
+        outbox.removeAll { $0.deadline <= now() }
+        if let item = pending, item.invitation.expiry <= now() {
+            cancel()
+            if !storageFailed { issue = .expired }
+        }
+        if issue == .limited && storage.retryAfter <= now(),
+           storage.attempts.filter({ $0 > now() - 86_400 }).count < 212 { issue = nil }
+        reconcile()
+        present()
+        flush()
+        maintainClock()
+    }
+
+    @discardableResult private func save() -> Bool {
+        guard !storageFailed else { return false }
+        do { try vault?.save(storage); return true }
+        catch {
+            storageFailed = true
+            issue = .storage
+            outbox.removeAll()
+            subscribe([])
+            return false
+        }
+    }
+
+    private func ingest(_ packet: Packet) {
+        let date = now()
+        guard !suspended, !storageFailed else { return }
+        if let item = pending, item.invitation.expiry > date {
+            if item.invitation.issuer, item.key == nil,
+               let frame = item.invitation.channel.open(packet, now: date), frame.kind == .request,
+               let applicant = frame.applicant, let paired = try? item.invitation.accept(applicant) {
+                pending?.key = paired
+                refresh()
+                return
+            }
+            if let frame = item.incoming?.open(packet, now: date) {
+                if !item.invitation.issuer && frame.kind == .approve {
+                    _ = confirm(item)
+                } else if frame.kind == .remove || (!item.invitation.issuer && frame.kind == .deny) {
+                    pending = nil
+                    issue = .declined
+                    refresh()
+                }
+                return
+            }
+        }
+        guard let index = storage.people.firstIndex(where: { $0.incoming.topic == packet.topic }) else { return }
+        let person = storage.people[index]
+        guard let frame = person.incoming.open(packet, now: date),
+              frame.milliseconds >= person.received,
+              frame.milliseconds > (latest[person.id]?.milliseconds ?? 0) else { return }
+        if frame.kind == .remove {
+            remove(person.id, notify: false)
+            if !storageFailed { issue = .removed }
+        } else if frame.kind == .clear || frame.kind.active {
+            latest[person.id] = frame
+            if frame.milliseconds > person.received {
+                storage.people[index].received = frame.milliseconds
+                save()
+            }
+            present()
+        }
+    }
+
+    private func subscribe(_ topics: [String]) {
+        guard topics != subscribed else { return }
+        subscribed = topics
+        listener?.cancel()
+        revealing?.cancel()
+        connected = false
+        let id = UUID()
+        subscription = id
+        guard !topics.isEmpty else { return }
+        listener = Task { [weak self, relay] in
+            var delay: Double = 2
+            while !Task.isCancelled {
+                do {
+                    let began = Date()
+                    try await relay.listen(topics: topics) { [weak self] packet in
+                        guard let self, self.subscription == id else { return }
+                        if let packet { self.ingest(packet) }
+                        else { self.opened(id) }
+                    }
+                    if Date().timeIntervalSince(began) > 180 { delay = 2 }
+                } catch OrbitPeerRelayError.limited(let seconds) {
+                    delay = max(delay, seconds)
+                } catch {}
+                guard !Task.isCancelled, self?.subscription == id else { return }
+                self?.lost()
+                do { try await Task.sleep(for: .seconds(delay + Double.random(in: 0...1))) }
+                catch { return }
+                delay = min(300, delay * 2)
+            }
+        }
+    }
+
+    private func opened(_ id: UUID) {
+        // Allow the relay to deliver recent cached transitions before drawing
+        // a status. A replay can never extend a packet's five-minute lease.
+        revealing?.cancel()
+        revealing = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            guard let self, self.subscription == id else { return }
+            self.connected = true
+            if self.linkLost {
+                self.linkLost = false
+                self.sendAfter = .distantPast
+                // Refresh timestamps on the current active state only. Pending
+                // clears keep their original deadlines and lose to newer work.
+                self.reconcile(changed: true)
+                self.flush()
+            }
+            if self.issue == .disconnected { self.issue = nil }
+            self.present()
+        }
+    }
+
+    private func lost() {
+        linkLost = true
+        revealing?.cancel()
+        connected = false
+        if issue == nil { issue = .disconnected }
+        latest.removeAll()
+        present()
+    }
+
+    private func enqueue(_ kind: Kind, _ channel: Wire.Channel, applicant: Data? = nil, until end: Date? = nil) {
+        guard !storageFailed, !suspended || kind.priority else { return }
+        let date = now()
+        let current = UInt64(max(0, date.timeIntervalSince1970 * 1_000))
+        guard storage.sent < UInt64.max, storage.sent < current + 30_000 else {
+            issue = .disconnected
+            return
+        }
+        storage.sent = max(storage.sent + 1, current)
+        guard let packet = try? channel.seal(kind, milliseconds: storage.sent, applicant: applicant) else {
+            issue = .invalid
+            return
+        }
+        if kind.active || kind == .clear {
+            outbox.removeAll { $0.packet.topic == channel.topic && ($0.kind.active || $0.kind == .clear) }
+        }
+        let lifetime: TimeInterval = kind.active ? 240 : kind == .clear ? 300 : 600
+        let item = Delivery(packet: packet, kind: kind, deadline: end ?? date + lifetime)
+        outbox.append(item)
+        if kind.priority { sendAfter = min(sendAfter, date + 45) }
+        flush()
+        maintainClock()
+    }
+
+    private var readyIndex: Int? {
+        guard !storageFailed, now() >= sendAfter, now() >= storage.retryAfter else { return nil }
+        // Removal and invite cancellation can be the final operation, with
+        // no subscription left to reconnect. Give them a bounded attempt.
+        return outbox.firstIndex { !linkLost || $0.kind == .remove || $0.kind == .deny }
+    }
+
+    private func flush() {
+        guard sender == nil, readyIndex != nil else { return }
+        sender = Task { [weak self, relay] in
+            defer { self?.sender = nil; self?.maintainClock() }
+            while !Task.isCancelled, let self, !self.outbox.isEmpty, !self.storageFailed {
+                let date = self.now()
+                self.outbox.removeAll { $0.deadline <= date }
+                guard let index = self.readyIndex else { return }
+                var item = self.outbox.remove(at: index)
+                if !self.storage.reserve(at: date, priority: item.kind.priority) {
+                    self.issue = .limited
+                    // Discard blocked work instead of delivering outdated claims.
+                    // A future heartbeat or state change will carry fresh state.
+                    continue
+                }
+                guard self.save() else { return }
+                do {
+                    try await relay.publish(item.packet)
+                    self.publishFailures = 0
+                    self.sendAfter = .distantPast
+                    if self.connected && self.issue == .disconnected { self.issue = nil }
+                } catch OrbitPeerRelayError.limited(let seconds) {
+                    self.storage.retryAfter = self.now() + seconds
+                    if item.kind == .clear, self.storage.retryAfter < item.deadline,
+                       !self.outbox.contains(where: { $0.packet.topic == item.packet.topic }) {
+                        self.outbox.append(item)
+                    }
+                    self.issue = .limited
+                    self.save()
+                } catch {
+                    guard !self.storageFailed else { return }
+                    if self.issue == nil { self.issue = .disconnected }
+                    self.publishFailures = min(5, self.publishFailures + 1)
+                    self.sendAfter = self.now() + [8.0, 30, 90, 180, 300][self.publishFailures - 1]
+                    item.failures += 1
+                    guard item.failures <= 4, item.deadline > self.now(),
+                          !self.outbox.contains(where: {
+                              $0.packet.topic == item.packet.topic && ($0.kind == .remove || item.kind != .approve)
+                          }) else { continue }
+                    if item.kind.active {
+                        guard !self.suspended, self.local == item.kind,
+                              self.storage.people.contains(where: {
+                                  $0.outgoing.topic == item.packet.topic && $0.sharing
+                              }) else { continue }
+                    }
+                    if item.kind == .request, self.pending?.invitation.channel.topic != item.packet.topic { continue }
+                    self.outbox.insert(item, at: 0)
+                    return
+                }
+            }
+        }
+    }
+}

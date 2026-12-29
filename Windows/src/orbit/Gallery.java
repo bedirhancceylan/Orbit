@@ -189,7 +189,7 @@ final class Gallery extends JPanel {
             case "Tümü"->true;
             case "Favoriler"->board.stars.contains(k);
             case "Masaüstünde"->board.items.stream().anyMatch(t->Ink.id(t).equals(k));
-            case "Ders"->List.of("pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(Ink.base(k));
+            case "Ders"->List.of("nearby","pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(Ink.base(k));
             default->Cards.category(k).equals(section);
         };
     }
@@ -198,11 +198,11 @@ final class Gallery extends JPanel {
         boolean full=List.of("Favoriler","Tümü","Masaüstünde").contains(section);
         return Ink.catalog.stream().filter(k->(search && home || belongs(k,section)) &&
             (search || full || !Ink.secondary.contains(k)) && (key.isEmpty() ||
-            normalized(Cards.name(k)+" "+k+" "+Cards.category(k)+(Ink.base(k).equals("timer")?" timer süre sayaç":Ink.base(k).equals("pomodoro")?" ders odak mola":"")).contains(key))).toList();
+            normalized(Cards.name(k)+" "+k+" "+Cards.category(k)+(k.equals("nearby")?" arkadaş arkadaşlar odak peer friends":Ink.base(k).equals("timer")?" timer süre sayaç":Ink.base(k).equals("pomodoro")?" ders odak mola":"")).contains(key))).toList();
     }
     private static final List<String> groups=List.of("Günlük ve sağlık","Çalışma alanı","Saat ve sayaç","Sistem","Araçlar ve finans","Geliştirme","Keyif ve görsel");
     private static String group(String k){
-        if(k.equals("tasks"))return "Çalışma alanı";
+        if(k.equals("nearby")||k.equals("tasks"))return "Çalışma alanı";
         if(k.equals("photo"))return "Günlük ve sağlık";
         return switch(Cards.category(k)){
             case "Günlük","Sağlık" -> "Günlük ve sağlık";
@@ -344,7 +344,7 @@ final class Gallery extends JPanel {
             key=k;
             String kind=Ink.base(k);
             ambient=Set.of("timer","music","stopwatch","breathe","cube","stars","clock","weather").contains(kind)||k.equals("ink.limits");
-            motionCapable=ambient||kind.equals("pomodoro")||kind.equals("cpu")||kind.equals("water");
+            motionCapable=ambient||kind.equals("nearby")||kind.equals("pomodoro")||kind.equals("cpu")||kind.equals("water");
             setFocusable(true);setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             getAccessibleContext().setAccessibleName(Cards.name(k)+" · Masaüstüne ekle");
             setToolTipText("Masaüstüne sürükle veya çift tıkla");

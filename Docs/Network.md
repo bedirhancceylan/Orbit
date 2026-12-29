@@ -2,6 +2,12 @@
 
 Bağlantıyı kullanıcı başlatır. Önizleme ağa bağlanmaz. Hava kartlarında koordinatlar yalnız açık bağlantı ile gönderilir. Radar altlığı için MapKit, Apple Haritalar’a seçilen bölgeyi iletir. Open-Meteo, CAMS ve RainViewer seçilen koordinatları, Yahoo Finance hisse sembolünü, Coinbase işlem çiftini, OpenLigaDB lig kodunu, GitHub herkese açık depo adını alır. ECB XML döviz listesi indirilirken baz para ve tutar bu Mac'te kalır. RSS ve uptime yalnız kullanıcının girdiği HTTPS adresini kullanır. İstek alan sunucu IP adresini görebilir. Üçüncü tarafların erişilebilirliği, kapsamı veya veri güncelliği garanti edilmez.
 
+## Yakınlar
+
+[Yakınlar](Showcase/cards/yakinlar.md) Mac ve Windows arasında hesap açmadan eşleşmeyi sağlar. Eşleştirmeyi sen başlatırsın. Çalışma ve mola durumları yalnızca paylaşımı açtığın kişilere iletilir. [ntfy.sh](https://docs.ntfy.sh/privacy/) bağlantı adresini, kanal tanımlayıcılarını, ileti zamanlarını ve şifreli içeriği görebilir. Günlük toplam, konu ve dosya gönderilmez.
+
+Çevrimdışıyken bekleyen durumlar yerel gönderim kotasını tüketmez. Bağlantı döndüğünde güncel durum veya hâlâ gerekli olan kaldırma isteği gönderilir. Eski durum en geç beş dakikada geçersiz olur. [Hizmetin gönderim sınırları](https://docs.ntfy.sh/publish/#limitations) dolarsa yerel sayacın çalışmaya devam eder.
+
 ## İsteğe bağlı bağlantılar
 
 - [Şehir araması](Forecast.md) için arama metni yalnız **Ara** veya Return ile gönderilir. Hazır şehirlerden birini seçmek arama yapmaz.

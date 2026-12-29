@@ -23,7 +23,7 @@ public final class DesktopSmoke {
         EventQueue.invokeAndWait(()->{
             try {
                 Orbit app=new Orbit(board);
-                app.start();
+                app.start(root);
                 if(!app.frame.isShowing())throw new AssertionError("Catalog hidden");
                 Rectangle screen=WindowsDesktop.screens().get(0);
                 Point target=WindowsDesktop.center(screen);

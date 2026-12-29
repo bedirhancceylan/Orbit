@@ -22,7 +22,7 @@ Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **�
 
 - **Konular** aynı konuya ait turları toplar. Büyük/küçük harf ve fazladan boşluk farkları gruplamayı etkilemez. Günlük satırlar saat, dakika, saniye biçimindedir. Gece yarısını geçen süreler günlere bölünür.
 - **Oturumlar** seçili günle kesişen turları listeler. Kaleme bas, konuyu veya süreyi düzelt ve **Kaydet** seç. Yalnız adı değiştirirsen süre dilimleri ve kalan süre korunur. Devam eden çalışma için doğrudan kartın konu alanını kullan.
-- Konular yerel arşivde tutulur. Bunları görmek için arkadaş sunucusuna bağlanman gerekmez. [Arkadaş paylaşımı](Accounts.md) için ayrı bir HTTPS sunucusu gerekir. Bu özelliği açarsan arkadaşların çalışma durumunu ve bugünkü toplam süreni görür. Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır.
+- Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır. [Yakınlar](Showcase/cards/yakinlar.md) ile hesap açmadan çalışma veya mola durumunu paylaşabilirsin. [Özel sunucu hesabında](Accounts.md) paylaşımı açarsan onayladığın arkadaşların bugünkü toplam süreni de görür.
 
 ![Dört tur ve üç konulu örnek gün](Previews/FocusHistory.png)
 
@@ -32,7 +32,7 @@ Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **�
 
 Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.
 
-Etkin bir çalışma yoksa devam eden mola **Moladasın** olarak görünür. Duraklatılmış, sıfırlanmış ve alarm çalan sayaçlar süreye eklenmez. Paylaşım açıksa, o sırada etkin tur olmadığında arkadaşların seni çevrimiçi görür. Mac uyuduğunda, oturum kilitlendiğinde veya Orbit’ten çıkıldığında durumun **Dışarıda** olur.
+Etkin bir çalışma yoksa devam eden mola **Moladasın** olarak görünür. Duraklatılmış, sıfırlanmış ve alarm çalan sayaçlar süreye eklenmez. Yakınlar’da son etkin sayaç durduğunda çalışma durumu kaldırılır. Özel sunucu hesabında paylaşım açıksa, etkin tur olmadığında arkadaşların seni çevrimiçi görür. Mac uyuduğunda, oturum kilitlendiğinde veya Orbit’ten çıkıldığında durumun **Dışarıda** olur.
 
 **Bugün · Tüm sayaçlar** arşivdeki saat dilimine göre o günün net toplamını gösterir. Aynı saniyede çalışan sayaçlar bir kez sayılır. Ders Odak dışındaki sayaçların yalnızca o günkü etkin zaman aralıkları yerel düzenle kaydedilir. Mola, uyku, kilitli oturum ve Orbit’in kapalı kaldığı süre otomatik toplama dahil edilmez. **Günlük çalışma** ve **Ders Odak · Son 7 gün** konu geçmişine dayanır. Diğer sayaçlar bu geçmişe otomatik ders kaydı eklemez.
 

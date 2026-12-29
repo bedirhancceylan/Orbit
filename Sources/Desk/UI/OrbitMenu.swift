@@ -213,7 +213,7 @@ struct OrbitSettings:View {
                             } catch {status="Oturum kapatılamadı. Disk erişimini kontrol et."}
                         }
                     }
-                    Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){
+                    Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){
                         desk.showCommunity()
                     }
                     Text(orbitText("Bildirimler ve veri izinleri ilgili widget’ın ayarlarından ayrı ayrı açılır. Pano geçmişi yalnız bellekte tutulur.","Notifications and data access are enabled individually in each widget. Clipboard history stays in memory.")).font(.callout)

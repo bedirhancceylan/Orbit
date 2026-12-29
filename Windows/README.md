@@ -1,6 +1,6 @@
 # Orbit • Windows
 
-Windows sürümünde 39 kart türü ve 6 ek Ink görünümü var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
+Windows sürümünde 40 kart türü ve 6 ek Ink görünümü var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
 
 ## Nasıl açarım?
 
@@ -62,14 +62,20 @@ Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema s
 
 Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
 
-Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Güncellemeden önce bildirim alanından Orbit’ten çık ve çalışma klasörünü yedekle. Yeni paketi ayrı bir uygulama klasörüne ayıklayıp aç. Veri klasörünü silme. macOS düzenini otomatik aktarma, hesap zorunluluğu ve arkadaş paylaşımı Windows sürümünde yoktur.
+Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Güncellemeden önce bildirim alanından Orbit’ten çık ve çalışma klasörünü yedekle. Yeni paketi ayrı bir uygulama klasörüne ayıklayıp aç. Veri klasörünü silme. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
+
+## Yakınlar
+
+Sistem tepsisinden, **Arkadaşlar** menüsünden veya **Yakınlar → Yönet** ile eşleşme ekranına ulaşabilirsin. Yakınlar’da **Kodumu paylaş** ile davet oluştur veya **Daveti al** ile arkadaşının kodunu gir. İki cihazdaki doğrulama kodunu başka bir kanaldan karşılaştırıp eşleşmeyi onayla. Paylaşım her arkadaş için başlangıçta kapalıdır.
+
+**Durumumu paylaş** açıkken sayaç çalıştığında arkadaşın seni **Çalışıyor**, molada **Molada** görür. Paylaşımı kişi başına kapatabilirsin. Arkadaşının adı bu cihazda kalır. Davet ve durum iletimi internet üzerinden şifreli olarak ntfy.sh aracılığıyla gerçekleşir. Kendi sunucunu kurman gerekmez.
 
 ## Geliştiriciler için
 
 - macOS veya Linux kaynak klasöründe `bash Windows/portable.sh` çalıştır. Betik kurulu JDK’yı kullanır, bağımlılık indirmez. Testleri ayrı geçici bir klasörde çalıştırır. Sonuçlar `dist/Orbit-Windows-Portable.zip` ve `.build/Review/Windows.png` dosyalarıdır.
 - Windows’ta tam JDK ile kaynak klasöründen `.\Windows\build.ps1 -Jdk 'C:\Program Files\Java\jdk-21'` çalıştır. Yolu kendi JDK dizininle değiştir. Betik Java çalışma ortamıyla birlikte bir uygulama imajı üretir. Ayrı bir konuma çıkarıp başlatma testini tamamlayınca `dist\Orbit-Windows.zip` dosyasını yayımlar.
-- Yerel testler kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 34 araç için 68 çizimi ve 39 kartın katalog önizlemesini sınar. [PlacementTest](tests/orbit/PlacementTest.java) 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
-- [InteractionTest](tests/orbit/InteractionTest.java) çalışan ve duraklatılmış sayaçları, raf işlemlerini, kart içi metin girişini ve saatlik tahminleri yapay verilerle sınar. [StudioTest](tests/orbit/StudioTest.java) 45 görünümün köşelerini dört ölçekte, kategori düzenini beş pencere genişliğinde, hareketli önizlemeleri ve Windows simgesinin dokuz çözünürlüğünü denetler.
+- Yerel testler kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 34 araç için 68 çizimi ve 40 kartın katalog önizlemesini sınar. [PlacementTest](tests/orbit/PlacementTest.java) 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
+- [InteractionTest](tests/orbit/InteractionTest.java) çalışan ve duraklatılmış sayaçları, raf işlemlerini, kart içi metin girişini ve saatlik tahminleri yapay verilerle sınar. [StudioTest](tests/orbit/StudioTest.java) 46 görünümün köşelerini dört ölçekte, kategori düzenini beş pencere genişliğinde, hareketli önizlemeleri ve Windows simgesinin dokuz çözünürlüğünü denetler.
 - JAR’ın kendi kontrolü için `java -jar .\Orbit.jar --self-test .\kontrol.ok` çalıştır. Hedef dosya önceden var olmamalı. Başarılı çalışmada `OK` yazar. Bu test Windows görev çubuğunu, canlı Explorer oturumunu, gerçek alarm çıkışını, müzik oynatıcısını, dış servisleri veya gerçek hesap girişini sınamaz.
 
 

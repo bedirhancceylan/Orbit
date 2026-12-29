@@ -22,6 +22,7 @@ public final class Orbit implements Gallery.Host {
     JFrame frame;
     private WindowsDesktop desktop;
     private TrayIcon tray;
+    private Nearby nearby;
     private Writer writer;
     private boolean closing;
     private Rectangle normalBounds;
@@ -78,7 +79,7 @@ public final class Orbit implements Gallery.Host {
             Board data=new Board(home);
             TimeCards.initialize(home);
             SwingUtilities.invokeLater(()->{
-                try{new Orbit(data).start();}
+                try{new Orbit(data).start(home);}
                 catch(RuntimeException ex){
                     JOptionPane.showMessageDialog(null,"Masaüstü açılamadı. Orbit’i yeniden başlat.","Orbit",JOptionPane.ERROR_MESSAGE);
                     System.exit(1);
@@ -91,7 +92,7 @@ public final class Orbit implements Gallery.Host {
                 "Orbit",inUse?JOptionPane.INFORMATION_MESSAGE:JOptionPane.ERROR_MESSAGE);
         }
     }
-    void start(){
+    void start(Path home){
         frame=new JFrame("Orbit");
         frame.setUndecorated(true);
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -112,6 +113,7 @@ public final class Orbit implements Gallery.Host {
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::shortcut);
         showCatalog();
         desktop.start();
+        nearby=new Nearby(board,home);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));
@@ -187,7 +189,9 @@ public final class Orbit implements Gallery.Host {
             open.addActionListener(e->showCatalog());group.addActionListener(e->arrange());leave.addActionListener(e->exit());
             MenuItem mute=new MenuItem("Alarmları sustur");
             mute.addActionListener(e->silence());
-            menu.add(open);menu.add(group);menu.add(mute);menu.addSeparator();menu.add(leave);
+            MenuItem peers=new MenuItem("Yakınlar");
+            peers.addActionListener(e->friends());
+            menu.add(open);menu.add(peers);menu.add(group);menu.add(mute);menu.addSeparator();menu.add(leave);
             TrayIcon icon=new TrayIcon(Cards.icon(32),"Orbit",menu);icon.setImageAutoSize(true);
             icon.addMouseListener(new MouseAdapter(){
                 public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))showCatalog();}
@@ -230,16 +234,17 @@ public final class Orbit implements Gallery.Host {
         status(on?"Yerleştirmede Explorer simgeleri korunuyor.":"Yerleştirmede yalnızca kartlar korunuyor.");
     }
     @Override public void reduceMotion(boolean on) {
-        board.reduceMotion=on;Ink.reduced=on;gallery.refresh();changed();
+        board.reduceMotion=on;Ink.reduced=on;NearbyCard.bind(nearby);gallery.refresh();changed();
     }
     @Override public void autoShift(boolean on){
         board.autoShift=on;changed();
         desktop.placementSettingsChanged();
         status(on?"Çakışan kilitsiz kartlar geçici olarak kayacak.":"Dosyalar taşındığında kartlar yerinde kalacak.");
     }
+    @Override public void friends(){if(nearby!=null)nearby.open();}
     void changed(){
         if(!EventQueue.isDispatchThread()){EventQueue.invokeLater(this::changed);return;}
-        if(!closing)writer.schedule(board.snapshot());
+        if(!closing){writer.schedule(board.snapshot());if(nearby!=null)nearby.changed();}
     }
     @Override public void exit(){
         if(closing)return;
@@ -254,6 +259,7 @@ public final class Orbit implements Gallery.Host {
                 "Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
             closing=true;
         }
+        if(nearby!=null)nearby.stop();
         desktop.stop();writer.close();
         if(tray!=null)SystemTray.getSystemTray().remove(tray);
         frame.dispose();

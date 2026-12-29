@@ -42,7 +42,9 @@
 
 **macOS** · **Çalışıyorum** kartından etkin sayacına dön veya bugünkü toplamını kontrol et. Bir arkadaş sunucusuna bağlanıp paylaşımı açarsan onayladığın arkadaşların çalışma ya da mola durumunu ve günlük toplamını görebilir. Ders adların ve oturum ayrıntıların Mac’inde kalır.
 
-[Durum paylaşımı](../Accounts.md) · [Sayaçların günlük toplama etkisi](../Focus.md)
+**macOS ve Windows** · [Yakınlar](cards/yakinlar.md) ile hesap açmadan eşleşebilirsin. Paylaşımı açtığın kişiler çalışma veya mola durumunu görür. Günlük toplamın bu kişilerle paylaşılmaz.
+
+[Özel sunucuda durum paylaşımı](../Accounts.md) · [Sayaçların günlük toplama etkisi](../Focus.md)
 
 [Yukarı dön](#klasik)
 

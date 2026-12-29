@@ -159,7 +159,7 @@ struct Library:View {
                 Divider()
                 Button(orbitText("Hızlı erişim","Quick access")){desk.toggleHub()}
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
-                Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){desk.showCommunity()}
+                Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){desk.showCommunity()}
                 Button(orbitText("Bağlantılar…","Connections…")){desk.connectionsVisible=true}
                 Button(orbitText("Menü çubuğuna küçült","Minimize to menu bar")){desk.window?.performMiniaturize(nil)}
                 Button(orbitText("Ayarlar…","Settings…")){desk.settingsVisible=true}

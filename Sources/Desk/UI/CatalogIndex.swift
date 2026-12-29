@@ -47,7 +47,7 @@ extension PanelID {
         case .timer:return "sayaç sayac timer odak study focus pomodoro 25 50"
         case .limits:return "ai limits limit kota yapay zeka codex chatgpt claude cursor github copilot"
         case .three:return "bugünün üçü görev today tasks today reminders to do"
-        case .friends:return "çalışıyorum calisiyorum study friends arkadaş hesap durum google"
+        case .friends:return "çalışıyorum calisiyorum study friends arkadaş hesap durum google yakınlar yakinlar peer paylaş"
         case .shuttle:return "campus shuttle servis kampüs ring otobüs ulaşım"
         case .calendar:return "calendar sıradaki ders teslimler exam upcoming takvim"
         case .desk:return "desk mac kahve bilgisayar steam mirror"
@@ -79,7 +79,7 @@ extension Tile {
         switch panel {
         case .weather,.air,.radar:return forecastStateLabel
         case .limits:return limitProvider.name
-        case .friends:return desktop?.social.sharing==true ? orbitText("Paylaşılıyor","Sharing"):orbitText("Özel","Private")
+        case .friends:return desktop?.social.sharing==true || desktop?.social.circle.people.contains(where: \.sharing)==true ? orbitText("Paylaşılıyor","Sharing"):orbitText("Özel","Private")
         case .currency,.stock:return market.status
         case .audio:return outputLive ? "Core Audio":orbitText("Kapalı","Off")
         case .music:return options["pMusicSource"] ?? orbitText("Oynatıcı seç","Choose player")

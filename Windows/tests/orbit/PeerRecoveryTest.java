@@ -1,0 +1,133 @@
+package orbit;
+
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.*;
+import javax.swing.*;
+import static orbit.PeerWire.*;
+
+/** Local time, a private store and four in-memory endpoints. No network or user profiles. */
+public final class PeerRecoveryTest {
+    private static final List<Endpoint> devices=new ArrayList<>();
+    private static long now=1_700_000_000_000L;
+    private static void check(boolean ok,String detail){if(!ok)throw new AssertionError(detail);}
+    private static final class Endpoint implements Peers.Relay {
+        final PeerStore store;
+        Set<String> channels=Set.of();
+        BiConsumer<String,String> receive;
+        Consumer<Boolean> status;
+        int posts;
+        boolean available=true,cooling,failNext;
+        CompletableFuture<Boolean> delayed;
+        Peers peers;
+        Peers.View view;
+        Endpoint(Path root)throws Exception{
+            store=new PeerStore(Files.createDirectory(root.resolve("test"+devices.size())));
+            devices.add(this);start();
+        }
+        void start(){peers=new Peers(store,this,()->now,v->view=v);}
+        public void listen(Set<String> routes,BiConsumer<String,String> reader,Consumer<Boolean> listener){
+            channels=Set.copyOf(routes);receive=reader;status=listener;
+            status.accept(false);if(available&&!channels.isEmpty())status.accept(true);
+        }
+        public boolean canPost(){return !cooling;}
+        public CompletableFuture<Boolean> post(String topic,String body){
+            check(available&&!cooling,"offline post");posts++;
+            if(failNext){failNext=false;return CompletableFuture.completedFuture(false);}
+            for(Endpoint endpoint:devices)if(endpoint.available&&endpoint.channels.contains(topic))endpoint.receive.accept(topic,body);
+            var next=delayed;delayed=null;
+            return next!=null?next:CompletableFuture.completedFuture(true);
+        }
+        void connect(boolean online){available=online;status.accept(online&&!channels.isEmpty());}
+        void pair(Endpoint other){
+            now+=1100;peers.begin("","");
+            int before=other.posts;
+            other.connect(false);other.peers.begin(view.invitation(),"Sınıf arkadaşı");
+            check(before==other.posts&&other.view.remaining()==212,"join waits for socket");
+            other.connect(true);check(other.posts==before+1&&!view.code().isBlank(),"join sent once");
+            other.connect(false);other.connect(true);check(other.posts==before+1,"no duplicate join");
+            peers.accept("Ders "+view.friends().size());
+        }
+        void share(boolean value){for(var person:view.friends())peers.sharing(person.id(),value);}
+        int state(){return view.friends().get(0).state();}
+    }
+    private static void recover(Path root)throws Exception{
+        var a=new Endpoint(root);var b=new Endpoint(root);var c=new Endpoint(root);var d=new Endpoint(root);
+        a.peers.refresh(WORK);
+        check(a.posts==0&&a.channels.isEmpty(),"no contacts, no sharing");
+        a.pair(b);a.pair(c);a.pair(d);a.peers.begin("","");
+        check(a.view.friends().size()==3&&a.view.end()==0,"three contacts maximum");
+        a.peers.refresh(WORK);
+        check(a.posts==3&&b.state()==CLEAR&&c.state()==CLEAR&&d.state()==CLEAR,"sharing starts off");
+        UUID first=a.view.friends().get(0).id();
+        a.peers.sharing(first,true);
+        check(b.state()==WORK&&c.state()==CLEAR&&d.state()==CLEAR,"one opt-in");
+        a.share(true);now+=9000;
+        a.connect(false);a.peers.refresh(BREAK);a.peers.refresh(CLEAR);a.peers.refresh(WORK);a.peers.refresh(BREAK);
+        int count=a.posts;
+        now+=1000;a.connect(true);
+        check(a.posts==count+3&&b.state()==BREAK&&c.state()==BREAK&&d.state()==BREAK,"only latest sent");
+        a.connect(false);a.share(false);
+        count=a.posts;now+=1000;a.connect(true);
+        check(a.posts==count+3&&b.state()==CLEAR&&c.state()==CLEAR&&d.state()==CLEAR,"withdraw after reconnect");
+        a.peers.refresh(WORK);a.peers.sharing(first,true);
+        now+=1000;a.failNext=true;a.peers.sharing(first,false);
+        check(b.state()==WORK,"simulated failed clear");
+        count=a.posts;a.peers.refresh(CLEAR);check(a.posts==count,"no busy retry");
+        now+=1000;a.connect(false);a.connect(true);
+        check(a.posts==count+1&&b.state()==CLEAR,"failed clear retried on reconnect");
+        a.cooling=true;count=a.posts;int quota=a.view.remaining();
+        a.peers.refresh(WORK);a.share(true);now+=1000;a.peers.refresh(BREAK);
+        check(a.posts==count&&a.view.remaining()==quota,"server cooldown does not burn quota");
+        a.cooling=false;a.peers.refresh(WORK);check(b.state()==WORK,"resume after cooldown");
+        a.connect(false);count=a.posts;quota=a.view.remaining();
+        for(int i=0;i<75*60;i++){now+=1000;a.peers.refresh(WORK);}
+        check(a.view.remaining()==quota&&a.posts==count,"75 minutes offline, three contacts");
+        a.share(false);a.connect(true);b.peers.refresh(CLEAR);
+        check(a.posts==count&&b.state()==CLEAR,"expired presence needs no clear");
+        a.peers.refresh(WORK);
+        var late=new CompletableFuture<Boolean>();a.delayed=late;a.peers.sharing(first,true);
+        check(b.state()==WORK,"live packet in flight");
+        now+=1000;a.peers.sharing(first,false);late.complete(true);
+        count=a.posts;now+=1000;a.peers.refresh(WORK);
+        check(b.state()==CLEAR&&a.posts==count,"late success cannot revive an opt-out");
+        a.peers.sharing(first,true);check(b.state()==WORK,"before offline shutdown");
+        a.connect(false);a.peers.sharing(first,false);a.peers.stop().join();a.start();
+        count=a.posts;now+=4000;a.connect(true);
+        check(a.posts==count+1&&b.state()==CLEAR,"withdraw across short restart");
+        a.peers.refresh(WORK);a.peers.sharing(first,true);now+=1000;a.connect(false);
+        count=a.posts;a.peers.remove(first);
+        check(a.view.friends().size()==2&&a.view.notice().equals(Peers.LOCAL_REMOVAL),"offline removal notice");
+        check(!a.store.read().containsKey(first+".key"),"key revoked immediately");
+        a.connect(true);now+=301_000;b.peers.refresh(CLEAR);a.peers.refresh(WORK);
+        check(a.posts==count&&b.state()==CLEAR,"no further posts to removed contact, remote expires");
+        a.failNext=true;a.peers.remove(a.view.friends().get(0).id());
+        check(a.view.notice().equals(Peers.LOCAL_REMOVAL),"failed removal receipt visible");
+        a.peers.remove(a.view.friends().get(0).id());
+        check(d.view.friends().isEmpty()&&a.channels.isEmpty(),"connected removal before unsubscribe");
+        for(Endpoint device:devices)device.peers.stop().join();
+    }
+    private static void layout(){
+        var area=new Rectangle(-900,12,800,580);
+        check(Nearby.fit(new Dimension(484,730),area,17).equals(new Dimension(501,580)),"work-area height");
+        check(Nearby.fit(new Dimension(434,350),area,17).equals(new Dimension(474,350)),"ordinary fit");
+        JPanel body=new JPanel(),info=new JPanel();
+        body.setPreferredSize(new Dimension(404,390));info.setPreferredSize(new Dimension(400,174));
+        var pane=Nearby.scroll(body,info);pane.setSize(445,430);Cards.layout(pane);
+        check(pane.getVerticalScrollBar().isVisible()&&!pane.getHorizontalScrollBar().isVisible(),"visible vertical scroll");
+        pane.getVerticalScrollBar().setValue(1000);
+        check(pane.getViewport().getViewRect().getMaxY()>=info.getY()+info.getHeight(),"details reachable");
+    }
+    public static void main(String[] args)throws Exception{
+        var root=Files.createTempDirectory("nearby-recovery-");
+        try{
+            recover(root);SwingUtilities.invokeAndWait(PeerRecoveryTest::layout);
+            System.out.println("Yakınlar · three friends, disconnect, expiry, cooldown, late replies, restart, removal and layout passed");
+        }finally{
+            try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}
+        }
+    }
+}
