@@ -28,9 +28,9 @@ import Darwin
         let elapsed=ProcessInfo.processInfo.systemUptime-start
         let fps=Double(frames.count)/elapsed
         let change=(frames.first?.left ?? 0)-(frames.last?.left ?? 0)
-        print(name,String(format:"%.2fs  %.2f%% CPU  %d timer paints  %.1f fps  %.3fs elapsed",elapsed,(cpu()-cost)*100/elapsed,frames.count,fps,change))
+        print(name,String(format:"%.2fs  %.2f%% CPU  %d timer samples  %.1f fps  %.3fs elapsed",elapsed,(cpu()-cost)*100/elapsed,frames.count,fps,change))
         if ["running","shown","dial"].contains(name) {
-            precondition(fps>=11.5 && change>1.65 && change<=elapsed+0.15)
+            precondition(fps>=0.75*Double(NSScreen.main?.maximumFramesPerSecond ?? 60) && change>1.65 && change<=elapsed+0.15)
             precondition(zip(frames,frames.dropFirst()).allSatisfy{$0.left >= $1.left})
         }
         if ["ready","paused","hidden"].contains(name) {precondition(frames.isEmpty)}

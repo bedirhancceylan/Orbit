@@ -42,7 +42,7 @@ struct InkDrawing {
         p.closeSubpath();ctx.fill(p,with:shade)
     }
     func random(_ i:Double)->Double {let v=sin(i*43.871+52.31)*8274.23; return v-floor(v)}
-    func dial(left: Double, fraction: Double) {
+    func dial(left: Double, fraction: Double,needle:Bool=true) {
         for i in 0..<60 {
             let a=Double(i)*tau/60-Double.pi/2, r=i%5==0 ? 50.0:56.0
             let x=cos(a),y=sin(a)
@@ -50,6 +50,7 @@ struct InkDrawing {
             dot(232+44*x,84+44*y,0.8,C.hex(0x565657))
         }
         dot(232,84,35.5,C.hex(0x26272a));dot(232,84,34.5,C.hex(0x121316))
+        guard needle else{return}
         let a = -Double.pi/2-left.truncatingRemainder(dividingBy:60)*tau/60,x=cos(a),y=sin(a)
         line(232-11*x,84-11*y,232+49*x,84+49*y,C.white,2.6)
         line(232+43*x,84+43*y,232+55*x,84+55*y,C.orange,2.6)
@@ -71,7 +72,7 @@ struct InkDrawing {
             }
         }
     }
-    func rain(_ values:[Double],selected:Int) {
+    func rain(_ values:[Double],selected:Int,drops:Bool=true) {
         guard !values.isEmpty else{return}
         let step=286/Double(values.count), high=max(0.1,values.max() ?? 0)
         for (i,value) in values.enumerated() {
@@ -85,7 +86,7 @@ struct InkDrawing {
                 fill(box,2.35,.color(.white.opacity(0.12+0.48*pow(z,5))))
             }
             if count==0 {fill(.init(x:x-7,y:127,width:14,height:2.5),1,.color(C.hex(0x465567)))}
-            if value>0 && count<8 {
+            if drops && value>0 && count<8 {
                 let phase=(time*1.25+random(Double(i))).truncatingRemainder(dividingBy:1)
                 let y=55+phase*(67-Double(count)*7.3)
                 line(x+1,y,x,y+3,C.blue.opacity(0.9*sin(.pi*phase)),2)
@@ -122,7 +123,7 @@ struct InkDrawing {
             fill(.init(x:22+7.53*Double(i),y:142,width:5.3,height:9),1.5,.color(Double(i)<(37*memory).rounded() ? C.violet:C.hex(0x30283c)))
         }
     }
-    func shuttle(progress:Double) {
+    func shuttle(progress:Double,vehicle:Bool=true) {
         let sun=Path(ellipseIn:CGRect(x:218,y:57,width:70,height:70))
         ctx.fill(Path(CGRect(x:120,y:0,width:200,height:150)),with:.radialGradient(Gradient(colors:[C.orange.opacity(0.32),.clear]),center:.init(x:253,y:92),startRadius:5,endRadius:100))
         ctx.fill(sun,with:gradient(57,127,[C.hex(0xffed98),C.hex(0xffac3d),C.hex(0xff6241)]))
@@ -141,6 +142,7 @@ struct InkDrawing {
         }
         fill(.init(x:0,y:135,width:320,height:33),0,.color(C.hex(0x1d1e20)))
         line(0,135,320,135,C.hex(0x989185),2)
+        guard vehicle else{return}
         let dx=(time*0.63).truncatingRemainder(dividingBy:1)*40
         for x in stride(from:-dx,to:322,by:40){line(x,151,x+20,151,C.hex(0xb2aa95),2)}
         var g=ctx

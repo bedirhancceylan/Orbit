@@ -3,7 +3,7 @@ import SwiftUI
 // Animation timelines can keep the macOS display link busy even for a
 // 30-second update interval. Sleep until the next requested observation,
 // and cancel the sleep when the view disappears or is no longer visible.
-struct InkFrames<Content:View>:View {
+struct InkReadings<Content:View>:View {
     let minimumInterval:Double
     let paused:Bool
     @ViewBuilder let content:(Date)->Content
@@ -21,26 +21,24 @@ struct InkFrames<Content:View>:View {
     }
 }
 
-// One drawing clock per visible, moving face. Neither the model nor its
-// persistent record is mutated by a frame. Paused artwork keeps its phase.
+// The one-second clock updates text only. The illustration uses the
+// host display clock or continuously interpolated compositor animations.
 struct InkMotion:View {
     var state:InkState
     let visible:Bool
     var preview=false
     var action:(InkAction)->Void = {_ in}
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var elapsed:Double=0
-    @State private var started:Double?
+    @State private var start=Date.now
     var body:some View {
         let active=state.animate(visible:visible,reduced:reduced)
-        InkFrames(minimumInterval:1.0/12,paused:!active){ _ in
-            let delta=started.map{max(0,ProcessInfo.processInfo.systemUptime-$0)} ?? 0
-            let phase=elapsed+delta
-            InkSurface(state:preview ? state.demoFrame(phase):state,time:phase,action:action)
-        }.onChange(of:active,initial:true){_,running in
-            let now=ProcessInfo.processInfo.systemUptime
-            if let start=started {elapsed+=max(0,now-start)}
-            started=running ? now:nil
+        if preview,case .timer=state {
+            InkReadings(minimumInterval:1,paused:!active){date in
+                InkSurface(state:state.demoFrame(active ? max(0,date.timeIntervalSince(start)):0),
+                           animatedAt:active ? date:nil,action:action)
+            }.onChange(of:active){_,on in if on {start = .now}}
+        } else {
+            InkSurface(state:state,animatedAt:active ? .now:nil,action:action)
         }
     }
 }
@@ -140,14 +138,14 @@ struct InkTimer:View {
         // Interpolate from the real deadline, never the previous render. The
         // desktop clock remains the only writer of elapsed time and history.
         let running=visible && tile.timer.running && !tile.isPreview
-        InkFrames(minimumInterval:reduced || tile.studyBreak ? 1:1.0/15,paused:!running){date in
+        InkReadings(minimumInterval:1,paused:!running){date in
             face(date)
         }
     }
     private func face(_ date:Date)->some View {
         let state=tile.inkTimerState(at:date)
         let progress=Double(tile.timer.activeDuration)-tile.timer.remaining(at:date)
-        return InkSurface(state:state,time:reduced || tile.studyBreak ? 0:progress,focusID:tile.id,action:tile.handleInkTimer)
+        return InkSurface(state:state,time:reduced || tile.studyBreak ? 0:progress,focusID:tile.id,animatedAt:state.animate(visible:visible && !tile.isPreview,reduced:reduced) ? date:nil,action:tile.handleInkTimer)
     }
 }
 
@@ -252,7 +250,7 @@ private struct InkMusic:View {
     var body:some View {
         Group {
             if let track=player.track,player.issue==nil,tile.musicSource==track.identity.source {
-                InkFrames(minimumInterval:1,paused:!visible || !track.playing){tick in
+                InkReadings(minimumInterval:1,paused:!visible || !track.playing){tick in
                     InkMotion(state:track.ink(at:tick),visible:visible){event in
                         switch event {
                         case .previous:player.send(.back)
@@ -288,7 +286,7 @@ private struct InkShuttle:View {
     @ObservedObject var tile:Tile
     let visible:Bool
     var body:some View {
-        InkFrames(minimumInterval:30,paused:!visible){tick in
+        InkReadings(minimumInterval:30,paused:!visible){tick in
             InkMotion(state:tile.campusPlan.ink(at:tick),visible:visible){_ in tile.desktop?.show(tile)}
         }.task(id:visible){if visible {tile.campus.validateAlert(tile)}}
     }
@@ -322,7 +320,7 @@ private struct InkLimits:View {
         return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):orbitText("ChatGPT ile bağlan","Connect ChatGPT"))
     }
     var body:some View {
-        InkFrames(minimumInterval:30,paused:!visible || !native || !session.connected){tick in
+        InkReadings(minimumInterval:30,paused:!visible || !native || !session.connected){tick in
             InkMotion(state:state(at:tick),visible:visible){_ in
                 if !native {_ = NSWorkspace.shared.open(tile.limitProvider.dashboard)}
                 else if session.busy {session.cancel()}

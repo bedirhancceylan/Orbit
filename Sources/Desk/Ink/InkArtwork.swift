@@ -81,7 +81,7 @@ enum InkArtwork {
 
     /// The printed label rotates once every 3.6 s. Playing controls the tonearm position.
     static func vinyl(_ context: inout GraphicsContext, in rect: CGRect, time: Double,
-                      progress: Double, playing: Bool) {
+                      progress: Double, playing: Bool, arm:Bool=true) {
         guard let base = fitted(context, rect, 136, 136) else { return }
         var disc = base
         disc.translateBy(x: 64, y: 69)
@@ -141,10 +141,11 @@ enum InkArtwork {
         ring(disc, 7.7, solid(0x651914, 0.45), 0.5)
         dot(disc, 0, 0, 4.1, solid(0x1b1414))
         dot(disc, 0, 0, 2.4, linear(-2, -1, 1, 2, [0xffffff, 0xa09e9a, 0x353539]))
+        guard arm else{return}
         tonearm(base, angle: playing ? -0.08 + unit(progress) * 0.336 : -0.13)
     }
 
-    private static func tonearm(_ base: GraphicsContext, angle: Double) {
+    static func tonearm(_ base: GraphicsContext, angle: Double) {
         var arm = base
         arm.translateBy(x: 124, y: 15)
         dot(arm, 0, 1, 11.2, solid(0x030406))
@@ -227,7 +228,7 @@ enum InkArtwork {
     ]
 
     /// Seven rings open in sequence. The six-second wave is independent of the growth value.
-    static func bloom(_ context: inout GraphicsContext, in rect: CGRect, time: Double, progress: Double) {
+    static func bloom(_ context: inout GraphicsContext, in rect: CGRect, time: Double, progress: Double, ring:Int?=nil) {
         guard var center = fitted(context, rect, 146, 150) else { return }
         center.translateBy(x: 73, y: 75)
         let p = unit(progress)
@@ -241,7 +242,7 @@ enum InkArtwork {
         let fold = Paint.linearGradient(foldColors, startPoint: .zero, endPoint: point(0, 14))
         let highlights = solid(0xf2ffbe, 0.533)
         let veins = solid(0xf4ffe1, 0.267)
-        for (index, layer) in layers.enumerated() {
+        for (index, layer) in layers.enumerated() where ring == nil || index == ring {
             let j = Double(index)
             let face = linear(18, 0, 100, 0, layer.colors)
             let width = (17 / Double(layer.count)) * (1.1 + 0.3 * (1 - lift))
@@ -265,6 +266,7 @@ enum InkArtwork {
                 leaf.fill(petalVeins, with: veins)
             }
         }
+        guard ring == nil || ring == 7 else{return}
         let core = 2.5 + bud * (4.5 + smooth((p - 0.7) / 0.3) * 3) + 0.4 * cos(phase)
         dot(center, 0, 0, core, solid(0x4f741a))
         for i in 0..<34 {

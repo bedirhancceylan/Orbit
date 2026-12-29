@@ -130,7 +130,7 @@ struct InkTasks:View {
     }
     var body:some View {
         let active=desk.inkFocus
-        InkFrames(minimumInterval:active?.timer.running == true ? 1:60,paused:!visible){tick in
+        InkReadings(minimumInterval:active?.timer.running == true ? 1:60,paused:!visible){tick in
             let rows=tile.studyBoard.today(tick)
             let data=rows.map{row in
                 let linked=active?.options["inkTaskID"]==row.id.uuidString
@@ -174,7 +174,7 @@ struct InkUpcoming:View {
     let visible:Bool
     @State private var index=0
     var body:some View {
-        InkFrames(minimumInterval:15,paused:!visible){tick in
+        InkReadings(minimumInterval:15,paused:!visible){tick in
             let agenda=tile.campusAgenda
             let granted=agenda.calendarID != nil && session.accessError==nil &&
                 CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
@@ -204,7 +204,7 @@ struct InkToday:View {
     let visible:Bool
     var body:some View {
         let moving=store.light == .work || social.currentCounter?.state == .study
-        InkFrames(minimumInterval:moving ? 1:60,paused:!visible){_ in
+        InkReadings(minimumInterval:moving ? 1:60,paused:!visible){_ in
             let now=store.now()
             let day=InkDay(at:now,calendar:store.archive.calendar,study:store.entries(on:now).flatMap(\.spans),all:social.counterDay ?? [])
             InkSurface(state:desk.failure != nil ? .empty(.today,orbitText("Kayıt okunamadı","History unavailable"),action:nil):.today(day)){_ in

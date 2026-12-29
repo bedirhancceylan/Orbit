@@ -45,3 +45,9 @@ Scripts/bench.sh
 ```
 
 İkinci komutun en son sonuçları `.build/Benchmark/results.tsv` içinde yenilenir. Test sırasında makineyi boşta bırak. Büyük derlemeleri ve pencere testlerini ayrı çalıştır. Ölçüm, sistemdeki WindowServer ve GPU maliyetlerinin tamamını kapsamaz.
+
+## Seçki hareketi · 29 Aralık 2026
+
+Sayılar veri değiştiğinde güncellenir. Çiçek ve ibre ekranın yenileme zamanını izler. Ağ, plak, pil, servis, yağış ve kota çizimleri Core Animation üzerinde ilerler. Hareketi azaltma tercihi veya kartın görünmemesi animasyonu durdurur.
+
+`bash Scripts/qa.sh ink-energy` görünür ve gizli sayacın güncellemelerini ölçer. `bash Scripts/qa.sh ink-motion .build/Review/Motion` sekiz örnek kartın aynı anda çalıştığı pencereyi kaydeder. Boş bir çıktı klasörü seç. Görüntüde değişen karelerin aralığı ile ekran saati geri çağrılarının sayısı farklı ölçümlerdir.

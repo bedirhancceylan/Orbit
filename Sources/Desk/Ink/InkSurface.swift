@@ -10,12 +10,12 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .tasks:return orbitText("Bugünün Üçü","Today's Three")
         case .upcoming:return orbitText("Sıradaki ve Teslimler","Upcoming & Deadlines")
         case .today:return orbitText("Bugünkü çalışma","Study today")
-        case .timer:return "Timer"
+        case .timer:return orbitText("Sayaç","Timer")
         case .battery:return orbitText("Pil","Battery")
         case .rain:return orbitText("Yağış tahmini","Rain Forecast")
         case .music:return orbitText("Müzik","Music Player")
         case .study:return orbitText("Ders Odak","Study Focus")
-        case .cpu:return orbitText("CPU ve Bellek","CPU & Memory")
+        case .cpu:return orbitText("CPU ve bellek","CPU & Memory")
         case .shuttle:return orbitText("Kampüs servisi","Campus Shuttle")
         case .limits:return orbitText("AI Limitleri","AI Limits")
         case .network:return orbitText("Ağ etkinliği","Network Activity")
@@ -95,6 +95,7 @@ struct InkSurface: View {
     let state:InkState
     var time:Double=0.65
     var focusID:UUID?=nil
+    var animatedAt:Date?=nil
     var action:(InkAction)->Void = {_ in}
     @State private var revealed=Set<Int>()
     @FocusState private var focusControl:Bool
@@ -137,25 +138,26 @@ struct InkSurface: View {
             switch state {
             case let .timer(left,total,_,_,study,rest,_):
                 #if ORBIT_INK_QA
-                Self.painted?(left,time)
+                if animatedAt == nil {Self.painted?(left,time)}
                 #endif
                 let fraction=min(1,max(0,left/max(total,1)))
                 if study {
+                    guard animatedAt == nil else{return}
                     let p=rest ? 1:1-fraction
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
-                } else {d.dial(left:left,fraction:fraction)}
-            case let .battery(level,charging,_):d.battery(level:level,charging:charging && level<1)
-            case let .rain(_,values,selected):d.rain(values,selected:selected)
+                } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
+            case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
+            case let .rain(_,values,selected):d.rain(values,selected:selected,drops:animatedAt == nil)
             case let .music(_,_,playing,position,_):
-                InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)
+                if animatedAt == nil {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
                 d.waveform(position)
             case let .cpu(load,cores,_,ram,_):d.cpu(cores:cores.isEmpty ? [load]:cores,memory:ram)
-            case let .shuttle(_,_,progress,_):d.shuttle(progress:progress)
+            case let .shuttle(_,_,progress,_):d.shuttle(progress:progress,vehicle:animatedAt == nil)
             case let .limits(quotas):
                 for (i,q) in quotas.prefix(2).enumerated(){
-                    d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:q.remaining.map{$0/100},right:i==1)
+                    d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:animatedAt == nil ? q.remaining.map{$0/100}:nil,right:i==1)
                 }
-            case let .network(down,up):d.network(down:down,up:up)
+            case let .network(down,up):if animatedAt == nil {d.network(down:down,up:up)}
             case .empty,.today,.upcoming,.tasks:break
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
@@ -164,6 +166,7 @@ struct InkSurface: View {
         ZStack {
             C.black
             art
+            if let animatedAt {InkLayers(state:state,sampled:animatedAt).allowsHitTesting(false).accessibilityHidden(true)}
             switch state {
             case let .tasks(rows):InkTaskList(rows:rows,action:action)
             case let .today(day):InkDayView(day:day,action:action)

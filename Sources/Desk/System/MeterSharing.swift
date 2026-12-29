@@ -76,9 +76,21 @@ struct MeterVisibility: NSViewRepresentable {
     @Binding var visible: Bool
     final class Probe: NSView {
         var report: ((Bool)->Void)?
+        private var queued=false
+        override func viewDidMoveToSuperview() {super.viewDidMoveToSuperview();observe()}
+        override func setFrameSize(_ newSize:NSSize){super.setFrameSize(newSize);refresh()}
+        override func setFrameOrigin(_ newOrigin:NSPoint){super.setFrameOrigin(newOrigin);refresh()}
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            observe()
+        }
+        func observe() {
             let center = NotificationCenter.default
+            center.removeObserver(self,name:NSView.boundsDidChangeNotification,object:nil)
+            if let clip=enclosingScrollView?.contentView {
+                clip.postsBoundsChangedNotifications=true
+                center.addObserver(self,selector:#selector(refresh),name:NSView.boundsDidChangeNotification,object:clip)
+            }
             center.removeObserver(self,name:NSWindow.didChangeOcclusionStateNotification,object:nil)
             if let window {
                 center.addObserver(self,selector:#selector(refresh),name:NSWindow.didChangeOcclusionStateNotification,object:window)
@@ -89,9 +101,13 @@ struct MeterVisibility: NSViewRepresentable {
         override func viewDidUnhide() { super.viewDidUnhide(); refresh() }
         override func hitTest(_ point:NSPoint) -> NSView? { nil }
         @objc func refresh() {
+            guard !queued else{return}
+            queued=true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.report?(self.window?.occlusionState.contains(.visible) == true && !self.isHiddenOrHasHiddenAncestor)
+                self.queued=false
+                let clipped=self.enclosingScrollView != nil && self.visibleRect.isEmpty
+                self.report?(self.window?.occlusionState.contains(.visible) == true && !clipped && !self.isHiddenOrHasHiddenAncestor)
             }
         }
     }
