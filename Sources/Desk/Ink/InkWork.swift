@@ -1,0 +1,215 @@
+import SwiftUI
+import EventKit
+
+struct InkTask {
+    var title:String
+    var course:String
+    var done=false
+    var available=true
+    var progress:Double?
+    var minutes=25
+}
+
+struct InkEvent {
+    let title:String
+    let stamp:String
+    let detail:String
+    let position:Double?
+    let page:Int
+    let count:Int
+    var denied=false
+}
+
+extension CampusAgenda {
+    func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false)->InkState {
+        let denied=calendarID != nil && !permitted
+        let items=next(at:now,live:permitted && calendarID != nil ? live:[])
+        if bad {return .empty(.upcoming,orbitText("Kayıt okunamadı","Unable to read events"),action:orbitText("Ayarlar","Settings"))}
+        let i=min(max(0,index),max(0,items.count-1))
+        guard items.indices.contains(i) else {
+            let expired=saved.contains{enabled.contains($0.kind) && !$0.active(at:now)}
+            let message=denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):
+                expired ? orbitText("Kayıtların süresi geçti","Past events only"):orbitText("Takvim boş","Calendar empty")
+            return .empty(.upcoming,message,action:orbitText("Kayıt ekle","Add event"))
+        }
+        let item=items[i],delta=item.start.timeIntervalSince(now)
+        let time=item.timeLeft(at:now)
+        let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
+        let stamp=item.allDay ? CampusClock.format(item.start,"d MMM",zone:item.zone):item.timeLabel
+        return .upcoming(.init(title:item.title,stamp:stamp,detail:text,
+            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied))
+    }
+}
+
+struct InkDay {
+    let spans:[StudySpan]
+    let now:Date
+    let calendar:Calendar
+    let counters:Int
+    var seconds:Int {Int(spans.reduce(0){$0+$1.seconds})}
+    init(at now:Date,calendar:Calendar,study:[StudySpan],all:[StudySpan]) {
+        self.calendar=calendar
+        self.now=now
+        let start=calendar.startOfDay(for:now)
+        // Merge only intersecting intervals. Breaks remain visible, including
+        // when several timers cross midnight in the archive time zone.
+        func union(_ input:[StudySpan])->[StudySpan] {
+            var result=[StudySpan]()
+            for span in input.sorted(by:{$0.start<$1.start}) {
+                let lo=max(start,span.start),hi=min(now,span.end)
+                guard hi>lo else{continue}
+                if let last=result.last,lo<=last.end {
+                    result[result.count-1].end=max(last.end,hi)
+                } else {result.append(.init(start:lo,end:hi))}
+            }
+            return result
+        }
+        spans=union(study)
+        counters=Int(union(spans+all).reduce(0){$0+$1.seconds})
+    }
+    var bounds:(Date,Date) {
+        let day=calendar.dateInterval(of:.day,for:now)!
+        let start=spans.first?.start ?? now
+        let lo=floor(start.timeIntervalSince(day.start)/3600)
+        let hi=ceil(now.timeIntervalSince(day.start)/3600)+1
+        let length=min(day.duration,max(6,hi-lo)*3600)
+        let lower=min(day.end-length,day.start+lo*3600)
+        return (lower,lower+length)
+    }
+    static var sample:InkDay {
+        let day=Calendar.current.startOfDay(for:.now)+9*3600
+        return InkDay(at:day+18000,calendar:.current,
+            study:[.init(start:day,end:day+2100),.init(start:day+4500,end:day+6000),
+                   .init(start:day+8400,end:day+10500)],all:[.init(start:day+12000,end:day+13800)])
+    }
+}
+
+extension Desktop {
+    var inkFocus:Tile? {activeTimers.first{$0.isStudyMode}}
+    var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode}}
+    @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?)->Bool {
+        guard writable,!quitting,row.finished==nil,inkFocus==nil else{return false}
+        let duration=minutes ?? max(1,(studyCard?.studyWork ?? 1500)/60)
+        guard (1...1440).contains(duration) else{return false}
+        let timer:Tile
+        if let existing=studyCard {timer=existing}
+        else {
+            timer=Tile(InkDesign.study.draft(self).record)
+            guard let spot=freeSpot(timer) else{noRoom();return false}
+            timer.origin=spot
+            install(timer)
+        }
+        focus.start(tile:timer,label:row.focusLabel,minutes:duration)
+        timer.options["inkTaskID"]=row.id.uuidString
+        tick()
+        save()
+        return true
+    }
+    func revealInkFocus(_ tile:Tile) {
+        guard let panel=panels[tile.id],!preferences.hidden,tile.inkDesign == .study else {show(tile);return}
+        NSApp.activate(ignoringOtherApps:true)
+        panel.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name:.inkFocusControl,object:tile)
+    }
+}
+extension Notification.Name {
+    static let inkFocusControl=Notification.Name("Orbit.Ink.FocusControl")
+}
+
+struct InkTasks:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:StudySession
+    @ObservedObject var desk:Desktop
+    @ObservedObject var store:FocusStore
+    let visible:Bool
+    @State private var confirm:StudyAction?
+    @State private var conflict=false
+    private func ready(_ row:StudyAction)->Bool {
+        row.remoteID == nil || (StudySession.permission(EKEventStore.authorizationStatus(for:.reminder)) == nil &&
+                                  session.remote.contains{$0.id==row.remoteID})
+    }
+    var body:some View {
+        let active=desk.inkFocus
+        InkFrames(minimumInterval:active?.timer.running == true ? 1:60,paused:!visible){tick in
+            let rows=tile.studyBoard.today(tick)
+            let data=rows.map{row in
+                let linked=active?.options["inkTaskID"]==row.id.uuidString
+                let allowed=ready(row)
+                return InkTask(title:allowed ? session.name(row):orbitText("Anımsatıcıyı bağla","Reconnect reminder"),
+                    course:row.course,done:row.finished != nil,available:allowed,
+                    progress:linked ? active.map{1-$0.timer.fraction(at:tick)}:nil,
+                    minutes:(desk.studyCard?.studyWork ?? 1500)/60)
+            }
+            InkSurface(state:.tasks(data)){event in
+                switch event {
+                case .startTask(let i,let minutes):
+                    guard rows.indices.contains(i),ready(rows[i]) else{return}
+                    if let current=desk.inkFocus {
+                        if current.options["inkTaskID"]==rows[i].id.uuidString {desk.revealInkFocus(current)}
+                        else {conflict=true}
+                    } else if !desk.startInkTask(rows[i],minutes:minutes) {desk.show(tile)}
+                case .mark(let i):
+                    guard rows.indices.contains(i),ready(rows[i]) else{return}
+                    let row=rows[i]
+                    if row.remoteID != nil {confirm=row}
+                    else {session.mark(row,done:row.finished==nil)}
+                default:desk.show(tile)
+                }
+            }
+        }.confirmationDialog(orbitText("Anımsatıcılar da güncellensin mi?","Update Reminders too?"),
+            isPresented:Binding(get:{confirm != nil},set:{if !$0 {confirm=nil}}),presenting:confirm){row in
+                Button(orbitText("Güncelle","Update")) {session.mark(row,done:row.finished==nil)}
+                Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
+            }
+            .alert(orbitText("Mevcut odak turunu bitir veya sıfırla.","Finish or reset the current focus first."),isPresented:$conflict) {
+                Button(orbitText("Tura dön","Return to session")){if let t=desk.inkFocus {desk.revealInkFocus(t)}}
+                Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
+            }
+    }
+}
+
+struct InkUpcoming:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:CampusSession
+    let visible:Bool
+    @State private var index=0
+    var body:some View {
+        InkFrames(minimumInterval:15,paused:!visible){tick in
+            let agenda=tile.campusAgenda
+            let granted=agenda.calendarID != nil && session.accessError==nil &&
+                CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
+            let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:index,bad:session.badAgenda)
+            InkSurface(state:state){event in
+                if case .next=event,case .upcoming(let data)=state,data.count>1 {index=data.page%data.count}
+                else {tile.desktop?.show(tile)}
+            }
+        }.task(id:visible ? tile.campusAgenda.calendarID:nil) {
+            guard visible,tile.campusAgenda.calendarID != nil else{return}
+            while !Task.isCancelled {
+                session.refresh(tile)
+                do {try await Task.sleep(for:.seconds(30))} catch {return}
+            }
+        }.onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in
+            if visible {session.refresh(tile,force:true)}
+        }.onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+            if visible {session.refresh(tile)}
+        }
+    }
+}
+
+struct InkToday:View {
+    @ObservedObject var desk:Desktop
+    @ObservedObject var store:FocusStore
+    @ObservedObject var social:Community
+    let visible:Bool
+    var body:some View {
+        let moving=store.light == .work || social.currentCounter?.state == .study
+        InkFrames(minimumInterval:moving ? 1:60,paused:!visible){_ in
+            let now=store.now()
+            let day=InkDay(at:now,calendar:store.archive.calendar,study:store.entries(on:now).flatMap(\.spans),all:social.counterDay ?? [])
+            InkSurface(state:desk.failure != nil ? .empty(.today,orbitText("Kayıt okunamadı","History unavailable"),action:nil):.today(day)){_ in
+                desk.showFocusHistory()
+            }
+        }
+    }
+}

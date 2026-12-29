@@ -483,6 +483,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var selectedWidgets=Set<UUID>()
     var isDesktopIdle:Bool {sleeping || screenLocked || sessionHidden}
     @Published var tab:OrbitTab = .all
+    @Published var inkCollection=true
     @Published var firstRun=false
     @Published var message:String?
     @Published var query=""
@@ -586,7 +587,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         tick()
         let request=NSAppleEventManager.shared().currentAppleEvent
         if !Self.backgroundLaunch(request) {
-            show(animateLaunch:true)
+            show(animateLaunch:!firstRun)
         }
     }
 
@@ -962,7 +963,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         return []
     }
     func addExamples() {
-        guard let screen = NSScreen.main else { return }
+        guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
         let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {show();message="Boş alan yetersiz. Kartları tek tek ekleyebilirsin.";return}
         rememberLayout()

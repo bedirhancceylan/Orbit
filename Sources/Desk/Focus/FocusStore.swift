@@ -368,6 +368,17 @@ final class FocusStore: ObservableObject {
             if tile.isStudyMode { pause(tile,at:date,interrupted:true) }
         }
     }
+    func finishInk(_ tile:Tile) {
+        guard tile.isStudyMode,!tile.studyBreak else{return}
+        let id=tile.timer.runID
+        remove(tile)
+        if let id,let entry=archive.sessions[id],!entry.completed {_ = archive.complete(entry)}
+        tile.stopSound()
+        tile.timer.silence()
+        tile.options["inkTaskID"]=nil
+        onChange?()
+    }
+
     func remove(_ tile:Tile) {
         tile.timerNoticeToken = nil
         if let id = tile.timer.runID { suspended[id] = nil }

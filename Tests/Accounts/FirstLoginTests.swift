@@ -43,3 +43,52 @@ final class FirstLoginTests:XCTestCase {
         XCTAssertThrowsError(try MacProfile.read(file))
     }
 }
+
+extension FirstLoginTests {
+    func testOnlyEmptyDirectoryOffersLocalStart() throws {
+        let fm=FileManager.default
+        let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer {try? fm.removeItem(at:root)}
+        let file=LayoutFile(url:root.appendingPathComponent("layout.json"))
+        XCTAssertEqual(OrbitAdmission.inspect(file),.fresh)
+        XCTAssertFalse(fm.fileExists(atPath:root.path))
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.fresh)
+        let account=root.appendingPathComponent("account.json")
+        for artifact in [file.backup,file.legacy,file.beforeRetirement,file.staged,account,account.appendingPathExtension("bak"),file.url.appendingPathExtension("lock")] {
+            try Data("{}".utf8).write(to:artifact)
+            XCTAssertEqual(OrbitAdmission.inspect(file),.blocked)
+            try fm.removeItem(at:artifact)
+        }
+        try fm.createSymbolicLink(at:account,withDestinationURL:root.appendingPathComponent("missing"))
+        XCTAssertEqual(OrbitAdmission.inspect(file),.blocked)
+        try fm.removeItem(at:account)
+        try fm.createDirectory(at:account,withIntermediateDirectories:false)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.blocked)
+        try fm.removeItem(at:account)
+        try file.save([])
+        XCTAssertEqual(OrbitAdmission.inspect(file),.legacy)
+        let user=MacProfile(first:"Test",last:"User",email:"test@example.invalid",salt:Data(repeating:3,count:16),verifier:Data(repeating:2,count:32))
+        try user.save(account)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.account(user))
+        try Data("{}".utf8).write(to:account)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.blocked)
+        try fm.removeItem(at:account)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.blocked)
+    }
+
+    @MainActor func testLocalEntryChecksAgainWhenStateChanges() throws {
+        let fm=FileManager.default
+        let folder=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer {try? fm.removeItem(at:folder)}
+        let file=LayoutFile(url:folder.appendingPathComponent("layout.json"))
+        let desk=Desktop(file:file)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.fresh)
+        try fm.createDirectory(at:folder,withIntermediateDirectories:true)
+        try Data([0]).write(to:file.backup)
+        XCTAssertFalse(desk.beginLocalWorkspace())
+        XCTAssertFalse(desk.hasStarted)
+        XCTAssertEqual(try Data(contentsOf:file.backup),Data([0]))
+        XCTAssertFalse(fm.fileExists(atPath:desk.profileURL.path))
+    }
+}

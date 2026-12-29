@@ -58,8 +58,13 @@ struct FocusSettings:View {
 
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            header
+            if tile.inkDesign != .study {header}
             subject
+            if tile.inkDesign == .study,let desktop {
+                Button {desktop.showFocusHistory()} label:{
+                    Label(orbitText("Günlük çalışma","Study history"),systemImage:"chart.bar.xaxis")
+                }.buttonStyle(.link)
+            }
             if !tile.isPreview {
                 HStack(spacing:9) {
                     Button {
@@ -111,8 +116,11 @@ struct FocusSettings:View {
             }
         }.foregroundStyle(.white).padding(.horizontal,16).frame(maxWidth:.infinity,minHeight:86)
             .background {
-                TimerWaves()
-                    .overlay(LinearGradient(colors:[Color.rgb(0x101434).opacity(0.8),Color.indigo.opacity(0.12)],startPoint:.leading,endPoint:.trailing))
+                if tile.inkDesign != nil {InkColor.black}
+                else {
+                    TimerWaves()
+                        .overlay(LinearGradient(colors:[Color.rgb(0x101434).opacity(0.8),Color.indigo.opacity(0.12)],startPoint:.leading,endPoint:.trailing))
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius:17))
             .overlay(RoundedRectangle(cornerRadius:17).strokeBorder(.white.opacity(0.17)))

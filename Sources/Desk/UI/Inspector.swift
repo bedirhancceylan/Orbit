@@ -15,7 +15,10 @@ struct Inspector: View {
                 Button{desk.editing=nil}label:{Image(systemName:"xmark.circle.fill").font(.title3)}.buttonStyle(.plain).foregroundStyle(.secondary).help(orbitText("Kapat","Close"))
                 Text(tile.modeTitle).font(.headline).lineLimit(1)
                 Spacer()
-                if let id=tile.panel {
+                if let design=tile.inkDesign {
+                    let entry=CatalogEntry.ink(design)
+                    favoriteButton(entry.isFavorite(desk.board)) {entry.toggleFavorite(in:desk)}
+                } else if let id=tile.panel {
                     favoriteButton(desk.board.favorites.contains(id)) {desk.toggleFavorite(id)}
                 } else if tile.kind.canFavoriteAsTool {
                     favoriteButton(desk.board.toolFavorites?.contains(tile.kind)==true) {desk.toggleToolFavorite(tile.kind)}
@@ -28,6 +31,7 @@ struct Inspector: View {
             ScrollView{
                 VStack(alignment:.leading,spacing:14){
                     preview
+                    if tile.inkDesign == .study {content}
                     if let (key,title)=tile.availableMode {
                         Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
                             Text(tile.panel?.name ?? "").tag("")
@@ -37,9 +41,11 @@ struct Inspector: View {
                     }
                     display
                     Divider()
-                    VStack(alignment:.leading,spacing:9){
-                        content
-                    }.frame(maxWidth:.infinity,alignment:.leading)
+                    if tile.inkDesign != .study {
+                        VStack(alignment:.leading,spacing:9){
+                            content
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }
                     properties
                     if !tile.isPreview {
                         HStack {
@@ -51,7 +57,7 @@ struct Inspector: View {
                             }.fixedSize()
                         }
                     }
-                }.padding(.horizontal,18).padding(.vertical,15)
+                }.padding(.horizontal,18).padding(.vertical,15).disabled(!desk.writable)
             }
             Divider()
             HStack{
@@ -82,24 +88,36 @@ struct Inspector: View {
     private var preview:some View {
         let fit=min(1.14,308/tile.size.width,189/tile.size.height)
         return ZStack {
-            TimerWaves()
+            if tile.inkDesign == nil {TimerWaves()} else {Color.secondary.opacity(0.06)}
             Card(tile:tile.panel != nil || tile.isPreview ? tile:Tile(tile.record,preview:true))
                 .scaleEffect(fit).frame(width:tile.size.width*fit,height:tile.size.height*fit)
-                .allowsHitTesting(tile.kind.isTimer)
+                .allowsHitTesting(tile.kind.isTimer || tile.inkDesign != nil)
         }.frame(height:tile.size.height*fit+39).clipShape(RoundedRectangle(cornerRadius:17,style:.continuous))
         .overlay(alignment:.bottomTrailing){
             if tile.isPreview || tile.panel == nil {
-                Text(orbitText("Önizleme","Preview")).font(.system(size:9)).foregroundStyle(.white).padding(.trailing,11).padding(.bottom,5)
+                Text(tile.inkDesign == nil ? orbitText("Önizleme","Preview"):orbitText("Örnek görünüm","Preview")).font(.system(size:10)).foregroundStyle(tile.inkDesign == nil ? Color.white:Color.secondary).padding(.trailing,11).padding(.bottom,5)
             }
         }
     }
     private var display:some View {
         VStack(alignment:.leading,spacing:10) {
+            if tile.supportsInk {
+                Picker(orbitText("Kart yüzü","Face"),selection:Binding(get:{tile.inkDesign != nil},set:{active in
+                    if active && tile.panel == .calendar {tile.setMode("upcoming")}
+                    tile.options[InkDesign.key]=active ? "1":nil
+                })) {
+                    Text("Ink 01").tag(true)
+                    Text(orbitText("Klasik","Classic")).tag(false)
+                }.pickerStyle(.segmented).disabled(!tile.isPreview && (desk.positionLocked(tile) || desk.stack(for:tile.id) != nil))
+            }
+            if tile.inkDesign == nil {
             Picker(orbitText("Görünüm","Theme"),selection:Binding(get:{tile.finish.surface},set:{tile.followsStyle=false;tile.finish=$0})){
                 ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag($0)}
             }.pickerStyle(.segmented).labelsHidden()
+            }
             HStack {
-                if tile.panel == .timer && !tile.isStudyMode {
+                if tile.inkDesign != nil {Label("320 × 168 pt",systemImage:"aspectratio").foregroundStyle(.secondary)}
+                else if tile.panel == .timer && !tile.isStudyMode {
                     Picker(orbitText("Boyut","Size"),selection:$tile.compact){
                         Text("1 × 1").tag(true);Text("2 × 1").tag(false)
                     }.labelsHidden().pickerStyle(.segmented).frame(width:128)

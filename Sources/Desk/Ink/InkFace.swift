@@ -1,0 +1,341 @@
+import SwiftUI
+
+// Animation timelines can keep the macOS display link busy even for a
+// 30-second update interval. Sleep until the next requested observation,
+// and cancel the sleep when the view disappears or is no longer visible.
+struct InkFrames<Content:View>:View {
+    let minimumInterval:Double
+    let paused:Bool
+    @ViewBuilder let content:(Date)->Content
+    @State private var date=Date.now
+    var body:some View {
+        let interval=paused ? nil:minimumInterval
+        content(paused ? .now:date)
+            .task(id:interval) {
+                guard let interval else{return}
+                while !Task.isCancelled {
+                    date = .now
+                    do {try await Task.sleep(for:.seconds(interval))} catch {return}
+                }
+            }
+    }
+}
+
+// One drawing clock per visible, moving face. Neither the model nor its
+// persistent record is mutated by a frame. Paused artwork keeps its phase.
+struct InkMotion:View {
+    var state:InkState
+    let visible:Bool
+    var preview=false
+    var action:(InkAction)->Void = {_ in}
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var elapsed:Double=0
+    @State private var started:Double?
+    var body:some View {
+        let active=state.animate(visible:visible,reduced:reduced)
+        InkFrames(minimumInterval:1.0/12,paused:!active){ _ in
+            let delta=started.map{max(0,ProcessInfo.processInfo.systemUptime-$0)} ?? 0
+            let phase=elapsed+delta
+            InkSurface(state:preview ? state.demoFrame(phase):state,time:phase,action:action)
+        }.onChange(of:active,initial:true){_,running in
+            let now=ProcessInfo.processInfo.systemUptime
+            if let start=started {elapsed+=max(0,now-start)}
+            started=running ? now:nil
+        }
+    }
+}
+
+struct InkFace:View {
+    @ObservedObject var tile:Tile
+    var design:InkDesign
+    @State private var visible=false
+    @State private var selected=4
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body:some View {
+        Group {
+            if design == .timer || design == .study {
+                InkTimer(tile:tile,visible:visible,reduced:reduced)
+            } else if tile.isPreview {
+                if case let .rain(hours,values,_)=design.sample {
+                    InkSurface(state:.rain(hours,values,selected:selected)){if case .hour(let i)=$0 {selected=i}}
+                } else {
+                    InkMotion(state:design.sample,visible:visible).allowsHitTesting(design == .limits)
+                }
+            } else {
+                switch design {
+                case .battery,.cpu,.network:
+                    InkMeter(design:design,session:tile.meterSession,visible:visible)
+                case .rain:InkWeather(tile:tile,feed:tile.forecasts,visible:visible)
+                case .music:InkMusic(tile:tile,player:tile.musicSession,visible:visible)
+                case .limits:InkLimits(tile:tile,visible:visible)
+                case .shuttle:InkShuttle(tile:tile,visible:visible)
+                case .timer,.study:EmptyView()
+                case .tasks:
+                    if let desk=tile.desktop {InkTasks(tile:tile,session:tile.studySession,desk:desk,store:desk.focus,visible:visible)}
+                case .upcoming:InkUpcoming(tile:tile,session:tile.campus,visible:visible)
+                case .today:
+                    if let desk=tile.desktop {InkToday(desk:desk,store:desk.focus,social:desk.social,visible:visible)}
+                }
+            }
+        }.frame(width:320,height:168)
+            .disabled(tile.desktop?.writable == false)
+            .background(MeterVisibility(visible:$visible))
+            .onDisappear {visible=false}
+    }
+}
+
+extension Tile {
+    func inkTimerState(at date:Date)->InkState {
+        let total=timer.activeDuration, left=timer.remaining(at:date)
+        var caption=total%60==0 ? "\(total/60)"+orbitText(" dk"," min"):timer.display(at:date)
+        if isStudyMode {
+            caption=studyBreak ? orbitText("Mola","Break"):
+                (label.isEmpty ? orbitText("Serbest odak","Free focus"):studyLabel)
+        }
+        if timer.paused {caption=orbitText("Duraklatıldı","Paused")}
+        if timer.ringing {caption=orbitText("Süre doldu","Time’s up")}
+        if timer.phase == .finished {caption=orbitText("Tamamlandı","Finished")}
+        return .timer(left:left,total:Double(total),running:timer.running,caption:caption,
+                      study:isStudyMode,rest:studyBreak,canSet:timer.phase == .ready)
+    }
+    func handleInkTimer(_ event:InkAction) {
+        switch event {
+        case .toggle:
+            guard !isPreview else{return}
+            if isStudyMode && timer.phase == .finished {reset();return}
+            if isStudyMode,timer.phase == .ready,let other=desktop?.inkFocus,other.id != id {
+                desktop?.revealInkFocus(other)
+                return
+            }
+            toggle()
+        case .reset:reset()
+        case .minutes(let m):
+            if timer.phase == .ready && [25,50].contains(m) {configureStudy(work:m*60,rest:m==25 ? 300:600)}
+        case .finish,.shortBreak:
+            guard isStudyMode,!studyBreak,timer.phase != .ready else{return}
+            if let store=desktop?.focus {store.finishInk(self)}
+            else {reset()}
+            if case .shortBreak=event,!isPreview {
+                let old=options["studyRest"]
+                options["studyRest"]="300"
+                toggle()
+                options["studyRest"]=old
+            }
+        case .configure:desktop?.show(self)
+        case .setTime(let s):
+            guard !isStudyMode,timer.phase == .ready,s.isFinite else{return}
+            let seconds=Int(max(1,min(86400,s)))
+            if timer.duration != seconds {timer.configure(seconds:seconds)}
+        default:break
+        }
+    }
+}
+
+struct InkTimer:View {
+    @ObservedObject var tile:Tile
+    let visible:Bool
+    let reduced:Bool
+    var body:some View {
+        // Interpolate from the real deadline, never the previous render. The
+        // desktop clock remains the only writer of elapsed time and history.
+        let running=visible && tile.timer.running && !tile.isPreview
+        InkFrames(minimumInterval:reduced || tile.studyBreak ? 1:1.0/15,paused:!running){date in
+            face(date)
+        }
+    }
+    private func face(_ date:Date)->some View {
+        let state=tile.inkTimerState(at:date)
+        let progress=Double(tile.timer.activeDuration)-tile.timer.remaining(at:date)
+        return InkSurface(state:state,time:reduced || tile.studyBreak ? 0:progress,focusID:tile.id,action:tile.handleInkTimer)
+    }
+}
+
+extension MeterReadings {
+    func ink(_ design:InkDesign,frozen:Bool=false)->InkState {
+        switch design {
+        case .battery:
+            if let battery=internalBattery,let level=battery.level {
+                return .battery(level,charging:battery.charging,plugged:battery.plugged)
+            }
+            return .empty(design,orbitText("Dahili pil bulunamadı","No internal battery"),action:nil)
+        case .cpu:
+            if let cpu {
+                let ram=system.first{$0.name=="RAM"}
+                return .cpu(cpu,cores,ram?.detail ?? "—",ram?.number,frozen:frozen)
+            }
+        case .network:
+            if unavailable {return .empty(design,orbitText("Ağ bağlantısı yok","Offline"),action:nil)}
+            if let rates=trafficMbps {return .network(rates.down,rates.up)}
+        default:break
+        }
+        return .empty(design,unavailable ? orbitText("Ölçüm alınamadı","Unavailable"):orbitText("Ölçülüyor…","Measuring…"),action:nil)
+    }
+}
+
+private struct InkMeter:View {
+    let design:InkDesign
+    @ObservedObject var session:MeterSession
+    let visible:Bool
+    @State private var client=UUID()
+    @State private var frozen:MeterReadings?
+    private var channel:PanelID {design == .cpu ? .system:design.panel}
+    var body:some View {
+        let state=(frozen ?? session.snapshot)?.ink(design,frozen:frozen != nil) ??
+            .empty(design,orbitText("Ölçülüyor…","Measuring…"),action:nil)
+        InkMotion(state:state,visible:visible) { event in
+            if case .freeze=event {frozen=frozen == nil ? session.snapshot:nil}
+        }.onChange(of:visible && frozen==nil,initial:true){_,enabled in
+            session.request(client,kind:channel,enabled:enabled,preview:false)
+        }.onDisappear {session.request(client,kind:channel,enabled:false,preview:false)}
+    }
+}
+
+private struct InkWeather: View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var feed:ForecastSession
+    let visible:Bool
+    @State private var index=0
+    @State private var listening=false
+    private var state:InkState {
+        guard let place=tile.forecastPlace else {
+            return .empty(.rain,orbitText("Konum seçilmedi","No location selected"),action:orbitText("Konum seç","Choose location"))
+        }
+        if !feed.error.isEmpty {return .empty(.rain,feed.error,action:orbitText("Yeniden dene","Retry"))}
+        guard feed.location==place.coordinates,case .weather(let reading)=feed.value,!reading.hourlyRain.isEmpty else {
+            return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
+        }
+        let rows=reading.hourlyRain
+        return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(index,rows.count-1))
+    }
+    var body:some View {
+        InkMotion(state:state,visible:visible){event in
+            switch event {
+            case .hour(let i):index=i
+            case .configure:
+                if let place=tile.forecastPlace {feed.load(.weather,place.coordinates)}
+                else {tile.desktop?.show(tile)}
+            default:break
+            }
+        }.overlay(alignment:.bottom){
+            if case .rain=state {
+                Button {if let place=tile.forecastPlace {feed.load(.weather,place.coordinates)}} label:{
+                    Text("Open-Meteo · CC BY 4.0   ↻  "+feed.stamp).font(.system(size:8)).foregroundStyle(InkColor.gray)
+                }.buttonStyle(.plain).padding(.bottom,2).disabled(feed.loading)
+            }
+        }
+        .onChange(of:visible,initial:true){_,shown in
+            if shown && !listening {listening=true;feed.appear(.weather,place:tile.forecastPlace)}
+            if !shown && listening {listening=false;feed.disappear()}
+        }.onChange(of:tile.forecastPlace?.coordinates){_,_ in
+            index=0
+            if visible,let place=tile.forecastPlace {feed.configure(.weather,place:place)}
+        }.onDisappear {if listening {listening=false;feed.disappear()}}
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)){_ in
+            if visible {feed.resume()}
+        }
+    }
+}
+
+extension PersonalMusicTrack {
+    func ink(at date:Date)->InkState {
+        let position=fraction(at:date)
+        return .music(title,artist,playing:playing && position != 1,position:position,canSeek:target(fraction:0) != nil)
+    }
+}
+
+private struct InkMusic:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var player:PersonalMusicSession
+    let visible:Bool
+    @State private var client=UUID()
+    var body:some View {
+        Group {
+            if let track=player.track,player.issue==nil,tile.musicSource==track.identity.source {
+                InkFrames(minimumInterval:1,paused:!visible || !track.playing){tick in
+                    InkMotion(state:track.ink(at:tick),visible:visible){event in
+                        switch event {
+                        case .previous:player.send(.back)
+                        case .next:player.send(.next)
+                        case .toggle:player.send(.play)
+                        case .seek(let fraction):player.seek(fraction,identity:track.identity)
+                        default:break
+                        }
+                    }.disabled(player.pending)
+                }
+            } else {
+                let issue=player.issue?.title ?? (tile.musicSource == nil ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Parça bekleniyor","Waiting for playback"))
+                InkSurface(state:.empty(.music,issue,action:orbitText("Oynatıcı ayarları","Player settings"))){_ in tile.desktop?.show(tile)}
+            }
+        }.onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
+        .onChange(of:tile.musicSource){_,_ in player.display(client,visible:visible)}
+        .onDisappear {player.display(client,visible:false)}
+    }
+}
+
+extension CampusPlan {
+    func ink(at date:Date)->InkState {
+        let trip=window(at:date)
+        guard let route=current,let next=trip.departures.first else {
+            return .empty(.shuttle,trip.headline,action:orbitText("Hat seç","Choose route"))
+        }
+        let seconds=next.timeIntervalSince(date)
+        let remaining=seconds<=3600 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):CampusClock.format(next,"d MMM HH:mm")
+        return .shuttle(route.direction,remaining,min(1,max(0,1-seconds/1800)),scheduled:true)
+    }
+}
+private struct InkShuttle:View {
+    @ObservedObject var tile:Tile
+    let visible:Bool
+    var body:some View {
+        InkFrames(minimumInterval:30,paused:!visible){tick in
+            InkMotion(state:tile.campusPlan.ink(at:tick),visible:visible){_ in tile.desktop?.show(tile)}
+        }.task(id:visible){if visible {tile.campus.validateAlert(tile)}}
+    }
+}
+
+extension LimitReading {
+    func ink(at date:Date)->InkState {
+        guard !isStale(at:date),!windows.isEmpty else {
+            return .empty(.limits,orbitText("Güncel ölçüm yok","No current measurement"),action:orbitText("Yenile","Refresh"))
+        }
+        return .limits(windows.enumerated().map { i,w in
+            InkQuota(label:w.title(i),remaining:w.expired(at:date) ? nil:w.remaining,
+                     renewal:w.reset?.formatted(date:.abbreviated,time:.shortened))
+        })
+    }
+}
+private struct InkLimits:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:LimitSession = .shared
+    let visible:Bool
+    @State private var client=UUID()
+    @State private var confirmLogout=false
+    private var native:Bool {tile.limitProvider == .codex}
+    private func state(at date:Date)->InkState {
+        if !native {return .empty(.limits,tile.limitProvider.name,action:orbitText("Kullanım sayfası","Usage page"))}
+        if let failure=session.failure {
+            return .empty(.limits,failure.message,action:orbitText("Tekrar dene","Retry"))
+        }
+        if session.connected,let data=session.reading {return data.ink(at:date)}
+        let text=session.busy ? orbitText("Bağlanıyor…","Connecting…"):orbitText("Codex kullanımını görüntüle","View Codex usage")
+        return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):orbitText("ChatGPT ile bağlan","Connect ChatGPT"))
+    }
+    var body:some View {
+        InkFrames(minimumInterval:30,paused:!visible || !native || !session.connected){tick in
+            InkMotion(state:state(at:tick),visible:visible){_ in
+                if !native {_ = NSWorkspace.shared.open(tile.limitProvider.dashboard)}
+                else if session.busy {session.cancel()}
+                else {session.perform(session.connected ? .refresh:.connect)}
+            }
+        }.contextMenu {
+            if native && session.connected {
+                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}
+                Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}
+            }
+        }.alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout){
+            Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
+            Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
+        }.onChange(of:visible && native,initial:true){_,active in session.setVisible(client,active)}
+        .onDisappear {session.setVisible(client,false)}
+    }
+}

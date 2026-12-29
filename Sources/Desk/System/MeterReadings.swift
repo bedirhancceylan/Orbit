@@ -62,6 +62,7 @@ struct MeterReadings {
     var cpuHistory: [Double] = []
     var down: [Double] = []
     var up: [Double] = []
+    var trafficMbps:(down:Double,up:Double)?
     var download = Rate(number: "–", unit: "MB/s")
     var upload = Rate(number: "–", unit: "KB/s")
 
@@ -145,6 +146,7 @@ struct MeterSource {
         let peak = max(1, downloads.max() ?? 0, uploads.max() ?? 0)
         result.down = downloads.map { $0 / peak }
         result.up = uploads.map { $0 / peak }
+        result.trafficMbps=(rates.down*8/1e6,rates.up*8/1e6)
         result.download = MeterReadings.Rate.transfer(rates.down)
         result.upload = MeterReadings.Rate.transfer(rates.up)
         return result

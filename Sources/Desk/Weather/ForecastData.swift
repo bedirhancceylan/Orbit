@@ -20,6 +20,8 @@ struct WeatherReading {
     let place: String, condition: String, now: Int, currentCode: Int, feels: Int, minimum: Int, maximum: Int
     let rainMessage: String, intensities: [Double], hours: [ForecastHour], days: [ForecastDay]
     let times: [String], temperatures: [Double], rise: String, set: String, sun: Double?
+    // Interval start in the forecast location, paired with the following hour’s total.
+    var hourlyRain: [(hour:String, mm:Double)] = []
 }
 
 struct AtmosphereReading {
@@ -236,6 +238,7 @@ struct ForecastWebProvider: ForecastProviding {
                               minimum:lo, maximum:hi,rainMessage:message,intensities:precip.map { $0/maximum },
                               hours:temperatures, days:week, times:stride(from:0,through:10,by:2).map { names[$0] },
                               temperatures:period, rise:(rise as? String).map { String($0.suffix(5)) } ?? "–",
-                              set:(set as? String).map { String($0.suffix(5)) } ?? "–",sun:sun))
+                              set:(set as? String).map { String($0.suffix(5)) } ?? "–",sun:sun,
+                              hourlyRain:precip.enumerated().map{(String(times[index+$0.offset].suffix(5)),$0.element)}))
     }
 }

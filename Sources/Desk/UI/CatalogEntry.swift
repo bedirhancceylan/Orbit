@@ -3,36 +3,48 @@ import SwiftUI
 /// PanelID is part of existing archives. A tool keeps its Kind and no panel,
 /// even when another design uses the same Kind (e.g. Clock and Saat).
 enum CatalogEntry: Hashable, Identifiable {
+    case ink(InkDesign)
     case panel(PanelID)
     case tool(Kind)
 
+    // Keep full identity, search and restoration independent of recommendations.
+    static let secondary:Set<CatalogEntry>=[
+        .panel(.stock),.tool(.trash),.tool(.home),.tool(.temperature),.tool(.timeMachine),
+        .tool(.github),.tool(.uptime),.tool(.terminal),.tool(.password),.tool(.crypto),
+        .tool(.revenue),.tool(.news),.tool(.football),.tool(.quote),.tool(.stars),
+        .tool(.moon),.tool(.mirror)
+    ]
     var id: Self {self}
     var dragKey: String {
         switch self {
+        case .ink(let design):return "ink."+design.rawValue
         case .panel(let panel):return String(panel.rawValue)
         case .tool(let kind):return "tool."+kind.rawValue
         }
     }
     var kind: Kind {
-        switch self {case .panel(let panel):return panel.kind; case .tool(let kind):return kind}
+        switch self {case .ink(let design):return design.panel.kind;case .panel(let panel):return panel.kind; case .tool(let kind):return kind}
     }
     var name: String {
-        switch self {case .panel(let panel):return panel.name; case .tool(let kind):return kind.localizedToolName}
+        switch self {case .ink(let design):return design.name;case .panel(let panel):return panel.name; case .tool(let kind):return kind.localizedToolName}
     }
     var size: CGSize {
         switch self {
+        case .ink:return InkDesign.size
         case .panel(let panel):return panel.size
         case .tool(let kind):return kind.toolSize
         }
     }
     func subtitle(_ group:OrbitTab)->String {
         switch self {
+        case .ink:return "Ink 01  ·  320 × 168 pt"
         case .panel(let panel):return panel == .timer && group != .study ? "1 × 1  ·  2 × 1":panel.sizes
         case .tool:return "\(Int(size.width)) × \(Int(size.height)) pt"
         }
     }
     var backdrop:Int {
         switch self {
+        case .ink:return 0
         case .panel(let panel):return [3,5,2,4,1,0][panel.rawValue%6]
         case .tool(let kind):return Self.backdrops[kind] ?? 1
         }
@@ -40,23 +52,32 @@ enum CatalogEntry: Hashable, Identifiable {
     private static let backdrops=Dictionary(uniqueKeysWithValues:Kind.allCases.enumerated().map { ($0.element,[5,0,3,2,4,1][$0.offset%6]) })
     func matches(_ tile:Tile?)->Bool {
         guard let tile else{return false}
+        if let design=tile.inkDesign {return self == .ink(design)}
         if let panel=tile.panel {return self == .panel(panel)}
         return self == .tool(tile.kind)
     }
     func isFavorite(_ board:OrbitBoard)->Bool {
         switch self {
+        case .ink(let design):return board.inkFavorites?.contains(design.rawValue)==true
         case .panel(let panel):return board.favorites.contains(panel)
         case .tool(let kind):return board.toolFavorites?.contains(kind)==true
         }
     }
     func toggleFavorite(in desk:Desktop) {
+        guard desk.writable else{return}
         switch self {
+        case .ink(let design):
+            var favorites=desk.board.inkFavorites ?? []
+            if !favorites.insert(design.rawValue).inserted {favorites.remove(design.rawValue)}
+            desk.board.inkFavorites=favorites.isEmpty ? nil:favorites
+            desk.save()
         case .panel(let panel):desk.toggleFavorite(panel)
         case .tool(let kind):desk.toggleToolFavorite(kind)
         }
     }
     func draft(in desk:Desktop,group:OrbitTab = .all)->Tile {
         switch self {
+        case .ink(let design):return design.draft(desk)
         case .panel(let panel):return desk.draft(panel,in:group)
         case .tool(let kind):
             return Tile(Record(kind:kind,locked:false,finish:desk.defaultStyle,scale:desk.defaultScale),preview:true)
@@ -119,10 +140,24 @@ extension OrbitTab {
         default:return primaryTools
         }
     }
-    var catalogCount:Int {kinds.count + tools.count}
+    var inkDesigns:[InkDesign] {InkDesign.allCases.filter{ k in
+        switch self {
+        case .all,.favorites:return true
+        case .desktop:return false
+        case .study:return InkDesign.work.contains(k)
+        default:return kinds.contains(k.panel)
+        }
+    }}
+    var catalogCount:Int {kinds.count + tools.count + inkDesigns.count}
 }
 
 extension Desktop {
+    func displayedCatalog(_ query:String,group:OrbitTab,expanded:Bool=false)->[CatalogEntry] {
+        let entries=catalog(query,group:group)
+        guard !expanded,query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+              ![OrbitTab.all,.desktop,.favorites].contains(group) else{return entries}
+        return entries.filter{!CatalogEntry.secondary.contains($0)}
+    }
     func catalog(_ query:String,group:OrbitTab)->[CatalogEntry] {
         let key=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))
         let panels=lookup(query,group:group).map(CatalogEntry.panel)
@@ -138,10 +173,14 @@ extension Desktop {
             let first=group == .study ? 3:1
             result=Array(panels.prefix(first)) + tools + panels.dropFirst(first)
         }
-        guard !key.isEmpty else{return result}
+        let ink=group.inkDesigns.filter { design in
+            (group != .favorites || board.inkFavorites?.contains(design.rawValue)==true) &&
+            (key.isEmpty || design.searchKey.contains(key))
+        }.map(CatalogEntry.ink)
+        guard !key.isEmpty else{return result+ink}
         // A literal name outranks a related keyword, e.g. Pomodoro vs Timer.
         var exact=[CatalogEntry](), related=[CatalogEntry]()
-        for entry in result {
+        for entry in ink+result {
             if PanelID.normalized(entry.name)==key ||
                 (entry.matchesTool && (PanelID.normalized(entry.kind.english)==key || PanelID.normalized(entry.kind.name)==key)) {
                 exact.append(entry)
@@ -157,7 +196,7 @@ private extension CatalogEntry {
 
 extension Tile {
     func catalogMatches(_ normalized:String)->Bool {
-        normalized.isEmpty || (panel?.searchKey ?? kind.toolSearchKey).contains(normalized) ||
+        normalized.isEmpty || inkDesign?.searchKey.contains(normalized)==true || (panel?.searchKey ?? kind.toolSearchKey).contains(normalized) ||
         PanelID.normalized(modeTitle).contains(normalized)
     }
 }

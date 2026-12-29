@@ -76,17 +76,20 @@ struct MacProfile:Codable,Equatable {
         let data=try JSONEncoder().encode(self)
         try data.write(to:url,options:.atomic)
         try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
+        OrbitAdmission.noteProtection(in:url.deletingLastPathComponent())
     }
 }
 
 extension Desktop {
     var profileURL:URL {file.url.deletingLastPathComponent().appendingPathComponent("account.json")}
     @MainActor func requireFirstLogin()->Bool {
-        let fm=FileManager.default
-        let exists=fm.fileExists(atPath:profileURL.path)
-        // No lockout or account change for an existing, pre-account workspace.
-        if !exists && fm.fileExists(atPath:file.url.path) {return false}
-        let profile=exists ? try? MacProfile.read(profileURL):nil
+        let route=OrbitAdmission.inspect(file)
+        if route == .legacy {return false}
+        let profile:MacProfile?
+        if case .account(let saved)=route {
+            profile=saved
+            OrbitAdmission.noteProtection(in:profileURL.deletingLastPathComponent())
+        } else {profile=nil}
         if let profile {
             if profile.host==nil,profile.remembered != nil,
                let value=OrbitSessionVault.fetch(MacProfile.localKey),profile.accepts(value) {return false}
@@ -94,7 +97,9 @@ extension Desktop {
                 social.resume()
             }
         }
-        let window=NSWindow(contentRect:CGRect(x:0,y:0,width:510,height:min(616,(NSScreen.main?.visibleFrame.height ?? 700)-56)),
+        let space=NSScreen.main?.visibleFrame.size ?? CGSize(width:1000,height:700)
+        let width=route == .fresh ? min(908,space.width-32):510
+        let window=NSWindow(contentRect:CGRect(x:0,y:0,width:width,height:min(616,space.height-56)),
                             styleMask:[.titled,.fullSizeContentView,.miniaturizable],backing:.buffered,defer:false)
         admissionWindow=window
         window.title="Orbit"
@@ -102,13 +107,18 @@ extension Desktop {
         window.titleVisibility = .hidden
         window.isReleasedWhenClosed=false
         window.isMovableByWindowBackground=true
-        let host=NSHostingView(rootView:FirstLogin(desk:self,social:social,stored:profile,invalid:exists && profile==nil))
+        let host=NSHostingView(rootView:FirstLogin(desk:self,social:social,stored:profile,invalid:route == .blocked,welcome:route == .fresh))
         host.sizingOptions=[]
         window.contentView=host
         NSApp.setActivationPolicy(.regular)
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
+        return true
+    }
+    @MainActor func beginLocalWorkspace()->Bool {
+        guard admissionWindow != nil,!hasStarted,!quitting,OrbitAdmission.inspect(file) == .fresh else{return false}
+        admit(localOnly:true)
         return true
     }
     @MainActor func admit(localOnly:Bool=false) {
@@ -127,6 +137,8 @@ struct FirstLogin:View {
     @ObservedObject var social:Community
     let stored:MacProfile?
     var invalid=false
+    var welcome=false
+    @State private var useAccount=false
     @State private var remote=false
     @State private var first=""
     @State private var last=""
@@ -142,7 +154,18 @@ struct FirstLogin:View {
     private var isRemote:Bool {remote || stored?.host != nil}
     var body:some View {
         VStack(spacing:0) {
-            if isRemote {
+            if welcome && !useAccount && stored==nil && !invalid {
+                InkWelcome(local:{
+                    if !desk.beginLocalWorkspace() {issue=orbitText("Profil değişti. Orbit’i yeniden aç.","The profile changed. Reopen Orbit.")}
+                },account:{
+                    guard OrbitAdmission.inspect(desk.file) == .fresh else {
+                        issue=orbitText("Profil değişti. Orbit’i yeniden aç.","The profile changed. Reopen Orbit.")
+                        return
+                    }
+                    useAccount=true
+                })
+                if !issue.isEmpty {Text(issue).foregroundStyle(.orange)}
+            } else if isRemote {
                 CommunitySheet(desk:desk,model:social,required:true,onBack:stored==nil ? {remote=false}:nil)
                     .onChange(of:social.me,initial:true) {_,me in
                         guard let me,let host=social.origin else{return}
@@ -229,8 +252,14 @@ struct FirstLogin:View {
                     }.disabled(busy).padding(.horizontal,30).padding(.vertical,16).textFieldStyle(.roundedBorder)
                 }
             }
-            HStack {Spacer();Button("Orbit’ten çık"){NSApp.terminate(nil)}.buttonStyle(.link).keyboardShortcut("q",modifiers:.command)}.padding(.horizontal,28).padding(.bottom,12)
+            HStack {
+                if welcome && useAccount && !remote {
+                    Button(orbitText("Geri","Back")){useAccount=false;pass="";confirmation="";issue=""}
+                        .buttonStyle(.link).disabled(busy)
+                }
+                Spacer();Button("Orbit’ten çık"){NSApp.terminate(nil)}.buttonStyle(.link).keyboardShortcut("q",modifiers:.command)}.padding(.horizontal,28).padding(.bottom,12)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            .background(Color(nsColor:.windowBackgroundColor))
     }
     private func field(_ title:String,text:Binding<String>,index:Int,secret:Bool=false)->some View {
         VStack(alignment:.leading,spacing:4){
@@ -244,6 +273,7 @@ struct FirstLogin:View {
     }
     private func save(_ profile:MacProfile) {
         do {
+            if welcome && OrbitAdmission.inspect(desk.file) != .fresh {throw MacProfile.Issue.unavailable}
             try profile.save(desk.profileURL)
             DispatchQueue.main.async {desk.admit()}
         } catch {issue="Hesap kaydedilemedi. Disk alanını ve erişimi kontrol et."}

@@ -35,19 +35,21 @@ struct OrbitBackdrop:View {
 struct Library:View {
     @ObservedObject var desk:Desktop
     @State private var index = -1
+    @State private var expanded=false
     @FocusState private var searching:Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
-    private var choices:[CatalogEntry] {desk.catalog(desk.query,group:desk.tab)}
+    private var ink:Bool {desk.inkCollection && desk.tab == .all && desk.query.isEmpty}
+    private var choices:[CatalogEntry] {desk.displayedCatalog(desk.query,group:desk.tab,expanded:expanded)}
     private var placedResults:[Tile] {
         let key=PanelID.normalized(desk.query.trimmingCharacters(in:.whitespacesAndNewlines))
         return desk.items.filter { $0.catalogMatches(key) }
     }
     private func count(_ tab:OrbitTab)->Int {
         switch tab {
-        case .favorites:return desk.board.favorites.count + (desk.board.toolFavorites?.count ?? 0)
+        case .favorites:return desk.catalog("",group:.favorites).count
         case .desktop:return desk.current.placements.count
-        default:return tab.catalogCount
+        default:return desk.displayedCatalog("",group:tab,expanded:tab==desk.tab && expanded).count
         }
     }
     var body:some View {
@@ -59,7 +61,7 @@ struct Library:View {
                 VStack(spacing:0){
                     toolbar(mini)
                     if let note=desk.failure ?? desk.message {banner(note)}
-                    browser
+                    browser(width:proxy.size.width-(mini ? 0:175)-(!narrow && desk.editing != nil ? 385:0)-44)
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 if !narrow,let tile=desk.editing {
                     Divider()
@@ -85,7 +87,8 @@ struct Library:View {
         .background(Button(""){searching=true}.keyboardShortcut("f").hidden())
         .onChange(of:desk.searchRequest){_,_ in if !desk.hubIsVisible {searching=true}}
         .onChange(of:desk.query){_,_ in index = -1}
-        .onChange(of:desk.tab){_,_ in index = -1;desk.editing=nil}
+        .onChange(of:desk.tab){_,_ in index = -1;desk.editing=nil;expanded=false}
+        .onChange(of:desk.inkCollection){_,_ in index = -1;desk.editing=nil}
         .onExitCommand {
             if desk.editing != nil {desk.editing=nil}
             else if searching || !desk.query.isEmpty {searching=false;desk.query=""}
@@ -100,21 +103,31 @@ struct Library:View {
             }.padding(.leading,5).padding(.top,32).padding(.bottom,4)
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:2) {
-                    ForEach(OrbitTab.allCases){t in
+                    Button {desk.inkCollection=true;desk.tab = .all;desk.query=""} label:{
+                        HStack(spacing:8){
+                            Image(systemName:"square.grid.2x2.fill").frame(width:19)
+                            Text(orbitText("Seçki","Collection")).font(.system(size:13,weight:.semibold))
+                            Spacer()
+                            Text("Ink 01").font(.system(size:11,weight:.medium)).opacity(0.75)
+                        }.padding(.horizontal,8).frame(height:32).contentShape(Rectangle())
+                        .foregroundStyle(ink ? Color.white:Color.primary)
+                        .background(ink ? Color.rgb(0x191b20):Color.clear,in:RoundedRectangle(cornerRadius:10))
+                    }.buttonStyle(.plain)
+                    ForEach(ink ? [OrbitTab.all,.favorites,.desktop]:OrbitTab.allCases){t in
                         if t == .study {
                             Text(orbitText("Kategoriler","Categories")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading,11).padding(.top,12).padding(.bottom,5)
                         }
-                        Button {desk.tab=t;desk.query=""} label:{
+                        Button {desk.inkCollection=false;desk.tab=t;desk.query=""} label:{
                             HStack(spacing:8){
                                 Image(systemName:t.info.1).font(.system(size:14)).frame(width:19)
-                                    .foregroundStyle(desk.tab==t ? .white:scheme == .dark ? Color.periwinkle:Color.indigo)
-                                Text(t.info.0).font(.system(size:13,weight:desk.tab==t ? .semibold:.regular)).lineLimit(1).minimumScaleFactor(0.86)
+                                    .foregroundStyle(!ink && desk.tab==t ? .white:scheme == .dark ? Color.periwinkle:Color.indigo)
+                                Text(t.info.0).font(.system(size:13,weight:!ink && desk.tab==t ? .semibold:.regular)).lineLimit(1).minimumScaleFactor(0.86)
                                 Spacer(minLength:0)
                                 Text(String(count(t))).monospacedDigit()
-                                    .font(.system(size:11,weight:.medium)).opacity(desk.tab == t ? 0.92:0.60)
+                                    .font(.system(size:11,weight:.medium)).opacity(!ink && desk.tab == t ? 0.92:0.60)
                             }.padding(.horizontal,8).frame(height:30).contentShape(Rectangle())
-                             .foregroundStyle(desk.tab==t ? Color.white:Color.primary)
-                             .background(desk.tab==t ? Color.rgb(0x6261e4):Color.clear,in:RoundedRectangle(cornerRadius:10,style:.continuous))
+                             .foregroundStyle(!ink && desk.tab==t ? Color.white:Color.primary)
+                             .background(!ink && desk.tab==t ? Color.rgb(0x6261e4):Color.clear,in:RoundedRectangle(cornerRadius:10,style:.continuous))
                         }.buttonStyle(.plain)
                     }
                 }
@@ -128,7 +141,14 @@ struct Library:View {
     }
     private func toolbar(_ mini:Bool)->some View {
         HStack(spacing:12){
-            if mini {Picker("",selection:$desk.tab){ForEach(OrbitTab.allCases){t in Text(t.info.0).tag(t)}}.labelsHidden().frame(width:116)}
+            if mini {
+                Picker("",selection:Binding(get:{ink ? "ink":desk.tab.rawValue},set:{value in
+                    desk.inkCollection=value=="ink";desk.tab=OrbitTab(rawValue:value) ?? .all;desk.query=""
+                })) {
+                    Text("Ink 01").tag("ink")
+                    ForEach(OrbitTab.allCases){t in Text(t.info.0).tag(t.rawValue)}
+                }.labelsHidden().frame(width:116)
+            }
             HStack(spacing:7){
                 Image(systemName:"magnifyingglass")
                 TextField(mini ? orbitText("Ara","Search"):orbitText("Widget ara","Search widgets"),text:$desk.query).textFieldStyle(.plain)
@@ -175,11 +195,13 @@ struct Library:View {
             } else { Button {desk.message=nil} label:{Image(systemName:"xmark")} }
         }.padding(9).background(.orange.opacity(0.1)).padding(.horizontal,16)
     }
-    private var browser:some View {
+    private func browser(width:CGFloat)->some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment:.leading,spacing:17) {
-                    if desk.tab == .all && desk.query.isEmpty {Feature(desk:desk).id(desk.firstRun.description+desk.defaultStyle.rawValue)}
+                    if ink {
+                        InkCollection(desk:desk,width:width,selection:$index)
+                    } else {
                     heading
                     if desk.tab == .desktop {
                         placed
@@ -193,10 +215,19 @@ struct Library:View {
                                          star:{id.toggleFavorite(in:desk)},add:{desk.pin(id.draft(in:desk,group:desk.tab))}).id(id)
                             }
                         }.id(desk.tab.rawValue+desk.defaultStyle.rawValue)
+                        if desk.query.isEmpty && ![OrbitTab.all,.favorites,.desktop].contains(desk.tab) &&
+                            (expanded || found.count<desk.tab.catalogCount) {
+                            Button(expanded ? orbitText("Daha az göster","Show fewer"):orbitText("Diğerlerini göster","Show more")){
+                                expanded.toggle()
+                                index = -1
+                            }.buttonStyle(.link).frame(maxWidth:.infinity)
+                        }
+                    }
                     }
                 }.padding(.horizontal,22).padding(.bottom,24)
-            }.onChange(of:index){_,i in let list=choices;if list.indices.contains(i){proxy.scrollTo(list[i],anchor:.center)}}
-        }.id(desk.tab)
+            }.onChange(of:index){_,i in if ink,InkDesign.allCases.indices.contains(i) {proxy.scrollTo(InkDesign.allCases[i],anchor:.center)}
+                else if choices.indices.contains(i){proxy.scrollTo(choices[i],anchor:.center)}}
+        }.id(ink ? "ink":desk.tab.rawValue)
     }
     private var empty:some View {
         ContentUnavailableView(desk.tab == .favorites && desk.query.isEmpty ? orbitText("Yıldızla favorilerine ekle","Star a widget to add it here"):orbitText("Eşleşme yok","No matches"),systemImage:desk.tab == .favorites ? "star":"magnifyingglass")
@@ -205,6 +236,18 @@ struct Library:View {
         HStack(alignment:.firstTextBaseline){
             Text(desk.tab == .all ? orbitText("Widget kataloğu","Widget catalog"):desk.tab.info.0).font(.system(size:21,weight:.bold,design:.rounded))
             Spacer()
+            if desk.tab == .all && desk.query.isEmpty {
+                Menu(orbitText("Klasik düzen","Classic layout")) {
+                    Button(orbitText("Beş kartı ekle","Add five cards")) {
+                        desk.addExamples()
+                        if !desk.firstRun {desk.tab = .desktop}
+                    }.disabled(!desk.writable || desk.arranging)
+                    Divider()
+                    ForEach(ProfileType.personal.starters.map(\.0),id:\.self) {id in
+                        Button(id.name) {desk.editing=desk.draft(id)}
+                    }
+                }.fixedSize()
+            }
             if desk.tab != .desktop {
                 Button {desk.connectionsVisible=true} label:{
                     Label(orbitText("Bağlantılar","Connections"),systemImage:"antenna.radiowaves.left.and.right")
@@ -241,62 +284,16 @@ struct Library:View {
         }
     }
     private func adjust(_ delta:Int){
-        let count=choices.count
+        let count=ink ? InkDesign.allCases.count:choices.count
         guard count>0 else{return}
         index=min(count-1,max(0,index+delta))
     }
     private func pick(){
+        if ink {desk.editing=InkDesign.allCases[max(0,min(index,InkDesign.allCases.count-1))].draft(desk);return}
         let list=choices
         if desk.tab == .desktop {
             if let t=placedResults.first {desk.editing=t}
         } else if !list.isEmpty {desk.editing=list[min(max(0,index),list.count-1)].draft(in:desk,group:desk.tab)}
-    }
-}
-
-private struct Feature:View {
-    @ObservedObject var desk:Desktop
-    @State private var page=0
-    @State private var drafts=[PanelID:Tile]()
-    private var panels:[PanelID]{desk.firstRun ? [.weather,.timer,.clock,.batteries,.system]:[.friends,.timer,.shuttle]}
-    var body:some View {
-        let id=panels[min(page,panels.count-1)]
-        let title=desk.firstRun ? orbitText("İlk masaüstün","Your first desktop"):(id == .timer ? orbitText("Ders Odak","Study Focus"):id.name)
-        let group:OrbitTab=desk.firstRun ? .all:.study
-        GeometryReader{geo in
-            let width=geo.size.width
-            let fit=min(1.12,164/id.size.height,width*0.48/id.size.width)
-            HStack(spacing:6){
-                VStack(alignment:.leading,spacing:8){
-                    Text(desk.firstRun ? orbitText("ÖNERİLEN DÜZEN","SUGGESTED LAYOUT"):orbitText("ORBIT  •  KAMPÜS","ORBIT  •  CAMPUS")).tracking(1.6).font(.system(size:10,weight:.semibold)).opacity(0.8)
-                    Text(title).font(.system(size:27,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.68)
-                    Text(desk.firstRun ? orbitText("Hava, Timer, saat, pil ve sistem","Weather, timer, clock, battery and system") :
-                         id == .friends ? orbitText("Sayaçlarını takip et, çalışma durumunu arkadaşlarınla paylaş.","Track your timers and share your study status with friends.") :
-                         id == .timer ? orbitText("Derslere göre net çalışma süreni gör.","Track net study time by subject.") :
-                         orbitText("Servise yetişmek için çıkış saatini gör.","Check when to leave for your shuttle."))
-                    .font(.callout).opacity(0.86).lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                    Button {
-                        if desk.firstRun {desk.addExamples();if !desk.firstRun {desk.tab = .desktop}}
-                        else {desk.editing=desk.draft(id,in:group)}
-                    } label:{
-                        Label(desk.firstRun ? orbitText("5 kartı uygula","Apply 5 cards"):orbitText("İncele","Explore"),systemImage:desk.firstRun ? "plus":"arrow.up.right")
-                            .font(.system(size:12,weight:.semibold)).foregroundStyle(Color.rgb(0x21204e))
-                            .padding(.horizontal,15).frame(height:29).background(.white,in:Capsule())
-                    }.buttonStyle(.plain).padding(.top,5)
-                }.frame(maxWidth:.infinity,alignment:.leading)
-                CatalogButton(desk:desk,key:"feature.\(id.rawValue)",source:{desk.draft(id,in:group)}) {
-                    Card(tile:drafts[id] ?? desk.draft(id,in:group)).scaleEffect(fit).frame(width:width*0.48,height:164).allowsHitTesting(false).accessibilityHidden(true)
-                }.buttonStyle(.plain).accessibilityLabel(id.name)
-            }.padding(.horizontal,width<600 ? 18:30).frame(width:width,height:190).foregroundStyle(Color.white)
-            .background{OrbitBackdrop()}
-            .overlay(alignment:.bottom){
-                HStack(spacing:1){
-                    ForEach(panels.indices,id:\.self){i in
-                        Button{page=i} label:{Capsule().fill(.white.opacity(i==page ? 1:0.38)).frame(width:i==page ? 15:5,height:5).frame(width:18,height:16)}
-                            .buttonStyle(.plain).accessibilityLabel(panels[i].name)
-                    }
-                }.padding(.bottom,2)
-            }
-        }.onAppear {drafts=Dictionary(uniqueKeysWithValues:panels.map{($0,desk.draft($0,in:group))})}.frame(height:190).clipShape(RoundedRectangle(cornerRadius:21,style:.continuous))
     }
 }
 
@@ -318,9 +315,10 @@ private struct Showcase:View {
                 GeometryReader { geo in
                     let fit=min(1,(geo.size.width-24)/entry.size.width,159/entry.size.height)
                     ZStack {
-                        OrbitBackdrop(mode:entry.backdrop)
+                        if case .ink=entry {Color.secondary.opacity(0.06)} else {OrbitBackdrop(mode:entry.backdrop)}
                         Group {
                             switch entry {
+                            case .ink(let design):InkPreview(design:design,active:hover || selected)
                             case .panel:if let mock {Card(tile:mock)}
                             case .tool(let kind):ToolThumbnail(kind:kind,style:style)
                             }
@@ -338,7 +336,7 @@ private struct Showcase:View {
                         Text(entry.subtitle(group)).font(.caption).foregroundStyle(.secondary)
                     }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }
-                Button(action:star){Image(systemName:favorite ? "star.fill":"star").foregroundStyle(favorite ? Color.orange:Color.secondary).frame(width:22,height:24)}.help(orbitText("Favoriler","Favorites"))
+                Button(action:star){Image(systemName:favorite ? "star.fill":"star").foregroundStyle(favorite ? Color.orange:Color.secondary).frame(width:22,height:24)}.disabled(!desk.writable).help(orbitText("Favoriler","Favorites"))
                 Button(action:add){Image(systemName:"plus").font(.system(size:13,weight:.semibold)).foregroundStyle(Color.accentColor).frame(width:27,height:27).background(.tint.opacity(0.13),in:Circle())}.help(orbitText("Masaüstüne ekle","Add to desktop"))
             }.buttonStyle(.plain).padding(.horizontal,4)
         }.onAppear{

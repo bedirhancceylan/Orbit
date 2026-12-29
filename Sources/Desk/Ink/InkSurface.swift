@@ -1,0 +1,321 @@
+import SwiftUI
+
+enum InkDesign: String, CaseIterable, Identifiable {
+    case tasks, study, upcoming, today, timer, battery, rain, music, cpu, shuttle, limits, network
+    static let work:[Self]=[.tasks,.study,.upcoming,.today]
+    var id: Self {self}
+    static let size=CGSize(width:320,height:168)
+    var name:String {
+        switch self {
+        case .tasks:return orbitText("Bugünün Üçü","Today's Three")
+        case .upcoming:return orbitText("Sıradaki ve Teslimler","Upcoming & Deadlines")
+        case .today:return orbitText("Bugünkü çalışma","Study today")
+        case .timer:return "Timer"
+        case .battery:return orbitText("Pil","Battery")
+        case .rain:return orbitText("Yağış tahmini","Rain Forecast")
+        case .music:return orbitText("Müzik","Music Player")
+        case .study:return orbitText("Ders Odak","Study Focus")
+        case .cpu:return orbitText("CPU ve Bellek","CPU & Memory")
+        case .shuttle:return orbitText("Kampüs servisi","Campus Shuttle")
+        case .limits:return orbitText("AI Limitleri","AI Limits")
+        case .network:return orbitText("Ağ etkinliği","Network Activity")
+        }
+    }
+
+    // Isolated, deterministic catalog artwork. Never applied to a Record.
+    var sample: InkState {
+        switch self {
+        case .tasks:return .tasks([.init(title:orbitText("Raporu yaz","Write report"),course:orbitText("Fizik","Physics")),
+                                   .init(title:orbitText("Problem seti","Problem set"),course:orbitText("Matematik","Mathematics")),
+                                   .init(title:orbitText("Notları düzenle","Organize notes"),course:"",done:true)])
+        case .upcoming:return .upcoming(.init(title:orbitText("Fizik dersi","Physics"),stamp:"14:30",detail:orbitText("30 dk kaldı","30 min left"),position:0.5,page:1,count:3))
+        case .today:return .today(.sample)
+        case .timer:return .timer(left:876,total:1500,running:true,caption:orbitText("25 dk","25 min"),study:false,rest:false,canSet:false)
+        case .battery:return .battery(0.74,charging:true,plugged:true)
+        case .rain:return .rain((10...20).map{String($0)+":00"},[0.4,0.9,1.3,2.1,3.2,2.6,1.8,1.1,0.5,0.2,0],selected:4)
+        case .music:return .music("Sunlit","Mira West",playing:true,position:0.34,canSeek:false)
+        case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
+        case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
+        case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
+        case .limits:return .limits([.init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:"16:40"),.init(label:orbitText("7 gün","7 days"),remaining:42,renewal:orbitText("Cuma","Friday"))])
+        case .network:return .network(86.4,12.8)
+        }
+    }
+}
+
+struct InkQuota {
+    var label:String
+    var remaining:Double?
+    var renewal:String?
+}
+
+enum InkState {
+    case tasks([InkTask])
+    case upcoming(InkEvent)
+    case today(InkDay)
+    case timer(left:Double,total:Double,running:Bool,caption:String,study:Bool,rest:Bool,canSet:Bool)
+    case battery(Double,charging:Bool,plugged:Bool)
+    case rain([String],[Double],selected:Int)
+    case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
+    case cpu(Double,[Double],String,Double?,frozen:Bool)
+    case shuttle(String,String,Double,scheduled:Bool)
+    case limits([InkQuota])
+    case network(Double,Double)
+    case empty(InkDesign,String,action:String?)
+    var moves:Bool {
+        switch self {
+        case let .timer(left,_,running,_,_,rest,_):return running && left>0 && !rest
+        case let .music(_,_,playing,_,_):return playing
+        case let .battery(value,charging,_):return charging && value<1
+        case let .rain(_,values,_):return values.contains{$0>0}
+        case let .limits(values):return values.contains{($0.remaining ?? 0)>0}
+        case let .network(down,up):return down>0 || up>0
+        case let .shuttle(_,_,progress,scheduled):return scheduled && progress>0 && progress<1
+        default:return false
+        }
+    }
+    func demoFrame(_ elapsed:Double)->Self {
+        guard case let .timer(left,total,true,caption,study,rest,canSet)=self else{return self}
+        return .timer(left:left-elapsed.truncatingRemainder(dividingBy:max(1,left)),total:total,running:true,
+                      caption:caption,study:study,rest:rest,canSet:canSet)
+    }
+    func animate(visible:Bool,reduced:Bool)->Bool {visible && !reduced && moves}
+}
+
+enum InkAction {
+    case startTask(Int,Int?), mark(Int), finish, shortBreak, minutes(Int)
+    case toggle, reset, configure, previous, next, setTime(Double), seek(Double), hour(Int), freeze, route
+}
+
+struct InkSurface: View {
+    #if ORBIT_INK_QA
+    static var painted:((Double,Double)->Void)?
+    #endif
+    typealias C=InkColor
+    let state:InkState
+    var time:Double=0.65
+    var focusID:UUID?=nil
+    var action:(InkAction)->Void = {_ in}
+    @State private var revealed=Set<Int>()
+    @FocusState private var focusControl:Bool
+    @State private var dialStart:Double?
+    private func number(_ x:Double)->String {
+        String(format:"%.1f",x).replacingOccurrences(of:".",with:orbitText(",","."))
+    }
+    private func clock(_ left:Double)->String {
+        let s=max(0,Int(ceil(left)))
+        if s>=3600 {return String(format:"%d:%02d:%02d",s/3600,s/60%60,s%60)}
+        return String(format:"%02d:%02d",s/60,s%60)
+    }
+    private func label(_ text:String,_ x:Double,_ y:Double,_ width:Double,_ size:Double,_ color:Color=C.white,_ align:Alignment = .leading)->some View {
+        Text(text).font(.system(size:size,weight:.medium)).monospacedDigit()
+            .tracking(size>27 ? -1.15:0).lineLimit(1).minimumScaleFactor(0.57)
+            .foregroundStyle(color).frame(width:width,alignment:align).position(x:x+width/2,y:y)
+    }
+    private func control(_ icon:String,_ title:String,_ x:Double,_ y:Double,_ width:Double,_ fg:Color,_ bg:Color,_ event:InkAction)->some View {
+        Button {action(event)} label:{
+            Image(systemName:icon).font(.system(size:18,weight:.bold)).foregroundStyle(fg)
+                .frame(width:width,height:36).background(bg,in:Capsule())
+                .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+        }.accessibilityLabel(title).help(title).position(x:x,y:y)
+    }
+    // Compensate for the folded petal radius in the supplied artwork.
+    // Progress still comes directly from the same clock as the countdown.
+    static func bloomRect(_ p:Double)->CGRect {
+        func smooth(_ value:Double)->Double {
+            let u=min(1,max(0,value))
+            return u*u*(3-2*u)
+        }
+        let bud=0.33+0.645*smooth(p/0.69)+0.025*p
+        let radius=bud*(0.70+0.30*smooth((p-0.345)/0.324))
+        let scale=(0.78+0.22*p)/radius
+        return CGRect(x:230-73*scale,y:84-75*scale,width:146*scale,height:150*scale)
+    }
+    private var art:some View {
+        Canvas { ctx,_ in
+            let d=InkDrawing(ctx:ctx,time:time)
+            switch state {
+            case let .timer(left,total,_,_,study,rest,_):
+                #if ORBIT_INK_QA
+                Self.painted?(left,time)
+                #endif
+                let fraction=min(1,max(0,left/max(total,1)))
+                if study {
+                    let p=rest ? 1:1-fraction
+                    InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
+                } else {d.dial(left:left,fraction:fraction)}
+            case let .battery(level,charging,_):d.battery(level:level,charging:charging && level<1)
+            case let .rain(_,values,selected):d.rain(values,selected:selected)
+            case let .music(_,_,playing,position,_):
+                InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)
+                d.waveform(position)
+            case let .cpu(load,cores,_,ram,_):d.cpu(cores:cores.isEmpty ? [load]:cores,memory:ram)
+            case let .shuttle(_,_,progress,_):d.shuttle(progress:progress)
+            case let .limits(quotas):
+                for (i,q) in quotas.prefix(2).enumerated(){
+                    d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:q.remaining.map{$0/100},right:i==1)
+                }
+            case let .network(down,up):d.network(down:down,up:up)
+            case .empty,.today,.upcoming,.tasks:break
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+    var body:some View {
+        ZStack {
+            C.black
+            art
+            switch state {
+            case let .tasks(rows):InkTaskList(rows:rows,action:action)
+            case let .today(day):InkDayView(day:day,action:action)
+            case let .upcoming(event):InkEventView(event:event,action:action)
+            case let .timer(left,_,run,caption,study,rest,canSet):
+                timer(left,run,caption,study,rest,canSet)
+            case let .battery(level,charging,plugged):
+                label("\(Int((level*100).rounded()))%",19,40,141,44)
+                Label(level>=1 ? orbitText("Tam dolu","Full"):charging ? orbitText("Şarj oluyor","Charging"):plugged ? orbitText("Adaptör","Plugged in"):orbitText("Pilde","On battery"),systemImage:charging ? "bolt.fill":plugged ? "powerplug.fill":"battery.50")
+                    .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(charging ? C.green:C.gray).frame(width:132,height:33)
+                    .background(charging ? C.hex(0x102f20):C.hex(0x26282b),in:Capsule()).position(x:233,y:40)
+            case let .rain(hours,values,selected):rain(hours,values,selected)
+            case let .music(title,artist,playing,position,canSeek):music(title,artist,playing,position,canSeek)
+            case let .cpu(load,_,ram,_,frozen):
+                label("CPU",22,31,46,16,C.violet)
+                control(frozen ? "play.fill":"pause.fill",frozen ? orbitText("Ölçümü sürdür","Resume sampling"):orbitText("Ölçümü duraklat","Pause sampling"),77,30,36,C.violet,.clear,.freeze)
+                label("\(Int((load*100).rounded()))%",19,77,116,45)
+                label("RAM",22,126,45,15,C.gray)
+                label(ram,70,126,215,15)
+            case let .shuttle(route,remaining,_,scheduled):
+                label(route,22,24,220,17)
+                label(remaining,20,56,130,31,C.gold)
+                if scheduled {label(orbitText("Tarifeye göre","Scheduled"),159,46,108,12,C.white,.trailing)}
+                control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
+            case let .limits(values):
+                ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
+                    quota(i,q).position(x:values.count==1 ? 160:85+Double(i)*150,y:84)
+                }
+            case let .network(down,up):
+                rate(down,false).position(x:84,y:37)
+                rate(up,true).position(x:237,y:37)
+            case let .empty(.upcoming,message,option):
+                InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekleyin.","Add an event for today."),button:option,action:action)
+            case let .empty(kind,message,option):
+                VStack(alignment:.leading,spacing:9) {
+                    Text(kind.name).font(.system(size:20,weight:.semibold))
+                    Text(message).font(.system(size:14)).foregroundStyle(C.gray).lineLimit(3).minimumScaleFactor(0.78)
+                    if let option {
+                        Button {action(.configure)} label:{
+                            Label(option,systemImage:"arrow.up.right").font(.system(size:13,weight:.semibold))
+                                .padding(.horizontal,14).frame(height:32).background(.white.opacity(0.13),in:Capsule())
+                        }
+                    }
+                }.frame(width:272,alignment:.leading)
+            }
+        }.foregroundStyle(C.white).buttonStyle(.plain).frame(width:320,height:168)
+            .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
+    }
+    @ViewBuilder private func timer(_ left:Double,_ running:Bool,_ caption:String,_ study:Bool,_ rest:Bool,_ canSet:Bool)->some View {
+        let title=running ? orbitText("Duraklat","Pause"):left==0 ? orbitText("Tamam","Done"):canSet ? orbitText("Başlat","Start"):orbitText("Devam et","Resume")
+        if study {
+            label(caption,21,31,138,17,C.lime)
+            label(clock(left),18,77,142,48)
+            Button {action(.toggle)} label:{
+                Text(title).font(.system(size:16,weight:.semibold)).foregroundStyle(C.black)
+                    .padding(.horizontal,14).frame(height:34).background(C.lime,in:Capsule())
+                    .frame(width:103,height:44,alignment:.leading).contentShape(Rectangle())
+            }.focused($focusControl).position(x:72,y:129)
+                .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)){note in
+                    if let tile=note.object as? Tile,tile.id==focusID {focusControl=true}
+                }
+            Menu {
+                if canSet {
+                    Button(orbitText("25 dakika","25 minutes")){action(.minutes(25))}
+                    Button(orbitText("50 dakika","50 minutes")){action(.minutes(50))}
+                } else {
+                    if !rest && left>0 {Button(orbitText("Bitir","Finish")){action(.finish)}}
+                    if !rest {Button(orbitText("5 dk mola","5 min break")){action(.shortBreak)}}
+                    Button(orbitText("Sıfırla","Reset")){action(.reset)}
+                }
+                Button(orbitText("Ayarlar","Settings")){action(.configure)}
+            } label:{Color.clear.frame(width:34,height:38).contentShape(Rectangle())}
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:34,height:38).inkMenuIcon()
+                .accessibilityLabel(orbitText("Odak seçenekleri","Focus options")).widgetInput().position(x:137,y:129)
+        } else {
+            Image(systemName:"stopwatch").font(.system(size:19,weight:.semibold)).foregroundStyle(C.orange).position(x:31,y:30)
+            label(caption,49,31,108,17,C.orange)
+            label(clock(left),19,77,137,46)
+            control(running ? "pause.fill":left==0 ? "checkmark":"play.fill",title,52,130,63,C.black,C.orange,.toggle)
+            control("arrow.counterclockwise",orbitText("Sıfırla","Reset"),118,130,52,C.white,C.hex(0x27282b),.reset)
+            if canSet {
+                Color.clear.frame(width:138,height:138).contentShape(Circle())
+                    .gesture(DragGesture(minimumDistance:3).onChanged{v in
+                        if dialStart==nil {dialStart=left}
+                        let seconds=(dialStart ?? left)+60*(v.translation.width/5).rounded()
+                        action(.setTime(min(86400,max(1,seconds))))
+                    }.onEnded{_ in dialStart=nil})
+                    .accessibilityElement().accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(clock(left))
+                    .accessibilityAdjustableAction{action(.setTime(min(86400,max(1,left+($0 == .increment ? 60:-60)))))}
+                    .widgetInput().position(x:232,y:84)
+            }
+        }
+    }
+    @ViewBuilder private func rain(_ labels:[String],_ values:[Double],_ selected:Int)->some View {
+        if labels.indices.contains(selected),values.indices.contains(selected) {
+            Image(systemName:"cloud.rain.fill").font(.system(size:30)).foregroundStyle(C.blue).position(x:41,y:32)
+            label(number(values[selected])+" mm",72,33,142,27)
+            label(labels[selected],217,34,81,20,C.blue,.trailing)
+            let step=286.0/Double(values.count)
+            ForEach(values.indices,id:\.self){i in
+                if i%2==0 {
+                    label(String(labels[i].prefix(2)),17+step*(Double(i)+0.5)-15,147,30,14,i==selected ? C.white:C.gray,.center)
+                }
+            }
+            Color.clear.frame(width:286,height:97).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
+                .focusable().onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
+                    let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
+                    action(.hour(max(0,min(values.count-1,next))));return .handled
+                }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
+                .accessibilityValue(labels[selected]+" · "+number(values[selected])+" mm")
+                .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
+                .widgetInput().position(x:160,y:104)
+        }
+    }
+    @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {
+        label(title,160,34,143,23)
+        label(artist,161,61,141,16,C.gray)
+        if canSeek,let position {
+            Color.clear.frame(width:143,height:38).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).onEnded{action(.seek(max(0,min(1,$0.location.x/143))))})
+                .accessibilityElement().accessibilityLabel(orbitText("Parça konumu","Track position"))
+                .accessibilityValue("\(Int(position*100))%")
+                .accessibilityAdjustableAction{action(.seek(min(1,max(0,position+($0 == .increment ? 0.05:-0.05)))))}
+                .widgetInput().position(x:231,y:89)
+        }
+        control("backward.end.fill",orbitText("Önceki","Previous"),180,130,39,C.white,.clear,.previous)
+        control(playing ? "pause.fill":"play.fill",playing ? orbitText("Duraklat","Pause"):orbitText("Oynat","Play"),230,130,36,C.black,C.red,.toggle)
+        control("forward.end.fill",orbitText("Sonraki","Next"),281,130,39,C.white,.clear,.next)
+    }
+    private func quota(_ i:Int,_ value:InkQuota)->some View {
+        Button {
+            if !revealed.insert(i).inserted {revealed.remove(i)}
+        } label:{
+            VStack(spacing:12) {
+                Group {
+                    if revealed.contains(i),let reset=value.renewal {
+                        VStack {Text(orbitText("Yenileme","Reset")).font(.system(size:13));Text(reset).font(.system(size:18,weight:.semibold))}
+                    } else {
+                        Text(value.remaining.map{"\(Int($0.rounded()))%"} ?? "—").font(.system(size:30,weight:.semibold)).monospacedDigit()
+                    }
+                }.frame(width:104,height:110).background(revealed.contains(i) ? C.black.opacity(0.72):Color.clear,in:Circle())
+                Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(i==0 ? C.mint:C.sky)
+            }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
+        }.disabled(value.renewal==nil)
+    }
+    private func rate(_ value:Double,_ upload:Bool)->some View {
+        HStack(spacing:6) {
+            Image(systemName:upload ? "arrow.up":"arrow.down").font(.system(size:23,weight:.bold)).foregroundStyle(upload ? C.purple:C.cyan)
+            Text(number(value)).font(.system(size:26,weight:.medium)).monospacedDigit()
+            Text("Mbps").font(.system(size:13)).foregroundStyle(C.gray)
+        }.lineLimit(1).minimumScaleFactor(0.6).frame(width:145)
+    }
+}

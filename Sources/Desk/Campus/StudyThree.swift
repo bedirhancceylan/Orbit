@@ -78,7 +78,7 @@ struct ThreeFace:View {
     }
 }
 
-private extension StudyAction {
+extension StudyAction {
     // Avoid copying a private third-party reminder title to the focus archive.
     var focusLabel:String {
         if !course.isEmpty { return course }

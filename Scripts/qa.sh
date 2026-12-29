@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 source Scripts/sources.sh
 mode="${1:-}"; shift || true
 case "$mode" in
+    ink) tests=(InkQA);;
+    ink-energy) tests=(InkEnergy);;
     smoke) tests=(Smoke Interaction Presentation LocalReadings);;
     community) tests=(CommunityQA);;
     focus) tests=(FocusQA);;
@@ -13,7 +15,7 @@ case "$mode" in
     quota-clock) tests=(QuotaClock);;
     live-preview) tests=(LivePreview);;
     preview) tests=(Entry);;
-    *) echo "Use smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
+    *) echo "Use ink, ink-energy, smoke, community, focus, placement, controls, quota-clock, preview or live-preview." >&2; exit 2;;
 esac
 out="$PWD/.build/QA"
 mkdir -p "$out/Modules" "$PWD/.build/Review"
@@ -21,7 +23,7 @@ run="$(mktemp -d "$out/run.XXXXXXXX")"
 trap 'rm -rf -- "$run"' EXIT
 mkdir -p "$run/home" "$run/tmp"
 export HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp" ORBIT_TEST_ROOT="$run/tmp"
-common=(-swift-version 5 -target "$(uname -m)-apple-macosx15.0" -module-cache-path "$out/Modules" -I "$out" -L "$out")
+common=(-DORBIT_INK_QA -swift-version 5 -target "$(uname -m)-apple-macosx15.0" -module-cache-path "$out/Modules" -I "$out" -L "$out")
 # One static test module per compiler/SDK/source revision. Test processes and
 # HOME directories remain independent. Never include QA code in Orbit.app.
 source_id="$({ xcrun swiftc --version 2>&1; xcrun --show-sdk-path; uname -m; shasum -a 256 Scripts/qa.sh Scripts/sources.sh Sources/Engine/*.swift "${desk_library[@]}"; } | shasum -a 256 | cut -d' ' -f1)"

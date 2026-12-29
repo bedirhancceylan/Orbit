@@ -4,7 +4,9 @@ struct Card: View {
     @ObservedObject var tile: Tile
     var shadow = true
     var body: some View {
-        if let id = tile.panel {
+        if let ink=tile.inkDesign {
+            InkFace(tile:tile,design:ink)
+        } else if let id = tile.panel {
             WidgetSurface(size:tile.size,style:tile.finish,bright:id == .weather,shadow:shadow) {
                 switch id {
                 case .timer:

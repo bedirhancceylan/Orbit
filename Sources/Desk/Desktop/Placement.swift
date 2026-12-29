@@ -118,7 +118,7 @@ final class PlacementPanel:NSPanel {
         let surface=PlacementSurface(frame:CGRect(origin:.zero,size:cardSize))
         let dummy=Tile(source.record,preview:true)
         let art=ScaledFace(tile:dummy,shadow:false)
-            .overlay(RoundedRectangle(cornerRadius:Metrics.radius(dummy.size)*dummy.scale)
+            .overlay(RoundedRectangle(cornerRadius:dummy.cardRadius*dummy.scale)
                 .strokeBorder(.white.opacity(0.85),style:StrokeStyle(lineWidth:1.5,dash:[5,4])))
             .frame(width:cardSize.width,height:cardSize.height)
             .allowsHitTesting(false)

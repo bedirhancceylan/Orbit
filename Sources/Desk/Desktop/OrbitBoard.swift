@@ -127,7 +127,8 @@ struct OrbitProfile:Codable,Equatable,Identifiable {
         let sizes=Dictionary(uniqueKeysWithValues:placements.compactMap { loc -> (UUID,CGSize)? in
             guard let row=rows[loc.id] else {return nil}
             let size:CGSize
-            if row.kind == .timer && loc.compact && row.options["orbitMode"] != "focus" {size=Metrics.grid(1,1)}
+            if InkDesign.resolve(row.panel,row.options) != nil {size=InkDesign.size}
+            else if row.kind == .timer && loc.compact && row.options["orbitMode"] != "focus" {size=Metrics.grid(1,1)}
             else {size=row.panel?.size ?? row.kind.toolSize}
             return (loc.id,CGSize(width:size.width*loc.scale,height:size.height*loc.scale))
         })
@@ -157,6 +158,7 @@ struct OrbitBoard:Codable,Equatable {
     var profiles:[OrbitProfile]
     var active:UUID
     var favorites=Set<PanelID>()
+    var inkFavorites:Set<String>?
     // Missing in older archives. An empty selection keeps their JSON shape.
     var toolFavorites:Set<Kind>? {
         didSet { toolFavorites=Self.cleanedTools(toolFavorites) }
@@ -207,6 +209,7 @@ extension Tile {
         return value
     }
     var modeTitle:String {
+        if let inkDesign {return inkDesign.name}
         switch (panel,mode) {
         case (.timer,"focus"):return orbitText("Ders Odak","Study Focus")
         case (.calendar,"upcoming"):return orbitText("Sıradaki","Upcoming")

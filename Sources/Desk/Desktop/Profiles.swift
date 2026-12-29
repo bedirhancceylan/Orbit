@@ -180,6 +180,7 @@ extension Desktop {
         applyProfile();save()
     }
     func toggleFavorite(_ id:PanelID) {
+        guard writable else{return}
         if !board.favorites.insert(id).inserted {board.favorites.remove(id)}
         save()
     }
@@ -191,6 +192,7 @@ extension Desktop {
         save()
     }
     func togglePin(_ tile:Tile) {
+        guard writable else{return}
         if !board.pinned.insert(tile.id).inserted {board.pinned.remove(tile.id)}
         save()
     }
@@ -216,7 +218,12 @@ extension Desktop {
         let selected=tile.isPreview ? Tile(tile.record) : tile
         selected.origin=target;selected.spot=nil
         if preferences.hidden {toggleVisibility()}
-        install(selected);tick();save();editing=selected
+        install(selected);tick();save()
+        if selected.inkDesign == nil {editing=selected}
+        else {
+            editing=nil
+            message=selected.modeTitle+orbitText(" masaüstüne eklendi."," added to desktop.")
+        }
     }
     func detach(_ tile:Tile){
         rememberLayout()
@@ -334,18 +341,18 @@ struct DesktopFace:View {
         ScaledFace(tile:tile,shadow:false)
         .background {
             // A Clear card still has a grab surface, excluding its rounded corners.
-            RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*tile.scale,style:.continuous)
+            RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                 .fill(.black.opacity(0.012))
         }
         .overlay {
             if chrome.highlighted {
-                RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*tile.scale,style:.continuous)
+                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                     .fill(Color.accentColor.opacity(0.14))
-                    .overlay(RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*tile.scale,style:.continuous)
+                    .overlay(RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                         .strokeBorder(Color.accentColor,lineWidth:3))
                     .allowsHitTesting(false)
             } else if chrome.arranging {
-                RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*tile.scale,style:.continuous)
+                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                     .strokeBorder(.white.opacity(0.7),lineWidth:1.5)
                     .allowsHitTesting(false)
             }
