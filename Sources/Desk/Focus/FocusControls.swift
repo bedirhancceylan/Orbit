@@ -33,6 +33,7 @@ struct FocusSettings:View {
     var owner:Desktop? = nil
     @Environment(\.colorScheme) private var scheme
     @FocusState private var editingTopic:Bool
+    @State private var draftTopic:String?
     @State private var invalidWork=false
     @State private var invalidRest=false
     private var desktop:Desktop? {tile.desktop ?? owner}
@@ -41,12 +42,21 @@ struct FocusSettings:View {
     private var accent:Color {Color.rgb(scheme == .dark ? 0xaaa4ff:0x5650c8)}
     private var topic:Binding<String> {
         Binding(get:{
+            if let draftTopic {return draftTopic}
             if editingTurn {return tile.options["studyLabel"] ?? tile.label}
             return tile.label
         },set:{value in
-            if let desktop {desktop.focus.setTopic(value,for:tile)}
-            else {tile.label=String(value.prefix(72))}
+            if editingTurn {draftTopic=String(value.prefix(72))}
+            else {applyTopic(value)}
         })
+    }
+    private func applyTopic(_ value:String) {
+        draftTopic=nil
+        if let desktop {desktop.focus.setTopic(value,for:tile)}
+        else {tile.label=String(value.prefix(72))}
+    }
+    private func commitDraft() {
+        if let draftTopic {applyTopic(StudyTopic.clean(draftTopic))}
     }
     private var action:(String,String) {
         if tile.timer.running {return (orbitText("Duraklat","Pause"),"pause.fill")}
@@ -68,6 +78,7 @@ struct FocusSettings:View {
             if !tile.isPreview {
                 HStack(spacing:9) {
                     Button {
+                        commitDraft()
                         editingTopic=false
                         tile.toggle()
                     } label:{Label(action.0,systemImage:action.1)}
@@ -86,6 +97,8 @@ struct FocusSettings:View {
             plan
             FocusAlarmBox(tile:tile)
         }.fixedSize(horizontal:false,vertical:true)
+            .onChange(of:editingTopic) {_,active in if !active {commitDraft()}}
+            .onDisappear(perform:commitDraft)
             .onChange(of:busy) {_,new in if new {invalidWork=false;invalidRest=false}}
     }
 
@@ -136,9 +149,7 @@ struct FocusSettings:View {
             HStack {
                 Text(orbitText("Çalışma konusu","Study topic")).font(.system(size:13,weight:.semibold))
                 Spacer()
-                if editingTurn {
-                    Text(orbitText("Bu turun tamamı","Entire session")).font(.caption).foregroundStyle(.secondary)
-                } else if tile.studyBreak || tile.timer.ringing || tile.timer.phase == .finished {
+                if tile.studyBreak || tile.timer.ringing || tile.timer.phase == .finished {
                     Text(orbitText("Sonraki tur","Next session")).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -147,7 +158,7 @@ struct FocusSettings:View {
                 TextField(orbitText("Ders veya konu yaz","Enter a subject"),text:topic)
                     .font(.system(size:14,weight:.medium)).textFieldStyle(.plain)
                     .focused($editingTopic)
-                    .onSubmit {topic.wrappedValue=StudyTopic.clean(topic.wrappedValue);editingTopic=false}
+                    .onSubmit {applyTopic(StudyTopic.clean(topic.wrappedValue));editingTopic=false}
                 if !topic.wrappedValue.isEmpty {
                     Button {topic.wrappedValue="";editingTopic=true} label:{
                         Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary)
@@ -155,7 +166,8 @@ struct FocusSettings:View {
                 }
                 if let desktop {
                     Divider().frame(height:19)
-                    RecentTopicsMenu(store:desktop.focus,selection:topic,accent:accent,editing:editingTopic)
+                    RecentTopicsMenu(store:desktop.focus,selection:Binding(get:{topic.wrappedValue},set:applyTopic),
+                                     accent:accent,editing:editingTopic)
                 }
             }.padding(.horizontal,12).frame(height:39)
                 .background(.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:11))

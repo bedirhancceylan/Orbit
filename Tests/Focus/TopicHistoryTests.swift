@@ -31,7 +31,7 @@ private final class TopicClock {
 }
 
 final class TopicHistoryTests: XCTestCase {
-    func testRenamingRunningAndPausedWorkMovesTheWholeTurnIncludingLiveSeconds() throws {
+    func testChangingRunningAndPausedTopicsPreservesPriorIntervalsIncludingLiveSeconds() throws {
         let clock = TopicClock(), store = clock.store(), tile = clock.timer()
         store.setTopic("CS 201", for: tile)
         store.toggle(tile)
@@ -43,15 +43,15 @@ final class TopicHistoryTests: XCTestCase {
         store.setTopic("  Algoritmalar\n", for: tile)
         XCTAssertEqual(tile.timer.runID, id)
         XCTAssertEqual(tile.timer.remaining(at: clock.date), 45.75)
-        XCTAssertEqual(store.day(clock.date), ["Algoritmalar": 14.25])
-        XCTAssertEqual(store.summary().today, ["Algoritmalar": 14.25])
+        XCTAssertEqual(store.day(clock.date), ["CS 201": 14.25])
+        XCTAssertEqual(store.summary().today, ["CS 201": 14.25])
 
         clock.advance(0.75)
         store.toggle(tile)
         XCTAssertTrue(tile.timer.paused)
         clock.advance(120)
         store.setTopic("Çizgeler", for: tile)
-        XCTAssertEqual(store.day(clock.date), ["Çizgeler": 15])
+        XCTAssertEqual(store.day(clock.date), ["CS 201":14.25, "Algoritmalar":0.75])
         XCTAssertEqual(tile.timer.remaining(at: clock.date), 45)
         store.toggle(tile)
         clock.advance(45)
@@ -68,7 +68,7 @@ final class TopicHistoryTests: XCTestCase {
         tile.acknowledge()
         store.toggle(tile)
         clock.advance(1)
-        XCTAssertEqual(store.day(clock.date), ["Çizgeler": 61])
+        XCTAssertEqual(store.day(clock.date), ["CS 201":14.25, "Algoritmalar":0.75, "Çizgeler":46])
         XCTAssertEqual(store.archive.sessions.count, 2)
     }
 
@@ -207,17 +207,17 @@ final class TopicHistoryTests: XCTestCase {
         recovered.update(restored, at: clock.date, restoring: true)
         XCTAssertTrue(restored.timer.paused)
         XCTAssertEqual(restored.timer.runID, id)
-        XCTAssertEqual(recovered.day(clock.date), ["Veri yapıları": 12])
+        XCTAssertEqual(recovered.day(clock.date), ["Veri": 12])
         recovered.setTopic("Ağaçlar", for: restored)
-        XCTAssertEqual(recovered.day(clock.date), ["Ağaçlar": 12])
+        XCTAssertEqual(recovered.day(clock.date), ["Veri": 12])
         XCTAssertFalse(recovered.correct(id, label: "Ağaçlar", seconds: 60))
         XCTAssertTrue(recovered.correct(id, label: "Ağaçlar", seconds: 8))
         XCTAssertEqual(restored.timer.remaining(at: clock.date), 52)
-        XCTAssertEqual(recovered.day(clock.date), ["Ağaçlar": 8])
+        XCTAssertEqual(recovered.day(clock.date), ["Veri": 8])
         recovered.toggle(restored)
         clock.advance(52)
         recovered.update(restored, at: clock.date)
-        XCTAssertEqual(recovered.day(clock.date), ["Ağaçlar": 60])
+        XCTAssertEqual(recovered.day(clock.date), ["Veri":8,"Ağaçlar":52])
         XCTAssertEqual(recovered.archive.sessions.count, 1)
         XCTAssertEqual(recovered.archive.completedCount, 1)
     }

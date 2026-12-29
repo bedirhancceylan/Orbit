@@ -16,7 +16,13 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 
 ## Konular ve geçmiş
 
-Girdiğin konu, kartla birlikte saklanır. Çalışmaya başladığında turun kaydına yazılır. Devam eden veya duraklatılmış bir çalışmaya yeni ad verirsen önceki saniyeleri dahil o turun tamamı yeni konuya geçer. İki konuyu ayırmak istiyorsan önce turu sıfırla, sonra yeni konuyu yaz ve başlat. Mola veya bitiş sonrasında yazılan ad geçmiş turları değiştirmez. Önceki sürümde ad verilmeden başlayıp sonradan konu girilmiş ve hâlâ açık olan bir çalışma ilk yeniden yüklemede bu konuyu alır. Eski sürümlerde kaydedilmiş, tamamlanmış isimsiz turların konusu kendiliğinden tahmin edilmez.
+Girdiğin konu, kartla birlikte saklanır. Çalışmaya başladığında turun kaydına yazılır.
+
+Tur sürerken yeni konuyu yazıp Enter’a bas. O ana kadar çalıştığın süre önceki konuda kalır. Sonraki süre yeni konuya eklenir. Tur duraklatılmışsa yeni konuya süre eklenmesi çalışmaya devam ettiğinde başlar. Molada veya tur bittikten sonra yazdığın konu bir sonraki çalışma için geçerlidir. Sayacı sıfırlaman gerekmez.
+
+Örneğin 25 dakikalık tek turda 10 dakika Fizik, 5 dakika Matematik ve 10 dakika Kimya çalışabilirsin. Arada iki dakika duraklatsan da toplam çalışma süren 25 dakika kalır.
+
+Önceki sürümde ad verilmeden başlayıp sonradan konu girilmiş ve hâlâ açık olan bir çalışma ilk yeniden yüklemede bu konuyu alır. Eski sürümlerde kaydedilmiş, tamamlanmış isimsiz turların konusu kendiliğinden tahmin edilmez.
 
 Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **… → Günlük çalışma** kullan. Orbit menüsü, Hub, Çalışıyorum kartının **Bugün** göstergesi ve Ders Odak ayarlarındaki **Geçmiş** düğmesi de aynı pencereyi açar. Grafikte günlere tıkla, oklarla birer gün gez veya tarihe basıp takvimden istediğin günü seç. **Bugün** son yedi güne geri döner.
 

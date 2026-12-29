@@ -219,6 +219,7 @@ struct FocusQA {
         try type("CS", into: field, in: panel)
         try check(tile.label == "CS" && tile.studyLabel == "CS", "Düzenleme widget etiketine geçmedi.")
         var expected = before
+        expected.spanTopics = Dictionary(uniqueKeysWithValues: before.spans.indices.map { ($0, before.topic(at:$0)) })
         expected.label = "CS"
         try check(store.archive.sessions[id] == expected, "Tur etiketi güncellenmedi veya geçmiş değişti.")
         try check(tile.timer == timer && tile.studyWork == 1500 && tile.studyRest == 300, "Tur veya süre değişti.")
@@ -238,6 +239,10 @@ struct FocusQA {
         tile.toggle()
         try check(store.archive.sessions[id]?.seconds == 452 && tile.studyLabel == "CS",
                   "Duraklama süresi kayda girdi veya konu kayboldu.")
+        let session = store.archive.sessions[id]
+        try check(session?.spans.count == 2 && session?.topic(at:0) == before.label &&
+                  session?.topic(at:1) == "CS" && session?.spans.first?.seconds == 442 &&
+                  session?.spans.last?.seconds == 10, "Yeni konu önceki çalışma süresini değiştirdi.")
         print("✓ SwiftUI konu alanı · CS · aynı tur, 17:38 kalan süre, 10 saniye devam")
         tile.reset()
         try check(tile.timer.phase == .ready && tile.timer.remaining(at: store.now()) == 1500 && tile.studyLabel == "CS",
