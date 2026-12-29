@@ -17,7 +17,7 @@ struct ForecastDesk: View {
             drawing.accessories()
         }.frame(width:252,height:252)
         .accessibilityElement(children:.ignore)
-        .accessibilityLabel("Ahşap masa, dizüstü bilgisayar, kahve ve aksesuarlar")
+        .accessibilityLabel(orbitText("Ahşap masa, dizüstü bilgisayar, kahve ve aksesuarlar","Wood desk, laptop, coffee and accessories"))
     }
 }
 

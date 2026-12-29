@@ -1,0 +1,154 @@
+import SwiftUI
+
+struct PersonalTimeFace: View {
+    let date: PersonalDateModel
+    let reduced: Bool
+
+    // Keep the smaller period marker in its localized position (ÖS 2:05 / 2:05 PM).
+    private var displayClock: AttributedString {
+        var text = AttributedString(date.localTime)
+        if date.twelve, let marker = text.range(of: date.meridiem) {
+            text[marker].font = Font.system(size: 11, weight: .bold)
+        }
+        return text
+    }
+
+    var body: some View {
+        let city = date.zoneLabel
+        HStack(spacing: 13) {
+            PersonalDial(parts: date.clock)
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(city ?? date.weekDay).font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(Color.rgb(0x97e8fa))
+                Text(displayClock).font(.system(size: 32, weight: .bold, design: .rounded))
+                    .lineLimit(1).monospacedDigit().minimumScaleFactor(0.78)
+                    .contentTransition(reduced ? .identity : .numericText())
+                    .animation(reduced ? nil : .easeOut(duration: 0.18), value: date.clock.minute)
+                Text(city == nil ? date.shortDate : date.format.date(date.date, zone: date.calendar.timeZone, template: "EEE d MMM"))
+                    .font(.system(size: 13.5, weight: .medium)).opacity(0.85)
+                    .lineLimit(1).minimumScaleFactor(0.78)
+            }
+            .frame(width: 116, height: 93, alignment: .leading)
+        }
+        .frame(width: 252, height: 118)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PersonalDial: View {
+    let parts: DateComponents
+
+    var body: some View {
+        Canvas { context, size in
+            let c = size.width/2
+            let center = CGPoint(x: c,y: c)
+            let seconds = Double(parts.second ?? 0)
+            let minutes = Double(parts.minute ?? 0) + seconds/60
+            let hours = Double(parts.hour ?? 0)*5 + minutes/12
+            let mint = Color.rgb(0x83ebf8)
+            let amber = Color.rgb(0xffb768)
+            let plate = Path(ellipseIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
+            let depth = Gradient(colors: [Color.rgb(0x2b3d5c), .rgb(0x141c34), .rgb(0x0e1120)])
+            context.fill(plate, with: .radialGradient(depth, center: CGPoint(x: c-16, y: c-14),
+                                                       startRadius: 1, endRadius: 68))
+            context.stroke(plate, with: .color(.white.opacity(0.19)), lineWidth: 1.1)
+            var orbit = Path()
+            orbit.addArc(center: center, radius: c-1.5, startAngle: .degrees(-90),
+                         endAngle: .degrees(seconds*6-90), clockwise: false)
+            context.stroke(orbit, with: .linearGradient(Gradient(colors: [.rgb(0x9388fb),mint]),
+                                                         startPoint: .zero, endPoint: CGPoint(x: c*2, y: c*2)),
+                           style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+            func end(_ mark: Double, _ radius: CGFloat) -> CGPoint {
+                let angle = 2 * .pi * mark/60
+                return CGPoint(x: c + sin(angle)*radius, y: c - cos(angle)*radius)
+            }
+            func line(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ width: CGFloat) {
+                var path = Path()
+                path.move(to: a)
+                path.addLine(to: b)
+                context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+            for i in 0..<60 {
+                let major = i.isMultiple(of: 5)
+                let tint: Color = i == 0 ? amber : major ? .white : .white.opacity(0.52)
+                line(end(Double(i),major ? 35 : 39.5), end(Double(i),42), tint, major ? 2.3 : 0.85)
+            }
+            line(center, end(hours,23), .white, 4.25)
+            line(center, end(minutes,34), mint, 2.8)
+            line(end(seconds,-8), end(seconds,37), amber, 1.35)
+            context.fill(Path(ellipseIn: CGRect(x: c-4,y: c-4,width: 8,height: 8)), with: .color(amber))
+            context.fill(Path(ellipseIn: CGRect(x: c-1.8,y: c-1.8,width: 3.6,height: 3.6)), with: .color(.black))
+        }
+    }
+}
+
+struct PersonalCountdownFace: View {
+    let date: PersonalDateModel
+    let reduced: Bool
+    private let colors = [Color.rgb(0xd0acff), Color.rgb(0x7fdef6), Color.rgb(0xffbc77)]
+
+    private func units(_ values: [Int]) -> [String] {
+        if !date.english { return ["gün","saat","dakika","saniye"] }
+        return zip(values, ["day","hour","minute","second"]).map { n, unit in n == 1 ? unit : unit+"s" }
+    }
+
+    var body: some View {
+        let counts = date.remaining
+        let names = units(counts)
+        let finished = date.date >= date.target
+        VStack(spacing: 0) {
+            Text(date.heading)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(width: 98, height: 33)
+                .help(date.heading)
+            ZStack {
+                // The outer, middle and inner tracks show the hours, minutes
+                // and seconds respectively. No start date is fabricated.
+                ForEach(0..<3, id: \.self) { i in
+                    let edge = 91.0-11*Double(i)
+                    let fraction = Double(counts[i+1]) / (i == 0 ? 24.0 : 60.0)
+                    Circle().stroke(colors[i].opacity(0.17), lineWidth: 3.7)
+                        .frame(width: edge, height: edge)
+                    Circle().trim(from: 0, to: finished ? 1 : fraction)
+                        .stroke(colors[i], style: StrokeStyle(lineWidth: 3.7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: edge, height: edge)
+                        .animation(reduced || counts[i+1] == (i == 0 ? 23 : 59) ? nil : .easeOut(duration: 0.19),
+                                   value: counts[i+1])
+                }
+                if finished {
+                    Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)).foregroundStyle(colors[1])
+                } else {
+                    VStack(spacing: -2) {
+                        Text(String(counts[0])).monospacedDigit()
+                            .font(.system(size: 29, weight: .bold, design: .rounded))
+                            .minimumScaleFactor(0.39).frame(width: 58)
+                        Text(names[0]).font(.system(size: 12, weight: .medium))
+                    }
+                }
+            }
+            .frame(width: 98, height: 102)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(finished ? orbitText("Süre doldu","Countdown complete") : "\(counts[0]) \(names[0])")
+            ForEach(0..<3, id: \.self) { i in
+                HStack(spacing: 4) {
+                    Text(names[i+1]).font(.system(size: 12.5, weight: .medium)).foregroundStyle(colors[i])
+                    Spacer(minLength: 0)
+                    Text(String(format: "%02d",counts[i+1]))
+                        .font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .contentTransition(reduced ? .identity : .numericText(countsDown: true))
+                        .animation(reduced ? nil : .easeOut(duration: 0.14), value: counts[i+1])
+                }
+                .frame(width: 88, height: 27)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(counts[i+1]) \(names[i+1])")
+            }
+            Text(date.targetDay).font(.system(size: 12, weight: .medium))
+                .minimumScaleFactor(0.84).opacity(0.85).frame(width: 97, height: 29)
+        }
+        .frame(width: 118, height: 252)
+    }
+}

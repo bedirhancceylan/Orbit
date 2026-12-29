@@ -277,83 +277,25 @@ struct WorkTrash: View {
 }
 
 struct WorkMusic: View {
-    var stage = false
     enum Player: String, CaseIterable {
         case apple = "Music", spotify = "Spotify"
         var id: String { self == .apple ? "com.apple.Music" : "com.spotify.client" }
     }
     enum Command: String { case info = "", back = "previous track", play = "playpause", next = "next track" }
 
-    @State private var player = Player.apple
-    @State private var enabled = false
-    @State private var track = ""
-    @State private var artist = ""
-    @State private var playing = false
-    @State private var busy = false
-    @State private var error = ""
+    @StateObject private var local: Tile
+    // The existing zero-argument entry point remains valid in 4.4.0.
+    // The integrated WorkTile supplies its own Tile to retain the player.
+    init(tile: Tile? = nil) {
+        _local = StateObject(wrappedValue:tile ?? Tile(Record(kind:.music)))
+    }
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        VStack(spacing: stage ? 5 : 14) {
-            HStack {
-                WorkHeading("Müzik","music.note")
-                Spacer()
-                Picker("Oynatıcı",selection:$player) {
-                    ForEach(Player.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-                }.fixedSize().labelsHidden().disabled(enabled)
-            }
-            if enabled {
-                Spacer(minLength:0)
-                if !stage { Image(systemName:playing ? "waveform" : "music.note.list")
-                    .font(.system(size:46,weight:.light)).foregroundStyle(.tint) }
-                Text(track.isEmpty ? "Parça yok" : track)
-                    .font(.title3).fontWeight(.medium).lineLimit(stage ? 1 : 2).multilineTextAlignment(.center)
-                Text(artist).lineLimit(1).foregroundStyle(.secondary)
-                HStack(spacing:30) {
-                    control(.back,"backward.fill","Önceki")
-                    control(.play,playing ? "pause.fill" : "play.fill","Oynat veya duraklat")
-                    control(.next,"forward.fill","Sonraki")
-                }.font(.title2).disabled(busy)
-                Spacer(minLength:0)
-                Button("Bağlantıyı kes") { enabled = false; track = ""; artist = ""; playing = false }.disabled(busy)
-            } else {
-                if stage { Text(error.isEmpty ? "Otomasyon izniyle açık oynatıcıyı denetle." : error).font(.callout).frame(maxHeight:.infinity) } else { WorkGuide("headphones",error.isEmpty ? "Açık olan oynatıcıya bağlanır. macOS, parçayı okumak ve oynatmayı yönetmek için otomasyon izni isteyebilir." : error) }
-                Button("Bağlan") { error = ""; enabled = true }.buttonStyle(.borderedProminent)
-            }
-        }.task(id:enabled) {
-            guard enabled else { return }
-            while !Task.isCancelled && enabled {
-                await send(.info)
-                do { try await Task.sleep(for:.seconds(4)) } catch { return }
-            }
+        if local.isPreview || !enabled {
+            StudioScenePoster(kind:.music,title:local.title)
+        } else {
+            StagePlayer(tile:local,player:local.musicSession,legacy:true)
         }
-    }
-    func control(_ command: Command,_ symbol:String,_ description:String) -> some View {
-        Button(description,systemImage:symbol) { Task { await send(command) } }.labelStyle(.iconOnly)
-    }
-    func send(_ command: Command) async {
-        guard enabled, !busy else { return }
-        guard !NSRunningApplication.runningApplications(withBundleIdentifier:player.id).isEmpty else {
-            error = "Önce \(player.rawValue) uygulamasını aç ve bir parça seç."; enabled = false; return
-        }
-        busy = true
-        defer { busy = false }
-        // All script fragments are compile-time enum cases. No metadata is interpolated.
-        let script = """
-        tell application id "\(player.id)"
-            \(command.rawValue)
-            set p to player state as string
-            try
-                return p & linefeed & (name of current track) & linefeed & (artist of current track)
-            on error
-                return p
-            end try
-        end tell
-        """
-        let response = await WorkOutput.run("/usr/bin/osascript",["-e",script],seconds:45)
-        guard response.ok else { error = "Oynatıcı yanıt vermedi. Otomasyon iznini ve açık parçayı kontrol et."; enabled = false; return }
-        let data = response.text.components(separatedBy:"\n")
-        playing = data.first == "playing"
-        track = data.count > 1 ? data[1] : ""
-        artist = data.count > 2 ? data[2] : ""
     }
 }

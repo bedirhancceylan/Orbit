@@ -26,7 +26,7 @@ Ders ve kodlama için ayrı masaüstü düzenleri oluştur. Aynı boyuttaki kart
 
 ## Katalogda arama · macOS ve Windows
 
-Mac’te ⌘F ile 116 görünüm arasında Türkçe veya İngilizce ara. Bir kategoride daha fazla seçenek görmek için **Diğer görünümler** seçeneğini kullan. Windows’ta Ctrl+F ile 46 görünüm arasında arama yapabilirsin. Aynı işlevin birden fazla görünümü olabilir.
+Mac’te ⌘F ile 116 kart arasında Türkçe veya İngilizce ara. [Katalogda](Katalog.md) her tasarımı kendi önizlemesiyle görürsün. Sık kullandığın kartın yıldızına basarak onu **Favoriler**’e ekle. Windows’ta Ctrl+F ile kart ara.
 
 [Kart kataloğu](../Catalog.md) · [Windows araması](../../Windows/README.md)
 

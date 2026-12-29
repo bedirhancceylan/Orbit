@@ -94,9 +94,10 @@ struct PersonalPlayer: View {
             HStack(spacing:4) {
                 Text(tile.musicSource?.rawValue ?? orbitText("Bağlan","Connect"))
                 Image(systemName:"chevron.down").font(.system(size:8,weight:.bold))
-            }.font(.system(size:11.5,weight:.semibold))
-                .padding(.horizontal,9).frame(height:23)
-                .background(.black.opacity(0.62),in:Capsule()).foregroundStyle(.white)
+            }.font(.system(size:tile.musicSource == nil ? 13 : 11.5,weight:.semibold))
+                .padding(.horizontal,9).frame(height:tile.musicSource == nil ? 29 : 23)
+                .background(tile.musicSource == nil ? Color.rgb(0x91f5d2) : Color.black.opacity(0.78),in:Capsule())
+                .foregroundStyle(tile.musicSource == nil ? Color.black : Color.white)
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(orbitText("Oynatıcı seç. macOS Otomasyon izni isteyebilir.","Select a player. macOS may ask for Automation permission."))
     }
@@ -109,10 +110,7 @@ struct PersonalPlayer: View {
                     .frame(width:102,height:102).clipped()
             } else {
                 ZStack {
-                    LinearGradient(colors:[Color(red:0.27,green:0.18,blue:0.5), Color(red:0.69,green:0.26,blue:0.50),
-                                          Color(red:0.98,green:0.58,blue:0.34)],startPoint:.topLeading,endPoint:.bottomTrailing)
-                    Circle().stroke(.white.opacity(0.12),lineWidth:1).frame(width:86,height:86)
-                    Circle().stroke(.white.opacity(0.08),lineWidth:9).frame(width:67,height:67)
+                    PlayerSleeve()
                     if wantsCover {
                         Button { player.setSpotifyCovers(true) } label: {
                             VStack(spacing:4) {
@@ -120,11 +118,8 @@ struct PersonalPlayer: View {
                                 Text(orbitText("Kapakları al","Get covers")).font(.system(size:11,weight:.semibold))
                                 Text("i.scdn.co").font(.system(size:9)).opacity(0.8)
                             }.frame(width:96,height:64).contentShape(Rectangle())
-                        }.buttonStyle(.plain).offset(y:-13)
+                        }.buttonStyle(.plain).background(.black.opacity(0.82),in:RoundedRectangle(cornerRadius:10)).offset(y:-13)
                             .help(orbitText("Kapakları Spotify’dan internet üzerinden al","Get cover art online from Spotify"))
-                    } else {
-                        Image(systemName:"music.note").font(.system(size:36,weight:.semibold))
-                            .offset(y:tile.musicSource == nil ? 0 : -12).accessibilityHidden(true)
                     }
                 }.frame(width:102,height:102)
             }
@@ -157,12 +152,9 @@ struct PersonalPlayer: View {
     }
     private var connect: some View {
         VStack(alignment:.leading,spacing:6) {
-            Text(player.issue?.title ?? (tile.musicSource == nil ? "Now Playing" : orbitText("Bağlanıyor…","Connecting…")))
+            Text(player.issue?.title ?? (tile.musicSource == nil ? orbitText("Oynatıcı seç","Choose player") : orbitText("Bağlanıyor…","Connecting…")))
                 .font(.system(size:15.5,weight:.bold)).minimumScaleFactor(0.77)
-            if tile.isPreview {
-                Text(orbitText("Yerleştirince Müzik veya Spotify’a bağlan.","Place to connect Music or Spotify."))
-                    .font(.system(size:12)).opacity(0.82).lineLimit(3).fixedSize(horizontal:false,vertical:true)
-            } else if let issue = player.issue, let source = tile.musicSource {
+            if let issue = player.issue, let source = tile.musicSource {
                 Text(issue == .inactive ? orbitText("\(source.rawValue) uygulamasını aç","Open \(source.rawValue)") :
                      issue == .unavailable ? orbitText("Oynatıcıyı kontrol et","Check the player") :
                      orbitText("Otomasyon iznini kontrol et","Check Automation access"))
@@ -172,7 +164,7 @@ struct PersonalPlayer: View {
                         .padding(.horizontal,10).frame(height:23).background(.white.opacity(0.13),in:Capsule())
                 }.buttonStyle(.plain).disabled(player.pending)
             } else if tile.musicSource == nil {
-                Text(orbitText("Önce oynatıcıyı aç","Open a player first")).font(.system(size:11.4)).opacity(0.8)
+                Text("Music · Spotify").font(.system(size:12,weight:.medium)).opacity(0.86)
                 sourceMenu
             } else { ProgressView().controlSize(.small) }
         }.frame(maxWidth:.infinity,alignment:.leading)
@@ -182,7 +174,18 @@ struct PersonalPlayer: View {
         HStack(spacing:10) {
             artwork
             Group {
-                if let track = player.track, let source = tile.musicSource, !tile.isPreview {
+                if tile.isPreview {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("Sunlit").font(.system(size:20,weight:.bold))
+                        Text("Mira West").font(.system(size:13,weight:.medium)).foregroundStyle(.white.opacity(0.78))
+                        ZStack(alignment:.leading) {
+                            Capsule().fill(.white.opacity(0.2))
+                            Capsule().fill(Color.rgb(0xffad84)).frame(width:110*76/209)
+                        }.frame(width:110,height:4).padding(.top,7)
+                        HStack { Text("1:16"); Spacer(); Text("3:29") }
+                            .font(.system(size:11,weight:.medium)).monospacedDigit().frame(width:110)
+                    }.frame(maxWidth:.infinity,alignment:.leading).allowsHitTesting(false)
+                } else if let track = player.track, let source = tile.musicSource {
                     controls(track,source)
                 } else { connect }
             }.frame(width:121,height:101)

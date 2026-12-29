@@ -772,3 +772,74 @@ extension CatalogPersonalArt {
         }.foregroundStyle(tint).frame(height:35)
     }
 }
+
+/// Square detail artwork for sample tiles. No live player, sensor, weather
+/// lookup or SceneKit view is mounted while comparing catalog entries.
+struct StudioScenePoster: View {
+    let kind: Kind
+    let title: String
+    private var mint:Color { .rgb(0x81f4d2) }
+    private var secondary: Color { .rgb(0xbcc7d7) }
+
+    var body: some View {
+        VStack(spacing:0) {
+            HStack(alignment:.firstTextBaseline) {
+                Text(title).font(.system(size:18,weight:.semibold))
+                Spacer()
+                if kind == .music || kind == .concert {
+                    Text("Music").font(.system(size:14,weight:.semibold)).foregroundStyle(mint)
+                }
+            }.frame(width:298,height:43)
+            Group {
+                if kind == .music {
+                    PlayerSleeve().frame(width:190,height:190)
+                        .clipShape(RoundedRectangle(cornerRadius:23,style:.continuous))
+                } else {
+                    Canvas { ctx, size in
+                        let zoom:CGFloat = kind == .landscape ? 1.065 : kind == .concert ? 1.46 : kind == .mac ? 1.43 : 1.36
+                        let origin:CGFloat = kind == .landscape ? 160 : kind == .concert ? 105 : kind == .mac ? 96 : 79
+                        ctx.translateBy(x:size.width/2-origin*zoom,y:size.height/2-84*zoom)
+                        ctx.scaleBy(x:zoom,y:zoom)
+                        let sample=OrbitSampleWorld(context:ctx)
+                        switch kind {
+                        case .landscape: sample.hills(0)
+                        case .hourglass: sample.sand(0)
+                        case .mac: sample.desktop(desk:false,pulse:0)
+                        default: sample.pair(0)
+                        }
+                    }
+                }
+            }.frame(width:324,height:kind == .landscape ? 238 : 202)
+            switch kind {
+            case .hourglass:
+                HStack(spacing:12) {
+                    Text("14:36").font(.system(size:40,weight:.semibold,design:.rounded))
+                    Text("/ "+OrbitFormat.current.minutes(25)).font(.system(size:20,weight:.medium))
+                        .foregroundStyle(Color.rgb(0xffbb6e))
+                }.monospacedDigit().frame(height:68)
+            case .mac:
+                HStack(spacing:8) {
+                    Image(systemName:"bolt.fill")
+                    Text(OrbitFormat.current.percent(74)).font(.system(size:27,weight:.semibold,design:.rounded))
+                    ZStack(alignment:.leading) {
+                        Capsule().fill(mint.opacity(0.16)).frame(width:130)
+                        Capsule().fill(mint).frame(width:130*0.74)
+                    }.frame(height:11)
+                }.foregroundStyle(mint).frame(height:68)
+            case .concert,.music:
+                HStack(spacing:18){
+                    VStack(alignment:.leading,spacing:3) {
+                        Text("Sunlit").font(.system(size:22,weight:.semibold))
+                        Text("Mira West").font(.system(size:15,weight:.medium)).foregroundStyle(secondary)
+                    }
+                    Spacer(minLength:6)
+                    Image(systemName:"backward.end.fill")
+                    Image(systemName:"pause.fill").foregroundStyle(mint)
+                    Image(systemName:"forward.end.fill")
+                }.font(.system(size:19,weight:.semibold)).frame(width:278,height:73)
+            default: EmptyView()
+            }
+        }.foregroundStyle(.white).frame(width:324,height:324)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}

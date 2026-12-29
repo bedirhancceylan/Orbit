@@ -201,7 +201,8 @@ extension Tile {
         retryImageAfter = .distantPast
     }
     private func updateCover(_ snapshot: PersonalMusicTrack) {
-        guard !clients.isEmpty, !snapshot.title.isEmpty, current == snapshot.identity.source,
+        guard tile?.kind != .concert, tile?.kind != .music || tile?.panel == .music,
+              !clients.isEmpty, !snapshot.title.isEmpty, current == snapshot.identity.source,
               current == .apple || (spotifyCovers && snapshot.artworkURL != nil),
               cover == nil, imageTask == nil, Date() >= retryImageAfter else { return }
         let generation = imageRevision

@@ -22,7 +22,7 @@ struct WorkTile: View {
             case .trash: WorkTrash()
             case .dropTools: WorkImages()
             case .reminders: WorkReminders()
-            case .music: WorkMusic()
+            case .music: WorkMusic(tile: tile)
             default: EmptyView()
             }
         }

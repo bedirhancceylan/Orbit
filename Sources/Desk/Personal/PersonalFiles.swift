@@ -26,114 +26,186 @@ extension Tile {
     }
 }
 
-struct PersonalFileOptions:View {
-    @ObservedObject var tile:Tile
+struct PersonalFileOptions: View {
+    @ObservedObject var tile: Tile
     var body: some View {
-        VStack(alignment:.leading,spacing:6) {
-            Button("Dosya ekle…") { tile.choosePersonal() }
-            Text("Dosyaları karta sürükleyebilirsin. Kaldırmak yalnızca kayıtlı yolu siler.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-            ForEach(tile.personalPaths,id:\.self) { path in
+        VStack(alignment: .leading, spacing: 6) {
+            Button(orbitText("Dosya ekle…", "Add files…")) { tile.choosePersonal() }
+            Text(orbitText("Dosyaları karta sürükleyebilirsin. Karttan kaldırdığın dosya klasöründe kalır.",
+                           "Drag files to the card. Removing one leaves the file in its folder."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(tile.personalPaths, id: \.self) { path in
+                let name = (path as NSString).lastPathComponent
                 HStack {
-                    Text(URL(fileURLWithPath:path).lastPathComponent).lineLimit(1).truncationMode(.middle).help(path)
+                    Text(verbatim: name).lineLimit(1).truncationMode(.middle).help(path)
                     Spacer()
-                    Button("Kaldır") { tile.personalPaths = tile.personalPaths.filter { $0 != path } }
+                    Button(orbitText("Kaldır", "Remove")) { tile.personalPaths.removeAll { $0 == path } }
+                        .accessibilityLabel(orbitText("Karttan kaldır", "Remove from card") + " · " + name)
                 }
             }
         }
     }
 }
 
+struct PersonalFilePage {
+    let index: Int
+    let count: Int
+    let range: Range<Int>
+
+    init(items: Int, selected: Int) {
+        count = max(1, (items + 2) / 3)
+        index = min(max(0, selected), count - 1)
+        range = index * 3 ..< min(index * 3 + 3, items)
+    }
+
+    func next(_ offset: Int) -> Int {
+        (index + count + offset % count) % count
+    }
+}
+
 struct PersonalFiles: View {
-    @ObservedObject var tile:Tile
+    @ObservedObject var tile: Tile
     @State private var page = 0
     @State private var receiving = false
     @State private var missing = false
-    private var paths:[String] { tile.personalPaths }
-    private var example:Bool { tile.isPreview }
-    private var files:[String] {
-        example ? PersonalSamples.files : paths.map { URL(fileURLWithPath:$0).lastPathComponent }
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    private func open(_ path: String) {
+        guard !tile.isPreview, tile.personalPaths.contains(path) else { return }
+        let url = URL(fileURLWithPath: path)
+        guard FileManager.default.fileExists(atPath: url.path), NSWorkspace.shared.open(url) else {
+            missing = true
+            return
+        }
     }
 
-    private func symbol(_ name:String) -> String {
-        let ext = URL(fileURLWithPath:name).pathExtension.lowercased()
-        if ext == "pdf" { return "doc.richtext" }
-        if ["md","txt","rtf"].contains(ext) { return "text.alignleft" }
-        if UTType(filenameExtension:ext)?.conforms(to:.image) == true { return "photo" }
-        return "doc"
+    private func paging(_ files: PersonalFilePage, offset: Int) -> some View {
+        let title = offset < 0 ? orbitText("Önceki dosyalar", "Previous files") : orbitText("Sonraki dosyalar", "Next files")
+        return Button { page = files.next(offset) } label: {
+            Image(systemName: offset < 0 ? "chevron.left" : "chevron.right")
+                .font(.system(size: 11, weight: .bold)).frame(width: 23, height: 25)
+        }
+        .accessibilityLabel(title).help(title)
     }
 
-    private func action(_ index:Int) {
-        guard !tile.isPreview else { return }
-        guard paths.indices.contains(index) else { return }
-        let url = URL(fileURLWithPath:paths[index])
-        guard FileManager.default.fileExists(atPath:url.path), NSWorkspace.shared.open(url) else { missing = true;return }
-    }
-
-    var body:some View {
-        let entries = files
-        let pages = max(1,(entries.count+2)/3)
-        let first = min(pages-1,page)*3
-        return ZStack {
-            HStack {
-                Button { if !tile.isPreview { tile.choosePersonal() } } label: {
-                    HStack(spacing:6) {
-                        Image(systemName:"tray").font(.system(size:12))
-                        Text(example ? "\(entries.count) parked" :
-                             (entries.isEmpty ? orbitText("Dosyalar","Files"):orbitText("\(entries.count) dosya","\(entries.count) files")))
-                            .font(.system(size:13,weight:.medium))
-                        if !example && !entries.isEmpty {Image(systemName:"plus.circle.fill").font(.caption)}
-                    }.opacity(0.78).frame(height:24).contentShape(Rectangle())
-                }.help("Dosya ekle").accessibilityLabel("Dosya ekle, \(entries.count) kayıt")
-                Spacer()
-                if pages > 1 {
-                    Button { page = (min(page,pages-1)+pages-1)%pages } label: {
-                        Image(systemName:"chevron.left").frame(width:22,height:22)
-                    }.accessibilityLabel("Önceki dosyalar")
-                    Button { page = (min(page,pages-1)+1)%pages } label: {
-                        Image(systemName:"chevron.right").frame(width:22,height:22)
-                    }.accessibilityLabel("Sonraki dosyalar")
-                }
-            }.frame(width:210).position(x:126,y:27)
-            ForEach(first..<min(first+3,entries.count),id:\.self) { i in
-                let name = entries[i]
-                Button { action(i) } label: {
-                    VStack(spacing:4.5) {
-                        Image(systemName:symbol(name)).font(.system(size:17,weight:.medium))
-                            .frame(width:39,height:39).background(.white.opacity(0.105),in:RoundedRectangle(cornerRadius:8))
-                            .overlay(RoundedRectangle(cornerRadius:8).strokeBorder(.white.opacity(0.21),lineWidth:0.85))
-                        Text(name).font(.system(size:11.4)).opacity(0.84)
-                            .frame(width:71).lineLimit(1).truncationMode(.middle)
-                    }.contentShape(Rectangle())
-                }.help(name)
-                    .position(x:52+CGFloat(i-first)*74,y:74)
-            }
-            if entries.isEmpty {
-                Button { if !tile.isPreview { tile.choosePersonal() } } label:{
-                    HStack(spacing:10) {
-                        Image(systemName:"plus.circle.fill").font(.system(size:22,weight:.medium))
-                        VStack(alignment:.leading,spacing:3) {
-                            Text(orbitText("Dosya seç…","Choose files…")).font(.system(size:13,weight:.semibold))
-                            Text(orbitText("veya buraya sürükle","or drag them here")).font(.system(size:11.6)).opacity(0.76)
-                        }
-                    }.frame(width:214,height:56).contentShape(Rectangle())
-                    .background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
-                    .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(.white.opacity(0.32),style:StrokeStyle(lineWidth:1,dash:[4,3])))
-                }.position(x:126,y:71)
-            }
-        }.frame(width:252,height:118)
-            .overlay(RoundedRectangle(cornerRadius:19).strokeBorder(.white.opacity(receiving ? 0.7 : 0),lineWidth:2).allowsHitTesting(false))
-            .onDrop(of:[.fileURL],isTargeted:$receiving) { providers in
-                guard !tile.isPreview else { return false }
-                for provider in providers {
-                    _ = provider.loadObject(ofClass:URL.self) { url,_ in
-                        guard let url, url.isFileURL else { return }
-                        DispatchQueue.main.async { tile.parkPersonal([url]) }
+    private func header(_ files: PersonalFilePage, count: Int) -> some View {
+        HStack(spacing: 3) {
+            Button { if !tile.isPreview { tile.choosePersonal() } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "tray.fill").font(.system(size: 14)).foregroundStyle(Color.rgb(0x9adfff))
+                    Text(orbitText("Dosyalar", "Files")).font(.system(size: 15, weight: .semibold))
+                    if count > 0 {
+                        Text(verbatim: String(count))
+                            .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
+                            .foregroundStyle(Color.rgb(0x9adfff))
+                            .padding(.horizontal, 6).frame(height: 18)
+                            .background(.black.opacity(0.24), in: Capsule())
+                        Spacer(minLength: 0)
+                        Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+                            .frame(width: 25, height: 25)
+                            .background(.white.opacity(0.14), in: Circle())
                     }
                 }
-                return true
+                .frame(height: 26)
             }
-            .alert("Dosya açılamadı",isPresented:$missing) { Button("Tamam",role:.cancel) {} }
+            .accessibilityLabel(orbitText("Dosya ekle", "Add files"))
+            .accessibilityValue(String(count))
+            .help(orbitText("Dosya ekle", "Add files"))
+            if count == 0 { Spacer(minLength: 0) }
+            if files.count > 1 {
+                paging(files, offset: -1)
+                Text(verbatim: "\(files.index + 1)/\(files.count)")
+                    .font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+                    .accessibilityLabel(orbitText("Sayfa", "Page") + " \(files.index + 1) / \(files.count)")
+                paging(files, offset: 1)
+            }
+        }.frame(height: 26)
+    }
+
+    private func file(_ path: String, width: CGFloat) -> some View {
+        let name = (path as NSString).lastPathComponent
+        return Button { open(path) } label: {
+            VStack(spacing: 2) {
+                UtilityArtwork(kind: .document(name), side: 48)
+                Text(verbatim: name).font(.system(size: 11.8, weight: .medium))
+                    .lineLimit(1).truncationMode(.middle)
+            }.frame(width: width, height: 67)
+        }
+        .help(tile.isPreview ? name : path)
+        .accessibilityLabel(name)
+        .accessibilityHint(orbitText("Dosyayı açar", "Opens the file"))
+    }
+
+    private var empty: some View {
+        Button { if !tile.isPreview { tile.choosePersonal() } } label: {
+            HStack(spacing: 10) {
+                UtilityArtwork(kind: .folder, side: 58)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(orbitText("Dosya seç…", "Choose files…")).font(.system(size: 14, weight: .semibold))
+                    Text(orbitText("veya buraya sürükle", "or drag them here"))
+                        .font(.system(size: 12)).opacity(0.82)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .strokeBorder(.white.opacity(0.32), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
+        }
+    }
+
+    private func content(_ paths: [String]) -> some View {
+        let files = PersonalFilePage(items: paths.count, selected: page)
+        return VStack(spacing: 4) {
+            header(files, count: paths.count)
+            if paths.isEmpty { empty }
+            else {
+                HStack(spacing: 0) {
+                    ForEach(files.range, id: \.self) { index in
+                        file(paths[index], width: 222 / CGFloat(files.range.count))
+                    }
+                }.id(files.index).transition(.opacity)
+            }
+        }
+        .frame(width: 222, height: 98)
+        .frame(width: 252, height: 118)
+        .buttonStyle(UtilityButtonStyle())
+        .overlay {
+            if receiving {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.cyan.opacity(0.12))
+                    .strokeBorder(Color.rgb(0x96eaff), lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
+        .animation(reduced ? nil : .easeOut(duration: 0.17), value: files.index)
+        .animation(reduced ? nil : .easeOut(duration: 0.17), value: receiving)
+    }
+
+    var body: some View {
+        if tile.isPreview {
+            content(OrbitLanguage.english ? PersonalSamples.files : ["Fatura.pdf", "Göl.jpg", "Fikirler.md"])
+                .allowsHitTesting(false)
+        } else {
+            content(tile.personalPaths)
+                .onDrop(of: [.fileURL], isTargeted: $receiving) { providers in
+                    guard !tile.isPreview else { return false }
+                    for provider in providers {
+                        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                            guard let url, url.isFileURL else { return }
+                            DispatchQueue.main.async { tile.parkPersonal([url]) }
+                        }
+                    }
+                    return true
+                }
+                .alert(orbitText("Dosya açılamadı", "Couldn’t open file"), isPresented: $missing) {
+                    Button(orbitText("Tamam", "OK"), role: .cancel) {}
+                } message: {
+                    Text(orbitText("Taşındıysa dosyayı yeni konumundan tekrar ekle.",
+                                   "If the file moved, add it again from its new location."))
+                }
+        }
     }
 }
 
@@ -210,96 +282,168 @@ struct PersonalFiles: View {
     deinit { watcher?.cancel() }
 }
 
-struct PersonalClipboard:View {
-    @ObservedObject var tile:Tile
-    @ObservedObject private var session:ClipboardSession
+struct PersonalClipboard: View {
+    @ObservedObject var tile: Tile
+    @ObservedObject private var session: ClipboardSession
     @State private var client = UUID()
     @State private var confirm = false
-    @State private var copied = false
-    private var active:Bool { tile.trackingClipboard }
-    init(tile:Tile) {
+    @State private var copiedIndex: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
+    private var active: Bool { tile.trackingClipboard && !tile.isPreview }
+    private var title: String { orbitText("Pano", "Clipboard") }
+    private var lines: [String] {
+        if tile.isPreview {
+            return OrbitLanguage.english ? PersonalSamples.clipboard : ["Göl kenarında saat 6’da", "example.org"]
+        }
+        return active ? session.entries : []
+    }
+
+    init(tile: Tile) {
         self.tile = tile
         session = tile.clipboardSession
     }
-    private var lines:[String] {
-        if active { return session.entries }
-        return tile.isPreview ? PersonalSamples.clipboard : []
+
+    nonisolated static func permitted(types: [String]) -> Bool {
+        let denied = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType",
+                      "org.nspasteboard.AutoGeneratedType", "com.agilebits.onepassword"]
+        return types.allSatisfy { type in
+            !denied.contains { type.caseInsensitiveCompare($0) == .orderedSame }
+        }
     }
 
-    nonisolated static func permitted(types:[String]) -> Bool {
-        let denied = ["org.nspasteboard.ConcealedType","org.nspasteboard.TransientType","org.nspasteboard.AutoGeneratedType","com.agilebits.onepassword"]
-        return types.allSatisfy { type in !denied.contains { type.caseInsensitiveCompare($0) == .orderedSame } }
-    }
-    private func stop() {
-        session.stop(); copied = false
-    }
-    private func copy(_ line:String) {
-        guard !tile.isPreview else { return }
+    private func copy(_ index: Int, line: String) {
+        guard active, session.active, session.entries.indices.contains(index), session.entries[index] == line else { return }
         workCopy(line)
         session.copied()
-        copied = true
+        copiedIndex = index
     }
 
-    var body:some View {
-        ZStack {
-            HStack(spacing:7) {
-                Button { if !active && !tile.isPreview { confirm = true } } label: {
-                    HStack(spacing:6) {
-                        Image(systemName:"clipboard").font(.system(size:13))
-                        Text(tile.isPreview ? "Clipboard" : orbitText("Pano","Clipboard")).font(.system(size:14.6,weight:.medium))
-                    }.frame(height:24).contentShape(Rectangle())
-                }.help("Pano takibini başlat").disabled(active)
-                Spacer()
-                if copied { Image(systemName:"checkmark").foregroundStyle(.mint) }
-                if active { Button(orbitText("Durdur ve sil","Stop and clear")) { stop() }.font(.system(size:11.5)) }
-            }.frame(width:223).position(x:126,y:26)
-            if lines.count > 1 {
-                Rectangle().fill(.white.opacity(0.1)).frame(width:223,height:0.85).position(x:126,y:73)
-            }
-            ForEach(lines.indices,id:\.self) { index in
-                let line = lines[index]
-                Button { copy(line) } label: {
-                    HStack(spacing:5) {
-                        if (!active && index == 1) || line.hasPrefix("https://") || line.hasPrefix("http://") {
-                            Image(systemName:"link").font(.system(size:11))
-                        }
-                        Text(line).font(.system(size:13.6)).lineLimit(1)
-                        Spacer(minLength:0)
-                    }.frame(width:223,height:28).opacity(0.89).contentShape(Rectangle())
-                }.position(x:126,y:57+CGFloat(index)*30).help("Kopyala")
-            }
-            if lines.isEmpty && active {
-                Text(orbitText("Yeni kopyalanan metin bekleniyor","Waiting for newly copied text")).font(.system(size:12)).opacity(0.7).position(x:126,y:70)
-            } else if !active && !tile.isPreview {
-                VStack(alignment:.leading,spacing:9) {
-                    Text(session.denied ? orbitText("Pano erişimi kapalı · Sistem Ayarları","Paste access off · System Settings") :
-                            orbitText("Son iki metni bu oturumda göster","Show the last two texts this session"))
-                        .font(.system(size:12.1)).opacity(0.78).minimumScaleFactor(0.84)
-                    Button {confirm=true} label:{
-                        Label(session.denied ? orbitText("Yeniden dene","Retry"):orbitText("Takibi başlat","Start tracking"),systemImage:"play.fill")
-                            .font(.system(size:11.8,weight:.semibold)).padding(.horizontal,12).frame(height:25)
-                            .background(.white.opacity(0.13),in:Capsule())
-                    }
-                }.frame(width:223,alignment:.leading).position(x:126,y:72)
-            }
-        }.frame(width:252,height:118)
-            .alert(orbitText("Pano takibi açılsın mı?","Start clipboard tracking?"),isPresented:$confirm) {
-                Button(orbitText("İzle","Start")) {
-                    guard !tile.isPreview else { return }
-                    session.confirm()
-                    copied = false
+    private var idle: some View {
+        HStack(spacing: 11) {
+            UtilityArtwork(kind: .clipboard, side: 70)
+                .background(Circle().fill(.purple.opacity(0.16)).blur(radius: 10))
+            VStack(alignment: .leading, spacing: 5) {
+                Button { if !tile.isPreview { confirm = true } } label: {
+                    Text(title).font(.system(size: 16, weight: .semibold))
+                }.help(orbitText("Pano takibini başlat", "Start clipboard tracking"))
+                Text(session.denied ? orbitText("Sistem Ayarları’nda pano erişimini aç.", "Allow paste access in System Settings.")
+                                    : orbitText("Son iki metni bu oturumda göster.", "Show the last two texts this session."))
+                    .font(.system(size: 12.5, weight: .medium)).opacity(0.83)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Button { confirm = true } label: {
+                    Label(session.denied ? orbitText("Yeniden dene", "Retry") : orbitText("Takibi başlat", "Start tracking"),
+                          systemImage: session.denied ? "arrow.clockwise" : "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 11).frame(height: 27)
+                        .foregroundStyle(Color.rgb(0x18152b))
+                        .background(Color.rgb(0xd4c0ff), in: Capsule())
                 }
-                Button(orbitText("İptal","Cancel"),role:.cancel) {}
-            } message: {
-                Text(orbitText("Bundan sonra kopyaladığın son iki metin bellekte tutulur ve ekranda görünür. Gizli bilgiler de görünebilir. Durdurunca silinir.",
-                               "The two newest texts copied after you start will be kept in memory and displayed. They may include private information. Stopping clears them."))
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "clipboard.fill").foregroundStyle(Color.rgb(0xd4c0ff))
+            Text(title).font(.system(size: 15, weight: .semibold))
+            Spacer(minLength: 3)
+            Button {
+                session.stop()
+                copiedIndex = nil
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "stop.fill").font(.system(size: 8))
+                    Text(orbitText("Durdur ve sil", "Stop and clear"))
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .padding(.horizontal, 9).frame(height: 25)
+                .background(.white.opacity(0.12), in: Capsule())
             }
-            .onAppear { session.attach(client) }
-            .task(id:copied) {
-                guard copied else { return }
-                do { try await Task.sleep(for:.seconds(1)) } catch { return }
-                copied = false
+            .help(orbitText("Takibi durdur ve karttaki metinleri sil", "Stop tracking and clear the card"))
+        }
+    }
+
+    private func entry(_ line: String, index: Int) -> some View {
+        let link = (tile.isPreview && index == 1) || line.hasPrefix("https://") || line.hasPrefix("http://")
+        let copied = copiedIndex == index
+        let tint = link ? Color.rgb(0x80e5ff) : Color.rgb(0xd6bcff)
+        let hint = copied ? orbitText("Kopyalandı", "Copied") : orbitText("Kopyala", "Copy")
+        return Button { copy(index, line: line) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: link ? "link" : "text.quote")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .frame(width: 25, height: 25)
+                    .foregroundStyle(tint)
+                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                Text(verbatim: line).font(.system(size: 13, weight: .medium))
+                    .lineLimit(1).truncationMode(link ? .middle : .tail)
+                Spacer(minLength: 0)
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(copied && !differentiate ? .mint : .white.opacity(0.79))
+                    .frame(width: 21, height: 25)
+                    .contentTransition(reduced ? .identity : .opacity)
+            }.frame(height: 30)
+        }
+        .help(hint)
+        .accessibilityLabel(line)
+        .accessibilityValue(hint)
+        .accessibilityHint(orbitText("Metni panoya kopyalar", "Copies the text to the clipboard"))
+    }
+
+    private var history: some View {
+        let current = lines
+        return VStack(spacing: 4) {
+            if tile.isPreview {
+                Text(orbitText("Son iki kopya", "Last two copies"))
+                    .font(.system(size:15,weight:.semibold))
+                    .frame(maxWidth:.infinity,minHeight:25,alignment:.leading)
+            } else { header }
+            if current.isEmpty {
+                HStack(spacing: 10) {
+                    UtilityArtwork(kind: .clipboard, side: 43)
+                    Text(orbitText("Yeni kopyalanan metin bekleniyor", "Waiting for newly copied text"))
+                        .font(.system(size: 13, weight: .medium)).lineLimit(2)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ForEach(current.indices, id: \.self) { index in
+                    entry(current[index], index: index)
+                }
+                Spacer(minLength: 0)
             }
-            .onDisappear { session.detach(client) }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if active || tile.isPreview { history }
+            else { idle }
+        }
+        .buttonStyle(UtilityButtonStyle())
+        .frame(width: 222, height: 98)
+        .frame(width: 252, height: 118)
+        .allowsHitTesting(!tile.isPreview)
+        .alert(orbitText("Pano takibi açılsın mı?", "Start clipboard tracking?"), isPresented: $confirm) {
+            Button(orbitText("İzle", "Start")) {
+                guard !tile.isPreview else { return }
+                session.confirm()
+                copiedIndex = nil
+            }
+            Button(orbitText("İptal", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(orbitText("Bundan sonra kopyaladığın son iki metin bellekte tutulur ve ekranda görünür. Gizli bilgiler de görünebilir. Durdurunca silinir.",
+                           "The two newest texts copied after you start will be kept in memory and displayed. They may include private information. Stopping clears them."))
+        }
+        .onAppear { session.attach(client) }
+        .onChange(of: session.entries) { _, _ in copiedIndex = nil }
+        .task(id: copiedIndex) {
+            guard copiedIndex != nil else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            copiedIndex = nil
+        }
+        .animation(reduced ? nil : .easeOut(duration: 0.17), value: copiedIndex)
+        .onDisappear { session.detach(client) }
     }
 }

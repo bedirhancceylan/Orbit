@@ -18,9 +18,11 @@ struct DeskPowerFace:View {
     @State private var visible=false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var awake = true
+    @State private var unlocked = true
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var animated:Bool {
-        visible && awake && !reduce && !lowPower && tile.options["deskSteam"] != "0"
+        SceneMotion(visible:visible,awake:awake && unlocked,reduced:reduce,
+                    lowPower:lowPower,paused:tile.motionPaused).canAnimate && tile.options["deskSteam"] != "0"
     }
     init(tile:Tile){self.tile=tile;session=tile.meterSession}
     var body:some View {
@@ -54,6 +56,11 @@ struct DeskPowerFace:View {
             }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.screensDidSleepNotification)) { _ in awake = false }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.screensDidWakeNotification)) { _ in awake = true }
+            .onChange(of:tile.options["deskSteam"], initial:true) { _,setting in
+                tile.motionAvailable = setting != "0"
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) { _ in unlocked = false }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidBecomeActiveNotification)) { _ in unlocked = true }
             .onChange(of:visible,initial:true){_,new in session.request(client,kind:.batteries,enabled:new,preview:false)}
             .onDisappear {session.request(client,kind:.batteries,enabled:false,preview:false)}
         }

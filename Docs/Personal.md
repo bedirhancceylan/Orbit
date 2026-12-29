@@ -12,8 +12,22 @@ Galeri ve karşılaştırma sahneleri sabit bir örnek kullanır. Masaüstünde 
 | 10 | Audio Device | Varsayılan ses çıkışını ve varsa düzeyini Core Audio ile okur. Kartın ayarlarından okumayı kapatabilirsin. Daha önce kapattıysan **Bu Mac’i kullan** ile aç. Denetim ayrıca onay ister. Desteklenen aygıtta sürgü, kaydırma ve ok tuşları ile ayarla. Aygıt değiştiğinde veya son görünüm kapandığında denetim kilitlenir. |
 | 11 | Stock | Seçtiğin sembol ile Yahoo Finance grafik verisi istenir. Otomatik mod görünürken 15 dakikada bir yeniler. Fiyatlar gecikmeli olabilir. |
 | 12 | Now Playing | Apple Music veya Spotify’ın açık masaüstü uygulamasından başlık, sanatçı, oynatma durumu ve varsa süreyi alır. Önceki, oynat/duraklat ve sonraki düğmeleri seçilen uygulamaya komut gönderir. Süre çubuğuna tıkla veya sürükle. Müzik’te uygulamanın sunduğu kapak, Spotify’da tercihe bağlı çevrimiçi kapak gösterilir. |
-| 20 | Calendar | Pazartesiyle başlayan Gregoryen takvimde güne veya ay oklarına tıkla. Bugüne dön seçimi güncel tarihi gösterir. Yerel ay görünümü kişisel takvimleri okumaz. [Sıradaki ve Teslimler](Campus.md) modunda izin vererek takvim bağlayabilirsin. |
+| 20 | Calendar | Haftanın ilk günü bölge ayarına uyar. Aylık takvimde bir güne veya ay oklarına tıkla. Bugüne dön seçimi güncel tarihi gösterir. Yerel ay görünümü kişisel takvimleri okumaz. [Sıradaki ve Teslimler](Campus.md) modunda izin vererek takvim bağlayabilirsin. |
 | 21 | Clipboard | **Takibi başlat** ile onay verdikten sonra kopyalanan son iki metin bellekte tutulur. Bir satıra tıklamak metni tekrar kopyalar. URL açılmaz. **Durdur ve sil** bu oturumdaki kayıtları temizler. |
+
+## Gününü planla
+
+<img src="Showcase/assets/cards/gun-akisi.png" width="252" alt="Günün akışı kartı 28 Aralık Pazartesi gününün yüzde 39’unun geçtiğini ve 14 saat 40 dakika kaldığını gösteriyor."> <img src="Showcase/assets/cards/aylik-takvim.png" width="252" alt="Aylık takvimde 28 Aralık seçili.">
+
+*Örnek tarih · [İngilizce gün görünümü](Showcase/assets/cards/gun-akisi-en.png)*
+
+**Günün akışı** kartında gece yarısına kalan süreye bak. Başka bir şehirde çalışıyorsan kartın ayarlarından saat dilimini seç. **Aylık takvim**’de bir gün seçerek o günün haftanın hangi gününe denk geldiğini görebilirsin.
+
+## Müziğini sahneden yönet
+
+**Müzik denetimi** kartında açık Music veya Spotify uygulamasını seç. Parça ve sanatçı bilgilerini görebilir, kapak indirmeden oynatmayı yönetebilirsin. **Müzik sahnesi**’nde oynat, duraklat veya önceki ya da sonraki parçaya geç. Sahne ses analizi yapmaz.
+
+Desteklenen bir sahnenin animasyonunu durdurmak için karta sağ tıkla ve **Hareketi durdur**’u seç. Müzik çalmaya devam eder.
 
 ## Dosya kartlarını seçme
 

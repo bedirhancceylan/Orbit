@@ -58,3 +58,22 @@ struct ClockDayReading {
         OrbitFormat.current.duration(minutes:remaining)+orbitText(" kaldı"," left")
     }
 }
+
+extension ClockDayReading {
+    /// Select actual rise/set events falling inside the displayed civil day.
+    /// Profile coordinates and the chosen clock can be far apart, even across
+    /// the date line. Never infer a city time zone from coordinates.
+    func daylight(_ place:ForecastPlace)->(rise:Date?,set:Date?) {
+        guard place.isValid,let day=calendar.dateInterval(of:.day,for:date) else{return (nil,nil)}
+        let noon=calendar.date(bySettingHour:12,minute:0,second:0,of:date) ?? day.start+day.duration/2
+        let solarDate=noon+place.longitude*240
+        var rise:Date?,set:Date?
+        for offset in -1...1 {
+            let sun=ClockSun(solarDate+Double(offset)*86400)
+            guard let crossing=sun.interval(place.latitude,place.longitude) else{continue}
+            if crossing.start >= day.start && crossing.start < day.end && rise==nil {rise=crossing.start}
+            if crossing.end >= day.start && crossing.end < day.end && set==nil {set=crossing.end}
+        }
+        return (rise,set)
+    }
+}

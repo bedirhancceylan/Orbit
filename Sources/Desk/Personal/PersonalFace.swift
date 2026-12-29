@@ -61,35 +61,39 @@ struct PersonalSettings: View {
     @ViewBuilder var body: some View {
         switch id {
         case .clock, .day:
-            Picker("Saat dilimi", selection: tile.personalOption("pZone")) {
-                Text("Mac ile aynı").tag("")
+            Picker(orbitText("Saat dilimi","Time zone"), selection: tile.personalOption("pZone")) {
+                Text(orbitText("Mac ile aynı","Same as Mac")).tag("")
                 ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { zone in
                     Text(zone.replacingOccurrences(of: "_", with: " ")).tag(zone)
                 }
             }
-            if id == .day {
-                Text(orbitText("Profilde bir konum bağlıysa güneş yayı yerel olarak hesaplanır. Diğer durumlarda yay günün geçen kısmını gösterir.","A connected profile location enables local daylight calculations. Otherwise the arc follows day progress."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-            }
+            if id == .day { PersonalDaylight(tile:tile) }
             if id == .clock {
-                Picker("Saat biçimi",selection: tile.personalOption("12h","0")) {
-                    Text("24 saat").tag("0")
-                    Text("12 saat").tag("1")
+                let format = OrbitFormat.current
+                Picker(orbitText("Saat biçimi","Time format"),selection: Binding(get: {
+                    format.usesTwelveHour(tile.options["12h"]) ? "1" : "0"
+                },set: { tile.options["12h"] = $0 })) {
+                    Text(orbitText("24 saat","24-hour")).tag("0")
+                    Text(orbitText("12 saat","12-hour")).tag("1")
                 }.pickerStyle(.segmented)
             }
         case .countdown:
-            TextField("Başlık",text: tile.personalOption("pHeading","New Year"))
-            DatePicker("Hedef",selection: Binding(get: {
-                PersonalDateModel(date:.now,preview:false,options:tile.options).target
+            let date = PersonalDateModel(tile:tile,date:.now)
+            TextField(orbitText("Başlık","Title"),text: tile.personalOption("pHeading",orbitText("Yılbaşı","New Year")))
+            DatePicker(orbitText("Hedef","Target"),selection: Binding(get: {
+                PersonalDateModel(tile:tile,date:.now).target
             },set: { tile.options["pTarget"] = String($0.timeIntervalSince1970) }))
-            Button("Bir sonraki yılbaşı") {
-                tile.options["pHeading"] = "New Year"
+                .environment(\.locale, date.pickerLocale)
+                .environment(\.calendar, date.calendar)
+                .environment(\.timeZone, date.calendar.timeZone)
+            Button(orbitText("Bir sonraki yılbaşı","Next New Year")) {
+                tile.options.removeValue(forKey:"pHeading")
                 let next = PersonalDateModel(date:.now,preview:false,options:[:]).target
                 tile.options["pTarget"] = String(next.timeIntervalSince1970)
             }
         case .calendar:
-            Button("Bugüne dön") { tile.options.removeValue(forKey: "pSelection") }
-            Text("Ayı oklarla değiştir, günü takvimden seç.").font(.caption)
+            Button(orbitText("Bugüne dön","Today")) { tile.options.removeValue(forKey: "pSelection") }
+            Text(orbitText("Ayı oklarla değiştir, günü takvimden seç.","Change the month with the arrows, then select a date.")).font(.caption)
         case .files:
             PersonalFileOptions(tile:tile)
         case .audio:

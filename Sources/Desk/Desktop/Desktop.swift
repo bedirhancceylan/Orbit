@@ -457,6 +457,11 @@ final class DeskPanel: NSPanel {
                 button.isEnabled = !tile.timer.running && !tile.timer.paused && !tile.timer.ringing
             }
         }
+        if tile.canPauseMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            m.command(orbitText("Hareketi durdur","Pause motion"),checked:tile.motionPaused) { [weak tile] in
+                tile?.motionPaused.toggle()
+            }
+        }
         if let desk {desk.addStackMenu(m,tile)}
         if tile.kind == .timer && !tile.isStudyMode {
             let size = m.child("Boyut")

@@ -60,7 +60,7 @@
 
 ### Klasör, Çöp Sepeti ve Pano
 
-**macOS** · **Klasör** kartında seçtiğin klasörün içeriğini, **Çöp Sepeti**’nde Finder’ın bildirdiği öğe sayısını gör. Pano izlemeyi kendin başlatırsın. Klasik Clipboard son iki metni, Pano aracı en fazla 20 farklı metni bellekte tutar. Durdurduğunda liste temizlenir. Hassas metinler her zaman ayırt edilemez.
+**macOS** · **Klasör** kartında seçtiğin klasörün içeriğini, **Çöp Sepeti**’nde Finder’ın bildirdiği öğe sayısını gör. Pano izlemeyi kendin başlatırsın. **Son iki kopya** kartı son iki metni, **Pano geçmişi** en fazla 20 farklı metni bellekte tutar. Durdurduğunda liste temizlenir. Hassas metinler her zaman ayırt edilemez.
 
 [Dosyalar ve pano](../Personal.md) · [Araç seçenekleri](../Work.md)
 
@@ -188,7 +188,7 @@
 
 ### Desk ve 3B kartlar
 
-**macOS** · **Desk** kartındaki küçük ekrana seçtiğin bir pencereyi yansıt. **Kum saati** ile kalan süreyi, **Bilgisayarım** ile pil durumunu izle. **Kır evi** günün saatine göre aydınlanır. **Sahne** üzerinden müziği yönetebilirsin. Pencere yansıtmayı durdurduğunda Desk kendi çizimine döner.
+**macOS** · **Desk** kartındaki küçük ekrana seçtiğin bir pencereyi yansıt. **Kum saati** ile kalan süreyi, **Mac’im** ile desteklenen cihazlarda pil durumunu izle. **Kır evi** günün saatine göre aydınlanır. **Müzik sahnesi** üzerinden Music veya Spotify’a bağlanıp müziğini yönetebilirsin. Sahne ses analizi yapmaz. Pencere yansıtmayı durdurduğunda Desk kendi çizimine döner.
 
 [Desk ve pencere seçimi](../Desk.md) · [3B kartlar](../Data.md)
 
