@@ -42,3 +42,6 @@ done
 codesign --verify --deep --strict --verbose=2 "$dest/Orbit.app"
 committed=1
 echo "OK  $dest/Orbit.app   $dest/Orbit.dmg"
+if [[ "$dest" == "$PWD/dist" && -f "$HOME/Library/Application Support/Orbit Developer Update/worktree.json" ]]; then
+    /usr/bin/python3 -IB Scripts/DeveloperUpdate/local.py publish
+fi

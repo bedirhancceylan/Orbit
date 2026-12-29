@@ -1,10 +1,15 @@
 import AppKit
 import Darwin
 
-// No network updater or privileged installer. Update this user's existing
+// No network or elevated privileges here. Update this user's existing
 // ad-hoc Orbit bundle only, never a copy on a mounted volume or another app.
 private let fm = FileManager.default
+#if ORBIT_UPDATE_TESTS
+// Tests can only exchange two fixture bundles under their private working directory.
+private let folder = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("fixture", isDirectory:true)
+#else
 private let folder = URL(fileURLWithPath: "/Applications", isDirectory: true)
+#endif
 private let target = folder.appendingPathComponent("Orbit.app")
 private let source = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("dist/Orbit.app")
 private let identifier = "local.kiyi.desktop"
@@ -13,6 +18,39 @@ private let binary = "Contents/MacOS/Orbit"
 private struct Failure: Error, CustomStringConvertible {
     let description: String
     init(_ message: String) {description = message}
+}
+
+private struct Deferred: Error, CustomStringConvertible {
+    let description: String
+    init(_ message:String) {description=message}
+}
+
+// The agent supplies its installed helper and private journal directory.
+// Recovery must also work after the checkout and its dist directory are gone.
+private struct Developer {
+    let checker:URL
+    let journal:URL
+    init(_ executable:String,_ state:String) throws {
+        guard executable.hasPrefix("/"),state.hasPrefix("/") else {throw Failure("Mutlak dosya yolları gerekli.")}
+        checker=URL(fileURLWithPath:executable)
+        let root=URL(fileURLWithPath:state,isDirectory:true).resolvingSymlinksInPath()
+        let attrs=try fm.attributesOfItem(atPath:root.path)
+        guard attrs[.type] as? FileAttributeType == .typeDirectory,
+              (attrs[.ownerAccountID] as? NSNumber)?.uint32Value==getuid(),
+              ((attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0o777) & 0o022 == 0 else {
+            throw Failure("Özel güncelleme dizini gerekli.")
+        }
+        journal=root.appendingPathComponent("installation-transaction.json")
+    }
+    func requireIdle() throws {
+        let task=Process()
+        task.executableURL=checker
+        try task.run()
+        task.waitUntilExit()
+        guard task.terminationReason == .exit else {throw Failure("Sayaç denetimi kesildi.")}
+        if task.terminationStatus==75 {throw Deferred("Etkin oturum nedeniyle güncelleme ertelendi.")}
+        guard task.terminationStatus==0 else {throw Failure("Sayaç durumu doğrulanamadı.")}
+    }
 }
 
 private func command(_ path: String, _ args: String...) throws {
@@ -24,12 +62,19 @@ private func command(_ path: String, _ args: String...) throws {
     guard p.terminationStatus == 0 else {throw Failure(path+" başarısız.")}
 }
 
+// Paths below are built from getcwd() or /Applications. Compare physical paths
+// without Foundation's /private/var -> /var abbreviation. A symlink anywhere
+// between the working directory and a bundle member must still fail.
+private func isDirectPath(_ url: URL) -> Bool {
+    guard let resolved = realpath(url.path, nil) else { return false }
+    defer { free(resolved) }
+    return String(cString: resolved) == url.path
+}
+
 private func validate(_ app: URL) throws -> Int {
     let infoURL = app.appendingPathComponent("Contents/Info.plist")
     let executable = app.appendingPathComponent(binary)
-    guard app.resolvingSymlinksInPath().path == app.path,
-          infoURL.resolvingSymlinksInPath().path == infoURL.path,
-          executable.resolvingSymlinksInPath().path == executable.path,
+    guard isDirectPath(app), isDirectPath(infoURL), isDirectPath(executable),
           (try fm.attributesOfItem(atPath:app.path)[.ownerAccountID] as? NSNumber)?.uint32Value == getuid(),
           let info = NSDictionary(contentsOf:infoURL),
           info["CFBundleIdentifier"] as? String == identifier,
@@ -41,6 +86,9 @@ private func validate(_ app: URL) throws -> Int {
 }
 
 private func running() throws -> NSRunningApplication? {
+    #if ORBIT_UPDATE_TESTS
+    return nil
+    #else
     let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated }
     guard let instance = list.first else {return nil}
     guard list.count == 1, instance.bundleURL?.path == target.path,
@@ -48,6 +96,7 @@ private func running() throws -> NSRunningApplication? {
         throw Failure("Başka bir Orbit kopyası çalışıyor. İşlem durduruldu.")
     }
     return instance
+    #endif
 }
 
 private func swap(_ other: URL) throws {
@@ -57,7 +106,7 @@ private func swap(_ other: URL) throws {
 }
 
 private func launch() throws {
-    try command("/usr/bin/open",target.path)
+    try command("/usr/bin/open","-g",target.path)
     let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
@@ -69,53 +118,170 @@ private func launch() throws {
     throw Failure("Orbit’in açıldığı doğrulanamadı.")
 }
 
-private func update() throws {
+// A legacy process cannot veto termination based on an unsaved edit, drag or
+// just-started timer. Wait for a normal user exit, even when it is in the background.
+private func requireLiveHandoff() throws {
+    guard let info = NSDictionary(contentsOf:target.appendingPathComponent("Contents/Info.plist")),
+          info["OrbitDeveloperHandoff"] as? String == "1" else {
+        throw Deferred("Bu Orbit sürümü güvenli devri desteklemiyor. Uygulamanın kapanması beklenecek.")
+    }
+}
+
+private func closeNormally(_ app:NSRunningApplication, developer:Developer?) throws {
+    if developer != nil {
+        guard !app.isActive else {throw Deferred("Çalışan uygulama korundu.")}
+        try requireLiveHandoff()
+    }
+    guard app.terminate() else {throw Deferred("Orbit çıkışı reddetti.")}
+    let deadline=Date().addingTimeInterval(15)
+    while !app.isTerminated && Date()<deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
+    guard app.isTerminated else {throw Deferred("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
+}
+
+// RENAME_SWAP exchanges two complete directories on the same file system.
+// The two builds may share a version. Directory identity tells us which side
+// of the swap an interruption occurred on, including during rollback.
+private struct Transaction:Codable {
+    let id:UUID
+    let original:UInt64
+    let replacement:UInt64
+    let previousBuild:Int
+    let restart:Bool
+    var area:URL {folder.appendingPathComponent(".OrbitUpdate."+id.uuidString,isDirectory:true)}
+    var other:URL {area.appendingPathComponent("Orbit.app")}
+
+    static func identity(_ app:URL) throws -> UInt64 {
+        let attrs=try fm.attributesOfItem(atPath:app.path)
+        guard attrs[.type] as? FileAttributeType == .typeDirectory,
+              isDirectPath(app),
+              let number=attrs[.systemFileNumber] as? NSNumber else {throw Failure("Paket kimliği okunamadı.")}
+        return number.uint64Value
+    }
+
+    func rollback(_ developer:Developer?) throws {
+        let installed=try Self.identity(target)
+        if installed==replacement {
+            guard try Self.identity(other)==original,try validate(other)==previousBuild else {
+                throw Failure("Önceki paket doğrulanamadı.")
+            }
+            if let app=try running() {
+                // Do not close a copy started independently by the user.
+                guard developer != nil,restart else {throw Deferred("Çalışan uygulama korundu.")}
+                try developer?.requireIdle()
+                try closeNormally(app, developer:developer)
+            }
+            try developer?.requireIdle()
+            guard try running()==nil,try Self.identity(target)==replacement else {
+                throw Failure("Geri alma sırasında uygulama değişti.")
+            }
+            try swap(other)
+        }
+        guard try Self.identity(target)==original,try validate(target)==previousBuild else {
+            throw Failure("Önceki kuruluma dönülemedi.")
+        }
+        if restart,try running()==nil {try launch()}
+        print("Önceki Orbit kurulumu doğrulandı.")
+    }
+}
+
+private func update(_ developer:Developer?,check:Bool) throws {
+    let original=try Transaction.identity(target)
     let old = try validate(target)
     let new = try validate(source)
     guard new >= old else {throw Failure("Daha eski bir pakete dönülmedi.")}
-    let active = try running()
+    _ = try running()
     print("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
     if fm.contentsEqual(atPath:source.path, andPath:target.path) {
         print("Orbit zaten güncel.")
         return
     }
-    if CommandLine.arguments.dropFirst().first == "--check" {return}
-    let area = folder.appendingPathComponent(".OrbitUpdate." + UUID().uuidString, isDirectory:true)
+    if check {return}
+    let id=UUID()
+    let area = folder.appendingPathComponent(".OrbitUpdate." + id.uuidString, isDirectory:true)
     try fm.createDirectory(at:area, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])
     let other = area.appendingPathComponent("Orbit.app")
     var keepBackup = false
     defer {
-        if keepBackup {print("Önceki imzalı paket korundu. \(other.path)")}
+        if keepBackup {print("Kurtarma dizini korundu. \(area.path)")}
         else {do {try fm.removeItem(at:area)} catch {print("Geçici dizin kaldı. \(area.path)")}}
     }
     try command("/usr/bin/ditto","--norsrc","--noextattr",source.path,other.path)
     guard try validate(other) == new else {throw Failure("Kopya doğrulanamadı.")}
     try command("/usr/bin/diff","-rq",source.path,other.path)
-    if let active {
-        guard active.terminate() else {throw Failure("Orbit çıkışı reddetti.")}
-        let deadline = Date().addingTimeInterval(15)
-        while !active.isTerminated && Date() < deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
-        guard active.isTerminated else {throw Failure("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
+    let active=try running()
+    if developer != nil {
+        #if ORBIT_UPDATE_TESTS
+        let isRunning = ProcessInfo.processInfo.environment["ORBIT_TEST_RUNNING"] == "1"
+        #else
+        let isRunning = active != nil
+        #endif
+        if isRunning {try requireLiveHandoff()}
+        if active?.isActive == true {
+            throw Deferred("Orbit kullanımda. Güncelleme arka planda yeniden denenecek.")
+        }
     }
+    let transaction=Transaction(id:id,original:original,replacement:try Transaction.identity(other),
+                                previousBuild:old,restart:active != nil)
+    try developer?.requireIdle()
+    if let developer {try JSONEncoder().encode(transaction).write(to:developer.journal,options:.atomic)}
     do {
-        guard try running() == nil, try validate(target) == old else {throw Failure("Kurulu uygulama değişti.")}
+        if let active {
+            try closeNormally(active, developer:developer)
+            // Orbit flushes the latest timer and focus state on normal exit.
+            try developer?.requireIdle()
+        }
+        guard try running()==nil,try Transaction.identity(target)==original,try validate(target)==old else {
+            throw Failure("Kurulu uygulama değişti.")
+        }
         try swap(other)
-        keepBackup = true
+        #if ORBIT_UPDATE_TESTS
+        switch ProcessInfo.processInfo.environment["ORBIT_TEST_SWAP"] {
+        case "fail": throw Failure("Test")
+        case "interrupt": _exit(77)
+        default: break
+        }
+        #endif
         guard try validate(target) == new else {throw Failure("Son kontrol başarısız.")}
         try command("/usr/bin/diff","-rq",source.path,target.path)
         if active != nil {try launch()}
-        keepBackup = false
+        if let developer {try fm.removeItem(at:developer.journal)}
         print(active == nil ? "Orbit güncellendi." : "Orbit güncellendi ve yeniden açıldı.")
     } catch {
-        if try running() == nil {
-            if keepBackup {try swap(other); keepBackup = false}
-            if active != nil {try launch()}
-        }
+        keepBackup=true
+        try transaction.rollback(developer)
+        if let developer {try fm.removeItem(at:developer.journal)}
+        keepBackup=false
         throw error
     }
 }
 
-do {try update()} catch {
+private func run() throws -> Int32 {
+    let args=Array(CommandLine.arguments.dropFirst())
+    if args.isEmpty || (args.count==1 && ["","--check","--build"].contains(args[0])) {
+        try update(nil,check:args.first=="--check")
+        return 0
+    }
+    guard args.count==3,["--developer","--recover-developer"].contains(args[0]) else {
+        throw Failure("Beklenmeyen güncelleme parametresi.")
+    }
+    let developer=try Developer(args[1],args[2])
+    let fd=open(developer.journal.deletingLastPathComponent().path,O_RDONLY|O_DIRECTORY|O_NOFOLLOW)
+    guard fd>=0 else {throw Failure("Güncelleme dizini açılamadı.")}
+    defer {close(fd)}
+    guard flock(fd,LOCK_EX|LOCK_NB)==0 else {throw Deferred("Başka bir güncelleme sürüyor.")}
+    if fm.fileExists(atPath:developer.journal.path) {
+        guard args[0]=="--recover-developer" else {throw Deferred("Önce bekleyen güncelleme kurtarılmalı.")}
+        let tx=try JSONDecoder().decode(Transaction.self,from:Data(contentsOf:developer.journal))
+        try tx.rollback(developer)
+        try fm.removeItem(at:developer.journal)
+        try? fm.removeItem(at:tx.area)
+        return 76
+    }
+    if args[0]=="--developer" {try update(developer,check:false)}
+    return 0
+}
+
+do {exit(try run())} catch {
     FileHandle.standardError.write(Data("Orbit · \(error)\n".utf8))
-    exit(1)
+    exit(error is Deferred ? 75:1)
 }

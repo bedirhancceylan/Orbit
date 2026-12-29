@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
-[[ $# == 0 || ( $# == 1 && "$1" == --stage ) ]] || { echo "Scripts/build.sh [--stage]" >&2; exit 2; }
+[[ $# == 0 || ( $# == 1 && ( "$1" == --stage || "$1" == --developer ) ) ]] || { echo "Scripts/build.sh [--stage|--developer]" >&2; exit 2; }
 source Scripts/sources.sh
 sdk="$(xcrun --sdk macosx --show-sdk-path)"
 service=""
@@ -11,8 +11,17 @@ if [[ -n ${ORBIT_SERVICE_URL:-} ]]; then
 fi
 build="$(mktemp -d -t OrbitRelease)"
 trap 'rm -rf -- "$build"' EXIT
+unset ORBIT_LOCAL_SOURCE
+if [[ $# == 0 && -f "$HOME/Library/Application Support/Orbit Developer Update/worktree.json" ]]; then
+    ORBIT_LOCAL_SOURCE="$(/usr/bin/python3 -IB Scripts/DeveloperUpdate/local.py snapshot)"
+    export ORBIT_LOCAL_SOURCE
+fi
 dest="$PWD/dist"
 if [[ ${1:-} == --stage ]]; then dest="$PWD/.build/Staged"; fi
+if [[ ${1:-} == --developer ]]; then
+    dest="$PWD/.build/Developer"
+    [[ ! -e "$dest/Orbit.app" && ! -L "$dest/Orbit.app" ]] || exit 2
+fi
 stage="$build/image"
 app="$stage/Orbit.app"
 mkdir -p "$dest" "$build/Orbit.iconset" "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -23,6 +32,13 @@ for arch in arm64 x86_64; do
     slice="$build/$arch"
     mkdir "$slice"
     common=(-swift-version 5 -O -sdk "$sdk" -target "$arch-apple-macosx15.0")
+    # A restricted local build may not spawn Xcode's nested macro host.
+    # Use only the SwiftUI macro library from the selected Apple SDK.
+    if [[ ${1:-} == --developer && ${ORBIT_LOCAL_SDK_MACROS:-0} == 1 ]]; then
+        macro="$(xcode-select -p)/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib"
+        [[ -f "$macro" ]]
+        common+=(-Xfrontend -load-plugin-library -Xfrontend "$macro")
+    fi
     xcrun swiftc "${common[@]}" -emit-library -static -emit-module -module-name Engine \
       -emit-module-path "$slice/Engine.swiftmodule" Sources/Engine/*.swift -o "$slice/libEngine.a"
     xcrun swiftc "${common[@]}" -j 6 -I "$slice" -L "$slice" -lEngine -module-name Desk \
@@ -32,6 +48,15 @@ xcrun lipo -create "$build/arm64/Orbit" "$build/x86_64/Orbit" -output "$app/Cont
 for arch in arm64 x86_64; do xcrun lipo -verify_arch "$arch" "$app/Contents/MacOS/Orbit"; done
 xcrun vtool -show-build "$app/Contents/MacOS/Orbit"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+if [[ ${1:-} == --developer ]]; then
+    # Only the developer build participates in automatic live handoff.
+    [[ -f Sources/Desk/Desktop/DeveloperHandoff.swift ]]
+    /usr/libexec/PlistBuddy -c "Add :OrbitDeveloperHandoff string 1" "$app/Contents/Info.plist"
+fi
+if [[ ${1:-} == --developer && -n ${ORBIT_DEVELOPER_SHA:-} ]]; then
+    [[ "$ORBIT_DEVELOPER_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 2
+    /usr/libexec/PlistBuddy -c "Add :OrbitDeveloperCommit string $ORBIT_DEVELOPER_SHA" "$app/Contents/Info.plist"
+fi
 if [[ -n $service ]]; then
     /usr/libexec/PlistBuddy -c "Add :OrbitServiceURL string $service" "$app/Contents/Info.plist"
 fi
@@ -42,5 +67,11 @@ xcrun swiftc -parse-as-library Sources/Desk/UI/OrbitMark.swift Scripts/Packaging
 iconutil -c icns "$build/Orbit.iconset" -o "$app/Contents/Resources/Orbit.icns"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+if [[ ${1:-} == --developer ]]; then
+    # The developer helper uses a private checkout, never dist or the user DMG.
+    xcrun swift Scripts/QA/DistributionPrivacy.swift "$app"
+    mv "$app" "$dest/Orbit.app"
+    exit 0
+fi
 Scripts/dmg.sh package "$app" "$build/Orbit.dmg"
 bash Scripts/Packaging/Publish.sh "$app" "$build/Orbit.dmg" "$dest"

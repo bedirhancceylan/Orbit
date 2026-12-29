@@ -689,11 +689,12 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         return true
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        guard canTerminateForUpdate() else{return .terminateCancel}
         guard social.sharing else{return .terminateNow}
         var replied=false
         let done: @MainActor ()->Void = {
             guard !replied else{return}
-            replied=true;sender.reply(toApplicationShouldTerminate:true)
+            replied=true;sender.reply(toApplicationShouldTerminate:self.canTerminateForUpdate())
         }
         Task{@MainActor in await self.social.finish();done()}
         DispatchQueue.main.asyncAfter(deadline:.now()+1.5){done()}
