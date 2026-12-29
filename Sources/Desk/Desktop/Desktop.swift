@@ -59,10 +59,17 @@ final class DeskPanel: NSPanel {
     private var pendingCursor:CGPoint?
     private var discardRelease=false
     var hasDrag:Bool {press != nil}
+    var positionLocked:Bool {desk?.positionLocked(tile) ?? tile.locked}
     private var moving = false
     private var originalPoint = CGPoint.zero
     private var lastSwipe = Date.distantPast
-    private var temporaryScreen = false
+    // The Tile owns the user's position. layoutFrame fits it to the current
+    // displays. NSPanel.frame may additionally avoid a confirmed Finder icon.
+    private(set) var layoutFrame = CGRect.zero
+    private var lastOrigin:CGPoint?
+    private var lastSize:CGSize?
+    private var iconOffsetFrame:CGRect?
+    var hasIconOffset:Bool {iconOffsetFrame != nil}
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
@@ -90,7 +97,8 @@ final class DeskPanel: NSPanel {
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
         contentView = host
-        arrange(restore:true,avoiding:avoiding)
+        if let avoiding {arrange(restore:true,avoiding:avoiding)}
+        else {manualMove(tile.origin)}
         if show { present() }
     }
     static var desktopLevel: NSWindow.Level { .init(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) }
@@ -148,56 +156,74 @@ final class DeskPanel: NSPanel {
     }
 
     var needsLayoutUpdate:Bool {
-        let expected=tile.scaled
-        return tile.origin != frame.origin || abs(frame.width-expected.width)>0.51 ||
-            abs(frame.height-expected.height)>0.51 || lastFinish != tile.finish || lastScale != tile.scale
+        lastOrigin != tile.origin || lastSize != tile.windowSize ||
+            lastFinish != tile.finish || lastScale != tile.scale
     }
     private var lastFinish:Finish?
     private var lastScale:Double?
-    func arrange(restore: Bool = false,avoiding:[CGRect]?=nil) {
-        guard !hasDrag,!partOfDrag else { return }
-        lastFinish=tile.finish;lastScale=tile.scale
-        let size = tile.windowSize
-        var pos = tile.origin
-        let center = CGPoint(x: pos.x+size.width/2,y:pos.y+size.height/2)
-        let saved = NSScreen.screens.first { $0.displayKey == tile.spot?.screen }
-        guard let display = (restore ? saved : nil) ?? NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? NSScreen.main else { return }
-        let bounds = display.visibleFrame
-        let wasUnable = !canFit
-        canFit = bounds.width >= size.width && bounds.height >= size.height
-        if !canFit { if isVisible {conceal()}; return }
-        if restore {temporaryScreen=tile.spot != nil && saved == nil}
-        if restore, let spot = tile.spot { pos = spot.location(in:bounds,size:size) }
-        let obstacles=avoiding ?? desk?.occupied(excluding:tile) ?? []
-        let density=display.backingScaleFactor
-        let aligned=constrained(CGPoint(x:(pos.x*density).rounded()/density,y:(pos.y*density).rounded()/density),size:size,to:bounds)
-        let proposal=CGRect(origin:aligned,size:size)
-        if obstacles.contains(where:{!$0.insetBy(dx:-6,dy:-6).intersection(proposal).isEmpty}) {
-            guard let free=FreePlacement(in:bounds,size:size,avoiding:obstacles,density:density).nearest(to:pos) else{
-                canFit=false
-                if isVisible {conceal()}
-                if !wasUnable {desk?.noRoom()}
-                return
-            }
-            pos=free
-        } else {pos=aligned}
-        if pos != tile.origin { tile.origin = pos }
-        #if ORBIT_BENCH
-        let rect = CGRect(origin:CGPoint(x:(NSScreen.screens.map{$0.frame.minX}.min() ?? 0) - 4096 - size.width, y:pos.y),size:size)
-        #else
-        let rect = CGRect(origin:pos,size:size)
-        #endif
-        if abs(frame.minX-rect.minX)>0.1 || abs(frame.minY-rect.minY)>0.1 || abs(frame.width-size.width)>0.51 || abs(frame.height-size.height)>0.51 {
-            setFrame(rect,display:true)
+
+    // A style change or a timer edit must never commit a temporary displacement.
+    func arrange(restore:Bool=false,avoiding:[CGRect]?=nil) {
+        guard !hasDrag,!partOfDrag else{return}
+        let size=tile.windowSize
+        if !restore,canFit,lastOrigin==tile.origin,layoutFrame.size==size {
+            lastFinish=tile.finish;lastScale=tile.scale
+            updateShadow()
+            return
         }
-        if !temporaryScreen {tile.spot = .init(screen:display.displayKey,bounds:bounds,rect:CGRect(origin:pos,size:size))}
-        if wasUnable && desk?.preferences.hidden==false {present()}
-        updateShadow()
+        let boxes=avoiding ?? desk?.widgetObstacles(excluding:tile) ?? []
+        let displays=NSScreen.screens.map(PlacementDisplay.init)
+        let target=PlacementDisplay.restore(origin:tile.origin,spot:tile.spot,size:size,
+                                             displays:displays,avoiding:boxes)
+        applyLayout(target)
     }
 
-    func manualMove(_ point:CGPoint,validated:Bool=false) {
-        temporaryScreen=false; tile.spot=nil; tile.origin=point
-        arrange(avoiding:validated ? []:nil)
+    /// Only a new placement or a completed user gesture writes origin and spot.
+    @discardableResult func manualMove(_ point:CGPoint,validated:Bool=false)->Bool {
+        guard layoutFrame.isEmpty || !positionLocked else{return false}
+        let size=tile.windowSize
+        let center=CGPoint(x:point.x+size.width/2,y:point.y+size.height/2)
+        guard let screen=NSScreen.screens.first(where:{$0.frame.contains(center)}) ?? NSScreen.main else{return false}
+        let display=PlacementDisplay(screen)
+        let boxes=validated ? [] : desk?.occupied(excluding:tile) ?? []
+        guard let rect=display.fitting(point,size:size,avoiding:boxes) else{
+            if layoutFrame.isEmpty {applyLayout(nil)}
+            desk?.noRoom()
+            return false
+        }
+        if tile.origin != rect.origin {tile.origin=rect.origin}
+        tile.spot=ScreenSpot(screen:screen.displayKey,bounds:display.usable,rect:rect)
+        iconOffsetFrame=nil
+        applyLayout(rect)
+        return true
+    }
+
+    private func applyLayout(_ rect:CGRect?) {
+        lastOrigin=tile.origin;lastSize=tile.windowSize;lastFinish=tile.finish;lastScale=tile.scale
+        guard let rect else {
+            iconOffsetFrame=nil
+            canFit=false
+            if isVisible {conceal()}
+            return
+        }
+        let appeared = !canFit
+        canFit=true
+        if layoutFrame != rect {iconOffsetFrame=nil}
+        layoutFrame=rect
+        displayFrame(iconOffsetFrame ?? rect)
+        if appeared && desk?.preferences.hidden==false {present()}
+    }
+
+    func displayFrame(_ target:CGRect) {
+        guard canFit,!hasDrag,!partOfDrag else{return}
+        iconOffsetFrame=target==layoutFrame ? nil:target
+        #if ORBIT_BENCH
+        let rect=CGRect(origin:CGPoint(x:(NSScreen.screens.map{$0.frame.minX}.min() ?? 0)-4096-target.width,y:target.minY),size:target.size)
+        #else
+        let rect=target
+        #endif
+        if frame != rect {setFrame(rect,display:true)}
+        updateShadow()
     }
     func dragLevel(_ value:NSWindow.Level) {
         level=value
@@ -259,6 +285,7 @@ final class DeskPanel: NSPanel {
     }
 
     private func trackPress(_ down:NSEvent,_ event:NSEvent) {
+        guard !positionLocked else{cancelDrag();return}
         let cursor=convertPoint(toScreen:event.locationInWindow)
         let up=event.type == .leftMouseUp
         let dx=cursor.x-grab.x-originalPoint.x,dy=cursor.y-grab.y-originalPoint.y
@@ -345,8 +372,8 @@ final class DeskPanel: NSPanel {
                 slider.mouseDown(with:event)
                 return
             }
-            if event.type == .leftMouseDown && tile.locked && !event.modifierFlags.intersection([.command,.shift]).isEmpty {return}
-            if event.type == .leftMouseDown && !tile.locked && desk?.writable != false && !tracksContent(event) {
+            if event.type == .leftMouseDown && positionLocked && !event.modifierFlags.intersection([.command,.shift]).isEmpty {return}
+            if event.type == .leftMouseDown && !positionLocked && desk?.writable != false && !tracksContent(event) {
                 press=event
                 originalPoint=frame.origin
                 grab=event.locationInWindow
@@ -360,7 +387,7 @@ final class DeskPanel: NSPanel {
     func context() -> NSMenu {
         let m = NSMenu()
         m.command("İçerik ayarları…") { [weak self] in self?.edit() }
-        if !tile.locked {
+        if !positionLocked {
             m.command(chrome.highlighted ? orbitText("Seçimden çıkar","Deselect"):orbitText("Seçime ekle","Add to selection")) { [weak self] in
                 if let self {desk?.toggleSelection(self)}
             }
@@ -372,8 +399,20 @@ final class DeskPanel: NSPanel {
         if tile.isStudyMode || tile.panel == .friends {
             m.command(orbitText("Günlük çalışma","Study history")) { [weak self] in self?.desk?.showFocusHistory() }
         }
-        m.command("Konum seç…") { [weak self] in self?.moveTile() }
-        m.command("Konumu kilitle",checked:tile.locked) { [weak tile] in tile?.locked.toggle() }
+        if let desk,desk.iconProtection.stableRects != nil,desk.iconConflicts.contains(tile.id),!desk.positionLocked(tile) {
+            m.command(orbitText("Çakışmayı gider","Move clear of icon")) { [weak self] in
+                guard let self else{return}
+                self.desk?.resolveIconConflict(self)
+            }
+        }
+        m.command(orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")) { [weak self] in
+            self?.desk?.toggleVisibility()
+        }
+        if !positionLocked {m.command("Konum seç…") { [weak self] in self?.moveTile() }}
+        m.command("Konumu kilitle",checked:tile.locked) { [weak self] in
+            guard let self else{return}
+            desk?.setPositionLocked(tile,!tile.locked)
+        }
         if let (mode,title)=tile.availableMode {
             let modes=m.child(orbitText("Mod","Mode"))
             modes.autoenablesItems=false
@@ -439,6 +478,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     let iconProtection=IconProtection()
     let marquee=DesktopMarquee()
     var pendingReflow=false
+    @Published var iconConflicts=Set<UUID>()
     var protectDesktopColumns=false
     var selectedWidgets=Set<UUID>()
     var isDesktopIdle:Bool {sleeping || screenLocked || sessionHidden}
@@ -573,10 +613,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             }
             if self.sessionHidden || self.screenLocked {
                 self.interruptPlacement()
+                self.iconProtection.resetStability()
                 self.social.sleep()
                 self.focus.sleep(self.items)
                 self.flush()
-            } else if !self.sleeping {self.social.wake();self.tick()}
+            } else if !self.sleeping {self.social.wake();self.tick();self.iconProtection.refresh(force:true)}
         }
     }
     @MainActor @objc func resumeCommunity(){
@@ -586,6 +627,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @objc func sleepNow() {
         interruptPlacement()
         sleeping=true
+        iconProtection.resetStability()
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         flush()
@@ -879,6 +921,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if arranging {finishEditing(cancel:false)}
         preferences.hidden.toggle()
         selectWidgets([]);marquee.displaysChanged()
+        iconProtection.resetStability()
         if !preferences.hidden {iconProtection.refresh(force:true)}
         for p in panels.values { if preferences.hidden { p.conceal() } else { p.present() } }
         save()
@@ -919,7 +962,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func addExamples() {
         guard let screen = NSScreen.main else { return }
-        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.map(\.frame))
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {show();message="Boş alan yetersiz. Kartları tek tek ekleyebilirsin.";return}
         rememberLayout()
         firstRun=false
@@ -939,13 +982,18 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if tile.kind.isTimer || tile.kind == .pomodoro || tile.kind == .stopwatch {timed[tile.id]=tile}
         items.append(tile)
         if tile.kind.isTimer {focus.update(tile,at:Date(),restoring:restoring)}
+        var lastLocked=tile.locked
         changes[tile.id]=tile.objectWillChange.debounce(for:.milliseconds(3),scheduler:DispatchQueue.main).sink { [weak self,weak tile] _ in
             guard let self,let tile,hasStarted,!quitting,item(tile.id) === tile else{return}
+            let lockChanged=lastLocked != tile.locked
+            lastLocked=tile.locked
             if let panel=panels[tile.id],panel.needsLayoutUpdate,!panel.partOfDrag,!panel.hasDrag {
                 panel.arrange()
-                if panels.values.contains(where:{!$0.canFit}) {reflowDesktop()}
+                reflowDesktop()
+            } else if lockChanged {
+                reflowDesktop()
             }
-            if tile.locked && selectedWidgets.contains(tile.id) {selectWidgets(selectedWidgets.subtracting([tile.id]))}
+            if lockChanged && tile.locked && !selectedWidgets.isEmpty {selectWidgets(selectedWidgets)}
             if let stack=stack(for:tile.id),stack.members.contains(where:{ self.item($0)?.scaled != tile.scaled }){
                 board.current.unstack(tile.id)
                 reconcile()
@@ -974,17 +1022,17 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if alert.runModal() == .alertFirstButtonReturn {deletePermanently(tile)}
     }
     @objc func displays() {
-        selectWidgets([])
+        // Reject mouse-up from the old screen coordinates immediately. Waiting
+        // for the debounced projection could otherwise commit a fallback move.
         iconProtection.displayChanged()
-        placement?.refreshScreens()
+        interruptPlacement()
+        selectWidgets([])
         marquee.displaysChanged()
         displayRetry?.cancel()
         let retry=DispatchWorkItem { [weak self] in
             guard let self else{return}
             if NSScreen.screens.isEmpty {displays();return}
-            for panel in panels.values where panel.hasDrag {panel.cancelDrag()}
             reconcile()
-            scheduleSave()
         }
         displayRetry=retry
         DispatchQueue.main.asyncAfter(deadline:.now()+0.35,execute:retry)

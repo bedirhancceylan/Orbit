@@ -182,7 +182,16 @@ struct OrbitSettings:View {
                     if login == .requiresApproval {Text(orbitText("Sistem Ayarları’nda onay bekliyor.","Waiting for approval in System Settings."))}
                     if !status.isEmpty {Text(status).foregroundStyle(.orange)}
                 }
-                Section(orbitText("Yerleşim","Placement")) {IconProtectionControls(model:desk.iconProtection)}
+                Section(orbitText("Yerleşim","Placement")) {
+                    IconProtectionControls(model:desk.iconProtection,desk:desk)
+                    Toggle(orbitText("Dosyalar taşındığında widget’ları otomatik kaydır",
+                                     "Move widgets automatically when files move"),
+                           isOn:Binding(get:{desk.preferences.autoMoveWidgets == true},set:desk.setAutoMoveWidgets))
+                        .disabled(!desk.writable)
+                    Text(orbitText("Finder konumları doğruladığında yalnızca simgeyle çakışan, kilidi açık kartlar geçici olarak kayar. Yer açıldığında eski konumlarına dönerler.",
+                                   "Once Finder confirms icon positions, only overlapping unlocked widgets move temporarily. They return when the space clears."))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }
                 Section(orbitText("Görünüm","Appearance")){
                     Picker(orbitText("Varsayılan stil","Default style"),selection:$desk.preferences.style){
                         ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag($0)}

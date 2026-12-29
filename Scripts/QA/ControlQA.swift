@@ -65,7 +65,7 @@ enum ControlQA {
                 try send(panel,.leftMouseUp,end)
                 settle(0.045)
                 try check(!knob.isSliding && knob.doubleValue>value+0.6*(knob.maxValue-knob.minValue) && knob.binding?.wrappedValue==knob.doubleValue,"\(label) · değer değişmedi")
-                try check(panel.frame==old && tile.origin==old.origin && !panel.hasDrag,"\(label) · kart kaydı")
+                try check(panel.frame==old && tile.origin==old.origin && !panel.hasDrag,"\(label) · kart kaydı \(state) · \(old) → \(panel.frame) \(tile.origin) \(panel.hasDrag) \(panel.layoutFrame)")
                 if state==0 && knob.maxValue>3 {
                     let after=scene?.scene?.rootNode.childNodes.first?.eulerAngles.y
                     try check(before != nil && before != after,"\(label) · model açısı değişmedi")
@@ -83,13 +83,17 @@ enum ControlQA {
         guard let area=NSScreen.main?.visibleFrame,area.width>=1024,area.height>=700 else{return}
         let desk=Desktop(file:LayoutFile(url:root.appendingPathComponent("moving-folder.json")))
         desk.restore()
-        desk.iconProtection.start(desk)
+        desk.iconProtection.start(desk,observeFinder:false)
         defer {desk.iconProtection.stop();desk.panels.values.forEach{$0.dispose()};desk.flush()}
         let original=CGPoint(x:area.minX+142,y:area.maxY-482)
         let side=CGRect(x:area.minX-6,y:area.maxY-148,width:132,height:106)
         let moved=side.offsetBy(dx:435,dy:-94)
-        func folder(_ cell:CGRect){
-            desk.iconProtection.accept(.init(boxes:[cell],incomplete:false))
+        var time:TimeInterval=0
+        func folder(_ cell:CGRect) {
+            for _ in 0..<2 {
+                time+=0.6
+                desk.iconProtection.accept(.init(boxes:[cell],incomplete:false),at:time)
+            }
         }
         folder(side)
         let tile=Tile(Desk.Record(kind:.mac,origin:original,locked:false,finish:.dusk),preview:true)
@@ -98,23 +102,53 @@ enum ControlQA {
         panel.orderFrontRegardless()
         try check(panel.frame.origin==original,"İlk konum değişti")
         let before=panel.frame
+        let preferred=OrbitLocation(tile.record)
         folder(moved)
         let protected=moved.insetBy(dx:-16,dy:-16)
-        try check(before.intersects(moved) && !panel.frame.intersects(protected) && panel.frame.maxX==protected.minX,"Klasör ortaya taşınınca kart kaymadı")
+        try check(before.intersects(moved) && panel.frame==before && OrbitLocation(tile.record)==preferred,
+                  "Varsayılan ayarda klasör taşıma kartı oynattı")
+        desk.setAutoMoveWidgets(true)
+        folder(moved)
+        try check(!panel.frame.intersects(protected) && panel.frame.maxX==protected.minX &&
+                  OrbitLocation(tile.record)==preferred,"Otomatik kaydırma en yakın geçici konumu kullanmadı")
+        let shifted=panel.frame
         let grab=CGPoint(x:panel.frame.midX,y:panel.frame.midY)
         let target=CGPoint(x:before.midX,y:before.midY)
         try send(panel,.leftMouseDown,panel.convertPoint(fromScreen:grab))
         try send(panel,.leftMouseDragged,panel.convertPoint(fromScreen:target))
         try check(!panel.frame.intersects(protected),"Kaydırılan kart yeni klasörü örttü")
         try send(panel,.leftMouseUp,panel.convertPoint(fromScreen:target))
-        try check(!panel.frame.intersects(protected) && panel.frame.origin==tile.origin,"Kayıt simgeyi örttü")
+        try check(panel.frame==shifted && OrbitLocation(tile.record)==preferred,
+                  "Aynı yere dönen sürükleme geçici konumu kalıcı yaptı")
+
+        // A real drag from the temporary frame replaces the old preference.
+        let lower=CGPoint(x:target.x,y:target.y-16)
+        try send(panel,.leftMouseDown,panel.convertPoint(fromScreen:grab))
+        try send(panel,.leftMouseDragged,panel.convertPoint(fromScreen:lower))
+        try send(panel,.leftMouseUp,panel.convertPoint(fromScreen:lower))
+        let manual=panel.frame
+        try check(manual==shifted.offsetBy(dx:0,dy:-16) && !manual.intersects(protected) &&
+                  manual.origin==tile.origin && tile.spot != preferred.spot,"Elle taşıma simgeyi örttü veya kaydedilmedi")
+        // The left-edge icon now clips the manually positioned card by
+        // 2 pt. This is a second real conflict, not an unobstructed return.
+        try check(manual.intersection(side).height==2,"İkinci simge çakışması bekleniyordu")
+        folder(side)
+        try check(panel.frame==manual.offsetBy(dx:0,dy:-18) && tile.origin==manual.origin,
+                  "İkinci geçici kayma elle belirlenen konumu değiştirdi")
+        folder(side.offsetBy(dx:0,dy:32))
+        desk.flush()
+        let saved=try desk.file.load()
+        try check(panel.frame==manual && saved?.items.first(where:{$0.id==tile.id})?.origin==manual.origin &&
+                  saved?.board?.current.placements.first(where:{$0.id==tile.id})==OrbitLocation(tile.record),
+                  "Klasör gidince yeni kullanıcı konumu kayboldu")
+        desk.setAutoMoveWidgets(false)
         let middle=CGRect(x:area.midX-66,y:area.midY-53,width:132,height:106)
         folder(middle)
         panel.manualMove(CGPoint(x:area.minX,y:area.minY))
         try check(panel.frame.minX==area.minX,"Finder konum vermesine rağmen boş kenar kapalı")
         panel.manualMove(CGPoint(x:area.midX-176,y:area.midY-176))
         try check(!panel.frame.intersects(middle.insetBy(dx:-16,dy:-16)),"Merkezdeki klasör kapandı")
-        print("✓ Bilgisayarım · klasör kenardan ortaya · otomatik kayma, yeniden sürükleme, periferide serbest alan ve 16 pt")
+        print("✓ Bilgisayarım · varsayılan sabit konum, otomatik kayma, elle taşıma, kalıcı konum ve 16 pt")
     }
     static func main(){
         do {

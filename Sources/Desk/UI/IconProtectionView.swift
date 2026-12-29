@@ -2,6 +2,7 @@ import SwiftUI
 
 struct IconProtectionButton:View {
     @ObservedObject var model:IconProtection
+    @ObservedObject var desk:Desktop
     @State private var open=false
     var body:some View {
         Button {open.toggle()} label:{
@@ -12,7 +13,10 @@ struct IconProtectionButton:View {
                 } else if case .failed = model.state {
                     Text(orbitText("Simgeleri koru","Avoid icons"))
                 } else if model.state == .ready {
-                    if model.incomplete || model.finderRects.isEmpty {
+                    if !desk.iconConflicts.isEmpty && !desk.preferences.hidden {
+                        Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            .accessibilityLabel(orbitText("Simge çakışması","Icon overlap"))
+                    } else if model.incomplete || model.finderRects.isEmpty {
                         Text(orbitText("Simgeleri denetle","Check icons"))
                     } else {
                         Image(systemName:"checkmark").font(.caption.bold()).foregroundStyle(.green)
@@ -23,13 +27,14 @@ struct IconProtectionButton:View {
         .accessibilityLabel(orbitText("Masaüstü simgelerini koru","Avoid desktop icons"))
         .help(orbitText("Dosya ve klasörlerin üstünü açık tut","Keep desktop files and folders clear"))
         .popover(isPresented:$open,arrowEdge:.bottom) {
-            IconProtectionControls(model:model).frame(width:300).padding(18)
+            IconProtectionControls(model:model,desk:desk).frame(width:300).padding(18)
         }
     }
 }
 
 struct IconProtectionControls:View {
     @ObservedObject var model:IconProtection
+    @ObservedObject var desk:Desktop
     private var detail:String {
         switch model.state {
         case .ready where model.incomplete:
@@ -39,8 +44,8 @@ struct IconProtectionControls:View {
             return orbitText("Finder hiç simge bildirmedi. Masaüstünde dosyalar görünüyorsa yeniden dene.",
                              "Finder reported no icons. Retry if files are visible on the desktop.")
         case .ready:
-            return orbitText("Widget’lar dosya ve klasörlere en az 16 puan mesafe bırakır. Simge konumları yalnızca bellekte tutulur.",
-                             "Widgets leave at least 16 points around desktop items. Icon positions stay in memory.")
+            return orbitText("Yerleştirirken simgelere 16 puan mesafe bırakılır. Simge konumları yalnızca bellekte tutulur.",
+                             "Placement leaves 16 points around desktop items. Icon positions stay in memory.")
         case .failed(.denied):
             return orbitText("Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon altında Orbit için Finder’a izin ver, ardından tekrar dene.",
                              "Allow Orbit to use Finder under System Settings → Privacy & Security → Automation, then retry.")
@@ -67,6 +72,15 @@ struct IconProtectionControls:View {
                         .buttonStyle(.plain).help(orbitText("Konumları yenile","Refresh positions"))
                 }
                 if !model.finderRects.isEmpty {IconMap(boxes:model.finderRects)}
+            }
+            if !desk.iconConflicts.isEmpty || desk.preferences.hidden {
+                if !desk.preferences.hidden {
+                    Label(orbitText("Bir simge kartın altında kaldı. Dosyaya erişmek için kartları gizle veya kilidi açık karta sağ tıklayıp Çakışmayı gider’i seç.",
+                                    "An icon is covered. Hide widgets to access it or right-click an unlocked widget and choose Move clear of icon."),
+                          systemImage:"exclamationmark.triangle").font(.callout).fixedSize(horizontal:false,vertical:true)
+                }
+                Button(desk.preferences.hidden ? orbitText("Tümünü göster","Show all"):
+                            orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")){desk.toggleVisibility()}
             }
             Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             HStack {

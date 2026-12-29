@@ -12,7 +12,11 @@ Tümü sekmesinde 100 kart tasarımı bulunur. Araçlar da diğer kartlarla ayn�
 
 Katalogdaki kartın önizlemesini veya adını sol tuşla tut, masaüstünde istediğin yere bırak. Katalog menü çubuğuna küçülür. Yerleştirilmiş bir kartı düğmesinden bile sürükleyebilirsin. Kısa tıklama düğmeyi çalıştırır. Çubukları normal sürükleyerek değerlerini değiştir. Sürgü, metin ve dosya alanlarından kartı taşımak için ⌥ tuşunu basılı tut. Taşımayı Esc ile iptal edebilirsin. Kartı sağ tıkla, İçerik ayarları’nı aç veya Konumu kilitle seçeneğini değiştir.
 
-Widget’lar en yakın boş alana kayar. Dosya ve klasörlerin de açıkta kalması için Ayarlar → Yerleşim → Finder’a izin ver’i seç. Orbit her simgenin ve etiketinin etrafında 16 puan boşluk bırakır. Katalogdaki ızgara düğmesi korunan alanların haritasını gösterir. Finder erişimi yoksa yalnızca kenarlardaki ilk sütunlar için yer ayrılır. Finder’ın ilettiği simge konumları bellekte tutulur. Dosya adı veya içeriği alınmaz.
+Bir widget eklediğinde veya sürüklediğinde önizleme en yakın boş alanı gösterir. Kartlar arasında 6 puan bırakılır. Ayarlar → Yerleşim → Finder’a izin ver ile dosya ve klasör simgelerinin çevresinde etiket dahil 16 puan ayırabilirsin. Katalogdaki ızgara düğmesi korunan alanları gösterir. Finder erişimi yoksa ekran kenarlarını koruyabilirsin. Simge konumları yalnızca bellekte tutulur. Dosya adı veya içeriği alınmaz.
+
+Dosya taşıdığında kartlar yerinde kalır. Bir simge kartın altında kalırsa karta sağ tıkla ve “Dosyalara erişmek için tümünü gizle” seçeneğini kullan. Menü çubuğundan “Tümünü göster” ile geri getir. Kilidi açık kartta “Çakışmayı gider” komutuyla kartı taşıyabilir ve bu işlemi geri alabilirsin.
+
+Ayarlar → Yerleşim → Dosyalar taşındığında widget’ları otomatik kaydır başlangıçta kapalıdır. Açarsan Finder konumları doğruladıktan sonra yalnızca simgeyle çakışan, kilidi açık kart geçici olarak kayar. Yer boşalınca kayıtlı konumuna döner. Kartı elle taşırsan yeni konumu kaydedilir.
 
 Boş masaüstünden sürükleyerek birden çok widget seç. ⌘ ile tek tek ekleyip çıkarabilirsin. Seçilen kartlardan birini sürükle, tümü birlikte taşınır. Kilitli kartlar seçim dışında kalır. Finder’ın seçim hareketi algılanmıyorsa katalogda Toplu seç’e bas. Bu modda Orbit kendi seçim çerçevesini çizer. Bitti ile kaydet, İptal ile önceki düzene dön.
 

@@ -15,6 +15,25 @@ final class PlacementTests:XCTestCase {
         XCTAssertNil(screen.origin(for:.zero,size:CGSize(width:386,height:1001)))
     }
 
+    func testLegacyCollisionCannotPushAnIntactNeighborOrStealItsSlot() throws {
+        let area=CGRect(x:0,y:0,width:900,height:600)
+        var screen=PlacementDisplay(frame:area,usable:area,density:1)
+        screen.key=7
+        let first=CGRect(x:200,y:150,width:118,height:118)
+        let colliding=first.offsetBy(dx:20,dy:0)
+        let neighbor=first.offsetBy(dx:124,dy:0)
+        var occupied=[CGRect]()
+        XCTAssertTrue(PlacementDisplay.reserve(first,on:7,displays:[screen],occupied:&occupied))
+        XCTAssertFalse(PlacementDisplay.reserve(colliding,on:7,displays:[screen],occupied:&occupied))
+        XCTAssertFalse(PlacementDisplay.reserve(neighbor,on:99,displays:[screen],occupied:&occupied))
+        XCTAssertTrue(PlacementDisplay.reserve(neighbor,on:nil,displays:[screen],occupied:&occupied))
+        XCTAssertEqual(occupied,[first,neighbor])
+        let result=try XCTUnwrap(PlacementDisplay.restore(origin:colliding.origin,spot:nil,size:colliding.size,
+                                                          displays:[screen],avoiding:occupied))
+        XCTAssertFalse(result.blocked(by:occupied))
+        XCTAssertEqual(result.origin,CGPoint(x:220,y:26))
+    }
+
     @MainActor private func isolated(_ run:(Desktop,CGRect)throws->Void) throws {
         _=NSApplication.shared
         guard let area=NSScreen.main?.visibleFrame,area.width>=670,area.height>=450 else{throw XCTSkip("Mac ekranı gerekli")}
@@ -74,6 +93,10 @@ final class PlacementTests:XCTestCase {
             XCTAssertEqual(saved.board?.current.placements.first?.origin,moved)
             XCTAssertEqual(saved.items.first?.locked,true)
             desk.undoLayout()
+            XCTAssertEqual(card.origin,moved)
+            XCTAssertNotNil(desk.board.undo)
+            desk.setPositionLocked(card,false)
+            desk.undoLayout()
             XCTAssertEqual(card.origin,initial)
         }
     }
@@ -89,6 +112,7 @@ final class PlacementTests:XCTestCase {
             try mouse(panel,.leftMouseDown,play)
             try mouse(panel,.leftMouseDragged,CGPoint(x:46,y:75))
             XCTAssertEqual(panel.level,.popUpMenu)
+            XCTAssertTrue(panel.partOfDrag)
             XCTAssertEqual(tile.origin,initial)
             try mouse(panel,.leftMouseDragged,CGPoint(x:130,y:87))
             let release=CGPoint(x:initial.x+135,y:initial.y+130)
@@ -107,7 +131,9 @@ final class PlacementTests:XCTestCase {
             tile.origin=CGPoint(x:bounds.minX+90,y:bounds.minY+75)
             let panel=desk.install(tile)
             let play=CGPoint(x:42,y:75),initial=panel.frame
-            for interrupt in [desk.interruptPlacement,panel.conceal,panel.cancelDrag] {
+            defer {desk.displayRetry?.cancel()}
+            let interruptions:[()->Void]=[{desk.interruptPlacement()},{panel.conceal()},{panel.cancelDrag()},{desk.displays()}]
+            for interrupt in interruptions {
                 try mouse(panel,.leftMouseDown,play)
                 try mouse(panel,.leftMouseDragged,CGPoint(x:67,y:84))
                 XCTAssertNotEqual(panel.frame,initial)
@@ -144,6 +170,65 @@ final class PlacementTests:XCTestCase {
             desk.flush()
             let saved=try XCTUnwrap(try desk.file.load())
             XCTAssertEqual(saved.board?.current.placements.map(\.origin),[spot,spot])
+        }
+    }
+
+    @MainActor func testPositionLockBlocksDirectAndHiddenStackMovesWithoutTouchingUndo() {
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let desk=Desktop(file:LayoutFile(url:url))
+        let a=Tile(PanelID.clock.record()),b=Tile(PanelID.clock.record())
+        a.origin=CGPoint(x:180,y:72)
+        b.origin=CGPoint(x:500,y:72)
+        for tile in [a,b] {desk.track(tile,restoring:false)}
+        desk.board=OrbitBoard([a.record,b.record])
+        let initial=desk.current
+        desk.setPositionLocked(a,true)
+        XCTAssertFalse(desk.canPlace(a))
+        desk.beginPlacement(a)
+        desk.pin(a,at:.zero)
+        desk.join(a.id,b.id)
+        XCTAssertNil(desk.placement)
+        XCTAssertNil(desk.board.undo)
+        XCTAssertEqual(a.origin,initial.placements[0].origin)
+        XCTAssertTrue(desk.canPlace(Tile(a.record,preview:true)))
+        desk.setPositionLocked(a,false)
+        XCTAssertTrue(desk.board.current.merge(a.id,into:b.id,sizes:[a.id:a.scaled,b.id:b.scaled]))
+        a.origin=b.origin
+        desk.setPositionLocked(b,true)
+        desk.board.undo=initial
+        XCTAssertFalse(desk.canPlace(a))
+        XCTAssertFalse(desk.canPlace(b))
+        desk.beginPlacement(a)
+        XCTAssertNil(desk.placement)
+        desk.setPositionLocked(b,false)
+        XCTAssertTrue(desk.canPlace(a))
+        XCTAssertEqual(desk.board.undo,initial)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:url.path))
+    }
+
+    @MainActor func testLockOrDisplayChangeCancelsLatePlacement() throws {
+        try isolated {desk,bounds in
+            let t=Tile(PanelID.timer.record())
+            t.origin=CGPoint(x:bounds.minX+80,y:bounds.minY+80)
+            let panel=desk.install(t)
+            let initial=panel.frame
+            desk.beginPlacement(t)
+            let preview=try XCTUnwrap(desk.placement)
+            desk.setPositionLocked(t,true)
+            preview.end(at:CGPoint(x:bounds.midX,y:bounds.midY))
+            XCTAssertFalse(panel.manualMove(bounds.origin))
+            XCTAssertEqual(panel.frame,initial)
+            XCTAssertNil(desk.board.undo)
+            desk.setPositionLocked(t,false)
+            desk.beginPlacement(t)
+            let second=try XCTUnwrap(desk.placement)
+            desk.displays()
+            defer {desk.displayRetry?.cancel()}
+            XCTAssertNil(desk.placement)
+            second.end(at:bounds.origin)
+            XCTAssertEqual(t.origin,initial.origin)
+            XCTAssertEqual(panel.frame,initial)
+            XCTAssertNil(desk.board.undo)
         }
     }
 

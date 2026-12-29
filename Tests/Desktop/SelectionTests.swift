@@ -46,7 +46,9 @@ final class SelectionTests:XCTestCase {
         prefs.avoidDesktopIcons=false
         desk.loadArchive(LayoutFile.Archive(items:[row],preferences:prefs,board:OrbitBoard([row])))
         let panel=try XCTUnwrap(desk.panels[row.id])
-        XCTAssertEqual(panel.frame.minX,area.minX+142)
+        // Fallback columns constrain a new gesture, never a saved location.
+        XCTAssertEqual(panel.frame.origin,blocked)
+        XCTAssertEqual(panel.tile.origin,blocked)
         XCTAssertEqual(panel.frame.minY,blocked.y)
         for icons in [[],[CGRect(x:area.midX,y:area.midY,width:80,height:90)],[]] {
             desk.iconProtection.apply(icons)

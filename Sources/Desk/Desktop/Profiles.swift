@@ -22,10 +22,21 @@ extension Desktop {
         let ids=current.exposed
         for id in Array(panels.keys) where !ids.contains(id) {panels.removeValue(forKey:id)?.dispose()}
         let stacked=Set(current.stacks.map(\.selected))
-        var occupied=iconProtection.rects
+        var occupied=[CGRect]()
         let ordered=current.placements.map(\.id).filter{ids.contains($0)}
-        // Saved positions take precedence in profile order, with locked cards first.
-        for id in ordered.filter({item($0)?.locked==true}) + ordered.filter({item($0)?.locked==false}) {
+        // Reserve intact slots first. A card from a disconnected display
+        // must never take an unaffected card's place on the remaining screen.
+        let screens=NSScreen.screens
+        let locked=Set(ordered.filter { id in item(id).map(positionLocked) == true })
+        let priority=ordered.filter(locked.contains) + ordered.filter{!locked.contains($0)}
+        let displays=screens.map(PlacementDisplay.init)
+        var reserved=[CGRect]()
+        let intact=Set(priority.filter { id in
+            guard let tile=item(id) else{return false}
+            return PlacementDisplay.reserve(CGRect(origin:tile.origin,size:tile.windowSize),
+                                            on:tile.spot?.screen,displays:displays,occupied:&reserved)
+        })
+        for id in priority.filter({intact.contains($0)}) + priority.filter({!intact.contains($0)}) {
             guard let t=item(id) else{continue}
             if let panel=panels[t.id] {panel.arrange(restore:true,avoiding:occupied)}
             else {
@@ -33,13 +44,19 @@ extension Desktop {
                 if preferences.hidden {panel.conceal()}
                 panels[t.id]=panel
             }
-            if panels[id]?.canFit==true {
-                occupied.append(CGRect(origin:t.origin,size:t.windowSize))
-                if stacked.contains(id) {syncGroup(t)}
-            }
+            if let panel=panels[id],panel.canFit {occupied.append(panel.layoutFrame)}
             panels[id]?.chrome.refresh(self,id,stack:stacked.contains(id))
         }
+        // A profile can share the same home but use the old temporary slot
+        // for another card. Also discard offsets outside a resized display.
+        for panel in panels.values where panel.hasIconOffset {
+            if !screens.contains(where:{$0.visibleFrame.contains(panel.layoutFrame) && $0.visibleFrame.contains(panel.frame)}) ||
+                panel.frame.blocked(by:widgetObstacles(excluding:panel.tile)) {
+                panel.displayFrame(panel.layoutFrame)
+            }
+        }
         selectWidgets(selectedWidgets.intersection(ids))
+        reflowDesktop()
     }
     func applyProfile(){
         selectWidgets([])
@@ -80,11 +97,46 @@ extension Desktop {
         if board.active==id {selectProfile(other.id)}
         board.profiles.removeAll{$0.id==id};save()
     }
+    func setPositionLocked(_ tile:Tile,_ locked:Bool) {
+        guard writable,tile.locked != locked else{return}
+        guard !tile.isPreview,current.contains(tile.id) else{tile.locked=locked;return}
+        let visible=stack(for:tile.id)?.selected ?? tile.id
+        if let panel=panels[visible],locked {
+            if placement != nil || panel.hasDrag || panel.partOfDrag {interruptPlacement()}
+            // Explicitly locking the card means locking what the user sees.
+            // Never replace an off-screen home with its temporary projection.
+            if panel.hasIconOffset,!panel.positionLocked,panel.layoutFrame.origin==panel.tile.origin,
+               let screen=panel.screen,screen.visibleFrame.contains(panel.frame),
+               panel.tile.spot.map({$0.screen==screen.displayKey}) ?? true,
+               panel.manualMove(panel.frame.origin,validated:true) {
+                syncGroup(panel.tile)
+            }
+        }
+        tile.locked=locked
+        selectWidgets(selectedWidgets)
+        reflowDesktop()
+        save()
+    }
     func changeDisplay(_ display:NSScreen) {
-        rememberLayout()
+        guard writable,placement==nil else{return}
+        capture()
         var p=current
         p.display=display.displayKey
-        for i in p.placements.indices {p.placements[i].spot?.screen=display.displayKey}
+        var occupied=iconProtection.rects
+        let exposed=p.exposed
+        let fixed=Set(exposed.filter{ id in item(id).map(positionLocked) == true })
+        for id in fixed {
+            if let panel=panels[id],panel.canFit {occupied.append(contentsOf:panel.footprints)}
+        }
+        for loc in p.placements where exposed.contains(loc.id) && !fixed.contains(loc.id) {
+            guard let tile=item(loc.id) else{continue}
+            let size=tile.windowSize, area=display.visibleFrame
+            let point=loc.spot?.location(in:area,size:size) ?? loc.origin
+            guard let rect=PlacementDisplay(display).fitting(point,size:size,avoiding:occupied) else{noRoom();return}
+            occupied.append(rect)
+            p.moveGroup(loc.id,origin:rect.origin,spot:ScreenSpot(screen:display.displayKey,bounds:area,rect:rect))
+        }
+        if !arranging {board.undo=current}
         board.current=p
         applyProfile();save()
     }
@@ -108,11 +160,22 @@ extension Desktop {
         if let start=editStart {
             if cancel {board.current=start;applyProfile()} else {board.undo=start}
         }
-        editStart=nil;save()
+        editStart=nil;resumeReflow();save()
     }
     func undoLayout(){
-        guard let undo=board.undo,undo.id==board.active else{return}
+        guard writable,var undo=board.undo,undo.id==board.active else{return}
         capture()
+        // Undo is atomic for a group. Leave its checkpoint intact until a
+        // subsequently locked member can safely be restored.
+        for loc in current.placements where loc.locked {
+            guard let i=undo.placements.firstIndex(where:{$0.id==loc.id}),
+                  undo.placements[i].origin==loc.origin,undo.placements[i].spot==loc.spot else {
+                message=orbitText("Geri almak için önce ilgili kartın konum kilidini aç.",
+                                  "Unlock the affected widget before undoing this layout.")
+                return
+            }
+            undo.placements[i].locked=true
+        }
         board.current=undo;board.undo=nil
         applyProfile();save()
     }
@@ -139,12 +202,13 @@ extension Desktop {
         let ids=current.exposed
         for loc in current.placements where ids.contains(loc.id) && loc.id != tile.id {
             guard let t=item(loc.id) else{continue}
-            boxes.append(CGRect(origin:t.origin,size:t.windowSize))
+            if let panel=panels[loc.id],panel.canFit {boxes.append(contentsOf:panel.footprints)}
+            else {boxes.append(CGRect(origin:t.origin,size:t.windowSize))}
         }
         return FreePlacement(in:area,size:size,avoiding:boxes,density:screen.backingScaleFactor).nearest(to:preferred)
     }
     func pin(_ tile:Tile,at pos:CGPoint?=nil){
-        guard writable else{return}
+        guard canPlace(tile) else{return}
         guard tile.isPreview || !current.contains(tile.id) else {beginPlacement(tile);return}
         iconProtection.refresh()
         guard let target=freeSpot(tile,near:pos) else {noRoom();return}
@@ -195,8 +259,8 @@ extension Desktop {
                 if let tile=item(id) {sub.command(tile.modeTitle,checked:id==t.id){[weak self] in self?.reveal(id)}}
             }
             sub.command("Sırada öne taşı"){[weak self] in self?.reorder(t.id)}
-            sub.command("Yığından ayır"){[weak self] in self?.split(t.id)}
-        } else {
+            if !t.locked {sub.command("Yığından ayır"){[weak self] in self?.split(t.id)}}
+        } else if !t.locked {
             let fits=visibleItems.filter{$0.id != t.id && $0.scaled==t.scaled}
             if !fits.isEmpty {
                 let sub=menu.child(orbitText("Yığın oluştur","Create stack"))
@@ -206,8 +270,8 @@ extension Desktop {
         menu.command(arranging ? "Düzenlemeyi bitir":"Masaüstünü düzenle"){[weak self] in self?.toggleEditing()}
     }
     func join(_ id:UUID,_ target:UUID){
+        guard writable,let a=item(id),let b=item(target),a !== b,!positionLocked(a) else{return}
         rememberLayout()
-        guard let a=item(id),let b=item(target),a !== b else{return}
         let sizes=[a.id:a.scaled,b.id:b.scaled]
         guard board.current.merge(id,into:target,sizes:sizes) else{return}
         applyProfile();save()
@@ -230,13 +294,14 @@ extension Desktop {
         save()
     }
     func split(_ id:UUID) {
-        guard let tile=item(id) else{return}
+        guard writable,let tile=item(id),!tile.locked else{return}
         guard let screen=panels[stack(for:id)?.selected ?? id]?.screen ?? preferredDisplay else{return}
-        let boxes=iconProtection.rects+panels.values.filter(\.canFit).map(\.frame)
+        let boxes=iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints)
         guard let point=FreePlacement(in:screen.visibleFrame,size:tile.windowSize,avoiding:boxes,
                                       density:screen.backingScaleFactor).nearest(to:tile.origin) else{noRoom();return}
         rememberLayout();board.current.unstack(id)
-        tile.origin=point;tile.spot=nil
+        tile.origin=point
+        tile.spot=ScreenSpot(screen:screen.displayKey,bounds:screen.visibleFrame,rect:CGRect(origin:point,size:tile.windowSize))
         board.current.put(OrbitLocation(tile.record))
         reconcile();save()
     }

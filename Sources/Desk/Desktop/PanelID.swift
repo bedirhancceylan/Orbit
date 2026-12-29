@@ -101,6 +101,8 @@ struct Preferences: Codable, Equatable {
     var hidden = false
     var avoidDesktopIcons:Bool?
     var reserveColumns:Bool?
+    // Absent in existing v1/v2 archives. Only an explicit true enables motion.
+    var autoMoveWidgets:Bool?
 }
 
 extension NSScreen {

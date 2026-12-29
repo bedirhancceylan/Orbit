@@ -55,7 +55,7 @@ struct Inspector: View {
             }
             Divider()
             HStack{
-                Button(orbitText("Konum seç","Choose position")){desk.beginPlacement(tile)}.disabled(!desk.writable)
+                Button(orbitText("Konum seç","Choose position")){desk.beginPlacement(tile)}.disabled(!desk.canPlace(tile))
                 Spacer()
                 Button {
                     if existing {desk.editing=nil}
@@ -110,7 +110,7 @@ struct Inspector: View {
                 }.fixedSize()
             }
             HStack {
-                Toggle(orbitText("Konumu kilitle","Lock position"),isOn:$tile.locked)
+                Toggle(orbitText("Konumu kilitle","Lock position"),isOn:Binding(get:{tile.locked},set:{desk.setPositionLocked(tile,$0)}))
                 Spacer()
                 Button(orbitText("Varsayılanlar","Defaults")){desk.useDefaults(tile)}.buttonStyle(.link)
             }

@@ -336,7 +336,14 @@ struct PlacementQA {
     static func collisions(_ file:LayoutFile,_ sentinel:Sentinel,_ bounds:CGRect) throws {
         let desk=Desktop(file:file)
         desk.restore()
+        desk.iconProtection.start(desk,observeFinder:false)
+        var time:TimeInterval=0
+        func icons(_ boxes:[CGRect],incomplete:Bool=false) {
+            time+=0.6
+            desk.iconProtection.accept(.init(boxes:boxes,incomplete:incomplete),at:time)
+        }
         defer {
+            desk.iconProtection.stop()
             desk.interruptPlacement()
             desk.closeLibrary()
             desk.panels.values.forEach{$0.dispose()}
@@ -345,22 +352,23 @@ struct PlacementQA {
         let icon=CGRect(x:center.x-40,y:center.y-32,width:80,height:64)
         let cursor=CGPoint(x:center.x,y:center.y+12)
         try check(presented(sentinel,at:cursor),"Yerleşim denetimi öncesinde alt pencere kapalı")
-        desk.iconProtection.rects=[icon]
+        icons([icon])
         let draft=Tile(PanelID.timer.record(style:.clear),preview:true)
         desk.beginPlacement(draft)
         guard let preview=desk.placement else {throw Failure("Simge denetimi için önizleme açılamadı")}
         preview.follow(cursor)
         let shown=preview.frame
-        try check(!shown.contains(cursor) && shown.minY==icon.maxY+6 && shown.midX==cursor.x,
+        try check(!shown.contains(cursor) && shown.minY==icon.maxY+16 && shown.midX==cursor.x &&
+                  desk.iconProtection.rects.contains(where:{$0.maxY+6==shown.minY}),
                   "Simgenin hemen üstündeki en yakın boş noktaya geçilmedi")
         try click(preview,cursor,displaced:true)
         guard desk.placement==nil,desk.items.count==1,let pinned=desk.items.first,
               let fixed=desk.panels[pinned.id] else {throw Failure("İmleçten ayrılan önizleme tıklanamadı")}
         try check(fixed.frame==shown && pinned.origin==shown.origin && presented(sentinel,at:cursor),
                   "Önizleme ve bırakma konumu farklı veya tıklama yüzeyi açık kaldı")
-        print("✓ Temsili Finder simgesi · 6 pt mesafe, imleç dışındaki önizleme ve tıklama")
+        print("✓ Temsili Finder simgesi · 10 + 6 pt mesafe, imleç dışındaki önizleme ve tıklama")
 
-        desk.iconProtection.rects=[]
+        icons([])
         let mobile=Tile(PanelID.timer.record(style:.clear))
         mobile.origin=CGPoint(x:shown.minX,y:center.y-180)
         let moving=desk.install(mobile)
@@ -392,31 +400,90 @@ struct PlacementQA {
         restored.orderFrontRegardless()
         let start=CGPoint(x:expected.midX,y:expected.midY)
         try check(presented(restored,at:start),"Boş alan denetiminde kart görünmüyor")
-        desk.iconProtection.rects=[bounds]
+        icons([bounds])
         try pointer(restored,.leftMouseDown,start)
         try pointer(restored,.leftMouseDragged,destination)
         try pointer(restored,.leftMouseUp,destination)
-        desk.iconProtection.rects=[]
+        icons([])
         try check(!restored.hasDrag && restored.frame==expected && restored.tile.origin==expected.origin &&
                   desk.panels[pinned.id]?.frame==shown && desk.items.count==2,
                   "Yer kalmayınca taşıma iptal edilmedi")
         print("✓ Dolu ekran · eski kartlar ve konumları korundu")
 
-        // A newly arrived icon clips the rightmost 18 points of one widget.
-        // The other one already fits and must stay put, even after a refresh.
-        desk.iconProtection.rects=[CGRect(x:shown.maxX-18,y:shown.midY-12,width:24,height:24)]
+        guard let anchor=desk.panels[pinned.id] else {throw Failure("Sabit kart geri yüklenmedi")}
+        let preferred=OrbitLocation(anchor.tile.record)
+        let other=OrbitLocation(restored.tile.record)
+        let undo=desk.board.undo
+        let clip=CGRect(x:shown.maxX-18,y:shown.midY-12,width:24,height:24)
+        let corner=CGRect(x:bounds.maxX-24,y:bounds.minY+4,width:20,height:20)
+        icons([clip,corner])
+        icons([corner,clip])
+        desk.reconcile()
+        try check(desk.preferences.autoMoveWidgets != true && anchor.frame==shown && restored.frame==expected &&
+                  OrbitLocation(anchor.tile.record)==preferred && OrbitLocation(restored.tile.record)==other,
+                  "Finder yenilemesi varsayılan yerleşimi değiştirdi")
+
+        icons([corner])
+        icons([corner])
+        desk.setAutoMoveWidgets(true)
+        icons([clip],incomplete:true)
+        icons([clip,corner])
+        try check(anchor.frame==shown && restored.frame==expected,"Eksik veya tek Finder yanıtı kartı taşıdı")
+        icons([corner,clip])
+        // The icon covers 18 pt of one card. Only that frame moves by 18+16.
+        let shifted=shown.offsetBy(dx:-34,dy:0)
         for _ in 0..<2 {
-            desk.reflowDesktop()
-            try check(desk.panels[pinned.id]?.frame==shown.offsetBy(dx:-24,dy:0) && restored.frame==expected,
-                      "Sonradan gelen simge yerleşebilen kartı etkiledi veya yerleşim kararsız")
+            try check(anchor.frame==shifted && restored.frame==expected && desk.board.undo==undo &&
+                      OrbitLocation(anchor.tile.record)==preferred && OrbitLocation(restored.tile.record)==other,
+                      "Sonradan gelen simge sabit kartı, kayıtlı konumu veya geri almayı etkiledi")
+            icons([clip,corner])
+            desk.reconcile()
         }
-        print("✓ Sonradan gelen simge · yalnızca çakışan kart kaydı, ikinci yenileme kararlı")
+        desk.toggleVisibility()
+        desk.toggleVisibility()
+        try check(anchor.frame==shifted && restored.frame==expected,"Gizleyip gösterme geçici konumu değiştirdi")
+        icons([clip,corner])
+        icons([corner,clip])
+        desk.flush()
+        guard let archive=try file.load(),let row=archive.items.first(where:{$0.id==pinned.id}) else {
+            throw Failure("Geçici konum sırasında kayıt okunamadı")
+        }
+        try check(archive.preferences?.autoMoveWidgets==true && OrbitLocation(row)==preferred &&
+                  archive.board?.current.placements.first(where:{$0.id==pinned.id})==preferred &&
+                  archive.board?.undo==undo,"Geçici konum kayıtlı kartı, profili veya geri almayı ezdi")
+        desk.loadArchive(archive)
+        try check(desk.panels[pinned.id]?.frame==shifted && desk.panels[mobile.id]?.frame==expected,
+                  "Aynı simgelerle geri yükleme farklı yerleşim üretti")
+        icons([])
+        icons([])
+        try check(desk.panels[pinned.id]?.frame==shifted,"Geçici boş Finder yanıtı kartı geri taşıdı")
+        icons([])
+        try check(desk.panels[pinned.id]?.frame==shown && desk.panels[mobile.id]?.frame==expected,
+                  "Engel kalkınca kullanıcı konumu geri gelmedi")
+        print("✓ Finder · varsayılan sabit, kararlı çakışmada yalnız bir geçici kayma, kayıt ve geri dönüş")
+
+        desk.setAutoMoveWidgets(false)
+        icons([clip])
+        icons([clip])
+        guard let panel=desk.panels[pinned.id],desk.iconConflicts==[pinned.id],
+              let resolve=panel.context().item(withTitle:orbitText("Çakışmayı gider","Move clear of icon")) as? CommandItem else {
+            throw Failure("Kullanıcının seçebileceği çakışma çözümü yok")
+        }
+        resolve.performCommand()
+        try check(panel.frame==shifted && panel.tile.origin==shifted.origin && desk.iconConflicts.isEmpty &&
+                  desk.panels[mobile.id]?.frame==expected,"Elle çakışma çözümü yalnızca hedef kartı taşımadı")
+        desk.undoLayout()
+        try check(panel.frame==shown && OrbitLocation(panel.tile.record)==preferred && desk.iconConflicts==[pinned.id],
+                  "Elle çözülen çakışma geri alınamadı")
+        print("✓ Sağ tıkla çakışmayı giderme ve tek adımda geri alma")
     }
 
     static func groupPlacement(_ file:LayoutFile,_ bounds:CGRect) throws {
         let desk=Desktop(file:file)
         desk.restore()
+        desk.iconProtection.start(desk,observeFinder:false)
         defer {
+            desk.iconProtection.stop()
             desk.interruptPlacement()
             if desk.arranging {desk.finishEditing(cancel:true)}
             desk.marquee.stop()
@@ -458,7 +525,8 @@ struct PlacementQA {
         try send(surface,.leftMouseUp,corner)
         let end=CGPoint(x:start.x+20,y:start.y+142)
         let icon=CGRect(x:first.maxX+30,y:first.minY+154,width:30,height:28)
-        desk.iconProtection.rects=[icon]
+        // The two protected outlines leave enough room for this icon in the gap.
+        desk.iconProtection.accept(.init(boxes:[icon.insetBy(dx:10,dy:10)],incomplete:false),at:1)
         for cancel in [true,false] {
             try pointer(a,.leftMouseDown,start)
             try pointer(a,.leftMouseDragged,end)
@@ -479,6 +547,56 @@ struct PlacementQA {
         desk.undoLayout()
         try check(a.frame==first && b.frame==second && c.frame==locked,"Grup tek adımda geri alınamadı")
         print("✓ Dikdörtgen ve ⌘ seçimi · kilit, simgeli boşluk, grup taşıma, Esc, kayıt ve tek geri alma")
+
+        // Start a new drag with one selected card already displaced by Finder.
+        // Escape restores visual frames, Undo restores the two user positions.
+        let original=[a,b,c].map{OrbitLocation($0.tile.record)}
+        let clips=[first,locked].map{CGRect(x:$0.maxX-8,y:$0.midY-12,width:24,height:24)}
+        desk.setAutoMoveWidgets(true)
+        for time in [2.0,2.6] {
+            desk.iconProtection.accept(.init(boxes:clips,incomplete:false),at:time)
+        }
+        let shifted=first.offsetBy(dx:-24,dy:0)
+        try check(a.frame==shifted && b.frame==second && c.frame==locked && desk.board.undo==nil,
+                  "Otomatik kayma kilitli veya çakışmayan karta dokundu")
+        let lockedMenu=c.context()
+        try check(lockedMenu.item(withTitle:orbitText("Çakışmayı gider","Move clear of icon"))==nil &&
+                  lockedMenu.item(withTitle:orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")) != nil,
+                  "Kilitli kartta klasöre erişim menüsü yanlış")
+        desk.selectWidgets(pair)
+        let from=CGPoint(x:shifted.midX,y:shifted.midY)
+        let to=CGPoint(x:from.x-12,y:from.y+142)
+        for cancel in [true,false] {
+            try pointer(a,.leftMouseDown,from)
+            try pointer(a,.leftMouseDragged,to)
+            try check(a.frame==shifted.offsetBy(dx:-12,dy:142) && b.frame==second.offsetBy(dx:-12,dy:142) &&
+                      c.frame==locked && desk.current.placements==original,"Grup geçici çerçeveden başlayamadı")
+            if cancel {try escape(a)}
+            try pointer(a,.leftMouseUp,to)
+            if cancel {
+                try check(a.frame==shifted && b.frame==second && desk.board.undo==nil &&
+                          desk.snapshot().board?.current.placements==original,"Esc geçici konumu kaydetti")
+            }
+        }
+        try check(a.tile.origin==a.frame.origin && b.tile.origin==b.frame.origin && desk.board.undo?.placements==original,
+                  "Grubun yeni konumu veya önceki kullanıcı tercihleri yanlış")
+        desk.undoLayout()
+        try check(a.frame==shifted && b.frame==second && c.frame==locked &&
+                  desk.snapshot().board?.current.placements==original,"Geri alma geçici konumu tercih olarak kullandı")
+
+        // Keep the obstacle in place while changing a stack's visible member.
+        let left=a.tile.id,right=b.tile.id
+        desk.join(right,left)
+        try check(desk.panels[left]==nil && desk.panels[right]?.frame==shifted,
+                  "Yığın oluşturulunca simge koruması kayboldu")
+        desk.rotate(right,by:1)
+        try check(desk.panels[right]==nil && desk.panels[left]?.frame==shifted &&
+                  desk.item(right)?.origin==first.origin && desk.item(left)?.origin==first.origin,
+                  "Yığın geçici konumu üyelerinin üzerine yazdı")
+        desk.setAutoMoveWidgets(false)
+        try check(desk.panels[left]?.frame==first && c.frame==locked && desk.board.undo?.placements==original,
+                  "Otomatik kaydırmayı kapatmak yığın konumunu veya geri almayı bozdu")
+        print("✓ Geçici konumdan grup taşıma, Esc, geri alma, kilit ve yığın değişimi")
     }
 
     static func integration(_ file:LayoutFile,_ sentinel:Sentinel,_ bounds:CGRect) throws {
@@ -498,6 +616,9 @@ struct PlacementQA {
         let live=desk.install(card)
         let old=card.origin
         desk.beginPlacement(card)
+        try check(desk.placement==nil && live.frame.origin==old,"Kilitli kart için yerleştirme başladı")
+        desk.setPositionLocked(card,false)
+        desk.beginPlacement(card)
         guard let panel=desk.placement else {throw Failure("Çalışıyorum önizlemesi yok")}
         settle()
         for p in [edge,opposite,center] {
@@ -510,8 +631,8 @@ struct PlacementQA {
                   "Yerleşim kapanmadı")
         try check(abs(live.frame.midX-center.x)<=1 && abs(live.frame.midY-center.y)<=1 &&
                   card.origin==live.frame.origin && card.origin != old &&
-                  desk.items.count==1 && desk.panels[card.id]===live && card.locked,"Kart kimliği veya konumu değişmedi")
-        print("✓ Kilitli Çalışıyorum kartı, ani hareket ve tek tıkla onay")
+                  desk.items.count==1 && desk.panels[card.id]===live && !card.locked,"Kart kimliği veya konumu hatalı")
+        print("✓ Konum kilidi, kilit açıldıktan sonra ani hareket ve tek tıkla onay")
         // The click is still inside the moving panel, but one frame newer
         // than the last rendered center. Its position must win.
         desk.beginPlacement(card)

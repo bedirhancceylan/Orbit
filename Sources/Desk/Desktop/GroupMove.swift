@@ -5,7 +5,7 @@ extension Desktop {
     func selectWidgets(_ ids:Set<UUID>) {
         let valid=ids.filter { id in
             guard let p=panels[id] else{return false}
-            return p.canFit && !p.tile.locked
+            return p.canFit && !positionLocked(p.tile)
         }
         let changed=selectedWidgets.symmetricDifference(valid)
         guard !changed.isEmpty else{return}
@@ -40,7 +40,7 @@ extension Desktop {
         var panels=[source]
         if let desk=source.desk,desk.selectedWidgets.contains(source.tile.id) {
             for id in desk.selectedWidgets where id != source.tile.id {
-                if let p=desk.panels[id],p.canFit,!p.tile.locked,p.screen?.displayKey == source.screen?.displayKey {
+                if let p=desk.panels[id],p.canFit,!p.positionLocked,p.screen?.displayKey == source.screen?.displayKey {
                     panels.append(p)
                 }
             }
@@ -58,7 +58,7 @@ extension Desktop {
             let moving=Set(members.map{$0.panel.tile.id})
             boxes=desk.iconProtection.rects
             for (id,p) in desk.panels where !moving.contains(id) && p.canFit {
-                boxes.append(CGRect(origin:p.tile.origin,size:p.tile.windowSize))
+                boxes.append(contentsOf:p.footprints)
             }
         }
         let local=members.count==1 ? [] : members.map{$0.frame.offsetBy(dx:-group.minX,dy:-group.minY)}
@@ -82,7 +82,7 @@ extension Desktop {
         let owned=desk?.panels[source.tile.id]===source
         let valid=members.allSatisfy {
             (!owned || desk?.panels[$0.panel.tile.id] === $0.panel) &&
-            $0.panel.frame.size == $0.panel.tile.windowSize && !$0.panel.tile.locked
+            $0.panel.frame.size == $0.panel.tile.windowSize && !$0.panel.positionLocked
         }
         guard commit,let destination,valid else {
             for m in members where m.panel.frame.origin != m.frame.origin {m.panel.setFrameOrigin(m.frame.origin)}
@@ -96,6 +96,6 @@ extension Desktop {
             panel.manualMove(panel.frame.origin,validated:true)
             if owned {desk?.syncGroup(panel.tile)}
         }
-        if owned {desk?.save()}
+        if owned {desk?.didPlaceWidgets();desk?.save()}
     }
 }

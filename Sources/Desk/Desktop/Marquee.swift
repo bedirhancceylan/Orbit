@@ -105,7 +105,12 @@ import QuartzCore
     private func observeFinder(_ event: NSEvent) {
         if event.type == .leftMouseDown {desktopPress=false;desktopDrag=false}
         else if desktopPress {
-            if event.type == .leftMouseDragged {desktopDrag=true}
+            if event.type == .leftMouseDragged && !desktopDrag {
+                desktopDrag=true
+                // Discard both the pre-drag candidate and any outstanding
+                // Apple Event. The release schedules fresh observations.
+                desktop?.iconProtection.resetStability()
+            }
             if event.type == .leftMouseUp {
                 if desktopDrag {desktop?.iconProtection.finderDrop()}
                 desktopPress=false;desktopDrag=false
@@ -176,7 +181,7 @@ import QuartzCore
         gesture?.box = box
         if !finished { current.panel?.drawBox(box) }
         var ids = Set<UUID>()
-        for (id, widget) in desk.panels where widget.canFit && widget.isVisible && !widget.tile.locked {
+        for (id, widget) in desk.panels where widget.canFit && widget.isVisible && !widget.positionLocked {
             let frame = widget.frame
             guard current.area.contains(CGPoint(x:frame.midX,y:frame.midY)) else { continue }
             if !frame.intersection(box).isEmpty || (current.extending && current.initial.contains(id)) { ids.insert(id) }

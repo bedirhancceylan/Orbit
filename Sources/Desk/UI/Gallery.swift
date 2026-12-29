@@ -142,7 +142,7 @@ struct Library:View {
              .background(.primary.opacity(0.06),in:Capsule()).overlay(Capsule().strokeBorder(searching ? Color.accentColor:.primary.opacity(0.07)))
             Spacer(minLength:0)
             OrbitProfileMenu(desk:desk)
-            if !mini {IconProtectionButton(model:desk.iconProtection)}
+            if !mini {IconProtectionButton(model:desk.iconProtection,desk:desk)}
             Button {desk.toggleEditing()} label:{
                 if mini {Image(systemName:"rectangle.dashed")}
                 else {Label(orbitText("Toplu seç","Select widgets"),systemImage:"rectangle.dashed")}

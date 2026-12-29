@@ -32,54 +32,131 @@ struct PlacementMap {
     }
 }
 
+extension CGRect {
+    func overlapsIcon(_ reserved:[CGRect])->Bool {
+        // Finder cells are padded by 10 for FreePlacement's additional 6 pt.
+        reserved.contains{!$0.insetBy(dx:IconProtection.iconPadding,dy:IconProtection.iconPadding).intersection(self).isEmpty}
+    }
+
+    func blocked(by boxes:[CGRect])->Bool {
+        boxes.contains{!$0.insetBy(dx:-6,dy:-6).intersection(self).isEmpty}
+    }
+}
+
 extension Desktop {
-    /// Even a temporarily hidden desktop will be shown again when a widget is
-    /// added. Only the selected member of a stack owns a footprint.
-    func occupied(excluding tile:Tile)->[CGRect] {
+    /// Both a visible window and its return position must stay available.
+    /// The latter prevents a move into another card's slot while it is displaced.
+    func widgetObstacles(excluding tile:Tile)->[CGRect] {
         let group=stack(for:tile.id)?.selected
-        var boxes=iconProtection.rects
-        boxes.reserveCapacity(boxes.count+panels.count)
+        var boxes=[CGRect]()
         for (id,panel) in panels where id != tile.id && id != group && panel.canFit {
-            boxes.append(CGRect(origin:panel.tile.origin,size:panel.tile.windowSize))
+            boxes.append(contentsOf:panel.footprints)
         }
         return boxes
     }
 
+    func occupied(excluding tile:Tile)->[CGRect] {
+        iconProtection.rects + widgetObstacles(excluding:tile)
+    }
+
+    func positionLocked(_ tile:Tile)->Bool {
+        tile.locked || stack(for:tile.id)?.members.contains(where:{item($0)?.locked == true}) == true
+    }
+
+    /// A new card may be locked before its first drop. Once installed,
+    /// check every stack member at both gesture start and commit.
+    func canPlace(_ tile:Tile)->Bool {
+        writable && !quitting && (tile.isPreview || !current.contains(tile.id) || !positionLocked(tile))
+    }
 
     func noRoom() {
         message=orbitText("Bu ekranda yeterli boş alan yok. Kartı küçült veya yer aç.",
                           "No free space on this display. Try a smaller widget or make room.")
     }
 
-    /// Re-use all legal positions first. An icon added over one widget must
-    /// never kick off a chain of movements across otherwise untouched cards.
+    func setAutoMoveWidgets(_ enabled:Bool) {
+        guard writable,enabled != (preferences.autoMoveWidgets == true) else{return}
+        preferences.autoMoveWidgets=enabled
+        reflowDesktop()
+        if enabled && iconProtection.stableRects == nil {iconProtection.refresh(force:true)}
+        save()
+    }
+
+    /// Explicit user choice, unlike automatic projection. Recheck live
+    /// obstacles, leave locked stacks intact, and make this move undoable.
+    func resolveIconConflict(_ panel:DeskPanel) {
+        let t=panel.tile
+        guard writable,panels[t.id]===panel,!positionLocked(t),!panel.hasDrag,
+              placement==nil,let screen=panel.screen,let icons=iconProtection.stableRects,
+              panel.frame.overlapsIcon(icons) else{return}
+        guard let rect=PlacementDisplay(screen).fitting(panel.frame.origin,size:t.windowSize,
+                                                        avoiding:occupied(excluding:t)) else{noRoom();return}
+        guard rect != panel.frame else{return}
+        rememberLayout()
+        panel.manualMove(rect.origin,validated:true)
+        syncGroup(t)
+        didPlaceWidgets()
+        save()
+    }
+
+    func updateIconConflicts() {
+        guard let icons=iconProtection.stableRects else{return}
+        let ids=Set(panels.compactMap{ id,p in p.canFit && p.frame.overlapsIcon(icons) ? id:nil })
+        if iconConflicts != ids {iconConflicts=ids}
+    }
+
+    func stableIconsChanged() {
+        if preferences.autoMoveWidgets == true {reflowDesktop()}
+        else {updateIconConflicts()}
+    }
+
+    /// Keep projection independent of NSPanel. Resolve blockers and display
+    /// geometry lazily so stationary cards never need a nearest-free search.
+    func iconProjection(for tile:Tile,frame:CGRect,home:CGRect,
+                        display:@autoclosure ()->PlacementDisplay?,
+                        obstacles:@autoclosure ()->[CGRect])->CGRect? {
+        let automatic=preferences.autoMoveWidgets == true && preferences.avoidDesktopIcons != false
+        guard automatic || frame != home,!positionLocked(tile) else{return nil}
+        let stable=iconProtection.stableRects
+        guard !automatic || (stable != nil && !isDesktopIdle && !preferences.hidden) else{return nil}
+        let icons=automatic ? stable ?? [] : []
+        if frame != home && !home.blocked(by:icons) && !home.blocked(by:obstacles()) {return home}
+        // Clearance applies only to destinations. A nearby icon is not a hit.
+        guard automatic,frame.overlapsIcon(icons),let display=display() else{return nil}
+        return display.fitting(frame.origin,size:home.size,avoiding:icons+obstacles())
+    }
+
+    /// Only move the effective window. Never publish a Tile change, enqueue
+    /// a save, sync a stack or replace the user's undo checkpoint here.
     func reflowDesktop() {
-        guard !quitting else{return}
-        guard placement==nil,!panels.values.contains(where:{$0.hasDrag}) else {
+        guard !quitting,writable else{return}
+        guard placement==nil,!arranging,!panels.values.contains(where:{$0.hasDrag || $0.partOfDrag}) else {
             pendingReflow=true
             return
         }
         pendingReflow=false
-        var taken=iconProtection.rects
-        var displaced=[DeskPanel]()
-        let ordered=current.placements.compactMap{panels[$0.id]}
-        for panel in ordered {
-            let proposed=CGRect(origin:panel.tile.origin,size:panel.tile.windowSize)
-            if panel.canFit && !taken.contains(where:{!$0.insetBy(dx:-6,dy:-6).intersection(proposed).isEmpty}) {
-                taken.append(proposed)
-            } else {displaced.append(panel)}
-        }
-        for panel in displaced {
-            panel.arrange(restore:!panel.canFit,avoiding:taken)
-            if panel.canFit {
-                taken.append(CGRect(origin:panel.tile.origin,size:panel.tile.windowSize))
-                syncGroup(panel.tile)
+        for loc in current.placements {
+            guard let panel=panels[loc.id],panel.canFit,
+                  preferences.autoMoveWidgets == true || panel.hasIconOffset else{continue}
+            if let rect=iconProjection(for:panel.tile,frame:panel.frame,home:panel.layoutFrame,
+                                       display:panel.screen.map(PlacementDisplay.init),
+                                       obstacles:widgetObstacles(excluding:panel.tile)) {
+                panel.displayFrame(rect)
             }
         }
-        if !displaced.isEmpty {scheduleSave()}
+        updateIconConflicts()
     }
 
     func resumeReflow() {
-        if pendingReflow || panels.values.contains(where:{!$0.canFit}) {reflowDesktop()}
+        if pendingReflow {reflowDesktop()}
     }
+
+    func didPlaceWidgets() {
+        if panels.values.contains(where:{!$0.canFit}) {reconcile()}
+        else {updateIconConflicts()}
+    }
+}
+
+extension DeskPanel {
+    var footprints:[CGRect] {frame == layoutFrame ? [frame] : [frame,layoutFrame]}
 }

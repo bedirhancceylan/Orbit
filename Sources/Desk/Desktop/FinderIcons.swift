@@ -10,7 +10,25 @@ enum FinderIcons {
         case bounds = "pbnd", position = "dpos", iconSize = "lvis", labelPosition = "lpos"
     }
 
-    struct Snapshot { let boxes:[CGRect]; let incomplete:Bool }
+    struct Snapshot {
+        let boxes:[CGRect]
+        let incomplete:Bool
+        // Bounds and default icon metrics can help a placement preview, but
+        // they cannot prove where a Finder item actually landed.
+        let estimated:Bool
+        init(boxes:[CGRect], incomplete:Bool, estimated:Bool=false) {
+            // Finder can enumerate the same desktop in a different order.
+            // Sort on the reader queue, preserving coincident items in stacks.
+            self.boxes = boxes.sorted { a,b in
+                if a.minX != b.minX {return a.minX < b.minX}
+                if a.minY != b.minY {return a.minY < b.minY}
+                if a.width != b.width {return a.width < b.width}
+                return a.height < b.height
+            }
+            self.incomplete=incomplete
+            self.estimated=estimated
+        }
+    }
     static func read(primaryTop: CGFloat, requestPermission: Bool) -> Result<Snapshot,Issue> {
         guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder")
             .first(where: { !$0.isTerminated && $0.bundleURL?.path == "/System/Library/CoreServices/Finder.app" })
@@ -112,11 +130,19 @@ enum FinderIcons {
             return CGRect(x: p[0], y: primaryTop-p[3], width: p[2]-p[0], height: p[3]-p[1])
         } : nil
         if points?.isEmpty == true && (bounds == nil || bounds?.isEmpty == true) {
-            return Snapshot(boxes:[],incomplete:false)
+            return Snapshot(boxes:[],incomplete:false,estimated:bounds == nil)
         }
-        let rawSize = (try? fetch(.iconSize))?.int32Value ?? 0
+        // A missing property is recoverable for previews. An Automation
+        // denial at any point invalidates the entire read.
+        func metric(_ field:Field) throws -> Descriptor? {
+            do {return try fetch(field)}
+            catch Issue.unavailable {return nil}
+        }
+        let rawSize = try metric(.iconSize)?.int32Value ?? 0
         let size = (16...512).contains(rawSize) ? CGFloat(rawSize) : 64
-        let right = (try? fetch(.labelPosition))?.enumCodeValue == code("lrgt")
+        let label = try metric(.labelPosition)?.enumCodeValue
+        let right = label == code("lrgt")
+        let estimated = fallback || !(16...512).contains(rawSize) || (!right && label != code("lbot"))
         func withLabel(_ box:CGRect)->CGRect {
             if right {
                 return CGRect(x:box.minX, y:box.midY-max(36,box.height)/2,
@@ -142,7 +168,7 @@ enum FinderIcons {
             }
         }
         guard !boxes.isEmpty else {throw Issue.unavailable}
-        return Snapshot(boxes:boxes,incomplete:incomplete)
+        return Snapshot(boxes:boxes,incomplete:incomplete,estimated:estimated)
     }
 
     private static func rows(_ value: Descriptor?, arity: Int) -> [[CGFloat]?]? {

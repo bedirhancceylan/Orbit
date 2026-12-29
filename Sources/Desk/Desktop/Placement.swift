@@ -6,11 +6,48 @@ import QuartzCore
 struct PlacementDisplay {
     let frame, usable: CGRect
     let density: CGFloat
+    var key:UInt32?
     init(frame: CGRect, usable: CGRect, density: CGFloat) {
         self.frame=frame;self.usable=usable;self.density=max(1,density)
     }
-    @MainActor init(_ screen:NSScreen) {
+    @preconcurrency @MainActor init(_ screen:NSScreen) {
         self.init(frame:screen.frame,usable:screen.visibleFrame,density:screen.backingScaleFactor)
+        key=screen.displayKey
+    }
+    /// Preserve absolute positions across Dock/visible-area changes. A missing
+    /// display is a temporary projection, never a new saved screen or origin.
+    static func restore(origin:CGPoint,spot:ScreenSpot?,size:CGSize,displays:[Self],avoiding boxes:[CGRect])->CGRect? {
+        let desired=CGRect(origin:origin,size:size)
+        let center=CGPoint(x:desired.midX,y:desired.midY)
+        let home=spot.flatMap { saved in displays.firstIndex{$0.key==saved.screen} }
+            ?? displays.firstIndex{$0.frame.contains(center)}
+        if let home,let rect=displays[home].fitting(origin,size:size,avoiding:boxes) {return rect}
+        return displays.indices.filter{$0 != home}.compactMap {
+            displays[$0].fitting(origin,size:size,avoiding:boxes)
+        }.min { a,b in
+            hypot(a.minX-origin.x,a.minY-origin.y)<hypot(b.minX-origin.x,b.minY-origin.y)
+        }
+    }
+
+    private func fitsExactly(_ target:CGRect,avoiding boxes:[CGRect])->Bool {
+        usable.contains(target) && (target.minX*density).rounded()==target.minX*density &&
+            (target.minY*density).rounded()==target.minY*density && !target.blocked(by:boxes)
+    }
+
+    /// A legacy overlap must not claim a later card's healthy slot. Reserve
+    /// exact homes before any nearest-free search, even on the same screen.
+    static func reserve(_ rect:CGRect,on key:UInt32?,displays:[Self],occupied:inout [CGRect])->Bool {
+        guard displays.contains(where:{ (key==nil || $0.key==key) && $0.fitsExactly(rect,avoiding:occupied) }) else{return false}
+        occupied.append(rect)
+        return true
+    }
+
+    func fitting(_ point:CGPoint,size:CGSize,avoiding boxes:[CGRect])->CGRect? {
+        guard size.width<=usable.width,size.height<=usable.height else{return nil}
+        let target=CGRect(origin:point,size:size)
+        if fitsExactly(target,avoiding:boxes) {return target}
+        return FreePlacement(in:usable,size:size,avoiding:boxes,density:density).nearest(to:point)
+            .map{CGRect(origin:$0,size:size)}
     }
     func origin(for point:CGPoint,size:CGSize)->CGPoint? {
         guard size.width<=usable.width, size.height<=usable.height else{return nil}
@@ -214,7 +251,7 @@ final class PlacementPanel:NSPanel {
 
 extension Desktop {
     func beginPlacement(_ tile:Tile) {
-        guard writable,placement==nil else{return}
+        guard canPlace(tile),placement==nil else{return}
         closeHub()
         let catalog=window
         let restore=catalog?.isVisible==true
@@ -246,7 +283,7 @@ extension Desktop {
     /// Keep the originating window ordered in for AppKit's entire mouse sequence.
     /// Changing its visibility or key status during tracking loses mouse-up.
     @discardableResult func beginCatalogDrag(_ tile:Tile,at point:CGPoint)->Bool {
-        guard writable,placement==nil,tile.isPreview || !tile.locked,
+        guard canPlace(tile),placement==nil,
               let catalog=window as? CatalogWindow,catalog.isVisible,
               catalog.attachedSheet==nil else{return false}
         let alpha=catalog.alphaValue
@@ -298,7 +335,7 @@ extension Desktop {
     /// Commit exactly once. In particular, a hidden stack member belongs to the
     /// current profile even though it does not own the stack's visible panel.
     private func place(_ tile:Tile,at point:CGPoint) {
-        guard writable,!quitting else{return}
+        guard canPlace(tile) else{return}
         rememberLayout()
         if preferences.hidden {
             preferences.hidden=false
@@ -316,13 +353,14 @@ extension Desktop {
                 reconcile()
             }
             if let panel=panels[tile.id] {
-                panel.manualMove(point)
+                guard panel.manualMove(point) else{return}
                 syncGroup(tile)
             } else {
                 tile.origin=point;tile.spot=nil
                 install(tile)
             }
         }
+        didPlaceWidgets()
         save()
     }
 }
