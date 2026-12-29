@@ -7,6 +7,11 @@ enum SystemReadings {
     struct Ticks: Equatable {
         var user, system, nice, idle: UInt32
         func utilization(since old: Ticks) -> Double? {
+            func valid(_ now: UInt32, _ prior: UInt32) -> Bool {
+                now >= prior || (prior >= 0xffff0000 && now < 0x10000)
+            }
+            guard valid(user, old.user), valid(system, old.system), valid(nice, old.nice), valid(idle, old.idle)
+                else { return nil }
             let busy = Double(user &- old.user) + Double(system &- old.system) + Double(nice &- old.nice)
             let total = busy + Double(idle &- old.idle)
             return total > 0 ? busy / total : nil
@@ -45,7 +50,7 @@ enum SystemReadings {
         var processes: [Program] = []
     }
 
-    static func machine(activity: Bool) -> Machine {
+    static func machine(activity: Bool, metrics: Bool = true) -> Machine {
         var result = Machine(ticks: cpu())
         var stats = vm_statistics64_data_t()
         let length = MemoryLayout<vm_statistics64_data_t>.stride / MemoryLayout<integer_t>.stride
@@ -66,10 +71,11 @@ enum SystemReadings {
             }
         }
         if activity {
-            if let output = command("/bin/ps", ["-Aco", "pid=,%cpu=,rss=,comm="]) {
+            if let output = command("/bin/ps", ["-Aco", "pid=,%cpu=,rss=,comm="], deadline: 2) {
                 result.processes = programs(output)
             }
-        } else {
+        }
+        if metrics {
             result.disk = disk(URL(fileURLWithPath: "/"))
             result.gpu = registry("IOAccelerator", ["PerformanceStatistics"]).compactMap { data -> Double? in
                 let stats = data["PerformanceStatistics"] as? [String: Any]
@@ -165,29 +171,32 @@ enum SystemReadings {
         var name: String
         var free, total: Int
         var readOnly: Bool
+        var volumeID: String?
         var fraction: Double { min(1, max(0, 1 - Double(free) / Double(total))) }
     }
     static func disk(_ url: URL) -> Disk? {
         guard let props = try? url.resourceValues(forKeys: [
             .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey,
-            .volumeIsReadOnlyKey, .volumeIsLocalKey
+            .volumeIsReadOnlyKey, .volumeIsLocalKey, .volumeUUIDStringKey
         ]), props.volumeIsLocal == true, let total = props.volumeTotalCapacity, total > 0,
             let free = props.volumeAvailableCapacity else { return nil }
         return .init(id: url, name: props.volumeLocalizedName ?? url.lastPathComponent, free: free,
-                     total: total, readOnly: props.volumeIsReadOnly == true)
+                     total: total, readOnly: props.volumeIsReadOnly == true, volumeID: props.volumeUUIDString)
     }
-    static func volumes() -> [Disk] {
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsLocalKey],
-                                                        options: .skipHiddenVolumes) ?? []
-        return urls.filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true }
-            .compactMap(disk).sorted { $0.id.path < $1.id.path }
+    static func volumes() -> [Disk] { volumeReadings() ?? [] }
+    static func volumeReadings() -> [Disk]? {
+        guard let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsLocalKey],
+                                                        options: .skipHiddenVolumes) else { return nil }
+        let volumes = urls.filter { (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true }.compactMap(disk).sorted { $0.id.path < $1.id.path }
+        return !urls.isEmpty && volumes.isEmpty ? nil : volumes
     }
 
     // Registry properties vary by model and OS. Never substitute missing telemetry with zero.
-    static func registry(_ name: String, _ keys: [String]) -> [[String: Any]] {
+    static func registry(_ name: String, _ keys: [String]) -> [[String: Any]] { readRegistry(name, keys) ?? [] }
+    static func readRegistry(_ name: String, _ keys: [String], identity: Bool = false) -> [[String: Any]]? {
         var iterator = io_iterator_t()
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(name), &iterator) == KERN_SUCCESS
-            else { return [] }
+            else { return nil }
         defer { IOObjectRelease(iterator) }
         var rows: [[String: Any]] = []
         while true {
@@ -199,7 +208,13 @@ enum SystemReadings {
                 values[key] = IORegistryEntryCreateCFProperty(service, key as CFString,
                                                                kCFAllocatorDefault, 0)?.takeRetainedValue()
             }
-            if !values.isEmpty { rows.append(values) }
+            if !values.isEmpty {
+                var serviceID: UInt64 = 0
+                if identity, IORegistryEntryGetRegistryEntryID(service, &serviceID) == KERN_SUCCESS {
+                    values["_service"] = serviceID
+                }
+                rows.append(values)
+            }
         }
         return rows
     }
@@ -212,15 +227,42 @@ enum SystemReadings {
         var netWatts: Double?
         var celsius: Double?
         var cycles: Int?
-        var thermal = ProcessInfo.processInfo.thermalState
+        var thermal: ProcessInfo.ThermalState?
+        var hasBattery: Bool?
+        var onBattery = false
+
+        mutating func applyBattery(_ raw: [String: Any]) {
+            netWatts = nil
+            celsius = nil
+            cycles = (raw["CycleCount"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+            if let number = raw["Temperature"] as? NSNumber {
+                let temp = number.doubleValue / 100
+                if (-30...95).contains(temp) { celsius = temp }
+            }
+            // Hardware reports signed milliamps, sometimes in a 32 or 64-bit
+            // unsigned container. Never reinterpret a large positive overflow
+            // as a plausible current after truncation.
+            guard let amp = (raw["InstantAmperage"] ?? raw["Amperage"]) as? NSNumber,
+                  let voltage = raw["Voltage"] as? NSNumber, voltage.doubleValue > 0,
+                  voltage.doubleValue.isFinite else { return }
+            let integer = Int64(amp.int32Value)
+            guard amp.int64Value == integer || (integer < 0 && amp.uint64Value == UInt64(amp.uint32Value)),
+                  abs(integer) <= 100_000 else { return }
+            let watts = Double(integer) * voltage.doubleValue / 1_000_000
+            if abs(watts) <= 300 { netWatts = watts }
+        }
     }
-    static func power() -> Power {
+    static func power(includeAdapter: Bool = true) -> Power {
         var p = Power()
+        p.thermal = ProcessInfo.processInfo.thermalState
         if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let sources = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] {
+            p.hasBattery = false
             for source in sources {
                 guard let values = IOPSGetPowerSourceDescription(blob, source)?.takeUnretainedValue()
                     as? [String: Any], values[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
+                p.hasBattery = true
+                p.onBattery = values[kIOPSPowerSourceStateKey] as? String == kIOPSBatteryPowerValue
                 if let maxLevel = values[kIOPSMaxCapacityKey] as? Double, maxLevel > 0,
                    let current = values[kIOPSCurrentCapacityKey] as? Double, (0...maxLevel).contains(current) {
                     p.level = min(1, max(0, current / maxLevel))
@@ -232,46 +274,65 @@ enum SystemReadings {
                 break
             }
         }
-        if let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] {
-            if let watts = adapter[kIOPSPowerAdapterWattsKey] as? Int, watts > 0 { p.adapterWatts = watts }
-        }
+        if includeAdapter { p.adapterWatts = adapterCapacity() }
         if let raw = registry("AppleSmartBattery", ["Amperage", "InstantAmperage", "Voltage",
                                                      "Temperature", "CycleCount"]).first {
-            p.cycles = raw["CycleCount"] as? Int
-            if let number = raw["Temperature"] as? NSNumber {
-                let temp = number.doubleValue / 100
-                if (-30...95).contains(temp) { p.celsius = temp }
-            }
-            if let amp = (raw["InstantAmperage"] ?? raw["Amperage"]) as? NSNumber,
-               let voltage = raw["Voltage"] as? NSNumber {
-                let watts = Double(amp.int32Value) * voltage.doubleValue / 1_000_000
-                if voltage.doubleValue > 0 && abs(watts) <= 300 { p.netWatts = watts }
-            }
+            p.applyBattery(raw)
         }
         return p
+    }
+
+    static func adapterCapacity() -> Int? {
+        guard let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any],
+              let watts = adapter[kIOPSPowerAdapterWattsKey] as? Int, watts > 0 else { return nil }
+        return watts
     }
 
     struct Accessory: Hashable {
         let name: String
         let detail: String
         let icon: String
+        var service: UInt64?
     }
-    static func devices() -> [Accessory] {
+    static func devices() -> [Accessory] { inputReadings() ?? [] }
+    static func inputReadings() -> [Accessory]? {
         let keys = ["Product", "BatteryPercent", "Transport", "Built-In"]
         let sources = ["IOHIDDevice", "AppleDeviceManagementHIDEventService", "IOHIDEventService"]
-        var byName: [String: Accessory] = [:]
-        for row in sources.flatMap({ registry($0, keys) }) {
-            guard let name = row["Product"] as? String, !name.isEmpty,
-                  row["Built-In"] as? Bool != true else { continue }
-            let link = row["Transport"] as? String ?? ""
-            guard ["Bluetooth", "USB", "Bluetooth Low Energy"].contains(link) || row["BatteryPercent"] != nil else { continue }
-            var detail = link.isEmpty ? "HID" : link
-            if let level = row["BatteryPercent"] as? Int, (0...100).contains(level) {
-                detail += " · %\(level)"
-            } else if byName[name] != nil { continue }
-            byName[name] = Accessory(name: name, detail: detail, icon: "keyboard")
+        let results = sources.compactMap { readRegistry($0, keys, identity: true) }
+        guard results.count == sources.count else { return nil }
+        return accessories(results)
+    }
+
+
+    /// Distinct same-name devices must not inherit each other's battery.
+    /// Use one source family per name and rebuild every row from this poll.
+    static func accessories(_ sources: [[[String: Any]]]) -> [Accessory] {
+        var selected = [String: [Accessory]]()
+        for source in sources {
+            var groups = [String: [Accessory]]()
+            for row in source {
+                guard let name = row["Product"] as? String, !name.isEmpty,
+                      row["Built-In"] as? Bool != true else { continue }
+                let link = row["Transport"] as? String ?? ""
+                guard ["Bluetooth", "USB", "Bluetooth Low Energy"].contains(link) || row["BatteryPercent"] != nil else { continue }
+                var detail = link.isEmpty ? "HID" : link
+                if let level = row["BatteryPercent"] as? Int, (0...100).contains(level) { detail += " · %\(level)" }
+                let lower = name.lowercased()
+                let icon = lower.contains("mouse") ? "computermouse" :
+                    (lower.contains("trackpad") ? "rectangle.roundedbottom" : "keyboard")
+                groups[name, default: []].append(.init(name: name, detail: detail, icon: icon,
+                                                         service: row["_service"] as? UInt64))
+            }
+            for (name, devices) in groups {
+                let existing = selected[name] ?? []
+                let values = devices.filter { $0.detail.contains("%") }.count
+                let prior = existing.filter { $0.detail.contains("%") }.count
+                if existing.isEmpty || values > prior { selected[name] = devices }
+            }
         }
-        return byName.values.sorted { $0.name < $1.name }
+        return selected.values.flatMap { $0 }.sorted {
+            $0.name == $1.name ? ($0.service ?? 0) < ($1.service ?? 0) : $0.name < $1.name
+        }
     }
     static func usbDevice(_ row: [String: Any]) -> Accessory {
         // IOUSBHost's USBSpeed is the negotiated USB speed class, not throughput.
@@ -284,12 +345,15 @@ enum SystemReadings {
             let speeds = ["1.5 Mb/s", "12 Mb/s", "480 Mb/s", "5 Gb/s", "10 Gb/s", "20 Gb/s"]
             if speeds.indices.contains(index) { detail += " · " + speeds[index] }
         }
-        return .init(name: product, detail: detail, icon: hub ? "externaldrive.connected.to.line.below" : "cable.connector")
+        return .init(name: product, detail: detail, icon: hub ? "externaldrive.connected.to.line.below" : "cable.connector", service: row["_service"] as? UInt64)
     }
 
     static func ports(includeBuiltIn: Bool = false) -> [Accessory] {
+        connectionReadings(includeBuiltIn: includeBuiltIn, includePower: true) ?? []
+    }
+    static func connectionReadings(includeBuiltIn: Bool = false, includePower: Bool = false) -> [Accessory]? {
         var rows: [Accessory] = []
-        let source = power()
+        let source = includePower && includeBuiltIn ? power() : Power(adapterWatts: includePower ? adapterCapacity() : nil)
         if let watts = source.adapterWatts {
             rows.append(.init(name: "Adaptör", detail: "\(watts) W kapasite", icon: "powerplug"))
         } else if source.plugged {
@@ -300,17 +364,17 @@ enum SystemReadings {
         var ids = [CGDirectDisplayID](repeating: 0, count: 32)
         var count: UInt32 = 0
         var builtIn: Accessory?
-        if CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success {
-            for display in ids.prefix(Int(count)) {
-                let size = "\(CGDisplayPixelsWide(display)) × \(CGDisplayPixelsHigh(display))"
-                if CGDisplayIsBuiltin(display) != 0 {
-                    builtIn = .init(name: "Dahili ekran", detail: size, icon: "display")
-                } else {
-                    rows.append(.init(name: "Harici ekran", detail: size, icon: "display"))
-                }
+        guard CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success else { return nil }
+        for display in ids.prefix(Int(count)) {
+            let size = "\(CGDisplayPixelsWide(display)) × \(CGDisplayPixelsHigh(display))"
+            if CGDisplayIsBuiltin(display) != 0 {
+                builtIn = .init(name: "Dahili ekran", detail: size, icon: "display", service: UInt64(display))
+            } else {
+                rows.append(.init(name: "Harici ekran", detail: size, icon: "display", service: UInt64(display)))
             }
         }
-        for row in registry("IOUSBHostDevice", ["USB Product Name", "bDeviceClass", "USBSpeed", "Built-In"]) {
+        guard let devices = readRegistry("IOUSBHostDevice", ["USB Product Name", "bDeviceClass", "USBSpeed", "Built-In"], identity: true) else { return nil }
+        for row in devices {
             guard includeBuiltIn || row["Built-In"] as? Bool != true else { continue }
             rows.append(usbDevice(row))
         }
@@ -373,20 +437,21 @@ enum SystemReadings {
         var last: Date?
     }
     static func backup() -> Backup {
+        // Never pass -m (would cause a mount) or escalate on denied access.
+        backup(status: command("/usr/bin/tmutil", ["status"]),
+               timestamp: command("/usr/bin/tmutil", ["latestbackup", "-t"]))
+    }
+    static func backup(status: String?, timestamp: String?) -> Backup {
         var result = Backup()
-        if let output = command("/usr/bin/tmutil", ["status"]),
+        if let output = status,
            let start = output.firstIndex(of: "{"),
            let data = String(output[start...]).data(using: .utf8),
            let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
             result.running = (dict["Running"] as? NSString)?.boolValue ?? dict["Running"] as? Bool
-            result.phase = dict["BackupPhase"] as? String
-            if let raw = dict["Percent"] { result.percent = Double(String(describing: raw)) }
-            if let path = dict["DestinationMountPoint"] as? String {
-                result.destination = (path as NSString).lastPathComponent
-            }
+            if result.running == true, let raw = dict["Percent"], let fraction = Double(String(describing: raw)),
+               (0...1).contains(fraction) { result.percent = fraction }
         }
-        // Never pass -m (would cause a mount) and never escalate if tmutil denies access.
-        if let date = command("/usr/bin/tmutil", ["latestbackup", "-t"]) {
+        if let date = timestamp {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyy-MM-dd-HHmmss"
@@ -402,7 +467,8 @@ enum SystemReadings {
             guard let dict = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
                   let down = dict["dl_throughput"] as? Double, let up = dict["ul_throughput"] as? Double,
                   down.isFinite && up.isFinite && down >= 0 && up >= 0 else { return nil }
-            return Speed(down: down / 1e6, up: up / 1e6, latency: dict["base_rtt"] as? Double)
+            let latency = (dict["base_rtt"] as? Double).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+            return Speed(down: down / 1e6, up: up / 1e6, latency: latency)
         }
     }
 }

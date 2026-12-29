@@ -1,122 +1,279 @@
 import SwiftUI
 import Combine
 
-/// A card can have multiple hosts. Demand belongs to a mounted view, but
-/// measuring, retaining the history and publishing results belong to its Tile.
-@MainActor final class MeterSession: ObservableObject {
-    @Published private(set) var snapshot: MeterReadings?
-    private var clients = Set<UUID>()
-    private var worker: Task<Void,Never>?
-    private var channel: PanelID?
-    private var networkPower = Set<AnyCancellable>()
-    private var retainedTraffic: NetworkTrafficFrame?
-    private var suspensions: Set<String> = []
+enum MeterQuery: Hashable {
+    enum Channel { case machine, power, network, storage, privacy, backup, audio }
+    case cpu, system, activity, batteries, power, network, address, storage, devices, ports, privacy, backup, audio
+
+    var channel: Channel {
+        switch self {
+        case .cpu, .system, .activity: return .machine
+        case .batteries, .power: return .power
+        case .network, .address: return .network
+        case .storage, .devices, .ports: return .storage
+        case .privacy: return .privacy
+        case .audio: return .audio
+        case .backup: return .backup
+        }
+    }
+
+    init?(panel: PanelID) {
+        switch panel {
+        case .cpu: self = .cpu
+        case .system: self = .system
+        case .activity: self = .activity
+        case .batteries: self = .batteries
+        case .network: self = .network
+        case .storage: self = .storage
+        case .devices: self = .devices
+        default: return nil
+        }
+    }
+
+    var panel: PanelID {
+        switch self {
+        case .cpu: return .cpu
+        case .activity: return .activity
+        case .system: return .system
+        case .batteries, .power: return .batteries
+        case .network, .address: return .network
+        case .storage: return .storage
+        default: return .devices
+        }
+    }
+}
+
+@MainActor final class MeterPowerGate: ObservableObject {
+    static let shared = MeterPowerGate()
+    @Published private(set) var suspended = false
+    private var reasons: Set<String> = []
+    private var tokens: Set<AnyCancellable> = []
+
+    init(observe: Bool = true) {
+        guard observe else { return }
+        let center = NSWorkspace.shared.notificationCenter
+        let distributed = DistributedNotificationCenter.default()
+        for (name, pause, resume, source) in [
+            ("sleep", NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, center),
+            ("display", NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, center),
+            ("session", NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, center),
+            ("lock", .init("com.apple.screenIsLocked"), .init("com.apple.screenIsUnlocked"), distributed as NotificationCenter)
+        ] {
+            for event in [pause, resume] {
+                source.publisher(for: event).receive(on: RunLoop.main)
+                    .sink { [weak self] _ in self?.suspend(event == pause, reason: name) }
+                    .store(in: &tokens)
+            }
+        }
+    }
+
+    func suspend(_ paused: Bool, reason: String) {
+        if paused { reasons.insert(reason) } else { reasons.remove(reason) }
+        if suspended != !reasons.isEmpty { suspended = !reasons.isEmpty }
+    }
+}
+
+/// A sensor group has exactly one off-main sampler and one set of baselines.
+/// Only anonymous, time-limited chart points survive suspension.
+private actor MeterWorker {
+    private var source = MeterSource()
+    private let sample: MeterSession.Sample?
+
+    init(previous: MeterHistory, sample: MeterSession.Sample?) {
+        source.restore(previous)
+        self.sample = sample
+    }
+
+    func read(_ queries: Set<MeterQuery>) -> MeterReadings {
+        var value: MeterReadings
+        if let sample, let panel = queries.first?.panel { value = sample(&source, panel) }
+        else { value = source.poll(queries) }
+        value.measuredAt = .now
+        return value
+    }
+}
+
+/// Subscribers may freeze or disappear independently. More sensitive fields
+/// are sampled only on demand and delivered only to clients requesting them.
+@MainActor final class MeterHub {
+    private static var hubs: [MeterQuery.Channel: MeterHub] = [:]
+    static func shared(_ channel: MeterQuery.Channel) -> MeterHub {
+        if let active = hubs[channel] { return active }
+        let hub = MeterHub(gate: .shared)
+        hubs[channel] = hub
+        return hub
+    }
+
+    private struct Listener {
+        let query: MeterQuery
+        let publish: (MeterReadings?) -> Void
+    }
+    private var clients: [UUID: Listener] = [:]
+    private var stream: Task<Void,Never>?
+    private var sampler: MeterWorker?
+    private var gateObserver: AnyCancellable?
+    private var retained = MeterHistory()
+    private var latest: MeterReadings?
+    private var latestQueries: Set<MeterQuery> = []
     private var lastRefresh: ContinuousClock.Instant?
-    var stamp: String {
-        snapshot?.measuredAt?.formatted(date: .omitted, time: .standard) ?? ""
-    }
-    var running: Bool { worker != nil }
-    typealias Sample = @Sendable (inout MeterSource,PanelID) -> MeterReadings
-    private let sample: Sample
-    init(sample: @escaping Sample = { $0.poll($1) }) { self.sample = sample }
+    private let sample: MeterSession.Sample?
+    let gate: MeterPowerGate
+    var running: Bool { stream != nil }
+    var clientCount: Int { clients.count }
+    private var queries: Set<MeterQuery> { Set(clients.values.map(\.query)) }
 
-    func request(_ client: UUID, kind: PanelID, enabled: Bool, preview: Bool) {
-        guard enabled, !preview, kind != .caffeine else {
-            clients.remove(client)
-            if clients.isEmpty {
-                worker?.cancel()
-                worker = nil
-                if let frame = snapshot?.traffic { retainedTraffic = frame }
-                channel = nil
-                lastRefresh = nil
-                if snapshot != nil { snapshot = nil }
-            }
-            return
+    init(gate: MeterPowerGate, sample: MeterSession.Sample? = nil) {
+        self.sample = sample
+        self.gate = gate
+        gateObserver = gate.$suspended.removeDuplicates().sink { [weak self] blocked in
+            guard let self else { return }
+            if blocked { self.stop() } else { self.start() }
         }
-        clients.insert(client)
-        guard worker == nil else { return }
-        if kind == .network, networkPower.isEmpty {
-            let center = NSWorkspace.shared.notificationCenter
-            let distributed = DistributedNotificationCenter.default()
-            for (name, pause, resume, source) in [
-                ("sleep", NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification, center),
-                ("display", NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification, center),
-                ("session", NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification, center),
-                ("lock", .init("com.apple.screenIsLocked"), .init("com.apple.screenIsUnlocked"), distributed as NotificationCenter)
-            ] {
-                for event in [pause, resume] {
-                    source.publisher(for: event)
-                        .receive(on: RunLoop.main)
-                        .sink { [weak self] _ in self?.networkSleep(event == pause, reason: name) }
-                        .store(in: &networkPower)
-                }
-            }
-        }
-        if kind == .network, !suspensions.isEmpty {
-            channel = kind
-            return
-        }
-        start(kind)
     }
 
-    /// Sleep, display suspension, user switching and locking can overlap.
-    /// Wake needs two fresh counters, even if the card stayed mounted.
-    func networkSleep(_ paused: Bool, reason: String = "sleep") {
-        if paused {
-            guard suspensions.insert(reason).inserted else { return }
-        } else {
-            guard suspensions.remove(reason) != nil, suspensions.isEmpty else { return }
-        }
-        guard channel == .network, !clients.isEmpty else { return }
-        worker?.cancel()
-        worker = nil
-        if let frame = snapshot?.traffic { retainedTraffic = frame }
-        snapshot = nil
-        if !paused { start(.network) }
+    func listen(_ id: UUID, query: MeterQuery, publish: @escaping (MeterReadings?) -> Void) {
+        let previous = queries
+        clients[id] = Listener(query: query, publish: publish)
+        guard !gate.suspended else { publish(nil); return }
+        if let latest, latestQueries.contains(query) { publish(latest.filtered(for: query)) }
+        if stream == nil { start() }
+        else if !previous.contains(query), query.channel != .network { refresh() }
     }
 
-    /// A manual scan belongs to all views of this same placed card. Throttle
-    /// repeated clicks and never wake a hidden session or a preview.
+    func remove(_ id: UUID) {
+        clients[id] = nil
+        if clients.isEmpty { stop() }
+        else {
+            latestQueries.formIntersection(queries)
+            if !queries.contains(.address) { latest?.localAddress = nil }
+            if !queries.contains(.activity) { latest?.top = []; latest?.topMemory = [] }
+            if !queries.contains(.batteries) { latest?.peripherals = []; latest?.power = [] }
+            if !queries.contains(.storage) { latest?.disks = [] }
+            if !queries.contains(.devices) { latest?.devices = [] }
+            if !queries.contains(.ports) { latest?.connections = [] }
+        }
+    }
+
+    private func stop() {
+        stream?.cancel()
+        stream = nil
+        sampler = nil
+        if let latest { retained = latest.history }
+        latest = nil
+        latestQueries = []
+        lastRefresh = nil
+        for listener in clients.values { listener.publish(nil) }
+    }
+
     func refreshDevices() {
-        guard channel == .devices, !clients.isEmpty, snapshot != nil else { return }
+        guard clients.values.contains(where: { $0.query == .devices || $0.query == .ports || $0.query == .audio }),
+              latest != nil else { return }
         let now = ContinuousClock.now
         if let lastRefresh, lastRefresh.duration(to: now) < .milliseconds(800) { return }
         lastRefresh = now
-        worker?.cancel()
-        start(.devices)
+        refresh()
     }
 
-    private func start(_ kind: PanelID) {
-        channel = kind
-        let previous = kind == .network ? retainedTraffic : nil
-        worker = Task.detached(priority: .utility) { [weak self, sample] in
-            var source = MeterSource()
-            if let previous { source.resumeTraffic(previous) }
-            // Deltas need a second reading. Avoid a three-second blank first
-            // paint when the card becomes visible after occlusion.
-            var warmup = [PanelID.cpu, .system, .activity, .network].contains(kind)
+    private func refresh() {
+        stream?.cancel()
+        stream = nil
+        if !gate.suspended { start() }
+    }
+
+    private func start() {
+        guard stream == nil, !clients.isEmpty else { return }
+        let worker = sampler ?? MeterWorker(previous: retained, sample: sample)
+        sampler = worker
+        retained = MeterHistory()
+        stream = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
-                var value = sample(&source,kind)
-                guard !Task.isCancelled else { break }
-                value.measuredAt = Date()
-                await self?.accept(value)
-                let delay: Duration = warmup ? .milliseconds(450) : .seconds(MeterSource.interval(for: kind))
-                warmup = false
+                guard let demand = self?.queries, let channel = demand.first?.channel else { break }
+                let result = await worker.read(demand)
+                guard !Task.isCancelled, let self, !self.clients.isEmpty, !self.gate.suspended else { break }
+                var value = result
+                if !self.queries.contains(.activity) { value.top = []; value.topMemory = [] }
+                if !self.queries.contains(.address) { value.localAddress = nil }
+                let initial = self.latest == nil
+                self.latest = value
+                self.latestQueries = self.queries.intersection(demand)
+                for listener in self.clients.values { listener.publish(value.filtered(for: listener.query)) }
+                let delay: Duration
+                switch channel {
+                case .machine, .network: delay = initial ? .milliseconds(450) : .seconds(1)
+                case .privacy: delay = .seconds(1)
+                case .audio: delay = .seconds(2)
+                case .power: delay = .seconds(demand.contains(.power) ? 5 : 15)
+                case .storage: delay = .seconds(10)
+                case .backup: delay = .seconds(60)
+                }
                 do { try await Task.sleep(for: delay, tolerance: .milliseconds(50)) }
                 catch { break }
             }
         }
     }
-
-    private func accept(_ value: MeterReadings) {
-        if !Task.isCancelled && !clients.isEmpty {
-            snapshot = value
-            if channel == .network { retainedTraffic = nil }
-        }
-    }
-    deinit { worker?.cancel() }
+    deinit { stream?.cancel() }
 }
 
+/// The subscription belongs to the Tile. Duplicating a tile or showing
+/// it in a second host does not duplicate the underlying hardware poll.
+@MainActor final class MeterSession: ObservableObject {
+    typealias Sample = @Sendable (inout MeterSource,PanelID) -> MeterReadings
+    @Published private(set) var snapshot: MeterReadings?
+    private let token = UUID()
+    private var clients = Set<UUID>()
+    private var active: MeterHub?
+    private var query: MeterQuery?
+    private let custom: MeterHub?
+    var running: Bool { active?.running == true }
+    var stamp: String {
+        snapshot?.measuredAt.map { OrbitFormat.current.time($0, seconds: true) } ?? ""
+    }
+
+    init(sample: Sample? = nil) {
+        custom = sample.map { MeterHub(gate: MeterPowerGate(observe: false), sample: $0) }
+    }
+
+    init(hub: MeterHub) { custom = hub }
+
+    func request(_ client: UUID, kind: PanelID, enabled: Bool, preview: Bool) {
+        observe(client, query: MeterQuery(panel: kind), enabled: enabled && !preview)
+    }
+
+    func observe(_ client: UUID, query desired: MeterQuery?, enabled: Bool) {
+        guard enabled, let desired else {
+            clients.remove(client)
+            if clients.isEmpty {
+                active?.remove(token)
+                active = nil
+                query = nil
+                if snapshot != nil { snapshot = nil }
+            }
+            return
+        }
+        clients.insert(client)
+        guard query != desired else { return }
+        active?.remove(token)
+        query = desired
+        let hub = custom ?? MeterHub.shared(desired.channel)
+        active = hub
+        snapshot = nil
+        hub.listen(token, query: desired) { [weak self] value in self?.snapshot = value }
+    }
+
+    func refreshDevices() { active?.refreshDevices() }
+
+    func networkSleep(_ paused: Bool, reason: String = "sleep") {
+        guard query?.channel == .network else { return }
+        custom?.gate.suspend(paused, reason: reason)
+    }
+
+    deinit {
+        if let active {
+            let token = token
+            Task { @MainActor in active.remove(token) }
+        }
+    }
+}
 /// SwiftUI's onDisappear handles unmounting. Occlusion also matters when the
 /// desktop card stays mounted behind a fullscreen window or on another Space.
 struct MeterVisibility: NSViewRepresentable {

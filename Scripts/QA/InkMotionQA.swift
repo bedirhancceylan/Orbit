@@ -82,6 +82,7 @@ private final class Frames:NSObject,SCStreamOutput {
                         let design=cards[i*4+j]
                         InkMotion(state:design == .study ? .timer(left:1287,total:1500,running:true,caption:"Fizik",study:true,rest:false,canSet:false):design.sample,visible:true,preview:true)
                             .frame(width:320,height:168)
+                            .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
                     }
                 }
             }
@@ -117,6 +118,15 @@ private final class Frames:NSObject,SCStreamOutput {
             guard !gaps.isEmpty else{print(card,"no movement");continue}
             print(card,String(format:"%.2f changes/s · median %.2f ms · p95 %.2f ms",Double(times.count)/(last-first),gaps[gaps.count/2],gaps[95*gaps.count/100]))
         }
-        precondition(frames.changed.allSatisfy{$0.count>frames.timestamps.count/2})
+        // These fixtures contain one traffic history and one battery reading.
+        // New measurements can change their pixels. A display tick alone cannot.
+        for (card,times) in zip(cards,frames.changed) {
+            switch card {
+            case .network, .battery:
+                precondition(times.isEmpty, "\(card) changed without a new reading")
+            default:
+                precondition(times.count>frames.timestamps.count/2, "\(card) animation stalled")
+            }
+        }
     }
 }

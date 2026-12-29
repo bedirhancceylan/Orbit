@@ -123,9 +123,9 @@ struct NetworkTrafficDetail: View {
     var body: some View {
         let summary = frame.summary
         let colors = NetworkColors(light: scheme == .light)
-        let top = NetworkRatePair(summary?.peak, bits: bits)
-        let average = NetworkRatePair(summary?.average, bits: bits)
-        let bound = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits).down
+        let top = NetworkRatePair(summary?.peak, bits: bits, detail: true)
+        let average = NetworkRatePair(summary?.average, bits: bits, detail: true)
+        let bound = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits, detail: true).down
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Text(orbitText("Son 30 sn", "Last 30 s")).font(.system(size: 16, weight: .semibold))

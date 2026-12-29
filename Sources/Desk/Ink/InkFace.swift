@@ -35,6 +35,10 @@ struct InkMotion:View {
         let active=state.animate(visible:visible,reduced:reduced)
         if preview,case .network(let frame)=state {
             NetworkTrafficFace(frame:frame,style:.ink).allowsHitTesting(false)
+        } else if preview,case .cpu=state {
+            SensorInk(battery:false,data:SystemPreview.sample).allowsHitTesting(false)
+        } else if preview,case .battery=state {
+            SensorInk(battery:true,data:SystemPreview.sample).allowsHitTesting(false)
         } else if preview,case .timer=state {
             InkReadings(minimumInterval:1,paused:!active){date in
                 InkSurface(state:state.demoFrame(active ? max(0,date.timeIntervalSince(start)):0),
@@ -185,20 +189,20 @@ private struct InkMeter:View {
     @ObservedObject var session:MeterSession
     let visible:Bool
     @State private var client=UUID()
-    @State private var frozen:MeterReadings?
-    private var channel:PanelID {design == .cpu ? .system:design.panel}
+    private var channel:PanelID {design == .cpu ? .cpu:design.panel}
     var body:some View {
-        let state=(frozen ?? session.snapshot)?.ink(design,frozen:frozen != nil) ??
-            .empty(design,orbitText("Ölçülüyor…","Measuring…"),action:nil)
         Group {
             if design == .network {
                 NetworkTrafficFace(frame:session.snapshot?.traffic ?? .warming, style:.ink, interactive:true)
+            } else if let data=session.snapshot {
+                SensorInk(battery:design == .battery,data:data)
             } else {
-                InkMotion(state:state,visible:visible) { event in
-                    if case .freeze=event {frozen=frozen == nil ? session.snapshot:nil}
+                ZStack {
+                    InkColor.hex(0x090B10)
+                    Text(SystemText.wait).font(.system(size:17,weight:.medium)).foregroundStyle(InkColor.white)
                 }
             }
-        }.onChange(of:visible && frozen==nil,initial:true){_,enabled in
+        }.onChange(of:visible,initial:true){_,enabled in
             session.request(client,kind:channel,enabled:enabled,preview:false)
         }.onDisappear {session.request(client,kind:channel,enabled:false,preview:false)}
     }

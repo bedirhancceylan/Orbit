@@ -282,3 +282,21 @@ final class NetworkTrafficTests: XCTestCase {
         XCTAssertEqual(source.consume(sample(4,1000,200)).status, .warming)
     }
 }
+
+extension NetworkTrafficTests {
+    func testN04DetailDoesNotRoundAwayTheScaleOrDirectionalRatio() {
+        for en in [false, true] {
+            let item = NetworkTrafficFrame.Reading(end: 30, span: 1, down: 10, up: 2)
+            let display = NetworkRatePair(item, bits: false, english: en, detail: true)
+            XCTAssertEqual(display.down, .init(number: en ? "1.25" : "1,25", unit: "MB/s"))
+            XCTAssertEqual(display.up, .init(number: en ? "0.25" : "0,25", unit: "MB/s"))
+            let small = NetworkTrafficFrame.Reading(end: 30, span: 1, down: 100, up: 0.0002)
+            let detail = NetworkRatePair(small, bits: true, english: en, detail: true)
+            XCTAssertEqual(detail.down, .init(number: "100", unit: "Mbps"))
+            XCTAssertEqual(detail.up, .init(number: en ? "<0.001" : "<0,001", unit: "Mbps"))
+            let face = NetworkRatePair(small, bits: true, english: en)
+            XCTAssertEqual(face.down, .init(number: "100", unit: "Mbps"))
+            XCTAssertEqual(face.up, .init(number: en ? "<0.1" : "<0,1", unit: "Mbps"))
+        }
+    }
+}

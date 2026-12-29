@@ -4,7 +4,7 @@
 
 | macOS | Windows |
 | :---: | :---: |
-| ![macOS · Çekirdeklerin işlemci yükünü gösteren mor sütunlar ve bellek kullanımı](../assets/cards/09-cpu-ve-bellek.png) | ![Windows · Son işlemci ölçümleri ve bellek kullanımı](../assets/cards/windows-cpu-ve-bellek.png) |
+| ![macOS · Yüzde 76 işlemci yükü, mor çekirdek sütunları ve 16 GiB belleğin 9,8 GiB kullanılan kısmı](../assets/cards/09-cpu-ve-bellek.png) | ![Windows · Son işlemci ölçümleri ve bellek kullanımı](../assets/cards/windows-cpu-ve-bellek.png) |
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 

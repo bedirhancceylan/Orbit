@@ -8,11 +8,11 @@ Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını g
 
 | ID | Kart | Sıklık | Kullanım ve sınırlar |
 | --- | --- | --- | --- |
-| 07 | System | 2 sn | CPU, GPU, yaklaşık RAM kullanımı ve başlangıç diski. GPU değerini donanım macOS’a bildirirse görebilirsin. Çizgi eksik veriyi belirtir. |
+| 07 | System | 2 sn | CPU, GPU, yaklaşık RAM kullanımı ve başlangıç diskinin kullanılan yüzdesi. GPU değerini donanım macOS’a bildirirse görebilirsin. Çizgi eksik veriyi belirtir. |
 | 09 | CPU History | 1 sn | Mach işlemci sayaçlarından ortalama yük ve en fazla 60 ölçüm. Her görünür oturum kendi geçmişini oluşturur. |
 | 14 | Batteries | 30 sn | Dahili pil ve macOS’a pil yüzdesi bildiren HID aygıtları. Yalnızca Mac pili varsa güç durumu ve sağlanan ek bilgiler de görünür. Üçten fazla aygıtta karta tıklayarak ilerle. Bazı Bluetooth kulaklıklar pil bilgisini bu arayüzden paylaşmaz. |
 | 15 | Network Activity | 1 sn | [Ağ etkinliği](System.md#ağ-etkinliği) iki yönün hızını aynı ölçekte gösterir. Karta tıklayarak son 30 saniyedeki en yüksek hızı ve ölçülen sürenin ortalamasını incele. Uyku ve bağlantı kesintileri ortalamaya katılmaz. |
-| 18 | Storage | 10 sn | Bağlı yerel birimler. Metin boş alanı, halka ve çubuklar doluluğu gösterir. İkiden fazla diskte halkaya tıklayarak ilerle. Diske tıklayarak Finder’da aç. |
+| 18 | Storage | 10 sn | Bağlı yerel birimlerde metin ve çubuklar boş alanı gösterir. Bir diske tıkla, kapasitesini incele ve istersen **Finder’da aç**’ı seç. |
 | 19 | CPU & Memory | 3 sn | Çekirdek yükü, yaklaşık bellek kullanımı, App, Wired ve Compressed dağılımı ve en yoğun üç işlem. Bir işlemin yükü %100’ü aşabilir. Sağ üstteki ok Etkinlik Monitörü’nü açar. |
 | 22 | Devices | 10 sn veya elle | Güç kaynağı, ekranlar, USB aygıtları, bağlı yerel birimler ve başlangıç diski. Dört satırdan fazla kayıtta alttaki sayfa düğmesiyle ilerle. Sağ alttaki yenile düğmesi taramayı tekrarlar. Solda son tarama saati yer alır. |
 | 23 | Caffeine | Elle | Üst yuvarlak düğmeden 1–720 dakika seç. Alttaki Başlat düğmesine basıp onayla. Mac bu süre boyunca boşta uyumaz. Ekran yine uyuyabilir. Durdurma, son görünümün kaldırılması ve çıkış güç isteğini sonlandırır. macOS’a da süre sınırı verilir. Yeniden açılışta oturum otomatik başlamaz. |
@@ -27,6 +27,16 @@ Aynı kartın masaüstü, Hub ve ayrıntı görünümleri tek bir ölçüm döng
 - En yoğun üç işlem tek geçişte seçilir. Seçim n işlem için O(n) sürede yapılır ve en fazla dört aday saklar. İşlem listesinin kendisi O(n) bellek kullanır.
 - Bellek toplamı ve dağılımı aynı Mach ölçümünden hesaplanır. Caffeine için ayrı bir süre sınırı kullanılır.
 - Bağlı aygıtlar ve diskler macOS’un sunduğu bilgilerle sınırlıdır. Eksik okumalar örnek değerlerle tamamlanmaz.
+
+## Depolama ve disk kullanımı
+
+<img src="Showcase/assets/cards/depolama.png" width="252" alt="Yerel diskte 309 GB, Arşiv’de 1,34 TB boş yer var."> <img src="Showcase/assets/cards/sistem-ozeti.png" width="252" alt="Sistem özeti, başlangıç diskinin yüzde 69’unun kullanıldığını gösteriyor.">
+
+*macOS · Örnek ölçümler*
+
+Yeni bir dosya için ne kadar yer kaldığını **Depolama** veya **Diskler** kartından kontrol et. **Boş alan** çubuğu, diskte yer açtıkça uzar. Örnekte yerel diskin yaklaşık %31’i boş.
+
+**Sistem özeti**’ndeki **Disk kullanımı**, başlangıç diskinin dolu kısmını gösterir. Aynı örnekte bu değer %69’dur.
 
 ## Testler
 

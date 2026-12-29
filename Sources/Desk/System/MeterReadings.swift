@@ -27,10 +27,14 @@ struct MeterReadings {
         var name: String
         var details: String
         var icon: Glyph
+        var fresh = false
+        var free: Int64?
+        var service: UInt64?
     }
     struct Program: Equatable {
         var name: String
         var load: Double
+        var bytes: Int64 = 0
     }
     struct Rate: Equatable {
         var number: String
@@ -67,6 +71,31 @@ struct MeterReadings {
     var up: [Double] = []
     var traffic: NetworkTrafficFrame?
     var localAddress: String?
+    var topMemory: [Program] = []
+    var memoryUsed: UInt64?
+    var memoryTotal: UInt64?
+    var powerSource: SystemReadings.Power?
+    var inputsUnavailable = false
+    var connectionsUnavailable = false
+    var volumesUnavailable = false
+    var peripherals: [SystemReadings.Accessory] = []
+    var connections: [Device] = []
+    var audio: SystemAudioReading?
+    var privacy: SensorPrivacy?
+    var backup: SystemReadings.Backup?
+    var observations = SensorTimeline()
+    var history: MeterHistory { .init(network: traffic, observations: observations) }
+
+    func filtered(for query: MeterQuery) -> Self {
+        var copy = self
+        if query != .address { copy.localAddress = nil }
+        if query != .batteries { copy.peripherals = []; copy.power.removeAll { $0.symbol != "laptopcomputer" } }
+        if query != .activity { copy.top = []; copy.topMemory = [] }
+        if query != .devices { copy.devices = [] }
+        if query != .ports { copy.connections = [] }
+        if query != .storage { copy.disks = [] }
+        return copy
+    }
     var download = Rate(number: "–", unit: "MB/s")
     var upload = Rate(number: "–", unit: "KB/s")
 
@@ -122,13 +151,21 @@ struct MeterSource {
     private var ticks = [SR.Ticks]()
     private var traffic = NetworkTrafficSampler()
     private var history = [Double]()
+    private var observations = SensorTimeline()
+    private var sensors = SensorPrivacy()
+    private var devicesSeen = DeviceSequence()
+    private var portsSeen = DeviceSequence()
+
+    mutating func restore(_ retained: MeterHistory) {
+        if let previous = retained.network { resumeTraffic(previous) }
+        observations = retained.observations
+        observations.interrupt()
+    }
 
     static func interval(for id: PanelID) -> Int {
         switch id {
-        case .cpu, .network: return 1
-        case .system: return 2
-        case .activity: return 3
-        case .batteries: return 30
+        case .cpu, .network, .system, .activity: return 1
+        case .batteries: return 15
         default: return 10
         }
     }
@@ -178,7 +215,7 @@ struct MeterSource {
         for item in values where item.cpu.isFinite && item.cpu >= 0 {
             let index = top.firstIndex { $0.load < item.cpu } ?? top.count
             guard index < 3 else { continue }
-            top.insert(.init(name: item.name, load: item.cpu), at: index)
+            top.insert(.init(name: item.name, load: item.cpu, bytes: item.bytes), at: index)
             if top.count > 3 { top.removeLast() }
         }
         return top
@@ -186,7 +223,7 @@ struct MeterSource {
 
     static func volume(_ disk:SystemReadings.Disk) -> MeterReadings.Disk? {
         guard disk.total > 0, disk.free >= 0, disk.free <= disk.total else { return nil }
-        return .init(name:disk.name,available:MeterReadings.capacity(disk.free),used:disk.fraction,url:disk.id)
+        return .init(name:disk.name,available:MeterReadings.capacity(disk.free),used:disk.fraction,url:disk.id,volumeID:disk.volumeID,free:Int64(disk.free),total:Int64(disk.total))
     }
     static func level(_ detail:String) -> Double? {
         guard let symbol = detail.lastIndex(of:"%"),
@@ -223,56 +260,92 @@ struct MeterSource {
             case "cable.connector": glyph = .usb
             default: glyph = .hub
             }
-            return .init(name: connection.name, details: connection.detail, icon: glyph)
+            return .init(name: connection.name, details: connection.detail, icon: glyph, service: connection.service)
         }
         // Mounted volumes (including disk images) are volumes, not physical ports.
         // Show attached local volumes first, then the startup volume.
         for disk in volumes where disk.id.path.hasPrefix("/Volumes/") {
             guard let valid = Self.volume(disk) else { continue }
-            entries.append(.init(name: valid.name, details: valid.available + " free", icon: .disk))
+            entries.append(.init(name: valid.name, details: valid.available + " free", icon: .disk, free: valid.free))
         }
         if let startup = volumes.first(where: { $0.id.path == "/" }), let valid = Self.volume(startup) {
-            entries.append(.init(name: valid.name, details: valid.available + " free", icon: .disk))
+            entries.append(.init(name: valid.name, details: valid.available + " free", icon: .disk, free: valid.free))
         }
         return entries
     }
 
-    mutating func poll(_ id: PanelID) -> MeterReadings {
+    mutating func machine(_ sample: SystemReadings.Machine, at time: TimeInterval) -> MeterReadings {
+        if let last = observations.points.last, !(0..<2.5).contains(time - last.time) { ticks = [] }
+        var result = processor(sample.ticks)
+        let ratio = sample.memoryTotal > 0 ? sample.memory.map { Double($0) / Double(sample.memoryTotal) } : nil
+        let used = sample.memory.map {
+            String(format: "%.1f / %.0f GB", Double($0) / 1_073_741_824, Double(sample.memoryTotal) / 1_073_741_824)
+        }
+        let disk = sample.disk.flatMap(Self.volume)
+        result.memoryUsed = sample.memory
+        result.memoryTotal = sample.memoryTotal
+        result.system = [.init(name: "CPU", number: result.cpu, detail: "")]
+        if let gpu = sample.gpu { result.system.append(.init(name: "GPU", number: gpu, detail: "")) }
+        result.system.append(.init(name: "RAM", number: ratio, detail: used ?? "—"))
+        result.system.append(.init(name: "Disk", number: disk?.used, detail: disk?.available ?? "—"))
+        let values = Dictionary(uniqueKeysWithValues: result.system.compactMap { item in
+            item.number.map { (item.name, $0) }
+        })
+        observations.append(values, at: time)
+        result.observations = observations
+        result.top = Self.busiest(sample.processes)
+        result.topMemory = sample.processes.filter { $0.bytes >= 0 }.sorted { $0.bytes > $1.bytes }
+            .prefix(3).map { .init(name: $0.name, load: $0.cpu, bytes: $0.bytes) }
+        result.segments = sample.memoryFractions
+        return result
+    }
+
+    mutating func poll(_ queries: Set<MeterQuery>) -> MeterReadings {
         var result = MeterReadings()
-        switch id {
+        guard let group = queries.first?.channel else { return result }
+        switch group {
         case .network:
-            return network(SR.network())
-        case .cpu:
-            return processor(SR.cpu())
-        case .activity, .system:
-            let sample = SR.machine(activity: id == .activity)
-            result = processor(sample.ticks)
-            let ratio = sample.memoryTotal > 0 ? sample.memory.map { Double($0) / Double(sample.memoryTotal) } : nil
-            if id == .system {
-                let used = sample.memory.map { String(format: "%.0f/%.0f GB", Double($0) / 1_073_741_824, Double(sample.memoryTotal) / 1_073_741_824) }
-                let disk = sample.disk.flatMap(Self.volume)
-                func pct(_ n: Double?) -> String { n.map { MeterReadings.percent($0) + "%" } ?? "–" }
-                result.system = [
-                    .init(name: "CPU", number: result.cpu, detail: pct(result.cpu)),
-                    .init(name: "GPU", number: sample.gpu, detail: pct(sample.gpu)),
-                    .init(name: "RAM", number: ratio, detail: used ?? "–"),
-                    .init(name: "Disk", number: disk?.used, detail: disk.map { $0.available + " free" } ?? "–")
-                ]
-            } else {
-                result.top = Self.busiest(sample.processes)
-                if let available = sample.memory {
-                    result.memory = String(format: "%.1f GB", Double(available) / 1_073_741_824)
-                    result.pressure = MeterReadings.percent(ratio) + "% used"
-                }
-                result.segments = sample.memoryFractions
-            }
-        case .batteries:
-            return Self.batteries(SR.power(), accessories: SR.devices())
+            return network(SR.network(includeAddress: queries.contains(.address)))
+        case .machine:
+            let now = Date.timeIntervalSinceReferenceDate
+            let sample = SR.machine(activity: queries.contains(.activity), metrics: queries.contains(.system))
+            return machine(sample, at: now)
+        case .power:
+            let source = SR.power(includeAdapter: false)
+            let input = queries.contains(.batteries) ? SR.inputReadings() : []
+            let accessories = input ?? []
+            result = Self.batteries(source, accessories: accessories)
+            result.inputsUnavailable = input == nil
+            result.powerSource = source
+            result.peripherals = accessories
+            var telemetry = source.celsius.map { ["temperature": $0] } ?? [:]
+            telemetry["watts"] = source.netWatts
+            observations.append(telemetry, at: Date.timeIntervalSinceReferenceDate, window: 300, maximumGap: 8)
+            result.observations = observations
         case .storage:
-            result.disks = SR.volumes().compactMap(Self.volume)
-        case .devices:
-            result.devices = Self.devices(SR.ports(includeBuiltIn: true), volumes: SR.volumes())
-        default: break
+            let local = queries.contains(.storage) || queries.contains(.devices) ? SR.volumeReadings() : []
+            let volumes = local ?? []
+            result.volumesUnavailable = local == nil
+            result.disks = volumes.compactMap(Self.volume)
+            if queries.contains(.devices) || queries.contains(.ports) {
+                let found = SR.connectionReadings(includePower: true)
+                result.connectionsUnavailable = found == nil
+                let connections = found ?? []
+                if found == nil { portsSeen = DeviceSequence() }
+                if found == nil || local == nil { devicesSeen = DeviceSequence() }
+                result.connections = found == nil ? [] : portsSeen.order(Self.devices(connections, volumes: []))
+                let mounted = volumes.filter { $0.id.path.hasPrefix("/Volumes/") }
+                let inventory = Self.devices(connections, volumes: mounted)
+                result.devices = found == nil || local == nil ? inventory : devicesSeen.order(inventory)
+            }
+        case .audio:
+            result.audio = .init(output: .read(input: false), input: .read(input: true))
+        case .privacy:
+            sensors.update(camera: DeskAudio.cameraRunning(), microphone: DeskAudio.microphoneRunning(),
+                           at: ProcessInfo.processInfo.systemUptime)
+            result.privacy = sensors
+        case .backup:
+            result.backup = SR.backup()
         }
         return result
     }

@@ -5,7 +5,8 @@ struct NetworkRatePair: Equatable {
     let down: MeterReadings.Rate
     let up: MeterReadings.Rate
 
-    init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool = OrbitLanguage.english) {
+    init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool = OrbitLanguage.english,
+         detail: Bool = false) {
         guard let sample, sample.down.isFinite, sample.up.isFinite, min(sample.down, sample.up) >= 0 else {
             down = .init(number: "—", unit: "")
             up = down
@@ -26,10 +27,18 @@ struct NetworkRatePair: Equatable {
         }
         func show(_ value: Double) -> MeterReadings.Rate {
             let scaled = value * factor
-            let rounded = (scaled * 10).rounded() / 10
-            let text = value > 0 && scaled < 0.1 ? "<0.1" :
-                String(format: rounded == rounded.rounded() ? "%.0f" : "%.1f",
-                       locale: Locale(identifier: "en_US_POSIX"), rounded)
+            // Keep the front at one decimal. In details preserve fractional
+            // byte units, e.g. 10 Mbps is 1.25 MB/s and 2 Mbps is 0.25 MB/s.
+            let precision = detail ? 1_000.0 : 10.0
+            let rounded = (scaled * precision).rounded() / precision
+            var text: String
+            if value > 0 && scaled < 1 / precision {
+                text = detail ? "<0.001" : "<0.1"
+            } else {
+                text = String(format: detail ? "%.3f" : "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+                while text.last == "0" { text.removeLast() }
+                if text.last == "." { text.removeLast() }
+            }
             return .init(number: english ? text : text.replacingOccurrences(of: ".", with: ","), unit: unit)
         }
         down = show(sample.down)

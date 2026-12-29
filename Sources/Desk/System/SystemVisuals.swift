@@ -54,6 +54,12 @@ enum SystemText {
         if count >= 1000 { return f.number(count / 1000) + " kB" }
         return f.number(count) + " B"
     }
+    static func memory(_ reading: MeterReadings) -> String {
+        guard let used = reading.memoryUsed, let total = reading.memoryTotal, total > 0 else { return "—" }
+        let amount = one(Double(used) / 1_073_741_824)
+        let capacity = one(Double(total) / 1_073_741_824)
+        return orbitText("\(amount) / \(capacity) GiB kullanılıyor", "\(amount) of \(capacity) GiB used")
+    }
     static func stamp(_ date: Date) -> String {
         OrbitFormat.current.date(date, template: "d MMM") + " · " + OrbitFormat.current.time(date)
     }
@@ -83,5 +89,132 @@ struct SystemBar: View {
         .frame(height: height)
         .animation(instant || reduced ? nil : .easeOut(duration: 0.16), value: value)
         .accessibilityHidden(true)
+    }
+}
+
+struct SystemDial: View {
+    let value: Double?
+    let color: Color
+    var stroke: CGFloat = 4.5
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(SystemPalette(scheme).plate, lineWidth: stroke)
+            if let value, value.isFinite, value > 0 {
+                Circle().inset(by: stroke / 2).trim(from: 0, to: min(1, value))
+                    .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+        .accessibilityHidden(true)
+    }
+}
+
+struct SystemSegments: View {
+    let left: String
+    let right: String
+    @Binding var second: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        let p = SystemPalette(scheme)
+        return HStack(spacing: 3) {
+            ForEach([false, true], id: \.self) { index in
+                Button {
+                    withAnimation(reduced ? nil : .easeOut(duration: 0.14)) { second = index }
+                } label: {
+                    Text(index ? right : left).font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1).minimumScaleFactor(0.82)
+                        .foregroundStyle(second == index ? p.background : p.sub)
+                        .frame(maxWidth: .infinity).frame(height: 22)
+                        .background(second == index ? p.text : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityAddTraits(second == index ? [.isSelected] : [])
+            }
+        }.padding(2).background(p.plate, in: RoundedRectangle(cornerRadius: 9))
+    }
+}
+
+struct SystemAction: View {
+    let label: String
+    var prominent = false
+    var height: CGFloat = 31
+    let action: () -> Void
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let p = SystemPalette(scheme)
+        Button(action: action) {
+            Text(label).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.78)
+                .foregroundStyle(prominent ? p.onMint : p.text).frame(maxWidth: .infinity).frame(height: height)
+                .background(prominent ? p.mint : p.plate, in: Capsule()).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+struct SystemPages: View {
+    let count: Int
+    @Binding var page: Int
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        if count > 1 {
+            let a = max(0, min(count - 7, page - 3))
+            let b = min(count, a + 7)
+            HStack(spacing: 0) {
+                ForEach(a..<b, id: \.self) { index in
+                    Button { page = index } label: {
+                        Circle().fill(SystemPalette(scheme).text.opacity(page == index ? 1 : 0.5))
+                            .frame(width: 6, height: 6).frame(width: 18, height: 18).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(orbitText("Sayfa \(index+1) / \(count)", "Page \(index+1) of \(count)"))
+                        .accessibilityAddTraits(page == index ? [.isSelected] : [])
+                }
+            }
+        }
+    }
+}
+
+struct SystemHistory: View {
+    let timeline: SensorTimeline
+    let key: String
+    let tint: Color
+    var scale = 1.0
+    var centered = false
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        Canvas { ctx, size in
+            guard let now = timeline.points.last?.time else { return }
+            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+            let zero = centered ? rect.midY : rect.maxY
+            var baseline = Path()
+            baseline.move(to: .init(x: rect.minX, y: zero))
+            baseline.addLine(to: .init(x: rect.maxX, y: zero))
+            ctx.stroke(baseline, with: .color(SystemPalette(scheme).line), lineWidth: 1)
+            for run in timeline.runs(key) {
+                let points = run.compactMap { point -> CGPoint? in
+                    guard let value = point.values[key] else { return nil }
+                    let x = rect.maxX - rect.width * (now - point.time) / timeline.window
+                    let ratio = min(1, max(centered ? -1 : 0, value / scale))
+                    return CGPoint(x: x, y: zero - rect.height * ratio / (centered ? 2 : 1))
+                }
+                guard let first = points.first, let end = points.last else { continue }
+                var path = Path()
+                path.move(to: first)
+                for point in points.dropFirst() { path.addLine(to: point) }
+                var fill = path
+                fill.addLine(to: .init(x: end.x, y: zero))
+                fill.addLine(to: .init(x: first.x, y: zero))
+                fill.closeSubpath()
+                ctx.fill(fill, with: .linearGradient(.init(colors: [tint.opacity(0.24), tint.opacity(0.01)]),
+                                                     startPoint: .zero, endPoint: .init(x: 0, y: rect.maxY)))
+                ctx.stroke(path, with: .color(tint), style: .init(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
+                if end.x == rect.maxX || points.count == 1 {
+                    ctx.fill(Path(ellipseIn: .init(x: end.x - 2.7, y: end.y - 2.7, width: 5.4, height: 5.4)),
+                             with: .color(tint))
+                }
+            }
+        }.accessibilityHidden(true)
     }
 }

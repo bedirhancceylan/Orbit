@@ -1,5 +1,136 @@
 import SwiftUI
 
+struct SensorSystem: View {
+    let data: MeterReadings
+    let compact: Bool
+    @State var selected: String?
+    @State var historical = false
+    @Environment(\.colorScheme) private var scheme
+    private var p: SystemPalette { .init(scheme) }
+    private var metrics: [MeterReadings.Metric] { data.system.filter { $0.name != "GPU" || $0.number != nil } }
+    private var primary: MeterReadings.Metric? {
+        guard metrics.contains(where: { $0.number != nil }) else { return nil }
+        if let selected, let existing = metrics.first(where: { $0.name == selected }) { return existing }
+        return metrics.max { ($0.number ?? -1) < ($1.number ?? -1) }
+    }
+
+    var body: some View {
+        Group {
+            if let primary {
+                if compact && !historical { panel(primary) }
+                else {
+                    VStack(spacing: compact ? 3 : 7) {
+                        HStack {
+                            if compact && historical && primary.name == "Disk" {
+                                Text(orbitText("Disk\nkullanımı", "Disk\nusage"))
+                                    .font(.system(size: 12, weight: .bold)).lineLimit(2)
+                            } else {
+                                Text(historical ? title(primary.name) : orbitText("Kullanım", "Usage"))
+                                    .font(.system(size: compact ? 14 : 16, weight: .bold))
+                            }
+                            Spacer()
+                            SystemSegments(left: orbitText("Şimdi", "Now"), right: orbitText("Son dakika", "Last minute"),
+                                           second: $historical).frame(width: compact ? 156 : 181)
+                        }
+                        if historical {
+                            let count = data.observations.measured(primary.name)
+                            HStack(alignment: .lastTextBaseline) {
+                                Text(SystemText.percent(primary.number))
+                                    .font(.system(size: compact ? 21 : 32, weight: .bold)).monospacedDigit()
+                                Spacer()
+                                if let time = data.measuredAt {
+                                    Text(OrbitFormat.current.time(time, seconds: true))
+                                        .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
+                                }
+                                Text(orbitText("· \(count) sn", "· \(count) s"))
+                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                            }
+                            SystemHistory(timeline: data.observations, key: primary.name, tint: p.resource(primary.name))
+                        } else {
+                            HStack(spacing: 8) {
+                                ForEach(metrics, id: \.name) { metric in
+                                    Button { select(metric) } label: {
+                                        VStack(spacing: 8) {
+                                            dial(metric, size: 59)
+                                            Text(metric.name == "Disk" ? orbitText("Disk", "Drive") : title(metric.name))
+                                                .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                                        }.frame(maxWidth: .infinity).contentShape(Rectangle())
+                                    }
+                                }
+                            }.frame(maxHeight: .infinity)
+                        }
+                    }.padding(compact ? 10 : 2)
+                }
+            } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait) }
+        }.buttonStyle(.plain).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
+            // Keep the chosen metric through fluctuating peaks. If its channel
+            // disappears, return to the overview before displaying another trace.
+            .onChange(of: historical) { _, enabled in
+                if enabled { selected = primary?.name }
+            }
+            .onChange(of: metrics.map(\.name)) { _, names in
+                if let selected, !names.contains(selected) {
+                    self.selected = nil
+                    historical = false
+                }
+            }
+    }
+
+    private func title(_ key: String) -> String {
+        switch key {
+        case "Disk": return orbitText("Disk kullanımı", "Disk usage")
+        case "CPU": return orbitText("İşlemci", "CPU")
+        case "RAM": return SystemText.memory
+        default: return key
+        }
+    }
+
+    private func select(_ metric: MeterReadings.Metric) {
+        selected = metric.name
+        historical = true
+    }
+
+    private func dial(_ metric: MeterReadings.Metric, size: CGFloat) -> some View {
+        ZStack {
+            SystemDial(value: metric.number, color: p.resource(metric.name))
+            VStack(spacing: 1) {
+                Text(SystemText.percent(metric.number)).font(.system(size: compact ? (metric.name == "Disk" ? 18 : 22) : 15, weight: .bold))
+                if compact {
+                    if metric.name == "Disk" {
+                        Text(orbitText("Disk\nkullanımı", "Disk\nusage")).lineLimit(2).multilineTextAlignment(.center)
+                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(p.sub)
+                    } else {
+                        Text(title(metric.name)).font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub)
+                    }
+                }
+            }.monospacedDigit().frame(width: size - 12)
+        }.frame(width: size, height: size)
+    }
+
+    private func panel(_ primary: MeterReadings.Metric) -> some View {
+        HStack(spacing: 17) {
+            Button { select(primary) } label: { dial(primary, size: 83) }
+            VStack(spacing: 7) {
+                let remaining = ["CPU", "RAM", "Disk", "GPU"].compactMap { key in
+                    metrics.first { $0.name == key && key != primary.name }
+                }
+                ForEach(remaining, id: \.name) { item in
+                    Button { select(item) } label: {
+                        VStack(spacing: 4) {
+                            HStack(spacing: 1) {
+                                Text(title(item.name)).foregroundStyle(p.sub).minimumScaleFactor(0.76)
+                                Spacer()
+                                Text(SystemText.percent(item.number)).monospacedDigit()
+                            }.font(.system(size: 12, weight: .semibold))
+                            SystemBar(value: item.number, color: p.resource(item.name), height: 5)
+                        }.contentShape(Rectangle())
+                    }
+                }
+            }
+        }.padding(.horizontal, 16)
+    }
+}
+
 struct SensorCores: View {
     let cores: [Double]
     var ink = false
@@ -27,6 +158,109 @@ struct SensorCores: View {
     }
 }
 
+struct SensorCPU: View {
+    let data: MeterReadings
+    let ink: Bool
+    @State var held: MeterReadings?
+    @Environment(\.colorScheme) private var scheme
+    private var p: SystemPalette { .init(scheme) }
+
+    @State private var processes = false
+    private var action: String { held == nil ? orbitText("Ölçümü incele", "Inspect sample") : SystemText.resume }
+    private func toggle() { held = held == nil ? data : nil }
+    private func headline(_ value: MeterReadings, size: CGFloat) -> some View {
+        Text(SystemText.percent(value.cpu)).font(.system(size: size, weight: .bold))
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
+    }
+    private func resume(_ stamp: Date) -> some View {
+        HStack {
+            Text(OrbitFormat.current.time(stamp)).font(.system(size: 15, weight: .bold))
+            Spacer()
+            Text(SystemText.resume).font(.system(size: 13, weight: .bold))
+                .foregroundStyle(p.onMint).frame(width: 98, height: 26).background(p.mint, in: Capsule())
+        }
+    }
+    var body: some View {
+        let value = held ?? data
+        Group {
+            if ink {
+                VStack(spacing: held == nil ? 13 : 8) {
+                    if let stamp = held?.measuredAt {
+                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }
+                    }
+                    HStack(spacing: 16) {
+                        Button(action: toggle) {
+                            VStack(alignment: .leading, spacing: held == nil ? 8 : 2) {
+                                Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(p.lilac)
+                                headline(value, size: held == nil ? 42 : 27)
+                            }.frame(width: 114, alignment: .leading).contentShape(Rectangle())
+                        }.accessibilityHint(action).disabled(value.cpu == nil)
+                        if value.cpu == nil {
+                            Text(value.unavailable ? SystemText.unavailable : SystemText.wait)
+                                .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                                .frame(maxWidth: .infinity)
+                        } else if held == nil {
+                            Button { processes = true } label: {
+                                SensorCores(cores: value.cores, ink: true).contentShape(Rectangle())
+                            }.accessibilityLabel(orbitText("Çekirdekler", "Cores")).accessibilityHint(SystemText.processes)
+                                .popover(isPresented: $processes) { SensorProcesses() }
+                        } else { SensorCores(cores: value.cores, ink: true) }
+                    }.frame(height: held == nil ? 72 : 46)
+                    HStack {
+                        Text(SystemText.memory).foregroundStyle(p.sub)
+                        Spacer()
+                        Text(SystemText.memory(value))
+                    }.font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    SystemBar(value: value.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 10)
+                }.padding(.horizontal, 19)
+            } else if value.cpu != nil {
+                Button(action: toggle) {
+                    VStack(spacing: 7) {
+                        if let stamp = held?.measuredAt { resume(stamp) }
+                        else {
+                            HStack {
+                                Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
+                                Spacer()
+                                headline(value, size: 21).foregroundStyle(p.aqua)
+                            }
+                        }
+                        SystemHistory(timeline: value.observations, key: "CPU", tint: p.aqua)
+                    }.padding(.horizontal, 14).padding(.vertical, 12).contentShape(Rectangle())
+                }.accessibilityHint(action)
+            } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
+        }.foregroundStyle(p.text).buttonStyle(.plain)
+            .frame(width: ink ? 320 : 252, height: ink ? 168 : 118)
+            .background(ink ? p.background : Color.clear)
+    }
+}
+
+/// Process names are requested only while the dedicated detail is visible.
+/// Plain CPU tiles never subscribe to them.
+private struct SensorProcesses: View {
+    @StateObject private var session = MeterSession()
+    @State private var client = UUID()
+    @State private var visible = false
+    var body: some View {
+        Group {
+            if let reading = session.snapshot { SensorActivity(data: reading, compact: false) }
+            else { Text(SystemText.wait) }
+        }.frame(width: 324, height: 148).padding(14)
+            .background(MeterVisibility(visible: $visible))
+            .onChange(of: visible, initial: true) { _, active in
+                session.observe(client, query: .activity, enabled: active)
+            }
+            .onDisappear { session.observe(client, query: .activity, enabled: false) }
+    }
+}
+
+struct ProcessSample: Equatable {
+    let program: MeterReadings.Program
+    let memory: Bool
+    let time: Date
+    var value: String { memory ? SystemText.bytes(program.bytes) : OrbitFormat.current.percent(program.load) }
+}
+
 struct SystemProgramIcon: View {
     let name: String
     let side: CGFloat
@@ -48,5 +282,108 @@ struct SystemProgramIcon: View {
             .background(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom),
                         in: RoundedRectangle(cornerRadius: side * 0.27, style: .continuous))
             .accessibilityHidden(true)
+    }
+}
+
+struct SensorActivity: View {
+    let data: MeterReadings
+    let compact: Bool
+    @State var memory = false
+    @State var selected: ProcessSample?
+    @Environment(\.colorScheme) private var scheme
+    private var p: SystemPalette { .init(scheme) }
+    var body: some View {
+        VStack(spacing: compact ? 6 : 4) {
+            if let selected { detail(selected) }
+            else {
+                if compact {
+                    HStack {
+                        Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
+                        Spacer()
+                        Text(SystemText.percent(data.cpu)).foregroundStyle(p.aqua).font(.system(size: 17, weight: .bold))
+                        Button {
+                            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
+                                NSWorkspace.shared.open(app)
+                            }
+                        } label: {
+                            Image(systemName: "arrow.up.right.square").font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(p.sub).frame(width: 24, height: 24).contentShape(Rectangle())
+                        }.accessibilityLabel(orbitText("Etkinlik Monitörü", "Activity Monitor"))
+                            .help(orbitText("Etkinlik Monitörü", "Activity Monitor"))
+                    }
+                    SensorCores(cores: data.cores).frame(height: 41)
+                    HStack {
+                        Text(SystemText.memory).foregroundStyle(p.sub)
+                        Spacer()
+                        Text(SystemText.memory(data))
+                    }.font(.system(size: 12, weight: .semibold))
+                    SystemBar(value: data.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 6)
+                }
+                HStack {
+                    Text(SystemText.processes).font(.system(size: compact ? 12 : 16, weight: .bold))
+                        .foregroundStyle(compact ? p.sub : p.text)
+                    Spacer()
+                    SystemSegments(left: "CPU", right: "RAM", second: $memory).frame(width: compact ? 98 : 121)
+                }
+                if !compact, !data.cores.isEmpty {
+                    SensorCores(cores: data.cores).frame(height: 25)
+                }
+                let rows = memory ? data.topMemory : data.top
+                if rows.isEmpty { Text(orbitText("İşlemler gösterilemiyor", "Processes unavailable")).font(.system(size: 13)).foregroundStyle(p.sub) }
+                ForEach(rows.indices, id: \.self) { i in
+                    let item = rows[i]
+                    let sample = ProcessSample(program: item, memory: memory, time: data.measuredAt ?? .distantPast)
+                    Button {
+                        if data.measuredAt != nil { selected = sample }
+                    } label: {
+                        HStack(spacing: 9) {
+                            SystemProgramIcon(name: item.name, side: 22)
+                            Text(item.name).truncationMode(.tail)
+                            Spacer(minLength: 5)
+                            Text(sample.value).monospacedDigit().layoutPriority(1)
+                        }.font(.system(size: 14, weight: .medium)).frame(height: 22)
+                            .contentShape(Rectangle())
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }.buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.82)
+            .padding(compact ? 15 : 2).foregroundStyle(p.text)
+    }
+
+    private func detail(_ sample: ProcessSample) -> some View {
+        VStack(spacing: 14) {
+            HStack {
+                Text(SystemText.processes).font(.system(size: 16, weight: .bold))
+                Spacer()
+                Button { selected = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                        .frame(width: 26, height: 26).background(p.plate, in: Circle())
+                }.accessibilityLabel(orbitText("Kapat", "Close"))
+            }
+            Spacer(minLength: 0)
+            let date = OrbitFormat.current.time(sample.time)
+            let stamp = orbitText("Son ölçüm \(date)", "Sample at \(date)")
+            if compact {
+                SystemProgramIcon(name: sample.program.name, side: 46)
+                Text(sample.program.name).font(.system(size: 18, weight: .bold))
+                Text(sample.value + (sample.memory ? " RAM" : " CPU")).font(.system(size: 21, weight: .bold)).foregroundStyle(p.aqua)
+                Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
+            } else {
+                HStack(spacing: 16) {
+                    SystemProgramIcon(name: sample.program.name, side: 58)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(sample.program.name).font(.system(size: 20, weight: .bold))
+                        Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 7) {
+                        Text(sample.value).font(.system(size: 24, weight: .semibold)).foregroundStyle(p.aqua)
+                        Text(sample.memory ? "RAM" : "CPU").font(.system(size: 13)).foregroundStyle(p.sub)
+                    }.layoutPriority(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
