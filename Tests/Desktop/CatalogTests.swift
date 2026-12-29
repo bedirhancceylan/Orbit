@@ -10,7 +10,7 @@ final class CatalogTests:XCTestCase {
         let all=desk.catalog("",group:.all)
         XCTAssertEqual(Set(OrbitTab.allTools),Set(Kind.allCases.filter(\.canFavoriteAsTool)))
         XCTAssertEqual(OrbitTab.allTools.count,73)
-        XCTAssertEqual(all.count,113)
+        XCTAssertEqual(all.count,114)
         XCTAssertEqual(Set(CollectionSection.allCases.flatMap(\.cards)),Set(InkDesign.allCases))
         XCTAssertEqual(Set(all).count,all.count)
         XCTAssertEqual(Set(all.map(\.dragKey)).count,all.count)

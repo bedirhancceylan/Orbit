@@ -126,6 +126,12 @@ final class CampusSession: ObservableObject {
         return result
     }
 
+    // Stale results from the previous source must never authorize a focus session.
+    func hasGapReading(_ key:String,at date:Date)->Bool {
+        guard selected==key,calendars[key] != nil,let updated,!reading,accessError==nil else{return false}
+        return (-1...180).contains(date.timeIntervalSince(updated))
+    }
+
     private func clearCalendar() {
         readTask?.cancel(); requestID = UUID()
         selected = nil; live = []; calendars = [:]; updated = nil; reading = false; reader = nil

@@ -38,6 +38,7 @@ enum CatalogEntry: Hashable, Identifiable {
     var symbol:String {
         switch self {
         case .ink(.study):return "timer"
+        case .ink(.gap):return "calendar.badge.clock"
         case .ink(.shelf):return "tray"
         case .ink(.rain):return "cloud.rain"
         case .ink(.today):return "chart.bar.xaxis"
@@ -141,7 +142,7 @@ extension OrbitTab {
         switch self {
         case .all,.favorites:return true
         case .desktop:return false
-        case .study:return InkDesign.work.contains(k)
+        case .study:return InkDesign.work.contains(k) || k == .gap
         default:return kinds.contains(k.panel)
         }
     }}

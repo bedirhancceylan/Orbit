@@ -36,14 +36,14 @@ struct Inspector: View {
             ScrollView{
                 VStack(alignment:.leading,spacing:14){
                     if !local {preview}
-                    if let (key,title)=tile.availableMode {
+                    if tile.inkDesign != .gap, let (key,title)=tile.availableMode {
                         Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
                             Text(tile.panel?.name ?? "").tag("")
                             Text(title).tag(key)
                         }.labelsHidden().pickerStyle(.segmented)
                         .disabled(tile.timer.paused || tile.timer.running || tile.timer.ringing)
                     }
-                    if tile.panel == .timer && (tile.timer.paused || tile.timer.running || tile.timer.ringing) {
+                    if tile.panel == .timer && (tile.timer.paused || tile.timer.running || tile.timer.ringing) && tile.inkDesign != .gap {
                         Text(orbitText("Modu değiştirmek için sayacı sıfırla.","Reset the timer to change mode."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
@@ -110,7 +110,7 @@ struct Inspector: View {
     }
     private var display:some View {
         VStack(alignment:.leading,spacing:10) {
-            if tile.supportsInk {
+            if tile.supportsInk && tile.inkDesign != .gap {
                 Picker(orbitText("Kart yüzü","Face"),selection:Binding(get:{tile.inkDesign != nil},set:{active in
                     if active && tile.panel == .calendar {tile.setMode("upcoming")}
                     tile.options[InkDesign.key]=active ? "1":nil
@@ -191,6 +191,7 @@ struct Inspector: View {
     @ViewBuilder var content:some View {
         if let id=tile.panel {
             switch id {
+            case .timer where tile.inkDesign == .gap:InkGapSettings(tile:tile)
             case .timer: if tile.isStudyMode {FocusSettings(tile:tile,owner:desk)} else {TimerEditor(tile:tile)}
             case .calendar where tile.mode=="upcoming":UpcomingSettings(tile:tile)
             case .friends:

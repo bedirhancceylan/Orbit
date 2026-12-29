@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum InkDesign: String, CaseIterable, Identifiable {
-    case tasks, study, upcoming, today, timer, battery, rain, music, cpu, shuttle, limits, network, shelf
+    case tasks, study, upcoming, today, timer, battery, rain, music, cpu, shuttle, limits, network, shelf, gap
     static let work:[Self]=[.tasks,.study,.upcoming,.today]
     var id: Self {self}
     static let size=CGSize(width:320,height:168)
     var name:String {
         switch self {
+        case .gap:return orbitText("Boşluğum","Focus Window")
         case .shelf:return orbitText("Dosya İskelesi","File Dock")
         case .tasks:return orbitText("Bugünün Üçü","Today's Three")
         case .upcoming:return orbitText("Sıradaki ve Teslimler","Upcoming & Deadlines")
@@ -26,6 +27,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
     // Isolated, deterministic catalog artwork. Never applied to a Record.
     var sample: InkState {
         switch self {
+        case .gap:return .gap
         case .shelf:return .shelf
         case .tasks:return .tasks([.init(title:orbitText("Raporu yaz","Write report"),course:orbitText("Fizik","Physics")),
                                    .init(title:orbitText("Problem seti","Problem set"),course:orbitText("Matematik","Mathematics")),
@@ -52,7 +54,7 @@ struct InkQuota {
 }
 
 enum InkState {
-    case shelf
+    case shelf, gap
     case tasks([InkTask])
     case upcoming(InkEvent)
     case today(InkDay)
@@ -163,7 +165,7 @@ struct InkSurface: View {
                     d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:animatedAt == nil ? q.remaining.map{$0/100}:nil,right:i==1)
                 }
             case let .network(down,up):if animatedAt == nil {d.network(down:down,up:up)}
-            case .empty,.today,.upcoming,.tasks,.shelf:break
+            case .empty,.today,.upcoming,.tasks,.gap,.shelf:break
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -173,6 +175,7 @@ struct InkSurface: View {
             art
             if let animatedAt {InkLayers(state:state,sampled:animatedAt).allowsHitTesting(false).accessibilityHidden(true)}
             switch state {
+            case .gap:InkGapFace.sample(active:active)
             case .shelf:InkShelfFace.sample
             case let .tasks(rows):InkTaskList(rows:rows,action:action)
             case let .today(day):InkDayView(day:day,action:action)

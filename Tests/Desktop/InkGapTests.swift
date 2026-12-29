@@ -1,0 +1,115 @@
+import XCTest
+@testable import Desk
+
+final class InkGapTests:XCTestCase {
+    private let now=Date(timeIntervalSinceReferenceDate:820000000)
+    private func event(_ start:Double,_ end:Double)->CampusEvent {
+        CampusEvent(title:"Not shared",start:now+start*60,end:now+end*60)
+    }
+    private func model()->Desktop {
+        Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+    }
+    private func install(_ design:InkDesign,in desk:Desktop)->Tile {
+        let tile=Tile(design.draft(desk).record)
+        desk.track(tile,restoring:false)
+        desk.board.current.put(OrbitLocation(tile.record))
+        return tile
+    }
+
+    func testOverlapsMergeAndOccupiedIntervalsNeverStart() {
+        let plan=GapPlan(at:now,events:[event(92,110),event(5,34),event(-15,14),event(34,49),event(3,6)])
+        XCTAssertEqual(plan.busy.count,2)
+        XCTAssertEqual(plan.slot?.start,now+49*60)
+        XCTAssertEqual(plan.slot?.end,now+90*60)
+        XCTAssertEqual(plan.minutes(90),41)
+        XCTAssertFalse(plan.canStart(25))
+        XCTAssertNil(GapPlan(at:now,events:[event(-1,119)]).slot)
+        XCTAssertNil(GapPlan(at:now,events:[event(1,116),event(121,150)]).slot)
+    }
+
+    func testDeadlineLeadBoundaryAndInactiveSources() {
+        let exact=GapPlan(at:now,events:[event(7,7)])
+        XCTAssertTrue(exact.canStart(5))
+        XCTAssertFalse(exact.canStart(6))
+        XCTAssertEqual(exact.minutes(0),5)
+        let missed=GapPlan(at:now+0.1,events:[event(7,7)])
+        XCTAssertEqual(missed.slot?.start,now+8*60)
+        XCTAssertFalse(missed.canStart(5))
+        let free=GapPlan(at:now,events:[],source:.free)
+        XCTAssertEqual(free.minutes(999),90)
+        XCTAssertFalse(free.canStart(-1))
+        XCTAssertFalse(free.canStart(91))
+        for source in [GapPlan.Source.unavailable,.loading] {
+            let plan=GapPlan(at:now,events:[],source:source)
+            XCTAssertNil(plan.slot)
+            XCTAssertFalse(plan.canStart(25))
+        }
+    }
+
+    func testIntervalsAreBoundedAndNeverIntersectEvents()throws {
+        for i in 0..<200 {
+            let events=(0..<8).map{ j -> CampusEvent in
+                let start=Double((i*7+j*31)%170-27)
+                return event(start,start+Double((i*11+j*5)%18))
+            }
+            let plan=GapPlan(at:now,events:events)
+            if let slot=plan.slot {
+                XCTAssertGreaterThanOrEqual(slot.start,now)
+                XCTAssertGreaterThanOrEqual(slot.duration,300)
+                XCTAssertLessThanOrEqual(slot.end,now+7200)
+                XCTAssertTrue(events.allSatisfy{max($0.end,$0.start+60)<=slot.start || $0.start>=slot.end+120})
+            } else {XCTAssertEqual(plan.capacity,0)}
+        }
+    }
+
+    @MainActor func testProfileScopeUnreadableAndChangedCalendarPreventLaunch() {
+        let desk=model()
+        let card=install(.gap,in:desk),agenda=install(.upcoming,in:desk)
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).source,.free)
+        agenda.campusAgenda.saved=[event(39,90)]
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).capacity,37)
+        agenda.campusAgenda.saved.append(event(15,24))
+        XCTAssertFalse(desk.startGap(card,minutes:25,at:now))
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).capacity,13)
+        agenda.campusAgenda.enabled=[]
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).source,.free)
+        agenda.options["campusAgenda"]="corrupt"
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).source,.unavailable)
+        XCTAssertFalse(desk.startGap(card,minutes:5,at:now))
+        card.options["gapLocalOnly"]="1"
+        XCTAssertEqual(desk.gapPlan(for:card,at:now).source,.free)
+        XCTAssertTrue(desk.focus.archive.sessions.isEmpty)
+    }
+
+    @MainActor func testActualFocusAndRestoreDoNotStealAnotherTimer()throws {
+        let desk=model(),card=install(.gap,in:desk)
+        let other=install(.gap,in:desk)
+        XCTAssertNil(desk.studyCard)
+        XCTAssertTrue(desk.catalog("",group:.study).contains(.ink(.gap)))
+        XCTAssertTrue(desk.catalog("Focus Window",group:.all).contains(.ink(.gap)))
+        XCTAssertEqual(InkDesign.study.draft(desk).inkDesign,.study)
+        XCTAssertEqual(InkDesign.timer.draft(desk).inkDesign,.timer)
+        XCTAssertFalse(desk.startGap(InkDesign.gap.draft(desk),minutes:25))
+        desk.writable=false
+        XCTAssertFalse(desk.startGap(card,minutes:25))
+        desk.writable=true
+        defer {card.reset();other.reset();desk.tick()}
+        XCTAssertTrue(desk.startGap(card,minutes:17))
+        let run=try XCTUnwrap(card.timer.runID)
+        XCTAssertEqual(card.timer.activeDuration,1020)
+        XCTAssertEqual(Tile(card.record).inkDesign,.gap)
+        XCTAssertEqual(desk.focus.archive.sessions[run]?.label,InkDesign.gap.name)
+        XCTAssertFalse(desk.startGap(other,minutes:25))
+        let elapsed=desk.focus.reading()
+        desk.focus.reading={.init(continuous:elapsed.continuous+1,awake:elapsed.awake+1)}
+        card.handleInkTimer(.toggle)
+        XCTAssertTrue(card.timer.paused)
+        XCTAssertFalse(desk.startGap(other,minutes:25))
+        XCTAssertEqual(card.timer.runID,run)
+        card.handleInkTimer(.finish)
+        XCTAssertEqual(card.timer.phase,.finished)
+        card.handleInkTimer(.toggle)
+        XCTAssertEqual(card.timer.phase,.ready)
+        XCTAssertEqual(card.inkDesign,.gap)
+    }
+}

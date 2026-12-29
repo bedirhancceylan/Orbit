@@ -86,7 +86,7 @@ struct InkDay {
 
 extension Desktop {
     var inkFocus:Tile? {activeTimers.first{$0.isStudyMode}}
-    var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode}}
+    var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode && $0.inkDesign != .gap}}
     @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?)->Bool {
         guard writable,!quitting,row.finished==nil,inkFocus==nil else{return false}
         let duration=minutes ?? max(1,(studyCard?.studyWork ?? 1500)/60)
@@ -106,7 +106,7 @@ extension Desktop {
         return true
     }
     func revealInkFocus(_ tile:Tile) {
-        guard let panel=panels[tile.id],!preferences.hidden,tile.inkDesign == .study else {show(tile);return}
+        guard let panel=panels[tile.id],!preferences.hidden,tile.inkDesign == .study || tile.inkDesign == .gap else {show(tile);return}
         NSApp.activate(ignoringOtherApps:true)
         panel.makeKeyAndOrderFront(nil)
         NotificationCenter.default.post(name:.inkFocusControl,object:tile)

@@ -8,7 +8,7 @@ extension InkDesign {
         case .tasks:return .three
         case .today:return .friends
         case .upcoming:return .calendar
-        case .timer,.study:return .timer
+        case .timer,.study,.gap:return .timer
         case .battery:return .batteries
         case .rain:return .weather
         case .music:return .music
@@ -21,7 +21,7 @@ extension InkDesign {
     var searchKey:String {
         let terms:[Self:String]=[.timer:"Sayaç Zamanlayıcı Timer",
             .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder",
-            .tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
+            .gap:"Boşluğum Focus Window serbest zaman free time takvim calendar odak ajanda agenda",.tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
             .network:"Ağ etkinliği Network Activity",.limits:"AI Limitleri AI Limits",
@@ -31,6 +31,7 @@ extension InkDesign {
     static func resolve(_ panel:PanelID?,_ options:[String:String])->Self? {
         guard options[key]=="1",let panel else{return nil}
         if panel == .calendar && options["orbitMode"] != "upcoming" {return nil}
+        if panel == .timer && options["orbitMode"]=="focus" && options["orbitGap"]=="1" {return .gap}
         if panel == .timer {return options["orbitMode"]=="focus" ? .study:.timer}
         return allCases.first{$0.panel == panel}
     }
@@ -38,7 +39,8 @@ extension InkDesign {
         let tile=desk.draft(panel)
         tile.options[Self.key]="1"
         if panel == .timer {tile.timer.configure(seconds:1500)}
-        if self == .study {tile.setMode("focus");tile.configureStudy(work:1500,rest:300)}
+        if self == .gap {tile.options["orbitGap"]="1"}
+        if self == .study || self == .gap {tile.setMode("focus");tile.configureStudy(work:1500,rest:300)}
         if self == .upcoming {tile.setMode("upcoming")}
         return tile
     }
@@ -63,7 +65,7 @@ enum CollectionSection:Int,Identifiable,CaseIterable {
     }
     var cards:[InkDesign] {
         switch self {
-        case .discover:return [.shelf]
+        case .discover:return [.gap,.shelf]
         case .work:return InkDesign.work
         case .daily:return [.timer,.rain,.music,.shuttle]
         case .system:return [.cpu,.network,.battery,.limits]
