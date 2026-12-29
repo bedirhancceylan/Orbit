@@ -18,6 +18,9 @@ struct MeterReadings {
         var available: String
         var used: Double
         var url: URL?
+        var volumeID: String?
+        var free: Int64?
+        var total: Int64?
     }
     struct Device: Equatable {
         enum Glyph: Equatable { case plug, hub, display, disk, battery, usb }

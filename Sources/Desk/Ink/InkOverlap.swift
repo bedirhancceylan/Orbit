@@ -78,7 +78,20 @@ struct OverlapCity: Equatable, Hashable {
         let local = Int(floor(instant.timeIntervalSince1970)) + zone.secondsFromGMT(for: instant)
         return (local % 86400 + 86400) % 86400 / 60
     }
-    func time(_ instant: Date) -> String { OverlapHours.text(localMinute(instant)) }
+    func time(_ instant: Date, format: OrbitFormat = .current) -> String {
+        format.time(instant, zone: zone)
+    }
+    func timeRange(_ span: DateInterval, format: OrbitFormat = .current) -> String {
+        let start = time(span.start, format: format), end = time(span.end, format: format)
+        if format.twelveHour, localMinute(span.start) / 720 == localMinute(span.end) / 720 {
+            // Preserve the common AM/PM marker once, on its regional side.
+            let a = start.components(separatedBy: " "), b = end.components(separatedBy: " ")
+            if a.count == 2, b.count == 2 {
+                return format.english ? a[0] + "–" + end : start + "–" + b[1]
+            }
+        }
+        return start + "–" + end
+    }
     func dayName(_ instant: Date, year: Bool = false) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: instant)
         let tr = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"]
@@ -187,6 +200,23 @@ struct OverlapDay {
         let next = slots.first { $0.lowerBound > current } ?? first
         return instant(next.lowerBound)
     }
+    static let lengths = [15, 30, 60]
+
+    /// The upper bound is exclusive. Never fold the end of a day into its
+    /// final minute, and never add duration to a local wall-clock reading.
+    func firstSlot(length: Int, now: Date, after: Date? = nil) -> DateInterval? {
+        guard Self.lengths.contains(length) else { return nil }
+        let start = max(bounds.start, now, after ?? bounds.start)
+        guard start < bounds.end else { return nil }
+        let earliest = Int(ceil(start.timeIntervalSince(bounds.start) / 60))
+        for slot in slots {
+            let minute = max(slot.lowerBound, earliest)
+            guard minute + length <= slot.upperBound else { continue }
+            return DateInterval(start: instant(minute), duration: Double(length * 60))
+        }
+        return nil
+    }
+
     var summary: String {
         if slots.isEmpty { return label }
         return slots.map { span in

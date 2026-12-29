@@ -73,6 +73,57 @@ final class MeterWake: ObservableObject {
 }
 
 struct MeterCoffee: View {
+    static let cup = NSImage(data:Data(#"""
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 144 144" fill="none" role="img" aria-label="Latte">
+ <defs>
+  <linearGradient id="china" x1="21" y1="75" x2="106" y2="64" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#0D5166"/><stop offset=".18" stop-color="#28AABE"/><stop offset=".41" stop-color="#A6FAE9"/><stop offset=".61" stop-color="#54D7D5"/><stop offset=".84" stop-color="#147794"/><stop offset="1" stop-color="#073752"/>
+  </linearGradient>
+  <linearGradient id="saucer" x1="7" y1="109" x2="128" y2="115" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#22425B"/><stop offset=".26" stop-color="#6CEAE6"/><stop offset=".6" stop-color="#0C768F"/><stop offset="1" stop-color="#092640"/>
+  </linearGradient>
+  <linearGradient id="lip" x1="33" y1="51" x2="97" y2="81" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#BEFEFE"/><stop offset=".43" stop-color="#FBFFFD"/><stop offset=".9" stop-color="#8AF4F5"/>
+  </linearGradient>
+  <linearGradient id="handle" x1="110" y1="56" x2="118" y2="91" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#B9FFED"/><stop offset=".38" stop-color="#45CADF"/><stop offset=".83" stop-color="#0B5874"/><stop offset="1" stop-color="#68D1C8"/>
+  </linearGradient>
+  <radialGradient id="coffee" cx=".5" cy=".5" r=".5">
+   <stop stop-color="#EBB075"/><stop offset=".68" stop-color="#DE8541"/><stop offset=".93" stop-color="#97471D"/><stop offset="1" stop-color="#622A14"/>
+  </radialGradient>
+  <radialGradient id="pool" cx=".46" cy=".46" r=".62">
+   <stop offset=".44" stop-color="#04384D"/><stop offset=".65" stop-color="#127B93"/><stop offset=".9" stop-color="#53CED5"/><stop offset="1" stop-color="#9FEFE8"/>
+  </radialGradient>
+  <radialGradient id="shadow">
+   <stop stop-color="#001323" stop-opacity=".8"/><stop offset="1" stop-color="#001323" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="spark" x1="0" y1="46" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#FFF6DC" stop-opacity="0"/><stop offset=".32" stop-color="#FCEAC6"/><stop offset=".77" stop-color="#D5F6FE" stop-opacity=".75"/><stop offset="1" stop-color="#A9E2EF" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glaze" x1="67" y1="65" x2="67" y2="121" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#F0FFFF" stop-opacity=".33"/><stop offset=".36" stop-color="#14A6CD" stop-opacity=".05"/><stop offset="1" stop-color="#021D39" stop-opacity=".68"/>
+  </linearGradient>
+ </defs>
+ <ellipse cx="69" cy="117" rx="68" ry="22" fill="url(#shadow)"/>
+ <path d="M5 102c2 40 117 40 124 0Z" fill="url(#saucer)"/>
+ <ellipse cx="67" cy="102" rx="62" ry="22" fill="url(#pool)" stroke="#8CEAEA" stroke-width="1.3"/>
+ <ellipse cx="66" cy="104" rx="49" ry="15" fill="url(#shadow)"/>
+ <path d="M11 98c8-10 34-12 52-13M22 115c7 3 21 6 34 6" stroke="#D2FFFF" stroke-linecap="round" stroke-width="1.3"/>
+ <path d="M104 66c35-21 42 17 5 26l-12 3" stroke="#062639" stroke-width="12"/>
+ <path d="M104 64c35-21 42 17 5 26l-12 3" stroke="url(#handle)" stroke-width="10"/>
+ <path d="M111 59c14-7 25-4 24 9" stroke="#E3FFFF" stroke-linecap="round" stroke-width="1.6"/>
+ <path id="bowl" d="M17 56c1 30 9 43 28 53 8 5 35 6 46-1 17-11 22-29 23-52Z" fill="url(#china)"/>
+ <path d="M17 56c1 30 9 43 28 53 8 5 35 6 46-1 17-11 22-29 23-52Z" fill="url(#glaze)"/>
+ <path d="M31 71c2 13 6 20 15 27-5-9-7-16-7-25Z" fill="#F4FFFF" opacity=".45"/>
+ <path d="M23 68c4 20 10 26 14 29" stroke="#87E8F2" stroke-width="1.2" stroke-linecap="round" opacity=".68"/>
+ <ellipse cx="65.5" cy="56" rx="49" ry="18" fill="url(#lip)"/>
+ <ellipse cx="65.5" cy="56.5" rx="44.7" ry="15.3" fill="#8A4828"/>
+ <ellipse cx="65.5" cy="57.5" rx="43.5" ry="13.9" fill="url(#coffee)"/>
+ <path d="M26 55c7-10 38-13 66-7M31 63c14 7 54 7 67-1" stroke="#FFD796" stroke-width="1.7" stroke-linecap="round" opacity=".86"/>
+ <path d="M65 66C55 62 36 60 38 54c1-2 11-5 15-4-17 4-6 8 9 11-10-4-15-9-4-10 5-.7 7 2 7 2s4-4 12-2c7 2 1 6-9 10 13-3 22-7 10-11 24 4 10 10-13 16Z" fill="#FFF2C6"/>
+ <path d="M39 41c9-11-12-13 1-28M64 45C81 26 43 25 71 3M87 38c12-13-7-13 3-24" stroke="url(#spark)" stroke-width="4" stroke-linecap="round"/>
+</svg>
+"""#.utf8))
     @ObservedObject var tile: Tile
     var live: Bool
     @ObservedObject private var wake: MeterWake

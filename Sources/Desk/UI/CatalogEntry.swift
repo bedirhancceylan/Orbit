@@ -90,6 +90,7 @@ extension Kind {
     var toolSize:CGSize {CGSize(width:352,height:tall ? 352:176)}
     private var aliases:String {
         switch self {
+        case .toolbox:return "Araç kutusu Toolbox Uyku ekran açık tut keep display on display sleep"
         case .pomodoro:return "odak focus 25 5 mola"
         case .hourglass,.stopwatch:return "timer sayac süre"
         case .breaks:return "dinlenme ara rest"
@@ -101,12 +102,70 @@ extension Kind {
         case .convert:return "ölçü dönüştürücü"
         case .clipboard:return "kopyala paste"
         case .note:return "notlar notes"
-        case .network:return PanelID.network.alias
+        case .dropZone:return "raf dosya files shelf"
+        case .simpleClock,.flip,.word,.clock:return "saat clock klasik classic"
         default:return ""
         }
     }
+    private static let previousNames:[Kind:String]=[
+        .calendar:"Takvim Calendar",
+        .weather:"Hava durumu Weather",
+        .air:"Hava kalitesi Air Quality",
+        .radar:"Yağış radarı Rain Radar",
+        .news:"Haberler News",
+        .home:"Akıllı ev Smart Home",
+        .countdown:"Geri sayım Countdown",
+        .word:"Kelime saati Word Clock",
+        .world:"Dünya saati World Clock",
+        .clock:"Saat Clock",
+        .year:"Dönem ilerlemesi Year Progress",
+        .day:"Günün akışı Day Progress",
+        .apps:"Uygulamalar Apps",
+        .shortcut:"Kestirmeler Shortcut",
+        .clipboard:"Pano Clipboard",
+        .dropZone:"Dosya rafı Drop Zone",
+        .web:"Web sayfası Web Page",
+        .github:"GitHub GitHub",
+        .git:"Git projesi Git Project",
+        .pulls:"Pull request’ler Pull Requests",
+        .uptime:"Erişilebilirlik Uptime",
+        .terminal:"Terminal Terminal",
+        .compare:"Metin karşılaştır Text Compare",
+        .system:"Sistem System",
+        .activity:"İşlemci yükü Activity",
+        .battery:"Pil Battery",
+        .energy:"Pil gücü Energy",
+        .temperature:"Pil sıcaklığı Temperature",
+        .devices:"Giriş aygıtları Devices",
+        .cameraMic:"Kamera ve mikrofon Camera & Mic",
+        .network:"Ağ trafiği Network",
+        .disks:"Diskler Disks",
+        .ports:"USB ve ekranlar Ports",
+        .timeMachine:"Time Machine Time Machine",
+        .appTime:"Uygulama süresi App Time",
+        .breaks:"Molalar Breaks",
+        .breathe:"Nefes Breathe",
+        .water:"Su Water",
+        .pollen:"Polen Pollen",
+        .currencies:"Döviz Currencies",
+        .stocks:"Hisse Stocks",
+        .crypto:"Kripto Crypto",
+        .revenue:"Gelir Revenue",
+        .password:"Parola üreteci Password Generator",
+        .toolbox:"Araç kutusu Toolbox",
+        .dropTools:"Dosya araçları Drop Tools",
+        .music:"Müzik Music",
+        .audio:"Ses aygıtları Audio",
+        .football:"Futbol Football",
+        .quote:"Günün sözü Quote",
+        .landscape:"Kır evi Landscape",
+        .mac:"Bilgisayarım My Mac",
+        .concert:"Sahne Concert",
+        .moon:"Ay Moon",
+        .sun:"Güneş Sunrise & Sunset"
+    ]
     private static let searchKeys=Dictionary(uniqueKeysWithValues:Kind.allCases.map {kind in
-        (kind,PanelID.normalized([kind.name,kind.english,kind.aliases].joined(separator:" ")))
+        (kind,PanelID.normalized([kind.name,kind.english,kind.aliases,Self.previousNames[kind] ?? ""].joined(separator:" ")))
     })
     var toolSearchKey:String {Self.searchKeys[self] ?? ""}
 }
@@ -155,9 +214,14 @@ extension OrbitTab {
 extension Desktop {
     func displayedCatalog(_ query:String,group:OrbitTab,expanded:Bool=false)->[CatalogEntry] {
         let entries=catalog(query,group:group)
-        guard !expanded,query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
-              ![OrbitTab.all,.desktop,.favorites].contains(group) else{return entries}
-        return entries.filter{!CatalogEntry.secondary.contains($0)}
+        if !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {return entries}
+        if group == .all || group == .favorites || group == .desktop {return entries.galleryOrder}
+        if group == .campus {
+            let first:[CatalogEntry]=[.ink(.upcoming),.ink(.rain),.ink(.shuttle),.panel(.shuttle),
+                                      .panel(.radar),.panel(.air),.tool(.reminders),.tool(.map)]
+            return first.filter(entries.contains)+entries.filter{!first.contains($0)}
+        }
+        return entries.recommended+entries.otherDesigns
     }
     func catalog(_ query:String,group:OrbitTab)->[CatalogEntry] {
         let key=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))

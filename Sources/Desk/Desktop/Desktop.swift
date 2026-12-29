@@ -521,16 +521,21 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @Published var tab:OrbitTab = .all
     @Published var inkCollection=true
     @Published var firstRun=false
-    @Published var message:String?
+    @Published var message:String? {didSet {noticeSucceeded=false}}
+    private(set) var noticeSucceeded=false
+    func confirmAction(_ text:String) {message=text;noticeSucceeded=true}
+    @Published var catalogPlan:CatalogPlan?
+    @Published var hiddenCardID:UUID?
+    @Published var durationRequest:UUID?
     @Published var query=""
     @Published var searchRequest=0
     @Published var settingsVisible=false
     @Published var connectionsVisible=false
     @Published var socialVisible=false
     @MainActor lazy var social=Community(focus:focus)
-    private var sessionHidden=false
-    private var screenLocked=false
-    private var sleeping=false
+    @Published private var sessionHidden=false
+    @Published private var screenLocked=false
+    @Published private var sleeping=false
     let focus=FocusStore()
     var historyWindow:NSPanel?
     var cardPanel:CardPanel?
@@ -559,7 +564,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @Published var failure: String?
     var panels: [UUID: DeskPanel] = [:]
     var changes: [UUID: AnyCancellable] = [:]
-    var placement: PlacementPanel?
+    @Published var placement: PlacementPanel?
     var interruptingPlacement=false
     var catalogDragMonitor:Any?
     var admissionWindow: NSWindow?
@@ -974,7 +979,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     private func clearCatalog() {
         dismissOpening()
-        window=nil;editing=nil;settingsVisible=false;connectionsVisible=false;socialVisible=false
+        window=nil;editing=nil;catalogPlan=nil;hiddenCardID=nil;settingsVisible=false;connectionsVisible=false;socialVisible=false
         setParked(false)
         updateDock(visible:false)
     }

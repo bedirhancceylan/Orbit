@@ -74,7 +74,7 @@ private struct GapAxis:View {
 /// Static catalog data shares the installed card’s drawing. Only the common
 /// catalog pulse can emphasize the chosen boundary. There is no local clock.
 struct GapCatalogArtwork:View {
-    private let pulse:CGFloat=0
+    @Environment(\.catalogPulse) private var pulse
     private let colors=GapPalette(dark:true)
     static let example:GapPlan = {
         let calendar=Calendar(identifier:.gregorian)

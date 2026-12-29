@@ -1,6 +1,7 @@
 import SwiftUI
 import Engine
 import Combine
+import Observation
 
 enum Finish: String, Codable, CaseIterable {
     case glass = "Cam", liquid = "Sıvı cam", frost = "Buzlu", dusk = "Gece", pearl = "İnci", clear = "Saydam"
@@ -37,7 +38,27 @@ struct Record: Codable, Equatable {
     var followsScale: Bool?
 }
 
+/// Display-only state. Changing this must not write a layout, touch a
+/// playback session or change a timer's run ID.
+@Observable private final class TileMotion {
+    var paused=false
+    var available:Bool?
+}
+
 final class Tile: ObservableObject, Identifiable {
+    private let motion=TileMotion()
+    var motionPaused:Bool {
+        get {motion.paused}
+        set {motion.paused=newValue}
+    }
+    var motionAvailable:Bool {
+        get {motion.available ?? [.landscape,.mac,.concert,.hourglass,.stars].contains(kind)}
+        set {motion.available=newValue}
+    }
+    var canPauseMotion:Bool {
+        !isPreview && [.landscape,.mac,.concert,.hourglass,.stars,.photos].contains(kind)
+            && (motionAvailable || motionPaused)
+    }
     let id: UUID
     let kind: Kind
     weak var desktop: Desktop?
@@ -155,7 +176,7 @@ final class Tile: ObservableObject, Identifiable {
         stopSound()
         timer.reset()
         var cleaned = options
-        for key in ["inkTaskID","studyLabel","studyBreak","interrupted","breakRemaining","creditEnd","creditTarget","creditLength"] {
+        for key in ["inkTaskID","inkTaskCardID","studyLabel","studyBreak","interrupted","breakRemaining","creditEnd","creditTarget","creditLength"] {
             cleaned.removeValue(forKey:key)
         }
         if cleaned != options { options = cleaned }

@@ -218,7 +218,8 @@ extension InkTests {
         let groups=OrbitTab.allCases.filter{![.all,.favorites,.desktop].contains($0)}
         let defaults=Set(groups.flatMap{desk.displayedCatalog("",group:$0)})
         let expanded=Set(groups.flatMap{desk.displayedCatalog("",group:$0,expanded:true)})
-        XCTAssertEqual(expanded.subtracting(defaults),CatalogEntry.secondary)
+        XCTAssertEqual(expanded,defaults)
+        XCTAssertTrue(CatalogEntry.secondary.isSubset(of:defaults))
         XCTAssertEqual(expanded,Set(desk.displayedCatalog("",group:.all)))
         for entry in CatalogEntry.secondary {
             entry.toggleFavorite(in:desk)

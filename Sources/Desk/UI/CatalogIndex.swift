@@ -50,8 +50,8 @@ extension PanelID {
         case .friends:return "çalışıyorum calisiyorum study friends arkadaş hesap durum google yakınlar yakinlar peer paylaş"
         case .shuttle:return "campus shuttle servis kampüs ring otobüs ulaşım"
         case .calendar:return "calendar sıradaki ders teslimler exam upcoming takvim"
+        case .caffeine:return "caffeine kahve awake stay awake uyanık tut"
         case .desk:return "desk mac kahve bilgisayar steam mirror"
-        case .network:return "Ağ trafiği Network"
         default:return ""
         }
     }
@@ -66,8 +66,29 @@ extension PanelID {
     static func normalized(_ s:String)->String {
         s.replacingOccurrences(of:"ı",with:"i").folding(options:[.diacriticInsensitive,.caseInsensitive],locale:Locale(identifier:"en_US_POSIX")).lowercased()
     }
+    private static let previousNames:[Int:String]=[
+        2:"Geri sayım Countdown",
+        3:"Saat Clock",
+        4:"Dosya alanı Files",
+        7:"Sistem System",
+        8:"Döviz Currency",
+        9:"CPU geçmişi CPU History",
+        10:"Ses çıkışı Audio Device",
+        11:"Borsa Stock",
+        13:"Hava durumu Weather",
+        15:"Ağ Network",
+        19:"CPU ve bellek CPU & Memory",
+        20:"Takvim Calendar",
+        21:"Pano Clipboard",
+        22:"Bağlı aygıtlar Devices",
+        23:"Uyanık tut Caffeine",
+        25:"Bugünün Üçü Today's Three",
+        26:"Kampüsten Çıkış Campus Shuttle",
+        27:"Çalışıyorum Studying",
+        28:"AI Limitleri AI Limits"
+    ]
     private static let keys = Dictionary(uniqueKeysWithValues:PanelID.allCases.map {
-        ($0,Self.normalized([$0.names.0,$0.names.1,$0.kind.name,$0.kind.english,$0.alias].joined(separator:" ")))
+        ($0,Self.normalized([$0.names.0,$0.names.1,$0.kind.name,$0.kind.english,$0.alias,Self.previousNames[$0.rawValue] ?? ""].joined(separator:" ")))
     })
     var searchKey:String {Self.keys[self] ?? ""}
     func matches(_ query:String)->Bool {query.isEmpty || searchKey.contains(Self.normalized(query))}

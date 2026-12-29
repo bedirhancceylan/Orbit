@@ -10,7 +10,7 @@ struct CatalogButton<Content:View>:View {
     @ViewBuilder let label:()->Content
 
     var body:some View {
-        Button {desk.editing=source()} label:{label()}
+        Button {desk.openCatalogEntry(source())} label:{label()}
             .overlay {
                 CatalogDrag(desk:desk,key:key,source:source).accessibilityHidden(true)
             }
@@ -44,6 +44,10 @@ final class CatalogDragHandle:NSView {
     private var start:CGPoint?
     private weak var active:PlacementPanel?
     override var mouseDownCanMoveWindow:Bool {false}
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        if desk?.writable==true {addCursorRect(bounds,cursor:.openHand)}
+    }
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
 
     override func mouseDown(with event:NSEvent) {
@@ -70,7 +74,7 @@ final class CatalogDragHandle:NSView {
         if let active,desk.placement===active {
             active.drag(to:window.convertPoint(toScreen:event.locationInWindow),finished:true)
         } else if start != nil,visibleRect.contains(convert(event.locationInWindow,from:nil)),let source {
-            desk.editing=source()
+            desk.openCatalogEntry(source())
         }
     }
 }

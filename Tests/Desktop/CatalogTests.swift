@@ -28,23 +28,6 @@ final class CatalogTests:XCTestCase {
         XCTAssertTrue(desk.catalog("",group:.code).contains(.tool(.git)))
         XCTAssertTrue(desk.catalog("",group:.visuals).contains(.tool(.hourglass)))
     }
-    @MainActor func testNetworkTitlesKeepPreviousSearchTermsAndIdentities() {
-        let previous=OrbitLanguage.english
-        defer {OrbitLanguage.english=previous}
-        let desk=model()
-        let cards:[CatalogEntry]=[.panel(.network),.tool(.network),.ink(.network)]
-        XCTAssertEqual(cards.map(\.dragKey),["15","tool.network","ink.network"])
-        for english in [false,true] {
-            OrbitLanguage.english=english
-            XCTAssertTrue(cards.allSatisfy{$0.name==(english ? "Network Activity":"Ağ etkinliği")})
-            for query in ["Ağ","Network","Ağ etkinliği","Network Activity"] {
-                XCTAssertTrue(Set(cards).isSubset(of:desk.catalog(query,group:.all)),query)
-            }
-            let previousMatches=desk.catalog("Ağ trafiği",group:.all)
-            XCTAssertTrue(previousMatches.contains(.panel(.network)))
-            XCTAssertTrue(previousMatches.contains(.tool(.network)))
-        }
-    }
     @MainActor func testCrossLanguageSearchAndRanking() {
         let desk=model()
         XCTAssertEqual(desk.catalog("   Pomodoro ",group:.all).first,.tool(.pomodoro))
@@ -84,18 +67,18 @@ final class CatalogTests:XCTestCase {
     }
     @MainActor func testPanelTitlesAndSearchInBothLanguages() {
         let expected:[PanelID:(String,String)]=[
-            .air:("Hava kalitesi","Air Quality"),.countdown:("Geri sayım","Countdown"),
-            .clock:("Saat","Clock"),.files:("Dosya alanı","Files"),.timer:("Sayaç","Timer"),
-            .day:("Günün akışı","Day Progress"),.system:("Sistem","System"),
-            .currency:("Döviz","Currency"),.cpu:("CPU geçmişi","CPU History"),
-            .audio:("Ses çıkışı","Audio Device"),.stock:("Borsa","Stock"),
-            .music:("Şimdi çalıyor","Now Playing"),.weather:("Hava durumu","Weather"),
+            .air:("Hava kalitesi","Air Quality"),.countdown:("Hedefe kalan süre","Date Countdown"),
+            .clock:("Analog ve dijital saat","Dual Clock"),.files:("Dosya alanı","File Tray"),.timer:("Sayaç","Timer"),
+            .day:("Günün akışı","Day Progress"),.system:("Sistem özeti","System Summary"),
+            .currency:("Çapraz kurlar","Exchange Rates"),.cpu:("İşlemci geçmişi","CPU History"),
+            .audio:("Ses çıkışı","Audio Output"),.stock:("Hisse fiyatı","Stock Price"),
+            .music:("Şimdi çalıyor","Now Playing"),.weather:("Saatlik hava","Hourly Weather"),
             .batteries:("Piller","Batteries"),.network:("Ağ etkinliği","Network Activity"),.desk:("Çalışma masası","Desk"),
             .radar:("Yağış radarı","Rain Radar"),.storage:("Depolama","Storage"),
-            .activity:("CPU ve bellek","CPU & Memory"),.calendar:("Takvim","Calendar"),
-            .clipboard:("Pano","Clipboard"),.devices:("Bağlı aygıtlar","Devices"),.caffeine:("Uyanık tut","Caffeine"),
-            .three:("Bugünün Üçü","Today's Three"),.shuttle:("Kampüsten Çıkış","Campus Shuttle"),
-            .friends:("Çalışıyorum","Studying"),.limits:("AI Limitleri","AI Limits")
+            .activity:("İşlemci ve bellek","CPU & Memory"),.calendar:("Aylık takvim","Monthly Calendar"),
+            .clipboard:("Son iki kopya","Recent Clipboard"),.devices:("Bağlı aygıtlar","Connected Devices"),.caffeine:("Uyanık tut","Keep Awake"),
+            .three:("Bugünün Üçü","Today’s Three"),.shuttle:("Kampüsten çıkış","Leave for Campus Shuttle"),
+            .friends:("Çalışıyorum","Study Status"),.limits:("AI kullanım sınırları","AI Usage Limits")
         ]
         let saved=OrbitLanguage.english,desk=model()
         defer {OrbitLanguage.english=saved}

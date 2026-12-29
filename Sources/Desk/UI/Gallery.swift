@@ -13,11 +13,25 @@ struct Library:View {
     @ObservedObject var desk:Desktop
     @State var section=CollectionSection.work
     @State private var index = -1
-    @State private var expanded=false
-    @State private var confirm=false
+    @State private var scroll=ScrollPosition()
+    @State private var offsets=[String:CGFloat]()
+    @State private var focusBeforePreview=false
+    @State private var conductor=CatalogConductor()
+    @State private var exposed=false
+    @State private var appVisible=true
+    @State private var settled=true
+    private var motionAllowed:Bool {
+        exposed && appVisible && !reduce && !desk.isDesktopIdle && desk.opening==nil &&
+        desk.editing==nil && desk.placement==nil && desk.catalogPlan==nil &&
+        !desk.settingsVisible && !desk.connectionsVisible && !desk.socialVisible && desk.hiddenCardID==nil
+    }
+    @FocusState private var categoryFocus:OrbitTab?
+    @State private var previousCategory:OrbitTab?
+    private var pageKey:String {ink ? "ink.\(section.rawValue)":group.rawValue+"."+query}
     @FocusState private var searching:Bool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduce
+    private var style:ShellStyle {ShellStyle(scheme)}
     private var query:String {desk.query.trimmingCharacters(in:.whitespacesAndNewlines)}
     private var ink:Bool {desk.inkCollection && desk.tab == .all && query.isEmpty}
     private var directory:Bool {!ink && desk.tab == .all && query.isEmpty}
@@ -29,45 +43,60 @@ struct Library:View {
     }
     private var placedResults:[Tile] {
         let key=PanelID.normalized(query)
-        return desk.items.filter {$0.catalogMatches(key)}
+        return desk.items.inProfileOrder(desk.current).filter {$0.catalogMatches(key)}
     }
     private var choices:[CatalogEntry] {
         if ink {return section.cards.map(CatalogEntry.ink)}
         guard !directory && group != .desktop else{return []}
-        let entries=desk.catalog(query,group:group)
-        if group == .favorites || !query.isEmpty {return entries}
-        return entries.recommended + (expanded ? entries.otherDesigns:[])
+        return desk.displayedCatalog(query,group:group)
     }
     private func select(_ tab:OrbitTab,collection:Bool=false){
         desk.query="";desk.tab=tab;desk.inkCollection=collection
-        expanded=false;index = -1;searching=false
+        index = -1;searching=false
     }
     var body:some View {
         GeometryReader{proxy in
             let mini=proxy.size.width<806
-            let width=proxy.size.width-(mini ? 0:189)
+            let width=proxy.size.width-(mini ? 0:201)
             HStack(spacing:0){
                 if !mini {side;Divider()}
                 VStack(spacing:0){
                     toolbar(mini)
                     if desk.failure != nil {LayoutNotice(desk:desk).padding(.horizontal,16)}
                     else if let note=desk.message {banner(note)}
-                    browser(width:min(width-44,666))
+                    browser(width:min(width-44,664))
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
-            .background(scheme == .dark ? Color.rgb(0x181a1d):Color.rgb(0xfafbf9))
+            .background(MeterVisibility(visible:$exposed))
+            .environment(\.catalogConductor,conductor)
+            .onChange(of:motionAllowed,initial:true){_,enabled in conductor.allow(enabled)}
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didHideNotification)){_ in appVisible=false}
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didUnhideNotification)){_ in appVisible=true}
+            .onDisappear {conductor.allow(false)}
+            .onContinuousHover {phase in
+                if case .active=phase {conductor.interact()}
+            }
+            .background(style.window).foregroundStyle(style.text).tint(style.accent)
             .allowsHitTesting(desk.editing==nil)
             .accessibilityHidden(desk.editing != nil)
             .overlay {
-                if let tile=desk.editing {
-                    Color.black.opacity(0.24).onTapGesture {desk.editing=nil}
-                    let size=tile.panel == .weather && tile.inkDesign==nil ? 526.0:422.0
-                    Inspector(desk:desk,tile:tile).id(tile.id)
-                        .frame(width:min(size,proxy.size.width-12),height:min(674,proxy.size.height-38))
-                        .clipShape(RoundedRectangle(cornerRadius:21,style:.continuous))
-                        .shadow(color:.black.opacity(0.14),radius:20,y:8)
+                if let tile=desk.editing,tile.isPreview {
+                    style.scrim.onTapGesture {desk.editing=nil}
+                    CatalogPreview(desk:desk,tile:tile,available:proxy.size).id(tile.id)
+                        .clipShape(RoundedRectangle(cornerRadius:24,style:.continuous))
+                        .overlay(RoundedRectangle(cornerRadius:24,style:.continuous).strokeBorder(style.edge))
+                        .shadow(color:.black.opacity(0.22),radius:24,y:9)
+                        .transition(reduce ? .identity:.opacity.combined(with:.scale(scale:0.96)))
                         .accessibilityAddTraits(.isModal)
                 }
+            }
+            .animation(reduce ? nil:.easeOut(duration:0.19),value:desk.editing?.id)
+            .sheet(item:$desk.catalogPlan) {plan in CatalogConfirmation(desk:desk,plan:plan)}
+            .alert(orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile"),
+                   isPresented:Binding(get:{desk.hiddenCardID != nil},set:{if !$0 {desk.hiddenCardID=nil}}),
+                   presenting:desk.hiddenCardID) {id in
+                Button(orbitText("Göster","Show")) {desk.revealStoredCard(id)}
+                Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
             }
             .sheet(isPresented:$desk.settingsVisible){OrbitSettings(desk:desk)}
             .sheet(isPresented:$desk.socialVisible){CommunitySheet(desk:desk,model:desk.social)}
@@ -77,11 +106,17 @@ struct Library:View {
             if let id=desk.opening {OrbitOpening {desk.dismissOpening(id)}.id(id)}
         }
         .ignoresSafeArea()
-        .background(Button(""){searching=true}.keyboardShortcut("f").hidden())
-        .onChange(of:desk.searchRequest){_,_ in if !desk.hubIsVisible {searching=true}}
+        .background {
+            if desk.editing==nil { Button(""){searching=true}.keyboardShortcut("f").hidden() }
+        }
+        .onChange(of:desk.searchRequest){_,_ in if desk.editing==nil && !desk.hubIsVisible {searching=true}}
         .onChange(of:desk.query){_,_ in index = -1}
+        .onChange(of:desk.editing?.id) {_,id in
+            if id != nil {focusBeforePreview=searching;searching=false}
+            else if focusBeforePreview {searching=true;focusBeforePreview=false}
+        }
         .onChange(of:section){_,_ in index = -1}
-        .onChange(of:desk.tab){_,_ in index = -1;desk.editing=nil;expanded=false}
+        .onChange(of:desk.tab){_,_ in index = -1;desk.editing=nil}
         .onChange(of:desk.inkCollection){_,_ in index = -1;desk.editing=nil}
         .onExitCommand {
             if desk.editing != nil {desk.editing=nil}
@@ -110,7 +145,7 @@ struct Library:View {
                 Label(orbitText("Ayarlar","Settings"),systemImage:"gearshape")
                     .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).padding(.leading,10).padding(.vertical,6)
-        }.padding(12).frame(width:188).background(scheme == .dark ? Color.rgb(0x212427):Color.rgb(0xeef1ee))
+        }.padding(12).frame(width:200).background(style.sidebar)
     }
     private func tabButton(_ tab:OrbitTab,collection:Bool=false)->some View {
         let selected=collection ? ink:(!ink && desk.tab==tab && (query.isEmpty || tab == .desktop))
@@ -118,13 +153,14 @@ struct Library:View {
         return Button {select(tab,collection:collection)} label:{
             HStack(spacing:9){
                 Image(systemName:collection ? "square.grid.2x2.fill":tab.info.1)
-                    .font(.system(size:14,weight:.medium)).frame(width:19)
-                    .foregroundStyle(selected ? Color.rgb(scheme == .dark ? 0xbfee72:0x245747):Color.secondary)
+                    .font(.system(size:14,weight:selected ? .bold:.medium)).frame(width:19)
+                    .foregroundStyle(selected ? style.accent:style.muted)
                 Text(name).font(.system(size:13,weight:selected || tab == .all ? .semibold:.regular))
-                    .lineLimit(1).minimumScaleFactor(0.9)
+                    .lineLimit(2).minimumScaleFactor(0.9)
                 Spacer(minLength:0)
-            }.padding(.horizontal,10).frame(height:30).contentShape(Rectangle())
-            .background(selected ? Color.rgb(scheme == .dark ? 0x34423d:0xd9e7df):Color.clear,in:RoundedRectangle(cornerRadius:9))
+            }.padding(.horizontal,10).padding(.vertical,4).frame(minHeight:31).contentShape(Rectangle())
+            .background(selected ? style.accent.opacity(0.14):Color.clear,in:RoundedRectangle(cornerRadius:9))
+            .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
     }
     private func toolbar(_ mini:Bool)->some View {
@@ -133,156 +169,169 @@ struct Library:View {
                 Menu {
                     Button(orbitText("Seçki","Collection")){select(.all,collection:true)}
                     ForEach(OrbitTab.allCases){t in Button(t.info.0){select(t)}}
-                } label:{Image(systemName:"sidebar.left")}.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                } label:{
+                    Label(ink ? orbitText("Seçki","Collection"):desk.tab.info.0,systemImage:"sidebar.left")
+                        .font(ShellStyle.action).lineLimit(2)
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(minWidth:62,maxWidth:144)
                 .accessibilityLabel(orbitText("Gezinme","Browse"))
             }
             HStack(spacing:7){
                 Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                TextField(orbitText("Kart ara","Find a card"),text:$desk.query).textFieldStyle(.plain)
+                TextField(group == .desktop ? orbitText("Ekli kartlarda ara","Search added cards"):orbitText("Kart ara","Search cards"),text:$desk.query).textFieldStyle(.plain)
                     .focused($searching).onSubmit{pick()}
                     .onKeyPress(keys:[.downArrow,.upArrow]){key in
                         adjust(key.key == .upArrow ? -1:1);return .handled
                     }
                 if desk.query.isEmpty {Text("⌘F").font(.callout).foregroundStyle(.secondary)}
                 else {Button{desk.query=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).accessibilityLabel(orbitText("Temizle","Clear"))}
-            }.padding(.horizontal,12).frame(height:34).frame(minWidth:115,maxWidth:300)
-             .background(.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:11))
-             .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(searching ? Color.accentColor:.primary.opacity(0.06)))
+            }.padding(.horizontal,12).frame(height:34).frame(minWidth:115,maxWidth:320)
+             .background(style.input,in:RoundedRectangle(cornerRadius:11))
+             .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(searching ? style.accent:style.edge))
             Spacer(minLength:0)
             OrbitProfileMenu(desk:desk)
             Menu {
                 Button(orbitText("Masaüstünü düzenle","Edit desktop")){desk.toggleEditing()}
                 Button(desk.preferences.hidden ? orbitText("Kartları göster","Show cards"):orbitText("Kartları gizle","Hide cards")){desk.toggleVisibility()}
                 Button(orbitText("Son düzeni geri al","Undo layout")){desk.undoLayout()}.disabled(desk.board.undo==nil)
-                Menu(orbitText("Klasik düzen","Classic layout")){
-                    Button(orbitText("Beş kartı ekle","Add five cards")){desk.addExamples()}
-                }
+                Button(orbitText("Başlangıç düzeni","Starter layout")) {
+                    desk.catalogPlan=CatalogPlan(profile:desk.board.active,study:false)
+                }.disabled(!desk.writable || desk.arranging || desk.placement != nil)
                 Divider()
                 Button(orbitText("Hızlı erişim","Quick access")){desk.toggleHub()}
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
                 Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){desk.showCommunity()}
                 Button(orbitText("Bağlantılar…","Connections…")){desk.connectionsVisible=true}
+                Divider()
                 Button(orbitText("Menü çubuğuna küçült","Minimize to menu bar")){desk.window?.performMiniaturize(nil)}
                 Button(orbitText("Ayarlar…","Settings…")){desk.settingsVisible=true}
                 Button(orbitText("Yardım","Help")){desk.help()}
             } label:{Image(systemName:"ellipsis.circle").font(.title3)}.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel(orbitText("Diğer işlemler","More actions"))
-        }.padding(.horizontal,28).padding(.top,mini ? 30:20).padding(.bottom,mini ? 8:14)
+        }.padding(.horizontal,mini ? 15:24).padding(.top,mini ? 30:20).padding(.bottom,mini ? 8:14)
     }
     private func banner(_ text:String)->some View {
-        HStack {
-            Image(systemName:"exclamationmark.circle").foregroundStyle(.orange)
+        let color=desk.noticeSucceeded ? style.accent:style.warning
+        return HStack {
+            Image(systemName:desk.noticeSucceeded ? "checkmark.circle.fill":"exclamationmark.circle").foregroundStyle(color)
             Text(text).font(.callout)
             Spacer()
             Button {desk.message=nil} label:{Image(systemName:"xmark")}
                 .accessibilityLabel(orbitText("Kapat","Close"))
-        }.padding(9).background(.orange.opacity(0.1)).padding(.horizontal,16)
+        }.padding(11).background(color.opacity(0.09),in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,16)
     }
     private func browser(width:CGFloat)->some View {
         let list=choices
         let selection=list.indices.contains(index) ? list[index]:nil
-        let designs=list.compactMap {entry -> InkDesign? in if case .ink(let d)=entry {return d};return nil}
-        let classic=list.filter{if case .ink=$0 {return false};return true}
-        return ScrollViewReader { proxy in
+        let key=pageKey
+        let bodyWidth=width<550 && !directory ? min(width,320):width
+        return ScrollViewReader {proxy in
             ScrollView {
-                VStack(alignment:.leading,spacing:width<550 ? 10:21) {
-                    HStack(alignment:.center) {
-                        Text(title).font(.system(size:width<550 ? 24:29,weight:.bold)).tracking(-0.8)
-                        Spacer()
-                        if ink && section == .work {addWork}
-                        if group == .desktop {
-                            IconProtectionButton(model:desk.iconProtection,desk:desk)
-                            Button(orbitText("Düzenle","Edit")){desk.toggleEditing()}
-                        }
-                    }.padding(.top,width<550 ? 0:9)
-                    if ink {
-                        Picker(orbitText("Seçki","Collection"),selection:$section) {
-                            ForEach(CollectionSection.allCases){s in Text(s.title).tag(s)}
-                        }.pickerStyle(.segmented).labelsHidden().controlSize(.large)
-                    }
-                    if directory {categoryList}
-                    else if group == .desktop {placed}
+                VStack(alignment:.leading,spacing:15) {
+                    sectionTitle
+                    if ink {collectionTabs}
+                    if directory {categoryList(width)}
+                    else if group == .desktop {placed(bodyWidth)}
+                    else if list.isEmpty {empty}
                     else {
-                        if !designs.isEmpty {
-                            InkCollection(desk:desk,width:width,designs:designs,selection:selection)
-                        }
-                        if !classic.isEmpty {rows(classic,selection:selection)}
-                        if list.isEmpty && (group == .favorites || !query.isEmpty) {empty}
-                        if !ink && group != .favorites && query.isEmpty && !desk.catalog("",group:group).otherDesigns.isEmpty {
-                            Button {expanded.toggle()} label:{
-                                Label(expanded ? orbitText("Daha az göster","Show less"):orbitText("Diğer görünümler","More designs"),
-                                      systemImage:expanded ? "chevron.up":"chevron.down")
-                            }.buttonStyle(.link).frame(maxWidth:.infinity)
-                        }
+                        Label(orbitText("Önizleme","Preview"),systemImage:"eye")
+                            .font(.system(size:13,weight:.semibold)).foregroundStyle(style.muted)
+                            .opacity(desk.editing==nil ? 1:0)
+                        CatalogGrid(desk:desk,entries:list,group:group,width:bodyWidth,selection:selection)
                     }
-                }.frame(width:width).frame(maxWidth:.infinity).padding(.bottom,24)
-            }.onChange(of:index){_,i in
+                }
+                .frame(width:bodyWidth,alignment:.leading).frame(maxWidth:.infinity)
+                .padding(.top,5).padding(.bottom,24)
+            }
+            .scrollPosition($scroll)
+            .onScrollPhaseChange {_,phase in conductor.scroll(phase != .idle)}
+            .opacity(settled ? 1:0.82)
+            .task(id:key) {
+                conductor.interact()
+                if reduce {settled=true;return}
+                settled=false
+                await Task.yield()
+                guard !Task.isCancelled else{return}
+                withAnimation(.easeOut(duration:query.isEmpty ? 0.18:0.14)) {settled=true}
+            }
+            .onScrollGeometryChange(for:CGFloat.self){$0.contentOffset.y} action:{_,value in
+                if value.isFinite {offsets[key]=max(value,0)}
+            }
+            .onChange(of:key){_,to in
+                scroll.scrollTo(y:offsets[to] ?? 0)
+                if directory {categoryFocus=previousCategory}
+            }
+            .onChange(of:index){_,i in
                 if list.indices.contains(i) {proxy.scrollTo(list[i],anchor:.center)}
                 else if group == .desktop && placedResults.indices.contains(i) {proxy.scrollTo(placedResults[i].id,anchor:.center)}
             }
-        }.id(ink ? "ink"+String(section.rawValue):group.rawValue+query)
-        .transition(.opacity)
+        }
+    }
+    private var sectionTitle:some View {
+        HStack(spacing:9) {
+            Text(title).font(ShellStyle.heading).tracking(-0.6).fixedSize(horizontal:false,vertical:true)
+            Spacer(minLength:0)
+            if ink && section == .work {
+                Button {
+                    desk.catalogPlan=CatalogPlan(profile:desk.board.active,study:true)
+                } label:{Label(orbitText("Dördünü ekle","Add all four"),systemImage:"plus")}
+                    .buttonStyle(ShellButton(.primary))
+                    .disabled(!desk.writable || desk.arranging || desk.placement != nil)
+            }
+            if group == .desktop {
+                IconProtectionButton(model:desk.iconProtection,desk:desk)
+                Button(orbitText("Düzenle","Edit")){desk.toggleEditing()}.buttonStyle(ShellButton())
+            }
+        }
+    }
+
+    private var collectionTabs:some View {
+        HStack(spacing:4) {
+            ForEach(CollectionSection.allCases) {item in
+                let selected=section==item
+                Button {section=item} label:{
+                    Text(item.title).font(ShellStyle.action).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(selected ? style.text:style.muted)
+                        .frame(maxWidth:.infinity,minHeight:31)
+                        .background(selected ? style.panel:.clear,in:RoundedRectangle(cornerRadius:9,style:.continuous))
+                        .overlay(RoundedRectangle(cornerRadius:9,style:.continuous)
+                            .strokeBorder(selected ? style.accent.opacity(0.64):.clear))
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
+            }
+        }
+        .padding(4).background(style.input,in:RoundedRectangle(cornerRadius:12,style:.continuous))
         .animation(reduce ? nil:.easeOut(duration:0.14),value:section)
     }
-    private var addWork:some View {
-        Button {confirm=true} label:{
-            Label(orbitText("Dördünü ekle","Add all four"),systemImage:"plus")
-                .font(.system(size:13,weight:.semibold))
-                .padding(.horizontal,14).frame(height:33)
-                .foregroundStyle(scheme == .dark ? Color.black:Color.white)
-                .background(scheme == .dark ? Color.rgb(0xc6f389):Color.rgb(0x233d35),in:Capsule())
-        }.buttonStyle(.plain)
-        .disabled(!desk.writable || desk.arranging || desk.placement != nil)
-        .confirmationDialog(orbitText("Çalışma kartları bu profile eklensin mi?","Add study cards to this profile?"),isPresented:$confirm){
-            Button(orbitText("Düzeni ekle","Add layout")){desk.addInkWork()}
-            Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
-        } message:{Text(orbitText("Mevcut kartların yerleri korunur. Yalnızca eksik kartlar eklenir.","Keeps existing positions and only adds missing cards."))}
-    }
-    private var categoryList:some View {
-        LazyVGrid(columns:[GridItem(.flexible(),spacing:14),GridItem(.flexible())],spacing:12) {
+
+    private func categoryList(_ width:CGFloat)->some View {
+        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:width<550 ? 1:2),spacing:12) {
             ForEach(categories){tab in
-                Button {select(tab)} label:{
-                    HStack(spacing:13){
-                        Image(systemName:tab.info.1).font(.system(size:19)).frame(width:33)
-                            .foregroundStyle(Color.rgb(scheme == .dark ? 0xcbf983:0x275c4b))
-                        Text(tab.info.0).font(.headline)
-                        Spacer()
-                        Image(systemName:"chevron.right").foregroundStyle(.secondary)
-                    }.padding(16).frame(height:62).background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:14))
+                Button {previousCategory=tab;select(tab)} label:{
+                    HStack(spacing:12) {
+                        Image(systemName:tab.info.1).font(.system(size:18)).frame(width:26).foregroundStyle(style.accent)
+                        Text(tab.info.0).font(ShellStyle.action).fixedSize(horizontal:false,vertical:true)
+                        Spacer(minLength:4)
+                        Image(systemName:"chevron.right").foregroundStyle(style.muted)
+                    }.padding(.horizontal,15).frame(minHeight:55).background(style.panel,in:RoundedRectangle(cornerRadius:14))
                     .contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).focused($categoryFocus,equals:tab)
             }
         }
     }
-    private func rows(_ entries:[CatalogEntry],selection:CatalogEntry?)->some View {
-        LazyVStack(spacing:4) {
-            ForEach(entries){entry in
-                HStack(spacing:7) {
-                    CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:{entry.draft(in:desk,group:group)}){
-                        HStack(spacing:12){
-                            Image(systemName:entry.symbol).font(.system(size:17,weight:.medium))
-                                .frame(width:38,height:38)
-                                .background(.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:11))
-                            Text(entry.name).font(.system(size:14,weight:.medium))
-                            if entries.contains(where:{$0 != entry && $0.name==entry.name}),case .panel=entry {
-                                Text(orbitText("Klasik","Classic")).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName:"chevron.right").font(.system(size:12)).foregroundStyle(.secondary)
-                        }.padding(.vertical,8).contentShape(Rectangle())
-                    }.accessibilityLabel(entry.name)
-                    CatalogActions(desk:desk,entry:entry,group:group)
-                }.padding(.horizontal,10).buttonStyle(.plain)
-                .background(entry==selection ? Color.accentColor.opacity(0.11):Color.clear,in:RoundedRectangle(cornerRadius:12))
-                .id(entry)
-                if entry != entries.last {Divider().padding(.leading,60)}
-            }
-        }
-    }
+
     private var empty:some View {
-        ContentUnavailableView(group == .favorites ? orbitText("Yıldızla favorilerine ekle","Star a card to add it here"):orbitText("Eşleşme yok","No matches"),systemImage:group == .favorites ? "star":"magnifyingglass")
+        let favorite=group == .favorites
+        let resume=query.isEmpty
+        return VStack(spacing:14) {
+            Image(systemName:favorite ? "star":resume ? "macwindow":"magnifyingglass")
+                .font(.system(size:33)).foregroundStyle(style.muted)
+            Text(favorite ? orbitText("Yıldızla favorilerine ekle","Star a card to add it here"):resume ? title:orbitText("Eşleşme yok","No matches"))
+                .font(ShellStyle.section).multilineTextAlignment(.center)
+            Button(resume ? (favorite ? orbitText("Seçki","Collection"):orbitText("İlk kartı ekle","Add your first card")):orbitText("Temizle","Clear")) {
+                if resume {select(.all,collection:true)} else {desk.query=""}
+            }.buttonStyle(ShellButton(.primary))
+        }.frame(maxWidth:.infinity).padding(.vertical,44)
     }
-    private var placed:some View {
+    private func placed(_ width:CGFloat)->some View {
         let ids=Set(desk.current.placements.map(\.id))
         let results=placedResults
         return VStack(alignment:.leading,spacing:9){
@@ -290,22 +339,9 @@ struct Library:View {
             ForEach([true,false],id:\.self){visible in
                 let rows=results.filter{ids.contains($0.id)==visible}
                 if !rows.isEmpty {
-                    Text(visible ? desk.current.title:orbitText("Diğer kayıtlar","Other instances")).font(.subheadline.bold()).foregroundStyle(.secondary)
-                    ForEach(rows){ t in
-                        HStack {
-                            CatalogButton(desk:desk,key:"placed."+t.id.uuidString,source:{t}) {
-                                HStack{
-                                    Image(systemName:t.kind.icon).frame(width:28).foregroundStyle(Color.accentColor)
-                                    Text(t.modeTitle).lineLimit(1)
-                                    Spacer()
-
-                                }.contentShape(Rectangle())
-                            }.buttonStyle(.plain)
-                            if !visible {Button(orbitText("Sabitle","Pin")){desk.pin(t)}}
-                            else {Button {desk.togglePin(t)}label:{Image(systemName:desk.board.pinned.contains(t.id) ? "pin.fill":"pin")}.help(orbitText("Hızlı erişim","Quick access"))}
-                            Button {desk.editing=t}label:{Image(systemName:"chevron.right")}.accessibilityLabel(orbitText("Düzenle","Edit"))
-                        }.padding(10).background(.primary.opacity(0.05),in:RoundedRectangle(cornerRadius:11))
-                    }
+                    Text(visible ? desk.current.title:orbitText("Diğer kayıtlar","Other saved cards")).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    CatalogPlacedGrid(desk:desk,tiles:rows,current:visible,width:width,
+                                      selected:results.indices.contains(index) ? results[index].id:nil)
                 }
             }
         }
@@ -318,7 +354,7 @@ struct Library:View {
     private func pick(){
         if group == .desktop {
             let list=placedResults
-            if !list.isEmpty {desk.editing=list[min(max(0,index),list.count-1)]}
+            if !list.isEmpty {desk.openStoredCard(list[min(max(0,index),list.count-1)])}
         } else {
             let list=choices
             if !list.isEmpty {desk.editing=list[min(max(0,index),list.count-1)].draft(in:desk,group:group)}
@@ -327,14 +363,26 @@ struct Library:View {
 }
 
 extension Array where Element==CatalogEntry {
+    // Stable ordering for unfiltered collections. Search keeps exact hits first.
+    var galleryOrder:[CatalogEntry] {
+        var designs=[CatalogEntry](), others=[CatalogEntry]()
+        for item in self {
+            if case .ink=item {designs.append(item)} else {others.append(item)}
+        }
+        return designs+others
+    }
     var recommended:[CatalogEntry] {
         // Prefer one design per task. Explicit search and favorites use the full index.
         var covered=Set<Kind>(),result=[CatalogEntry]()
         for entry in self {
-            if case .ink=entry {result.append(entry);covered.insert(entry.kind)}
+            if case .ink(let design)=entry {
+                result.append(entry)
+                if ![.overlap,.rain,.upcoming,.today,.shuttle].contains(design) {covered.insert(entry.kind)}
+            }
         }
         for entry in self where !CatalogEntry.secondary.contains(entry) {
             if case .ink=entry {continue}
+            if [.tool(.word),.tool(.flip),.tool(.simpleClock)].contains(entry) {continue}
             if entry == .panel(.friends) || entry == .panel(.shuttle) || covered.insert(entry.kind).inserted {
                 result.append(entry)
             }
@@ -344,6 +392,13 @@ extension Array where Element==CatalogEntry {
     var otherDesigns:[CatalogEntry] {
         let primary=Set(recommended)
         return filter{!primary.contains($0)}
+    }
+}
+
+extension Array where Element==Tile {
+    func inProfileOrder(_ profile:OrbitProfile)->[Tile] {
+        let current=Set(profile.placements.map(\.id))
+        return filter {current.contains($0.id)} + filter {!current.contains($0.id)}
     }
 }
 

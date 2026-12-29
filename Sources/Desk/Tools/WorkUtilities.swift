@@ -248,6 +248,32 @@ private final class WorkAssertion: ObservableObject {
 }
 
 struct WorkAwake: View {
+    static let screen = NSImage(data:Data(#"""
+<svg xmlns="http://www.w3.org/2000/svg" width="91" height="80" viewBox="0 0 182 160" fill="none" role="img" aria-label="Display">
+ <defs>
+  <linearGradient id="frame" x2=".8" y2="1">
+   <stop stop-color="#CAFBFF"/><stop offset=".21" stop-color="#79BAD7"/><stop offset=".60" stop-color="#494C86"/><stop offset="1" stop-color="#989AC9"/>
+  </linearGradient>
+  <linearGradient id="base"><stop stop-color="#4D679A"/><stop offset=".3" stop-color="#9AB2E6"/><stop offset="1" stop-color="#686DB2"/></linearGradient>
+  <linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#20213C"/><stop offset=".5" stop-color="#414482"/><stop offset="1" stop-color="#8884DF"/></linearGradient>
+  <linearGradient id="mount" x2="0" y2="1"><stop stop-color="#71C6CD"/><stop offset="1" stop-color="#314487"/></linearGradient>
+  <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#FFFBE2"/><stop offset="1" stop-color="#FFBA76"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#FCE58A" stop-opacity=".52"/><stop offset="1" stop-color="#FF9A5F" stop-opacity="0"/></radialGradient>
+ </defs>
+ <path d="M76 107h30l6 27 14 4c5 2 5 7-1 7H55c-5 0-6-5-1-7l16-4Z" fill="url(#base)"/>
+ <path d="M73 123h36l2 9H71Z" fill="#161D41" opacity=".48"/>
+ <rect x="9" y="17" width="164" height="105" rx="13" fill="url(#frame)"/>
+ <rect x="12" y="20" width="158" height="98" rx="10" fill="#10132D"/>
+ <rect x="17" y="25" width="148" height="87" rx="6" fill="url(#sky)"/>
+ <circle cx="99" cy="58" r="38" fill="url(#glow)"/>
+ <path d="M106 38a20 20 0 1 0 13 28 19 19 0 0 1-13-28Z" fill="url(#moon)"/>
+ <path d="M52 38l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM126 47l1.5 4.5 4.5 1.5-4.5 1.5L126 59l-1.5-4.5L120 53l4.5-1.5ZM145 31l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#F4FDFF"/>
+ <path d="M17 87 41 73l24 8 20 13 47-20 16 6 17-10v36q0 6-6 6H23q-6 0-6-6Z" fill="url(#mount)"/>
+ <path d="M17 78c32-3 63 40 95 17 22-16 47-17 53-17v28q0 6-6 6H23q-6 0-6-6Z" fill="#193C6B"/>
+ <path d="M17 90c34 15 63 12 88 0 28-13 47 6 60-2v18q0 6-6 6H23q-6 0-6-6Z" fill="#1A2851"/>
+ <path d="M55 140h68" stroke="#C7DBFA" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
+"""#.utf8))
     @StateObject private var assertion = WorkAssertion()
     @State private var minutes = 30
     @State private var display = false

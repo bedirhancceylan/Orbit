@@ -28,7 +28,17 @@ struct LegacyFace: View {
         case .github, .pulls, .uptime, .web, .news: DevSourceTile(tile: tile)
         case .aiLimits: LimitsFace(tile:tile)
         case .revenue, .mirror: LocalTile(tile: tile)
-        default: SourceTile(tile: tile)
+        default:
+            if tile.isPreview {
+                let scale=min((tile.size.width-28)/320,(tile.size.height-28)/168)
+                CatalogWeatherArt(entry:.tool(tile.kind))
+                    .environment(\.colorScheme,.dark)
+                    .foregroundStyle(.white)
+                    .background(Color.rgb(0x090b10))
+                    .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
+                    .scaleEffect(scale).frame(width:320*scale,height:168*scale)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            } else {SourceTile(tile:tile)}
         }
     }
 

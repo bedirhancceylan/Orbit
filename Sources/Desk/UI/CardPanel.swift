@@ -41,6 +41,42 @@ final class CardPanel:NSPanel {
 }
 
 extension Desktop {
+    func openCatalogEntry(_ tile:Tile) {
+        if tile.isPreview {editing=tile}
+        else {openStoredCard(tile)}
+    }
+
+    // A stored card never falls through to the catalogue draft route.
+    func openStoredCard(_ tile:Tile,duration:Bool=false) {
+        guard !quitting,!tile.isPreview,item(tile.id)===tile,!isDesktopIdle else{return}
+        guard current.exposed.contains(tile.id),!preferences.hidden,let panel=panels[tile.id],
+              panel.canFit,panel.isVisible else {
+            if window?.isVisible==true {hiddenCardID=tile.id}
+            else if status != nil {
+                let alert=NSAlert()
+                alert.messageText=orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile")
+                alert.addButton(withTitle:orbitText("Vazgeç","Cancel"))
+                alert.addButton(withTitle:orbitText("Göster","Show"))
+                if alert.runModal() == .alertSecondButtonReturn {revealStoredCard(tile.id)}
+            }
+            return
+        }
+        panel.orderFront(nil)
+        showCardPanel(tile)
+        if duration {durationRequest=UUID()}
+    }
+
+    func revealStoredCard(_ id:UUID) {
+        hiddenCardID=nil
+        guard let tile=item(id),writable,!isDesktopIdle,!quitting else{return}
+        if !current.contains(id) {pin(tile);return}
+        if preferences.hidden {toggleVisibility()}
+        if !current.exposed.contains(id) {reveal(id)}
+        guard let panel=panels[id],panel.canFit else {noRoom();return}
+        panel.present()
+        panel.orderFront(nil)
+        showCardPanel(tile)
+    }
     func closeCardPanel(for id:UUID?=nil) {
         guard let panel=cardPanel,id==nil || panel.cardID==id else{return}
         cardPanel=nil

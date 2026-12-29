@@ -59,7 +59,7 @@ struct ShellButton:ButtonStyle {
                     shape.strokeBorder(focused ? style.accent:Color.clear,lineWidth:2)
                 }
                 .contentShape(shape)
-                .opacity(enabled ? 1:0.55)
+                .opacity(enabled ? 1:0.67)
                 .onHover {hover=$0}
                 .animation(reduce ? nil:.easeOut(duration:0.13),value:hover)
                 .animation(reduce ? nil:.easeOut(duration:0.09),value:configuration.isPressed)

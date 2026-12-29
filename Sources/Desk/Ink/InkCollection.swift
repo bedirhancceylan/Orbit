@@ -21,13 +21,13 @@ extension InkDesign {
     }
     var searchKey:String {
         let terms:[Self:String]=[.timer:"Sayaç Zamanlayıcı Timer",
-            .overlap:"Ortak Saat Shared Hours Time Overlap world clock saat dilimi şehir meeting timezone ortak zaman dünya",
+            .overlap:"Ortak Saat Shared Hours Time Overlap world clock saat dilimi şehir meeting timezone ortak zaman dünya iki şehir two cities",
             .lens:"Metin Merceği Text Lens yazı görsel scan image PDF OCR text extract",
-            .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder",
-            .gap:"Boşluğum Focus Window serbest zaman free time takvim calendar odak ajanda agenda",.tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
+            .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder dosya bırak drag files",
+            .gap:"Boşluğum Focus Window serbest zaman free time takvim calendar odak ajanda agenda ara boş zaman",.tasks:"Bugünün Üçü Today’s Three Today's Three tasks görevler",.study:"Ders Odak Study Focus 25 timer sayaç pomodoro",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
-            .network:"Ağ etkinliği Network Activity",.limits:"AI Limitleri AI Limits",
+            .network:"Ağ etkinliği Network Activity",.limits:"AI kullanım sınırları AI Usage Limits AI Limitleri AI Limits",
             .shuttle:"Kampüs servisi Campus Shuttle",.cpu:"CPU ve Bellek CPU & Memory"]
         return PanelID.normalized("Ink 01 "+(terms[self] ?? name)+" "+name+" "+rawValue)
     }
@@ -80,63 +80,6 @@ enum CollectionSection:Int,Identifiable,CaseIterable {
     }
 }
 
-struct InkCollection:View {
-    @ObservedObject var desk:Desktop
-    let width:CGFloat
-    let designs:[InkDesign]
-    let selection:CatalogEntry?
-    private var columns:Int {width<550 || designs.count==1 ? 1:2}
-    private var edge:CGFloat {min(320,floor((width-26*CGFloat(columns-1))/CGFloat(columns)))}
-    var body:some View {
-        LazyVGrid(columns:Array(repeating:GridItem(.fixed(edge),spacing:26),count:columns),spacing:22) {
-            ForEach(designs) {kind in
-                cell(kind).id(CatalogEntry.ink(kind))
-            }
-        }.frame(maxWidth:.infinity)
-    }
-    private func cell(_ kind:InkDesign)->some View {
-        let scale=edge/320,entry=CatalogEntry.ink(kind)
-        let selected=entry==selection || entry.matches(desk.editing)
-        return VStack(spacing:8) {
-            CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:{kind.draft(desk)}) {
-                InkPreview(design:kind,active:desk.editing==nil).allowsHitTesting(false)
-                    .accessibilityHidden(true).scaleEffect(scale).frame(width:edge,height:168*scale)
-                    .overlay(RoundedRectangle(cornerRadius:36*scale,style:.continuous)
-                        .strokeBorder(selected ? Color.accentColor:Color.clear,lineWidth:3))
-                    .contentShape(Rectangle())
-            }.accessibilityLabel(kind.name + orbitText(" önizlemesi"," preview"))
-            HStack(spacing:5) {
-                CatalogButton(desk:desk,key:entry.dragKey+".title",source:{kind.draft(desk)}) {
-                    Text(kind.name).font(.system(size:14,weight:.semibold)).lineLimit(1)
-                        .minimumScaleFactor(0.92).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-                }
-                CatalogActions(desk:desk,entry:entry,group:.all)
-            }.padding(.horizontal,5)
-        }.buttonStyle(.plain)
-    }
-}
-
-struct CatalogActions:View {
-    @ObservedObject var desk:Desktop
-    let entry:CatalogEntry
-    let group:OrbitTab
-    var body:some View {
-        let favorite=entry.isFavorite(desk.board)
-        let star=favorite ? orbitText("Favorilerden çıkar","Remove from favorites"):orbitText("Favorilere ekle","Add to favorites")
-        let add=orbitText("Masaüstüne ekle","Add to desktop")
-        Button {entry.toggleFavorite(in:desk)} label:{
-            Image(systemName:favorite ? "star.fill":"star")
-                .foregroundStyle(favorite ? Color.orange:Color.secondary)
-                .frame(width:30,height:30).contentShape(Rectangle())
-        }.disabled(!desk.writable).help(star).accessibilityLabel(entry.name+", "+star)
-        Button {desk.pin(entry.draft(in:desk,group:group))} label:{
-            Image(systemName:"plus").font(.system(size:13,weight:.bold))
-                .frame(width:28,height:28).background(.primary.opacity(0.08),in:Circle())
-        }.help(add).disabled(!desk.writable || desk.arranging || desk.placement != nil)
-            .accessibilityLabel(entry.name+", "+add)
-    }
-}
-
 struct InkPreview:View {
     let design:InkDesign
     let active:Bool
@@ -185,6 +128,6 @@ extension Desktop {
         for tile in plan {install(tile)}
         tick()
         flush()
-        if failure==nil {message=orbitText("Çalışma düzeni eklendi.","Study layout added.")}
+        if failure==nil {confirmAction(orbitText("Çalışma düzeni eklendi.","Study layout added."))}
     }
 }

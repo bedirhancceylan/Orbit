@@ -72,7 +72,6 @@ struct ForecastRadar: View {
                 .offset(x:10,y:live ? 202 : 220)
             Group {
                 if live {Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
-                else {Text("Demo")}
             }
             .font(.system(size:10,weight:.medium)).foregroundStyle(.white.opacity(0.88))
             .padding(.horizontal,8).frame(height:20).background(.black.opacity(0.53),in:Capsule())

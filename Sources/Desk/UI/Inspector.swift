@@ -1,5 +1,20 @@
 import SwiftUI
 
+/// Fit inside the scroll viewport, never inside the whole window. The header,
+/// footer and native title bar may consume much of a short display.
+struct InspectorFit {
+    static let insetX:CGFloat=18, insetY:CGFloat=15
+    let scale:CGFloat
+    let size:CGSize
+
+    init(size:CGSize,viewport:CGSize) {
+        let width=max(0,viewport.width-2*Self.insetX)
+        let height=max(0,viewport.height-2*Self.insetY)
+        scale=min(1,width/max(1,size.width),height/max(1,size.height))
+        self.size=CGSize(width:size.width*scale,height:size.height*scale)
+    }
+}
+
 struct Inspector: View {
     @ObservedObject var desk:Desktop
     @ObservedObject var tile:Tile
@@ -33,43 +48,45 @@ struct Inspector: View {
                 }
             }.padding(.horizontal,19).frame(height:51)
             Divider()
-            ScrollView{
-                VStack(alignment:.leading,spacing:14){
-                    if !local {preview}
-                    if tile.inkDesign != .gap, let (key,title)=tile.availableMode {
-                        Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
-                            Text(tile.panel?.name ?? "").tag("")
-                            Text(title).tag(key)
-                        }.labelsHidden().pickerStyle(.segmented)
-                        .disabled(tile.timer.paused || tile.timer.running || tile.timer.ringing)
-                    }
-                    if tile.panel == .timer && (tile.timer.paused || tile.timer.running || tile.timer.ringing) && tile.inkDesign != .gap {
-                        Text(orbitText("Modu değiştirmek için sayacı sıfırla.","Reset the timer to change mode."))
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                    VStack(alignment:.leading,spacing:10){content}
-                        .frame(maxWidth:.infinity,alignment:.leading)
-                    Divider()
-                    if tile.panel == nil && !tile.kind.isTimer && tile.kind != .pomodoro {display}
-                    else {DisclosureGroup(orbitText("Görünüm ve konum","Appearance and position")) {
-                        display.padding(.top,10)
-                    }}
-                    if tile.panel != nil {
-                        DisclosureGroup(orbitText("Bilgi ve izinler","Information and permissions")){
-                            properties.padding(.top,8)
+            GeometryReader { viewport in
+                ScrollView{
+                    VStack(alignment:.leading,spacing:14){
+                        if !local {preview(in:viewport.size)}
+                        if tile.inkDesign != .gap, let (key,title)=tile.availableMode {
+                            Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
+                                Text(tile.panel?.name ?? "").tag("")
+                                Text(title).tag(key)
+                            }.labelsHidden().pickerStyle(.segmented)
+                            .disabled(tile.timer.paused || tile.timer.running || tile.timer.ringing)
                         }
-                    }
-                    if !tile.isPreview {
-                        HStack {
-                            Button(orbitText("Kopyasını oluştur","Make a copy")){desk.duplicate(tile)}
-                            Spacer()
-                            Menu(orbitText("Kaldır","Remove")){
-                                if existing {Button(orbitText("Bu profilden kaldır","Remove from profile")){desk.detach(tile)}}
-                                Button(orbitText("Tüm profillerden sil…","Delete from all profiles…"),role:.destructive){desk.remove(tile)}
-                            }.fixedSize()
+                        if tile.panel == .timer && (tile.timer.paused || tile.timer.running || tile.timer.ringing) && tile.inkDesign != .gap {
+                            Text(orbitText("Modu değiştirmek için sayacı sıfırla.","Reset the timer to change mode."))
+                                .font(.callout).foregroundStyle(.secondary)
                         }
-                    }
-                }.padding(.horizontal,18).padding(.vertical,15).disabled(!desk.writable)
+                        VStack(alignment:.leading,spacing:10){content}
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                        Divider()
+                        if tile.panel == nil && !tile.kind.isTimer && tile.kind != .pomodoro {display}
+                        else {DisclosureGroup(orbitText("Görünüm ve konum","Appearance and position")) {
+                            display.padding(.top,10)
+                        }}
+                        if tile.panel != nil {
+                            DisclosureGroup(orbitText("Bilgi ve izinler","Information and permissions")){
+                                properties.padding(.top,8)
+                            }
+                        }
+                        if !tile.isPreview {
+                            HStack {
+                                Button(orbitText("Kopyasını oluştur","Make a copy")){desk.duplicate(tile)}
+                                Spacer()
+                                Menu(orbitText("Kaldır","Remove")){
+                                    if existing {Button(orbitText("Bu profilden kaldır","Remove from profile")){desk.detach(tile)}}
+                                    Button(orbitText("Tüm profillerden sil…","Delete from all profiles…"),role:.destructive){desk.remove(tile)}
+                                }.fixedSize()
+                            }
+                        }
+                    }.padding(.horizontal,InspectorFit.insetX).padding(.vertical,InspectorFit.insetY).disabled(!desk.writable)
+                }
             }
             Divider()
             HStack{
@@ -97,7 +114,8 @@ struct Inspector: View {
                 .frame(width:24,height:24).contentShape(Rectangle())
         }.buttonStyle(.borderless).help(title).accessibilityLabel(title).disabled(!desk.writable)
     }
-    private var preview:some View {
+    private func preview(in viewport:CGSize)->some View {
+        let fit=InspectorFit(size:tile.size,viewport:viewport)
         let sample=tile.panel != nil || tile.isPreview ? tile:Tile(tile.record,preview:true)
         return Card(tile:sample,shadow:false)
             .allowsHitTesting(tile.kind.isTimer || tile.inkDesign != nil)
@@ -106,7 +124,10 @@ struct Inspector: View {
                 if tile.inkDesign == nil {
                     Color.rgb(0x25313b).clipShape(RoundedRectangle(cornerRadius:tile.panel == nil ? 29:tile.cardRadius,style:.continuous))
                 }
-            }.frame(maxWidth:.infinity)
+            }
+            .scaleEffect(fit.scale)
+            .frame(width:fit.size.width,height:fit.size.height)
+            .frame(maxWidth:.infinity)
     }
     private var display:some View {
         VStack(alignment:.leading,spacing:10) {

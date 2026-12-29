@@ -37,4 +37,4 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 
 ---
 
-[Önceki · Bugünkü çalışma](04-bugunku-calisma.md) · [Kart ayarları](../Arayuz.md) · [Sonraki · Dosya İskelesi](dosya-iskelesi.md)
+[Önceki · Bugünkü çalışma](04-bugunku-calisma.md) · [Katalog](../Katalog.md) · [Kart ayarları](../Arayuz.md) · [Sonraki · Dosya İskelesi](dosya-iskelesi.md)

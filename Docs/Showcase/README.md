@@ -44,7 +44,7 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçe
 | Sistem | [Pil](cards/06-pil.md) · [CPU ve Bellek](cards/09-cpu-ve-bellek.md) · [AI Limitleri](cards/11-ai-limitleri.md) · [Ağ etkinliği](cards/12-ag-etkinligi.md) |
 | Windows | [Görevler](cards/windows-gorevler.md) · [Windows Seçkisi](Windows.md#secki) |
 
-[Kart kataloğu](../Catalog.md) · [Masaüstü yerleşimi](Masaustu.md#konum) · [Çalışma geçmişi](Baslangic.md#gecmis) · [Geliştirici notları](Gelistirme.md)
+[Katalog](Katalog.md) · [Kart kataloğu](../Catalog.md) · [Masaüstü yerleşimi](Masaustu.md#konum) · [Çalışma geçmişi](Baslangic.md#gecmis) · [Geliştirici notları](Gelistirme.md)
 
 <a name="hareket"></a>
 

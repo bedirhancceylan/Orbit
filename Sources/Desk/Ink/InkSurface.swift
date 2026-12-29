@@ -11,9 +11,9 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .lens:return orbitText("Metin Merceği","Text Lens")
         case .gap:return orbitText("Boşluğum","Focus Window")
         case .shelf:return orbitText("Dosya İskelesi","File Dock")
-        case .tasks:return orbitText("Bugünün Üçü","Today's Three")
-        case .upcoming:return orbitText("Sıradaki ve Teslimler","Upcoming & Deadlines")
-        case .today:return orbitText("Bugünkü çalışma","Study today")
+        case .tasks:return orbitText("Bugünün Üçü","Today’s Three")
+        case .upcoming:return orbitText("Sıradaki ve teslimler","Upcoming & Deadlines")
+        case .today:return orbitText("Bugünkü çalışma","Study Today")
         case .timer:return orbitText("Sayaç","Timer")
         case .battery:return orbitText("Pil","Battery")
         case .rain:return orbitText("Yağış tahmini","Rain Forecast")
@@ -21,7 +21,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .study:return orbitText("Ders Odak","Study Focus")
         case .cpu:return orbitText("CPU ve bellek","CPU & Memory")
         case .shuttle:return orbitText("Kampüs servisi","Campus Shuttle")
-        case .limits:return orbitText("AI Limitleri","AI Limits")
+        case .limits:return orbitText("AI kullanım sınırları","AI Usage Limits")
         case .network:return orbitText("Ağ etkinliği","Network Activity")
         }
     }
@@ -40,12 +40,14 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .today:return .today(.sample)
         case .timer:return .timer(left:876,total:1500,running:true,caption:orbitText("25 dk","25 min"),study:false,rest:false,canSet:false)
         case .battery:return .battery(0.74,charging:true,plugged:true)
-        case .rain:return .rain((10...20).map{String($0)+":00"},[0.4,0.9,1.3,2.1,3.2,2.6,1.8,1.1,0.5,0.2,0],selected:4)
+        case .rain:
+            let samples=ForecastExamples.weather.hourlyRain
+            return .rain(samples.map(\.hour),samples.map(\.mm),selected:4)
         case .music:return .music("Sunlit","Mira West",playing:true,position:0.34,canSeek:false)
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
         case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
-        case .limits:return .limits([.init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:"16:40"),.init(label:orbitText("7 gün","7 days"),remaining:42,renewal:orbitText("Cuma","Friday"))])
+        case .limits:return .limits([.init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:OrbitFormat.current.time(Date(timeIntervalSince1970:60_000),zone:TimeZone(secondsFromGMT:0)!)),.init(label:orbitText("7 gün","7 days"),remaining:42,renewal:orbitText("Cuma","Friday"))])
         case .network:return .network(.example)
         }
     }
