@@ -46,7 +46,13 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 
 **Keyif → Müzik** bağlandığında açık Apple Music veya Spotify uygulamasıyla Apple Events üzerinden haberleşir. Başlık ve sanatçı görünür. Oynat, duraklat, önceki ve sonraki düğmelerini kullanabilirsin. Bu görünüm kapak görseli indirmez. Albüm kapağı ve parça içinde ileri ya da geri gitmek için **Tümü → [Now Playing](Personal.md)** kartını kullan.
 
-**Ayna** yalnızca **Kamerayı aç** düğmesi ve macOS izni ile çalışır. AVFoundation önizlemesi ses girişi veya dosya çıktısı oluşturmaz. Pencere tamamen kapandığında macOS’un occlusion bildirimi, uyku veya kullanıcı değişimi kamerayı durdurur. Kısmen görünür pencere açık kabul edilir. Yeniden başlatmak için düğmeye bas.
+<img src="Showcase/assets/cards/ayna.png" width="264" alt="Ayna önizlemesi, kamera kapalı.">
+
+*Mac kataloğunda kamera kapalıyken görünen örnek · [İngilizce görünüm](Showcase/assets/cards/ayna-en.png)*
+
+**Ayna** kartını masaüstüne ekle. Görüşmeden önce kadrajını kontrol etmek için **Kamerayı aç**’a bas ve macOS kamera iznini ver. Kart görüntüyü yerel olarak gösterir. Ses almaz ve video dosyası kaydetmez. **Yuvarlak** seçeneğiyle görüntünün şeklini değiştirebilirsin.
+
+Kamerayı durdurmak için **Kapat**’a bas. Kart tamamen gizlendiğinde, Mac uyuduğunda veya kullanıcı değiştiğinde kamera durur. Kısmen görünen bir kart açık kalabilir. Yeniden başlatmak için **Kamerayı aç**’a tekrar bas.
 
 ## AI Limitleri
 

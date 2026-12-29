@@ -8,7 +8,12 @@ struct LocalTile: View {
         Group {
             if tile.kind == .mirror {
                 if tile.isPreview {
-                    WorkGuide("camera","Yerleştirdikten sonra kamerayı aç. Ayna yalnızca önizleme gösterir, kayıt yapmaz.")
+                    VStack(spacing:10) {
+                        Text(orbitText("Ayna","Mirror")).workType(19,WorkInk.white,.bold)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                        LocalMirrorIdle()
+                        WorkButton(orbitText("Kamerayı aç","Open camera"),WorkInk.ice,symbol:"video"){}
+                    }
                 } else {
                     LocalMirror()
                 }
@@ -191,85 +196,106 @@ struct LocalSalesFace:View {
 }
 
 /// All session configuration, starting and stopping are serialized away from the UI thread.
-private final class LocalCamera: ObservableObject, @unchecked Sendable {
-    let session = AVCaptureSession()
-    let queue = DispatchQueue(label:"Kiyi.camera.session")
-    @Published var wanted = false
-    @Published var running = false
-    @Published var error = ""
-    private var request = UUID()
-
+private final class LocalCamera:ObservableObject,@unchecked Sendable {
+    enum Issue {
+        case permission,unavailable,start
+        var label:String {
+            switch self {
+            case .permission:return orbitText("Kamera erişimi kapalı.","Camera access off.")
+            case .unavailable:return orbitText("Kamera bulunamadı.","No camera available.")
+            case .start:return orbitText("Kamera başlatılamadı.","Couldn’t start the camera.")
+            }
+        }
+    }
+    let session=AVCaptureSession()
+    private let queue=DispatchQueue(label:"Orbit.mirror.session")
+    @Published private(set) var wanted=false
+    @Published private(set) var running=false
+    @Published private(set) var issue:Issue?
+    private let lock=NSLock()
+    private var request:UUID?
+    private func matches(_ id:UUID)->Bool {lock.withLock{request==id}}
     @MainActor func start() {
-        guard !wanted else { return }
-        error = ""
-        let id = UUID()
-        request = id
-        wanted = true
+        guard !wanted else{return}
+        issue=nil
+        let id=UUID()
+        lock.withLock {request=id}
+        wanted=true
         Task {
-            let allowed = await AVCaptureDevice.requestAccess(for:.video)
-            guard wanted, request == id else { return }
-            guard allowed else { wanted = false; error = "Kamera izni verilmedi."; return }
+            let allowed:Bool
+            switch AVCaptureDevice.authorizationStatus(for:.video) {
+            case .authorized:allowed=true
+            case .notDetermined:allowed=await AVCaptureDevice.requestAccess(for:.video)
+            default:allowed=false
+            }
+            guard wanted,matches(id) else{return}
+            guard allowed else{wanted=false;issue = .permission;return}
             queue.async { [self] in
-                if session.inputs.isEmpty {
-                    guard let device = AVCaptureDevice.default(for:.video),
-                          let input = try? AVCaptureDeviceInput(device:device),session.canAddInput(input) else {
-                        DispatchQueue.main.async { [weak self] in
-                            guard self?.request == id else { return }
-                            self?.error = "Kameraya ulaşılamadı."
-                            self?.wanted = false
-                        }
-                        return
+                guard matches(id) else{return}
+                guard let device=AVCaptureDevice.default(for:.video),
+                      let input=try? AVCaptureDeviceInput(device:device),session.canAddInput(input) else{
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self,matches(id) else{return}
+                        issue = .unavailable
+                        stop()
                     }
-                    session.beginConfiguration()
-                    if session.canSetSessionPreset(.vga640x480) { session.sessionPreset = .vga640x480 }
-                    session.addInput(input)
-                    session.commitConfiguration()
+                    return
                 }
+                session.beginConfiguration()
+                if session.canSetSessionPreset(.hd1280x720){session.sessionPreset = .hd1280x720}
+                session.addInput(input)
+                session.commitConfiguration()
+                guard matches(id) else{return}
                 session.startRunning()
-                let ok = session.isRunning
+                let ok=session.isRunning
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, request == id else { return }
-                    running = ok
-                    if !ok { error = "Kamera başlatılamadı."; wanted = false }
+                    guard let self,matches(id) else{return}
+                    running=ok
+                    if !ok {issue = .start;stop()}
                 }
             }
         }
     }
     @MainActor func stop() {
-        request = UUID()
-        running = false
-        wanted = false
-        let session = self.session
-        queue.async { if session.isRunning { session.stopRunning() } }
+        guard wanted || running else{return}
+        lock.withLock {request=nil}
+        running=false
+        wanted=false
+        let session=self.session
+        queue.async {
+            if session.isRunning {session.stopRunning()}
+            for input in session.inputs {session.removeInput(input)}
+        }
     }
-
     deinit {
-        let session = self.session
-        queue.async { if session.isRunning { session.stopRunning() } }
+        let session=self.session
+        queue.async {if session.isRunning {session.stopRunning()}}
     }
 }
 
-private final class LocalCaptureView: NSView {
-    let preview = AVCaptureVideoPreviewLayer()
-    weak var camera: LocalCamera?
-    var visible: ((Bool)->Void)?
+private final class LocalCaptureView:NSView {
+    let preview=AVCaptureVideoPreviewLayer()
+    weak var camera:LocalCamera?
     init(camera:LocalCamera) {
-        self.camera = camera
+        self.camera=camera
         super.init(frame:.zero)
-        wantsLayer = true
-        preview.session = camera.session
+        wantsLayer=true
+        preview.session=camera.session
         preview.videoGravity = .resizeAspectFill
         layer?.addSublayer(preview)
     }
-    required init?(coder:NSCoder) { fatalError() }
+    required init?(coder:NSCoder){nil}
     override func layout() {
         super.layout()
-        preview.frame = bounds
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        preview.frame=bounds
+        CATransaction.commit()
     }
     func mirror() {
-        guard let connection = preview.connection, connection.isVideoMirroringSupported else { return }
-        connection.automaticallyAdjustsVideoMirroring = false
-        connection.isVideoMirrored = true
+        guard let connection=preview.connection,connection.isVideoMirroringSupported else{return}
+        connection.automaticallyAdjustsVideoMirroring=false
+        connection.isVideoMirrored=true
     }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -281,59 +307,83 @@ private final class LocalCaptureView: NSView {
         updateVisibility()
     }
     @objc func updateVisibility() {
-        let onScreen = window?.occlusionState.contains(.visible) == true
-        if !onScreen && camera?.wanted == true { camera?.stop() }
-        visible?(onScreen)
+        if window?.occlusionState.contains(.visible) != true || isHiddenOrHasHiddenAncestor {camera?.stop()}
     }
 }
 
-private struct LocalPreview: NSViewRepresentable {
-    @ObservedObject var camera: LocalCamera
-    @Binding var onScreen:Bool
-    func makeNSView(context:Context) -> LocalCaptureView {
-        let view = LocalCaptureView(camera:camera)
-        view.visible = { state in DispatchQueue.main.async { onScreen = state } }
-        return view
-    }
-    func updateNSView(_ view:LocalCaptureView,context:Context) {
-        if camera.running { view.mirror() }
-    }
-    static func dismantleNSView(_ view:LocalCaptureView,coordinator:()) {
-        view.visible = nil
-        view.camera?.stop()
-        view.preview.session = nil
-    }
+private struct LocalPreview:NSViewRepresentable {
+    @ObservedObject var camera:LocalCamera
+    func makeNSView(context:Context)->LocalCaptureView {LocalCaptureView(camera:camera)}
+    func updateNSView(_ view:LocalCaptureView,context:Context){if camera.running {view.mirror()}}
+    static func dismantleNSView(_ view:LocalCaptureView,coordinator:()) {view.preview.session=nil}
 }
 
-private struct LocalMirror: View {
-    @StateObject private var camera = LocalCamera()
-    @State private var onScreen = false
-    @State private var round = true
-    var body: some View {
-        VStack(spacing:8) {
-            HStack {
-                WorkHeading("Ayna","camera")
-                Spacer()
-                Toggle("Yuvarlak",isOn:$round)
-            }
+private struct LocalMirrorIdle:View {
+    var body:some View {
+        VStack(spacing:13) {
             ZStack {
-                LocalPreview(camera:camera,onScreen:$onScreen)
-                    .clipShape(RoundedRectangle(cornerRadius:round ? 120 : 14))
-                    .frame(width:236,height:236).opacity(camera.running ? 1 : 0)
-                if !camera.running {
-                    WorkGuide("video",camera.wanted ? "Kamera bekleniyor…" : camera.error.isEmpty ?
-                        "Yalnızca canlı önizleme. Ses alınmaz, kayıt yapılmaz. Pencere tamamen örtülünce kamera durur." : camera.error)
+                Ellipse().fill(LinearGradient(colors:[Color.rgb(0x86b8ec),.rgb(0xc3e0fd),
+                                                      .rgb(0x65719c),.rgb(0x3c476f)],startPoint:.topLeading,endPoint:.bottomTrailing))
+                HStack(spacing:8) {
+                    Rectangle().fill(.white.opacity(0.23)).frame(width:16)
+                    Rectangle().fill(.white.opacity(0.2)).frame(width:6)
+                }.rotationEffect(.degrees(39))
+            }
+            .frame(width:94,height:121).clipShape(Ellipse())
+            .overlay(Ellipse().stroke(LinearGradient(colors:[WorkInk.gray,WorkInk.white,WorkInk.track],
+                                                startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:4))
+            .accessibilityHidden(true)
+            Text(orbitText("Kamera kapalı","Camera off")).workType(17,WorkInk.white,.semibold)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+    }
+}
+
+private struct LocalMirror:View {
+    @StateObject private var camera=LocalCamera()
+    @State private var onScreen=false
+    @State private var round=true
+    var body:some View {
+        VStack(spacing:10) {
+            HStack {
+                Text(orbitText("Ayna","Mirror")).workType(19,WorkInk.white,.bold)
+                Spacer()
+                if camera.running {
+                    Label(orbitText("Açık","On"),systemImage:"video.fill").workType(14,WorkInk.mint)
+                    Toggle(orbitText("Yuvarlak","Round"),isOn:$round).widgetInput()
                 }
             }
-            Button(camera.wanted ? "Kapat" : "Kamerayı aç") {
-                if camera.wanted { camera.stop() } else { camera.start() }
-            }.disabled(!onScreen).buttonStyle(.borderedProminent)
+            if camera.running {
+                LocalPreview(camera:camera)
+                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .aspectRatio(round ? 1:4/3,contentMode:.fit)
+                    .clipShape(RoundedRectangle(cornerRadius:round ? 160:14))
+            } else if camera.wanted {
+                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .accessibilityLabel(orbitText("Kamera bekleniyor","Waiting for camera"))
+            } else {LocalMirrorIdle()}
+            if let issue=camera.issue {Text(issue.label).workType(14,WorkInk.ember)}
+            HStack {
+                if camera.issue == .permission {
+                    WorkButton(orbitText("Ayarlar","Settings"),symbol:"gearshape"){
+                        if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"){
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+                WorkButton(camera.wanted ? orbitText("Kapat","Close"):orbitText("Kamerayı aç","Open camera"),
+                           camera.wanted ? WorkInk.ember:WorkInk.ice,symbol:camera.wanted ? "video.slash":"video"){
+                    if camera.wanted {camera.stop()} else if onScreen {camera.start()}
+                }.disabled(!onScreen && !camera.wanted)
+            }
         }
-        .onDisappear { camera.stop() }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) { _ in
+        .background{MeterVisibility(visible:$onScreen)}
+        .onChange(of:onScreen){_,visible in if !visible {camera.stop()}}
+        .workHideSensitive{camera.stop()}
+        .onDisappear{camera.stop()}
+        .onReceive(NotificationCenter.default.publisher(for:AVCaptureSession.wasInterruptedNotification,object:camera.session)){_ in
             camera.stop()
         }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for:AVCaptureSession.runtimeErrorNotification,object:camera.session)){_ in
             camera.stop()
         }
     }
