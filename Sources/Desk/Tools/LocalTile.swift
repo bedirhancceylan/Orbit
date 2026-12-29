@@ -22,92 +22,171 @@ struct LocalTile: View {
     }
 }
 
-private struct LocalImport: View {
-    @State private var sales: LocalRevenue?
-    @State private var source: URL?
-    @State private var busy = false
-    @State private var error = ""
-    @State private var currency = ""
-    @State private var period = "Tümü"
-
-    var body: some View {
-        VStack(alignment:.leading,spacing:10) {
+struct LocalImport:View {
+    @State private var sales:LocalRevenue?
+    @State private var source:URL?
+    @State private var request:UUID?
+    @State private var loaded:Date?
+    @State private var issue:LocalReadError?
+    @State private var failed=false
+    @State private var currency=""
+    @State private var period=0
+    var body:some View {
+        VStack(alignment:.leading,spacing:9) {
             HStack {
-                WorkHeading("Gelir özeti","chart.pie")
-                Spacer()
+                Text(orbitText("CSV gelir özeti","CSV revenue")).workType(18,WorkInk.white,.bold)
+                Spacer(minLength:1)
                 if source != nil {
-                    Button("Yenile",systemImage:"arrow.clockwise") { if let source { load(source) } }.labelStyle(.iconOnly)
-                    Button("Kapat") { reset() }
+                    WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
+                        request=UUID()
+                    }.disabled(request != nil)
+                    WorkButton(orbitText("Kapat","Close"),symbol:"xmark",iconOnly:true){reset()}
                 }
-                Button("CSV seç") {
-                    let type = UTType.commaSeparatedText
-                    if let url = workChoose([type]).first { load(url) }
-                }
-            }.disabled(busy)
-            if busy { ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity) }
-            else if let sales { revenue(sales) }
-            else {
-                WorkGuide("tablecells", "CSV başlıkları\namount, currency, date\n\nÖrnek satır\n120.50, TRY, 2026-03-21\n\nİadeler için eksi tutar kullan.")
+                WorkButton(failed ? orbitText("Yeniden seç","Choose again"):orbitText("CSV seç","Choose CSV"),
+                           symbol:"folder",iconOnly:source != nil) {
+                    guard let url=workChoose([.commaSeparatedText]).first else{return}
+                    reset()
+                    source=url
+                    request=UUID()
+                }.disabled(request != nil)
             }
-            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.orange) }
-            if let source {
-                Text(source.lastPathComponent).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-            } else if !busy {
-                Text("Yerel dosya • 32 MB sınırı • Kaydedilmez").font(.caption).foregroundStyle(.secondary)
+            if request != nil {
+                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
+            } else if let sales,let loaded {
+                LocalSalesFace(data:sales,loaded:loaded,currency:$currency,period:$period)
+            } else {
+                Spacer()
+                Image(systemName:"tablecells").font(.system(size:34)).foregroundStyle(WorkInk.mint)
+                if failed {
+                    Text(issue?.errorDescription ?? orbitText("Dosyaya erişilemiyor.","File unavailable."))
+                        .font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.ember)
+                } else {
+                    Text(orbitText("Tutar, para birimi, tarih","Amount, currency, date")).workType(17,WorkInk.white,.semibold)
+                    Text(orbitText("İadeler için eksi tutar kullan.","Enter refunds as negative amounts.")).workType(14,WorkInk.gray)
+                }
+                Spacer()
+                Text(orbitText("Yerel dosya · en çok 32 MB","Local file · up to 32 MB")).workType(13,WorkInk.gray)
             }
         }
-    }
-
-    func revenue(_ data:LocalRevenue) -> some View {
-        let summary = data.group(currency,period:period == "Tümü" ? nil : period == "Bugün" ? .day : .month)
-        let missing = data.entries.filter { $0.date == nil }.count
-        return VStack(alignment:.leading,spacing:9) {
-            HStack {
-                Picker("Dönem",selection:$period) {
-                    ForEach(["Tümü","Bugün","Bu ay"],id:\.self) { Text($0) }
-                }.labelsHidden().pickerStyle(.segmented)
-                Picker("Birim",selection:$currency) {
-                    ForEach(data.currencies,id:\.self) { Text($0) }
-                }.labelsHidden().fixedSize()
-            }
-            Text(summary.net.formatted()).font(.system(size:32,weight:.semibold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.6)
-            Text("İadeler sonrası toplam • \(currency)").font(.caption)
-            HStack {
-                metric("Satış • \(summary.payments)",summary.sales.formatted())
-                metric("İade • \(summary.reversals)",summary.refunds.formatted())
-            }
-            Spacer(minLength:0)
-            Text("Atlanan \(data.skipped) satır. Tarihsiz \(missing) satır yalnızca Tümü görünümünde.").font(.caption2)
-        }
-    }
-    func metric(_ label:String,_ value:String) -> some View {
-        VStack(alignment:.leading,spacing:3) {
-            Text(value).lineLimit(1).minimumScaleFactor(0.5).font(.system(.headline,design:.rounded)).monospacedDigit()
-            Text(label).font(.caption).foregroundStyle(.secondary)
-        }.frame(maxWidth:.infinity,alignment:.leading).padding(8).workCard()
-    }
-
-    func reset() {
-        error = ""
-        sales = nil
-        source = nil
-        period = "Tümü"
-        currency = ""
-    }
-
-    func load(_ url:URL) {
-        reset()
-        busy = true
-        Task {
-            defer { busy = false }
+        .onDisappear{reset()}
+        .workHideSensitive{reset()}
+        .task(id:request){
+            guard let id=request,let url=source else{return}
+            issue=nil
+            failed=false
+            sales=nil
+            loaded=nil
             do {
-                sales = try await Task.detached(priority:.utility) {
+                let data=try await Task.detached(priority:.utility){
                     try LocalRevenue.read(localReadText(url))
                 }.value
-                currency = sales?.currencies.first ?? ""
-                source = url
-            } catch { self.error = error.localizedDescription }
+                guard !Task.isCancelled,request==id else{return}
+                if !data.currencies.contains(currency) {currency=data.currencies.first ?? ""}
+                sales=data
+                loaded = .now
+            } catch {
+                guard !Task.isCancelled,request==id else{return}
+                source=nil
+                failed=true
+                issue=error as? LocalReadError
+            }
+            request=nil
         }
+    }
+    private func reset(){
+        request=nil
+        issue=nil
+        failed=false
+        sales=nil
+        source=nil
+        loaded=nil
+        period=0
+        currency=""
+    }
+}
+
+struct LocalSalesFace:View {
+    let data:LocalRevenue
+    let loaded:Date
+    @Binding var currency:String
+    @Binding var period:Int
+    private var format:OrbitFormat {OrbitFormat.current}
+    private var calendar:Calendar {
+        var cal=Calendar(identifier:.gregorian)
+        cal.timeZone = .autoupdatingCurrent
+        return cal
+    }
+    var body:some View {
+        let granularity:Calendar.Component?=period==0 ? nil:period==1 ? .day:.month
+        let summary=data.group(currency,period:granularity,now:loaded,calendar:calendar)
+        let missing=data.entries.lazy.filter{$0.currency==currency && $0.date==nil}.count
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Picker(orbitText("Dönem","Period"),selection:$period) {
+                    Text(orbitText("Tümü","All")).tag(0)
+                    Text(orbitText("Bugün","Today")).tag(1)
+                    Text(orbitText("Bu ay","Month")).tag(2)
+                }.labelsHidden().pickerStyle(.segmented).widgetInput()
+                Picker(orbitText("Birim","Currency"),selection:$currency) {
+                    ForEach(data.currencies,id:\.self){Text($0)}
+                }.labelsHidden().fixedSize().widgetInput()
+            }
+            if summary.payments+summary.reversals==0 {
+                Text(orbitText("Bu dönemde işlem yok.","No entries for this period.")).workType(17,WorkInk.gray)
+                    .frame(maxHeight:.infinity)
+            } else {
+                HStack(alignment:.firstTextBaseline) {
+                    Text("Net").workType(14,WorkInk.gray)
+                    Text(WorkMath.render(summary.net)).workType(30,WorkInk.white,.bold,minimum:0.54)
+                        .help(WorkMath.render(summary.net))
+                    Text(currency).workType(15)
+                }
+                bars(summary)
+                HStack(alignment:.top) {
+                    metric(orbitText("İade","Refund")+" · \(summary.reversals)",amount:-summary.refunds,color:WorkInk.pink)
+                    Spacer(minLength:6)
+                    metric(orbitText("Brüt","Gross")+" · \(summary.payments)",amount:summary.sales,color:WorkInk.mint)
+                }
+                if let first=summary.start,let last=summary.end {
+                    let a=format.date(first,template:"d MMM y"),b=format.date(last,template:"d MMM y")
+                    Text(orbitText("İşlemler","Entries")+" · "+(a==b ? a:a+" – "+b)).workType(12,WorkInk.gray)
+                }
+            }
+            Spacer(minLength:0)
+            if let line=data.firstIssue {
+                Text(orbitText("Atlanan satır","Skipped rows")+" · \(data.skipped)  "+orbitText("İlk hata","First error")+" · \(line)")
+                    .workType(12,WorkInk.ember)
+            }
+            if missing>0 {
+                Text(orbitText("Tarihsiz kayıtlar yalnızca Tümü’nde","Undated items only in All")+" · \(missing)")
+                    .workType(12,WorkInk.gray)
+            }
+            Text(orbitText("Okundu","Imported")+" · "+format.date(loaded,template:"d MMM y")+" · "+format.time(loaded,seconds:true))
+                .workType(12,WorkInk.gray)
+        }
+        .monospacedDigit()
+    }
+    private func metric(_ name:String,amount:Decimal,color:Color)->some View {
+        let text=WorkMath.render(amount)
+        return VStack(alignment:.leading,spacing:2) {
+            Text(name).workType(12,WorkInk.gray)
+            Text(text).workType(16,color,.semibold).help(text)
+        }
+    }
+    private func bars(_ summary:LocalRevenue.Group)->some View {
+        GeometryReader {space in
+            let left=NSDecimalNumber(decimal:summary.refunds).doubleValue
+            let right=NSDecimalNumber(decimal:summary.sales).doubleValue
+            let total=max(left,right,Double.leastNonzeroMagnitude)
+            let size=max(0,space.size.width/2-6)
+            HStack(spacing:4) {
+                RoundedRectangle(cornerRadius:4).fill(WorkInk.pink.gradient)
+                    .frame(width:size*(left/total),height:16).frame(maxWidth:.infinity,alignment:.trailing)
+                Capsule().fill(WorkInk.white).frame(width:2,height:24)
+                RoundedRectangle(cornerRadius:4).fill(WorkInk.mint.gradient)
+                    .frame(width:size*(right/total),height:16).frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }.frame(height:24).accessibilityHidden(true)
     }
 }
 

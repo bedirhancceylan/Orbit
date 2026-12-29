@@ -368,3 +368,34 @@ private struct ClockFlap: View {
         }.accessibilityElement(children: .ignore).accessibilityLabel(number)
     }
 }
+
+enum ClockInk {
+    static var locale:Locale {OrbitFormat.current.locale}
+    private static func ink(_ dark:Int,_ light:Int)->Color {
+        Color(nsColor:NSColor(name:nil){appearance in
+            let n=appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? dark:light
+            return NSColor(srgbRed:CGFloat(n>>16)/255,green:CGFloat(n>>8&255)/255,blue:CGFloat(n&255)/255,alpha:1)
+        })
+    }
+    static let black=ink(0x090b10,0xffffff),white=ink(0xf7f9fc,0x151920),gray=ink(0xbbc2cf,0x505969)
+    static let plate=ink(0x20232a,0xebedf1),track=ink(0x343844,0xc6cad2),mint=ink(0x91f5d2,0x096b58)
+    static let ember=ink(0xff8661,0xbd431f),gold=ink(0xffce74,0x996010),ice=ink(0x65e7e1,0x006d72)
+    static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
+    static func percent(_ value:Double)->String {
+        let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
+        return OrbitFormat.current.percent(Double(tenths)/10,digits:tenths%10==0 ? 0:1)
+    }
+    static func duration(_ minutes:Int)->String {
+        OrbitFormat.current.duration(minutes:minutes)
+    }
+}
+
+struct ClockPressure:ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) var reduced
+    @Environment(\.isEnabled) var enabled
+    func makeBody(configuration:Configuration)->some View {
+        configuration.label.opacity(!enabled ? 0.42:configuration.isPressed ? 0.74:1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.94:1)
+            .animation(reduced ? nil:.easeOut(duration:0.09),value:configuration.isPressed)
+    }
+}

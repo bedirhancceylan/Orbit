@@ -1,12 +1,17 @@
 import Foundation
 
-enum LocalReadError: String, LocalizedError {
-    case oversize = "En fazla 32 MB büyüklüğünde bir dosya seç."
-    case format = "Dosya UTF-8 olarak okunamıyor."
-    case csv = "CSV’de amount veya tutar sütunu gerekli. Tarih ve para birimi isteğe bağlı."
-    case values = "Geçerli tutar bulunamadı."
-    case table = "Daha küçük bir tablo seç. En fazla 100.000 kayıt, 256 sütun ve bir milyon ayraç desteklenir."
-    var errorDescription: String? { rawValue }
+enum LocalReadError:LocalizedError {
+    case oversize,format,csv,values,table,badRow(Int)
+    var errorDescription:String? {
+        switch self {
+        case .oversize:return orbitText("En fazla 32 MB büyüklüğünde bir dosya seç.","Choose a file up to 32 MB.")
+        case .format:return orbitText("UTF-8 dosyası seç.","Choose a UTF-8 file.")
+        case .csv:return orbitText("Satır 1 · Tutar sütunu eksik.","Line 1 · Missing amount column.")
+        case .values:return orbitText("Geçerli tutar bulunamadı.","No valid amount found.")
+        case .table:return orbitText("Tablo çok büyük. Daha küçük bir dosya seç.","Table too large. Choose a smaller file.")
+        case .badRow(let line):return orbitText("Hatalı satır","Invalid line")+" \(line)"
+        }
+    }
 }
 
 /// Explicit, bounded import. Neither source paths nor parsed content are saved.
@@ -26,6 +31,9 @@ struct LocalRevenue {
         var refunds: Decimal = 0
         var payments = 0
         var reversals = 0
+        var start:Date?
+        var end:Date?
+        var undated=0
         var net: Decimal { sales - refunds }
     }
     struct Entry {
@@ -35,6 +43,7 @@ struct LocalRevenue {
     }
     var entries = [Entry]()
     var skipped = 0
+    var firstIssue:Int?
     var currencies: [String] { Set(entries.map(\.currency)).sorted() }
 
     func group(_ currency:String, period:Calendar.Component? = nil, now:Date = .now, calendar:Calendar = .current) -> Group {
@@ -42,8 +51,12 @@ struct LocalRevenue {
         var result = Group()
         for row in entries where row.currency == currency {
             if let window {
-                guard let date = row.date,window.contains(date) else { continue }
+                guard let date=row.date,date>=window.start,date<window.end else{continue}
             }
+            if let date=row.date {
+                result.start=min(result.start ?? date,date)
+                result.end=max(result.end ?? date,date)
+            } else {result.undated += 1}
             if row.amount >= 0 {
                 result.sales += row.amount
                 result.payments += 1
@@ -60,7 +73,7 @@ struct LocalRevenue {
         let separator: Character = first.contains(";") ? ";" : ","
         let rows = try csvRows(input,separator:separator)
         guard let head = rows.first else { throw LocalReadError.csv }
-        let fields = head.map { $0.replacingOccurrences(of:"\u{feff}",with:"").trimmingCharacters(in:.whitespacesAndNewlines)
+        let fields = head.fields.map { $0.replacingOccurrences(of:"\u{feff}",with:"").trimmingCharacters(in:.whitespacesAndNewlines)
             .lowercased().replacingOccurrences(of:"_",with:" ") }
         guard let amount = fields.firstIndex(where:{ ["amount","tutar","total","gross","revenue"].contains($0) }) else {
             throw LocalReadError.csv
@@ -74,41 +87,65 @@ struct LocalRevenue {
         format.calendar = Calendar(identifier:.gregorian)
         format.timeZone = calendar.timeZone
         format.dateFormat = "yyyy-MM-dd"
-        let internet = ISO8601DateFormatter()
-        for row in rows.dropFirst() {
+        let internet=ISO8601DateFormatter()
+        let precise=ISO8601DateFormatter()
+        precise.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        let timestamp=DateFormatter()
+        timestamp.locale=locale
+        timestamp.calendar=format.calendar
+        timestamp.timeZone=fields.contains("created (utc)") ? .gmt:calendar.timeZone
+        timestamp.dateFormat="yyyy-MM-dd HH:mm:ss"
+        for record in rows.dropFirst() {
+            let row=record.fields
             func cell(_ i:Int?) -> String {
                 guard let i, row.indices.contains(i) else { return "" }
                 return row[i].trimmingCharacters(in:.whitespacesAndNewlines)
             }
             let source = cell(amount).replacingOccurrences(of:",",with:".")
             let code = cell(currency).uppercased()
-            guard source.range(of:#"^[+-]?[0-9]{1,18}(\.[0-9]{1,8})?$"#,options:.regularExpression) != nil,
+            let rawDate=cell(date)
+            let day=rawDate.isEmpty ? nil:internet.date(from:rawDate) ?? precise.date(from:rawDate)
+                ?? (rawDate.count==10 ? format.date(from:rawDate):timestamp.date(from:rawDate))
+            guard rawDate.isEmpty || day != nil,row.count<=fields.count,source.range(of:#"^[+-]?[0-9]{1,18}(\.[0-9]{1,8})?$"#,options:.regularExpression) != nil,
                   code.isEmpty || code.range(of:#"^[A-Z]{3}$"#,options:.regularExpression) != nil,
                   let number = Decimal(string:source,locale:locale) else {
+                if result.firstIssue==nil {result.firstIssue=record.line}
                 result.skipped += 1
                 continue
             }
-            let rawDate = cell(date)
-            let day = rawDate.isEmpty ? nil : (internet.date(from:rawDate) ?? format.date(from:String(rawDate.prefix(10))))
             result.entries.append(Entry(date:day,currency:code.isEmpty ? "—" : code,amount:number))
         }
-        guard !result.entries.isEmpty else { throw LocalReadError.values }
+        guard !result.entries.isEmpty else {
+            if let line=result.firstIssue {throw LocalReadError.badRow(line)}
+            throw LocalReadError.values
+        }
         return result
     }
 
-    private static func csvRows(_ text:String, separator:Character) throws -> [[String]] {
-        var rows = [[String]](), row = [String](), field = ""
+    private struct CSVRecord {
+        var line:Int
+        var fields:[String]
+    }
+    private static func csvRows(_ text:String,separator:Character)throws->[CSVRecord] {
+        var rows=[CSVRecord](),row=[String](),field=""
+        var line=1,start=1
+        var closed=false
         var cells = 0
         var quoted = false
         var iterator = text.makeIterator()
-        while let c = iterator.next() {
+        while let c=iterator.next() {
+            if closed,c != separator,!c.isNewline {throw LocalReadError.badRow(start)}
+            if c.isNewline {line += 1}
             if c == "\"" {
                 if quoted {
                     var peek = iterator
                     if peek.next() == "\"" { field.append("\""); iterator = peek; continue }
                 }
+                if !quoted,!field.isEmpty {throw LocalReadError.badRow(start)}
                 quoted.toggle()
+                closed = !quoted
             } else if c == separator && !quoted {
+                closed=false
                 cells += 1
                 guard cells <= 1_000_000, row.count < 255 else { throw LocalReadError.table }
                 row.append(field)
@@ -117,8 +154,10 @@ struct LocalRevenue {
                 row.append(field)
                 if row.count > 1 || !field.isEmpty {
                     guard rows.count <= 100_000 else { throw LocalReadError.table }
-                    rows.append(row)
+                    rows.append(CSVRecord(line:start,fields:row))
                 }
+                closed=false
+                start=line
                 row = []
                 field = ""
             } else { field.append(c) }
@@ -126,8 +165,9 @@ struct LocalRevenue {
         if !row.isEmpty || !field.isEmpty {
             guard rows.count <= 100_000 else { throw LocalReadError.table }
             row.append(field)
-            rows.append(row)
+            rows.append(CSVRecord(line:start,fields:row))
         }
-        return quoted ? [] : rows
+        if quoted {throw LocalReadError.badRow(start)}
+        return rows
     }
 }

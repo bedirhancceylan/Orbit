@@ -56,9 +56,9 @@ Claude, Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıc
 
 ## Yerel CSV’den gelir özeti
 
-Dosyayı kendin seçersin. **Yenile** aynı dosyayı tekrar okur. **Kapat** ile oturumdaki seçim bırakılır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
+**CSV seç**’e basıp yerel dosyanı aç. **Yenile** aynı dosyayı tekrar okur. **Kapat** ile oturumdaki seçim bırakılır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
 
-**Gelir** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Desteklenen başlık örneği aşağıda.
+**CSV gelir özeti** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Desteklenen başlık örneği aşağıda.
 
 ```csv
 date,currency,amount
@@ -66,6 +66,12 @@ date,currency,amount
 2026-03-21,TRY,-5.25
 2026-03-22,EUR,8.00
 ```
+
+<img src="Showcase/assets/cards/csv-gelir.png" width="340" alt="TRY seçili. Bir ödeme 125,25 TL, bir iade 5,25 TL. Net tutar 120 TL.">
+
+*Örnek dosyanın TRY özeti · [İngilizce görünüm](Showcase/assets/cards/csv-gelir-en.png)*
+
+**Tümü** seçiliyken TRY ile 125,25 TL brüt ve 5,25 TL iade görürsün. Net tutar 120 TL’dir. Para birimini EUR olarak değiştirince yalnızca 8 avroluk işlem görünür. **Bugün** ve **Bu ay**, dosyanın okunduğu tarihe göre filtreler. Kartın altında işlemlerin tarihlerini ve dosyanın en son ne zaman okunduğunu ayrı ayrı görebilirsin.
 
 `tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
 

@@ -88,6 +88,16 @@ enum WorkMath {
         }
     }
 
+    static func render(_ number:Decimal,format:OrbitFormat = .current,grouping:Bool=true)->String {
+        guard !number.isNaN else{return "—"}
+        let value=number.formatted(.number.locale(format.numberLocale).grouping(grouping ? .automatic:.never)
+            .precision(.fractionLength(0...32)))
+        if number != 0 && !value.contains(where:{$0.isNumber && $0.wholeNumberValue != 0}) {
+            return NSDecimalNumber(decimal:number).stringValue.replacingOccurrences(of:".",with:format.numberLocale.decimalSeparator ?? ".")
+        }
+        return value
+    }
+
     static func render(_ number: Double) -> String {
         String(format: "%.12g", locale: Locale(identifier: "en_US_POSIX"), number)
     }
