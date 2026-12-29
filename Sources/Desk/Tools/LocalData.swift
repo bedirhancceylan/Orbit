@@ -93,7 +93,9 @@ struct LocalRevenue {
         let timestamp=DateFormatter()
         timestamp.locale=locale
         timestamp.calendar=format.calendar
-        timestamp.timeZone=fields.contains("created (utc)") ? .gmt:calendar.timeZone
+        // Only the chosen column can define the zone of an unqualified timestamp.
+        let usesUTC=date.map {fields[$0]=="created (utc)"} ?? false
+        timestamp.timeZone=usesUTC ? .gmt:calendar.timeZone
         timestamp.dateFormat="yyyy-MM-dd HH:mm:ss"
         for record in rows.dropFirst() {
             let row=record.fields

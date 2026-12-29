@@ -87,7 +87,15 @@ date,currency,amount
 
 *Örnek dosyanın TRY özeti · [İngilizce görünüm](Showcase/assets/cards/csv-gelir-en.png)*
 
-**Tümü** seçiliyken TRY ile 125,25 TL brüt ve 5,25 TL iade görürsün. Net tutar 120 TL’dir. Para birimini EUR olarak değiştirince yalnızca 8 avroluk işlem görünür. **Bugün** ve **Bu ay**, dosyanın okunduğu tarihe göre filtreler. Kartın altında işlemlerin tarihlerini ve dosyanın en son ne zaman okunduğunu ayrı ayrı görebilirsin.
+**Tümü** seçiliyken TRY ile 125,25 TL brüt ve 5,25 TL iade görürsün. Net tutar 120 TL’dir. Para birimini EUR olarak değiştirince yalnızca 8 avroluk işlem görünür. Gün ve ay düğmelerinde dosyanın okunduğu tarih görünür. Örneğin bu dosyada **22 Mar**’ı seçersen o gün TRY işlemi bulunmaz. **Mar 2026**’yı seçersen aylık toplamı görürsün.
+
+### Ay değiştiğinde
+
+<img src="Showcase/assets/cards/csv-aralik.png" width="308" alt="31 Aralık 2026 saat 23.59’da dosya okundu. Aralık toplamı 75 TL."> <img src="Showcase/assets/cards/csv-ocak.png" width="308" alt="1 Ocak 2027 saat 00.00.10’da aynı dosya yeniden okundu. Ocak toplamı 7 TL.">
+
+Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yenile**’ye bastığında kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
+
+Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 
 `tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
 

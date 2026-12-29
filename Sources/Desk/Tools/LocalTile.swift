@@ -129,8 +129,8 @@ struct LocalSalesFace:View {
             HStack {
                 Picker(orbitText("Dönem","Period"),selection:$period) {
                     Text(orbitText("Tümü","All")).tag(0)
-                    Text(orbitText("Bugün","Today")).tag(1)
-                    Text(orbitText("Bu ay","Month")).tag(2)
+                    Text(format.date(loaded,template:"d MMM")).tag(1)
+                    Text(format.date(loaded,template:"MMM y")).tag(2)
                 }.labelsHidden().pickerStyle(.segmented).widgetInput()
                 Picker(orbitText("Birim","Currency"),selection:$currency) {
                     ForEach(data.currencies,id:\.self){Text($0)}
