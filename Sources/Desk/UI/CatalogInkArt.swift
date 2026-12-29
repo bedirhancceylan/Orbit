@@ -598,7 +598,9 @@ private struct CatalogPocket: View {
             CatalogLandscape().frame(width: 74, height: 80)
                 .clipShape(plate).overlay(plate.strokeBorder(.white.opacity(0.7), lineWidth: 2))
                 .shadow(color: .black.opacity(0.33), radius: 4, x: -2, y: 0)
-                .rotationEffect(.degrees(-4)).offset(y: -14 - lift)
+                // One transform keeps the short lift from snapping to whole pixels.
+                .transformEffect(CGAffineTransform(translationX: 37, y: 40 - 14 - lift)
+                    .rotated(by: -4 * .pi / 180).translatedBy(x: -37, y: -40))
             front.position(x: 71, y: 106)
             Image(systemName: "arrow.up.right").font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9)).position(x: 71, y: 109)

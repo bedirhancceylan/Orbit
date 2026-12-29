@@ -89,10 +89,21 @@ struct CatalogTour {
     private var tour=CatalogTour()
     private var lights=[String:CatalogLight]()
     private var clock:Task<Void,Never>?
+    private var display:CADisplayLink?
+
+    // The run loop retains the display link and its target. Never retain the
+    // catalog through that chain, including during an interrupted transition.
+    @MainActor private final class FrameTarget: NSObject {
+        weak var owner: CatalogConductor?
+        @objc func step(_ link:CADisplayLink) {
+            guard let owner, owner.display === link else { link.invalidate(); return }
+            owner.wake()
+        }
+    }
     private var prior=Set<String>()
     private var now:Double {CACurrentMediaTime()}
     var playing:Int {tour.running.count}
-    var pending:Bool {clock != nil}
+    var pending:Bool {clock != nil || display != nil}
     func allow(_ flag:Bool) {
         guard tour.enabled != flag else{return}
         tour.allow(flag,at:now)
@@ -131,18 +142,36 @@ struct CatalogTour {
         for id in prior {lights[id]?.pulse=tour.pulse(id,at:instant)}
         return delay
     }
+    private func stopDisplay() {
+        display?.invalidate()
+        display=nil
+    }
     private func wake() {
         clock?.cancel()
         clock=nil
-        guard var delay=tick() else{return}
-        clock=Task { [weak self] in
-            while !Task.isCancelled {
-                do {try await Task.sleep(for:.seconds(delay))} catch {return}
-                guard !Task.isCancelled,let self else{return}
-                guard let next=self.tick() else{self.clock=nil;return}
-                delay=next
+        guard let delay=tick() else {stopDisplay();return}
+        if !tour.running.isEmpty {
+            if display != nil {return}
+            if let screen=NSApp?.keyWindow?.screen ?? NSScreen.main {
+                let target=FrameTarget()
+                target.owner=self
+                let link=screen.displayLink(target:target,selector:#selector(FrameTarget.step(_:)))
+                let hz=Float(max(30,screen.maximumFramesPerSecond))
+                let cap=ProcessInfo.processInfo.isLowPowerModeEnabled ? min(30,hz):hz
+                link.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:cap,preferred:cap)
+                display=link
+                link.add(to:.main,forMode:.common)
+                return
             }
         }
+        // No display callbacks during the idle interval or scroll settling time.
+        stopDisplay()
+        clock=Task { [weak self] in
+            do {try await Task.sleep(for:.seconds(delay))} catch {return}
+            guard !Task.isCancelled,let self else{return}
+            self.clock=nil
+            self.wake()
+        }
     }
-    deinit {clock?.cancel()}
+    deinit {clock?.cancel();display?.invalidate()}
 }

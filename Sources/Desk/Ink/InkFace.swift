@@ -64,7 +64,7 @@ struct InkFace:View {
                 if case let .rain(hours,values,_)=design.sample {
                     InkSurface(state:.rain(hours,values,selected:selected)){if case .hour(let i)=$0 {selected=i}}
                 } else {
-                    InkMotion(state:design.sample,visible:visible,preview:design == .network).allowsHitTesting(design == .limits)
+                    InkMotion(state:design.sample,visible:visible,preview:design == .network || design == .cpu || design == .battery).allowsHitTesting(design == .limits)
                 }
             } else {
                 switch design {

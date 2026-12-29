@@ -16,6 +16,10 @@
 
 Katalogdaki örnek değerler masaüstüne taşınmaz. Önizlemeyi açmak konumunu paylaşmaz.
 
+[Pil](cards/06-pil.md) ve [CPU ve Bellek](cards/09-cpu-ve-bellek.md) kartlarını tek tek açtığında katalogdaki örnekler aynı kalır. Pil %87 doludur, işlemci yükü %76’dır.
+
+**Dosya alanı** ve [Dosya İskelesi](cards/dosya-iskelesi.md) kartlarında dosyaların kısa hareketini görebilirsin. Kataloğu kaydırırken animasyonlar durur. Düşük Güç Modu’nda saniyede en fazla 30 kare gösterilir.
+
 ## 12 kategoriyi incele
 
 116 farklı kart var. Aynı kartı birkaç kategoride bulabilirsin. Örneğin [Boşluğum](cards/boslugum.md) hem Ders hem de Saat ve sayaç altında yer alır. Aşağıdaki bağlantılar her kategoriden bir ekran görüntüsü açar.

@@ -640,8 +640,10 @@ extension CatalogPersonalArt {
                     context.draw(Text(verbatim: type).font(.system(size:12,weight:.bold)).foregroundColor(.white),
                                  at: CGPoint(x:28,y:57))
                 }
-            }.frame(width: 80, height: 80).rotationEffect(.degrees(angle))
-                .offset(y: type == "PDF" ? -2.5 * CGFloat(cpPulse) : 0)
+            }.frame(width: 80, height: 80)
+                // Apply lift and rotation together so the 2.5 pt movement stays subpixel.
+                .transformEffect(CGAffineTransform(translationX: 40, y: 40 - (type == "PDF" ? 2.5 * CGFloat(cpPulse) : 0))
+                    .rotated(by: CGFloat(angle) * .pi / 180).translatedBy(x: -40, y: -40))
                 .accessibilityHidden(true)
             Text(verbatim: name).font(.system(size:14,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(width: 90)
