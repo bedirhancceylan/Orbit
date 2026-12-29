@@ -67,7 +67,7 @@ extension Tile {
 }
 
 enum ShelfAction {
-    case add, next, previous, open, quickLook, reveal, remove, batch
+    case add, next, previous, open, quickLook, reveal, remove, batch, packet
 }
 
 struct InkShelf:View {
@@ -79,6 +79,7 @@ struct InkShelf:View {
     @State private var batch=false
     @State private var receiving=false
     @State private var error:String?
+    @State private var packet=false
     @State private var thumbnail:(URL,NSImage)?
     @Environment(\.displayScale) private var scale
     private var items:ShelfItems {ShelfItems(paths:tile.personalPaths,links:links)}
@@ -92,6 +93,12 @@ struct InkShelf:View {
                      batch:batch && list.urls.count>1,receiving:receiving,interactive:true,action:perform)
             .dropDestination(for:URL.self,action:{urls,_ in accept(urls)}, isTargeted:{receiving=$0})
             .quickLookPreview($preview)
+            .popover(isPresented:$packet) {
+                ShelfPacketPanel(urls:list.urls) {message in
+                    packet=false
+                    error=message
+                }
+            }
             .task(id:target) {
                 thumbnail=nil
                 guard let target else{return}
@@ -150,6 +157,7 @@ struct InkShelf:View {
         case .previous,.next:
             batch=false
             selected=list.urls[list.index(url,offset:action == .next ? 1:-1)]
+        case .packet:packet=true
         case .batch:batch.toggle()
         case .remove:
             preview=nil

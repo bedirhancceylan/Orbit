@@ -110,6 +110,9 @@ struct InkShelfFace:View {
     private var menu:some View {
         Menu {
             Button(orbitText("Dosya ekle…","Add files…")) {action(.add)}
+            if items.urls.contains(where:ShelfPacket.supports) {
+                Button(orbitText("PDF Paketi…","PDF Packet…")) {action(.packet)}
+            }
             if items.urls.count>1 {
                 Button(batch ? orbitText("Tek öğeyi sürükle","Drag one"):orbitText("Tümünü sürükle","Drag all")) {action(.batch)}
             }
