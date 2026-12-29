@@ -73,7 +73,17 @@ final class TimeModel {
         long minutes=focus ? (i==0 ? 25:i==1 ? 5:15):5;
         return number("duration"+i,minutes*60000,1000,86400000);
     }
-    long length() {return duration(!focus || phase%2==0 ? 0:phase==7 ? 2:1);}
+    int stageIndex(){return !focus || phase%2==0?0:phase==7?2:1;}
+    long length() {return duration(stageIndex());}
+    /** Editing total duration must never discard completed study, change phase or restart a pause. */
+    boolean updateDurations(long[] ms,long now){
+        if(watch || ms.length!=(focus?3:1))return false;
+        for(long value:ms)if(value<1000||value>86400000)return false;
+        if(active() && (running && deadline()<=now || ms[stageIndex()]<=elapsed(now)))return false;
+        if(done && ms[0]!=length())reset(now);
+        for(int i=0;i<ms.length;i++)data.setProperty("time.duration"+i,Long.toString(ms[i]));
+        return true;
+    }
     long deadline() {return started+length()-carried;}
     long elapsed(long now) {
         long ms=carried+(running?Math.max(0,now-started):0);

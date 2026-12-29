@@ -22,7 +22,7 @@ extension TimerSmoke {
         service.setParam(NSAppleEventDescriptor(enumCode:OSType(keyAELaunchedAsServiceItem)),forKeyword:AEKeyword(keyAEPropData))
         try require(Desktop.backgroundLaunch(service),"Servis açılışı sessiz")
         // Observe the transition itself. Under load the first queued check
-        // may run after the entire 1.62-second animation has already ended.
+        // may run after the entire opening animation has already ended.
         var startedOpening=false
         let opening=desk.$opening.compactMap{$0}.sink{_ in startedOpening=true}
         defer {opening.cancel()}

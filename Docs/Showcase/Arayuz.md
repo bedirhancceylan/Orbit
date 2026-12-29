@@ -1,0 +1,27 @@
+# Kartlarını masaüstünden yönet
+
+[Kart rehberi](README.md) · [Windows](Windows.md) · [Masaüstü](Masaustu.md)
+
+Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir ayarı düzeltmek için kartın kendi menüsünü aç.
+
+## Kart ekle
+
+1. Orbit simgesinden **Kart ekle**’yi seç.
+2. **Seçki**’den **Ders Odak**’ı masaüstüne bırak. **25 dk** veya **50 dk** seçip **Başlat**’a bas.
+3. Konunu ya da mola süreni değiştirmek için kartın **Ayarlar** menüsünü kullan. Sık kullandığın klasik görünümleri de seçebilirsin.
+
+## Windows · Süre ve konu
+
+| Süre | Konu |
+| :---: | :---: |
+| <img src="assets/next/windows-ayarlar.webp" width="368" alt="Süre ve mola ayarları"> | <img src="assets/next/windows-etiket.webp" width="368" alt="Konu alanı ve otomatik geçiş"> |
+
+*Windows · Örnek verilerle üretilen kart içi ayarlar*
+
+[Windows Seçkisi](Windows.md#secki) · [Ders Odak](cards/02-ders-odak.md) · [Süreler ve çalışma geçmişi](../Focus.md)
+
+## Orbit simgesi
+
+<img src="assets/next/orbit.png" width="105" alt="Orbit uygulama simgesi">
+
+**[İlk düzenini kur](Baslangic.md)** · [Hareketli tasarım örneği](README.md#hareket)

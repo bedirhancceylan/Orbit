@@ -28,6 +28,7 @@ public final class TimeCards {
     public static JComponent create(String kind,Properties data,Runnable changed,boolean preview) {
         return new Card(new TimeModel(kind,data,history),changed,preview);
     }
+    static boolean editing(JComponent card){return card instanceof Card c && c.editor!=null;}
     public static void dispose(JComponent card) {
         if (card instanceof Card c) c.dispose();
     }
@@ -46,16 +47,20 @@ public final class TimeCards {
         final TimeChime alarm=new TimeChime();
         boolean disposed;
         int hover=-1;
+        TimeEditor editor;
         static final int TOGGLE=0,EDIT=1,RESET=2,HISTORY=3,SKIP=4,LAP=5,LAPS=6,PRESET=10;
         Card(TimeModel model,Runnable changed,boolean preview) {
             m=model;this.changed=changed;this.preview=preview;
             setOpaque(false);
             setPreferredSize(new Dimension(352,176));
-            ticker=new Timer(m.watch?40:100,e->pulse(System.currentTimeMillis()));
+            setLayout(new BorderLayout());
+            ticker=new Timer(50,e->pulse(System.currentTimeMillis()));
             ticker.setCoalesce(true);
             if (preview) return;
             if (m.focus) live.add(m);
             setFocusable(true);
+            addHierarchyListener(e->{if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0)refresh();});
+            if(!m.watch)registerKeyboardAction(e->action(EDIT),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
             setToolTipText("");
             MouseAdapter pointer=new MouseAdapter(){
                 public void mouseClicked(MouseEvent e) {
@@ -79,7 +84,7 @@ public final class TimeCards {
         }
         void dispose() {
             if (disposed) return;
-            disposed=true;ticker.stop();alarm.stop();
+            disposed=true;ticker.stop();alarm.stop();if(editor!=null)editor.close();
             if (!preview) {
                 live.remove(m);
                 if (m.focus) {
@@ -98,6 +103,7 @@ public final class TimeCards {
             if (disposed || preview) return;
             OptionalLong end=m.expire(now);
             if (end.isPresent()) {
+                closeEditor();
                 changed.run();
                 if (m.audible(end.getAsLong(),now)) alarm.play(option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length));
             }
@@ -105,9 +111,11 @@ public final class TimeCards {
         }
         void refresh() {
             if (!disposed && (m.running() || alarm.active())) {
+                int interval=(!isShowing()||editor!=null)?250:Ink.reduced?100:(m.watch||Ink.active(this)&&!m.focus)?16:50;
+                if(ticker.getDelay()!=interval){ticker.setDelay(interval);ticker.setInitialDelay(interval);}
                 if (!ticker.isRunning()) ticker.start();
             } else ticker.stop();
-            if (isShowing()) repaint();
+            if (editor==null && isShowing()) repaint();
         }
         void highlight(int hit) {
             if (hover==hit) return;
@@ -117,6 +125,7 @@ public final class TimeCards {
         }
         boolean compact() {return !m.watch && !m.focus && getWidth()<getHeight()*1.5;}
         int hit(MouseEvent e) {
+            if(editor!=null)return -1;
             if (alarm.active()) return TOGGLE;
             int x=e.getX()*(compact()?176:352)/Math.max(1,getWidth());
             int y=e.getY()*176/Math.max(1,getHeight());
@@ -126,7 +135,7 @@ public final class TimeCards {
                 return y>=47 && y<=91 ? EDIT:TOGGLE;
             }
             if (Ink.active(this) && !m.watch) {
-                if(y<110)return x>=147?EDIT:TOGGLE;
+                if(y<110)return EDIT;
                 if(x<110)return TOGGLE;
                 if(x<150)return RESET;
                 if(x<185)return EDIT;
@@ -143,6 +152,7 @@ public final class TimeCards {
             return m.watch ? TOGGLE:EDIT;
         }
         @Override public String getToolTipText(MouseEvent e) {
+            if(editor!=null)return null;
             if (alarm.active()) return "Alarmı sustur";
             return switch (hit(e)) {
                 case TOGGLE->m.running()?"Duraklat":"Başlat / devam et";
@@ -156,13 +166,16 @@ public final class TimeCards {
             };
         }
         void action(int cmd) {
-            if (disposed || preview || cmd<0) return;
+            if (disposed || preview || editor!=null || cmd<0) return;
             long now=System.currentTimeMillis();
             pulse(now);
             if (alarm.active()) {alarm.stop();refresh();return;}
             if (cmd==EDIT) {settings();return;}
             if (cmd==HISTORY) {showHistory();return;}
             if (cmd==LAPS) {showLaps();return;}
+            if(cmd>=PRESET && m.active()){
+                settings();editor.preset(m.focus?(cmd==PRESET?25:50):PRESETS[cmd-PRESET]);return;
+            }
             if (cmd==RESET || cmd>=PRESET) {
                 if (m.active() && JOptionPane.showConfirmDialog(this,
                         m.focus ? "Geçen çalışma süresi kaydedilecek. Turu sıfırla?" : "Geçerli süreyi sıfırla?",
@@ -182,6 +195,7 @@ public final class TimeCards {
         }
 
         @Override protected void paintComponent(Graphics original) {
+            if(editor!=null)return;
             Graphics2D g=(Graphics2D)original.create();
             try {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -191,10 +205,10 @@ public final class TimeCards {
                 g.scale(getWidth()/(small?176.0:352.0),getHeight()/176.0);
                 long now=System.currentTimeMillis();
                 long value=m.value(now);
-                if(preview && Ink.active(this))value=Math.max(0,value-Ink.demoTime(this)%m.length());
+                if(preview)value=m.watch?Ink.demoTime(this):Math.max(0,value-Ink.demoTime(this)%m.length());
                 String time=TimeModel.clock(value,m.watch);
                 Color accent=alarm.active()?new Color(255,191,76):m.focus && !m.studying()?MINT:BLUE;
-                double fraction=m.watch ? (m.elapsed(now)%60000)/60000.0:(double)value/m.length();
+                double fraction=m.watch ? (value%60000)/60000.0:(double)value/m.length();
                 if (!small && !m.watch && Ink.active(this)) {
                     ink(g,time,value,fraction);return;
                 }
@@ -247,6 +261,7 @@ public final class TimeCards {
         void ink(Graphics2D g,String time,long value,double fraction) {
             Color tint=m.focus?Ink.lime:Ink.orange;
             String label=m.focus?(m.studying()?m.topic():m.stage()):TimeModel.editable(m.length())+(m.length()%60000==0?" dk":"");
+            if(!m.focus&&!m.topic().isBlank())label=m.topic();
             if(!m.running() && m.active())label="Duraklatıldı";
             if(m.done())label="Süre doldu";
             if(alarm.unavailable())label="Ses aygıtı yok";
@@ -271,7 +286,7 @@ public final class TimeCards {
             }
             g.setColor(WHITE);
             if (alarm.active()) g.fillRoundRect(x-7,y-7,14,14,4,4);
-            else if (m.running()) {
+            else if (m.running() || preview && Ink.demoTime(this)>0) {
                 g.fillRoundRect(x-8,y-10,6,20,4,4);g.fillRoundRect(x+2,y-10,6,20,4,4);
             } else {
                 int size=small?7:11;
@@ -314,72 +329,18 @@ public final class TimeCards {
             g.drawString(s,x+(center?(w-metrics.stringWidth(s))/2:0),baseline);
         }
 
-        static void row(JPanel panel,String name,JComponent field) {
-            panel.add(new JLabel(name));panel.add(field);
+        void settings(){
+            editor=new TimeEditor(m,compact(),option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length),
+                ()->{
+                    long now=System.currentTimeMillis();pulse(now);
+                    if(editor==null || !editor.commit(now))return;
+                    closeEditor();changed.run();refresh();
+                },this::closeEditor);
+            add(editor);highlight(-1);revalidate();repaint();
         }
-        void settings() {
-            JPanel form=new JPanel(new GridLayout(0,2,14,9));
-            JComboBox<String> title=new JComboBox<>(m.focus?m.history.recent().toArray(String[]::new):new String[0]);
-            title.setEditable(true);title.getEditor().setItem(m.data.getProperty("time.label",""));
-            row(form,m.focus?"Çalışma konusu":"Etiket",title);
-            JTextField[] fields=new JTextField[m.focus?3:1];
-            for (int i=0;i<fields.length;i++) {
-                fields[i]=new JTextField(TimeModel.editable(m.duration(i)),12);
-                row(form,m.focus?new String[]{"Odak","Mola","Uzun mola"}[i]:"Süre",fields[i]);
-            }
-            JCheckBox auto=new JCheckBox("Otomatik geçiş",Boolean.parseBoolean(m.data.getProperty("time.auto","true")));
-            if (m.focus) row(form,"Tur bittiğinde",auto);
-            JComboBox<String> voice=new JComboBox<>(TimeChime.NAMES);
-            voice.setSelectedIndex(option("sound",TimeChime.NAMES.length));
-            JComboBox<String> repeat=new JComboBox<>(TimeChime.DURATIONS);
-            repeat.setSelectedIndex(option("repeat",TimeChime.DURATIONS.length));
-            TimeChime sample=new TimeChime();
-            JButton listen=new JButton("Dinle");
-            listen.addActionListener(e->sample.play(voice.getSelectedIndex(),0));
-            JPanel sound=new JPanel(new BorderLayout(6,0));sound.add(voice);sound.add(listen,BorderLayout.EAST);
-            row(form,"Alarm sesi",sound);row(form,"Çalma",repeat);
-            JLabel hint=new JLabel("Dakika, dk:sn veya sa:dk:sn • 90 = 90 dakika");
-            JPanel body=new JPanel(new BorderLayout(0,14));
-            body.add(form);body.add(hint,BorderLayout.SOUTH);
-            String caption=m.focus?"Odak ve mola":"Zamanlayıcı";
-            try {
-                while (!disposed) {
-                    SwingUtilities.invokeLater(()->{fields[0].requestFocusInWindow();fields[0].selectAll();});
-                    if (JOptionPane.showConfirmDialog(this,body,caption,JOptionPane.OK_CANCEL_OPTION,
-                            JOptionPane.PLAIN_MESSAGE)!=JOptionPane.OK_OPTION || disposed) return;
-                    long[] durations=new long[fields.length];
-                    boolean different=false;
-                    try {
-                        for (int i=0;i<fields.length;i++) {
-                            durations[i]=TimeModel.parse(fields[i].getText());
-                            different|=durations[i]!=m.duration(i);
-                        }
-                    } catch (IllegalArgumentException invalid) {
-                        hint.setText("1 saniye ile 24 saat arasında bir süre yaz. Ör. 26:20");
-                        hint.setForeground(new Color(214,80,53));continue;
-                    }
-                    String subject=Objects.toString(title.getEditor().getItem(),"").strip();
-                    if (subject.length()>80) {
-                        hint.setText("Etiket en fazla 80 karakter olabilir.");continue;
-                    }
-                    if (different && m.active() && JOptionPane.showConfirmDialog(this,
-                            "Süre değişikliği mevcut turu sıfırlayacak. Devam edilsin mi?",
-                            caption,JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION) continue;
-                    if (disposed) return;
-                    long now=System.currentTimeMillis();
-                    pulse(now);
-                    boolean relabel=!different && m.studying() && m.running() && !subject.equals(m.topic());
-                    if (different) m.reset(now);
-                    else if (relabel) m.toggle(now);
-                    m.data.setProperty("time.label",subject);
-                    for (int i=0;i<fields.length;i++) m.data.setProperty("time.duration"+i,Long.toString(durations[i]));
-                    if (m.focus) m.data.setProperty("time.auto",Boolean.toString(auto.isSelected()));
-                    m.data.setProperty("time.sound",Integer.toString(voice.getSelectedIndex()));
-                    m.data.setProperty("time.repeat",Integer.toString(repeat.getSelectedIndex()));
-                    if (relabel) m.toggle(now);
-                    changed.run();refresh();return;
-                }
-            } finally {sample.stop();}
+        void closeEditor(){
+            if(editor==null)return;
+            editor.close();remove(editor);editor=null;revalidate();repaint();requestFocusInWindow();
         }
         static JTable table(String... columns) {
             JTable table=new JTable(new DefaultTableModel(columns,0){

@@ -83,10 +83,31 @@ public final class Tools {
                 g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);g.dispose();super.paintComponent(context);
             }
         };
+        b.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         b.setOpaque(false);b.setFocusPainted(false);b.setContentAreaFilled(false);b.setBorderPainted(false);
         b.setRolloverEnabled(true);b.setFont(font(12).deriveFont(Font.BOLD));b.setForeground(white);
         b.setBorder(BorderFactory.createEmptyBorder(6,10,6,10));b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.addActionListener(e->action.run());return b;
+    }
+    static JTextField input(String value,String placeholder){
+        var field=new JTextField(value){
+            protected void paintComponent(Graphics context){
+                var g=(Graphics2D)context.create();Cards.quality(g);
+                g.setColor(ink);g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
+                if(isFocusOwner()){g.setColor(blue);g.drawRoundRect(0,0,getWidth()-1,getHeight()-1,16,16);}
+                super.paintComponent(g);
+                if(getDocument().getLength()==0&&!isFocusOwner()&&!placeholder.isBlank()){
+                    g.setFont(font(12));g.setColor(Cards.muted);g.drawString(placeholder,9,(getHeight()+8)/2);
+                }
+                g.dispose();
+            }
+        };
+        edit(field);field.setOpaque(false);field.getAccessibleContext().setAccessibleName(placeholder);
+        field.addFocusListener(new java.awt.event.FocusAdapter(){
+            public void focusGained(java.awt.event.FocusEvent e){field.repaint();}
+            public void focusLost(java.awt.event.FocusEvent e){field.repaint();}
+        });
+        return field;
     }
     static <T extends JTextComponent>T edit(T field) {
         field.setOpaque(true);field.setBackground(ink);field.setForeground(white);field.setCaretColor(blue);
@@ -153,6 +174,17 @@ public final class Tools {
             Timer t=new Timer(delay,e->{if(!closed&&isShowing())action.run();});t.setInitialDelay(0);
             pulses.add(t);if(isShowing())t.start();return t;
         }
+        Timer frames(boolean timeSensitive){
+            if(preview||closed)return null;
+            Timer t=new Timer(16,e->{
+                if(closed || !isShowing())return;
+                Timer clock=(Timer)e.getSource();
+                int interval=Ink.reduced?500:16;
+                if(clock.getDelay()!=interval){clock.setDelay(interval);repaint();}
+                if(!Ink.reduced||timeSensitive)repaint();
+            });
+            t.setCoalesce(true);t.setInitialDelay(0);pulses.add(t);if(isShowing())t.start();return t;
+        }
         void running(Timer t,boolean on){
             if(t==null||closed)return;
             if(on){paused.remove(t);if(isShowing())t.restart();}else{paused.add(t);t.stop();}
@@ -168,6 +200,8 @@ public final class Tools {
             };
             job.execute();
         }
+        boolean closed(){return closed;}
+        boolean busy(){return job!=null;}
         void dispose(){closed=true;for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         String ask(String prompt,String initial){
             if(preview||closed)return null;

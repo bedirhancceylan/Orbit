@@ -101,7 +101,7 @@ struct Panorama: View {
     static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/Review")
     static func run() throws {
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
-        try capture(OrbitLaunchFrame(elapsed:1.1),width:940,height:640,name:"Launch")
+        try capture(OrbitLaunchFrame(elapsed:0.50),width:940,height:640,name:"Launch")
         try capture(DialComparison(), width:524,height:422,name:"Timer-A")
         try capture(DialComparison(pair:true),width:524,height:188,name:"Timer-Pair")
         for (style,name) in [(Finish.clear,"Clear"),(.liquid,"Liquid"),(.dusk,"Dark")] {
@@ -166,7 +166,7 @@ struct Panorama: View {
         board.current.type = .study
         board.favorites=[.timer,.friends,.three,.calendar,.shuttle]
         library.board=board
-        try capture(OrbitHub(desk:library).environment(\.colorScheme,.dark),width:560,height:430,name:"Hub")
+        try capture(OrbitHub(desk:library).environment(\.colorScheme,.dark),width:692,height:582,name:"Hub")
         try capture(OrbitMenuMarkScene(),width:300,height:74,name:"Menu")
         try capture(OrbitProfileScene(tiles:study,study:true),width:980,height:576,name:"Study")
         try capture(OrbitProfileScene(tiles:campus,study:false),width:842,height:462,name:"Campus")
