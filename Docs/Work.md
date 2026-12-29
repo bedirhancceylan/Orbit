@@ -2,6 +2,15 @@
 
 Katalogdan bir widget seç, masaüstüne yerleştir ve kartın üzerindeki kontrolleri kullan. Boyut, görünüm, konum ve silme işlemleri sağ tık menüsünde. Katalog önizlemeleri dosya okumaz, kamera açmaz, komut çalıştırmaz ve izin istemez.
 
+## Seçki → Yeni
+
+[Dosya İskelesi](Showcase/cards/dosya-iskelesi.md) Finder’dan bıraktığın en fazla 48 öğeyi geçici bir rafta bir araya getirir. Bir dosyayı önizleyebilir veya başka bir uygulamaya sürükleyebilirsin. Aşağıdaki iki işlem iskelenin menüsündedir. Klasik **Dosya rafı** kayıtlı dosyaları açmak için kullanılmaya devam eder.
+
+- [PDF Paketi](Showcase/cards/pdf-paketi.md) ilk 16 uygun yerel görsel veya korumasız PDF’yi işler. Sınır dosya başına 24 MiB, toplamda 96 MiB ve çıktı için 120 sayfadır. Görselin ilk karesi en fazla 48 MP olabilir ve uzun kenar 2.400 piksele kadar işlenir. Yalnızca yeni bir PDF kaydedilir. Kaynak PDF’lerin görünen sayfaları aktarılır, form alanları ve ekler taşınmaz.
+- [Palet](Showcase/cards/palet.md) seçtiğin görselden beş renk çıkarır. Bir rengin HEX değerini kopyalayabilirsin.
+
+[Metin Merceği](Showcase/cards/metin-mercegi.md) ayrı bir karttır. Tek bir yerel görseli veya kopyalamaya izin veren bir PDF’yi bırak. Apple Vision görselleri ve taranmış sayfaları Mac’te okur. Metin katmanı olan bir PDF’de doğrudan sayfa metni kullanılır. Dosya en fazla 64 MiB, sayfa başına UTF-8 metni en fazla 512 KiB olabilir. Seçtiğin metin yalnız **Kopyala**’ya bastığında panoya gider.
+
 ## Çalışma alanı
 
 | Widget | Kullanım ve sınırlar |
@@ -41,7 +50,7 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 
 ## AI Limitleri
 
-Kartı **Geliştirme** veya **Tümü** sekmesinden ekle. **Codex → ChatGPT ile giriş yap** seçeneği, bu Mac’te kurulu imzalı Codex aracını kullanır. Tarayıcıda giriş yaptığında Codex CLI, Orbit için ayrı bir oturum açar. Kod editöründeki oturumun ayrı kalır. Kart görünürken hesabın sunduğu kalan kullanım yüzdelerini ve yenilenme saatlerini dakikada bir günceller. Dairesel okla elle yenileyebilirsin.
+Kartı **Geliştirme** kategorisinden veya ⌘F ile arayarak ekle. **Codex → ChatGPT ile giriş yap** seçeneği, bu Mac’te kurulu imzalı Codex aracını kullanır. Tarayıcıda giriş yaptığında Codex CLI, Orbit için ayrı bir oturum açar. Kod editöründeki oturumun ayrı kalır. Kart görünürken hesabın sunduğu kalan kullanım yüzdelerini ve yenilenme saatlerini dakikada bir günceller. Dairesel okla elle yenileyebilirsin.
 
 Claude, Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıcının kullanım sayfasına gider. Bu hizmetlerin limitleri kartta gösterilmez. Codex aracı bulunamadığında da tarayıcıdan kullanım sayfasına ulaşabilirsin. [Giriş, limitler ve oturumu kapatma](Limits.md) hakkında ayrıntılı bilgi alabilirsin.
 

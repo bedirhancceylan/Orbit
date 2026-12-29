@@ -1,6 +1,6 @@
 # Masaüstü ve kart yerleşimi
 
-[Ink 01](README.md) · [İlk kullanım](Baslangic.md) · [Windows](Windows.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
+[Kart rehberi](README.md) · [İlk kullanım](Baslangic.md) · [Windows](Windows.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
 
 <a name="konum"></a>
 
@@ -18,17 +18,15 @@ Masaüstüne bir dosya indirdiğinde kartlar varsayılan olarak yerinde kalır. 
 
 [Simge koruması](../Placement.md) · [Windows yerleşim seçenekleri](../../Windows/README.md)
 
-## Profiller, yığınlar ve Orbit Hub · macOS
+## Profiller ve yığınlar · macOS
 
-Ders ve kodlama için ayrı masaüstü düzenleri oluştur. Aynı boyuttaki kartları **Yığın oluştur** ile tek konumda tutabilir, o anda görmek istediğin kartı öne alabilirsin. Sık kullandığın kartları Orbit Hub’a sabitle. Katalog küçültülmemişken menü çubuğundaki Orbit simgesinden Hub’ı aç.
+Ders ve kodlama için ayrı masaüstü düzenleri oluştur. Aynı boyuttaki kartları **Yığın oluştur** ile tek konumda tutabilir, o anda görmek istediğin kartı öne alabilirsin.
 
 [Profil ve kart seçenekleri](../Catalog.md) · [Yığınlar ve kilitler](../Placement.md)
 
 ## Katalogda arama · macOS ve Windows
 
-Mac’te **Tümü** sekmesinde ⌘F ile 112 görünüm arasında Türkçe veya İngilizce ara. Bir kategoride daha fazla seçenek görmek için **Diğerlerini göster**’i kullan. Windows’ta Ctrl+F ile 39 kart türü ve 6 ek Ink görünümü arasında arama yapabilirsin. Aynı işlevin birden fazla görünümü olabilir.
-
-<img src="assets/screens/arama.webp" width="730" alt="macOS kataloğunda Ders Odak arama sonucu">
+Mac’te ⌘F ile 116 görünüm arasında Türkçe veya İngilizce ara. Bir kategoride daha fazla seçenek görmek için **Diğer görünümler** seçeneğini kullan. Windows’ta Ctrl+F ile 46 görünüm arasında arama yapabilirsin. Aynı işlevin birden fazla görünümü olabilir.
 
 [Kart kataloğu](../Catalog.md) · [Windows araması](../../Windows/README.md)
 
@@ -36,7 +34,7 @@ Mac’te **Tümü** sekmesinde ⌘F ile 112 görünüm arasında Türkçe veya �
 
 ## Klasik görünümler ve Favoriler · macOS ve Windows
 
-Sık kullandığın görünümü yıldızla ve **Favoriler**’den tekrar ekle. Mac’te Ink Ders Odak ile klasik Timer’ın yıldızları ayrıdır. **Tümü → Klasik düzen → Beş kartı ekle** ile hava durumu, Timer, saat, pil ve sistem kartlarını bir araya getirebilirsin. Windows’ta desteklenen karta sağ tıkla ve **Görünüm** menüsünden Ink 01 veya klasik bir tema seç.
+Sık kullandığın görünümü yıldızla ve **Favoriler**’den tekrar ekle. Mac’te Ink Ders Odak ile klasik Timer’ın yıldızları ayrıdır. **… → Klasik düzen → Beş kartı ekle** ile hava durumu, Timer, saat, pil ve sistem kartlarını bir araya getirebilirsin. Windows’ta desteklenen karta sağ tıkla ve **Görünüm** menüsünden Ink 01 veya klasik bir tema seç.
 
 [Mac kataloğu](../Catalog.md) · [Windows görünümleri](../../Windows/README.md)
 

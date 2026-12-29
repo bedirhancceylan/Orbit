@@ -1,6 +1,6 @@
 # Orbit • Windows
 
-Windows sürümünde 40 kart türü ve 6 ek Ink görünümü var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
+Windows sürümünde 40 kart türü ve 6 ek Ink görünümüyle toplam 46 seçenek var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
 
 ## Nasıl açarım?
 

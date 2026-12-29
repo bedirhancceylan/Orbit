@@ -1,20 +1,29 @@
 # Orbit widget kataloğu
 
-[Seçki](Showcase/assets/screens/secki.webp) 12 Ink görünümüyle açılır. **Çalışma** bölümündeki Bugünün Üçü, Ders Odak, Sıradaki ve Teslimler ve Bugünkü çalışma kartları tek tek veya birlikte eklenebilir. Onaylanan dörtlü düzene yalnızca etkin profilde eksik kalan Ink kartları eklenir. Yer yetmezse hiçbir kart eklenmez. **Günlük ve sistem** bölümünde Timer, Pil, Yağış tahmini, Müzik, CPU ve Bellek, Kampüs servisi, AI Limitleri ve Ağ etkinliği bulunur.
+[Seçki](Showcase/README.md) dört bölümde 16 kart içerir. Her kartı tek başına ekleyebilirsin.
+
+| Bölüm | Kartlar |
+| --- | --- |
+| Çalışma | Bugünün Üçü, Ders Odak, Sıradaki ve Teslimler, Bugünkü çalışma |
+| Yeni | [Boşluğum](Showcase/cards/boslugum.md), [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md), [Metin Merceği](Showcase/cards/metin-mercegi.md), [Ortak Saat](Showcase/cards/ortak-saat.md) |
+| Günlük | Sayaç, Yağış tahmini, Müzik, Kampüs servisi |
+| Sistem | CPU ve Bellek, Ağ etkinliği, Pil, AI Limitleri |
+
+**Çalışma → Dördünü ekle** ile ilk dört kartı birlikte yerleştirebilirsin. Onaydan sonra yalnızca etkin profilde eksik olanlar eklenir. Yer yetmezse düzen değişmez. [PDF Paketi](Showcase/cards/pdf-paketi.md) ve [Palet](Showcase/cards/palet.md) Dosya İskelesi’nin kendi menüsünde yer alır.
 
 Önizlemede örnek veriler kullanılır. [Masaüstünde](Showcase/assets/screens/calisma.webp) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
 
-**Tümü** sekmesinde 27 ana kart, 73 araç ve 12 Ink görünümü var. Her tasarım burada bir kez listelenir. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
+Mac kataloğunda 27 ana kart, 73 araç ve 16 Seçki görünümüyle toplam 116 seçenek var. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
 
 Orbit 4.1’de Ders Masam kartı, Yaşayan Masa modu ve dosyadan token sayan eski araç kaldırıldı. Normal [Desk](Desk.md), [Bugünün Üçü](Study.md) ve [Ders Odak geçmişi](Focus.md) kullanılmaya devam eder. Eski düzeninde kaldırılan bir kart veya favori varsa ilk kayıtta özgün düzenin bir kopyası `layout.json.pre-4-1` adıyla aynı klasörde tutulur. Eski 24 numarası başka bir karta atanmadı.
 
-**Tümü → Klasik düzen** önceki beş kartlık seçimi açar. Bir Ink kartını klasik görünümüne döndürmek için kart ayarlarından **Klasik** seç. Ink görünümlerinin yıldızları ayrı tutulur. Ders Odak’ı aramak veya Favoriler’den eklemek, klasik Timer’ın yıldızını değiştirmez.
+**… → Klasik düzen → Beş kartı ekle** önceki beş kartlık seçimi açar. Bir Ink kartını klasik görünümüne döndürmek için kart ayarlarından **Klasik** seç. Ink görünümlerinin yıldızları ayrı tutulur. Ders Odak’ı aramak veya Favoriler’den eklemek, klasik Timer’ın yıldızını değiştirmez.
 
 ## Kategori rehberi
 
-17 ikincil kısayol varsayılan kategori önerilerinde gizlidir. Kategorinin sonunda **Diğerlerini göster** ile açılabilir. Arama, Tümü, Favoriler ve kayıtlı masaüstleri bu filtreden etkilenmez.
+**Kategoriler** içindeki 12 bölüm önce önerilen tasarımları gösterir. Kategorinin sonundaki **Diğer görünümler** ile alternatifleri açabilirsin. Arama, Favoriler ve kayıtlı masaüstleri bu filtreden etkilenmez.
 
-Önizlemeyi veya kart adını masaüstüne sürükle. Yıldız favorilere ekler. ⌘F ile seçili kategoride Türkçe ya da İngilizce ara. Tüm seçeneklerde aramak için önce **Tümü**’nü seç.
+Önizlemeyi veya kart adını masaüstüne sürükle. Yıldız favorilere ekler. ⌘F ile kartları Türkçe ya da İngilizce ara. **Masaüstünde** bölümünde arama, yerleştirdiğin kartlarla sınırlıdır. Bu bölümde **Düzenle**’yi seçerek kartları birlikte taşıyabilirsin.
 
 Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.swift) nerede bulunduğunu gösterir. **Ders** ve **Kampüs** sık kullanılan araçlara kısayollar içerir. Kum saati ayrıca **3B ve görsel**, Sahne **Keyif**, Ses aygıtları ise **Sistem** altında da bulunur. Aynı tasarımı hangi kategoride yıldızlarsan yıldızla, **Favoriler**’e tek kez eklenir.
 
@@ -64,8 +73,8 @@ Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Des
 | 23 | Caffeine · `toolbox` · 2 × 1 | Başlatma bekler. | Onayla IOKit üzerinden 1–720 dakika boşta sistem uykusunu önler. Ekran uyuyabilir. Yeniden başlatıldığında kilit alınmaz. |
 | 25 | Bugünün Üçü · `reminders` · 2 × 2 | Boş yerel görev listesi. İsteğe bağlı Anımsatıcılar. | Üç etkin görev sınırı, sıra, tamamla, geri al, geçmiş ve Ders Odak. Harici yazma izin gerektirir. [Kullanım](Study.md) |
 | 26 | Kampüsten Çıkış · `clock` · 2 × 1 | Güzergâh seçilmesini bekler. Yerel tarife ve özel günler. | Yürüme süresi ve güvenlik payı, ters yön, süre kontrolü, isteğe bağlı tek bildirim. [Geçerlilik ve kapsam](Campus.md) |
-| 27 | Çalışıyorum · `clock` · 3 × 2 | Çalışan sayaçların durumu ve [günlük süre](Focus.md). | Mevcut sayaçları izler. Yeni sayaç oluşturmaz. Kişisel çalışma özeti yerel hesapla da kullanılabilir. [Arkadaş paylaşımı](Accounts.md) ayrı bir HTTPS sunucusu yapılandırıldığında kullanılabilir. |
-| 28 | [AI Limitleri](Limits.md) · `aiLimits` · 3 × 2 | **Geliştirme** veya **Tümü** sekmesinden eklenir. | İmzalı Codex aracı kuruluysa **ChatGPT ile giriş yap** seçeneğini kullan. Kart görünürken hesabın bildirdiği kalan yüzdeleri ve yenilenme saatlerini dakikada bir günceller. Claude, Cursor ve GitHub Copilot için kullanım sayfası tarayıcıda açılır. |
+| 27 | Çalışıyorum · `clock` · 3 × 2 | Çalışan sayaçların durumu ve [günlük süre](Focus.md). | Mevcut sayaçları izler. Yeni sayaç oluşturmaz. Kişisel çalışma özeti yerel hesapla da kullanılabilir. [Yakınlar](Showcase/cards/yakinlar.md) hesap gerektirmez. [Özel sunucu](Accounts.md) ayrıca bağlanabilir. |
+| 28 | [AI Limitleri](Limits.md) · `aiLimits` · 3 × 2 | **Geliştirme** kategorisinden veya arama sonuçlarından eklenir. | İmzalı Codex aracı kuruluysa **ChatGPT ile giriş yap** seçeneğini kullan. Kart görünürken hesabın bildirdiği kalan yüzdeleri ve yenilenme saatlerini dakikada bir günceller. Claude, Cursor ve GitHub Copilot için kullanım sayfası tarayıcıda açılır. |
 
 ¹ Weather’ın özel referans alanı 486 × 361 pt. Diğer alanlar 118 pt birim ve 16 pt aralıktan oluşur. Ders Odak 2 × 1 boyutundadır.
 
@@ -100,7 +109,3 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
 
 Orbit’in masaüstü panelleri uygulama çalışırken görünür. Kilit ekranı, WidgetKit uzantısı, serbest widget editörü ve App Intents ile sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.
-
-## Katalogda gezinme
-
-Seçki’de her kartı kendi boyutunda incele. Kategoriler’den bir alan seç veya ⌘F ile Türkçe ve İngilizce ara. Kartın yanındaki yıldız Favoriler’e ekler. Diğer görünümler önceki sürümlerin tasarımlarına erişim sağlar.

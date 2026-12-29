@@ -15,6 +15,12 @@ Galeri ve karşılaştırma sahneleri sabit bir örnek kullanır. Masaüstünde 
 | 20 | Calendar | Pazartesiyle başlayan Gregoryen takvimde güne veya ay oklarına tıkla. Bugüne dön seçimi güncel tarihi gösterir. Yerel ay görünümü kişisel takvimleri okumaz. [Sıradaki ve Teslimler](Campus.md) modunda izin vererek takvim bağlayabilirsin. |
 | 21 | Clipboard | **Takibi başlat** ile onay verdikten sonra kopyalanan son iki metin bellekte tutulur. Bir satıra tıklamak metni tekrar kopyalar. URL açılmaz. **Durdur ve sil** bu oturumdaki kayıtları temizler. |
 
+## Dosya kartlarını seçme
+
+Sık açtığın belgeleri klasik **Dosyalar** kartında tutabilirsin. [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md) ise başka bir uygulamaya taşıyacağın dosyaları toplamaya, önizlemeye, PDF Paketi oluşturmaya ve Palet çıkarmaya yarar. [Girdi ve sayfa sınırlarını](Work.md) işlemden önce kontrol et.
+
+Bir görselin veya kopyalamaya izin veren bir PDF’nin yazısını almak için [Metin Merceği](Showcase/cards/metin-mercegi.md) kartını kullan. Dosya cihazda işlenir. Sayfayı değiştirmek panoya yazmaz.
+
 ## Döviz ve hisseler
 
 **Bağlan** otomatik yenilemeyi başlatır. Tek seferlik sorgu için kart ayarlarında **Bir kez al** kullan. Kart üzerindeki tarih, varsa kaynağın yayın veya işlem tarihidir. Alım zamanı ayrıca ayarlarda görünür. [ECB referans kurları](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) iş günlerinde yayımlanır. Yahoo Finance bağlantısı belgelenmemiş bir grafik uç noktası kullanır. Erişim, gecikme ve kapsam değişebilir. Bu veriler işlem fiyatı değildir.

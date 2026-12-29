@@ -2,7 +2,7 @@
 
 **System**, **CPU History**, **Batteries**, **Network**, **Storage**, **CPU & Memory** ve **Devices** masaüstüne eklendiğinde bu Mac’in değerlerini okur. Önceki sürümden kalan kartlarda eski örnek seçimi geçersizdir. Kartları yeniden eklemene veya ayarlarda bir anahtar aramana gerek yok. Katalogdaki küçük resimler ve görsel karşılaştırma sahneleri sabit veriler kullanır.
 
-Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını görebilirsin. Bu kartlar internete istek göndermez. Yerel disk adları, bağlı aygıtlar, işlem listesi ve ölçümler düzen dosyasına kaydedilmez. Kartı kaldırmadan okumaları durdurmak için kartı gizleyebilirsin. Aynı kart Hub’da veya ayarlarda hâlâ görünüyorsa ortak ölçüm sürer.
+Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını görebilirsin. Bu kartlar internete istek göndermez. Yerel disk adları, bağlı aygıtlar, işlem listesi ve ölçümler düzen dosyasına kaydedilmez. Kartı kaldırmadan okumaları durdurmak için kartı gizleyebilirsin. Aynı kart Hızlı erişim’de veya ayarlarda hâlâ görünüyorsa ortak ölçüm sürer.
 
 ## Kartlar
 

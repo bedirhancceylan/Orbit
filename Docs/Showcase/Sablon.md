@@ -28,5 +28,5 @@ Kart numaralarını koru. İki platformdaki görünümü farklıysa aynı sayfad
 - [ ] Adı, menü yolunu ve platform desteğini güncel sürümle karşılaştır.
 - [ ] Kişisel verileri, sosyal ekranları, yerel dosya yollarını ve görsel metadata’sını dışarıda bırak.
 - [ ] Görseli ve sayfa bağlantısını [dizine](README.md) ekle.
-- [ ] Bağlantıları bulundukları dosyadan, [README girişini](README-Giris.md) depo kökünden doğrula.
+- [ ] Bağlantıları bulundukları dosyadan, [README girişini](../../README.md) depo kökünden doğrula.
 - [ ] Hareketli örneğin yanına sabit bir görsel ekle. Dar ekranda iki görünümü de kontrol et.

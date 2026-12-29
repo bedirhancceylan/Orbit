@@ -1,46 +1,57 @@
-# Orbit · Ink 01
+# Orbit · Kart rehberi
 
-[İlk kullanım](Baslangic.md) · [Windows](Windows.md) · [Masaüstü](Masaustu.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
-
-Mac’te 12, Windows’ta 6 Ink görünümü var. Kartları tek tek seçebilir, klasik görünümleri kullanabilir ve sık kullandıklarını yıldızlayabilirsin. Düzenin ve çalışma geçmişin kullandığın bilgisayarda kalır. Mac ve Windows arasında otomatik eşitleme yok.
-
-<a name="hareket"></a>
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/ink-01-static.webp">
-  <img src="assets/ink-01.gif" alt="Ders Odak, Timer, Müzik, Yağış tahmini, CPU ve Bellek ile Ağ etkinliği kartlarının hareketli macOS önizlemesi">
-</picture>
-
-*macOS · SwiftUI · Örnek verilerle 4,8 saniyelik sessiz kesit · [Sabit görsel](assets/ink-01-static.webp) · [Doğrulama kapsamı](../Validation.md)*
+[Kart ekle ve düzenle](Arayuz.md) · [Windows](Windows.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
 
 <a name="kartlar"></a>
 
-## Çalışma
+## Masaüstünden başla
 
-Mac’te **Bu Mac’te başla** ile hesap açmadan ilk düzenini kurabilirsin. **Seçki → Çalışma → Dördünü ekle** yoluyla görevlerini, odak sayacını, yaklaşan teslimlerini ve günlük çalışma süreni bir araya getir.
+Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir ayarı düzeltmek için kartın kendi menüsünü aç.
 
-| [![Fizik ve Matematik görevleri ile tamamlanmış bir iş](assets/cards/01-bugunun-ucu.png)](cards/01-bugunun-ucu.md)<br>**[Bugünün Üçü](cards/01-bugunun-ucu.md)**<br><sub>macOS</sub> | [![Başlat düğmesi, 25 dakikalık sayaç ve yeşil çiçek](assets/cards/02-ders-odak.png)](cards/02-ders-odak.md)<br>**[Ders Odak](cards/02-ders-odak.md)**<br><sub>macOS ve Windows</sub> |
+### Seçki → Yeni · macOS
+
+| [<img src="assets/next/boslugum.webp" width="370" alt="Boş zamanı gösteren şerit ve Başlat düğmesi">](cards/boslugum.md)<br>**[Boşluğum](cards/boslugum.md)** | [<img src="assets/next/dosya-iskelesi.webp" width="370" alt="Dosyalar arasında geçiş ve Önizle düğmesi">](cards/dosya-iskelesi.md)<br>**[Dosya İskelesi](cards/dosya-iskelesi.md)** |
 | :---: | :---: |
-| [![14.30’daki Fizik dersine 30 dakika kaldığını gösteren yay](assets/cards/03-siradaki-ve-teslimler.png)](cards/03-siradaki-ve-teslimler.md)<br>**[Sıradaki ve Teslimler](cards/03-siradaki-ve-teslimler.md)**<br><sub>macOS</sub> | [![Net ders ve Tüm sayaçlar için ayrı süreler ve günlük grafik](assets/cards/04-bugunku-calisma.png)](cards/04-bugunku-calisma.md)<br>**[Bugünkü çalışma](cards/04-bugunku-calisma.md)**<br><sub>macOS</sub> |
+| [<img src="assets/next/ortak-saat.webp" width="370" alt="İki şehirde ortak çalışma saati">](cards/ortak-saat.md)<br>**[Ortak Saat](cards/ortak-saat.md)** | [<img src="assets/next/metin-mercegi.webp" width="370" alt="47 kelimelik temsili metin ve Kopyala düğmesi">](cards/metin-mercegi.md)<br>**[Metin Merceği](cards/metin-mercegi.md)** |
 
-**[Dört kartı birlikte ekle](Baslangic.md#duzen)** · [Çalışma geçmişi](Baslangic.md#gecmis) · [Windows’ta Görevler](cards/windows-gorevler.md)
+*macOS · Örnek verilerle çizilmiş SwiftUI kartları*
 
-## Günlük ve sistem
+- **[Boşluğum](cards/boslugum.md)** — Sıradaki ders 30 dakika sonra mı? İki dakika pay bırakan Boşluğum’da 25 dakikalık bir odak turu başlat.
+- **[Dosya İskelesi](cards/dosya-iskelesi.md)** — Farklı klasörlerdeki dosyaları bir araya getir. Quick Look ile doğru dosyayı bulup kullanacağın uygulamaya sürükle. İskeleden kaldırdığın dosya kendi klasöründe kalır.
+- **[Ortak Saat](cards/ortak-saat.md)** — İki şehir için ortak çalışma saatini bul. Bir saati seçip iki şehirdeki karşılığını tek seferde kopyala.
+- **[Metin Merceği](cards/metin-mercegi.md)** — Bir görseli veya kopyalamaya izin veren PDF’yi karta bırak. Mac’inde çıkarılan metni sayfa sayfa kontrol et, istediğin bölümü kopyala.
 
-| [![Geri sayımı gösteren turuncu kadran ve duraklatma düğmesi](assets/cards/05-timer.png)](cards/05-timer.md)<br>**[Timer](cards/05-timer.md)**<br><sub>macOS ve Windows</sub> | [![Yüzde 74 pil ve şarj göstergesi](assets/cards/06-pil.png)](cards/06-pil.md)<br>**[Pil](cards/06-pil.md)**<br><sub>macOS</sub> |
-| :---: | :---: |
-| [![Saat 14.00 için 3,2 mm yağış ve saatlik tahmin sütunları](assets/cards/07-yagis-tahmini.png)](cards/07-yagis-tahmini.md)<br>**[Yağış tahmini](cards/07-yagis-tahmini.md)**<br><sub>macOS</sub> | [![Plak, parça bilgisi ve oynatma düğmeleri](assets/cards/08-muzik.png)](cards/08-muzik.md)<br>**[Müzik](cards/08-muzik.md)**<br><sub>macOS ve Windows</sub> |
-| [![Çekirdeklerin işlemci yükünü gösteren mor sütunlar ve bellek kullanımı](assets/cards/09-cpu-ve-bellek.png)](cards/09-cpu-ve-bellek.md)<br>**[CPU ve Bellek](cards/09-cpu-ve-bellek.md)**<br><sub>macOS ve Windows</sub> | [![Tarifeye göre Kadıköy servisine kalan 12 dakika](assets/cards/10-kampus-servisi.png)](cards/10-kampus-servisi.md)<br>**[Kampüs servisi](cards/10-kampus-servisi.md)**<br><sub>macOS</sub> |
-| [![Beş saatlik ve yedi günlük kalan kullanım yüzdeleri](assets/cards/11-ai-limitleri.png)](cards/11-ai-limitleri.md)<br>**[AI Limitleri](cards/11-ai-limitleri.md)**<br><sub>macOS ve Windows</sub> | [![Mbps cinsinden indirme ve gönderme hızları](assets/cards/12-ag-etkinligi.png)](cards/12-ag-etkinligi.md)<br>**[Ağ etkinliği](cards/12-ag-etkinligi.md)**<br><sub>macOS</sub> |
+### [PDF Paketi](cards/pdf-paketi.md) ve [Palet](cards/palet.md)
 
-*macOS · Seçki · Örnek veriler · [Windows’taki altı görünüm](Windows.md#secki)*
+[Dosya İskelesi](cards/dosya-iskelesi.md) üzerindeki görselleri ve korumasız PDF’leri yeni bir PDF olarak kaydet. Palet’te beş renkten birini seçip HEX değerini kopyala.
 
-## Windows
+## [Yakınlar](cards/yakinlar.md) · macOS ve Windows
 
-Windows’ta **Seçki → Ders Odak** kartını ekle, konunu yaz ve ilk turunu başlat.
+Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. Kodunu yalnızca arkadaşına gönder. İkiniz de onayladıktan sonra o kişiyle durum paylaşımını aç. Sayaç başladığında arkadaşın **Çalışıyor** durumunu görür. Ders adın ve süren sende kalır.
 
-[Ders Odak](cards/02-ders-odak.md) · [Timer](cards/05-timer.md) · [Müzik](cards/08-muzik.md) · [CPU ve Bellek](cards/09-cpu-ve-bellek.md) · [Görevler](cards/windows-gorevler.md) · [AI Limitleri](cards/11-ai-limitleri.md)
+[<img src="assets/next/yakinlar-serit.webp" width="454" alt="Çalışıyorum kartındaki temsili çalışma ve mola durumları">](cards/yakinlar.md)
 
----
+*macOS · Çalışıyorum kartında temsili durumlar · [Eşleşme, izinler ve veri aktarımı](cards/yakinlar.md)*
 
-[Tüm katalog](../Catalog.md) · [Konum ve simge koruması](Masaustu.md#konum) · [Kayıtlar ve güncelleme](Kurulum.md#kayitlar) · [Geliştirici notları](Gelistirme.md)
+## Kart dizini
+
+Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçeneği var.
+
+| Kullanım | Kartlar |
+| --- | --- |
+| Çalışma | [Bugünün Üçü](cards/01-bugunun-ucu.md) · [Ders Odak](cards/02-ders-odak.md) · [Sıradaki ve Teslimler](cards/03-siradaki-ve-teslimler.md) · [Bugünkü çalışma](cards/04-bugunku-calisma.md) |
+| Zaman ve günlük işler | [Sayaç](cards/05-timer.md) · [Yağış tahmini](cards/07-yagis-tahmini.md) · [Müzik](cards/08-muzik.md) · [Kampüs servisi](cards/10-kampus-servisi.md) |
+| Sistem | [Pil](cards/06-pil.md) · [CPU ve Bellek](cards/09-cpu-ve-bellek.md) · [AI Limitleri](cards/11-ai-limitleri.md) · [Ağ etkinliği](cards/12-ag-etkinligi.md) |
+| Windows | [Görevler](cards/windows-gorevler.md) · [Windows Seçkisi](Windows.md#secki) |
+
+[Kart kataloğu](../Catalog.md) · [Masaüstü yerleşimi](Masaustu.md#konum) · [Çalışma geçmişi](Baslangic.md#gecmis) · [Geliştirici notları](Gelistirme.md)
+
+<a name="hareket"></a>
+
+## Hareketli örnek
+
+[![SwiftUI ile oluşturulan Ders Odak, Müzik ve CPU örneği](assets/next/hareket.webp)](assets/next/ornek.mp4)
+
+**[Sessiz örneği aç](assets/next/ornek.mp4)** · [Sabit kare](assets/next/hareket.webp) · 5 sn
+
+*Örnek verilerle üretilmiş SwiftUI tasarım demosu. Uygulamada ölçülen kare hızını göstermez.*

@@ -1,6 +1,6 @@
 # Üç boyutlu görünümler ve veri kaynakları
 
-Bu sayfa **3B ve görsel**, **Saat ve sayaç**, **Günlük**, **Sağlık**, **Finans** ve **Keyif** kategorilerindeki araçları anlatır. **Tümü** sekmesindeki büyük hava ve radar kartları için [konum seçimi ve tahminler](Forecast.md), finans ve oynatıcı kartları için [kişisel kartlar](Personal.md) rehberine bak.
+Bu sayfa **3B ve görsel**, **Saat ve sayaç**, **Günlük**, **Sağlık**, **Finans** ve **Keyif** kategorilerindeki araçları anlatır. Katalogdaki büyük hava ve radar kartları için [konum seçimi ve tahminler](Forecast.md), finans ve oynatıcı kartları için [kişisel kartlar](Personal.md) rehberine bak.
 
 ## 3D
 

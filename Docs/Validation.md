@@ -1,6 +1,10 @@
 # Orbit doğrulaması
 
-## 29 Aralık 2026 · Ink 01
+## 29 Aralık 2026 · Orbit 4.4.0 · Derleme 15
+
+[4.4.0 doğrulama raporu](Reports/Orbit-4.4.0.md) geçici Mac paketinin, 308 XCTest’in, kart hareketinin ve Windows için 13 Java test programının sonuçlarını içerir. Aşağıdaki 4.3.3 ve daha eski sürümlerin sayıları yalnızca o tarihteki kapsamı gösterir.
+
+## 29 Aralık 2026 · Orbit 4.3.3 · Ink 01 (önceki sürüm)
 
 Orbit 4.3.3 için [karşılama](Showcase/assets/screens/karsilama.webp), [Seçki](Showcase/assets/screens/secki.webp) ve [Çalışma düzeni](Showcase/assets/screens/calisma.webp) ayrı test profillerinde üretildi. Katalog örnekleri ile masaüstündeki kullanıcı verileri birbirinden ayrıldı. [Windows önizlemesi](Showcase/assets/screens/windows.webp) taşınabilir paketin JAR dosyasından alındı.
 

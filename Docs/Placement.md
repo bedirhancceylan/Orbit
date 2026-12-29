@@ -14,7 +14,7 @@ Kilitli bir kartı **Konum seç** ile, grup sürükleyerek veya profilin hedef e
 2. Seçili bir kartı sürükle. Grup içindeki aralıklar korunur. Seçili kartların arasına sığan bir simge grubu itmez.
 3. Bıraktığında konumlar birlikte kaydedilir. Sürükleme sırasında Esc’ye basarsan hepsi eski konumlarına döner. Katalogdaki **… → Son düzeni geri al** grubun son hamlesini tek seferde geri alır.
 
-Fare hareketini macOS iletmezse katalogda **Toplu seç** düğmesine bas. Sağ tık menüsünden **Seçime ekle** ile de kart ekleyebilirsin. Bu modda Orbit kendi seçim çerçevesini çizer. **Bitti** o düzenleme oturumunu kaydeder. **İptal** önceki düzene döner. Seçim bir ekrandaki kartlarla sınırlıdır. Bir grup bütünüyle sığarsa başka bir ekrana taşınabilir. Aynı boydaki kartları tek görünür kart olarak kullanmak için sağ tık menüsünde **Yığın oluştur** komutu bulunur. Bir kartı diğerinin üzerine sürüklemek yığın oluşturmaz.
+Fare hareketini macOS iletmezse menüden **Masaüstünü düzenle**’yi seç. Sağ tık menüsünden **Seçime ekle** ile de kart ekleyebilirsin. Bu modda Orbit kendi seçim çerçevesini çizer. **Bitti** o düzenleme oturumunu kaydeder. **İptal** önceki düzene döner. Seçim bir ekrandaki kartlarla sınırlıdır. Bir grup bütünüyle sığarsa başka bir ekrana taşınabilir. Aynı boydaki kartları tek görünür kart olarak kullanmak için sağ tık menüsünde **Yığın oluştur** komutu bulunur. Bir kartı diğerinin üzerine sürüklemek yığın oluşturmaz.
 
 ## Dosyalar ve klasörler
 
