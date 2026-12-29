@@ -2,9 +2,13 @@
 
 ## İlk giriş
 
-Yeni kurulumda Orbit bir hesap ister. İlk sürümlerden kalan çalışma düzenleri, yeni bir hesap açılmadan da kullanılabilir. Aynı macOS kullanıcısının düzeni bu Mac’te saklanır.
+[Karşılama](Showcase/assets/screens/karsilama.webp) yalnızca yeni ve boş bir Mac profilinde açılır. **Bu Mac’te başla** hesabı veya daveti olmayan kullanıcıyı çevrimdışı Seçki’ye götürür. Kart örnekleri izin istemez, sunucuya bağlanmaz ve sayaç başlatmaz. **Hesapla devam et** aşağıdaki kayıt ve davet seçeneklerini açar.
 
-- **Yalnızca bu Mac’te kullanmak için** adını, soyadını, e-posta adresini ve en az 15 karakterlik parolanı gir. **Hesap oluştur ve başla** düğmesine bas. Bu işlem e-posta göndermez ve adres sahipliğini doğrulamaz. **Bu Mac’te oturumumu açık tut** seçimi için macOS Keychain kullanılır. Parolanı unutursan **Parolamı unuttum** üzerinden Mac’in kimlik doğrulamasını tamamla.
+Mevcut hesap doğrulaması ve Mac kimliğiyle çevrimdışı açma koşulları korunur. Orbit, korumalı bir profili tanıdıktan sonra aynı klasörde kimlik bilgisi içermeyen `.orbit-account-required` dosyasını tutar. Hesap kaydı bozuksa, bu işarete rağmen bulunamıyorsa veya çalışma alanında yalnızca yedek kalmışsa yeni bir yerel başlangıç önerilmez. Dosyaları silmeden önce özgün profilin yedeğini kontrol et.
+
+İlk sürümlerden kalan hesapsız düzenler aynı macOS kullanıcısıyla açılır. Bu sürümden önce hesabı ve tüm koruma izleri silinmiş bir düzeni eski bir hesapsız düzenden ayırt etmek mümkün değildir.
+
+- **Bu Mac’te parolalı bir yerel hesap oluşturmak için** adını, soyadını, e-posta adresini ve en az 15 karakterlik parolanı gir. **Hesap oluştur ve başla** düğmesine bas. Bu işlem e-posta göndermez ve adres sahipliğini doğrulamaz. **Bu Mac’te oturumumu açık tut** seçimi için macOS Keychain kullanılır. Parolanı unutursan **Parolamı unuttum** üzerinden Mac’in kimlik doğrulamasını tamamla.
 - **Bir Orbit sunucusuna katılmak için** ilk ekrandan **Arkadaş davetim veya sunucu hesabım var** seçeneğine gir. Sunucu sahibi bir HTTPS adresi ve davet kodu verdiyse aşağıdaki adımları uygula. Mevcut hesapta **Giriş yap** ile devam et.
 - **Daha önce yerel hesap açtıysan** katalogdaki **Arkadaşlar** düğmesini veya **Çalışıyorum → Arkadaş ekle** yolunu kullan. Yerel hesabın otomatik olarak sunucuya taşınmaz. Ayrı bir parola kullan.
 

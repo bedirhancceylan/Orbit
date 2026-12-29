@@ -10,7 +10,7 @@
 
 ## İlk açılış ve kayıtlar
 
-- Yeni kurulumda bu Mac için yerel hesap oluşturabilir veya davetle arkadaş sunucuna katılabilirsin. Önceden Orbit kullanıyorsan ve düzenine bağlı bir hesap yoksa kayıtlı düzen doğrudan açılır. [Giriş ve arkadaşlar](Accounts.md) rehberinde hesap türlerinin farklarını bulabilirsin.
+- Yeni ve boş bir profilde **Bu Mac’te başla** ile hesapsız çalışabilirsin. **Hesapla devam et** ile yerel hesap oluşturabilir veya davetle arkadaş sunucuna katılabilirsin. Önceden Orbit kullanıyorsan ve düzenine bağlı bir hesap yoksa kayıtlı düzen doğrudan açılır. [Giriş ve arkadaşlar](Accounts.md) rehberinde hesap türlerinin farklarını bulabilirsin.
 - Uygulama dosyaları ile kişisel kayıtlar ayrı konumlardadır. Her macOS kullanıcısı kendi `~/Library/Application Support/KiyiDesktop/` klasörünü kullanır. `layout.json` kartları, profilleri ve çalışma geçmişini saklar. Yeni hesap bilgileri `account.json` dosyasına yazılır. Oturum anahtarları Anahtar Zinciri’nde tutulur.
 - [Kaldırılan kartları](Catalog.md) içeren eski bir düzen ilk kaydedildiğinde özgün dosya `layout.json.pre-4-1` adıyla korunur. Uygulamayı yenilerken kişisel kayıt klasörünü silme.
 

@@ -1,10 +1,18 @@
 # Orbit widget kataloğu
 
-**Tümü** sekmesinde 27 ana kart ve 73 araç görünümü var. Her tasarım burada bir kez listelenir. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
+[Seçki](Showcase/assets/screens/secki.webp) 12 Ink görünümüyle açılır. **Çalışma** bölümündeki Bugünün Üçü, Ders Odak, Sıradaki ve Teslimler ve Bugünkü çalışma kartları tek tek veya birlikte eklenebilir. Onaylanan dörtlü düzene yalnızca etkin profilde eksik kalan Ink kartları eklenir. Yer yetmezse hiçbir kart eklenmez. **Günlük ve sistem** bölümünde Timer, Pil, Yağış tahmini, Müzik, CPU ve Bellek, Kampüs servisi, AI Limitleri ve Ağ etkinliği bulunur.
+
+Önizlemede örnek veriler kullanılır. [Masaüstünde](Showcase/assets/screens/calisma.webp) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
+
+**Tümü** sekmesinde 27 ana kart, 73 araç ve 12 Ink görünümü var. Her tasarım burada bir kez listelenir. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
 
 Orbit 4.1’de Ders Masam kartı, Yaşayan Masa modu ve dosyadan token sayan eski araç kaldırıldı. Normal [Desk](Desk.md), [Bugünün Üçü](Study.md) ve [Ders Odak geçmişi](Focus.md) kullanılmaya devam eder. Eski düzeninde kaldırılan bir kart veya favori varsa ilk kayıtta özgün düzenin bir kopyası `layout.json.pre-4-1` adıyla aynı klasörde tutulur. Eski 24 numarası başka bir karta atanmadı.
 
+**Tümü → Klasik düzen** önceki beş kartlık seçimi açar. Bir Ink kartını klasik görünümüne döndürmek için kart ayarlarından **Klasik** seç. Ink görünümlerinin yıldızları ayrı tutulur. Ders Odak’ı aramak veya Favoriler’den eklemek, klasik Timer’ın yıldızını değiştirmez.
+
 ## Kategori rehberi
+
+17 ikincil kısayol varsayılan kategori önerilerinde gizlidir. Kategorinin sonunda **Diğerlerini göster** ile açılabilir. Arama, Tümü, Favoriler ve kayıtlı masaüstleri bu filtreden etkilenmez.
 
 Önizlemeyi veya kart adını masaüstüne sürükle. Yıldız favorilere ekler. ⌘F ile seçili kategoride Türkçe ya da İngilizce ara. Tüm seçeneklerde aramak için önce **Tümü**’nü seç.
 

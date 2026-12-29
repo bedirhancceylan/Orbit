@@ -1,8 +1,73 @@
 # Orbit doğrulaması
 
+## 29 Aralık 2026 · Ink 01
+
+Orbit 4.3.3 için [karşılama](Showcase/assets/screens/karsilama.webp), [Seçki](Showcase/assets/screens/secki.webp) ve [Çalışma düzeni](Showcase/assets/screens/calisma.webp) ayrı test profillerinde üretildi. Katalog örnekleri ile masaüstündeki kullanıcı verileri birbirinden ayrıldı. [Windows önizlemesi](Showcase/assets/screens/windows.webp) taşınabilir paketin JAR dosyasından alındı.
+
+| Denetim | Sonuç |
+| --- | --- |
+| Swift ve AppKit | 272 XCTest geçti. İlk açılış, hesap ve yedek denetimleri, yetersiz alan, tur ve mola geçişleri, iki kez yeniden açma, salt okunur düzen ve ayrı favoriler sınandı. |
+| `bash Scripts/qa.sh ink` | 12 Ink görünümü çizildi. Dörtlü ekleme aynı kartları çoğaltmadı. Tek kart ekleme kilitli kartı oynatmadı. Karşılama açıldıktan sonra gelen yedek yerel başlangıcı engelledi. |
+| Yerleşim ve görüntü | 27 ana kart üçer görünümde tıklama ve sürükleme testinden geçti. Paket içinden alınan 40 görüntünün bölge ölçümleri uyarı vermedi. Bu kontrol metin doğruluğunu ölçmez. |
+| Windows | ZIP içindeki JAR ile dokuz Java test grubu, `--self-test` ve `--preview` geçti. Altı Ink görünümü, özgün 39 kart, bağımsız favoriler ve iki kez açma macOS üzerinde headless modda sınandı. |
+| Sunucu | Depodaki sunucu kodu ile `node --test Server/service.test.mjs` komutunda 13 Node.js testi geçti. |
+| Dağıtım | Universal uygulama ve DMG içindeki kopya eşleşti. Yerel ad hoc imzalar doğrulandı. |
+| Geliştirici güncellemesi | `/usr/bin/python3 -IB Scripts/DeveloperUpdate/test_update.py` ile 18 test geçti. Kuyruk önceliği, özdeş kaynaklar, oturum koruması, imzalar, kesinti ve geri alma sınandı. |
+
+### Yerel teslim ve kurulu kopya
+
+[Developer Setup 1.2](../Scripts/DeveloperUpdate/README.md) yalnızca geliştiricinin açıkça kaydettiği çalışma ağacından teslim alır. Yardımcı Apple Silicon için, içindeki Orbit uygulaması Apple Silicon ve Intel için hazırlandı. Standart DMG bu görevi yüklemez.
+
+Geçici test profilinde aynı derleme numarasıyla değişen paket bir kez uygulandı. Tekrar teslim ve staging işlemi yeni kurulum başlatmadı. Hatalı dağıtım reddedildi. Testler Git geçmişini yerel bir depoda karşılaştırdı ve servis çağrılarını taklit etti. Canlı kurulum ayrı yapıldı. Kurulu geliştirme kopyasının imzası, canlı devir desteği ve uygulama içeriği `local.py status` ile doğrulandı.
+
+### Sayaçların çizim hızı
+
+`bash Scripts/qa.sh ink-energy` görünür bir 320 × 168 pt AppKit panelindeki gerçek Canvas çizimlerini sayar. Her durum için 0,35 saniye bekler, ardından iki saniye ölçer. CPU değeri test sürecinin kullanıcı ve sistem zamanını kapsar. %100 bir mantıksal çekirdeğe karşılık gelir.
+
+| Durum | Çizim hızı · 1. ölçüm | CPU · 1. ölçüm | Çizim hızı · tekrar | CPU · tekrar |
+| --- | ---: | ---: | ---: | ---: |
+| Ders Odak çiçeği | 14 fps | %2,72 | 14 fps | %5,23 |
+| Gizlendikten sonra yeniden görünür | 14,5 fps | %2,68 | 14,5 fps | %4,30 |
+| Timer ibresi | 14,5 fps | %2,05 | 14 fps | %3,84 |
+| Hazır | 0 fps | %0,20 | 0 fps | %0,23 |
+| Gizli | 0 fps | %0,08 | 0 fps | %1,84 |
+| Duraklatılmış | 0 fps | %0,03 | 0 fps | %0,04 |
+| Reduce Motion | 1 fps | %0,32 | 1 fps | %0,30 |
+
+İlk denemede sürekli çalışan SwiftUI animasyon zaman çizelgesiyle çiçek %112,62 CPU kullandı. [InkFrames](../Sources/Desk/Ink/InkFace.swift) kareler arasında uyur ve görünürlük kaybolunca çizimi durdurur. Süre gerçek bitiş zamanından hesaplanır. [Ölçüm](../Scripts/QA/InkEnergy.swift) çizilen karelerde kalan sürenin azaldığını, gizli turda sürenin ilerlediğini ve duraklatıldığında sabit kaldığını denetler. Reduce Motion testinde bileşene azaltılmış hareket seçeneği verildi. Saniye değeri değişti, animasyon fazı sabit kaldı.
+
+Ölçümler tek Mac’te kısa örneklerdir. Gerçek Windows ve Explorer etkileşimi, canlı hesaplar, takvim izinleri ve sistemin Reduce Motion ayarını değiştirme bu turda denenmedi.
+
+## 29 Aralık 2026 · Masaüstü yerleşimi
+
+[Yerleşim](Placement.md) testlerinde otomatik kaydırma hem yeni hem de eski düzenlerde varsayılan olarak kapalı kaldı. İki platformun her birinde 10 kartla 100 klasör hareketi ve 50 yeni dosya simüle edildi. **Hiçbir kartın konumu değişmedi.** Kart kimlikleri, içerikleri ve çalışan sayaç korundu. macOS’ta simge güncellemeleri ek kayıt başlatmadı ve `layout.json` bayt düzeyinde aynı kaldı.
+
+### Kök neden ve aynı test verisiyle karşılaştırma
+
+| Platform | Önce · `39817e4` | Düzeltmeden sonra |
+| --- | --- | --- |
+| [macOS](../Tests/Desktop/FinderStabilityTests.swift) | Tek Finder yanıtı `obstaclesChanged()` üzerinden `reflowDesktop()` ve `DeskPanel.arrange()` çağrılarını tetikledi. Kilitli kart 28 pt sola kaydı. `tile.origin` ve `tile.spot` değişince `scheduleSave()` yeni konumu karta ve profile yazdı. | Aynı 12 pt örtüşmede kayma 0 pt. Pencere, kart, profil ve disk kaydı aynı kaldı. [Finder gözlemleri](../Tests/Desktop/FinderIconsTests.swift) yerleştirme önizlemesini hemen güncelliyor. Otomatik kaydırma açıkken hareket için eksiksiz ve kararlı konumlar gerekiyor. |
+| [Windows](../Windows/tests/orbit/PlacementTest.java) | `receivedIcons()` simge listesi değişince `reflow()` çağırdı. `show()` kartın kayıtlı `point` değerini değiştirdi ve `owner.changed()` kaydı tetikledi. Kart (345, 320) konumundan (345, 396) konumuna kaydı. | Varsayılan ayarda kart (345, 320) konumunda kaldı. Otomatik kaydırma açıkken yalnızca çakışan, kilidi açık kart geçici olarak (345, 396) konumuna geçti. Kayıt değişmedi ve engel kalkınca kart geri döndü. |
+
+### Çalıştırılan kontroller
+
+| Komut | Sonuç |
+| --- | --- |
+| `swift test` | 252 XCTest geçti. Eksik, boş, geç ve farklı sıradaki Finder yanıtları, izin kaybı, gizleme, uyku ve uyanma olayları, profil değişimi, kilitli yığın, Undo ve yeni bir Desktop örneğinde diskten geri yükleme sınandı. |
+| `bash Scripts/placement.sh --layout-only` | AppKit pencerelerinde kartlar arasında 6 pt, simgelerle 16 pt mesafe, önizleme ve bırakma, grup taşıma, Esc, elle çakışma çözümü ve geri alma geçti. |
+| `bash Scripts/qa.sh controls` | Otomatik kaymış bir kartı elle yeniden taşıma, yeni konumu kaydetme ve üç ölçekte sürgü etkileşimleri geçti. |
+| `bash Windows/portable.sh` | Java 17 hedefli 8 test programı macOS’ta geçti. Taşınabilir ZIP’ten çıkarılan JAR için `--self-test` ve `--preview` başarılı oldu. |
+| `bash Scripts/build.sh` ve `bash Scripts/verify.sh` | Universal macOS paketi oluşturuldu. arm64 ve x86_64 kesitleri, imza, SHA-256 özetleri ve paket içeriği doğrulandı. DMG’deki uygulama derlenen Orbit.app ile eşleşti. |
+
+Finder ve Explorer için sentetik simge alanları kullanıldı. Gerçek masaüstü dosyaları taşınmadı. Uyku ve ekran değişiklikleri testlerde simüle edildi. Fiziksel monitör söküp takma, farklı DPI değerleriyle gerçek çoklu ekran kullanımı, Finder Yığınları, canlı izin değişiklikleri ve Windows üzerinde Explorer etkileşimi bu turda doğrulanmadı.
+
+## 28 Aralık 2026 · Önceki doğrulama sonuçları
+
+Aşağıdaki test sayıları ve otomatik kayma örnekleri düzeltme öncesindeki sürüme aittir.
+
 28 Aralık 2026 · macOS 27.3.1 · Apple Silicon · Swift 6.4.4 · Node.js 24.18.0. Uygulama adı tüm dağıtımlarda Orbit. Dahili sürüm 4.3.3, derleme 14. Mac derlemesinin SHA-256 özetleri `dist/SHA256SUMS` dosyasına yazılır. Bu sayfadaki hesap, ders ve görsel örnekler test verisidir.
 
-## Kontrol kapsamı
+### Kontrol kapsamı
 
 | Denetim | Sonuç ve sınır |
 | --- | --- |
@@ -28,7 +93,7 @@
 
 [Paketin görüntü kontrolünde](../Scripts/QA/Capture.sh) 12 kategori dahil 40/40 görüntü güncel paketten alındı. Timer ve 23 bölgeli üç yüzeyin geometrisi ve kontrastı için ölçümler eşik uyarısı vermedi. Büyük Timer cam konturu 296 × 138 piksel, hedef 296 × 139 pikseldi. Ölçüm eşikleri görselin her pikselinin aynı olduğu anlamına gelmez. Katalogdaki 73 ek seçeneğin her biri için gerçek hizmetlerle ayrı bir uçtan uca test yapılmadı.
 
-## Tekrarlama
+### Tekrarlama
 
 ```sh
 Scripts/build.sh
@@ -42,10 +107,10 @@ Scripts/bench.sh
 
 Önceki bir denemede eşzamanlı iki pencere testi çakıştı. Bir diğerinde test, asenkron Codex hata durumunu beklemeden kontrol etti. Bunlar için sıralı çalışma ve yanıt bekleme eklendi. Geçici sunucu veritabanı proje içindeyken bir davet testi dosyayı açamadı. Test dizini işletim sisteminin özel geçici alanına taşındı ve ilgili 12 test art arda beş kez geçti. Dosya izinleri, sembolik bağlantılar ve birden çok dosya bağlantısı için ek test yapıldı. Asıl veritabanı denetimleri korunuyor.
 
-## Windows
+### Windows
 
 Java 17 hedefiyle derlenen Windows istemcisinde yedi test programı macOS üzerinde çalıştırıldı. Ayrıca gerçek Swing pencerelerinde katalog, iki sayaç, sürükleme iptali, çakışma ve konum kayıtları kontrol edildi. [İki ayrı Windows profilinde](../Windows/tests/orbit/BoardTest.java) ilk profilin çalışma konusu, kartları ve favorileri ikincide görülmedi. Taşınabilir arşivden çıkarılan JAR da sınandı. Katalog görüntüsü Java tarafından üretildi. Windows çalışma ortamı içeren ZIP için Windows üzerinde `Windows/build.ps1` ile derleme gerekir. Explorer, WinRT, Windows bildirim alanı ve gerçek Windows kullanıcı oturumu bu Mac’te doğrulanmadı.
 
-## Doğrulanmayan ortamlar
+### Doğrulanmayan ortamlar
 
 Fiziksel Intel Mac, gerçek uyku ve yeniden başlatma, farklı bir macOS hesabındaki izinler, başka bir ağdaki arkadaş cihazı, canlı OAuth, gerçek Apple Music ve Spotify parçaları, sağlayıcı kota ve hava yanıtları bu turda sınanmadı. Arkadaş hesabı ve paylaşım için özel HTTPS sunucusu gerekir. Yerel hesap sunucudan bağımsızdır. Apple notarization ve Developer ID yoktur. Kurulu uygulama yeniden imzalandığında macOS bazı izinleri yeniden isteyebilir.
