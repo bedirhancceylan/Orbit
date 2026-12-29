@@ -96,7 +96,8 @@ public final class GeometryTest {
                 DesktopIcons.parse("-1918 -237 -1892 -211\r\n8 8 28 38\r\n1940 40 1980 100\r\nEND\r\n", displays));
         equal(List.of(new Rectangle(1900, 50, 20, 50), new Rectangle(1920, 40, 8, 40)),
                 DesktopIcons.parse("1900 50 1930 100\nEND", displays));
-        for (String invalid : List.of("", "1 2 3 4", "1 2 3\nEND", "7 2 3 4\nEND", "a b c d\nEND")) {
+        for (String invalid : List.of("", "1 2 3 4", "1 2 3\nEND", "7 2 3 4\nEND", "a b c d\nEND",
+                "5000 100 5050 180\nEND", "1 2 3 4\n5000 100 5050 180\nEND")) {
             try {
                 DesktopIcons.parse(invalid, displays);
                 throw new AssertionError("Accepted incomplete or corrupt bounds");

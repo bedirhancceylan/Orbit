@@ -225,6 +225,16 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             if (current!=null && current.playing()) repaint();
         });
         if (preview) return;
+        // A monitor fallback or the file-access action can hide a connected
+        // card. Keep its channel but suspend polling until the window returns.
+        addHierarchyListener(e->{
+            if ((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)==0) return;
+            if (!disposed && worker!=null && isShowing()) ticker.start();
+            else {
+                ticker.stop();
+                if (scrubbing) resetThumb();
+            }
+        });
         setToolTipText("");
         MouseAdapter mouse=new MouseAdapter(){
             @Override public void mousePressed(MouseEvent e) {
@@ -260,7 +270,9 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 int x=e.getX(),y=e.getY();
                 if (worker==null) {
                     if (x>=138 && y>=89 && y<=145) {
-                        worker=connect.get();failed=false;ticker.start();request("0");
+                        worker=connect.get();failed=false;
+                        if (isShowing()) ticker.start();
+                        request("0");
                     }
                 } else if (x>=305 && y<=42) disconnect();
                 else if (!busy && current!=null) {

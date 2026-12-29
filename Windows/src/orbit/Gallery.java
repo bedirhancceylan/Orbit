@@ -19,6 +19,7 @@ final class Gallery extends JPanel {
         void undo();
         void silence();
         void icons(boolean on);
+        void autoShift(boolean on);
         void hideCatalog();
         void exit();
     }
@@ -86,9 +87,22 @@ final class Gallery extends JPanel {
         JPanel search=plain(new BorderLayout(10,0));JLabel text=new JLabel("Ara");text.setForeground(Cards.muted);
         search.add(text,BorderLayout.WEST);search.add(query);bar.add(search);
         JPanel actions=plain(new FlowLayout(FlowLayout.RIGHT,6,0));
-        var protect=new JCheckBox("Simgeleri koru",board.protectIcons);
-        protect.setOpaque(false);protect.setForeground(Color.WHITE);protect.setFont(font(Font.PLAIN,12));
-        protect.addActionListener(e->host.icons(protect.isSelected()));actions.add(protect);
+        var settings=new JPopupMenu();
+        var placement=new JMenu("Yerleşim");
+        var protect=new JCheckBoxMenuItem("Simgeleri koru",board.protectIcons);
+        protect.setToolTipText("Kart eklerken ve taşırken simgelere boşluk bırak.");
+        protect.addActionListener(e->host.icons(protect.isSelected()));
+        var shift=new JCheckBoxMenuItem("Dosyalar taşındığında widget’ları otomatik kaydır",board.autoShift);
+        shift.setToolTipText("Yalnızca bir simgeyle çakışan kilitsiz kartları geçici olarak kaydır.");
+        shift.addActionListener(e->host.autoShift(shift.isSelected()));
+        placement.add(protect);placement.add(shift);settings.add(placement);
+        for(JComponent item:List.of(placement,protect,shift)){
+            item.setOpaque(true);item.setForeground(Color.WHITE);item.setBackground(Cards.side);item.setFont(font(Font.PLAIN,13));
+        }
+        var preferences=button("Ayarlar",()->{});
+        preferences.setComponentPopupMenu(settings);
+        preferences.addActionListener(e->settings.show(preferences,0,preferences.getHeight()));
+        actions.add(preferences);
         actions.add(button("Geri al",host::undo));
         JButton select=button("Toplu seç",host::arrange);select.setBackground(Cards.blue);actions.add(select);
         bar.add(actions,BorderLayout.EAST);

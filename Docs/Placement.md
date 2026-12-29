@@ -6,6 +6,8 @@ Katalogdan kartın önizlemesini veya adını sürükle. **Konum seç** ile yerl
 
 Yerleştirilmiş bir kartı düğmesinden de tutup taşıyabilirsin. Sürgü, dosya alanı ve metin kutusu gibi kendi sürükleme hareketi olan alanlarda ⌥ basılı tut. **Konumu kilitle** seçiliyse önce sağ tık menüsünden kilidi kaldır.
 
+Kilitli bir kartı **Konum seç** ile, grup sürükleyerek veya profilin hedef ekranını değiştirerek taşıyamazsın. Yığındaki bir kart kilitliyse yığının tamamının konumu korunur. Kilitli kartı taşıyacak bir geri alma işlemi kilit açılana kadar bekler. Otomatik kaymış kartın o anki yerini korumak istersen konumunu kilitle. Orbit ekran değişikliği nedeniyle geçici olarak başka bir yere sığdırdığı kartın eski ekran kaydını korur.
+
 ## Birden fazla kart
 
 1. Boş masaüstünden başlayarak istediğin kartları içine alan bir dikdörtgen çiz. Çerçeveyle kesişen, kilidi açık Orbit kartlarının kenarı vurgulanır. ⌘ veya ⇧ ile tıklayarak seçime kart ekle ya da çıkar.
@@ -16,19 +18,40 @@ Fare hareketini macOS iletmezse katalogda **Toplu seç** düğmesine bas. Sağ t
 
 ## Dosyalar ve klasörler
 
-Katalogda **Simgeleri koru** veya **Ayarlar → Yerleşim → Finder’a izin ver** seçeneğini kullan. Orbit yalnızca bu düğmeyle macOS’tan Finder için Otomasyon izni ister. İzin daha önce reddedildiyse **Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon → Orbit → Finder** seçeneğini kontrol et, sonra Orbit’te yeniden dene.
+**Varsayılan olarak yerleşim sabittir.** Bir klasörün yerini değiştirmek, yeni dosya indirmek, adını değiştirmek, silmek veya simgeleri sıralamak kartların kaydedilmiş konumunu etkilemez. Bu davranış önceki sürümlerden taşınan düzenler için de geçerlidir.
 
-Orbit önce Finder’ın masaüstü merkez koordinatlarını, simge boyutunu ve etiket yönünü ister. Merkez bilgisi eksikse bildirilen sınırlara başvurur. Simge yerleşimi bellekte tutulur. Dosyaların adlarını veya içeriğini okumaz. Simge geometrisi diske yazılmaz. Orbit yerleşiminin parçası olarak widget’ın son konumu kaydedilir. Fare hareketi sırasında Finder’a her karede istek gönderilmez. Masaüstünde sürükleme bittiğinde konumlar tekrar sorulur. Finder geç güncellerse 320 ms sonra ikinci kez okunur. Etkin masaüstünde görünür kartlar varken yaklaşık dört saniyede bir ve yerleştirme başlarken ek kontrol yapılır. Dosyanın yeni konumu bir kartla çakışırsa kart en yakın boş noktaya geçer. Katalogdaki ızgara düğmesi geçerli alanları bir haritada gösterir.
+### Bir simge kartın altında kaldığında
 
-- Her simgenin etiket alanı dahil etrafında 16 puan ayrılır. Finder eksiksiz konum bildirdiğinde ekranın boş kenarları da kullanılabilir. Finder erişilemez veya eksik bilgi verirse **Finder kullanılamıyorsa kenarları koru** seçeneği iki kenarda en fazla 136’şar puan ayırır. Bu durumdaki yedek koruma, bildirilmeyen orta bölümdeki simgeleri algılayamaz.
-- Finder yalnızca kare simge alanı bildiriyorsa etiket alanı tahmini hesaplanır. Çok uzun etiketler, otomatik sıralama, macOS yığınları veya gecikmiş Finder yanıtları konum doğruluğunu etkileyebilir. Başka uygulamaların widget’ları izlenmez.
-- Finder’daki seçim hareketini algılamak için yalnızca sol fare basma, sürükleme ve bırakma olayları dinlenir. Hareketin Finder masaüstünde başlayıp başlamadığı hedef pencere ve katmanından denetlenir. Orbit bu olayları engellemez, kaydetmez veya dışarı göndermez. Ekran kaydı veya global klavye takibi kullanılmaz.
+- **macOS**’ta karta sağ tıkla ve **Dosyalara erişmek için tümünü gizle** seçeneğini kullan. Dosyayla işin bittiğinde menü çubuğundaki Orbit menüsünden **Tümünü göster** seçeneğini kullan. Konumlar ve çalışan sayaçlar korunur.
+- Finder bir çakışmayı doğruladığında katalogdaki ızgara düğmesinde turuncu bir uyarı görünür. Kilidi açık karta sağ tıklayıp **Çakışmayı gider** komutuyla o kartı en yakın boş konuma taşıyabilirsin. Bu konum kaydedilir. **Son düzeni geri al** ile geri dönebilirsin.
+- **Windows**’ta sağ tık menüsündeki **Alttaki dosyalara eriş (15 sn)** komutu tek kartı geçici olarak gizler. [Windows’ta yerleşim ve Explorer](../Windows/README.md)
+
+Orbit dosya ve klasörlerin yerlerini değiştirmez.
+
+### Simge koruması ve otomatik kaydırma
+
+**Simgeleri koru** kart eklerken veya sürüklerken önizlemenin dosya ve klasörleri hesaba katmasını sağlar. Mac’te katalogdan veya **Ayarlar → Yerleşim → Finder’a izin ver** yolundan etkinleştir. İzin reddedildiyse **Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon → Orbit → Finder** seçeneğini kontrol et, sonra yeniden dene. Orbit yalnızca sen izin istediğinde macOS izin penceresini açar.
+
+**Ayarlar → Yerleşim → Dosyalar taşındığında widget’ları otomatik kaydır** ayrı bir tercihtir. Başlangıçta kapalıdır. Açarsan yalnızca doğrulanmış bir simge alanıyla kesişen, kilidi açık kart geçici olarak kayabilir. Koruma payının içine girmek tek başına kayma başlatmaz. Yığında kilitli bir kart varsa otomatik kaydırma o yığını taşımaz. Diğer kartların hem görünen konumları hem de geri dönecekleri yerler ayrılır. Uygun boşluk yoksa kart yerinde kalır.
+
+- Engeli kaldırdığında alan uygunsa kart seçtiğin konuma döner. Geçici kayma Undo geçmişine girmez. Kartı elle başka bir yere taşırsan son seçtiğin konum geçerli olur. **Simgeleri koru** ayarını kapattığında kilidi açık kartlar kayıtlı yerlerine döner.
+- Her profil kendi konumunu saklar. Uygulama açılırken, profil değiştirirken ve görünürlük geri geldiğinde Finder yanıtı kalıcı koordinatların üzerine yazılmaz. Eski bir sürümün daha önce üzerine yazdığı konumlar geçmişten tahmin edilemez.
+- Bir monitör çıkarılır, ekran küçülür veya Dock kartın alanını daraltırsa devam eden sürükleme iptal edilir. Önce yerinde kalabilen kartların alanı ayrılır. Eski bir kayıttaki çakışma bu kartları zincirleme kaydırmaz. Ekran dışında kalacak kartlar için en yakın uygun görünür yer hesaplanır. Bu düzeltme kilitli kartları da erişilebilir tutabilir. Ekran geri geldiğinde kayıtlı konum yeniden kullanılır. Hiçbir ekranda boş yer yoksa kartın kaydı korunur ve yer açılana kadar pencere gizlenebilir.
+
+### Finder verileri
+
+Orbit simgelerin merkez koordinatlarını, simge boyutunu ve etiket yönünü ister. Merkez bilgisi eksikse önizlemede bildirilen sınırlara başvurur. Geometri yalnızca bellekte tutulur. Dosya adları ve içerikleri okunmaz. Katalogdaki ızgara düğmesi korunan alanların haritasını gösterir.
+
+- Finder kapalıysa veya konum bildirmezse otomatik kaydırma için gereken veri yoktur. **Finder kullanılamıyorsa kenarları koru** seçeneği manuel yerleştirmede iki kenarda en fazla 136’şar puan ayırır. Ortadaki bildirilmemiş simgeler bu yolla algılanamaz.
+- Sürükleme sırasında her karede Finder isteği gönderilmez. Etkin masaüstünde görünür kartlar varken yaklaşık dört saniyede bir ve yerleştirme başlarken kontrol yapılır. Fare bırakıldıktan sonra doğrulama için en az 320 ms arayla iki eşleşen, eksiksiz ölçüm gerekir. Boş masaüstü için üç ölçüm gerekir. Liste sırasının değişmesi yeni bir yerleşim oluşturmaz.
+- Geç kalmış, eksik ya da tahmini veriler otomatik taşıma başlatmaz. Uzun etiketler, Finder Yığınları ve otomatik sıralama bildirilen alanların doğruluğunu etkileyebilir. Diğer uygulamaların widget’ları izlenmez.
+- Finder’daki seçim için sol fare basma, sürükleme ve bırakma olayları dinlenir. Hedef pencere ve katmanı kontrol edilir. Orbit bu olayları engellemez, kaydetmez veya dışarı göndermez. Ekran kaydı veya global klavye takibi kullanılmaz.
 
 ## Boş alan hesabı
 
-[Konum çözücüsü](../Sources/Desk/Desktop/FreePlacement.swift) Dock ve menü çubuğu dışındaki görünür alanda geçerli konumları ekran ölçeğine göre hesaplar. Diğer Orbit kartlarıyla 6 puan, korunan simge ve etiketlerle 16 puan ara kalır. İstenen konuma doğrusal uzaklığı en küçük uygun nokta seçilir. Grup taşımada her üye ayrı hesaplanır. Dolu bir ekrana bırakma yeni kart eklemez ve sürüklenen kartları geri alır. Ekran küçülür veya yeni bir simge yüzünden bir kartın sığacağı hiç alan kalmazsa kartın kaydı korunur ve panel yer açılana kadar gizlenebilir.
+[Konum çözücüsü](../Sources/Desk/Desktop/FreePlacement.swift) Dock ve menü çubuğu dışındaki görünür alanda, ekranın piksel ölçeğine göre çalışır. Kartlar arasında 6 pt, korunan simge ve etiketlerle kartlar arasında 16 pt boşluk bırakır. İstenen noktaya doğrusal uzaklığı en küçük uygun konumu seçer. Grup taşımada her üyenin sınırları ayrı değerlendirilir. Dolu ekrana bırakma yeni kart eklemez ve sürüklenen kartları geri alır.
 
-[Geometri testleri](../Tests/Desktop/FreePlacementTests.swift) ve [Finder yanıt testleri](../Tests/Desktop/FinderIconsTests.swift) sentetik veriler kullanır. Gerçek pencere testlerinin yalnızca bu özelliğe ait bölümünü çalıştırmak için proje klasöründe `bash Scripts/placement.sh --layout-only` komutunu kullan.
+[Geometri](../Tests/Desktop/FreePlacementTests.swift), [Finder yanıtları](../Tests/Desktop/FinderIconsTests.swift) ve [konum kararlılığı](../Tests/Desktop/FinderStabilityTests.swift) testleri sentetik veri kullanır. Gerçek pencere testlerinin yerleşim bölümünü çalıştırmak için proje klasöründe `bash Scripts/placement.sh --layout-only` komutunu kullan.
 
 ## Denetimler
 

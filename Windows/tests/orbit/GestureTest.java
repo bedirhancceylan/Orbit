@@ -77,6 +77,7 @@ public final class GestureTest {
     }
     private static final class Host implements Gallery.Host {
         int added,ghosts,muted;
+        boolean protectedIcons=true,automatic;
         public void addCard(String kind,Point p){added++;}
         public void ghost(String kind,Point p,BufferedImage image){ghosts++;}
         public void silence(){muted++;}
@@ -84,15 +85,16 @@ public final class GestureTest {
         public void cancel(){}
         public void arrange(){}
         public void undo(){}
-        public void icons(boolean on){}
+        public void icons(boolean on){protectedIcons=on;}
+        public void autoShift(boolean on){automatic=on;}
         public void hideCatalog(){}
         public void exit(){}
     }
-    private static JButton muteButton(Container parent){
+    private static JButton button(Container parent,String text){
         for(Component child:parent.getComponents()){
-            if(child instanceof JButton b&&"Alarmları sustur".equals(b.getText()))return b;
+            if(child instanceof JButton b&&text.equals(b.getText()))return b;
             if(child instanceof Container sub){
-                var button=muteButton(sub);
+                var button=button(sub,text);
                 if(button!=null)return button;
             }
         }
@@ -113,8 +115,17 @@ public final class GestureTest {
         cover.dispatchEvent(event(cover,MOUSE_DRAGGED,0,100));
         cover.dispatchEvent(event(cover,MOUSE_RELEASED,0,100));
         check(host.ghosts==2&&host.added==1&&!gallery.hasPointer(),"Next drag failed");
-        muteButton(gallery).doClick(0);
+        button(gallery,"Alarmları sustur").doClick(0);
         check(host.muted==1,"Silence command unavailable");
+        var placement=(JMenu)button(gallery,"Ayarlar").getComponentPopupMenu().getComponent(0);
+        check("Yerleşim".equals(placement.getText()),"Missing placement section");
+        var protect=(JCheckBoxMenuItem)placement.getItem(0);
+        var automatic=(JCheckBoxMenuItem)placement.getItem(1);
+        check(protect.isSelected()&&!automatic.isSelected(),"Unexpected default placement options");
+        automatic.doClick(0);
+        check(host.protectedIcons&&host.automatic,"Automatic adjustment changed manual protection");
+        protect.doClick(0);
+        check(!host.protectedIcons&&host.automatic,"Manual protection changed automatic adjustment");
     }
     public static void main(String[] args)throws Exception{
         var one=new Rectangle(0,0,900,600);

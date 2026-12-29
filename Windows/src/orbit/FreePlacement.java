@@ -11,7 +11,7 @@ import java.util.HashMap;
 
 /** Cached legal positions of a single widget or rigid group in AWT screen units. */
 public final class FreePlacement {
-    private static final int GAP = 6;
+    static final int GAP = 6;
     private record Event(long x, long from, long to, int delta) {}
     private record Run(long top, long bottom) {}
     private record Strip(long left, long right, List<Run> runs) {

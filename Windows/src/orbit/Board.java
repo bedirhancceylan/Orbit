@@ -12,14 +12,22 @@ final class Board implements AutoCloseable {
     static final class Item {
         final String kind;
         final UUID id;
-        Point point;
+        // Only explicit placement, locking the visible seat and undo change
+        // preferred. A monitor fallback never belongs in workspace.properties.
+        private Point preferred;
+        private Point screenFix,iconFix;
         boolean locked, compact;
         int surface;
         final Properties content=new Properties();
         Item(String kind,Point at){this(UUID.randomUUID(),kind,at);}
-        Item(UUID id,String kind,Point point){this.id=id;this.kind=kind;this.point=new Point(point);}
+        Item(UUID id,String kind,Point point){this.id=id;this.kind=kind;place(point);}
         Dimension size(){return compact && kind.equals("timer")?new Dimension(176,176):Cards.size(kind);}
-        Rectangle frame(){return new Rectangle(point,size());}
+        Rectangle preferredFrame(){return new Rectangle(preferred,size());}
+        Rectangle screenFrame(){return new Rectangle(screenFix==null?preferred:screenFix,size());}
+        Rectangle frame(){return iconFix==null?screenFrame():new Rectangle(iconFix,size());}
+        void place(Point at){preferred=new Point(at);screenFix=iconFix=null;}
+        void fitScreen(Point at){screenFix=at.equals(preferred)?null:new Point(at);iconFix=null;}
+        void avoidIcon(Point at){iconFix=at.equals(screenFrame().getLocation())?null:new Point(at);}
     }
     final List<Item> items=new ArrayList<>();
     final Set<String> stars=new LinkedHashSet<>();
@@ -27,6 +35,7 @@ final class Board implements AutoCloseable {
     private final FileChannel channel;
     private final FileLock lock;
     boolean protectIcons=true;
+    boolean autoShift;
     Board(Path home) throws IOException {
         Files.createDirectories(home);
         path=home.resolve("workspace.properties");
@@ -46,6 +55,7 @@ final class Board implements AutoCloseable {
         try(var stream=Files.newInputStream(path)){root.loadFromXML(stream);}
         if(!"1".equals(root.getProperty("schema"))) throw new IOException("Çalışma alanı bu sürümle uyumsuz.");
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
+        autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
         Set<UUID> seen=new HashSet<>();
         for(String id:root.getProperty("order","").split(",")){
@@ -66,13 +76,14 @@ final class Board implements AutoCloseable {
         root.setProperty("schema","1");
         root.setProperty("stars",String.join(",",stars));
         root.setProperty("protect",Boolean.toString(protectIcons));
+        root.setProperty("autoShift",Boolean.toString(autoShift));
         StringJoiner order=new StringJoiner(",");
         for(Item item:items) {
             order.add(item.id.toString());
             String p=item.id+".";
             root.setProperty(p+"kind",item.kind);
-            root.setProperty(p+"x",Integer.toString(item.point.x));
-            root.setProperty(p+"y",Integer.toString(item.point.y));
+            root.setProperty(p+"x",Integer.toString(item.preferred.x));
+            root.setProperty(p+"y",Integer.toString(item.preferred.y));
             root.setProperty(p+"locked",Boolean.toString(item.locked));
             root.setProperty(p+"compact",Boolean.toString(item.compact));
             root.setProperty(p+"surface",Integer.toString(item.surface));

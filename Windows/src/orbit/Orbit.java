@@ -202,6 +202,7 @@ public final class Orbit implements Gallery.Host {
             frame.setLocationRelativeTo(null);normalBounds=null;
         }
         frame.setExtendedState(Frame.NORMAL);frame.setVisible(true);frame.toFront();frame.requestFocus();
+        desktop.refreshIcons();
     }
     @Override public void hideCatalog(){
         desktop.cancel();
@@ -224,9 +225,13 @@ public final class Orbit implements Gallery.Host {
     }
     @Override public void icons(boolean on){
         board.protectIcons=on;changed();
-        if(on)desktop.readIcons();
-        else {desktop.icons=List.of();desktop.reflow();}
-        status(on?"Explorer simgeleri izleniyor.":"Yalnızca Orbit kartları birbirinden ayrı tutuluyor.");
+        desktop.placementSettingsChanged();
+        status(on?"Yerleştirmede Explorer simgeleri korunuyor.":"Yerleştirmede yalnızca kartlar korunuyor.");
+    }
+    @Override public void autoShift(boolean on){
+        board.autoShift=on;changed();
+        desktop.placementSettingsChanged();
+        status(on?"Çakışan kilitsiz kartlar geçici olarak kayacak.":"Dosyalar taşındığında kartlar yerinde kalacak.");
     }
     void changed(){
         if(!EventQueue.isDispatchThread()){EventQueue.invokeLater(this::changed);return;}

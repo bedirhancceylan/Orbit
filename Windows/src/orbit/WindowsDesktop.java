@@ -15,12 +15,21 @@ final class WindowsDesktop implements AWTEventListener {
     final Map<Window,Tile> tiles=new LinkedHashMap<>();
     final Set<Tile> selection=new LinkedHashSet<>();
     final List<JWindow> sheets=new ArrayList<>();
-    final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"Orbit Explorer");t.setDaemon(true);return t;});
-    List<Rectangle> icons=List.of();
+    private final ExecutorService worker=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"Orbit Explorer");t.setDaemon(true);return t;});
+    private List<Rectangle> icons=List.of();
+    private final DesktopIcons.Stability stability=new DesktopIcons.Stability();
+    private final javax.swing.Timer confirm=new javax.swing.Timer(550,e->requestIcons(true));
+    private int confirmations;
+    private final javax.swing.Timer reveal=new javax.swing.Timer(15000,e->endReveal());
+    private Tile revealed;
+    private long generation;
     private final IconRefresh refresh=new IconRefresh();
-    private Map<Tile,Point> undo;
+    private DesktopLayout.Move undo;
     private final SelectionQueue selectionQueue=new SelectionQueue(this::toggleSelection);
     private final javax.swing.Timer monitorTimer=new javax.swing.Timer(2500,e->checkScreens());
+    private final javax.swing.Timer autoScan=new javax.swing.Timer(12000,e->{
+        if(!tiles.isEmpty()&&!interacting())refreshIcons();
+    });
     private List<Rectangle> lastScreens=List.of();
     private AbstractButton pressedButton;
     private Tile press;
@@ -31,16 +40,23 @@ final class WindowsDesktop implements AWTEventListener {
     private Rectangle ghostScreen;
     private Point ghostCursor;
     private FreePlacement ghostMap;
-    private boolean pendingLayout,hiddenCards,closed;
+    private boolean pendingLayout,hiddenCards,closed,awaitingScreens;
     record Tile(Board.Item data,JDialog window,Cards.Surface surface,JComponent view){}
-    WindowsDesktop(Orbit owner){this.owner=owner;}
+    WindowsDesktop(Orbit owner){
+        this.owner=owner;
+        confirm.setRepeats(false);
+        reveal.setRepeats(false);
+    }
     static List<Rectangle> screens(){
         List<Rectangle> screens=new ArrayList<>();
         for(var device:GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()){
             var configuration=device.getDefaultConfiguration();
             Rectangle r=configuration.getBounds();Insets i=Toolkit.getDefaultToolkit().getScreenInsets(configuration);
-            r.x+=i.left;r.y+=i.top;r.width-=i.left+i.right;r.height-=i.top+i.bottom;screens.add(r);
+            r.x+=i.left;r.y+=i.top;r.width-=i.left+i.right;r.height-=i.top+i.bottom;
+            if(!r.isEmpty())screens.add(r);
         }
+        screens.sort(Comparator.comparingInt((Rectangle r)->r.x).thenComparingInt(r->r.y)
+                .thenComparingInt(r->r.width).thenComparingInt(r->r.height));
         return screens;
     }
     static Rectangle screen(Point p){
@@ -71,19 +87,24 @@ final class WindowsDesktop implements AWTEventListener {
         for(Board.Item item:owner.board.items)if(Cards.list.contains(item.kind))install(item);
         reflow();
         monitorTimer.start();
-        worker.scheduleWithFixedDelay(()->EventQueue.invokeLater(()->{
-            if(!tiles.isEmpty())refreshIcons();
-        }),0,12,TimeUnit.SECONDS);
+        if(owner.board.autoShift)autoScan.start();
     }
-    private void checkScreens(){
-        if(closed)return;
+    /** A drop belongs to the coordinate system in which its preview started.
+     * Check again on mouse-up, not just at the 2.5 second monitor poll. */
+    private boolean checkScreens(){
+        if(closed)return false;
         List<Rectangle> current=screens();
-        if(!current.isEmpty()&&!lastScreens.equals(current)){
-            lastScreens=current;
-            finishArrange();
+        if(!awaitingScreens&&!current.isEmpty()&&lastScreens.equals(current))return true;
+        awaitingScreens=current.isEmpty();
+        invalidateScans();
+        icons=List.of();
+        finishArrange();
+        cancel();
+        if(!awaitingScreens){
             reflow();
             readIcons();
         }
+        return false;
     }
     /** Start and drop usually share one scan. Long drags can request a fresh
      * sample on release. Never query on each mouse event. EDT-owned. */
@@ -104,89 +125,127 @@ final class WindowsDesktop implements AWTEventListener {
             return queued;
         }
     }
-    void readIcons(){requestIcons(true);}
-    private void refreshIcons(){requestIcons(false);}
+    private boolean interacting(){
+        return drag!=null||ghost!=null||press!=null||!sheets.isEmpty()||revealed!=null;
+    }
+    private void invalidateScans(){
+        generation++;
+        confirmations=0;
+        confirm.stop();
+        stability.reset();
+    }
+    void placementSettingsChanged(){
+        invalidateScans();
+        if(owner.board.autoShift)autoScan.start();else autoScan.stop();
+        if(!owner.board.protectIcons)icons=List.of();
+        if(!owner.board.autoShift)adjustIcons(List.of());
+        readIcons();
+    }
+    void readIcons(){confirmations=0;requestIcons(true);}
+    void refreshIcons(){confirmations=0;requestIcons(false);}
     private void requestIcons(boolean force){
-        if(closed || !owner.board.protectIcons || !refresh.begin(System.nanoTime(),force))return;
+        long start=System.nanoTime();
+        if(closed||(!owner.board.protectIcons&&!owner.board.autoShift)||!refresh.begin(start,force))return;
+        long epoch=generation;
         worker.execute(()->{
             try{
-                List<Rectangle> updated=DesktopIcons.read();
-                EventQueue.invokeLater(()->receivedIcons(updated));
-            }catch(Exception ex){EventQueue.invokeLater(()->receivedIcons(null));}
+                var sample=DesktopIcons.scan();
+                EventQueue.invokeLater(()->receivedIcons(sample,epoch,start));
+            }catch(Exception ex){EventQueue.invokeLater(()->receivedIcons(null,epoch,start));}
         });
     }
-    private void receivedIcons(List<Rectangle> updated){
+    private void receivedIcons(DesktopIcons.Sample sample,long epoch,long start){
         boolean queued=refresh.finish();
-        if(closed || !owner.board.protectIcons)return;
-        if(updated==null)owner.status("Explorer simgelerine erişilemedi. Son bilinen konumlar korunuyor.");
-        else if(!icons.equals(updated)){
-            icons=updated;
-            if(drag==null && ghost==null)preserveSelection();
-            reflow();
+        if(closed)return;
+        long now=System.nanoTime();
+        if(epoch==generation&&!awaitingScreens&&lastScreens.equals(screens())){
+            if(now-start>DesktopIcons.Stability.MAX_AGE)sample=null;
+            boolean busy=interacting();
+            var result=stability.observe(busy||queued?null:sample,start,now);
+            if(sample==null){
+                owner.status("Explorer simgelerine erişilemedi. Son bilinen konumlar korunuyor.");
+            }else{
+                // The current preview may use fresh geometry while a button is held.
+                // It must not authorize a move of any installed window.
+                boolean empty=sample.bounds().isEmpty()&&!icons.isEmpty();
+                boolean verified=result==DesktopIcons.Stability.Result.CHANGED||result==DesktopIcons.Stability.Result.SAME;
+                if(owner.board.protectIcons&&(!empty||verified)){
+                    List<Rectangle> padded=DesktopIcons.protectedAreas(sample.bounds());
+                    if(!icons.equals(padded)){
+                        icons=padded;
+                        invalidatePreview();
+                    }
+                }
+                if(owner.board.autoShift&&result==DesktopIcons.Stability.Result.CHANGED)adjustIcons(sample.bounds());
+                // Bound extra scans during a stream of downloads or rearrangements.
+                if(!queued&&!busy&&(owner.board.autoShift||empty)&&result==DesktopIcons.Stability.Result.CONFIRM&&confirmations++<3)
+                    confirm.restart();
+            }
         }
         if(queued)readIcons();
     }
-    // A scan may finish immediately after the mouse-up. If placement must be
-    // corrected, try the selected formation intact before individual reflow.
-    private void preserveSelection(){
-        if(selection.size()<2)return;
-        Rectangle box=null;
-        for(Tile t:selection){
-            if(!t.window.isVisible() || t.data.locked)return;
-            box=box==null?t.data.frame():box.union(t.data.frame());
-        }
-        Rectangle monitor=screen(center(box));
-        if(!monitor.contains(box))return;
-        List<Rectangle> parts=new ArrayList<>();
-        for(Tile t:selection){
-            Rectangle r=t.data.frame();r.translate(-box.x,-box.y);parts.add(r);
-        }
-        Point p=new FreePlacement(monitor,box.getSize(),taken(selection),parts).nearest(box.getLocation());
-        if(p==null || p.equals(box.getLocation()))return;
-        for(Tile t:selection)t.data.point.translate(p.x-box.x,p.y-box.y);
-        owner.changed();
+    private void invalidatePreview(){
+        ghostScreen=null;
+        if(ghost!=null&&ghostCursor!=null)positionGhost(ghostCursor);
+        if(drag!=null)drag.invalidate();
+    }
+    private boolean placed(Tile tile){return tile.window.isVisible()||tile==revealed;}
+    private List<Board.Item> installedItems(){
+        return tiles.values().stream().map(Tile::data).toList();
+    }
+    private void adjustIcons(List<Rectangle> raw){
+        var moved=DesktopLayout.adjustIcons(installedItems(),lastScreens,raw,owner.board.autoShift);
+        if(!moved.isEmpty())for(Tile t:tiles.values())if(moved.contains(t.data))show(t);
     }
     List<Rectangle> taken(Collection<Tile> except){
         List<Rectangle> boxes=new ArrayList<>(icons);
-        for(Tile t:tiles.values())if(!except.contains(t)&&t.window.isVisible())boxes.add(t.data.frame());
+        for(Tile t:tiles.values())if(!except.contains(t))boxes.addAll(DesktopLayout.reserved(t.data));
         return boxes;
     }
+    // Screen recovery and user actions only. An Explorer reply never calls reflow.
     void reflow(){
         if(drag!=null || ghost!=null){
             pendingLayout=true;
-            ghostScreen=null;
-            if(ghost!=null && ghostCursor!=null)positionGhost(ghostCursor);
-            if(drag!=null)drag.invalidate();
+            invalidatePreview();
             return;
         }
         List<Rectangle> current=screens();
         if(current.isEmpty())return;
         lastScreens=current;
         pendingLayout=false;
-        List<Rectangle> occupied=new ArrayList<>(icons);
-        List<Tile> later=new ArrayList<>(),retry=new ArrayList<>();
+        List<Board.Item> items=new ArrayList<>();
+        for(Tile t:tiles.values())if(!hiddenCards||placed(t))items.add(t.data);
+        if(hiddenCards)for(Tile t:tiles.values())if(!placed(t))items.add(t.data);
+        Set<Board.Item> visible=DesktopLayout.fitScreens(items,current);
+        if(!owner.board.autoShift)DesktopLayout.adjustIcons(items,current,List.of(),false);
+        hiddenCards=visible.size()!=items.size();
         for(Tile t:tiles.values()){
-            if(hiddenCards && !t.window.isVisible()){retry.add(t);continue;}
-            Rectangle r=t.data.frame();Rectangle bigger=new Rectangle(r);bigger.grow(6,6);
-            if(screen(center(r),current).contains(r) && occupied.stream().noneMatch(bigger::intersects)){
-                show(t,r.getLocation());occupied.add(r);
-            } else later.add(t);
-        }
-        later.addAll(retry);
-        hiddenCards=false;
-        for(Tile t:later){
-            Rectangle r=t.data.frame();
-            Point p=new FreePlacement(screen(center(r),current),r.getSize(),occupied,List.of()).nearest(r.getLocation());
-            if(p==null){
-                hiddenCards=true;t.window.setVisible(false);selection.remove(t);t.surface.selected=false;
-                owner.status("Ekran dolu. Yer açılınca kartlar tekrar gösterilecek.");
+            if(visible.contains(t.data))show(t);
+            else{
+                if(t==revealed){reveal.stop();revealed=null;}
+                t.window.setVisible(false);selection.remove(t);t.surface.selected=false;
             }
-            else {show(t,p);occupied.add(t.data.frame());}
         }
+        if(hiddenCards)owner.status("Ekran dolu. Yer açılınca kartlar tekrar gösterilecek.");
     }
-    void show(Tile t,Point p){
-        if(!p.equals(t.data.point)){t.data.point=new Point(p);owner.changed();}
-        t.window.setBounds(t.data.frame());if(!t.window.isVisible())t.window.setVisible(true);
+    void show(Tile t){
+        Rectangle frame=t.data.frame();
+        if(!t.window.getBounds().equals(frame))t.window.setBounds(frame);
+        if(t!=revealed&&!t.window.isVisible())t.window.setVisible(true);
+    }
+    private void revealIcon(Tile tile){
+        endReveal();
+        revealed=tile;
+        select(Set.of());
+        tile.window.setVisible(false);
+        reveal.restart();
+    }
+    private void endReveal(){
+        if(revealed==null)return;
+        reveal.stop();
+        Tile tile=revealed;revealed=null;
+        show(tile);
+        if(owner.board.autoShift)readIcons();
     }
     private Tile install(Board.Item item) {
         JDialog w=new JDialog((Window)null,Dialog.ModalityType.MODELESS);
@@ -213,7 +272,8 @@ final class WindowsDesktop implements AWTEventListener {
     }
     private void positionGhost(Point where){
         ghostCursor=where;
-        Rectangle monitor=ghostScreen!=null && ghostScreen.contains(where)?ghostScreen:screen(where);
+        if(lastScreens.isEmpty())return;
+        Rectangle monitor=ghostScreen!=null && ghostScreen.contains(where)?ghostScreen:screen(where,lastScreens);
         Dimension size=Cards.size(ghostKind);
         if(!monitor.equals(ghostScreen)){
             ghostScreen=monitor;ghostMap=new FreePlacement(monitor,size,taken(List.of()),List.of());
@@ -223,22 +283,27 @@ final class WindowsDesktop implements AWTEventListener {
     }
     void cancel(){
         owner.gallery.cancelPointer();
-        if(ghost!=null){ghost.dispose();ghost=null;ghostScreen=null;ghostCursor=null;ghostMap=null;ghostKind=null;owner.frame.setOpacity(1f);}
+        if(ghost!=null){
+            stability.gestureEnded(System.nanoTime());
+            ghost.dispose();ghost=null;ghostScreen=null;ghostCursor=null;ghostMap=null;ghostKind=null;owner.frame.setOpacity(1f);
+        }
         if(drag!=null){disarm();drag.finish(false);}
         drag=null;press=null;pressedButton=null;anchor=null;
         if(pendingLayout)reflow();
     }
     void add(String kind,Point where) {
         if(where!=null && !kind.equals(ghostKind))return;
+        if(!checkScreens()&&(where!=null||awaitingScreens||closed))return;
         cancel();finishArrange();
         refreshIcons();
-        Rectangle desk=screen(where==null?center(owner.frame.getBounds()):where);
+        Rectangle desk=screen(where==null?center(owner.frame.getBounds()):where,lastScreens);
         Dimension size=Cards.size(kind);
         Point p=where==null?new Point(desk.x+20,desk.y+20):proposed(where,size);
         Point available=new FreePlacement(desk,size,taken(List.of()),List.of()).nearest(p);
         if(available==null){owner.status("Bu ekranda yeterli boş alan yok.");return;}
+        stability.gestureEnded(System.nanoTime());
         var item=new Board.Item(kind,available);
-        owner.board.items.add(item);Tile t=install(item);show(t,available);
+        owner.board.items.add(item);Tile t=install(item);show(t);
         owner.changed();owner.gallery.refresh();
         if(where!=null)owner.hideCatalog();
         else {t.window.toFront();owner.status(Cards.name(kind)+" eklendi. Ayarlar için karta sağ tıkla.");}
@@ -306,24 +371,29 @@ final class WindowsDesktop implements AWTEventListener {
     void finishArrange(){sheets.forEach(Window::dispose);sheets.clear();}
     void undo() {
         if(undo==null){owner.status("Geri alınacak taşıma yok.");return;}
-        for(var e:undo.entrySet())if(tiles.containsKey(e.getKey().window))e.getKey().data.point=e.getValue();
-        undo=null;reflow();owner.changed();
+        if(!undo.undo(installedItems())){owner.status("Önceki konum dolu veya kart kilitli.");return;}
+        undo=null;
+        reflow();
+        placementSettingsChanged();
+        owner.changed();
     }
     private final class Move {
-        final Map<Tile,Point> original=new LinkedHashMap<>();
+        final List<Tile> moving=new ArrayList<>();
         final List<Rectangle> members=new ArrayList<>();
+        final DesktopLayout.Move origins;
         Rectangle box,monitor;
         FreePlacement map;
         Point at,lastCursor;
         Move(Tile source) {
             refreshIcons();
-            Rectangle area=screen(center(source.data.frame()));
+            Rectangle area=screen(center(source.data.frame()),lastScreens);
             for(Tile tile:tiles.values())if(tile==source || (selection.contains(source)&&selection.contains(tile)&&!tile.data.locked&&area.contains(tile.data.frame()))){
-                original.put(tile,new Point(tile.data.point));
+                moving.add(tile);
                 box=box==null?tile.data.frame():box.union(tile.data.frame());
                 tile.window.setAlwaysOnTop(true);
             }
-            for(Tile tile:original.keySet()){
+            origins=new DesktopLayout.Move(moving.stream().map(Tile::data).toList());
+            for(Tile tile:moving){
                 Rectangle local=tile.data.frame();local.translate(-box.x,-box.y);members.add(local);
             }
         }
@@ -334,21 +404,21 @@ final class WindowsDesktop implements AWTEventListener {
         void update(Point cursor){
             lastCursor=cursor;
             if(monitor==null || !monitor.contains(cursor)){
-                monitor=screen(cursor);
-                map=new FreePlacement(monitor,box.getSize(),taken(original.keySet()),members);
+                monitor=screen(cursor,lastScreens);
+                map=new FreePlacement(monitor,box.getSize(),taken(moving),members);
             }
             at=map.nearest(new Point(box.x+cursor.x-anchor.x,box.y+cursor.y-anchor.y));
             Point result=at==null?box.getLocation():at;
-            original.forEach((t,p)->t.window.setLocation(p.x+result.x-box.x,p.y+result.y-box.y));
+            for(Tile t:moving)t.window.setLocation(origins.translated(t.data,result.x-box.x,result.y-box.y));
         }
         void finish(boolean commit) {
-            original.forEach((t,p)->{
+            stability.gestureEnded(System.nanoTime());
+            if(commit&&at!=null&&origins.commit(at.x-box.x,at.y-box.y)){undo=origins;owner.changed();}
+            for(Tile t:moving){
                 t.window.setAlwaysOnTop(false);
-                if(commit&&at!=null)t.data.point=new Point(p.x+at.x-box.x,p.y+at.y-box.y);
-                else t.window.setLocation(p);
-            });
+                show(t);
+            }
             if(commit)refreshIcons();
-            if(commit&&at!=null){undo=original;owner.changed();}
         }
     }
     @Override public void eventDispatched(AWTEvent event) {
@@ -370,9 +440,10 @@ final class WindowsDesktop implements AWTEventListener {
                 disarm();
                 drag.update(p);e.consume();
             }
-        } else if(press==tile&&e.getID()==MouseEvent.MOUSE_RELEASED){
+        } else if(press==tile&&e.getID()==MouseEvent.MOUSE_RELEASED&&SwingUtilities.isLeftMouseButton(e)){
             if(drag!=null){
                 disarm();
+                if(!checkScreens())return;
                 drag.update(e.getLocationOnScreen());drag.finish(true);drag=null;e.consume();
                 if(hiddenCards)pendingLayout=true;
             }
@@ -384,12 +455,17 @@ final class WindowsDesktop implements AWTEventListener {
         java.util.function.BiConsumer<String,Runnable> entry=(name,action)->popup.add(name).addActionListener(ev->action.run());
         entry.accept("Kataloğu aç",owner::showCatalog);
         entry.accept("Toplu seç",this::arrange);
-        entry.accept(t.data.locked?"Kilidi aç":"Konumu kilitle",()->{t.data.locked=!t.data.locked;select(Set.of());owner.changed();});
+        entry.accept("Alttaki dosyalara eriş (15 sn)",()->revealIcon(t));
+        entry.accept(t.data.locked?"Kilidi aç":"Konumu kilitle",()->{
+            if(!checkScreens())return;
+            DesktopLayout.setLocked(t.data,!t.data.locked,lastScreens);select(Set.of());owner.changed();
+            if(!t.data.locked)placementSettingsChanged();
+        });
         if(t.data.kind.equals("timer"))entry.accept(t.data.compact?"Geniş · 2 × 1":"Kare · 1 × 1",()->{
-            t.data.compact=!t.data.compact;
-            Point p=new FreePlacement(screen(center(t.window.getBounds())),t.data.size(),taken(List.of(t)),List.of()).nearest(t.data.point);
-            if(p==null){t.data.compact=!t.data.compact;Toolkit.getDefaultToolkit().beep();return;}
-            show(t,p);owner.changed();if(hiddenCards)reflow();
+            if(!DesktopLayout.resizeTimer(t.data,installedItems(),screens(),icons)){
+                Toolkit.getDefaultToolkit().beep();return;
+            }
+            show(t);owner.changed();if(hiddenCards)reflow();
         });
         JMenu styles=new JMenu("Görünüm");popup.add(styles);
         String[] names={"Gece camı","Saydam","Koyu"};
@@ -404,7 +480,7 @@ final class WindowsDesktop implements AWTEventListener {
         popup.show(e.getComponent(),e.getX(),e.getY());
     }
     void stop(){
-        monitorTimer.stop();
+        monitorTimer.stop();autoScan.stop();confirm.stop();reveal.stop();
         selectionQueue.uninstall();
         closed=true;cancel();finishArrange();worker.shutdownNow();Toolkit.getDefaultToolkit().removeAWTEventListener(this);
         for(Tile t:tiles.values()){if(!Cards.time.contains(t.data.kind))Cards.dispose(t.data.kind,t.view);t.window.dispose();}
