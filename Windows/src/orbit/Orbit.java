@@ -228,6 +228,9 @@ public final class Orbit implements Gallery.Host {
         desktop.placementSettingsChanged();
         status(on?"Yerleştirmede Explorer simgeleri korunuyor.":"Yerleştirmede yalnızca kartlar korunuyor.");
     }
+    @Override public void reduceMotion(boolean on) {
+        board.reduceMotion=on;Ink.reduced=on;gallery.refresh();changed();
+    }
     @Override public void autoShift(boolean on){
         board.autoShift=on;changed();
         desktop.placementSettingsChanged();
@@ -323,7 +326,7 @@ public final class Orbit implements Gallery.Host {
     }
     static void checkPreviews(){
         if(Cards.list.isEmpty()||new HashSet<>(Cards.list).size()!=Cards.list.size())throw new IllegalStateException();
-        for(String kind:Cards.list){
+        for(String kind:Ink.catalog){
             BufferedImage image=Cards.preview(kind);Dimension size=Cards.size(kind);
             if(image.getWidth()!=size.width||image.getHeight()!=size.height)throw new IllegalStateException(kind);
             int visible=0;

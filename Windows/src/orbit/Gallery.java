@@ -20,6 +20,7 @@ final class Gallery extends JPanel {
         void silence();
         void icons(boolean on);
         void autoShift(boolean on);
+        default void reduceMotion(boolean on) {}
         void hideCatalog();
         void exit();
     }
@@ -32,7 +33,7 @@ final class Gallery extends JPanel {
     final JPanel rail=new JPanel();
     final Map<String,BufferedImage> images=new HashMap<>();
     final Map<String,JButton> filters=new LinkedHashMap<>();
-    String active="Tümü";
+    String active="Seçki";
     private MouseAdapter pointer;
     boolean hasPointer(){return pointer!=null;}
     void cancelPointer(){pointer=null;}
@@ -57,13 +58,13 @@ final class Gallery extends JPanel {
             .replaceAll("\\p{M}+","").trim();
     }
     Gallery(Board board,Host host) {
-        super(new BorderLayout());this.host=host;this.board=board;setBackground(Cards.bg);
+        super(new BorderLayout());this.host=host;this.board=board;Ink.reduced=board.reduceMotion;setBackground(Cards.bg);
         JPanel left=new JPanel(new BorderLayout(0,12));left.setBackground(Cards.side);pad(left,17,13);
         JLabel logo=new JLabel(" Orbit",new ImageIcon(Cards.icon(38)),SwingConstants.LEFT);
         logo.setForeground(Color.WHITE);logo.setFont(font(Font.BOLD,25));left.add(logo,BorderLayout.NORTH);
         rail.setLayout(new BoxLayout(rail,BoxLayout.Y_AXIS));rail.setOpaque(false);
-        var choices=new LinkedHashSet<>(List.of("Tümü","Favoriler","Masaüstünde","Ders","Günlük","Saat ve sayaç","Çalışma alanı"));
-        for(String k:Cards.list)choices.add(Cards.category(k));
+        var choices=new LinkedHashSet<>(List.of("Seçki","Tümü","Favoriler","Masaüstünde","Ders","Günlük","Saat ve sayaç","Çalışma alanı"));
+        for(String k:Cards.list)if(!Ink.secondary.contains(k))choices.add(Cards.category(k));
         for(String f:choices) {
             if(f.equals("Ders")){
                 JLabel head=new JLabel("  KATEGORİLER");head.setFont(font(Font.BOLD,10));head.setForeground(Cards.muted);
@@ -96,7 +97,9 @@ final class Gallery extends JPanel {
         shift.setToolTipText("Yalnızca bir simgeyle çakışan kilitsiz kartları geçici olarak kaydır.");
         shift.addActionListener(e->host.autoShift(shift.isSelected()));
         placement.add(protect);placement.add(shift);settings.add(placement);
-        for(JComponent item:List.of(placement,protect,shift)){
+        var reduce=new JCheckBoxMenuItem("Hareketi azalt",board.reduceMotion);
+        reduce.addActionListener(e->host.reduceMotion(reduce.isSelected()));settings.add(reduce);
+        for(JComponent item:List.of(placement,protect,shift,reduce)){
             item.setOpaque(true);item.setForeground(Color.WHITE);item.setBackground(Cards.side);item.setFont(font(Font.PLAIN,13));
         }
         var preferences=button("Ayarlar",()->{});
@@ -127,25 +130,35 @@ final class Gallery extends JPanel {
     }
     private boolean belongs(String k,String section){
         return switch(section) {
+            case "Seçki"->Ink.pick(k);
             case "Tümü"->true;
             case "Favoriler"->board.stars.contains(k);
-            case "Masaüstünde"->board.items.stream().anyMatch(t->t.kind.equals(k));
-            case "Ders"->List.of("pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(k);
+            case "Masaüstünde"->board.items.stream().anyMatch(t->Ink.id(t).equals(k));
+            case "Ders"->List.of("pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(Ink.base(k));
             default->Cards.category(k).equals(section);
         };
+    }
+    java.util.List<String> results(String section,String key){
+        boolean search=!key.isEmpty(),home=section.equals("Seçki");
+        boolean full=List.of("Favoriler","Tümü","Masaüstünde").contains(section);
+        return Ink.catalog.stream().filter(k->(search && home || belongs(k,section)) &&
+            (search || full || !Ink.secondary.contains(k)) &&
+            normalized(Cards.name(k)+" "+k+" "+Cards.category(k)).contains(key)).toList();
     }
     void refresh(){
         if(hasPointer()){cancelPointer();host.cancel();}
         for(var entry:filters.entrySet()){
             String f=entry.getKey();JButton b=entry.getValue();
             b.setBackground(active.equals(f)?Cards.blue:Cards.side);
-            b.setText(f+"   "+Cards.list.stream().filter(k->belongs(k,f)).count());
+            b.setText(f+"   "+results(f,"").size());
         }
         grid.removeAll();
         String key=normalized(query.getText());
-        for(String k:Cards.list)if(belongs(k,active) && normalized(Cards.name(k)+" "+k+" "+Cards.category(k)).contains(key))grid.add(tile(k));
+        boolean featured=active.equals("Seçki") && key.isEmpty();
+        grid.setLayout(new GridLayout(0,featured?2:3,16,18));
+        for(String k:results(active,key))grid.add(tile(k));
         int count=grid.getComponentCount();
-        title.setText((active.equals("Tümü")?"Widget kataloğu":active)+"   ·   "+count);
+        title.setText(featured?"Seçki    ·    Ink 01     /     Örnek veriler":(active.equals("Tümü")?"Widget kataloğu":active)+"   ·   "+count);
         if(count==0) {JLabel empty=new JLabel("Gösterilecek widget yok.");empty.setForeground(Cards.muted);grid.add(empty);}
         grid.revalidate();grid.repaint();
         status.setText("Kartı masaüstüne sürükle veya + ile ekle.    Ctrl + tıklama ile seçim yapabilirsin.");
@@ -153,9 +166,51 @@ final class Gallery extends JPanel {
     private JPanel tile(String k) {
         JPanel tile=plain(new BorderLayout(0,7));
         JComponent cover=new JComponent(){
+            private boolean hover;
+            private long start;
+            private Cards.Surface demo;
+            private javax.swing.Timer animation;
+            {
+                if(Ink.pick(k)) {
+                    setFocusable(true);
+                    addFocusListener(new FocusAdapter(){
+                        public void focusGained(FocusEvent e){sync();}
+                        public void focusLost(FocusEvent e){sync();}
+                    });
+                    addMouseListener(new MouseAdapter(){
+                        public void mouseEntered(MouseEvent e){hover=true;sync();}
+                        public void mouseExited(MouseEvent e){hover=false;sync();}
+                    });
+                    addHierarchyListener(e->{if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0)sync();});
+                    getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"add");
+                    getActionMap().put("add",new AbstractAction(){
+                        public void actionPerformed(ActionEvent e){host.addCard(k,null);}
+                    });
+                }
+            }
+            private void sync() {
+                boolean visible=isShowing() && !getVisibleRect().isEmpty();
+                if(Ink.moving(k,visible,hover||isFocusOwner())){
+                    if(animation!=null)return;
+                    JComponent sample=Cards.create(k,new Properties(),()->{},true);
+                    demo=new Cards.Surface(sample,1);demo.setSize(Cards.size(k));Cards.layout(demo);
+                    start=System.nanoTime();
+                    animation=new javax.swing.Timer(80,e->{
+                        if(!isShowing() || getVisibleRect().isEmpty() || Ink.reduced){sync();return;}
+                        sample.putClientProperty("ink.demo",(System.nanoTime()-start)/1000000);
+                        repaint();
+                    });
+                    animation.start();
+                } else if(animation!=null){
+                    animation.stop();animation=null;
+                    Cards.dispose(k,(JComponent)demo.getComponent(0));demo=null;
+                }
+                repaint();
+            }
             @Override protected void paintComponent(Graphics context){
                 Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
                 int w=getWidth(),h=getHeight(),index=Cards.list.indexOf(k);
+                if(!Ink.pick(k)){
                 g.clip(new java.awt.geom.RoundRectangle2D.Double(0,0,w,h,30,30));
                 Color[] colors={new Color(115,79,224),new Color(48,115,219),new Color(167,73,137),new Color(49,153,157)};
                 g.setPaint(new GradientPaint(0,0,new Color(15,20,54),w,h,colors[index%4]));g.fillRect(0,0,w,h);
@@ -165,13 +220,18 @@ final class Gallery extends JPanel {
                     p.lineTo(w+2,h+1);p.lineTo(-3,h+1);p.closePath();
                     g.setColor(new Color(190,207,255,20));g.fill(p);g.setColor(new Color(245,248,255,45));g.draw(p);
                 }
+                }
                 BufferedImage image=images.computeIfAbsent(k,Cards::preview);
-                double ratio=Math.min((w-24.)/image.getWidth(),(h-22.)/image.getHeight());
+                double pad=Ink.pick(k)?0:22;
+                double ratio=Math.min((w-pad)/image.getWidth(),(h-pad)/image.getHeight());
                 int x=(int)(ratio*image.getWidth()),y=(int)(ratio*image.getHeight());
-                g.drawImage(image,(w-x)/2,(h-y)/2,x,y,null);g.dispose();
+                if(demo==null)g.drawImage(image,(w-x)/2,(h-y)/2,x,y,null);
+                else {g.translate((w-x)/2,(h-y)/2);g.scale(ratio,ratio);demo.printAll(g);}
+                if(isFocusOwner()){g.setColor(Color.WHITE);g.drawRoundRect(2,2,getWidth()-5,getHeight()-5,32,32);}
+                g.dispose();
             }
         };
-        cover.setPreferredSize(new Dimension(190,166));cover.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        cover.setPreferredSize(new Dimension(190,active.equals("Seçki") && query.getText().isEmpty()?204:166));cover.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         var drag=new MouseAdapter(){
             Point start;boolean dragging;
             public void mousePressed(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)){pointer=this;start=e.getLocationOnScreen();dragging=false;}}

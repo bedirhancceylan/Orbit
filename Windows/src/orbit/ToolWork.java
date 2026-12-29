@@ -120,6 +120,10 @@ final class ToolWork {
                     }catch(IllegalArgumentException ex){display="Kayıt okunamadı";}
                     JButton open=button("",()->{if(k.equals(prefix()))open(index,item);else refresh();});
                     open.putClientProperty("html.disable",true);open.setText(display);open.setHorizontalAlignment(SwingConstants.LEFT);
+                    if(task && Ink.active(c)){
+                        open.setIcon(Ink.notebook(i));
+                        open.setBackground(Ink.black);
+                    }
                     if(done)open.setForeground(green);
                     JComponent label=budget?text(display,14,white):open;
                     JButton remove=button("×",()->{if(k.equals(prefix()))remove(index);else refresh();});remove.setForeground(coral);
@@ -150,6 +154,7 @@ final class ToolWork {
             c.data.setProperty(entries.prefix()+"size",""+examples.length);
         }
         c.top(row(title,button("+ Ekle",entries::add)));entries.refresh();
+        if(task)c.addPropertyChangeListener(Ink.flag,e->entries.refresh());
         if(budget){
             YearMonth[] month={YearMonth.now()};
             c.tick(30000,()->{if(!YearMonth.now().equals(month[0])){month[0]=YearMonth.now();entries.refresh();}});

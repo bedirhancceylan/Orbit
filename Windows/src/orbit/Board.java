@@ -36,6 +36,7 @@ final class Board implements AutoCloseable {
     private final FileLock lock;
     boolean protectIcons=true;
     boolean autoShift;
+    boolean reduceMotion;
     Board(Path home) throws IOException {
         Files.createDirectories(home);
         path=home.resolve("workspace.properties");
@@ -54,6 +55,7 @@ final class Board implements AutoCloseable {
         Properties root=new Properties();
         try(var stream=Files.newInputStream(path)){root.loadFromXML(stream);}
         if(!"1".equals(root.getProperty("schema"))) throw new IOException("Çalışma alanı bu sürümle uyumsuz.");
+        reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
@@ -75,6 +77,7 @@ final class Board implements AutoCloseable {
         Properties root=new Properties();
         root.setProperty("schema","1");
         root.setProperty("stars",String.join(",",stars));
+        root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));
         root.setProperty("autoShift",Boolean.toString(autoShift));
         StringJoiner order=new StringJoiner(",");

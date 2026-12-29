@@ -302,7 +302,7 @@ final class WindowsDesktop implements AWTEventListener {
         Point available=new FreePlacement(desk,size,taken(List.of()),List.of()).nearest(p);
         if(available==null){owner.status("Bu ekranda yeterli boş alan yok.");return;}
         stability.gestureEnded(System.nanoTime());
-        var item=new Board.Item(kind,available);
+        var item=Ink.item(kind,available);
         owner.board.items.add(item);Tile t=install(item);show(t);
         owner.changed();owner.gallery.refresh();
         if(where!=null)owner.hideCatalog();
@@ -468,8 +468,12 @@ final class WindowsDesktop implements AWTEventListener {
             show(t);owner.changed();if(hiddenCards)reflow();
         });
         JMenu styles=new JMenu("Görünüm");popup.add(styles);
+        if(Ink.supports(t.data.kind))styles.add("Ink 01").addActionListener(ev->{
+            t.data.content.setProperty(Ink.flag,"1");
+            Ink.apply(t.view,true);t.surface.repaint();owner.changed();
+        });
         String[] names={"Gece camı","Saydam","Koyu"};
-        for(int i=0;i<3;i++){int style=i;styles.add(names[i]).addActionListener(ev->{t.data.surface=style;t.surface.style=style;t.surface.repaint();owner.changed();});}
+        for(int i=0;i<3;i++){int style=i;styles.add(names[i]).addActionListener(ev->{t.data.content.remove(Ink.flag);Ink.apply(t.view,false);t.data.surface=style;t.surface.style=style;t.surface.repaint();owner.changed();});}
         entry.accept("Geri al",this::undo);
         popup.addSeparator();
         entry.accept("Kartı kaldır…",()->{

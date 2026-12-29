@@ -69,6 +69,7 @@ public final class UsageCard extends JPanel {
     private UsageCard(Properties data, Runnable changed, boolean preview) {
         super(new BorderLayout(0, 8));
         this.data = data;
+        addPropertyChangeListener(Ink.flag,e->drawCard());
         this.changed = changed;
         this.preview = preview;
         setPreferredSize(new Dimension(352,220));
@@ -175,6 +176,19 @@ public final class UsageCard extends JPanel {
                 info = "Web’de aç ile sağlayıcının paneline geçebilirsin.";
             }
         }
+        boolean gauges=Ink.active(this) && provider==Provider.CODEX && !browserError &&
+            (preview || SESSION.job==null && !SESSION.windows.isEmpty());
+        if(gauges) {
+            body=row(1,0);
+            var windows=preview?java.util.List.of(new Window(68,300,0),new Window(42,10080,0)):SESSION.windows;
+            int i=0;
+            for(Window w:windows) {
+                String title=w.minutes()==10080?"7 gün":w.minutes()==0?"Limit":w.minutes()%60==0?w.minutes()/60+" saat":w.minutes()+" dk";
+                boolean expired=w.resetSeconds()>0 && w.resetSeconds()<=Instant.now().getEpochSecond();
+                String stamp=w.resetSeconds()==0?"":DATE.format(Instant.ofEpochSecond(w.resetSeconds()));
+                body.add(Ink.quota(title,w.remaining(),stamp,expired,new Color(i++==0?0x60f0d1:0x59b9ff)));
+            }
+        }else{
         body.add(label(heading,16,WHITE));
         if (!preview && !browserError && provider == Provider.CODEX && SESSION.job == null && !SESSION.windows.isEmpty()) {
             for (Window w : SESSION.windows) body.add(meter(w));
@@ -182,6 +196,7 @@ public final class UsageCard extends JPanel {
         } else {
             body.add(label(note,13,BLUE));
             body.add(label(info,12,MUTED));
+        }
         }
         actions.add(button("Web’de aç", false, this::web));
         add(body,BorderLayout.CENTER);

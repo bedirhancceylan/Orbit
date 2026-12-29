@@ -1,6 +1,6 @@
 # Orbit • Windows
 
-Windows sürümü 39 widget içerir. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
+Windows sürümünde 39 kart türü ve 6 ek Ink görünümü var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
 
 ## Nasıl açarım?
 
@@ -16,6 +16,12 @@ Windows sürümü 39 widget içerir. Uygulama Java 17 hedefiyle derlenir. Aşağ
 Bu ayrı paket Windows’ta `build.ps1` ile üretilir ve kendi Java çalışma ortamını içerir. Arşivin tamamını ayıkla ve **Orbit.exe** dosyasını aç. `app` ve `runtime` klasörlerini yanında tut. Çalışma ortamının işlemci mimarisi kullandığın Windows ile uyumlu olmalı.
 
 Paketler yönetici erişimiyle kurulum yapmaz. Kaynağına güvenmediğin arşivleri çalıştırma. Bu projede Windows kod imzalama sertifikası yoktur. Bir kurumsal güvenlik kuralı çalışmayı engelliyorsa korumaları kapatma.
+
+## Seçki
+
+Ders Odak, Timer, Müzik, CPU ve Bellek, Görevler ve AI Limitleri iki sütunlu Seçki’de yer alır. Örnek veri sadece önizlemededir. Müzik denetimleri Windows medya oturumunun desteklediği işlemlere bağlıdır. CPU çubukları son ölçümleri gösterir. Görevler kartındaki listeyi bu bilgisayarda düzenleyebilirsin. Mac’teki dört kartlık çalışma düzeni Windows’ta bulunmaz.
+
+Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema seç. Kayıtlı kartın kimliği, konumu ve kilidi korunur. **Ayarlar → Hareketi azalt** hareketli önizlemeyi ve plak dönüşünü durdurur. Aylık bütçe, Yıldızlar, Ay evresi ve Dönen küp kartları Tümü, arama ve Favoriler üzerinden erişilebilir.
 
 ## Masaüstü
 
@@ -55,7 +61,7 @@ Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasınd
 
 - macOS veya Linux kaynak klasöründe `bash Windows/portable.sh` çalıştır. Betik kurulu JDK’yı kullanır, bağımlılık indirmez. Testleri ayrı geçici bir klasörde çalıştırır. Sonuçlar `dist/Orbit-Windows-Portable.zip` ve `.build/Review/Windows.png` dosyalarıdır.
 - Windows’ta tam JDK ile kaynak klasöründen `.\Windows\build.ps1 -Jdk 'C:\Program Files\Java\jdk-21'` çalıştır. Yolu kendi JDK dizininle değiştir. Betik Java çalışma ortamıyla birlikte bir uygulama imajı üretir. Ayrı bir konuma çıkarıp başlatma testini tamamlayınca `dist\Orbit-Windows.zip` dosyasını yayımlar.
-- Sekiz yerel test programı kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 34 araç için 68 çizimi ve 39 kartın katalog önizlemesini sınar. [PlacementTest](tests/orbit/PlacementTest.java) 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
+- Dokuz yerel test programı kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 34 araç için 68 çizimi ve 39 kartın katalog önizlemesini sınar. [PlacementTest](tests/orbit/PlacementTest.java) 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
 - JAR’ın kendi kontrolü için `java -jar .\Orbit.jar --self-test .\kontrol.ok` çalıştır. Hedef dosya önceden var olmamalı. Başarılı çalışmada `OK` yazar. Bu test Windows görev çubuğunu, canlı Explorer oturumunu, gerçek alarm çıkışını, müzik oynatıcısını, dış servisleri veya gerçek hesap girişini sınamaz.
 
 

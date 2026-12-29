@@ -212,6 +212,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     private boolean scrubbing,queuedSeek,barPress;
     private int thumb=-1;
     private long updated,nextPoll;
+    private final boolean catalogPreview;
     public static JComponent create(Properties data,Runnable changed,boolean preview) {
         return new MediaCard(preview,Worker::new);
     }
@@ -219,6 +220,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         if (card instanceof MediaCard m) {m.disposed=true;m.disconnect();}
     }
     MediaCard(boolean preview,java.util.function.Supplier<Channel> connect) {
+        catalogPreview=preview;
         setOpaque(false);setPreferredSize(new Dimension(352,176));
         ticker=new Timer(500,e->{
             if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
@@ -368,6 +370,14 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             Shape old=g.getClip();
+            boolean ink=Ink.active(this);
+            Snapshot shown=current;
+            if(ink && catalogPreview)shown=new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,false,true,null);
+            if(ink) {
+                double position=shown==null?0:shown.position;
+                if(!catalogPreview && shown!=null && shown.playing)position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
+                Ink.vinyl(g,shown==null?null:shown.art,Ink.reduced?0:(position+Ink.demoTime(this))*Math.PI/7200);
+            } else {
             g.clip(new RoundRectangle2D.Double(15,26,122,122,26,26));
             if (current!=null && current.art!=null) {
                 int w=current.art.getWidth(),h=current.art.getHeight(),n=Math.min(w,h);
@@ -382,8 +392,9 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 }
             }
             g.setClip(old);
+            }
             if (worker!=null) label(g,"×",313,31,20,19,SOFT);
-            if (current==null) {
+            if (shown==null) {
                 label(g,"Müzik",151,48,153,20,WHITE);
                 label(g,failed?"Medya erişimi yok":worker==null?"Windows oynatıcısı":busy?"Bağlanıyor…":"Oynatıcı bekleniyor",151,75,194,14,SOFT);
                 if (worker==null) {
@@ -392,15 +403,23 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 } else label(g,"Oynatıcıda medya başlat.",151,119,193,12,SOFT);
                 return;
             }
-            Snapshot s=current;
+            Snapshot s=shown;
             label(g,s.title.isBlank()?"Windows medya":s.title,151,42,156,17,WHITE);
             label(g,s.artist,151,65,181,13,SOFT);
-            long elapsed=s.playing?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
+            long elapsed=s.playing&&!catalogPreview?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
             long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):Math.min(s.length,s.position+elapsed);
             int progress=s.length==0?0:(int)Math.round(177.0*pos/s.length);
             int height=scrubbing?7:5,top=scrubbing?82:83;
+            if(ink){
+                for(int j=0;j<44;j++){
+                    int a=(int)(3+13*Math.abs(Math.sin(1.53*j)*Math.cos(.17*j)));
+                    g.setColor(j*4<progress?new Color(0xff715d):new Color(0x55565a));
+                    g.fillRoundRect(151+4*j,85-a/2,3,a,3,3);
+                }
+            }else{
             g.setColor(new Color(255,255,255,66));g.fillRoundRect(151,top,177,height,height,height);
             g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fillRoundRect(151,top,progress,height,height,height);
+            }
             int radius=scrubbing?6:4;
             if (s.enabled(4)) g.fillOval(151+progress-radius,85-radius,radius*2+1,radius*2+1);
             if (s.length>0) {
@@ -409,6 +428,9 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             for (int a=1;a<=3;a++) {
                 int x=240+(a-2)*60;
                 g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
+                if(ink && a==2 && s.enabled(a) && !busy){
+                    g.setColor(new Color(0xff715d));g.fillOval(x-20,110,40,40);g.setColor(Ink.black);
+                }
                 if (a==2 && s.playing) {
                     g.fillRoundRect(x-9,119,6,22,4,4);g.fillRoundRect(x+3,119,6,22,4,4);
                 } else {

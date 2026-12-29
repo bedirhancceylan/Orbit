@@ -107,7 +107,7 @@ public final class TimeCards {
             if (!disposed && (m.running() || alarm.active())) {
                 if (!ticker.isRunning()) ticker.start();
             } else ticker.stop();
-            repaint();
+            if (isShowing()) repaint();
         }
         void highlight(int hit) {
             if (hover==hit) return;
@@ -124,6 +124,14 @@ public final class TimeCards {
                 if (x>131 && y<46) return EDIT;
                 if (x>131 && y>130) return RESET;
                 return y>=47 && y<=91 ? EDIT:TOGGLE;
+            }
+            if (Ink.active(this) && !m.watch) {
+                if(y<110)return x>=147?EDIT:TOGGLE;
+                if(x<110)return TOGGLE;
+                if(x<150)return RESET;
+                if(x<185)return EDIT;
+                if(m.focus)return x<225?PRESET:x<264?PRESET+1:x<313?HISTORY:SKIP;
+                return PRESET+Math.min(4,(x-185)/32);
             }
             if (y>=117) {
                 if (m.watch) return x<123 ? LAP:x<229 ? LAPS:RESET;
@@ -183,9 +191,13 @@ public final class TimeCards {
                 g.scale(getWidth()/(small?176.0:352.0),getHeight()/176.0);
                 long now=System.currentTimeMillis();
                 long value=m.value(now);
+                if(preview && Ink.active(this))value=Math.max(0,value-Ink.demoTime(this)%m.length());
                 String time=TimeModel.clock(value,m.watch);
                 Color accent=alarm.active()?new Color(255,191,76):m.focus && !m.studying()?MINT:BLUE;
                 double fraction=m.watch ? (m.elapsed(now)%60000)/60000.0:(double)value/m.length();
+                if (!small && !m.watch && Ink.active(this)) {
+                    ink(g,time,value,fraction);return;
+                }
                 int diameter=small?132:82;
                 int x=small?22:18,y=small?22:18;
                 g.setStroke(new BasicStroke(small?5f:4.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
@@ -231,6 +243,26 @@ public final class TimeCards {
                     for (int i=0;i<5;i++) pill(g,15+i*65,61,Integer.toString(PRESETS[i]),PRESET+i,m.length()==PRESETS[i]*60000L);
                 }
             } finally {g.dispose();}
+        }
+        void ink(Graphics2D g,String time,long value,double fraction) {
+            Color tint=m.focus?Ink.lime:Ink.orange;
+            String label=m.focus?(m.studying()?m.topic():m.stage()):TimeModel.editable(m.length())+(m.length()%60000==0?" dk":"");
+            if(!m.running() && m.active())label="Duraklatıldı";
+            if(m.done())label="Süre doldu";
+            if(alarm.unavailable())label="Ses aygıtı yok";
+            text(g,label,22,35,156,17,false,tint);
+            text(g,time,19,88,157,47,false,WHITE);
+            if(m.focus)Ink.flower(g,258,65,m.studying()?1-fraction:1);
+            else Ink.dial(g,258,64,fraction,value);
+            g.setColor(tint);g.fillRoundRect(17,119,92,36,36,36);
+            text(g,alarm.active()?"Sustur":m.running() || preview && Ink.demoTime(this)>0?"Duraklat":m.active()?"Devam et":"Başlat",20,142,86,14,true,Ink.black);
+            icon(g,130,137,false);icon(g,166,137,true);
+            if(m.focus) {
+                text(g,"25",184,142,40,14,true,m.duration(0)==1500000?tint:WHITE);
+                text(g,"50",225,142,39,14,true,m.duration(0)==3000000?tint:WHITE);
+                text(g,"Geçmiş",264,142,49,11,true,WHITE);
+                text(g,"Atla",314,142,28,11,true,WHITE);
+            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],185+i*32,142,32,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
         }
         void play(Graphics2D g,int x,int y,boolean small) {
             if (small || hover==TOGGLE) {

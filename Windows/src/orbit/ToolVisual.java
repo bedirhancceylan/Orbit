@@ -48,6 +48,7 @@ final class ToolVisual {
         if(c.preview)for(int i=0;i<40;i++)samples[i]=0.4+0.22*Math.sin(i*0.4)+0.08*Math.sin(i*1.7);
         c.add(art((g,w,h)->{
             double[] data=state[0];g.setFont(font(14));
+            if(Ink.active(c) && c.kind.equals("cpu")){Ink.monitor(g,w,h,data,samples);return;}
             if(all){
                 for(int i=0;i<3;i++){
                     int y=i*(h/3);g.setColor(white);g.drawString(names[i],0,y+18);
@@ -68,9 +69,11 @@ final class ToolVisual {
                 }
             }
         }));
-        c.tick(index==2?10000:all?2500:1500,()->c.async(()->sample(c.kind),data->{
+        c.tick(index==2?10000:all?2500:1500,()->{
+            String source=Ink.active(c) && c.kind.equals("cpu")?"ink":c.kind;
+            c.async(()->sample(source),data->{
             state[0]=data;System.arraycopy(samples,1,samples,0,samples.length-1);samples[samples.length-1]=data[0];c.repaint();
-        },()->{Arrays.fill(state[0],-1);c.repaint();}));
+        },()->{Arrays.fill(state[0],-1);Arrays.fill(samples,-1);c.repaint();});});
     }
     private static void water(Card c){
         JLabel title=text("",16,white);int[] n={0},target={0};

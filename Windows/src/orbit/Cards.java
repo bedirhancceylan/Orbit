@@ -12,16 +12,24 @@ final class Cards {
     static final List<String> time=List.of("timer","pomodoro","stopwatch");
     static final List<String> list;
     static {var all=new ArrayList<>(time);all.add("limits");all.add("music");all.addAll(Tools.kinds());list=List.copyOf(all);}
-    static String name(String k){return switch(k){case "music"->"Müzik";case "timer"->"Timer";case "pomodoro"->"Ders Odak";case "stopwatch"->"Kronometre";case "limits"->"AI Limitleri";default->Tools.name(k);};}
-    static String category(String k){return k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
-    static Dimension size(String k){return (time.contains(k)||k.equals("music"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
+    static String name(String k){if(Ink.pick(k))return Ink.label(k);return switch(k){case "music"->"Müzik";case "timer"->"Timer";case "pomodoro"->"Ders Odak";case "stopwatch"->"Kronometre";case "limits"->"AI Limitleri";default->Tools.name(k);};}
+    static String category(String k){k=Ink.base(k);return k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
+    static Dimension size(String k){k=Ink.base(k);return (time.contains(k)||k.equals("music"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
     static JComponent create(String k,Properties data,Runnable changed,boolean preview) {
+        boolean ink=Ink.pick(k) || Ink.marked(data);
+        String kind=Ink.base(k);
+        JComponent card=build(kind,data,changed,preview);
+        Ink.apply(card,ink && Ink.supports(kind));
+        return card;
+    }
+    private static JComponent build(String k,Properties data,Runnable changed,boolean preview) {
         if(time.contains(k))return TimeCards.create(k,data,changed,preview);
         if(k.equals("music"))return MediaCard.create(data,changed,preview);
         if(k.equals("limits"))return UsageCard.create(data,changed,preview);
         return Tools.create(k,data,changed,preview);
     }
     static void dispose(String k,JComponent card) {
+        k=Ink.base(k);
         if(time.contains(k))TimeCards.dispose(card);
         else if(k.equals("music"))MediaCard.dispose(card);
         else if(k.equals("limits"))UsageCard.dispose(card);
@@ -39,6 +47,9 @@ final class Cards {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g=(Graphics2D)graphics.create();quality(g);
             int w=getWidth(),h=getHeight();
+            if(Ink.active(getComponent(0))){
+                g.setColor(Ink.black);g.fillRoundRect(0,0,w,h,72,72);g.dispose();return;
+            }
             Color[] top={new Color(62,66,113,231),new Color(34,48,74,181),new Color(17,18,28)};
             Color[] bottom={new Color(24,25,46,243),new Color(19,22,42,185),new Color(11,12,19)};
             g.setPaint(new GradientPaint(0,0,top[style],w,h,bottom[style]));
@@ -47,7 +58,8 @@ final class Cards {
         }
         @Override protected void paintChildren(Graphics graphics){
             Graphics2D g=(Graphics2D)graphics.create();quality(g);
-            g.clip(new RoundRectangle2D.Double(0,0,getWidth(),getHeight(),42,42));super.paintChildren(g);
+            int arc=Ink.active(getComponent(0))?72:42;
+            g.clip(new RoundRectangle2D.Double(0,0,getWidth(),getHeight(),arc,arc));super.paintChildren(g);
             if(selected){
                 g.setColor(new Color(67,145,255,38));g.fillRect(0,0,getWidth(),getHeight());
                 g.setStroke(new BasicStroke(3));g.setColor(new Color(80,175,255));g.drawRoundRect(2,2,getWidth()-4,getHeight()-4,39,39);
