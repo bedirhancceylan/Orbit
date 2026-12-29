@@ -110,7 +110,7 @@ struct Inspector: View {
     }
     private var display:some View {
         VStack(alignment:.leading,spacing:10) {
-            if tile.supportsInk && tile.inkDesign != .gap {
+            if tile.supportsInk && tile.inkDesign != .gap && tile.inkDesign != .lens {
                 Picker(orbitText("Kart yüzü","Face"),selection:Binding(get:{tile.inkDesign != nil},set:{active in
                     if tile.panel == .clock {tile.options["orbitMode"]=active ? "overlap":nil}
                     if active && tile.panel == .calendar {tile.setMode("upcoming")}
@@ -200,6 +200,11 @@ struct Inspector: View {
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
                 Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){desk.showCommunity()}
             case .clock where tile.inkDesign == .overlap:InkOverlapSettings(tile:tile)
+            case .files where tile.inkDesign == .lens:
+                Label(orbitText("Yerel metin tanıma","Local text recognition"),systemImage:"text.viewfinder").font(.headline)
+                Text(orbitText("Karta bir görsel veya kopyalamaya izin veren bir PDF bırak. Tanınan metin yalnızca Kopyala’ya bastığında panoya gider.",
+                               "Drop an image or a PDF that allows copying. Text reaches the clipboard only when you choose Copy."))
+                    .fixedSize(horizontal:false,vertical:true)
             case .limits:LimitSettings(tile:tile)
             case .three:ThreeSettings(tile:tile)
             case .shuttle:ShuttleSettings(tile:tile)
