@@ -57,6 +57,8 @@ struct InkQuota {
     var label:String
     var remaining:Double?
     var renewal:String?
+    var window:Int?=nil
+    var refreshing=false
 }
 
 enum InkState {
@@ -324,19 +326,34 @@ struct InkSurface: View {
         control("forward.end.fill",orbitText("Sonraki","Next"),281,130,39,C.white,.clear,.next)
     }
     private func quota(_ i:Int,_ value:InkQuota)->some View {
-        Button {
-            if !revealed.insert(i).inserted {revealed.remove(i)}
-        } label:{
-            VStack(spacing:12) {
+        let window=value.window ?? i
+        let percentage=LimitWindowDisplay.percentage(value.remaining)
+        let pending=value.refreshing
+        let showingReset = !pending && revealed.contains(window) && value.renewal != nil
+        let content=VStack(spacing:12) {
                 Group {
-                    if revealed.contains(i),let reset=value.renewal {
-                        VStack {Text(orbitText("Yenileme","Reset")).font(.system(size:13));Text(reset).font(.system(size:18,weight:.semibold))}
+                    if pending {
+                        Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
+                    } else if showingReset,let reset=value.renewal {
+                        VStack(spacing:4) {
+                            Text(orbitText("Yenileme","Reset")).font(.system(size:13))
+                            Text(reset.replacingOccurrences(of:" · ",with:"\n"))
+                                .font(.system(size:16,weight:.semibold)).lineLimit(2).multilineTextAlignment(.center)
+                        }
                     } else {
-                        Text(value.remaining.map{"\(Int($0.rounded()))%"} ?? "—").font(.system(size:30,weight:.semibold)).monospacedDigit()
+                        Text(percentage).font(.system(size:30,weight:.semibold)).monospacedDigit()
                     }
-                }.frame(width:104,height:110).background(revealed.contains(i) ? C.black.opacity(0.72):Color.clear,in:Circle())
+                }.frame(width:104,height:110)
+                    .background(C.black.opacity(showingReset ? 0.76:(value.remaining ?? 0)>35 ? 0.46:0),in:Circle())
                 Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(i==0 ? C.mint:C.sky)
             }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
-        }.disabled(value.renewal==nil)
+        return Group {
+            if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
+            else {
+                Button {
+                    if !revealed.insert(window).inserted {revealed.remove(window)}
+                } label:{content}
+            }
+        }.accessibilityLabel([value.label,pending ? nil:percentage,value.renewal].compactMap{$0}.joined(separator:", "))
     }
 }

@@ -1,4 +1,4 @@
-# AI Limitleri
+# AI kullanım sınırları
 
 Katalogda **Geliştirme → AI Limitleri** kartını masaüstüne ekle. Üstte sağlayıcıyı seç. Kart oturum dosyalarını veya editördeki konuşmaları taramaz. Eski token sayacı kaldırıldı.
 
@@ -12,7 +12,7 @@ Orbit [Codex App Server](https://learn.chatgpt.com/docs/app-server) ile yerel bi
 
 ### Girişten sonra kaydetme hatası
 
-Tarayıcıda `persist_failed` veya `A default keychain could not be found` gördüysen güncel Orbit’i aç. Önceki giriş sekmesini kapat ve **AI Limitleri → Codex → Tekrar dene** veya **ChatGPT ile giriş yap** üzerinden yeni bir giriş başlat. Önceki sürümde Codex’in ana klasörü yanlış ayarlanıyordu. Bu sorun nedeniyle macOS, mevcut anahtar zincirini bulamayabiliyordu.
+Tarayıcıda `persist_failed` veya `A default keychain could not be found` gördüysen güncel Orbit’i aç. Önceki giriş sekmesini kapat ve **AI kullanım sınırları → Codex → Tekrar dene** veya **ChatGPT ile giriş yap** üzerinden yeni bir giriş başlat. Önceki sürümde Codex’in ana klasörü yanlış ayarlanıyordu. Bu sorun nedeniyle macOS, mevcut anahtar zincirini bulamayabiliyordu.
 
 Hata sürerse Spotlight’tan **Anahtar Zinciri Erişimi** uygulamasını aç. Oturum açma anahtar zincirinin mevcut ve kilidinin açık olduğunu kontrol et. [Apple’ın anahtar zinciri kılavuzuna](https://support.apple.com/tr-tr/guide/keychain-access/kyca2429/mac) göre sıfırlama kayıtlı parolaları silebilir. Bu hata için anahtar zincirini sıfırlama. **Web’de aç** seçeneğiyle limitlerini doğrudan tarayıcıdan da kontrol edebilirsin.
 

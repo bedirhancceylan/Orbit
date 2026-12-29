@@ -310,9 +310,8 @@ extension LimitReading {
         guard !isStale(at:date),!windows.isEmpty else {
             return .empty(.limits,orbitText("Güncel ölçüm yok","No current measurement"),action:orbitText("Yenile","Refresh"))
         }
-        return .limits(windows.enumerated().map { i,w in
-            InkQuota(label:w.title(i),remaining:w.expired(at:date) ? nil:w.remaining,
-                     renewal:w.reset?.formatted(date:.abbreviated,time:.shortened))
+        return .limits(presentation(at: date).map {
+            InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing)
         })
     }
 }
@@ -323,8 +322,9 @@ private struct InkLimits:View {
     @State private var client=UUID()
     @State private var confirmLogout=false
     private var native:Bool {tile.limitProvider == .codex}
+    private var web:Bool {!native || session.failure == .missingCLI}
     private func state(at date:Date)->InkState {
-        if !native {return .empty(.limits,tile.limitProvider.name,action:orbitText("Kullanım sayfası","Usage page"))}
+        if web {return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)}
         if let failure=session.failure {
             return .empty(.limits,failure.message,action:orbitText("Tekrar dene","Retry"))
         }
@@ -332,21 +332,32 @@ private struct InkLimits:View {
         let text=session.busy ? orbitText("Bağlanıyor…","Connecting…"):orbitText("Codex kullanımını görüntüle","View Codex usage")
         return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):orbitText("ChatGPT ile bağlan","Connect ChatGPT"))
     }
+    private func face(at date:Date)->some View {
+        InkMotion(state:state(at:date),visible:visible){_ in
+            if web {_ = NSWorkspace.shared.open(tile.limitProvider.dashboard)}
+            else if session.busy {session.cancel()}
+            else {session.perform(session.connected ? .refresh:.connect)}
+        }
+    }
     var body:some View {
-        InkReadings(minimumInterval:30,paused:!visible || !native || !session.connected){tick in
-            InkMotion(state:state(at:tick),visible:visible){_ in
-                if !native {_ = NSWorkspace.shared.open(tile.limitProvider.dashboard)}
-                else if session.busy {session.cancel()}
-                else {session.perform(session.connected ? .refresh:.connect)}
-            }
+        Group {
+            if visible,native,session.connected,let reading=session.reading {
+                TimelineView(.explicit(reading.displayDates())) {context in face(at:context.date)}
+            } else {face(at:.now)}
         }.contextMenu {
+            if native,session.failure == .missingCLI {
+                Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}
+                    .disabled(session.busy)
+            }
             if native && session.connected {
-                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}
-                Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}
+                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy)
+                Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
             }
         }.alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout){
             Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
             Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
+        } message:{
+            Text(orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Editöründeki oturum açık kalır.","Disconnect all Orbit widgets on this Mac. Your editor stays signed in."))
         }.onChange(of:visible && native,initial:true){_,active in session.setVisible(client,active)}
         .onDisappear {session.setVisible(client,false)}
     }

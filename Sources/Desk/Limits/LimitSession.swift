@@ -166,6 +166,9 @@ enum LimitTransport {
     func perform(_ action:LimitsRPC.Action,now:Date = .now) {
         guard !busy,action == .connect || connected else{return}
         cancelWakeup()
+        // Clear the prior account snapshot before a newly visible request
+        // can hide a credential error or surface another session.
+        if action == .connect || action == .logout || failure?.involvesKeychain==true {reading=nil}
         busy=true
         failure=nil
         lastAttempt=now
@@ -198,8 +201,8 @@ enum LimitTransport {
                     defaults.set(true,forKey:Self.optIn)
                 }
             }
-            if let fresh=result.reading {reading=fresh}
-            if result.failure == .unavailable || result.failure == .unsupported {reading=nil}
+            if connected,result.authenticated,let fresh=result.reading {reading=fresh}
+            if result.failure == .unavailable || result.failure == .unsupported || result.failure?.involvesKeychain==true {reading=nil}
             failure=result.failure
         }
     }

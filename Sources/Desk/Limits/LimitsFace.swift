@@ -29,7 +29,36 @@ private extension LimitProvider {
 
 struct LimitsFace:View {
     @ObservedObject var tile:Tile
-    @ObservedObject var session:LimitSession = .shared
+    private let session:LimitSession?
+    init(tile:Tile,session:LimitSession?=nil) {
+        self.tile=tile
+        self.session=session
+    }
+
+    var body:some View {
+        if tile.isPreview {
+            // A gallery example must not instantiate the shared session.
+            VStack(alignment:.leading,spacing:24) {
+                Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.headline)
+                example(orbitText("5 saatlik","5 hours"),68,Metrics.cyan)
+                example(orbitText("Haftalık","Weekly"),42,Metrics.mint)
+            }.padding(22).allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            ActiveLimitsFace(tile:tile,session:session ?? .shared)
+        }
+    }
+
+    private func example(_ label:String,_ number:Double,_ tint:Color)->some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {Text(label);Spacer();Text(LimitWindowDisplay.percentage(number)).bold()}
+            ProgressView(value:number,total:100).tint(tint)
+        }
+    }
+}
+
+private struct ActiveLimitsFace:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:LimitSession
     @State private var browserFailed=false
     @State private var confirmLogout=false
     @State private var refreshID=UUID()
@@ -41,16 +70,19 @@ struct LimitsFace:View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:8) {
                 Image(systemName:"gauge.with.dots.needle.50percent").foregroundStyle(provider.tint)
-                Text(orbitText("AI Limitleri","AI Limits")).font(.system(size:17,weight:.bold,design:.rounded))
+                Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.system(size:17,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 if native && session.connected {
                     Button {session.perform(.refresh)} label:{Image(systemName:"arrow.clockwise").frame(width:24,height:24)}
                         .disabled(session.busy).help(orbitText("Yenile","Refresh"))
+                        .accessibilityLabel(orbitText("Yenile","Refresh"))
                     Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:24,height:24)}
                         .disabled(session.busy).help(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
+                        .accessibilityLabel(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
                 }
                 Button {dashboard()} label:{Image(systemName:"arrow.up.right.square").frame(width:24,height:24)}
                     .help(orbitText("Kullanım sayfasını aç","Open usage page"))
+                        .accessibilityLabel(orbitText("Kullanım sayfasını aç","Open usage page"))
             }.font(.system(size:15,weight:.medium))
             HStack(spacing:2) {
                 ForEach(LimitProvider.allCases) { option in
@@ -67,11 +99,11 @@ struct LimitsFace:View {
                 }
             }.padding(3).background(.black.opacity(0.16),in:Capsule()).disabled(native && session.busy)
             if native,let reading=session.reading,session.connected,warning?.involvesKeychain != true {
-                TimelineView(.periodic(from:.now,by:30)) { context in
+                TimelineView(.explicit(reading.displayDates())) { context in
                     VStack(spacing:11) {
                         HStack(spacing:9) {
-                            ForEach(Array(reading.windows.enumerated()),id:\.offset) { i,w in
-                                gauge(w,index:i,now:context.date)
+                            ForEach(reading.presentation(at:context.date)) { window in
+                                gauge(window)
                             }
                         }
                         HStack(spacing:6) {
@@ -81,7 +113,7 @@ struct LimitsFace:View {
                             } else {
                                 Circle().fill(reading.isStale(at:context.date) ? Color.orange : Metrics.mint).frame(width:6,height:6)
                                 Text(reading.isStale(at:context.date) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
-                                Text(reading.date,style:.time)
+                                Text(OrbitFormat.current.time(reading.date))
                                 Spacer()
                                 Text("Codex").fontWeight(.semibold)
                             }
@@ -116,7 +148,7 @@ struct LimitsFace:View {
             keychain ? orbitText("Anahtar zincirine erişilemedi","Keychain unavailable"):provider.headline
         let label = waiting ? (session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):orbitText("Bağlanıyor…","Connecting…")) : heading
         let detail = waiting ? orbitText("Giriş tamamlanınca bu kart kendiliğinden güncellenir.","This card will update when sign-in is complete.") : warning?.message ?? provider.details
-        let title = waiting ? orbitText("İptal","Cancel") : isWeb ? orbitText("Tarayıcıda aç","Open in browser") :
+        let title = waiting ? orbitText("İptal","Cancel") : isWeb ? LimitProvider.usageAction :
             (keychain || (native && session.connected) ? orbitText("Tekrar dene","Try again"):orbitText("ChatGPT ile giriş yap","Sign in with ChatGPT"))
         return VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
@@ -157,30 +189,28 @@ struct LimitsFace:View {
             }
         }
     }
-    private func gauge(_ w:LimitWindow,index:Int,now:Date)->some View {
-        let expired=w.expired(at:now)
-        let color=w.remaining < 15 ? Metrics.amber : index == 0 ? provider.tint:Metrics.mint
+    private func gauge(_ w:LimitWindowDisplay)->some View {
+        let color=(w.remaining ?? 100)<15 ? Metrics.amber:w.id==0 ? provider.tint:Metrics.mint
         return VStack(alignment:.leading,spacing:7) {
-            Text(w.title(index)).font(.system(size:12,weight:.semibold)).foregroundStyle(.white.opacity(0.85))
+            Text(w.label).font(.system(size:12,weight:.semibold)).foregroundStyle(.white.opacity(0.85))
             HStack(alignment:.firstTextBaseline,spacing:5) {
-                let n=w.remaining.formatted(.number.precision(.fractionLength(0...1)))
-                Text(expired ? "—": OrbitLanguage.english ? n+"%":"%"+n)
-                    .font(.system(size:26,weight:.bold,design:.rounded)).monospacedDigit()
-                if !expired {Text(orbitText("kaldı","left")).font(.caption)}
+                Text(w.percentage)
+                    .font(.system(size:26,weight:.bold,design:.rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.67)
+                if w.remaining != nil {Text(orbitText("kaldı","left")).font(.caption)}
             }
             GeometryReader { geo in
                 Capsule().fill(.white.opacity(0.13)).overlay(alignment:.leading) {
-                    Capsule().fill(color).frame(width:expired ? 0 : geo.size.width * w.remaining/100)
+                    Capsule().fill(color).frame(width:geo.size.width * (w.remaining ?? 0)/100)
                 }
             }.frame(height:5)
             Group {
-                if expired {Text(orbitText("Yenileme bekleniyor","Awaiting update"))}
-                else if let reset=w.reset {
-                    Label {Text(reset.formatted(.dateTime.locale(Locale(identifier:OrbitLanguage.english ? "en_GB":"tr_TR")).day().month(.abbreviated).hour().minute()))}
-                        icon:{Image(systemName:"arrow.clockwise")}
+                if let renewal=w.renewal {
+                    Label(renewal,systemImage:"arrow.clockwise")
                 } else {Text(orbitText("Zaman belirtilmedi","No reset time"))}
             }.font(.system(size:11,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.78))
-        }.frame(maxWidth:.infinity,alignment:.leading).padding(12).background(.white.opacity(0.085),in:RoundedRectangle(cornerRadius:15))
+        }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
+            .background(.white.opacity(0.085),in:RoundedRectangle(cornerRadius:15))
+            .accessibilityElement(children:.combine)
     }
 }
 

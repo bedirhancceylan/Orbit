@@ -35,18 +35,29 @@ struct LimitWindow: Equatable, Sendable {
     let remaining: Double
     let reset: Date?
     func expired(at now: Date) -> Bool { reset.map { $0 <= now } ?? false }
-    func title(_ index: Int) -> String {
+    func title(_ index: Int) -> String { Self.title(minutes:minutes,index:index) }
+    static func title(minutes:Int?,index:Int) -> String {
         guard let m = minutes else {return index == 0 ? orbitText("Ana limit","Primary") : orbitText("Ek limit","Secondary")}
         if m == 10080 { return orbitText("Haftalık","Weekly") }
-        if m % 1440 == 0 { return String(m/1440) + orbitText(" günlük"," days") }
-        if m % 60 == 0 { return String(m/60) + orbitText(" saatlik"," hours") }
-        return String(m) + orbitText(" dakikalık"," minutes")
+        let format=OrbitFormat.current
+        if m % 1440 == 0 { return format.number(Double(m/1440)) + orbitText(" günlük",m==1440 ? " day":" days") }
+        if m % 60 == 0 { return format.number(Double(m/60)) + orbitText(" saatlik",m==60 ? " hour":" hours") }
+        return format.number(Double(m)) + orbitText(" dakikalık",m==1 ? " minute":" minutes")
     }
 }
 
 struct LimitReading: Equatable, Sendable {
     let windows: [LimitWindow]
     let date: Date
+    // Keep an explicitly reported period with no usable percentage distinct
+    // from a period the provider did not report at all.
+    struct Unmeasured:Equatable,Sendable {
+        let index:Int
+        let minutes:Int?
+        let reset:Date?
+    }
+    var unmeasured:Unmeasured?=nil
+    var firstIndex:Int=0
     func isStale(at now: Date) -> Bool { now < date || now.timeIntervalSince(date) >= 900 }
 
     /// Select only the Codex bucket. A missing value must never become a full allowance.
@@ -55,19 +66,87 @@ struct LimitReading: Equatable, Sendable {
         let groups = payload["rateLimitsByLimitId"] as? Object
         guard let bucket = (groups?["codex"] ?? payload["rateLimits"]) as? Object,
               (bucket["limitId"] as? String ?? "codex") == "codex" else { throw LimitFailure.unavailable }
-        let windows = ["primary","secondary"].compactMap { key -> LimitWindow? in
-            guard let raw = bucket[key] as? Object,
-                  let used = raw["usedPercent"] as? NSNumber, CFGetTypeID(used) != CFBooleanGetTypeID(),
-                  used.doubleValue.isFinite, used.doubleValue >= 0 else { return nil }
-            let duration = raw["windowDurationMins"] as? Int
+        var windows=[LimitWindow]()
+        var unmeasured:Unmeasured?
+        var firstIndex=0
+        for (index,key) in ["primary","secondary"].enumerated() {
+            guard let raw=bucket[key] as? Object else {continue}
+            let duration = (raw["windowDurationMins"] as? Int).flatMap { (1...525600).contains($0) ? $0:nil }
             let seconds = raw["resetsAt"] as? Double
             let reset = seconds.flatMap { (1..<253402300800).contains($0) ? Date(timeIntervalSince1970:$0) : nil }
-            return LimitWindow(minutes:duration.flatMap { (1...525600).contains($0) ? $0:nil },
-                               remaining:max(0,100-used.doubleValue),reset:reset)
+            guard let used = raw["usedPercent"] as? NSNumber, CFGetTypeID(used) != CFBooleanGetTypeID(),
+                  used.doubleValue.isFinite, used.doubleValue >= 0 else {
+                if duration != nil || reset != nil {
+                    unmeasured=Unmeasured(index:index,minutes:duration,reset:reset)
+                }
+                continue
+            }
+            if windows.isEmpty {firstIndex=index}
+            windows.append(LimitWindow(minutes:duration,remaining:max(0,100-used.doubleValue),reset:reset))
         }
         guard !windows.isEmpty else { throw LimitFailure.unavailable }
-        return Self(windows:windows,date:now)
+        return Self(windows:windows,date:now,unmeasured:unmeasured,firstIndex:firstIndex)
     }
+}
+
+/// A presentation snapshot keeps each measured window paired with its own
+/// title and reset. The observation order and provider payload stay untouched.
+struct LimitWindowDisplay: Identifiable, Equatable {
+    let id:Int
+    let label:String
+    let remaining:Double?
+    let renewal:String?
+    var refreshing=false
+    var percentage:String { Self.percentage(remaining) }
+
+    static func percentage(_ value:Double?)->String {
+        guard let value,value.isFinite,(0...100).contains(value) else{return "—"}
+        let format=OrbitFormat.current
+        var digits=value.rounded()==value ? 0:1
+        // A non-empty or partially used quota must never look empty or full.
+        while digits<16 && value>0 && value<100 {
+            let scale=pow(10,Double(digits))
+            let rounded=(value*scale).rounded(.toNearestOrEven)
+            if rounded>0 && rounded<100*scale {break}
+            digits+=1
+        }
+        if digits == 1 && (value*10).rounded(.toNearestOrEven).truncatingRemainder(dividingBy:10)==0 {digits=0}
+        return format.percent(value,digits:digits)
+    }
+}
+
+extension LimitReading {
+    func presentation(at now:Date,zone:TimeZone = .autoupdatingCurrent)->[LimitWindowDisplay] {
+        let format=OrbitFormat.current
+        func display(_ index:Int,_ minutes:Int?,_ remaining:Double?,_ reset:Date?)->LimitWindowDisplay {
+            let expired=reset.map{$0<=now} ?? false
+            let renewal=expired ? orbitText("Yenileniyor","Refreshing"):reset.map {
+                format.date($0,zone:zone,template:"d MMM")+" · "+format.time($0,zone:zone)
+            }
+            return LimitWindowDisplay(id:index,label:LimitWindow.title(minutes:minutes,index:index),
+                                      remaining:expired ? nil:remaining,renewal:renewal,refreshing:expired)
+        }
+        var values=windows.enumerated().map {index,w in
+            display(firstIndex+index,w.minutes,w.remaining,w.reset)
+        }
+        if let unmeasured {
+            values.insert(display(unmeasured.index,unmeasured.minutes,nil,unmeasured.reset),at:unmeasured.index)
+        }
+        // Partition only the valid, exhausted windows. Keep primary and
+        // secondary order stable inside each group, even for equal dates.
+        return values.filter{$0.remaining==0}+values.filter{$0.remaining != 0}
+    }
+
+    /// Redraw at a reset boundary without issuing a new provider request.
+    func displayDates(from now:Date = .now)->[Date] {
+        var dates=windows.compactMap(\.reset)+[date+900]
+        if let reset=unmeasured?.reset {dates.append(reset)}
+        return [now]+Set(dates.filter{$0>now}).sorted()
+    }
+}
+
+extension LimitProvider {
+    static var usageAction:String {orbitText("Kullanımı aç","View usage")}
 }
 
 enum LimitFailure: Error, Equatable {
