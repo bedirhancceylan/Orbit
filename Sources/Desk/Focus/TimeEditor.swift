@@ -177,8 +177,7 @@ private struct TimerHeading: View {
         }
         .foregroundStyle(.white).padding(.horizontal,14).frame(height:66)
         .background {
-            TimerWaves().overlay(LinearGradient(colors:[Color.rgb(0x111632).opacity(0.84),Color.rgb(0x4438bc).opacity(0.28)],
-                                                 startPoint:.leading,endPoint:.trailing))
+            OrbitBackdrop()
         }
         .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
     }
@@ -204,9 +203,13 @@ struct TimerEditor: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
-            TimerHeading(symbol:tile.kind == .hourglass ? "hourglass":"timer",
-                         title:tile.kind == .hourglass ? orbitText("Kum saati","Hourglass"):orbitText("Zamanlayıcı","Timer"),
-                         subtitle:orbitText("Süre ve alarm","Duration and alarm"),reset:tile.reset)
+            if !tile.isPreview && tile.timer.phase != .ready {
+                HStack {
+                    Button(orbitText("Sıfırla","Reset"),systemImage:"arrow.counterclockwise"){tile.reset()}
+                    Spacer()
+                    Button(tile.timer.running ? orbitText("Duraklat","Pause"):orbitText("Devam et","Resume")){tile.toggle()}
+                }
+            }
             TimeCard {
                 DurationField(name:orbitText("Süre","Duration"),seconds:tile.timer.duration,change:configure)
                 Text(durationHint).font(.caption).foregroundStyle(.secondary)

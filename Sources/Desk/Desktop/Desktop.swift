@@ -23,9 +23,10 @@ final class CommandItem: NSMenuItem {
 }
 
 extension NSMenu {
-    @discardableResult func command(_ title:String, checked:Bool = false, action:@escaping () -> Void) -> CommandItem {
+    @discardableResult func command(_ title:String, checked:Bool = false, symbol:String?=nil, action:@escaping () -> Void) -> CommandItem {
         let entry = CommandItem(title,action:action)
         entry.state = checked ? .on : .off
+        if let symbol {entry.image=NSImage(systemSymbolName:symbol,accessibilityDescription:nil)}
         addItem(entry)
         return entry
     }
@@ -130,12 +131,14 @@ final class DeskPanel: NSPanel {
         updateShadow()
     }
     func conceal() {
+        desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
         shade?.orderOut(nil)
         contentView=nil
     }
     func dispose() {
+        desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
         if let shade { removeChildWindow(shade); shade.orderOut(nil); shade.contentView=nil; shade.close(); self.shade = nil }
@@ -419,7 +422,7 @@ final class DeskPanel: NSPanel {
 
     func context() -> NSMenu {
         let m = NSMenu()
-        m.command("İçerik ayarları…") { [weak self] in self?.edit() }
+        m.command(orbitText("Kart ayarları…","Card settings…"),symbol:"slider.horizontal.3") { [weak self] in self?.edit() }
         if !positionLocked {
             m.command(chrome.highlighted ? orbitText("Seçimden çıkar","Deselect"):orbitText("Seçime ekle","Add to selection")) { [weak self] in
                 if let self {desk?.toggleSelection(self)}
@@ -530,6 +533,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     private var sleeping=false
     let focus=FocusStore()
     var historyWindow:NSPanel?
+    var cardPanel:CardPanel?
     var hub:OrbitHubPanel?
     var hubIsVisible:Bool {hub?.isVisible==true}
     var prior:NSRunningApplication?
@@ -648,6 +652,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             if self.sessionHidden || self.screenLocked {
                 self.interruptPlacement()
                 self.iconProtection.resetStability()
+                self.closeCardPanel()
                 self.social.sleep()
                 self.focus.sleep(self.items)
                 self.flush()
@@ -661,6 +666,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @objc func sleepNow() {
         interruptPlacement()
         sleeping=true
+        closeCardPanel()
         iconProtection.resetStability()
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
@@ -691,6 +697,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
     }
     func loadArchive(_ archive:LayoutFile.Archive,readingOnly:Bool=false) {
+        closeCardPanel()
         historyWindow?.close()
         interruptPlacement()
         hasStarted=false
@@ -737,6 +744,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func applicationWillTerminate(_ notification: Notification) {
         quitting=true
         iconProtection.stop();marquee.stop()
+        closeCardPanel()
         historyWindow?.close()
         interruptPlacement()
         if let escapeMonitor {NSEvent.removeMonitor(escapeMonitor)}
@@ -764,7 +772,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         bar.button?.image = OrbitMark.template
         bar.button?.setAccessibilityLabel("Orbit")
-        bar.button?.toolTip = "Orbit • Hub"
+        bar.button?.toolTip = orbitText("Orbit · Hızlı erişim","Orbit · Quick access")
         bar.button?.target=self
         bar.button?.action=#selector(statusAction)
         bar.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
@@ -773,7 +781,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         let app = main.addItem(withTitle: "Orbit", action: nil, keyEquivalent: "")
         app.submenu = NSMenu()
         app.submenu?.addItem(CommandItem(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()})
-        app.submenu?.addItem(CommandItem(orbitText("Widget ara…","Find widget…"),key:"f"){[weak self] in
+        app.submenu?.addItem(CommandItem(orbitText("Kart ara…","Find a card…"),key:"f"){[weak self] in
             guard let self else{return}
             if self.hubIsVisible {self.searchCatalog();return}
             if self.window?.isVisible != true {self.show()}
@@ -804,28 +812,35 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.command(catalogInMenuBar ? orbitText("Pencereyi geri getir","Restore window") : orbitText("Orbit kataloğu","Orbit catalog")) { [weak self] in self?.bringBackCatalog() }
-        menu.command("Orbit Hub") { [weak self] in self?.toggleHub() }
-        menu.command(orbitText("Günlük çalışma","Study history")) { [weak self] in self?.showFocusHistory() }
-        let profiles=menu.child(orbitText("Profil","Profile"))
-        for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
-        menu.command(arranging ? "Bitti":"Masaüstünü düzenle") { [weak self] in self?.toggleEditing() }
-        if board.undo != nil {menu.command("Son düzeni geri al") { [weak self] in self?.undoLayout() }}
-        menu.addItem(.separator())
-        menu.command("Widget ekle…") { [weak self] in self?.show() }
-        menu.command("Yeni Timer…") { [weak self] in
-            guard let self else { return }
-            show(Tile(PanelID.timer.record(style:preferences.style,scale:preferences.scale),preview:true))
-        }
-        menu.command("Pomodoro…") { [weak self] in self?.show(Tile(Record(kind:.pomodoro,locked:false),preview:true)) }
-        if !items.isEmpty {
-            let list = menu.child("Widget düzenle")
-            for (i,item) in items.enumerated() {
-                let suffix = item.kind.isTimer ? "   " + item.timer.display(at:.now) : ""
-                list.command("\(i+1) · " + item.title + suffix) { [weak self] in self?.show(item) }
+        menu.command(catalogInMenuBar ? orbitText("Pencereyi geri getir","Restore window"):orbitText("Kart ekle…","Add a card…"),symbol:"plus") { [weak self] in self?.bringBackCatalog() }
+        menu.command(orbitText("Hızlı erişim","Quick access"),symbol:"square.grid.2x2") { [weak self] in self?.toggleHub() }
+        menu.command(orbitText("Hesap ve arkadaşlar…","Account and friends…"),symbol:"person.2"){[weak self] in self?.showCommunity()}
+        menu.command(orbitText("Günlük çalışma","Study history"),symbol:"chart.bar.xaxis") { [weak self] in self?.showFocusHistory() }
+        let add=menu.child(orbitText("Hızlı ekle","Quick add"))
+        for design in [InkDesign.timer,.study] {
+            add.command(design.name,symbol:CatalogEntry.ink(design).symbol){[weak self] in
+                guard let self else{return}
+                self.show(design.draft(self))
             }
         }
-        let style = menu.child("Varsayılan görünüm")
+        add.command("Pomodoro…") { [weak self] in self?.show(Tile(Record(kind:.pomodoro,locked:false),preview:true)) }
+        add.addItem(.separator())
+        add.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in self?.addExamples() }
+        menu.addItem(.separator())
+        let profiles=menu.child(orbitText("Profil","Profile"))
+        for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
+        if !items.isEmpty {
+            let list=menu.child(orbitText("Kart ayarları","Card settings"))
+            for item in items {
+                let suffix=item.kind.isTimer ? "   "+item.timer.display(at:.now):""
+                list.command(item.modeTitle+suffix,symbol:item.kind.icon){[weak self] in self?.show(item)}
+            }
+        }
+        menu.command(arranging ? orbitText("Bitti","Done"):orbitText("Masaüstünü düzenle","Edit desktop"),symbol:"rectangle.dashed") { [weak self] in self?.toggleEditing() }
+        if board.undo != nil {menu.command(orbitText("Son düzeni geri al","Undo layout")) { [weak self] in self?.undoLayout() }}
+        menu.command(preferences.hidden ? orbitText("Kartları göster","Show cards"):orbitText("Kartları gizle","Hide cards"),symbol:preferences.hidden ? "eye":"eye.slash"){ [weak self] in self?.toggleVisibility() }
+        let appearance=menu.child(orbitText("Görünüm","Appearance"))
+        let style = appearance.child(orbitText("Varsayılan stil","Default style"))
         for value in Finish.surfaces {
             style.command(value.surfaceName,checked:preferences.style == value) { [weak self] in
                 guard let self else { return }
@@ -833,7 +848,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                 refreshDefaults()
             }
         }
-        let scale = menu.child("Genel ölçek")
+        let scale = appearance.child(orbitText("Genel ölçek","Scale"))
         for value in Metrics.scales {
             scale.command("%\(Int((value*100).rounded()))",checked:preferences.scale == value) { [weak self] in
                 guard let self else { return }
@@ -841,21 +856,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                 refreshDefaults()
             }
         }
-        menu.command(preferences.hidden ? "Tümünü göster" : "Tümünü gizle") { [weak self] in self?.toggleVisibility() }
         menu.addItem(.separator())
-        if MainActor.assumeIsolated({ social.origin != nil }) {
-            menu.command(orbitText("Hesap ve arkadaşlar…","Account and friends…")) { [weak self] in self?.showCommunity() }
-        }
-        menu.command(orbitText("Bağlantılar…","Connections…")) { [weak self] in self?.showConnections() }
-        menu.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in self?.addExamples() }
-        menu.command(orbitText("Tüm widget’lar…","All widgets…")) { [weak self] in self?.show() }
+        menu.command(orbitText("Bağlantılar…","Connections…"),symbol:"link") { [weak self] in self?.showConnections() }
         if items.contains(where: { $0.timer.ringing }) {
             menu.command("Alarmları sustur") { [weak self] in self?.items.filter { $0.timer.ringing }.forEach { $0.acknowledge() } }
         }
         if placement != nil { menu.command("Yerleştirmeyi iptal et") { [weak self] in self?.placement?.end(at:nil) } }
         menu.addItem(.separator())
         menu.command(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()}
-        menu.command(orbitText("Ayarlar…","Settings…")){[weak self] in self?.settings()}
+        menu.command(orbitText("Ayarlar…","Settings…"),symbol:"gearshape"){[weak self] in self?.settings()}
         menu.command(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()}
         menu.addItem(CommandItem("Orbit’ten Çık",key:"q") { NSApp.terminate(nil) })
     }
@@ -900,6 +909,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         interruptPlacement()
         closeHub()
         if arranging {finishEditing(cancel:false)}
+        if let tile,!tile.isPreview,panels[tile.id] != nil {
+            showCardPanel(tile)
+            return
+        }
+        closeCardPanel()
         if !preserveSelection {
             dismissOpening()
             editing=tile
@@ -1145,6 +1159,7 @@ extension Desktop:NSWindowDelegate {
     }
     func windowWillClose(_ notification:Notification){
         guard let closing=notification.object as? NSWindow else{return}
+        if closing===cardPanel {cardPanel=nil;closing.contentView=nil;return}
         if closing===historyWindow {historyWindow=nil;closing.contentView=nil;return}
         guard closing===window else{return}
         if placement != nil {interruptPlacement()}

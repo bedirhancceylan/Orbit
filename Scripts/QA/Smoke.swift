@@ -91,7 +91,9 @@ struct TimerSmoke {
         let desk = Desktop(file:file)
         let commands = NSMenu()
         desk.menuNeedsUpdate(commands)
-        try require(["Widget ekle…","Yeni Timer…","Pomodoro…","Tüm widget’lar…","Bağlantılar…","Başlangıç düzeni ekle","Tümünü gizle"].allSatisfy { commands.item(withTitle:$0) != nil },"Menü çubuğu komutları")
+        try require(["Kart ekle…","Hızlı erişim","Hesap ve arkadaşlar…","Bağlantılar…","Kartları gizle"].allSatisfy { commands.item(withTitle:$0) != nil },"Menü çubuğu komutları")
+        let add=commands.item(withTitle:"Hızlı ekle")?.submenu
+        try require(["Sayaç","Ders Odak","Pomodoro…","Başlangıç düzeni ekle"].allSatisfy {add?.item(withTitle:$0) != nil},"Hızlı ekle alt menüsü")
         // Entry path used by 3.0 and 3.1 cards, including the old preference
         // that selected built-in samples. Never grant an external opt-in.
         for id in PanelID.allCases {
@@ -115,7 +117,7 @@ struct TimerSmoke {
             probe.present()
             settle(probe)
             let context = probe.context()
-            let actions = ["İçerik ayarları…","Konumu kilitle","Görünüm","Çoğalt…","Kaldır…"]
+            let actions = ["Kart ayarları…","Konumu kilitle","Görünüm","Çoğalt…","Kaldır…"]
             try require(probe.isVisible && probe.level == DeskPanel.desktopLevel &&
                         probe.frame.size == kind.size && probe.contentView?.bounds.size == kind.size &&
                         actions.allSatisfy { context.item(withTitle:$0) != nil },

@@ -84,7 +84,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
         guard let screen=status?.button?.window?.screen ?? NSScreen.main else{return}
         prior=NSWorkspace.shared.frontmostApplication
         let area=screen.visibleFrame
-        let size=CGSize(width:min(area.width-14,560),height:min(area.height-14,430))
+        let size=CGSize(width:min(area.width-14,692),height:min(area.height-14,582))
         let mid=status?.button?.window?.frame.midX ?? area.midX
         let origin=constrained(.init(x:mid-size.width/2,y:area.maxY-size.height-6),size:size,to:area)
         let panel=OrbitHubPanel(contentRect:CGRect(origin:origin,size:size),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
@@ -112,7 +112,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
     func about(){
         closeHub()
         NSApp.activate(ignoringOtherApps:true)
-        NSApp.orderFrontStandardAboutPanel(options:[.applicationName:"Orbit",.applicationVersion:(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "4.1.0"),.credits:NSAttributedString(string:orbitText("Mac için masaüstü widget’ları","Desktop widgets for Mac"))])
+        NSApp.orderFrontStandardAboutPanel(options:[.applicationName:"Orbit",.applicationVersion:(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "4.4.0"),.credits:NSAttributedString(string:orbitText("Mac için masaüstü widget’ları","Desktop widgets for Mac"))])
     }
     func help(){
         let alert=NSAlert()
@@ -122,7 +122,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
 
         Katalogdan veya masaüstü kartından tutup sürükle. Aynı boydaki iki kartı düzenleme modunda üst üste getirip yığın oluştur. Escape değişiklikleri geri alır.
 
-        Timer’a dakika, dk:sn veya sa:dk:sn yaz. Ders Odak’ta konu yaz ve süreyi başlat. Geçmiş düğmesinden her günün konularına ve oturumlarına ulaş. Bilgisayar uyuduğunda odak duraklar.
+        Sayaca dakika, dk:sn veya sa:dk:sn yaz. Ders Odak’ta konu yaz ve süreyi başlat. Geçmiş düğmesinden her günün konularına ve oturumlarına ulaş. Bilgisayar uyuduğunda odak duraklar.
         ""","""
         Use the yellow button or ⌘M to minimize to the menu bar. Click the orbit to restore the catalog. Otherwise click for the Hub or right click for commands. Use ⌘F, arrows and Return in the catalog.
 
@@ -165,7 +165,7 @@ struct OrbitSettings:View {
                     Picker(orbitText("Dil","Language"),selection:Binding(get:{desk.board.english},set:{v in OrbitLanguage.english=v;desk.board.english=v;desk.save()})){
                         Text("Türkçe").tag(false);Text("English").tag(true)
                     }
-                    Picker(orbitText("Hub kısayolu","Hub shortcut"),selection:Binding(get:{desk.board.shortcut ?? -1},set:{ index in
+                    Picker(orbitText("Hızlı erişim kısayolu","Hub shortcut"),selection:Binding(get:{desk.board.shortcut ?? -1},set:{ index in
                         let option=index<0 ? nil:index
                         guard option != desk.board.shortcut else{return}
                         if desk.hotkeys.replace(option) {desk.board.shortcut=option;desk.save();status=""}
@@ -213,7 +213,7 @@ struct OrbitSettings:View {
                             } catch {status="Oturum kapatılamadı. Disk erişimini kontrol et."}
                         }
                     }
-                    Button(desk.social.origin == nil ? orbitText("Arkadaşlar için sunucu bağla…","Connect a friends server…") : orbitText("Hesap ve arkadaşlar…","Account and friends…")){
+                    Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){
                         desk.showCommunity()
                     }
                     Text(orbitText("Bildirimler ve veri izinleri ilgili widget’ın ayarlarından ayrı ayrı açılır. Pano geçmişi yalnız bellekte tutulur.","Notifications and data access are enabled individually in each widget. Clipboard history stays in memory.")).font(.callout)

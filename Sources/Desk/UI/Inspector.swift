@@ -7,13 +7,18 @@ struct Inspector: View {
     @ObservedObject var meter:MeterSession
     @ObservedObject var market:MarketSession
     @Environment(\.colorScheme) private var scheme
-    init(desk:Desktop,tile:Tile){self.desk=desk;self.tile=tile;self.feed=tile.forecasts;self.meter=tile.meterSession;self.market=tile.market}
+    let local:Bool
+    private func dismiss() {
+        if local {desk.closeCardPanel(for:tile.id)}
+        else {desk.editing=nil}
+    }
+    init(desk:Desktop,tile:Tile,local:Bool=false){self.local=local;self.desk=desk;self.tile=tile;self.feed=tile.forecasts;self.meter=tile.meterSession;self.market=tile.market}
     private var existing:Bool {!tile.isPreview && desk.current.contains(tile.id)}
     var body:some View {
         VStack(spacing:0){
             HStack {
-                Button{desk.editing=nil}label:{Image(systemName:"xmark.circle.fill").font(.title3)}.buttonStyle(.plain).foregroundStyle(.secondary).help(orbitText("Kapat","Close"))
-                Text(tile.modeTitle).font(.headline).lineLimit(1)
+                Button{dismiss()}label:{Image(systemName:"xmark.circle.fill").font(.title3)}.buttonStyle(.plain).foregroundStyle(.secondary).help(orbitText("Kapat","Close"))
+                Text(tile.modeTitle).font(.system(size:16,weight:.semibold)).lineLimit(1)
                 Spacer()
                 if let design=tile.inkDesign {
                     let entry=CatalogEntry.ink(design)
@@ -24,14 +29,13 @@ struct Inspector: View {
                     favoriteButton(desk.board.toolFavorites?.contains(tile.kind)==true) {desk.toggleToolFavorite(tile.kind)}
                 }
                 if !tile.isPreview {
-                    Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.buttonStyle(.borderless).help("Orbit Hub")
+                    Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.buttonStyle(.borderless).help(orbitText("Hızlı erişim","Quick access"))
                 }
-            }.padding(.horizontal,19).frame(height:56)
+            }.padding(.horizontal,19).frame(height:51)
             Divider()
             ScrollView{
                 VStack(alignment:.leading,spacing:14){
-                    preview
-                    if tile.inkDesign == .study {content}
+                    if !local {preview}
                     if let (key,title)=tile.availableMode {
                         Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
                             Text(tile.panel?.name ?? "").tag("")
@@ -39,14 +43,22 @@ struct Inspector: View {
                         }.labelsHidden().pickerStyle(.segmented)
                         .disabled(tile.timer.paused || tile.timer.running || tile.timer.ringing)
                     }
-                    display
-                    Divider()
-                    if tile.inkDesign != .study {
-                        VStack(alignment:.leading,spacing:9){
-                            content
-                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    if tile.panel == .timer && (tile.timer.paused || tile.timer.running || tile.timer.ringing) {
+                        Text(orbitText("Modu değiştirmek için sayacı sıfırla.","Reset the timer to change mode."))
+                            .font(.callout).foregroundStyle(.secondary)
                     }
-                    properties
+                    VStack(alignment:.leading,spacing:10){content}
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                    Divider()
+                    if tile.panel == nil && !tile.kind.isTimer && tile.kind != .pomodoro {display}
+                    else {DisclosureGroup(orbitText("Görünüm ve konum","Appearance and position")) {
+                        display.padding(.top,10)
+                    }}
+                    if tile.panel != nil {
+                        DisclosureGroup(orbitText("Bilgi ve izinler","Information and permissions")){
+                            properties.padding(.top,8)
+                        }
+                    }
                     if !tile.isPreview {
                         HStack {
                             Button(orbitText("Kopyasını oluştur","Make a copy")){desk.duplicate(tile)}
@@ -64,13 +76,13 @@ struct Inspector: View {
                 Button(orbitText("Konum seç","Choose position")){desk.beginPlacement(tile)}.disabled(!desk.canPlace(tile))
                 Spacer()
                 Button {
-                    if existing {desk.editing=nil}
+                    if local || existing {dismiss()}
                     else {desk.pin(tile)}
                 } label:{
-                    Label(existing ? orbitText("Bitti","Done"):orbitText("Masaüstüne ekle","Add to desktop"),systemImage:existing ? "checkmark":"plus")
-                }.buttonStyle(.borderedProminent).disabled(!desk.writable)
+                    Label(local || existing ? orbitText("Bitti","Done"):orbitText("Masaüstüne ekle","Add to desktop"),systemImage:local || existing ? "checkmark":"plus")
+                }.buttonStyle(.borderedProminent).disabled(!existing && !desk.writable)
             }.padding(.horizontal,18).frame(height:56)
-        }.background(scheme == .dark ? Color.rgb(0x1e202d):Color.rgb(0xf4f5fb)).task(id:tile.isPreview && tile.timer.running) {
+        }.onExitCommand {dismiss()}.background(scheme == .dark ? Color.rgb(0x222529):Color.rgb(0xf8f9f7)).task(id:tile.isPreview && tile.timer.running) {
             guard tile.isPreview,tile.panel == .timer else{return}
             while tile.timer.running && !Task.isCancelled {
                 do {try await Task.sleep(for:.milliseconds(250))} catch{return}
@@ -86,18 +98,15 @@ struct Inspector: View {
         }.buttonStyle(.borderless).help(title).accessibilityLabel(title).disabled(!desk.writable)
     }
     private var preview:some View {
-        let fit=min(1.14,308/tile.size.width,189/tile.size.height)
-        return ZStack {
-            if tile.inkDesign == nil {TimerWaves()} else {Color.secondary.opacity(0.06)}
-            Card(tile:tile.panel != nil || tile.isPreview ? tile:Tile(tile.record,preview:true))
-                .scaleEffect(fit).frame(width:tile.size.width*fit,height:tile.size.height*fit)
-                .allowsHitTesting(tile.kind.isTimer || tile.inkDesign != nil)
-        }.frame(height:tile.size.height*fit+39).clipShape(RoundedRectangle(cornerRadius:17,style:.continuous))
-        .overlay(alignment:.bottomTrailing){
-            if tile.isPreview || tile.panel == nil {
-                Text(tile.inkDesign == nil ? orbitText("Önizleme","Preview"):orbitText("Örnek görünüm","Preview")).font(.system(size:10)).foregroundStyle(tile.inkDesign == nil ? Color.white:Color.secondary).padding(.trailing,11).padding(.bottom,5)
-            }
-        }
+        let sample=tile.panel != nil || tile.isPreview ? tile:Tile(tile.record,preview:true)
+        return Card(tile:sample,shadow:false)
+            .allowsHitTesting(tile.kind.isTimer || tile.inkDesign != nil)
+            .frame(width:tile.size.width,height:tile.size.height)
+            .background {
+                if tile.inkDesign == nil {
+                    Color.rgb(0x25313b).clipShape(RoundedRectangle(cornerRadius:tile.panel == nil ? 29:tile.cardRadius,style:.continuous))
+                }
+            }.frame(maxWidth:.infinity)
     }
     private var display:some View {
         VStack(alignment:.leading,spacing:10) {
@@ -106,7 +115,7 @@ struct Inspector: View {
                     if active && tile.panel == .calendar {tile.setMode("upcoming")}
                     tile.options[InkDesign.key]=active ? "1":nil
                 })) {
-                    Text("Ink 01").tag(true)
+                    Text(orbitText("Siyah","Black")).tag(true)
                     Text(orbitText("Klasik","Classic")).tag(false)
                 }.pickerStyle(.segmented).disabled(!tile.isPreview && (desk.positionLocked(tile) || desk.stack(for:tile.id) != nil))
             }
@@ -116,12 +125,11 @@ struct Inspector: View {
             }.pickerStyle(.segmented).labelsHidden()
             }
             HStack {
-                if tile.inkDesign != nil {Label("320 × 168 pt",systemImage:"aspectratio").foregroundStyle(.secondary)}
-                else if tile.panel == .timer && !tile.isStudyMode {
+                if tile.inkDesign == nil && tile.panel == .timer && !tile.isStudyMode {
                     Picker(orbitText("Boyut","Size"),selection:$tile.compact){
                         Text("1 × 1").tag(true);Text("2 × 1").tag(false)
                     }.labelsHidden().pickerStyle(.segmented).frame(width:128)
-                } else if let id=tile.panel {Label(id.sizes,systemImage:"aspectratio").foregroundStyle(.secondary)}
+                }
                 Spacer()
                 Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{tile.scale},set:{tile.followsScale=false;tile.scale=$0})) {
                     ForEach(Array(Set(Metrics.scales+[tile.scale])).sorted(),id:\.self){Text("%\(Int(($0*100).rounded()))").tag($0)}
@@ -188,7 +196,7 @@ struct Inspector: View {
             case .friends:
                 Text(orbitText("Çalışan sayaçların günlük toplama otomatik eklenir.","Running timers count towards your daily total."))
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
-                Button(orbitText("Hesap ve arkadaşlar","Account and friends")){desk.showCommunity()}
+                Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){desk.showCommunity()}
             case .limits:LimitSettings(tile:tile)
             case .three:ThreeSettings(tile:tile)
             case .shuttle:ShuttleSettings(tile:tile)
@@ -199,6 +207,6 @@ struct Inspector: View {
             }
         } else if tile.kind == .hourglass {TimerEditor(tile:tile)}
         else if tile.kind == .pomodoro {PhaseEditor(tile:tile)}
-        else {Text(orbitText("İçerik ayarları masaüstündeki widget’ta.","Edit content on the desktop widget.")).foregroundStyle(.secondary)}
+
     }
 }

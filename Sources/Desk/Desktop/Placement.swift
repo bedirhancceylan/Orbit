@@ -252,6 +252,7 @@ final class PlacementPanel:NSPanel {
 extension Desktop {
     func beginPlacement(_ tile:Tile) {
         guard canPlace(tile),placement==nil else{return}
+        closeCardPanel()
         closeHub()
         let catalog=window
         let restore=catalog?.isVisible==true

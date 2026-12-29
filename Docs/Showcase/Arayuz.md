@@ -25,3 +25,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 <img src="assets/next/orbit.png" width="105" alt="Orbit uygulama simgesi">
 
 **[İlk düzenini kur](Baslangic.md)** · [Hareketli tasarım örneği](README.md#hareket)
+
+## Mac · Kart ayarları
+
+Kartın üzerine geldiğinde üstteki ayar düğmesini seç veya sağ tıkla ve **Kart ayarları**’nı aç. Saat, konum, ses ve süre için kataloğu açman gerekmez. Sayaç ile Ders Odak arasında geçmeden önce etkin turu bitir veya sıfırla. Yağış grafiğindeki bilgi düğmesinden güncelleme saatine, kaynağa ve lisansa ulaşabilirsin.

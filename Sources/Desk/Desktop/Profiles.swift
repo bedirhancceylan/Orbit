@@ -71,6 +71,7 @@ extension Desktop {
     func selectProfile(_ id:UUID) {
         guard writable, id != board.active,board.profiles.contains(where:{$0.id==id}),placement==nil else{return}
         if arranging {finishEditing(cancel:false)}
+        closeCardPanel()
         capture(); editing=nil; board.active=id; board.undo=nil;firstRun=false
 
         if !current.initialized {
@@ -360,13 +361,25 @@ struct DesktopFace:View {
             }
         }
         .overlay(alignment:.top) {
-            if chrome.stacked && (hover || chrome.arranging) {
-                HStack(spacing:4){
-                    Button {desk.rotate(tile.id,by:-1)} label:{Image(systemName:"chevron.left").frame(width:26,height:18)}.accessibilityLabel("Önceki")
-                    Button {desk.rotate(tile.id,by:1)} label:{Image(systemName:"chevron.right").frame(width:26,height:18)}.accessibilityLabel("Sonraki")
-                }.font(.caption.bold()).buttonStyle(.plain).foregroundStyle(.white).background(.black.opacity(0.75),in:Capsule())
+            if hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled {
+                HStack(spacing:3) {
+                    if chrome.stacked {
+                        Button {desk.rotate(tile.id,by:-1)} label:{Image(systemName:"chevron.left").frame(width:24,height:20)}.accessibilityLabel(orbitText("Önceki","Previous"))
+                        Button {desk.rotate(tile.id,by:1)} label:{Image(systemName:"chevron.right").frame(width:24,height:20)}.accessibilityLabel(orbitText("Sonraki","Next"))
+                    }
+                    if !chrome.arranging {
+                        Button {desk.show(tile)} label:{
+                            Image(systemName:"slider.horizontal.3").frame(width:33,height:20).contentShape(Rectangle())
+                        }.help(orbitText("Kart ayarları","Card settings"))
+                            .accessibilityLabel(tile.modeTitle+", "+orbitText("Kart ayarları","Card settings"))
+                    }
+                }.font(.system(size:12,weight:.semibold)).buttonStyle(.plain).foregroundStyle(.white)
+                    .background(Color.rgb(0x33363a),in:Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
+                    .padding(.top,1)
             }
-        }.onHover {if chrome.stacked && hover != $0 {hover=$0}}
+        }.onHover {if hover != $0 {hover=$0}}
+        .accessibilityAction(named:Text(orbitText("Kart ayarları","Card settings"))){desk.show(tile)}
     }
 }
 

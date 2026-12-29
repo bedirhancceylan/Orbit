@@ -96,6 +96,7 @@ struct InkSurface: View {
     var time:Double=0.65
     var focusID:UUID?=nil
     var animatedAt:Date?=nil
+    var forecastTile:Tile?=nil
     var action:(InkAction)->Void = {_ in}
     @State private var revealed=Set<Int>()
     @FocusState private var focusControl:Bool
@@ -182,15 +183,15 @@ struct InkSurface: View {
             case let .rain(hours,values,selected):rain(hours,values,selected)
             case let .music(title,artist,playing,position,canSeek):music(title,artist,playing,position,canSeek)
             case let .cpu(load,_,ram,_,frozen):
-                label("CPU",22,31,46,16,C.violet)
+                label("CPU",22,31,46,17,C.violet)
                 control(frozen ? "play.fill":"pause.fill",frozen ? orbitText("Ölçümü sürdür","Resume sampling"):orbitText("Ölçümü duraklat","Pause sampling"),77,30,36,C.violet,.clear,.freeze)
                 label("\(Int((load*100).rounded()))%",19,77,116,45)
-                label("RAM",22,126,45,15,C.gray)
-                label(ram,70,126,215,15)
+                label("RAM",22,126,45,16,C.gray)
+                label(ram,70,126,215,16)
             case let .shuttle(route,remaining,_,scheduled):
                 label(route,22,24,220,17)
                 label(remaining,20,56,130,31,C.gold)
-                if scheduled {label(orbitText("Tarifeye göre","Scheduled"),159,46,108,12,C.white,.trailing)}
+                if scheduled {label(orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
@@ -264,7 +265,8 @@ struct InkSurface: View {
     @ViewBuilder private func rain(_ labels:[String],_ values:[Double],_ selected:Int)->some View {
         if labels.indices.contains(selected),values.indices.contains(selected) {
             Image(systemName:"cloud.rain.fill").font(.system(size:30)).foregroundStyle(C.blue).position(x:41,y:32)
-            label(number(values[selected])+" mm",72,33,142,27)
+            label(number(values[selected])+" mm",70,33,124,27)
+            ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:210,y:34)
             label(labels[selected],217,34,81,20,C.blue,.trailing)
             let step=286.0/Double(values.count)
             ForEach(values.indices,id:\.self){i in
@@ -320,5 +322,8 @@ struct InkSurface: View {
             Text(number(value)).font(.system(size:26,weight:.medium)).monospacedDigit()
             Text("Mbps").font(.system(size:13)).foregroundStyle(C.gray)
         }.lineLimit(1).minimumScaleFactor(0.6).frame(width:145)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel(upload ? orbitText("Yükleme","Upload"):orbitText("İndirme","Download"))
+            .accessibilityValue(number(value)+" Mbps")
     }
 }

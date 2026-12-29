@@ -118,8 +118,7 @@ struct FocusSettings:View {
             .background {
                 if tile.inkDesign != nil {InkColor.black}
                 else {
-                    TimerWaves()
-                        .overlay(LinearGradient(colors:[Color.rgb(0x101434).opacity(0.8),Color.indigo.opacity(0.12)],startPoint:.leading,endPoint:.trailing))
+                    OrbitBackdrop()
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius:17))

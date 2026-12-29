@@ -26,10 +26,9 @@ struct ForecastFace: View {
                                     .help(orbitText("Konumu değiştir","Change location"))
                             }
                             .overlay(alignment:.topTrailing){refresh(place)}
-                            .overlay(alignment:.bottom){
+                            .overlay(alignment:.topTrailing) {
                                 if id != .radar {
-                                    Text((id == .air ? "CAMS ENSEMBLE · " : "")+"Open-Meteo · CC BY 4.0")
-                                        .font(.system(size:8)).foregroundStyle(.white.opacity(0.84)).padding(.bottom,2)
+                                    ForecastInfo(tile:tile,id:id).padding(.top,7).padding(.trailing,100)
                                 }
                             }
                     } else {
@@ -475,5 +474,47 @@ private struct ForecastSun: View {
                 Label(model.set,systemImage:"sunset.fill")
             }.monospacedDigit().font(.system(size:11.5,weight:.medium)).frame(width:171).offset(x:4,y:66)
         }.frame(width:179,height:79,alignment:.topLeading)
+    }
+}
+
+struct ForecastInfo:View {
+    var tile:Tile?=nil
+    var id:PanelID = .weather
+    @State private var open=false
+    var body:some View {
+        Button {open.toggle()} label:{
+            Image(systemName:"info.circle").font(.system(size:16,weight:.medium))
+                .frame(width:26,height:26).contentShape(Circle())
+        }.buttonStyle(.plain)
+            .help(orbitText("Tahmin ve kaynak","Forecast and source"))
+            .accessibilityLabel(orbitText("Tahmin ve kaynak","Forecast and source"))
+            .popover(isPresented:$open) {
+                VStack(alignment:.leading,spacing:12) {
+                    if let tile,!tile.isPreview {
+                        Text(tile.forecastPlace?.displayName ?? orbitText("Konum","Location")).font(.headline)
+                        if !tile.forecasts.stamp.isEmpty {
+                            LabeledContent(orbitText("Güncellendi","Updated"),value:tile.forecasts.stamp)
+                        }
+                        HStack {
+                            Button(orbitText("Konumu değiştir","Change location")){
+                                open=false
+                                tile.desktop?.show(tile)
+                            }
+                            Button(orbitText("Yenile","Refresh")){
+                                if let place=tile.forecastPlace {tile.forecasts.load(id,place.coordinates)}
+                                open=false
+                            }.disabled(tile.forecasts.loading)
+                        }
+                        Divider()
+                    }
+                    HStack {
+                        Link("Open-Meteo",destination:URL(string:"https://open-meteo.com/")!)
+                        if id == .air {Link("CAMS ENSEMBLE",destination:URL(string:"https://open-meteo.com/en/docs/air-quality-api")!)}
+                        Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+                    }
+                    Text(orbitText("Veriler yuvarlanarak grafikle gösterilir.","Values are rounded and charted."))
+                        .foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                }.frame(width:252,alignment:.leading).padding(16).foregroundStyle(.primary).buttonStyle(.automatic)
+            }
     }
 }

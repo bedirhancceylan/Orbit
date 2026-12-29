@@ -27,6 +27,7 @@ struct InkMotion:View {
     var state:InkState
     let visible:Bool
     var preview=false
+    var forecastTile:Tile?=nil
     var action:(InkAction)->Void = {_ in}
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var start=Date.now
@@ -38,7 +39,7 @@ struct InkMotion:View {
                            animatedAt:active ? date:nil,action:action)
             }.onChange(of:active){_,on in if on {start = .now}}
         } else {
-            InkSurface(state:state,animatedAt:active ? .now:nil,action:action)
+            InkSurface(state:state,animatedAt:active ? .now:nil,forecastTile:forecastTile,action:action)
         }
     }
 }
@@ -207,19 +208,13 @@ private struct InkWeather: View {
         return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(index,rows.count-1))
     }
     var body:some View {
-        InkMotion(state:state,visible:visible){event in
+        InkMotion(state:state,visible:visible,forecastTile:tile){event in
             switch event {
             case .hour(let i):index=i
             case .configure:
                 if let place=tile.forecastPlace {feed.load(.weather,place.coordinates)}
                 else {tile.desktop?.show(tile)}
             default:break
-            }
-        }.overlay(alignment:.bottom){
-            if case .rain=state {
-                Button {if let place=tile.forecastPlace {feed.load(.weather,place.coordinates)}} label:{
-                    Text("Open-Meteo · CC BY 4.0   ↻  "+feed.stamp).font(.system(size:8)).foregroundStyle(InkColor.gray)
-                }.buttonStyle(.plain).padding(.bottom,2).disabled(feed.loading)
             }
         }
         .onChange(of:visible,initial:true){_,shown in
