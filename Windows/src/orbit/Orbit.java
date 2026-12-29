@@ -238,6 +238,7 @@ public final class Orbit implements Gallery.Host {
         try{
             writer.schedule(board.snapshot());
             writer.finishPending();
+            if(!TimeCards.flushHistory())throw new IOException("Çalışma geçmişi kaydedilemedi.");
         }catch(Exception ex){
             closing=false;showCatalog();
             if(JOptionPane.showConfirmDialog(frame,"Son değişiklikler kaydedilemedi. Kaydetmeden çıkılsın mı?",

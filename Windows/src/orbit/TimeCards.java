@@ -24,6 +24,7 @@ public final class TimeCards {
     private TimeCards() {}
 
     public static void initialize(Path appDataDirectory) {history=new TimeHistory(appDataDirectory);}
+    static boolean flushHistory() {return history.flush();}
     public static JComponent create(String kind,Properties data,Runnable changed,boolean preview) {
         return new Card(new TimeModel(kind,data,history),changed,preview);
     }

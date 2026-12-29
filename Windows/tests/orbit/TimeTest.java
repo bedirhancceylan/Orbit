@@ -120,13 +120,30 @@ public final class TimeTest {
         }
         for (int i=0;i<4;i++) check(TimeChime.tone(i).length==44100 && !Arrays.equals(TimeChime.tone(i),new byte[44100]),"sound "+i);
     }
+    private static void retryHistory(Path path)throws Exception{
+        Path dir=Files.createTempDirectory(path,"retry-");
+        Path file=dir.resolve("focus-history.tsv");
+        try{
+            var history=new TimeHistory(dir);
+            Files.createDirectory(file); // a temporary write failure, independent of OS permissions
+            history.save(new TimeHistory.Entry("test",1000,2000,"Offline"));
+            check(history.warning()&&!history.flush(),"Quit must notice unsaved history");
+            Files.delete(file);
+            check(history.flush()&&!history.warning(),"Recovery failed");
+            check(history.flush()&&Files.readAllLines(file).size()==1,"Retry duplicated history");
+            check(new TimeHistory(dir).recent().equals(List.of("Offline")),"Recovered subject lost");
+        }finally{
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(dir);
+        }
+    }
     private static void click(JComponent card,int x,int y) {
         card.dispatchEvent(new MouseEvent(card,MouseEvent.MOUSE_CLICKED,100,0,x,y,1,false,MouseEvent.BUTTON1));
     }
     public static void main(String[] args) throws Exception {
         Path root=Files.createTempDirectory("OrbitTimeTest");
         try {
-            timer();stopwatch();study(root);SwingUtilities.invokeAndWait(()->ui(root));
+            timer();stopwatch();study(root);retryHistory(root);SwingUtilities.invokeAndWait(()->ui(root));
             System.out.println("TimeTest · "+count+" checks passed");
         } finally {
             Files.deleteIfExists(root.resolve("focus-history.tsv"));

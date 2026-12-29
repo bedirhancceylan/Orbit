@@ -201,8 +201,9 @@ final class TimeHistory {
         if (entries.putIfAbsent(item.id(),item)==null) pending.add(item.id());
         flush();
     }
-    void flush() {
-        if (path==null || pending.isEmpty()) return;
+    boolean flush() {
+        if (pending.isEmpty()) return true;
+        if (path==null) return false;
         try {
             Files.createDirectories(path.getParent());
             Iterator<String> it=pending.iterator();
@@ -214,6 +215,7 @@ final class TimeHistory {
                 it.remove();
             }
         } catch (IOException | SecurityException ignored) { /* retain unsaved rows for retry */ }
+        return pending.isEmpty();
     }
     Map<String,Long> totals(LocalDate day,ZoneId zone,Collection<TimeModel> live,long now) {
         long start=day.atStartOfDay(zone).toInstant().toEpochMilli();
