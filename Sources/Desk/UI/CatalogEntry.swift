@@ -40,6 +40,7 @@ enum CatalogEntry: Hashable, Identifiable {
         case .ink(.study):return "timer"
         case .ink(.gap):return "calendar.badge.clock"
         case .ink(.shelf):return "tray"
+        case .ink(.overlap):return "globe"
         case .ink(.rain):return "cloud.rain"
         case .ink(.today):return "chart.bar.xaxis"
         case .panel(.friends):return "person.2"

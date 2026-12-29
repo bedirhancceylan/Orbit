@@ -817,7 +817,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         menu.command(orbitText("Hesap ve arkadaşlar…","Account and friends…"),symbol:"person.2"){[weak self] in self?.showCommunity()}
         menu.command(orbitText("Günlük çalışma","Study history"),symbol:"chart.bar.xaxis") { [weak self] in self?.showFocusHistory() }
         let add=menu.child(orbitText("Hızlı ekle","Quick add"))
-        for design in [InkDesign.timer,.study,.gap,.shelf] {
+        for design in [InkDesign.timer,.study,.gap,.shelf,.overlap] {
             add.command(design.name,symbol:CatalogEntry.ink(design).symbol){[weak self] in
                 guard let self else{return}
                 self.show(design.draft(self))

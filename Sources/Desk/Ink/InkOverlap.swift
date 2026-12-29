@@ -1,0 +1,229 @@
+import Foundation
+
+/// A civil schedule is a pair of local clock readings. If the end precedes
+/// the start the shift spans midnight. Intervals include start and exclude end.
+struct OverlapHours: Equatable, Hashable {
+    let start: Int
+    let end: Int
+    init?(_ start: Int, _ end: Int) {
+        guard (0..<1440).contains(start), (0..<1440).contains(end), start != end else { return nil }
+        self.start = start
+        self.end = end
+    }
+    static let standard = OverlapHours(9*60, 18*60)!
+    func active(_ minute: Int) -> Bool {
+        start < end ? start <= minute && minute < end : minute >= start || minute < end
+    }
+    static func parse(_ value: String) -> Int? {
+        let pair = value.split(separator: ":", omittingEmptySubsequences: false)
+        guard pair.count == 2, (1...2).contains(pair[0].count), pair[1].count == 2,
+              pair.allSatisfy({ $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let h = Int(pair[0]), let m = Int(pair[1]), h < 24, m < 60 else { return nil }
+        return h * 60 + m
+    }
+    static func text(_ minute: Int) -> String {
+        String(format: "%02d:%02d", minute / 60, minute % 60)
+    }
+}
+
+struct OverlapCity: Equatable, Hashable {
+    let id: String
+    let zone: TimeZone
+    let hours: OverlapHours
+
+    static let identifiers = Set(TimeZone.knownTimeZoneIdentifiers.filter {
+        $0.contains("/") && !$0.hasPrefix("Etc/")
+    }).union(["UTC", "Europe/Istanbul", "Europe/London", "Asia/Kathmandu", "Asia/Kolkata", "Europe/Kyiv"])
+
+    static let featured = ["Europe/Istanbul", "Europe/London", "America/New_York", "Europe/Berlin",
+                           "Europe/Paris", "America/Los_Angeles", "Asia/Tokyo", "Asia/Dubai",
+                           "Asia/Singapore", "Australia/Sydney", "Asia/Kolkata", "UTC"]
+    private static let turkish: [String: String] = [
+        "Istanbul":"İstanbul", "London":"Londra", "Athens":"Atina", "Vienna":"Viyana",
+        "Lisbon":"Lizbon", "Rome":"Roma", "Brussels":"Brüksel", "Zurich":"Zürih",
+        "Prague":"Prag", "Budapest":"Budapeşte", "Warsaw":"Varşova", "Moscow":"Moskova",
+        "Kyiv":"Kiev", "Cairo":"Kahire", "Riyadh":"Riyad",
+        "Shanghai":"Şanghay", "Seoul":"Seul", "Baku":"Bakü",
+        "Tehran":"Tahran", "Copenhagen":"Kopenhag", "Bucharest":"Bükreş", "Nicosia":"Lefkoşa"
+    ]
+    static func label(_ id: String) -> String {
+        let base = String(id.split(separator: "/").last ?? "").replacingOccurrences(of: "_", with: " ")
+        return orbitText(turkish[base] ?? base, base)
+    }
+    static func matches(_ query: String, excluding other: String) -> [String] {
+        let key = PanelID.normalized(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        let choices = identifiers.filter { id in
+            guard id != other, !["Asia/Calcutta", "Asia/Katmandu", "Europe/Kiev"].contains(id) else { return false }
+            return key.isEmpty || PanelID.normalized(label(id) + " " + id.replacingOccurrences(of: "_", with: " ")).contains(key)
+        }
+        let front = featured.filter(choices.contains)
+        return front + choices.subtracting(front).sorted { label($0) < label($1) }
+    }
+    init?(_ id: String, hours: OverlapHours = .standard) {
+        guard Self.identifiers.contains(id), let zone = TimeZone(identifier: id) else { return nil }
+        self.id = id
+        self.zone = zone
+        self.hours = hours
+    }
+    var title: String { Self.label(id) }
+    var calendar: Calendar {
+        var result = Calendar(identifier: .gregorian)
+        result.timeZone = zone
+        return result
+    }
+
+    /// Convert the same instant independently for each zone. In particular
+    /// never apply the *current* UTC offset to all minutes of a future day.
+    func localMinute(_ instant: Date) -> Int {
+        let local = Int(floor(instant.timeIntervalSince1970)) + zone.secondsFromGMT(for: instant)
+        return (local % 86400 + 86400) % 86400 / 60
+    }
+    func time(_ instant: Date) -> String { OverlapHours.text(localMinute(instant)) }
+    func dayName(_ instant: Date, year: Bool = false) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: instant)
+        let tr = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"]
+        let en = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+        let m = (parts.month ?? 1) - 1, d = parts.day ?? 1
+        return orbitText("\(d) \(tr[m])", "\(en[m]) \(d)") + (year ? " \(parts.year ?? 0)" : "")
+    }
+    func offset(_ instant: Date) -> String {
+        let minutes = zone.secondsFromGMT(for: instant) / 60
+        return "UTC" + (minutes < 0 ? "−" : "+") + OverlapHours.text(abs(minutes))
+    }
+    func stamp(_ instant: Date) -> String {
+        "\(title) · \(dayName(instant, year: true)) \(time(instant)) (\(offset(instant)))"
+    }
+}
+
+struct OverlapPair: Hashable {
+    var left: OverlapCity
+    var right: OverlapCity
+
+    init(_ options: [String: String] = [:]) {
+        func city(_ side: String, fallback: String) -> OverlapCity {
+            let key = "overlap." + side
+            let span = OverlapHours(Int(options[key + ".from"] ?? "") ?? -1, Int(options[key + ".until"] ?? "") ?? -1)
+            return OverlapCity(options[key] ?? fallback, hours: span ?? .standard) ?? OverlapCity(fallback)!
+        }
+        left = city("a", fallback: "Europe/Istanbul")
+        let b = city("b", fallback: "Europe/London")
+        right = b.id == left.id ? OverlapCity(left.id == "Europe/London" ? "Europe/Istanbul" : "Europe/London")! : b
+    }
+    func updating(_ options: [String: String]) -> [String: String] {
+        var result = options
+        for (key, city) in [("overlap.a", left), ("overlap.b", right)] {
+            result[key] = city.id
+            result[key + ".from"] = String(city.hours.start)
+            result[key + ".until"] = String(city.hours.end)
+        }
+        return result
+    }
+    func relativeDay(_ date: Date) -> Int {
+        let a = date.timeIntervalSince1970 + Double(left.zone.secondsFromGMT(for: date))
+        let b = date.timeIntervalSince1970 + Double(right.zone.secondsFromGMT(for: date))
+        return Int(floor(b / 86400) - floor(a / 86400))
+    }
+    func copied(_ date: Date) -> String { left.stamp(date) + "\n" + right.stamp(date) }
+}
+
+/// The axis is real elapsed time in the first city's calendar day. Scanning
+/// one short, cached day preserves missing and repeated minutes, 30-minute
+/// transitions and split overnight intervals in either city.
+struct OverlapDay {
+    struct Minute {
+        let a: Int
+        let b: Int
+        let left: Bool
+        let right: Bool
+        var shared: Bool { left && right }
+    }
+    let pair: OverlapPair
+    let bounds: DateInterval
+    let minutes: [Minute]
+    let slots: [Range<Int>]
+    var total: Int { slots.reduce(0) { $0 + $1.count } }
+    var label: String {
+        let length = total
+        if length == 0 { return orbitText("Ortak saat yok", "No overlap") }
+        let h = length / 60, m = length % 60
+        if h == 0 { return orbitText("\(m) dk ortak", "\(m) min overlap") }
+        if m == 0 { return orbitText("\(h) sa ortak", "\(h)h overlap") }
+        return orbitText("\(h) sa \(m) dk", "\(h)h \(m)m")
+    }
+    init(pair: OverlapPair, at date: Date) {
+        self.pair = pair
+        let cal = pair.left.calendar
+        let interval = cal.dateInterval(of: .day, for: date) ?? DateInterval(start: cal.startOfDay(for: date), duration: 86400)
+        bounds = interval
+        let count = max(1, Int(interval.duration / 60))
+        var spans = [Range<Int>](), values = [Minute](), began: Int?
+        values.reserveCapacity(count)
+        for i in 0..<count {
+            let instant = interval.start + Double(i * 60)
+            let a = pair.left.localMinute(instant), b = pair.right.localMinute(instant)
+            let sample = Minute(a: a, b: b, left: pair.left.hours.active(a), right: pair.right.hours.active(b))
+            values.append(sample)
+            if sample.shared && began == nil { began = i }
+            if !sample.shared, let start = began { spans.append(start..<i); began = nil }
+        }
+        if let start = began { spans.append(start..<count) }
+        self.minutes = values
+        self.slots = spans
+    }
+    func contains(_ date: Date) -> Bool { date >= bounds.start && date < bounds.end }
+    func index(_ date: Date) -> Int { min(minutes.count - 1, max(0, Int(date.timeIntervalSince(bounds.start) / 60))) }
+    func instant(_ index: Int) -> Date { bounds.start + Double(min(minutes.count - 1, max(0, index)) * 60) }
+    func selected(_ fraction: Double) -> Date {
+        let bounded = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+        return instant(Int((bounded * Double(minutes.count)).rounded()))
+    }
+    func fraction(_ date: Date) -> Double { Double(index(date)) / Double(minutes.count) }
+    func shifted(_ date: Date, days: Int) -> Date {
+        pair.left.calendar.date(byAdding: .day, value: days, to: date) ?? date
+    }
+    func suggestion(after date: Date) -> Date? {
+        let current = index(date)
+        guard let first = slots.first else { return nil }
+        let next = slots.first { $0.lowerBound > current } ?? first
+        return instant(next.lowerBound)
+    }
+    var summary: String {
+        if slots.isEmpty { return label }
+        return slots.map { span in
+            let first = instant(span.lowerBound)
+            let last = bounds.start + Double(span.upperBound * 60)
+            return [pair.left, pair.right].map { city in
+                city.title + " " + city.time(first) + "–" + city.time(last)
+            }.joined(separator: " · ")
+        }.joined(separator: "\n")
+    }
+}
+
+/// Selection and navigation are transient. A saved or duplicated widget
+/// always starts at the current instant, with only its two schedules restored.
+struct OverlapCursor {
+    private(set) var day: OverlapDay
+    private(set) var date: Date
+    private(set) var live = true
+
+    init(pair: OverlapPair, date: Date) {
+        day = OverlapDay(pair: pair, at: date)
+        self.date = date
+    }
+
+    mutating func select(_ instant: Date, live: Bool = false) {
+        if !day.contains(instant) { day = OverlapDay(pair: day.pair, at: instant) }
+        self.live = live
+        date = instant
+    }
+
+    mutating func update(_ pair: OverlapPair) {
+        if pair != day.pair { day = OverlapDay(pair: pair, at: date) }
+    }
+
+    mutating func advance(_ days: Int) { select(day.shifted(date, days: days)) }
+    mutating func suggest() {
+        if let selected = day.suggestion(after: date) { select(selected) }
+    }
+    mutating func refresh(_ now: Date) { if live { select(now, live: true) } }
+}

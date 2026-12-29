@@ -62,6 +62,7 @@ struct InkFace:View {
                 }
             } else {
                 switch design {
+                case .overlap:InkOverlap(tile:tile,visible:visible)
                 case .shelf:InkShelf(tile:tile,visible:visible)
                 case .gap:
                     if tile.timer.phase != .ready {

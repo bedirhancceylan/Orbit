@@ -4,6 +4,7 @@ extension InkDesign {
     static let key="orbitInk"
     var panel:PanelID {
         switch self {
+        case .overlap:return .clock
         case .shelf:return .files
         case .tasks:return .three
         case .today:return .friends
@@ -20,6 +21,7 @@ extension InkDesign {
     }
     var searchKey:String {
         let terms:[Self:String]=[.timer:"Sayaç Zamanlayıcı Timer",
+            .overlap:"Ortak Saat Shared Hours Time Overlap world clock saat dilimi şehir meeting timezone ortak zaman dünya",
             .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder",
             .gap:"Boşluğum Focus Window serbest zaman free time takvim calendar odak ajanda agenda",.tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
@@ -30,6 +32,7 @@ extension InkDesign {
     }
     static func resolve(_ panel:PanelID?,_ options:[String:String])->Self? {
         guard options[key]=="1",let panel else{return nil}
+        if panel == .clock {return options["orbitMode"]=="overlap" ? .overlap:nil}
         if panel == .calendar && options["orbitMode"] != "upcoming" {return nil}
         if panel == .timer && options["orbitMode"]=="focus" && options["orbitGap"]=="1" {return .gap}
         if panel == .timer {return options["orbitMode"]=="focus" ? .study:.timer}
@@ -39,6 +42,7 @@ extension InkDesign {
         let tile=desk.draft(panel)
         tile.options[Self.key]="1"
         if panel == .timer {tile.timer.configure(seconds:1500)}
+        if self == .overlap {tile.options["orbitMode"]="overlap"}
         if self == .gap {tile.options["orbitGap"]="1"}
         if self == .study || self == .gap {tile.setMode("focus");tile.configureStudy(work:1500,rest:300)}
         if self == .upcoming {tile.setMode("upcoming")}
@@ -65,7 +69,7 @@ enum CollectionSection:Int,Identifiable,CaseIterable {
     }
     var cards:[InkDesign] {
         switch self {
-        case .discover:return [.gap,.shelf]
+        case .discover:return [.gap,.shelf,.overlap]
         case .work:return InkDesign.work
         case .daily:return [.timer,.rain,.music,.shuttle]
         case .system:return [.cpu,.network,.battery,.limits]

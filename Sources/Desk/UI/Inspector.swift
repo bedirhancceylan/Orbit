@@ -112,6 +112,7 @@ struct Inspector: View {
         VStack(alignment:.leading,spacing:10) {
             if tile.supportsInk && tile.inkDesign != .gap {
                 Picker(orbitText("Kart yüzü","Face"),selection:Binding(get:{tile.inkDesign != nil},set:{active in
+                    if tile.panel == .clock {tile.options["orbitMode"]=active ? "overlap":nil}
                     if active && tile.panel == .calendar {tile.setMode("upcoming")}
                     tile.options[InkDesign.key]=active ? "1":nil
                 })) {
@@ -198,6 +199,7 @@ struct Inspector: View {
                 Text(orbitText("Çalışan sayaçların günlük toplama otomatik eklenir.","Running timers count towards your daily total."))
                 Button(orbitText("Günlük çalışma","Study history")){desk.showFocusHistory()}
                 Button(orbitText("Hesap ve arkadaşlar…","Account and friends…")){desk.showCommunity()}
+            case .clock where tile.inkDesign == .overlap:InkOverlapSettings(tile:tile)
             case .limits:LimitSettings(tile:tile)
             case .three:ThreeSettings(tile:tile)
             case .shuttle:ShuttleSettings(tile:tile)
