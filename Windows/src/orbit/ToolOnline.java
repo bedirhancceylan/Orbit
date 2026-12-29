@@ -38,7 +38,20 @@ final class ToolOnline {
             if(name.isBlank()||!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new IllegalArgumentException();
         }
     }
-    record Weather(double temp,int humidity,int wind){}
+    record Weather(double temp,int humidity,int wind,List<ForecastStrip.Hour> hours){}
+    private static List<ForecastStrip.Hour> hourly(Map<?,?> root){
+        if(!(root.get("hourly") instanceof Map<?,?> h) || !(h.get("time") instanceof List<?> times)
+                || !(h.get("temperature_2m") instanceof List<?> temp) || !(h.get("precipitation_probability") instanceof List<?> rain)
+                ||times.size()!=temp.size()||times.size()!=rain.size()||times.size()>12)return List.of();
+        var hours=new ArrayList<ForecastStrip.Hour>();
+        for(int i=0;i<times.size();i++){
+            if(!(times.get(i) instanceof String stamp) || !(temp.get(i) instanceof Number value)
+                    || !(rain.get(i) instanceof Number chance))return List.of();
+            try{hours.add(new ForecastStrip.Hour(LocalDateTime.parse(stamp),value.doubleValue(),chance.intValue()));}
+            catch(IllegalArgumentException|DateTimeException ex){return List.of();}
+        }
+        return List.copyOf(hours);
+    }
     static List<City> cities(String json){
         Object rows=((Map<?,?>)new Json(json).value(0)).get("results");
         List<City> out=new ArrayList<>();
@@ -52,9 +65,9 @@ final class ToolOnline {
         return out;
     }
     static Weather weather(String json){
-        Map<?,?> m=(Map<?,?>)((Map<?,?>)new Json(json).value(0)).get("current");
+        Map<?,?> root=(Map<?,?>)new Json(json).value(0);Map<?,?> m=(Map<?,?>)root.get("current");
         return new Weather(((Number)m.get("temperature_2m")).doubleValue(),((Number)m.get("relative_humidity_2m")).intValue(),
-            (int)Math.round(((Number)m.get("wind_speed_10m")).doubleValue()));
+            (int)Math.round(((Number)m.get("wind_speed_10m")).doubleValue()),hourly(root));
     }
     static Map<String,String> rates(String xml)throws Exception{
         XMLInputFactory factory=XMLInputFactory.newFactory();
@@ -79,18 +92,42 @@ final class ToolOnline {
         JButton action=button("",()->{}),reload=button("Yenile",()->{});
         JPanel body=grid(1,1);
         boolean weather=c.kind.equals("weather");
-        c.top(row(title,weather?row(action,reload):action));c.add(body);c.foot(caption);
+        if(c.preview){
+            c.data.setProperty("date",weather?"08.00 · Örnek":"Örnek kurlar");
+            if(weather){
+                c.data.setProperty("city","İstanbul");c.data.setProperty("temp","14°");
+                c.data.setProperty("humidity","Nem  %62");c.data.setProperty("wind","Rüzgâr  9 km/sa");
+                c.data.setProperty("hours",ForecastStrip.pack(ForecastStrip.examples()));
+            }else{c.data.setProperty("TRY","44,20");c.data.setProperty("USD","1,08");c.data.setProperty("GBP","0,85");}
+        }
+        JButton credit=button("Open-Meteo ↗",()->{
+            if(c.preview)return;
+            c.async(()->{Desktop.getDesktop().browse(URI.create("https://open-meteo.com/en/license"));return true;},
+                result->{},()->c.error("Tarayıcı açılamadı."));
+        });
+        credit.setBorder(BorderFactory.createEmptyBorder(2,4,2,4));credit.setFont(font(11));credit.setForeground(faint);
+        String details="Open-Meteo · CC BY 4.0 · Değerler yuvarlandı. Kaynak ve lisans";
+        credit.setToolTipText(details);credit.getAccessibleContext().setAccessibleName(details);
+        c.top(row(title,weather?row(action,reload):action));c.add(body);c.foot(row(caption,credit));
         class Fetch{
             void show(){
                 body.removeAll();
                 boolean ready=!c.get("date","").isEmpty();
-                String provider=weather?"Open-Meteo":"ECB";
-                caption.setText(provider+"   ·   "+(ready?c.get("date",""):"Yalnızca isteğinle çevrimiçi"));
+                credit.setVisible(weather && ready && !c.preview);
+                caption.setText(ready?(weather?"":"ECB   ·   ")+c.get("date",""):"");
                 if(weather){
                     title.setText(c.get("city","Hava durumu"));reload.setVisible(ready);action.setText("Şehir seç");
                     if(ready){
-                        body.add(grid(1,2,center(c.get("temp",""),33,white),grid(2,1,text(c.get("humidity",""),13,blue),text(c.get("wind",""),13,faint))));
-                    }else body.add(center("Şehrin için hava durumunu al",17,blue));
+                        var hours=ForecastStrip.unpack(c.get("hours",""));
+                        if(hours.size()>1){
+                            var overview=panel(new BorderLayout(12,0));
+                            var now=panel(new BorderLayout(0,0));
+                            now.add(text(c.get("temp",""),30,white));
+                            now.add(grid(2,1,text(c.get("humidity",""),12,blue),text(c.get("wind",""),12,faint)),BorderLayout.SOUTH);
+                            now.setPreferredSize(new Dimension(110,72));overview.add(now,BorderLayout.WEST);
+                            overview.add(new ForecastStrip(c,hours));body.add(overview);
+                        }else body.add(grid(1,2,center(c.get("temp",""),33,white),grid(2,1,text(c.get("humidity",""),13,blue),text(c.get("wind",""),13,faint))));
+                    }else body.add(center("Tahmin için bir şehir seç",17,blue));
                 }else{
                     title.setText("1 EUR karşılığı");action.setText(ready?"Kurları yenile":"Kurları getir");
                     JPanel cols=grid(1,3);
@@ -103,11 +140,16 @@ final class ToolOnline {
             <T> void run(Callable<T> work, Consumer<T> done){
                 if(c.preview)return;caption.setText("Bağlanıyor…");enabled(false);
                 c.async(work,data->{enabled(true);show();done.accept(data);},
-                    ()->{enabled(true);show();caption.setText("Bağlantı başarısız · Son veriler korundu");});
+                    ()->{enabled(true);show();
+                        String date=c.get("date","").replace("Alındı  ","");
+                        caption.setText(date.isEmpty()?"Yenilenemedi. Tekrar dene.":"Çevrimdışı  ·  "+date);
+                    });
             }
             void fetch(City city){
                 run(()->weather(read("https://api.open-meteo.com/v1/forecast?latitude="+city.lat+"&longitude="+city.lon
-                        +"&current=temperature_2m,relative_humidity_2m,wind_speed_10m")),data->{
+                        +"&current=temperature_2m,relative_humidity_2m,wind_speed_10m"
+                        +"&hourly=temperature_2m,precipitation_probability&forecast_hours=12&timezone=auto")),data->{
+                    c.data.setProperty("hours",ForecastStrip.pack(data.hours));
                     c.data.setProperty("city",city.name);c.data.setProperty("lat",""+city.lat);c.data.setProperty("lon",""+city.lon);
                     c.data.setProperty("temp",String.format(tr,"%.1f°",data.temp));c.data.setProperty("humidity","Nem  %"+data.humidity);
                     c.data.setProperty("wind","Rüzgâr  "+data.wind+" km/sa");
@@ -116,7 +158,7 @@ final class ToolOnline {
                 });
             }
             void search(){
-                String query=c.ask("Şehri Open-Meteo’da ara. Seçilen şehrin koordinatları tahmin için gönderilir.","");
+                String query=c.ask("Şehir adı ve seçtiğin şehrin koordinatları Open-Meteo’ya gönderilir.","");
                 if(query==null||query.isBlank())return;
                 if(query.strip().length()<2||query.length()>120){c.error("Şehir adını kontrol et.");return;}
                 run(()->cities(read("https://geocoding-api.open-meteo.com/v1/search?count=10&language=tr&name="+
