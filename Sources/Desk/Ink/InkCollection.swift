@@ -4,6 +4,7 @@ extension InkDesign {
     static let key="orbitInk"
     var panel:PanelID {
         switch self {
+        case .shelf:return .files
         case .tasks:return .three
         case .today:return .friends
         case .upcoming:return .calendar
@@ -19,6 +20,7 @@ extension InkDesign {
     }
     var searchKey:String {
         let terms:[Self:String]=[.timer:"Sayaç Zamanlayıcı Timer",
+            .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder",
             .tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
@@ -49,10 +51,11 @@ extension Tile {
 }
 
 enum CollectionSection:Int,Identifiable,CaseIterable {
-    case work,daily,system
+    case work,discover,daily,system
     var id:Self {self}
     var title:String {
         switch self {
+        case .discover:return orbitText("Yeni","New")
         case .work:return orbitText("Çalışma","Study")
         case .daily:return orbitText("Günlük","Everyday")
         case .system:return orbitText("Sistem","System")
@@ -60,6 +63,7 @@ enum CollectionSection:Int,Identifiable,CaseIterable {
     }
     var cards:[InkDesign] {
         switch self {
+        case .discover:return [.shelf]
         case .work:return InkDesign.work
         case .daily:return [.timer,.rain,.music,.shuttle]
         case .system:return [.cpu,.network,.battery,.limits]
@@ -132,6 +136,7 @@ struct InkPreview:View {
     var body:some View {
         InkMotion(state:design == .study ? .timer(left:1287,total:1500,running:true,caption:orbitText("Fizik","Physics"),study:true,rest:false,canSet:false):design.sample,
                   visible:visible && active,preview:true)
+            .environment(\.inkShowcaseActive,visible && active && !reduced)
             .background(MeterVisibility(visible:$visible))
             .onDisappear {visible=false}
     }

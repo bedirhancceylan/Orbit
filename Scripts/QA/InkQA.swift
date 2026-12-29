@@ -55,9 +55,11 @@ import AppKit
             CampusAgenda().ink(at:.now,live:[],permitted:false,index:0),
             CampusAgenda(calendarID:"test").ink(at:.now,live:[],permitted:false,index:0)],"Ink-Bounds")
         try snapshot(Library(desk:desk),"Ink-Catalog",CGSize(width:952,height:696))
+        try snapshot(Library(desk:desk,section:.discover),"Ink-New",CGSize(width:952,height:696))
         try snapshot(Library(desk:desk,section:.system),"Ink-System",CGSize(width:952,height:696))
         try snapshot(Library(desk:desk,section:.system),"Ink-System-2x",CGSize(width:952,height:696),density:2)
         OrbitLanguage.english=true
+        try snapshot(Library(desk:desk,section:.discover),"Ink-New-EN",CGSize(width:952,height:696))
         OrbitLanguage.english=false
         try snapshot(Library(desk:desk,section:.daily).environment(\.colorScheme,.dark),"Ink-Dark",CGSize(width:952,height:696))
         try snapshot(Library(desk:desk),"Ink-Narrow",CGSize(width:540,height:600))

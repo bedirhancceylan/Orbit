@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum InkDesign: String, CaseIterable, Identifiable {
-    case tasks, study, upcoming, today, timer, battery, rain, music, cpu, shuttle, limits, network
+    case tasks, study, upcoming, today, timer, battery, rain, music, cpu, shuttle, limits, network, shelf
     static let work:[Self]=[.tasks,.study,.upcoming,.today]
     var id: Self {self}
     static let size=CGSize(width:320,height:168)
     var name:String {
         switch self {
+        case .shelf:return orbitText("Dosya İskelesi","File Dock")
         case .tasks:return orbitText("Bugünün Üçü","Today's Three")
         case .upcoming:return orbitText("Sıradaki ve Teslimler","Upcoming & Deadlines")
         case .today:return orbitText("Bugünkü çalışma","Study today")
@@ -25,6 +26,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
     // Isolated, deterministic catalog artwork. Never applied to a Record.
     var sample: InkState {
         switch self {
+        case .shelf:return .shelf
         case .tasks:return .tasks([.init(title:orbitText("Raporu yaz","Write report"),course:orbitText("Fizik","Physics")),
                                    .init(title:orbitText("Problem seti","Problem set"),course:orbitText("Matematik","Mathematics")),
                                    .init(title:orbitText("Notları düzenle","Organize notes"),course:"",done:true)])
@@ -50,6 +52,7 @@ struct InkQuota {
 }
 
 enum InkState {
+    case shelf
     case tasks([InkTask])
     case upcoming(InkEvent)
     case today(InkDay)
@@ -98,6 +101,7 @@ struct InkSurface: View {
     var animatedAt:Date?=nil
     var forecastTile:Tile?=nil
     var action:(InkAction)->Void = {_ in}
+    @Environment(\.inkShowcaseActive) private var active
     @State private var revealed=Set<Int>()
     @FocusState private var focusControl:Bool
     @State private var dialStart:Double?
@@ -159,7 +163,7 @@ struct InkSurface: View {
                     d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:animatedAt == nil ? q.remaining.map{$0/100}:nil,right:i==1)
                 }
             case let .network(down,up):if animatedAt == nil {d.network(down:down,up:up)}
-            case .empty,.today,.upcoming,.tasks:break
+            case .empty,.today,.upcoming,.tasks,.shelf:break
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -169,6 +173,7 @@ struct InkSurface: View {
             art
             if let animatedAt {InkLayers(state:state,sampled:animatedAt).allowsHitTesting(false).accessibilityHidden(true)}
             switch state {
+            case .shelf:InkShelfFace.sample
             case let .tasks(rows):InkTaskList(rows:rows,action:action)
             case let .today(day):InkDayView(day:day,action:action)
             case let .upcoming(event):InkEventView(event:event,action:action)

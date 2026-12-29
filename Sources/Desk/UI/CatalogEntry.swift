@@ -38,6 +38,7 @@ enum CatalogEntry: Hashable, Identifiable {
     var symbol:String {
         switch self {
         case .ink(.study):return "timer"
+        case .ink(.shelf):return "tray"
         case .ink(.rain):return "cloud.rain"
         case .ink(.today):return "chart.bar.xaxis"
         case .panel(.friends):return "person.2"

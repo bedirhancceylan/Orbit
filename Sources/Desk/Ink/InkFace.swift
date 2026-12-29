@@ -62,6 +62,7 @@ struct InkFace:View {
                 }
             } else {
                 switch design {
+                case .shelf:InkShelf(tile:tile,visible:visible)
                 case .battery,.cpu,.network:
                     InkMeter(design:design,session:tile.meterSession,visible:visible)
                 case .rain:InkWeather(tile:tile,feed:tile.forecasts,visible:visible)
