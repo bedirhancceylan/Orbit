@@ -100,7 +100,7 @@ final class ToolOnline {
                 c.data.setProperty("hours",ForecastStrip.pack(ForecastStrip.examples()));
             }else{c.data.setProperty("TRY","44,20");c.data.setProperty("USD","1,08");c.data.setProperty("GBP","0,85");}
         }
-        JButton credit=button("Open-Meteo ↗",()->{
+        JButton credit=button("Kaynak ↗",()->{
             if(c.preview)return;
             c.async(()->{Desktop.getDesktop().browse(URI.create("https://open-meteo.com/en/license"));return true;},
                 result->{},()->c.error("Tarayıcı açılamadı."));
