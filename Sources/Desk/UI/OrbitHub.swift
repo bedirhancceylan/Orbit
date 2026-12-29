@@ -108,7 +108,7 @@ struct OrbitHub:View {
     var body:some View {
         VStack(spacing:0) {
             HStack(spacing:10) {
-                Image(nsImage:OrbitMark.icon).resizable().frame(width:33,height:33)
+                OrbitSymbol().frame(width:36,height:36)
                 OrbitProfileMenu(desk:desk)
                 HStack{
                     Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
@@ -137,7 +137,7 @@ struct OrbitHub:View {
                         ContentUnavailableView(orbitText("Masaüstüne ekle","Add to desktop"),systemImage:"square.grid.2x2")
                         Button(orbitText("Kataloğu aç","Open catalog")){desk.show()}.frame(maxWidth:.infinity)
                     } else {
-                        LazyVGrid(columns:[GridItem(.adaptive(minimum:236),spacing:12,alignment:.top)],alignment:.center,spacing:12){
+                        LazyVGrid(columns:[GridItem(.adaptive(minimum:320),spacing:12,alignment:.top)],alignment:.center,spacing:12){
                             ForEach(shown){ t in HubTile(desk:desk,tile:t) }
                         }
                     }
@@ -145,7 +145,7 @@ struct OrbitHub:View {
                     FocusSummary(store:desk.focus,open:desk.showFocusHistory)
                 }.padding(.horizontal,16).padding(.vertical,14)
             }
-        }.background(scheme == .dark ? Color.rgb(0x181b2c).opacity(0.94):Color.rgb(0xf3f5ff).opacity(0.93)).background(.regularMaterial)
+        }.background(scheme == .dark ? Color.rgb(0x1c1f21):Color.rgb(0xf7f9f7)).background(.regularMaterial)
         .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
         .overlay(RoundedRectangle(cornerRadius:22,style:.continuous).strokeBorder(.primary.opacity(0.16)))
         .onChange(of:desk.searchRequest){_,_ in typing=true}
@@ -156,17 +156,19 @@ private struct HubTile: View {
     let desk:Desktop
     @ObservedObject var tile:Tile
     var body:some View {
-        let fit=min(1,242/tile.size.width,204/tile.size.height)
+        let fit=min(1,320/tile.size.width,238/tile.size.height)
         VStack(spacing:5){
             HStack{
                 Text(tile.modeTitle).font(.callout.weight(.medium)).lineLimit(1)
                 Spacer()
-                Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.help(orbitText("Hub’a sabitle","Pin to Hub"))
-                Button{desk.show(tile)}label:{Image(systemName:"ellipsis.circle")}.help(orbitText("Ayrıntılar","Details"))
+                Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.help(orbitText("Hızlı erişime sabitle","Pin to Hub"))
+                Button{desk.show(tile)}label:{Image(systemName:"slider.horizontal.3")}.help(orbitText("Ayrıntılar","Details"))
             }.padding(.horizontal,4).buttonStyle(.borderless)
             Card(tile:tile,shadow:false).scaleEffect(fit)
                 .frame(width:tile.size.width*fit,height:tile.size.height*fit)
-                .background {OrbitBackdrop(mode:tile.panel?.rawValue ?? 0).clipShape(RoundedRectangle(cornerRadius:Metrics.radius(tile.size)*fit,style:.continuous))}
+                .background {
+                    if tile.inkDesign == nil {OrbitBackdrop().clipShape(RoundedRectangle(cornerRadius:(tile.panel == nil ? 29:tile.cardRadius)*fit,style:.continuous))}
+                }
         }
     }
 }

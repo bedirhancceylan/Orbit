@@ -5,7 +5,7 @@ enum OrbitTab:String, CaseIterable, Identifiable {
     var id:String {rawValue}
     var info:(String,String) {
         switch self {
-        case .all:return (orbitText("Tümü","All widgets"),"square.grid.2x2")
+        case .all:return (orbitText("Kategoriler","Categories"),"square.grid.2x2")
         case .favorites:return (orbitText("Favoriler","Favorites"),"star")
         case .desktop:return (orbitText("Masaüstünde","On desktop"),"macwindow")
         case .study:return (orbitText("Ders","Study"),"book.closed")
@@ -66,7 +66,7 @@ extension PanelID {
         s.replacingOccurrences(of:"ı",with:"i").folding(options:[.diacriticInsensitive,.caseInsensitive],locale:Locale(identifier:"en_US_POSIX")).lowercased()
     }
     private static let keys = Dictionary(uniqueKeysWithValues:PanelID.allCases.map {
-        ($0,Self.normalized([$0.name,$0.kind.name,$0.kind.english,$0.alias].joined(separator:" ")))
+        ($0,Self.normalized([$0.names.0,$0.names.1,$0.kind.name,$0.kind.english,$0.alias].joined(separator:" ")))
     })
     var searchKey:String {Self.keys[self] ?? ""}
     func matches(_ query:String)->Bool {query.isEmpty || searchKey.contains(Self.normalized(query))}

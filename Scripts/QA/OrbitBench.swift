@@ -86,7 +86,7 @@ private final class WeakReference {
     }
 
     func openHub() throws {
-        let panel = OrbitHubPanel(contentRect:CGRect(x:offscreenX,y:0,width:560,height:430),
+        let panel = OrbitHubPanel(contentRect:CGRect(x:offscreenX,y:0,width:692,height:582),
                                   styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
         panel.owner = desk
         panel.isReleasedWhenClosed = false

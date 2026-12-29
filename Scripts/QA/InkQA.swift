@@ -3,7 +3,7 @@ import AppKit
 
 @main @MainActor enum InkQA {
     static let output=URL(fileURLWithPath:CommandLine.arguments.dropFirst().first ?? ".build/Review",isDirectory:true)
-    static func snapshot<V:View>(_ content:V,_ name:String,_ size:CGSize) throws {
+    static func snapshot<V:View>(_ content:V,_ name:String,_ size:CGSize,density:Int=1) throws {
         let view=NSHostingView(rootView:content)
         view.frame=CGRect(origin:.zero,size:size)
         let win=NSWindow(contentRect:view.frame,styleMask:[.borderless],backing:.buffered,defer:false)
@@ -14,7 +14,7 @@ import AppKit
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until:.now+0.26)
         view.layoutSubtreeIfNeeded()
-        let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(size.width),pixelsHigh:Int(size.height),
+        let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(size.width)*density,pixelsHigh:Int(size.height)*density,
             bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
         rep.size=size
         view.cacheDisplay(in:view.bounds,to:rep)
@@ -45,7 +45,7 @@ import AppKit
         let desk=Desktop(file:LayoutFile(url:URL(fileURLWithPath:root).appendingPathComponent("Ink.json")))
         try snapshot(FirstLogin(desk:desk,social:desk.social,stored:nil,welcome:true),"Ink-Welcome",CGSize(width:908,height:616))
         desk.restore()
-        try grid(InkDesign.allCases.map(\.sample),"Ink-12")
+        try grid(InkDesign.allCases.map(\.sample),"Ink-Family")
         try grid([.shuttle("Kadıköy","10 Mar 14:55",0,scheduled:true),.shuttle("Kadıköy","1 dk",1,scheduled:true),
             InkDesign.study.sample,.timer(left:900,total:1500,running:false,caption:"Duraklatıldı",study:true,rest:false,canSet:false),
             .timer(left:900,total:1500,running:true,caption:"Fizik",study:true,rest:false,canSet:false),
@@ -54,7 +54,26 @@ import AppKit
             .tasks([.init(title:"Raporu yaz",course:"Fizik")]),.shuttle("Kampüs","30 dk",0.45,scheduled:true),
             CampusAgenda().ink(at:.now,live:[],permitted:false,index:0),
             CampusAgenda(calendarID:"test").ink(at:.now,live:[],permitted:false,index:0)],"Ink-Bounds")
-        try snapshot(Library(desk:desk),"Ink-Catalog",CGSize(width:1150,height:880))
+        try snapshot(Library(desk:desk),"Ink-Catalog",CGSize(width:952,height:696))
+        try snapshot(Library(desk:desk,section:.system),"Ink-System",CGSize(width:952,height:696))
+        try snapshot(Library(desk:desk,section:.system),"Ink-System-2x",CGSize(width:952,height:696),density:2)
+        OrbitLanguage.english=true
+        OrbitLanguage.english=false
+        try snapshot(Library(desk:desk,section:.daily).environment(\.colorScheme,.dark),"Ink-Dark",CGSize(width:952,height:696))
+        try snapshot(Library(desk:desk),"Ink-Narrow",CGSize(width:540,height:600))
+        desk.inkCollection=false
+        try snapshot(Library(desk:desk),"Ink-Directory",CGSize(width:952,height:696))
+        desk.tab = .time
+        try snapshot(Library(desk:desk),"Ink-Time",CGSize(width:952,height:696))
+        desk.tab = .all
+        desk.inkCollection=true
+        desk.board.inkFavorites=[InkDesign.timer.rawValue,InkDesign.cpu.rawValue]
+        desk.board.toolFavorites=[.pomodoro]
+        desk.tab = .favorites
+        try snapshot(Library(desk:desk),"Ink-Favorites",CGSize(width:952,height:696))
+        desk.board.inkFavorites=nil
+        desk.board.toolFavorites=nil
+        desk.tab = .all
         desk.query="Ders Odak"
         try snapshot(Library(desk:desk),"Ink-Search",CGSize(width:1150,height:690))
         desk.query=""
@@ -69,6 +88,7 @@ import AppKit
         let area=CGRect(x:0,y:0,width:1120,height:720)
         let cards=desk.planInkWork(in:area,avoiding:[])!
         for card in cards {desk.track(card,restoring:false);desk.board.current.put(OrbitLocation(card.record))}
+        try snapshot(OrbitHub(desk:desk),"Ink-Hub",CGSize(width:692,height:582))
         let group=Grid(horizontalSpacing:16,verticalSpacing:16) {
             GridRow {Card(tile:cards[0]);Card(tile:cards[1])}
             GridRow {Card(tile:cards[2]);Card(tile:cards[3])}

@@ -35,21 +35,17 @@ enum CatalogEntry: Hashable, Identifiable {
         case .tool(let kind):return kind.toolSize
         }
     }
-    func subtitle(_ group:OrbitTab)->String {
+    var symbol:String {
         switch self {
-        case .ink:return "Ink 01  ·  320 × 168 pt"
-        case .panel(let panel):return panel == .timer && group != .study ? "1 × 1  ·  2 × 1":panel.sizes
-        case .tool:return "\(Int(size.width)) × \(Int(size.height)) pt"
+        case .ink(.study):return "timer"
+        case .ink(.rain):return "cloud.rain"
+        case .ink(.today):return "chart.bar.xaxis"
+        case .panel(.friends):return "person.2"
+        case .ink(.shuttle),.panel(.shuttle):return "bus"
+        case .panel(.caffeine):return "cup.and.saucer"
+        default:return kind.icon
         }
     }
-    var backdrop:Int {
-        switch self {
-        case .ink:return 0
-        case .panel(let panel):return [3,5,2,4,1,0][panel.rawValue%6]
-        case .tool(let kind):return Self.backdrops[kind] ?? 1
-        }
-    }
-    private static let backdrops=Dictionary(uniqueKeysWithValues:Kind.allCases.enumerated().map { ($0.element,[5,0,3,2,4,1][$0.offset%6]) })
     func matches(_ tile:Tile?)->Bool {
         guard let tile else{return false}
         if let design=tile.inkDesign {return self == .ink(design)}

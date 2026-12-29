@@ -8,39 +8,40 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
     case three = 25, shuttle, friends, limits
 
     var id: Int { rawValue }
-    var name: String { spec.0 }
+    var name: String { orbitText(spec.0.0,spec.0.1) }
+    var names: (String,String) { spec.0 }
     var kind: Kind { spec.1 }
     var size: CGSize { spec.2 }
-    private var spec: (String, Kind, CGSize) {
+    private var spec: ((String,String), Kind, CGSize) {
         let banner = Metrics.grid(2,1), square = Metrics.grid(2,2)
         switch self {
-        case .friends: return (orbitText("Çalışıyorum","Studying"),.clock,Metrics.grid(3,2))
-        case .limits: return (orbitText("AI Limitleri","AI Limits"),.aiLimits,Metrics.grid(3,2))
-        case .three: return (orbitText("Bugünün Üçü","Today's Three"),.reminders,square)
-        case .shuttle: return (orbitText("Kampüsten Çıkış","Campus Shuttle"),.clock,banner)
-        case .air: return ("Air Quality", .air, Metrics.grid(3,2))
-        case .countdown: return ("Countdown", .countdown, Metrics.grid(1,2))
-        case .clock: return ("Clock", .clock, banner)
-        case .files: return ("Files", .dropZone, banner)
-        case .timer: return ("Timer", .timer, banner)
-        case .day: return ("Day Progress", .day, square)
-        case .system: return ("System", .system, banner)
-        case .currency: return ("Currency", .currencies, banner)
-        case .cpu: return ("CPU History", .activity, banner)
-        case .audio: return ("Audio Device", .audio, banner)
-        case .stock: return ("Stock", .stocks, banner)
-        case .music: return ("Now Playing", .music, banner)
-        case .weather: return ("Weather", .weather, CGSize(width: 486, height: 361))
-        case .batteries: return ("Batteries", .battery, banner)
-        case .network: return ("Network", .network, banner)
-        case .desk: return ("Desk", .mac, square)
-        case .radar: return ("Rain Radar", .radar, square)
-        case .storage: return ("Storage", .disks, banner)
-        case .activity: return ("CPU & Memory", .activity, square)
-        case .calendar: return ("Calendar", .calendar, square)
-        case .clipboard: return ("Clipboard", .clipboard, banner)
-        case .devices: return ("Devices", .ports, square)
-        case .caffeine: return ("Caffeine", .toolbox, banner)
+        case .friends: return (("Çalışıyorum","Studying"),.clock,Metrics.grid(3,2))
+        case .limits: return (("AI Limitleri","AI Limits"),.aiLimits,Metrics.grid(3,2))
+        case .three: return (("Bugünün Üçü","Today's Three"),.reminders,square)
+        case .shuttle: return (("Kampüsten Çıkış","Campus Shuttle"),.clock,banner)
+        case .air: return (("Hava kalitesi","Air Quality"), .air, Metrics.grid(3,2))
+        case .countdown: return (("Geri sayım","Countdown"), .countdown, Metrics.grid(1,2))
+        case .clock: return (("Saat","Clock"), .clock, banner)
+        case .files: return (("Dosya alanı","Files"), .dropZone, banner)
+        case .timer: return (("Sayaç","Timer"), .timer, banner)
+        case .day: return (("Günün akışı","Day Progress"), .day, square)
+        case .system: return (("Sistem","System"), .system, banner)
+        case .currency: return (("Döviz","Currency"), .currencies, banner)
+        case .cpu: return (("CPU geçmişi","CPU History"), .activity, banner)
+        case .audio: return (("Ses çıkışı","Audio Device"), .audio, banner)
+        case .stock: return (("Borsa","Stock"), .stocks, banner)
+        case .music: return (("Şimdi çalıyor","Now Playing"), .music, banner)
+        case .weather: return (("Hava durumu","Weather"), .weather, CGSize(width: 486, height: 361))
+        case .batteries: return (("Piller","Batteries"), .battery, banner)
+        case .network: return (("Ağ","Network"), .network, banner)
+        case .desk: return (("Çalışma masası","Desk"), .mac, square)
+        case .radar: return (("Yağış radarı","Rain Radar"), .radar, square)
+        case .storage: return (("Depolama","Storage"), .disks, banner)
+        case .activity: return (("CPU ve bellek","CPU & Memory"), .activity, square)
+        case .calendar: return (("Takvim","Calendar"), .calendar, square)
+        case .clipboard: return (("Pano","Clipboard"), .clipboard, banner)
+        case .devices: return (("Bağlı aygıtlar","Devices"), .ports, square)
+        case .caffeine: return (("Uyanık tut","Caffeine"), .toolbox, banner)
         }
     }
     func record(style: Finish = .liquid, scale: Double = 1) -> Record {
@@ -75,7 +76,7 @@ extension Finish {
         switch self { case .clear: return .clear; case .dusk: return .dusk; default: return .liquid }
     }
     var surfaceName: String {
-        switch self { case .clear: return "Clear"; case .dusk: return "Dark"; default: return "Liquid Clear" }
+        switch self { case .clear: return orbitText("Saydam","Clear"); case .dusk: return orbitText("Koyu","Dark"); default: return orbitText("Cam","Glass") }
     }
 }
 

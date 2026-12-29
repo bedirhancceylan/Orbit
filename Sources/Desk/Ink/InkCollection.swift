@@ -18,7 +18,8 @@ extension InkDesign {
         }
     }
     var searchKey:String {
-        let terms:[Self:String]=[.tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
+        let terms:[Self:String]=[.timer:"Sayaç Zamanlayıcı Timer",
+            .tasks:"Bugünün Üçü Today's Three",.study:"Ders Odak Study Focus",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
             .network:"Ağ etkinliği Network Activity",.limits:"AI Limitleri AI Limits",
@@ -47,87 +48,90 @@ extension Tile {
     var cardRadius:CGFloat {inkDesign == nil ? Metrics.radius(size):36}
 }
 
-struct InkCollection:View {
-    @ObservedObject var desk:Desktop
-    var width:CGFloat
-    @Binding var selection:Int
-    @State private var hover:InkDesign?
-    @State private var confirm=false
-    private var columns:Int {width<600 ? 1:2}
-    private var edge:CGFloat {max(176,min(432,(width-22*CGFloat(columns-1))/CGFloat(columns)))}
-    var body:some View {
-        VStack(alignment:.leading,spacing:17) {
-            HStack(alignment:.firstTextBaseline,spacing:8) {
-                Text(orbitText("Seçki","Collection")).font(.system(size:35,weight:.bold)).tracking(-1.2)
-                Spacer()
-                Text(orbitText("12 kart · Örnek veriler","12 cards · Sample data")).font(.subheadline).foregroundStyle(.secondary)
-            }
-            HStack {
-                Text(orbitText("Çalışma","Study")).font(.system(size:19,weight:.semibold))
-                Spacer()
-                Button {confirm=true} label:{
-                    Label(orbitText("Dördünü ekle","Add all four"),systemImage:"plus")
-                        .font(.system(size:13,weight:.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal,14).frame(height:34).background(Color.rgb(0x191b20),in:RoundedRectangle(cornerRadius:10))
-                        .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(.white.opacity(0.22)))
-                }.buttonStyle(.plain)
-                    .disabled(!desk.writable || desk.arranging || desk.placement != nil)
-                    .confirmationDialog(orbitText("Dört çalışma kartı bu profile eklensin mi?","Add four study cards to this profile?"),isPresented:$confirm){
-                        Button(orbitText("Düzeni ekle","Add layout")){desk.addInkWork()}
-                        Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
-                    } message:{Text(orbitText("Mevcut kartların yerleri korunur. Yalnızca eksik kartlar eklenir.","Keeps existing positions and only adds missing cards."))}
-            }
-            section(InkDesign.work)
-            Divider().padding(.vertical,8)
-            Text(orbitText("Günlük ve sistem","Everyday and system")).font(.system(size:19,weight:.semibold))
-            section(Array(InkDesign.allCases.dropFirst(InkDesign.work.count)))
-        }.frame(width:CGFloat(columns)*edge+22*CGFloat(columns-1))
-        .frame(maxWidth:.infinity).padding(.top,9)
-    }
-    private func section(_ designs:[InkDesign])->some View {
-        LazyVGrid(columns:Array(repeating:GridItem(.fixed(edge),spacing:22),count:columns),spacing:18) {
-            ForEach(designs) {kind in
-                cell(kind,selected:InkDesign.allCases.firstIndex(of:kind)==selection || desk.editing?.inkDesign==kind).id(kind)
-            }
+enum CollectionSection:Int,Identifiable,CaseIterable {
+    case work,daily,system
+    var id:Self {self}
+    var title:String {
+        switch self {
+        case .work:return orbitText("Çalışma","Study")
+        case .daily:return orbitText("Günlük","Everyday")
+        case .system:return orbitText("Sistem","System")
         }
     }
-    private func cell(_ kind:InkDesign,selected:Bool)->some View {
-        let scale=edge/320, key="ink."+kind.rawValue
-        let entry=CatalogEntry.ink(kind),favorite=entry.isFavorite(desk.board)
-        return VStack(spacing:6) {
-            CatalogButton(desk:desk,key:key,source:{kind.draft(desk)}) {
-                InkPreview(design:kind,active:hover.map{$0==kind} ?? selected).allowsHitTesting(false)
+    var cards:[InkDesign] {
+        switch self {
+        case .work:return InkDesign.work
+        case .daily:return [.timer,.rain,.music,.shuttle]
+        case .system:return [.cpu,.network,.battery,.limits]
+        }
+    }
+}
+
+struct InkCollection:View {
+    @ObservedObject var desk:Desktop
+    let width:CGFloat
+    let designs:[InkDesign]
+    let selection:CatalogEntry?
+    private var columns:Int {width<550 || designs.count==1 ? 1:2}
+    private var edge:CGFloat {min(320,floor((width-26*CGFloat(columns-1))/CGFloat(columns)))}
+    var body:some View {
+        LazyVGrid(columns:Array(repeating:GridItem(.fixed(edge),spacing:26),count:columns),spacing:22) {
+            ForEach(designs) {kind in
+                cell(kind).id(CatalogEntry.ink(kind))
+            }
+        }.frame(maxWidth:.infinity)
+    }
+    private func cell(_ kind:InkDesign)->some View {
+        let scale=edge/320,entry=CatalogEntry.ink(kind)
+        let selected=entry==selection || entry.matches(desk.editing)
+        return VStack(spacing:8) {
+            CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:{kind.draft(desk)}) {
+                InkPreview(design:kind,active:desk.editing==nil).allowsHitTesting(false)
                     .accessibilityHidden(true).scaleEffect(scale).frame(width:edge,height:168*scale)
-                    .shadow(color:.black.opacity(0.10),radius:5,y:4)
                     .overlay(RoundedRectangle(cornerRadius:36*scale,style:.continuous)
                         .strokeBorder(selected ? Color.accentColor:Color.clear,lineWidth:3))
                     .contentShape(Rectangle())
-            }.onHover{inside in if inside {hover=kind} else if hover==kind {hover=nil}}.accessibilityLabel(kind.name + orbitText(" önizlemesi"," preview"))
+            }.accessibilityLabel(kind.name + orbitText(" önizlemesi"," preview"))
             HStack(spacing:5) {
-                CatalogButton(desk:desk,key:key+".title",source:{kind.draft(desk)}) {
+                CatalogButton(desk:desk,key:entry.dragKey+".title",source:{kind.draft(desk)}) {
                     Text(kind.name).font(.system(size:14,weight:.semibold)).lineLimit(1)
-                        .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                        .minimumScaleFactor(0.92).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }
-                Button {entry.toggleFavorite(in:desk)} label:{
-                    Image(systemName:favorite ? "star.fill":"star")
-                        .foregroundStyle(favorite ? Color.orange:Color.secondary).frame(width:30,height:30)
-                }.disabled(!desk.writable).help(orbitText("Favoriler","Favorites")).accessibilityLabel(orbitText("Favoriler","Favorites"))
-                Button {desk.pin(kind.draft(desk))} label:{
-                    Image(systemName:"plus").font(.system(size:14,weight:.semibold))
-                        .frame(width:28,height:28).background(.primary.opacity(0.085),in:Circle())
-                }.help(orbitText("Masaüstüne ekle","Add to desktop")).disabled(!desk.writable)
-                    .accessibilityLabel(kind.name+orbitText(" masaüstüne ekle"," add to desktop"))
-            }.padding(.horizontal,6)
+                CatalogActions(desk:desk,entry:entry,group:.all)
+            }.padding(.horizontal,5)
         }.buttonStyle(.plain)
+    }
+}
+
+struct CatalogActions:View {
+    @ObservedObject var desk:Desktop
+    let entry:CatalogEntry
+    let group:OrbitTab
+    var body:some View {
+        let favorite=entry.isFavorite(desk.board)
+        let star=favorite ? orbitText("Favorilerden çıkar","Remove from favorites"):orbitText("Favorilere ekle","Add to favorites")
+        let add=orbitText("Masaüstüne ekle","Add to desktop")
+        Button {entry.toggleFavorite(in:desk)} label:{
+            Image(systemName:favorite ? "star.fill":"star")
+                .foregroundStyle(favorite ? Color.orange:Color.secondary)
+                .frame(width:30,height:30).contentShape(Rectangle())
+        }.disabled(!desk.writable).help(star).accessibilityLabel(entry.name+", "+star)
+        Button {desk.pin(entry.draft(in:desk,group:group))} label:{
+            Image(systemName:"plus").font(.system(size:13,weight:.bold))
+                .frame(width:28,height:28).background(.primary.opacity(0.08),in:Circle())
+        }.help(add).disabled(!desk.writable || desk.arranging || desk.placement != nil)
+            .accessibilityLabel(entry.name+", "+add)
     }
 }
 
 struct InkPreview:View {
     let design:InkDesign
     let active:Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var visible=false
     var body:some View {
-        InkMotion(state:design.sample,visible:visible && active,preview:true)
+        InkMotion(state:design == .study ? .timer(left:1287,total:1500,running:true,caption:orbitText("Fizik","Physics"),study:true,rest:false,canSet:false):design.sample,
+                  visible:visible && active,preview:true)
             .background(MeterVisibility(visible:$visible))
             .onDisappear {visible=false}
     }

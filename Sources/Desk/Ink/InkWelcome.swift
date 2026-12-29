@@ -53,7 +53,7 @@ struct InkWelcome:View {
                     HStack(spacing:4){
                         VStack(alignment:.leading,spacing:17){
                             HStack(spacing:9){
-                                Image(nsImage:OrbitMark.icon).resizable().frame(width:38,height:38)
+                                OrbitSymbol().frame(width:38,height:38)
                                 Text("Orbit").font(.system(size:24,weight:.bold))
                             }
                             Spacer()
@@ -75,11 +75,11 @@ struct InkWelcome:View {
                             Spacer()
                         }.frame(width:336,height:500)
                         VStack(spacing:16){
-                            InkSurface(state:InkDesign.timer.sample).offset(x:-35)
-                            InkSurface(state:.timer(left:540,total:1500,running:true,caption:orbitText("Fizik","Physics"),study:true,rest:false,canSet:false)).offset(x:55)
-                            InkSurface(state:InkDesign.music.sample).offset(x:-48)
+                            InkPreview(design:.timer,active:true).offset(x:-35)
+                            InkPreview(design:.study,active:true).offset(x:55)
+                            InkPreview(design:.music,active:true).offset(x:-48)
                         }.allowsHitTesting(false).accessibilityHidden(true)
-                            .shadow(color:.black.opacity(0.14),radius:13,y:10).scaleEffect(0.89).frame(width:448)
+                            .frame(width:448)
                     }
                 }.frame(width:908,height:580).scaleEffect(scale).frame(width:proxy.size.width,height:proxy.size.height)
             }

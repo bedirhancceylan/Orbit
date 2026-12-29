@@ -54,8 +54,7 @@ struct SystemTile: View {
                 Text(tile.kind.name).font(.system(size: 18, weight: .semibold, design: .rounded))
             }
             Text(description.0).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-            Label(description.1, systemImage: tile.kind == .speedTest ? "globe" : "macbook")
-                .font(.caption).foregroundStyle(.secondary)
+
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
     }
 }

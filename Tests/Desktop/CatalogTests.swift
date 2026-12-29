@@ -11,6 +11,7 @@ final class CatalogTests:XCTestCase {
         XCTAssertEqual(Set(OrbitTab.allTools),Set(Kind.allCases.filter(\.canFavoriteAsTool)))
         XCTAssertEqual(OrbitTab.allTools.count,73)
         XCTAssertEqual(all.count,112)
+        XCTAssertEqual(Set(CollectionSection.allCases.flatMap(\.cards)),Set(InkDesign.allCases))
         XCTAssertEqual(Set(all).count,all.count)
         XCTAssertEqual(Set(all.map(\.dragKey)).count,all.count)
         var seen=Set<CatalogEntry>()
@@ -63,5 +64,33 @@ final class CatalogTests:XCTestCase {
         XCTAssertEqual(Set(desk.catalog("",group:.favorites)),[.panel(.music),.tool(.music),.tool(.pomodoro)])
         XCTAssertEqual(desk.catalog("pomodoro",group:.favorites),[.tool(.pomodoro)])
         XCTAssertTrue(desk.catalog("pollen",group:.favorites).isEmpty)
+    }
+    @MainActor func testPanelTitlesAndSearchInBothLanguages() {
+        let expected:[PanelID:(String,String)]=[
+            .air:("Hava kalitesi","Air Quality"),.countdown:("Geri sayım","Countdown"),
+            .clock:("Saat","Clock"),.files:("Dosya alanı","Files"),.timer:("Sayaç","Timer"),
+            .day:("Günün akışı","Day Progress"),.system:("Sistem","System"),
+            .currency:("Döviz","Currency"),.cpu:("CPU geçmişi","CPU History"),
+            .audio:("Ses çıkışı","Audio Device"),.stock:("Borsa","Stock"),
+            .music:("Şimdi çalıyor","Now Playing"),.weather:("Hava durumu","Weather"),
+            .batteries:("Piller","Batteries"),.network:("Ağ","Network"),.desk:("Çalışma masası","Desk"),
+            .radar:("Yağış radarı","Rain Radar"),.storage:("Depolama","Storage"),
+            .activity:("CPU ve bellek","CPU & Memory"),.calendar:("Takvim","Calendar"),
+            .clipboard:("Pano","Clipboard"),.devices:("Bağlı aygıtlar","Devices"),.caffeine:("Uyanık tut","Caffeine"),
+            .three:("Bugünün Üçü","Today's Three"),.shuttle:("Kampüsten Çıkış","Campus Shuttle"),
+            .friends:("Çalışıyorum","Studying"),.limits:("AI Limitleri","AI Limits")
+        ]
+        let saved=OrbitLanguage.english,desk=model()
+        defer {OrbitLanguage.english=saved}
+        XCTAssertEqual(Set(expected.keys),Set(PanelID.allCases))
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            for (panel,names) in expected {
+                XCTAssertEqual(panel.name,english ? names.1:names.0,panel.rawValue.description)
+                for title in [names.0,names.1] {
+                    XCTAssertTrue(desk.catalog(title,group:.all).contains(.panel(panel)),title)
+                }
+            }
+        }
     }
 }

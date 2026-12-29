@@ -100,3 +100,7 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
 
 Orbit’in masaüstü panelleri uygulama çalışırken görünür. Kilit ekranı, WidgetKit uzantısı, serbest widget editörü ve App Intents ile sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.
+
+## Katalogda gezinme
+
+Seçki’de her kartı kendi boyutunda incele. Kategoriler’den bir alan seç veya ⌘F ile Türkçe ve İngilizce ara. Kartın yanındaki yıldız Favoriler’e ekler. Diğer görünümler önceki sürümlerin tasarımlarına erişim sağlar.
