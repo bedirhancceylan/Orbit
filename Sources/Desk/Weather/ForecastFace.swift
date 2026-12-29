@@ -1,6 +1,17 @@
 import SwiftUI
 import Combine
 
+/// A local sample draws only the label. It has no responder or shortcut.
+struct ForecastSelection<Label:View>:View {
+    let preview:Bool
+    let action:()->Void
+    @ViewBuilder let label:()->Label
+    var body:some View {
+        if preview {label()}
+        else {Button(action:action,label:label)}
+    }
+}
+
 struct ForecastFace: View {
     @ObservedObject var tile:Tile
     let id:PanelID

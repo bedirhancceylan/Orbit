@@ -6,8 +6,51 @@ struct PersonalStock: Codable, Equatable {
     let price: Double
     let percent: Double
     let samples: [Double]
+    var changeUnavailable: Bool? = nil
+    // Absent from older pQuote records. Their sample order alone proves no continuity.
+    var timeline: Timeline? = nil
 
-    var change: String { String(format: "%+.2f %%",percent) }
+    struct Timeline: Codable, Equatable {
+        let axis: [Double]
+        let runLengths: [Int]?
+
+        static func make(from reading: Reading, prices: [Double]) -> Self? {
+            let ticks = reading.ticks
+            guard !ticks.isEmpty, ticks.map(\.price) == prices else { return nil }
+            let dates = ticks.compactMap { $0.date?.timeIntervalSinceReferenceDate }
+            // Match SourceMarket. Never mix wall-clock seconds with sequence numbers.
+            let timed = dates.count == ticks.count
+            let axis = timed ? dates : ticks.map { Double($0.id) }
+            guard validAxis(axis) else { return nil }
+
+            var lengths = [Int]()
+            var index = 0
+            for run in reading.curveRuns {
+                for offset in run.indices {
+                    let current = ticks[index]
+                    // The feed owns candle cadence and splits a late quote from a gap.
+                    // A missing timestamp or skipped input slot cannot prove a join.
+                    if offset > 0, current.segment >= 0,
+                       let start = ticks[index - 1].date, let end = current.date,
+                       start < end, current.id > Int.min, current.id - 1 == ticks[index - 1].id {
+                        lengths[lengths.count - 1] += 1
+                    } else {
+                        lengths.append(1)
+                    }
+                    index += 1
+                }
+            }
+            return Self(axis: axis, runLengths: lengths)
+        }
+
+        static func validAxis(_ axis: [Double]) -> Bool {
+            guard let first = axis.first, let last = axis.last,
+                  (last - first).isFinite else { return false }
+            return zip(axis, axis.dropFirst()).allSatisfy { $0 < $1 }
+        }
+    }
+
+    var change: String { changeUnavailable == true ? "—" : String(format: "%+.2f %%",percent) }
     var priceLine: String {
         let symbol = ["USD":"$","EUR":"€","GBP":"£","TRY":"₺"][unit] ?? ""
         return symbol + String(format:"%.2f",price)
@@ -15,13 +58,25 @@ struct PersonalStock: Codable, Equatable {
 
     static func reading(_ reading:Reading) -> Self? {
         let pieces = reading.sub.components(separatedBy:"·").map { $0.trimmingCharacters(in:.whitespaces) }
-        let line = reading.curve
+        let line = reading.curve.isEmpty ? reading.ticks.map(\.price) : reading.curve
         guard pieces.count == 3, let last = line.last, let low = line.min(), let high = line.max(),
-              line.allSatisfy(\.isFinite), high >= low, last > 0 else { return nil }
-        let decimal = pieces[2].replacingOccurrences(of:"%",with:"").replacingOccurrences(of:",",with:".")
-        guard let percent = reading.marketChange ?? Double(decimal), percent.isFinite else { return nil }
-        let points = line.map { high == low ? 0.5 : 0.09 + 0.82*($0-low)/(high-low) }
-        return .init(code:pieces[0],unit:pieces[1],price:last,percent:percent,samples:points)
+              line.allSatisfy({ $0.isFinite && $0 > 0 }) else { return nil }
+        // Only pre-tick readings need the old localized percentage parser.
+        var percent = reading.marketChange
+        if percent == nil, reading.ticks.isEmpty {
+            let decimal = pieces[2].replacingOccurrences(of: "%", with: "")
+                .replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-")
+                .trimmingCharacters(in: .whitespaces)
+            if !["—", "-", "–", ""].contains(decimal) {
+                guard let value = Double(decimal) else { return nil }
+                percent = value
+            }
+        }
+        guard percent?.isFinite != false else { return nil }
+        let points = line.map { high == low ? 0.5 : 0.09 + 0.82 * (($0 - low) / (high - low)) }
+        return .init(code: pieces[0], unit: pieces[1], price: last, percent: percent ?? 0,
+                     samples: points, changeUnavailable: percent == nil ? true : nil,
+                     timeline: Timeline.make(from: reading, prices: line))
     }
 }
 
@@ -57,38 +112,123 @@ struct PersonalPriceOptions:View {
                     }
                     if session.loading { ProgressView().controlSize(.small) }
                 }
-                if let stamp=tile.options["pMarketDate"] {Text(session.provider+" · "+stamp).foregroundStyle(.secondary)}
+                if session.hasData {
+                    Text(verbatim: session.provider + " · " + session.dates.market)
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: session.dates.received).foregroundStyle(.secondary)
+                }
             }
             if let problem=session.issue {Text(problem).foregroundStyle(.orange)}
         }.fixedSize(horizontal:false,vertical:true)
     }
 }
 
-struct PersonalPrice:View {
-    @ObservedObject var tile:Tile
+/// A reference date has no time zone. A quote timestamp and a receipt timestamp do.
+/// Never substitute one date for another, including for older saved quotes.
+struct FinanceDates {
+    let market: String
+    let received: String
+
+    init(source: String?, downloaded: Date?, english: Bool, zone: TimeZone = .current) {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: english ? "en_US" : "tr_TR")
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.timeZone = zone
+        fmt.dateFormat = english ? "MMM d, yyyy · h:mm a" : "d MMM yyyy · HH:mm"
+        let arrival = downloaded.map { fmt.string(from: $0) } ?? "—"
+        received = (english ? "Fetched " : "Alındı ") + arrival
+        var value = "—"
+        if let source, !source.isEmpty {
+            if let quote = ISO8601DateFormatter().date(from: source) {
+                value = fmt.string(from: quote)
+            } else if source.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
+                fmt.timeZone = TimeZone(secondsFromGMT: 0)
+                fmt.dateFormat = "yyyy-MM-dd"
+                if let reference = fmt.date(from: source), fmt.string(from: reference) == source {
+                    fmt.dateFormat = english ? "MMM d, yyyy" : "d MMM yyyy"
+                    value = fmt.string(from: reference)
+                }
+            } else if source.count < 40, !source.contains("\n") {
+                // Legacy stock records contain a localized date rather than an instant.
+                value = source
+            }
+        }
+        market = (english ? "As of " : "Veri ") + value
+    }
+}
+
+/// Formatting is explicit because Orbit's selected language can differ from the Mac's.
+struct FinanceFormat {
+    let english: Bool
+    var locale: Locale { Locale(identifier: english ? "en_US" : "tr_TR") }
+
+    func number(_ value: Double, places: Int) -> String {
+        guard value.isFinite else { return "—" }
+        // Preserve the first significant digits for fractional quotes. Never display a
+        // nonzero sub-cent value as zero, or silently truncate a very long price.
+        let magnitude = abs(value)
+        if magnitude >= 10_000_000 || (magnitude > 0 && magnitude < 0.0001) {
+            return value.formatted(.number.locale(locale).notation(.scientific).precision(.significantDigits(4)))
+        }
+        let decimals = magnitude > 0 && magnitude < 0.01 ? max(places, 6) : places
+        return value.formatted(.number.locale(locale).precision(.fractionLength(decimals)))
+    }
+    func change(_ value: Double) -> String {
+        let sign = value == 0 ? "" : value < 0 ? "−" : "+"
+        let figure = number(abs(value), places: 2)
+        return sign + (english ? figure+"%" : "%"+figure)
+    }
+    func price(_ value: Double, unit: String) -> String {
+        let figure = number(value, places: 2)
+        guard let symbol = ["USD":"$", "EUR":"€", "GBP":"£", "TRY":"₺"][unit] else {
+            return figure + " " + unit
+        }
+        return symbol + figure
+    }
+}
+
+struct PersonalPrice: View {
+    @ObservedObject var tile: Tile
+
     var body: some View {
-        MarketCard(tile:tile) {
-            if tile.isPreview {chart(tile.options["pDecline"] == "1" ? PersonalSamples.falling:PersonalSamples.rising)}
-            else if let quote=tile.personalData(PersonalStock.self,"pQuote") {chart(quote)}
+        MarketCard(tile: tile) { phase in
+            if tile.isPreview {
+                chart(tile.options["pDecline"] == "1" ? PersonalSamples.falling : PersonalSamples.rising, phase: phase)
+            } else if let quote = tile.personalData(PersonalStock.self, "pQuote") {
+                chart(quote, phase: phase)
+            }
         }
     }
-    private func chart(_ model:PersonalStock)->some View {
-        let up = model.percent >= 0
-        let ink = up ? Color.rgb(0x53dc86) : Color.rgb(0xf18ca2)
-        return ZStack {
-            Text(model.code).minimumScaleFactor(0.55).font(.system(size:13.6,weight:.medium)).opacity(0.76)
-                .frame(width:112,alignment:.leading).position(x:70,y:34)
-            Text(model.priceLine).minimumScaleFactor(0.52).font(.system(size:23.6,weight:.semibold,design:.rounded)).monospacedDigit()
-                .frame(width:113,alignment:.leading).position(x:70.5,y:59)
-            HStack(spacing:4) {
-                Image(systemName:up ? "arrow.up.right" : "arrow.down.right").font(.system(size:11,weight:.bold))
-                Text(model.change).font(.system(size:14.5,weight:.semibold,design:.rounded)).monospacedDigit()
-            }.foregroundStyle(ink).frame(width:113,alignment:.leading).position(x:71,y:82)
-            Path { p in p.move(to:.init(x:129,y:67)); p.addLine(to:.init(x:235,y:67)) }
-                .stroke(.white.opacity(0.29),style:StrokeStyle(lineWidth:1,dash:[3,3]))
-            Spark(values:model.samples,color:ink,width:1.85,dot:true)
-                .frame(width:108.4,height:49.4).position(x:182,y:63)
-        }.frame(width:252,height:118).accessibilityElement(children:.combine)
+
+    private func chart(_ model: PersonalStock, phase: Double) -> some View {
+        let tone = FinanceTone(percent: model.changeUnavailable == true ? 0 : model.percent)
+        let format = FinanceFormat(english: OrbitLanguage.english)
+        let price = format.price(model.price, unit: model.unit)
+        let missing = model.changeUnavailable == true
+        let movement = missing ? "—" : format.change(model.percent)
+        return HStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: tile.isPreview ? 7 : 4) {
+                Text(verbatim: model.code)
+                    .font(.system(size: 14, weight: .bold)).tracking(0.45)
+                    .minimumScaleFactor(0.65).truncationMode(.middle)
+
+                Text(verbatim: price)
+                    .font(.system(size: 27, weight: .semibold, design: .rounded))
+                    .monospacedDigit().minimumScaleFactor(0.48)
+                HStack(spacing: 4) {
+                    if !missing { Image(systemName: tone.symbol).font(.system(size: 12, weight: .bold)) }
+                    Text(verbatim: movement).font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .monospacedDigit().minimumScaleFactor(0.65)
+                }.foregroundStyle(tone.bright)
+            }.frame(width: 108, alignment: .leading)
+            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview,
+                         timeline: model.timeline)
+                .frame(width: 114, height: tile.isPreview ? 88 : 77).allowsHitTesting(false)
+        }
+        .frame(width: 224, height: tile.isPreview ? 90 : 78).padding(.top, tile.isPreview ? 0 : 5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(model.code), \(model.unit)"))
+        .accessibilityValue(Text(verbatim: "\(price), \(movement)"))
     }
 }
 
@@ -104,31 +244,55 @@ struct PersonalCurrency:View {
         }.prefix(3))
     }
     var body: some View {
-        MarketCard(tile:tile) {
-            if tile.isPreview {display(tile.options["pBase"]=="TRY" ? PersonalSamples.rates.merging(["TRY":45]){a,_ in a} : PersonalSamples.rates)}
-            else if let rates=tile.personalData([String:Double].self,"pRates") {display(rates)}
+        MarketCard(tile: tile) { phase in
+            if tile.isPreview {
+                let rates = tile.options["pBase"] == "TRY"
+                    ? PersonalSamples.rates.merging(["TRY": 45]) { current, _ in current }
+                    : PersonalSamples.rates
+                display(rates, phase: phase)
+            } else if let rates = tile.personalData([String:Double].self, "pRates") {
+                display(rates, phase: phase)
+            }
         }
     }
-    private func display(_ rates:[String:Double])->some View {
+
+    private func display(_ rates: [String:Double], phase: Double) -> some View {
         let base = tile.options["pBase"] ?? "EUR"
-        let quotes = Self.conversions(rates,base:base)
-        return ZStack {
-            HStack(spacing:6) {
-                PersonalFlag(code:base)
-                Text(base).font(.system(size:14.5,weight:.semibold))
-                Text(tile.isPreview ? "1 \(base) buys" : "1 \(base) =").font(.system(size:12.5)).opacity(0.70)
-            }.frame(width:218,alignment:.leading).position(x:126,y:26)
-            ForEach(0..<quotes.count,id:\.self) { index in
-                let quote = quotes[index]
-                VStack(alignment:.leading,spacing:2.5) {
-                    HStack(spacing:5) {
-                        PersonalFlag(code:quote.0)
-                        Text(quote.0).font(.system(size:13,weight:.medium)).opacity(0.78)
+        let quotes = Self.conversions(rates, base: base)
+        let format = FinanceFormat(english: OrbitLanguage.english)
+        let label = tile.isPreview ? orbitText("1 \(base) =", "1 \(base) buys") : "1 \(base) ="
+        let row: CGFloat = tile.isPreview ? 31 : 26
+        return HStack(spacing: 10) {
+            VStack(spacing: tile.isPreview ? 4 : 2) {
+                FinanceCoin(code: base, phase: phase)
+                    .frame(width: tile.isPreview ? 64 : 56, height: tile.isPreview ? 64 : 56)
+                Text(verbatim: label)
+                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .minimumScaleFactor(0.85)
+            }.frame(width: 70)
+            VStack(spacing: 0) {
+                ForEach(quotes.indices, id: \.self) { index in
+                    let quote = quotes[index]
+                    let value = format.number(quote.1, places: 4)
+                    HStack(spacing: 6) {
+                        PersonalFlag(code: quote.0)
+                        Text(verbatim: quote.0).font(.system(size: 12.5, weight: .semibold))
+                            .opacity(0.85).fixedSize()
+                        Spacer(minLength: 0)
+                        Text(verbatim: value)
+                            .font(.system(size: 18.5, weight: .medium, design: .rounded))
+                            .monospacedDigit().minimumScaleFactor(0.64)
                     }
-                    Text(String(format:"%.4f",quote.1)).minimumScaleFactor(0.65).font(.system(size:18.6,weight:.medium,design:.rounded)).monospacedDigit()
-                }.frame(width:74,alignment:.leading).position(x:54+CGFloat(index)*77,y:69)
+                    .frame(width: 144, height: row)
+                    .overlay(alignment: .bottom) {
+                        if index < quotes.count - 1 {
+                            Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5)
+                        }
+                    }
+                }
             }
-        }.frame(width:252,height:118).accessibilityElement(children:.combine)
+        }.frame(width: 224, height: 3 * row).padding(.top, tile.isPreview ? 0 : 5)
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -182,6 +346,6 @@ private struct PersonalFlag:View {
             }
         }.frame(width:code == "CHF" ? 10 : 15,height:10)
             .clipShape(RoundedRectangle(cornerRadius:1)).shadow(color:.black.opacity(0.32),radius:1.1,y:1)
-            .accessibilityHidden(true)
+            .scaleEffect(1.2).frame(width:18,height:12).accessibilityHidden(true)
     }
 }

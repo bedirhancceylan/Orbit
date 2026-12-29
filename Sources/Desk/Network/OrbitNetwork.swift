@@ -78,6 +78,13 @@ actor OrbitNetwork {
         self.now = now
     }
 
+    /// Read the server's existing Retry-After deadline for this exact
+    /// request and scope. A missing or expired deadline is unknown.
+    func retryDate(for request:Request)->Date? {
+        guard let until=cooldown[request],until.timeIntervalSinceReferenceDate.isFinite,until>now() else{return nil}
+        return until
+    }
+
     func data(_ url:URL, as format:Format) async throws -> Data {
         try await fetch(.init(url:url,format:format)).body
     }

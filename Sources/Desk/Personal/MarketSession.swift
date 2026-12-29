@@ -22,6 +22,9 @@ import SwiftUI
         guard let raw=tile?.options["pDownload"],let time=Double(raw), (1...9_999_999_999).contains(time) else{return nil}
         return Date(timeIntervalSince1970:time)
     }
+    var dates: FinanceDates {
+        FinanceDates(source: tile?.options["pMarketDate"], downloaded: downloaded, english: OrbitLanguage.english)
+    }
     var hasData:Bool {
         guard let tile,downloaded != nil else{return false}
         if currency {
@@ -111,7 +114,7 @@ import SwiftUI
                 } else {
                     guard let price=PersonalStock.reading(response),price.code==input else{throw SourceProblem.missing}
                     copy["pQuote"]=String(decoding:try JSONEncoder().encode(price),as:UTF8.self)
-                    copy["pMarketDate"]=response.marketTime?.formatted(date:.numeric,time:.shortened)
+                    copy["pMarketDate"]=response.marketTime.map { ISO8601DateFormatter().string(from:$0) }
                 }
                 copy["pDownload"]=String(Date().timeIntervalSince1970)
                 tile.options=copy
@@ -135,58 +138,91 @@ struct MarketCard<Content:View>:View {
     @ObservedObject var session:MarketSession
     @State private var visible=false
     @State private var client=UUID()
-    let content:Content
-    init(tile:Tile,@ViewBuilder content:()->Content){
-        self.tile=tile;session=tile.market;self.content=content()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var phase = 0.0
+    let content: (Double) -> Content
+    init(tile:Tile, @ViewBuilder content: @escaping (Double) -> Content) {
+        self.tile=tile;session=tile.market;self.content=content
+    }
+    private var accent: Color { session.currency ? .rgb(0xffda81) : .rgb(0x76f1cf) }
+    private var artworkPhase: Double { reduced || !visible ? 0 : phase }
+    private func gleam() {
+        guard visible, !reduced, tile.isPreview || session.hasData else { return }
+        withAnimation(.easeInOut(duration: 0.86)) { phase = phase == 0 ? 1 : 0 }
     }
     var body:some View {
         ZStack {
-            if tile.isPreview {content}
+            if tile.isPreview { content(artworkPhase) }
             else if session.hasData {
-                content
+                content(artworkPhase).frame(width:252, height:92).position(x:126, y:46)
                 VStack {
                     Spacer()
                     HStack(spacing:4) {
                         if session.issue != nil || !session.connected {
                             Image(systemName:"clock.arrow.circlepath").foregroundStyle(.yellow)
                         }
-                        Text(session.provider+" · "+(tile.options["pMarketDate"] ?? session.downloaded?.formatted(date:.numeric,time:.shortened) ?? ""))
-                            .minimumScaleFactor(0.65).opacity(0.83)
-                        Spacer()
+                        let dates = session.dates
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: session.provider + " · " + dates.market)
+                            Text(verbatim: dates.received).opacity(contrast == .increased ? 1 : 0.83)
+                        }
+                        .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82)
+                        .monospacedDigit().accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
                         Button {session.connect(recurring:true)} label:{
                             if session.loading {ProgressView().controlSize(.mini)}
-                            else {Image(systemName:session.connected ? "arrow.clockwise":"link").frame(width:22,height:18)}
+                            else {Image(systemName:session.connected ? "arrow.clockwise":"link").frame(width:22,height:20)}
                         }.help(session.issue ?? (session.connected ? orbitText("Yenile","Refresh"):orbitText("Otomatik bağlan","Connect automatically")))
-                    }.font(.system(size:10,weight:.medium))
-                }.padding(.horizontal,16).padding(.bottom,6)
+                    }.font(.system(size:10.5,weight:.medium))
+                }.padding(.horizontal,15).padding(.bottom,3)
             } else {
                 VStack(alignment:.leading,spacing:6) {
                     HStack {
-                        Image(systemName:session.currency ? "banknote":"chart.line.uptrend.xyaxis").foregroundStyle(Metrics.cyan)
-                        Text(session.currency ? orbitText("Döviz kurları","Exchange rates"):session.code).font(.system(size:15,weight:.semibold))
+                        Image(systemName:session.currency ? "banknote":"chart.line.uptrend.xyaxis").foregroundStyle(accent)
+                        Text(session.currency ? orbitText("Döviz kurları","Exchange rates"):session.code).font(.system(size:16,weight:.semibold)).minimumScaleFactor(0.64).truncationMode(.middle)
                         Spacer()
-                        Text(session.provider).font(.caption).opacity(0.77)
+                        Text(session.provider).font(.system(size:11,weight:.medium)).opacity(0.8).fixedSize()
                     }
                     Text(session.issue ?? (session.currency ? orbitText("Günlük referans kurları · 6 saatte bir","Daily reference rates · every 6 hours") :
                         orbitText("\(session.code) kodu 15 dk arayla gönderilir.","Sends \(session.code) every 15 minutes.")))
-                        .font(.system(size:11)).opacity(0.84).lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                        .font(.system(size:12)).lineLimit(2).minimumScaleFactor(0.85)
+                        .foregroundStyle(session.issue == nil ? .white.opacity(0.84) : Color.rgb(0xffc393))
+                        .frame(height:32,alignment:.leading)
                     HStack {
                         Button {session.connect(recurring:true)} label:{
                             HStack(spacing:5) {
                                 if session.loading {ProgressView().controlSize(.mini)}
                                 Text(session.loading ? orbitText("Alınıyor","Loading"):session.issue == nil ? orbitText("Bağlan","Connect"):orbitText("Yeniden dene","Retry"))
-                            }.font(.system(size:12,weight:.semibold)).padding(.horizontal,13).frame(height:25)
-                                .background(.white.opacity(0.21),in:Capsule())
+                            }.font(.system(size:12,weight:.semibold)).padding(.horizontal,14).frame(height:27)
+                                .foregroundStyle(.black).background(accent,in:Capsule())
                         }.disabled(session.loading)
                         Spacer()
                         Button {tile.desktop?.show(tile)} label:{Image(systemName:"slider.horizontal.3").frame(width:30,height:25)}
+                            .accessibilityLabel(orbitText("Kart ayarları","Card settings"))
                     }
                 }.padding(.horizontal,16)
             }
         }
         .frame(width:252,height:118)
-        .background {if !tile.isPreview {MeterVisibility(visible:$visible)}}
-        .onChange(of:visible,initial:true) {_,next in session.observe(client,visible:next)}
-        .onDisappear {session.observe(client,visible:false)}
+        .background {
+            if tile.finish.surface != .clear {
+                let dark = tile.finish.surface == .dusk
+                LinearGradient(colors: [.rgb(0x070a11).opacity(dark ? 0.24 : 0.46),
+                                        .rgb(0x05070b).opacity(dark ? 0.46 : 0.55)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            if !tile.isPreview { MeterVisibility(visible:$visible).accessibilityHidden(true) }
+        }
+        .onChange(of:visible,initial:true) { _, next in
+            if !tile.isPreview { session.observe(client,visible:next) }
+            if next { gleam() }
+        }
+        .onChange(of:tile.options["pDownload"]) { _, _ in gleam() }
+        .onChange(of:tile.options["pBase"]) { _, _ in gleam() }
+        .onDisappear {
+            visible = false
+            if !tile.isPreview { session.observe(client,visible:false) }
+        }
     }
 }

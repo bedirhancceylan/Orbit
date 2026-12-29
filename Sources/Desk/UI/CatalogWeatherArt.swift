@@ -518,19 +518,3 @@ enum RainWindow {
         return label.replacingOccurrences(of:" AM",with:"A").replacingOccurrences(of:" PM",with:"P")
     }
 }
-
-private enum SourceFormatting {
-    static func clock(_ input:String, compact:Bool = false, format:OrbitFormat = .current) -> String {
-        if input == "Now" { return format.english ? "Now":"Şimdi" }
-        let parts = input.split(separator:":",omittingEmptySubsequences:false)
-        guard (1...2).contains(parts.count),let hour=Int(parts[0]),(0...23).contains(hour),
-              let minute = parts.count == 1 ? 0 : Int(parts[1]),(0...59).contains(minute) else { return "–" }
-        let local = Date(timeIntervalSince1970:Double(hour*3600 + minute*60))
-        let text = format.time(local,zone:.gmt)
-        return compact && minute == 0 ? text.replacingOccurrences(of:":00",with:"") : text
-    }
-
-    static func number(_ value:Double, format:OrbitFormat, digits:ClosedRange<Int> = 0...2) -> String {
-        value.formatted(.number.locale(format.numberLocale).grouping(.never).precision(.fractionLength(digits)))
-    }
-}

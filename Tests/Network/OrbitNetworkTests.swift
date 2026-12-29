@@ -47,6 +47,33 @@ final class OrbitNetworkTests:XCTestCase {
             XCTFail("Expected a controlled failure",file:file,line:line)
         } catch let failure { XCTAssertEqual(failure as? OrbitNetworkError,error,file:file,line:line) }
     }
+    func testRetryDateIsReadOnlyScopedAndExpires() async throws {
+        final class Clock:@unchecked Sendable {
+            private let lock=NSLock()
+            private var offset=0.0
+            var date:Date {lock.withLock{Date(timeIntervalSince1970:1700000000+offset)}}
+            func advance(){lock.withLock{offset=900}}
+        }
+        let clock=Clock()
+        let service=OrbitFakeService([.success(Reply(status:429,retryAfter:"900"))])
+        let network=OrbitNetwork(send:{try await service.send($0)},wait:{await service.wait($0)},now:{clock.date})
+        let query=try request()
+        var other=query
+        other.scope="separate"
+        let before=await network.retryDate(for:query)
+        XCTAssertNil(before)
+        await expect(.limited,network,query:query)
+        let until=await network.retryDate(for:query)
+        XCTAssertEqual(until,clock.date+900)
+        let unrelated=await network.retryDate(for:other)
+        XCTAssertNil(unrelated)
+        clock.advance()
+        let expired=await network.retryDate(for:query)
+        XCTAssertNil(expired)
+        let requests=await service.requests
+        XCTAssertEqual(requests,[query])
+    }
+
     func testO21Backoff429And500ThenSuccess() async throws {
         let service = OrbitFakeService([.success(Reply(status:429,retryAfter:"1")), .success(Reply(status:500)), .success(value)])
         let loaded = try await service.network().fetch(request())

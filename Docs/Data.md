@@ -7,9 +7,19 @@ Bu sayfa **3B ve görsel**, **Saat ve sayaç**, **Günlük**, **Sağlık**, **Fi
 SceneKit sahneleri uygulamanın içinde geometriden üretilir. Üstteki kaydırıcı ile modeli döndürebilirsin.
 
 - **Kum saati** için ayarları zamanlayıcıyla aynı yerden yap. Sahneye tıklamak sayacı başlatır veya duraklatır. Kumun iki hazne arasındaki dağılımı sürenin ilerlemesini izler. Gerçek tanecik simülasyonu veya otomatik ters çevirme yok.
-- **Bilgisayarım** pil değerini ve şarj durumunu yerel olarak okur. Kapak açısı kaydırıcıyla değişir. Bu stilize model gerçek duvar kâğıdını, donanım rengini, fiziksel kapak açısını veya tüm kabloları algılamaz.
+- **Mac’im** pil değerini ve şarj durumunu yerel olarak okur. Kapak açısı kaydırıcıyla değişir. Bu stilize model gerçek duvar kâğıdını, donanım rengini, fiziksel kapak açısını veya tüm kabloları algılamaz.
 - **Kır evi** ışığı Mac’in yerel saatine göre ayarlar. Şehri seçip **Open-Meteo’ya gönder** düğmesine bastığında anlık sıcaklık ve hava durumu simgesini alır. Sahne bulutluluğu basitçe temsil eder. Canlı yağış parçacıkları yok.
-- **Sahne** için açık bir Music veya Spotify oynatıcısına bağlan. Alttaki kontroller [Müzik](Work.md) ile aynıdır. Sahne üzerindeki renkli çubuklar dekoratiftir. Ses analizi ve albüm kapağı alınmaz.
+- **Müzik sahnesi** için açık bir Music veya Spotify oynatıcısına bağlan. Alttaki kontroller [Müzik](Work.md) ile aynıdır. Sahne üzerindeki renkli çubuklar dekoratiftir. Ses analizi ve albüm kapağı alınmaz.
+
+## Fiyat grafiğini okuma
+
+<img src="Showcase/assets/cards/fiyat-artis.png" width="252" alt="Örnek hisse fiyatı 222,22 dolar. Yukarı ok yüzde 3,84 artışı gösteriyor."> <img src="Showcase/assets/cards/fiyat-dusus.png" width="252" alt="Örnek hisse fiyatı 211,40 dolar. Aşağı ok yüzde 1,22 düşüşü gösteriyor.">
+
+*Hisse fiyatı kartının iki örnek görünümü · Temsili veriler*
+
+**Hisse fiyatı** kartına bir sembol girip fiyatı getir. **Seans grafiği** kartında bir işlem seansındaki beş dakikalık kapanışları inceleyebilirsin. Önceki kapanış gelmezse değişim yüzdesi gösterilmez.
+
+Örneğin 10.00 ve 10.10 ölçümleri gelirken 10.05 eksikse çizgi arada kesilir. Tek bir ölçüm nokta olarak kalır. **Kripto fiyatı** kartında 24 saatlik değişim için aradaki saatlik ölçümlerin de eksiksiz olması gerekir.
 
 ## Çevrimiçi veriler
 
@@ -20,13 +30,13 @@ Kaynaklar IP adresini ve gönderdiğin sorguyu görebilir. Özel bilgi, parola v
 | Kart | Girdi ve kaynak | Gösterilenler ve sınırlar |
 | --- | --- | --- |
 | Hava durumu | Şehir seçimi · [Open-Meteo Forecast](https://open-meteo.com/en/docs) | Anlık sıcaklık, hissedilen, hava simgesi, günlük en düşük ve yüksek değerler ile mevcutsa en yüksek yağış olasılığı. Yağış bildirimi yok. Tarih sırası ay ve gün. |
-| Hava kalitesi | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | EU AQI ve mevcutsa PM₂.₅, PM₁₀, O₃, NO₂ ve UV. Sensör yerine model çıktısıdır. |
-| Polen | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Altı bitki türünün üç günlük en yüksek tahminleri. Bölge veya mevsim için veri gelmezse boş değerler sıfır sayılmaz. |
-| Yağış radarı | Şehir seçimi · [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Merkez işareti etrafındaki son altı radar karesi arasında kaydır. Ölçek seviyesi 7. Kapsama dışı alan ile yağış olmayan alan aynı görünebilir. Altlık haritası, ileri tahmin veya resmî uyarı yok. |
-| Döviz | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Tutarı üst kutuda değiştir. ECB’ye tutar ve baz para gönderilmez. |
-| Hisse | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
-| Kripto | Örnek `BTC-USD` · [Coinbase Exchange](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | En fazla 168 saatlik mum ve 24 mum geriye göre fark. Eksik mumlarda aralık 24 saati aşabilir. |
-| Futbol | Örnek `bl1` · [OpenLigaDB](https://www.openligadb.de/) | Seçili ligin dönen maçları, varsa skor veya yerel başlangıç zamanı. Puan tablosu ve favori sıralaması yok. |
+| Hava kirleticileri | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | EU AQI ve mevcutsa PM₂.₅, PM₁₀, O₃, NO₂ ve UV. Sensör yerine model çıktısıdır. |
+| Polen tahmini | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Altı bitki türünün üç günlük en yüksek tahminleri. Bölge veya mevsim için veri gelmezse boş değerler sıfır sayılmaz. |
+| Radar geçmişi | Şehir seçimi · [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Son altı ölçüm zamanını incele. Eksik karelerde önceki görüntü tekrarlanmaz. Ölçek seviyesi 7. Kapsama dışı alan ile yağış olmayan alan aynı görünebilir. Altlık haritası, ileri tahmin veya resmî uyarı yok. |
+| Döviz çevir | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Tutarı üst kutuda değiştir. ECB’ye tutar ve baz para gönderilmez. |
+| Seans grafiği | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
+| Kripto fiyatı | Örnek `BTC-USD` · [Coinbase Exchange](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | En fazla 168 saatlik mum. Son 25 kapanışın her biri birer saat arayla kaydedildiyse 24 saatlik değişim gösterilir. |
+| Maçlar | Örnek `bl1` · [OpenLigaDB](https://www.openligadb.de/) | Seçili ligde maçın durumunu, varsa skoru veya yerel başlangıç zamanını gör. Ertelenen maçların ve henüz açıklanmayan skorların durumu ayrı gösterilir. Puan tablosu ve favori sıralaması yok. |
 
 Open-Meteo ve CAMS tahminleri yerelleştirilip özetlenir. Veri atfı [Open-Meteo](https://open-meteo.com/) ve [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fiyatlar ve dış veri gecikebilir. Canlı servis yanıtları bu teslimde denenmedi. Her servisin kullanım şartları dış dağıtım öncesinde ayrıca değerlendirilmeli.
 
