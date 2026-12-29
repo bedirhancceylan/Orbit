@@ -69,6 +69,6 @@ Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasınd
 
 macOS veya Linux üzerinde mevcut bir tam JDK ile `bash Windows/portable.sh` çalıştır. Grafik oturumu üzerinde katalog açma, iki pencereyi aynı konuma bırakma ve yerleşimi kaydetme testini de çalıştırmak için `ORBIT_GUI_TEST=1 bash Windows/portable.sh` kullan. Bu deneme geçici dosyalar ve yapay simge konumları kullanır.
 
-## Hareketli önizlemeler
+## Dosya rafı
 
-Katalogdaki hareketli kartları eklemeden inceleyebilirsin. Pencereyi küçülttüğünde görünmeyen önizlemeler durur.
+Dosyalarını rafa bırak ve bir öğe seç. Raftan kaldırmak özgün dosyayı silmez.

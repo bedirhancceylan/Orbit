@@ -1,6 +1,7 @@
 package orbit;
 
 import java.awt.*;
+import java.awt.geom.*;
 import java.awt.datatransfer.StringSelection;
 import java.io.*;
 import java.math.*;
@@ -18,7 +19,8 @@ import static orbit.Tools.*;
 final class ToolWork {
     static void build(Card c){
         switch(c.kind){
-            case "tasks","reading","apps","files","budget"->list(c);
+            case "files"->new FileShelf(c);
+            case "tasks","reading","apps","budget"->list(c);
             case "note","words"->note(c);
             case "compare"->compare(c);
             case "color"->color(c);
@@ -60,23 +62,29 @@ final class ToolWork {
         return chooser.showOpenDialog(c)==JFileChooser.APPROVE_OPTION?chooser.getSelectedFile():null;
     }
     private static void list(Card c){
-        boolean task=c.kind.equals("tasks"),budget=c.kind.equals("budget"),reading=c.kind.equals("reading"),apps=c.kind.equals("apps");
+        boolean task=c.kind.equals("tasks"),budget=c.kind.equals("budget"),reading=c.kind.equals("reading");
         JLabel title=text("",15,white),status=text("",13,blue);JPanel body=panel(null);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
         c.add(scroll(body));c.foot(status);
+        JTextField draft=input("",task?"Yeni görev":"https://");
+        draft.getAccessibleContext().setAccessibleName(task?"Yeni görev":"Bağlantı");
         class Entries{
             String prefix(){return budget?"m."+YearMonth.now()+".":"item.";}
             int count(){return Math.max(0,Math.min(500,c.number(prefix()+"size",0)));}
             void remove(int i){
-                String k=prefix();int n=count();if(i>=n||c.preview)return;
+                String k=prefix();int n=count();if(i>=n||c.preview||c.closed())return;
                 for(int j=i;j<n-1;j++)c.data.setProperty(k+j,c.get(k+(j+1),""));
                 c.data.remove(k+(n-1));c.put(k+"size",""+(n-1));refresh();
             }
             void add(){
-                if(c.preview)return;
+                if(c.preview||c.closed())return;
                 if(count()>=500){c.error("Listede en fazla 500 kayıt olabilir.");return;}
                 String value;
                 if(task||reading||budget){
-                    value=c.ask(task?"Görev":reading?"HTTPS bağlantısı":"Harcama (₺)",reading?"https://":"");
+                    value=budget?c.ask("Harcama (₺)",""):draft.getText();
+                    if(!budget && (value.isBlank()||value.length()>2048)){
+                        draft.requestFocusInWindow();
+                        status.setText(value.isBlank()?(task?"Görev yaz ve Enter’a bas.":"HTTPS bağlantısı yapıştır."):"Metin çok uzun.");return;
+                    }
                     if(value==null||value.isBlank())return;
                     value=value.strip();
                     try{
@@ -88,16 +96,21 @@ final class ToolWork {
                             String label=c.ask("Açıklama","");if(label==null)return;
                             value=sum.toPlainString()+" "+label.strip();
                         }
-                    }catch(IllegalArgumentException ex){c.error(reading?"Geçerli bir HTTPS bağlantısı gir.":"Pozitif bir tutar gir.");return;}
+                    }catch(IllegalArgumentException ex){
+                        if(reading){status.setText("Geçerli bir HTTPS bağlantısı gir.");draft.requestFocusInWindow();}
+                        else c.error("Pozitif bir tutar gir.");
+                        return;
+                    }
                 }else{
-                    File f=pick(c,!apps);if(f==null)return;
-                    if(apps&&!f.getName().toLowerCase(Locale.ROOT).endsWith(".exe")){c.error("Bir Windows uygulaması (.exe) seç.");return;}
+                    File f=pick(c,false);if(f==null)return;
+                    if(!f.getName().toLowerCase(Locale.ROOT).endsWith(".exe")){c.error("Bir Windows uygulaması (.exe) seç.");return;}
                     value=f.getAbsolutePath();
                 }
-                int i=count();c.data.setProperty(prefix()+i,value);c.put(prefix()+"size",""+(i+1));refresh();
+                int i=count();c.data.setProperty(prefix()+i,value);c.put(prefix()+"size",""+(i+1));
+                draft.setText("");refresh();if(task||reading)draft.requestFocusInWindow();
             }
             void open(int index,String item){
-                if(c.preview)return;
+                if(c.preview||c.closed())return;
                 if(task){c.put(prefix()+index,(item.startsWith("1")?"0":"1")+item.substring(1));refresh();return;}
                 if(budget)return;
                 if(!reading&&JOptionPane.showConfirmDialog(c,confirmText(item),"Bu konum açılsın mı?",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
@@ -126,18 +139,19 @@ final class ToolWork {
                     }
                     if(done)open.setForeground(green);
                     JComponent label=budget?text(display,14,white):open;
+                    label.setPreferredSize(new Dimension(214,33));label.setMinimumSize(new Dimension(0,30));
                     JButton remove=button("×",()->{if(k.equals(prefix()))remove(index);else refresh();});remove.setForeground(coral);
-                    remove.setToolTipText("Listeden kaldır");JPanel line=row(label,remove);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
+                    remove.setToolTipText("Listeden kaldır");remove.getAccessibleContext().setAccessibleName("Listeden kaldır");JPanel line=row(label,remove);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
                     line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(6));
                 }
                 if(n==0){
-                    body.add(Box.createVerticalStrut(72));
+                    body.add(Box.createVerticalStrut(50));
                     JLabel hint=text(task?"İlk görevini ekle":budget?"Bu aya bir harcama ekle":reading?"Okumak istediğin bağlantıları ekle":
-                        apps?"Sık kullandığın uygulamaları seç":"Dosya veya klasör seç",15,faint);
+                        "Sık kullandığın uygulamaları seç",15,faint);
                     hint.setAlignmentX(0);body.add(hint);
                 }
                 status.setText(task?completed+" / "+n+" tamamlandı":budget?YearMonth.now()+"   ·   "+total.toPlainString()+" ₺ harcama":
-                    "Kayıt sayısı  "+n+"   ·   × yalnızca listeden kaldırır");
+                    n+" kayıt");
                 body.revalidate();body.repaint();
             }
         }
@@ -146,14 +160,20 @@ final class ToolWork {
             String[] examples=switch(c.kind){
                 case "tasks"->new String[]{"1Ders programını güncelle","0Haftalık özeti hazırla","0Proje toplantısı","0Kitapları iade et"};
                 case "apps"->new String[]{"notepad.exe","calc.exe","mspaint.exe"};
-                case "files"->new String[]{"Ders notları.pdf","Proje sunumu.pptx","Tasarım.png","Arşiv"};
-                case "reading"->new String[]{"https://openjdk.org/","https://open-meteo.com/en/docs","https://www.sabanciuniv.edu/"};
+                case "reading"->new String[]{"https://example.org/tasarim","https://example.com/makale","https://example.org/mimari"};
                 default->new String[]{"120 Ulaşım","85 Kahve","240 Kitap"};
             };
             for(int i=0;i<examples.length;i++)c.data.setProperty(entries.prefix()+i,examples[i]);
             c.data.setProperty(entries.prefix()+"size",""+examples.length);
         }
-        c.top(row(title,button("+ Ekle",entries::add)));entries.refresh();
+        if(task||reading){
+            var head=panel(new BorderLayout(0,9));
+            head.add(title,BorderLayout.NORTH);
+            draft.addActionListener(e->entries.add());draft.setToolTipText(task?"Görev yaz ve Enter’a bas":"HTTPS bağlantısı yapıştır");
+            head.add(row(draft,button("+ Ekle",entries::add)));
+            c.top(head);
+        }else c.top(row(title,button("+ Ekle",entries::add)));
+        entries.refresh();
         if(task)c.addPropertyChangeListener(Ink.flag,e->entries.refresh());
         if(budget){
             YearMonth[] month={YearMonth.now()};
@@ -192,30 +212,68 @@ final class ToolWork {
             try{
                 r.setInput(stream,true,true);
                 int w=r.getWidth(0),h=r.getHeight(0);if((long)w*h>100_000_000)throw new IOException();
-                ImageReadParam params=r.getDefaultReadParam();int step=Math.max(1,Math.max(w,h)/800);
+                ImageReadParam params=r.getDefaultReadParam();int step=Math.max(1,(Math.max(w,h)+1599)/1600);
                 params.setSourceSubsampling(step,step,0,0);return r.read(0,params);
             }finally{r.dispose();}
         }
     }
+    // Original vector artwork for the empty state. No sample image ever enters the user's photo store.
+    private static void landscape(Graphics2D g,int w,int h){
+        g.setPaint(new LinearGradientPaint(0,0,0,h,new float[]{0,.38f,.62f,1},
+            new Color[]{new Color(0x1e2251),new Color(0xc15d88),new Color(0xffbb88),new Color(0x282143)}));
+        g.fillRect(0,0,w,h);
+        for(int i=0;i<90;i++){
+            double x=(i*.618%1)*w,y=(i*.6749%1)*h*.35,r=.5+(i%5)*.22;
+            g.setColor(new Color(255,245,222,65+(i%7)*20));g.fill(new Ellipse2D.Double(x,y,r,r));
+        }
+        double sunX=w*.65,sunY=h*.42,r=h*.126;
+        g.setPaint(new RadialGradientPaint((float)sunX,(float)sunY,(float)r*2.8f,new float[]{0,1},
+            new Color[]{new Color(255,187,102,196),new Color(248,98,40,0)}));g.fillRect(0,0,w,h);
+        g.setPaint(new GradientPaint(0,(float)(sunY-r),new Color(0xfff6c9),0,(float)(sunY+r),new Color(0xffbf6a)));
+        g.fill(new Ellipse2D.Double(sunX-r,sunY-r,r*2,r*2));
+        for(int layer=0;layer<4;layer++){
+            Path2D ridge=new Path2D.Double();ridge.moveTo(0,h);
+            for(int x=0;x<=w;x++){
+                double v=x/(double)w,q=layer*3.31;
+                double y=.48+layer*.084+.074*Math.sin(v*5.8+q)+.043*Math.sin(v*13+q)+.015*Math.cos(52*v+q);
+                double texture=.004*Math.sin(x*.6)+.006*Math.sin(x*.11+q);
+                if(layer>=2)texture-=.026*Math.pow(.5+.5*Math.sin(x*1.723),3);
+                ridge.lineTo(x,(y+texture)*h);
+            }
+            ridge.lineTo(w,h);ridge.closePath();
+            g.setColor(new Color(new int[]{0xab536d,0x69395f,0x37284d,0x191d34}[layer]));g.fill(ridge);
+        }
+        g.setPaint(new GradientPaint(0,h*.82f,new Color(0x453353),0,h,new Color(0x1a1d37)));
+        g.fill(new Rectangle2D.Double(0,h*.82,w,h*.2));
+        g.setColor(new Color(255,174,121,105));
+        for(int i=0;i<48;i++){
+            double y=h*(.823+i*.0036),x=sunX+Math.sin(i*7.8)*(5+i*.29),span=(6+Math.cos(i*3.45)*3)*(1.8+i*.026);
+            g.draw(new Line2D.Double(x-span,y,x+span,y));
+        }
+    }
     private static void photo(Card c){
         Image[] img={null};JLabel msg=text("Fotoğraf",15,white);
-        c.add(art((g,w,h)->{
-            Image image=img[0];
-            if(image==null){
-                g.setPaint(new GradientPaint(0,0,new Color(71,78,151),0,h,new Color(255,151,130)));
-                g.fillRoundRect(0,0,w,h,22,22);g.setColor(new Color(255,227,170));g.fillOval(w/2-35,h/3,70,70);
-                g.setColor(new Color(32,37,75));g.fillPolygon(new int[]{0,w/4,w/2,w-44,w,w,0},new int[]{h-64,h/2,h-34,h/2-40,h-60,h,h},7);
-                label(g,"Fotoğraf seç",w/2,h-23,13,white);return;
-            }
-            int a=image.getWidth(null),b=image.getHeight(null);double scale=Math.min((double)w/a,(double)h/b);
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            int x=(int)(scale*a),y=(int)(scale*b);g.drawImage(image,(w-x)/2,(h-y)/2,x,y,null);
-        }));
+        var canvas=art((g,w,h)->{
+            Image image=img[0];g.clip(new RoundRectangle2D.Double(0,0,w,h,25,25));
+            if(image==null){landscape(g,w,h);return;}
+            int a=image.getWidth(null),b=image.getHeight(null);
+            boolean fill=c.get("fit","").equals("fill");
+            double sx=(double)w/a,sy=(double)h/b,scale=fill?Math.max(sx,sy):Math.min(sx,sy);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            int x=(int)Math.round(scale*a),y=(int)Math.round(scale*b);g.drawImage(image,(w-x)/2,(h-y)/2,x,y,null);
+        });
+        c.add(canvas);
+        var mode=button("",()->{});mode.setVisible(false);
+        Runnable sync=()->{mode.setText(c.get("fit","").equals("fill")?"Sığdır":"Doldur");canvas.repaint();};
+        mode.addActionListener(e->{c.put("fit",c.get("fit","").equals("fill")?"fit":"fill");sync.run();});
         java.util.function.Consumer<File> load=f->{
-            msg.setText("Yükleniyor…");c.async(()->readPhoto(f),image->{img[0]=image;c.put("path",f.getAbsolutePath());msg.setText("Fotoğraf");c.repaint();},
-                    ()->msg.setText("Fotoğraf okunamadı"));
+            if(c.busy())return;
+            msg.setText("Yükleniyor…");c.async(()->readPhoto(f),image->{
+                img[0]=image;c.put("path",f.getAbsolutePath());msg.setText("Fotoğraf");mode.setVisible(true);sync.run();
+            },()->msg.setText("Fotoğraf okunamadı"));
         };
-        c.top(row(msg,button("Seç",()->{File f=pick(c,false);if(f!=null)load.accept(f);})));
+        var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,false);if(f!=null)load.accept(f);}});
+        c.top(row(msg,row(mode,choose)));
         if(!c.preview&&!c.get("path","").isBlank())load.accept(new File(c.get("path","")));
     }
     private static void checksum(Card c){
@@ -250,7 +308,7 @@ final class ToolWork {
         c.foot(ops);
     }
     private static void epoch(Card c){
-        JTextField input=edit(new JTextField(""+Instant.now().getEpochSecond()));JLabel out=center("",16,blue);
+        JTextField input=input(""+Instant.now().getEpochSecond(),"Unix zamanı");JLabel out=center("",16,blue);
         Runnable update=()->{
             try{
                 String s=input.getText().strip();
@@ -295,7 +353,7 @@ final class ToolWork {
         return result;
     }
     private static void calculator(Card c){
-        JTextField field=edit(new JTextField(c.preview?"128 + 24":""));field.setFont(font(21));field.setHorizontalAlignment(SwingConstants.RIGHT);
+        JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(21));field.setHorizontalAlignment(SwingConstants.RIGHT);
         JLabel result=text("Hesap makinesi",14,faint);
         JButton eq=button("=",()->{try{field.setText(decimal(evaluate(field.getText())));result.setText("Sonuç");}
             catch(IllegalArgumentException e){result.setText("İşlemi kontrol et");}});
@@ -314,7 +372,7 @@ final class ToolWork {
     }
     private static void units(Card c){
         int[] unit={Math.floorMod(c.number("unit",0),pairs.length)};boolean[] reverse={false};
-        JLabel out=text("",17,green),source=text("",13,faint);JTextField in=edit(new JTextField("1"));
+        JLabel out=text("",17,green),source=text("",13,faint);JTextField in=input("1","Sayı");
         Runnable update=()->{
             String[] names=pairs[unit[0]].split(" / ");source.setText(names[reverse[0]?1:0]);
             try{out.setText(decimal(convert(Double.parseDouble(in.getText().replace(',','.')),unit[0],reverse[0]))+" "+names[reverse[0]?0:1]);}
