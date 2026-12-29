@@ -67,7 +67,7 @@ extension Tile {
 }
 
 enum ShelfAction {
-    case add, next, previous, open, quickLook, reveal, remove, batch, packet
+    case add, next, previous, open, quickLook, reveal, remove, batch, packet, palette
 }
 
 struct InkShelf:View {
@@ -80,6 +80,8 @@ struct InkShelf:View {
     @State private var receiving=false
     @State private var error:String?
     @State private var packet=false
+    @State private var palette=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var thumbnail:(URL,NSImage)?
     @Environment(\.displayScale) private var scale
     private var items:ShelfItems {ShelfItems(paths:tile.personalPaths,links:links)}
@@ -89,8 +91,14 @@ struct InkShelf:View {
         let index=list.index(selected)
         let current=list.urls.isEmpty ? nil:list.urls[index]
         let target=visible && current?.isFileURL==true ? current:nil
-        InkShelfFace(items:list,index:index,thumbnail:thumbnail?.0==current ? thumbnail?.1:nil,
-                     batch:batch && list.urls.count>1,receiving:receiving,interactive:true,action:perform)
+        Group {
+            if palette,let current,ShelfMedia.isImage(current) {
+                ShelfPaletteLoader(url:current){palette=false}.id(current)
+            } else {
+                InkShelfFace(items:list,index:index,thumbnail:thumbnail?.0==current ? thumbnail?.1:nil,
+                             batch:batch && list.urls.count>1,receiving:receiving,interactive:true,action:perform)
+            }
+        }.animation(reduced ? nil:.smooth(duration:0.2),value:palette)
             .dropDestination(for:URL.self,action:{urls,_ in accept(urls)}, isTargeted:{receiving=$0})
             .quickLookPreview($preview)
             .popover(isPresented:$packet) {
@@ -127,6 +135,7 @@ struct InkShelf:View {
             if !files.isEmpty {tile.parkPersonal(files)}
             links += added.filter{!$0.isFileURL}
             selected=first
+            palette=false
             batch=false
         } else if let existing=urls.compactMap(ShelfItems.valid).first(where:before.urls.contains) {
             selected=existing
@@ -157,6 +166,7 @@ struct InkShelf:View {
         case .previous,.next:
             batch=false
             selected=list.urls[list.index(url,offset:action == .next ? 1:-1)]
+        case .palette:palette=true
         case .packet:packet=true
         case .batch:batch.toggle()
         case .remove:

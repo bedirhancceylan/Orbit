@@ -110,6 +110,9 @@ struct InkShelfFace:View {
     private var menu:some View {
         Menu {
             Button(orbitText("Dosya ekle…","Add files…")) {action(.add)}
+            if let current,ShelfMedia.isImage(current) {
+                Button(orbitText("Palet","Palette")) {action(.palette)}
+            }
             if items.urls.contains(where:ShelfPacket.supports) {
                 Button(orbitText("PDF Paketi…","PDF Packet…")) {action(.packet)}
             }

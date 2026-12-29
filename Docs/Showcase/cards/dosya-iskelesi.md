@@ -21,6 +21,10 @@ Bir rapora ekleyeceğin dosyalar farklı klasörlerdeyse hepsini aynı kartta to
 
 **İskele seçenekleri → Tümünü sürükle** ile raftakileri birlikte sürükleyebilirsin. İskele en fazla 48 öğe tutar. Aynı dosyayı yeniden bırakırsan mevcut öğe seçilir. Web bağlantıları geçicidir. Dosya konumları bu Mac’te saklanır.
 
+## Aynı rafta iki işlem daha
+
+Görselleri ve korumasız PDF’leri tek bir PDF olarak Mac’ine kaydedebilirsin. Bir görseli seçip **Palet**’i açtığında ise beş rengin HEX değerlerine ulaşabilirsin.
+
 ## Dosyalarına ne olur?
 
 **İskeleden kaldır** yalnızca karttaki bağlantıyı kaldırır. Orbit dışarı sürüklerken hedefe kopyalama seçeneğini sunar. Hedef uygulama bu işlemi kabul etmeyebilir. Bir dosyayı paylaşıma açık bir yere bırakmadan önce hedefi kontrol et.
