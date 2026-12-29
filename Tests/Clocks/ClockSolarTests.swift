@@ -1,0 +1,76 @@
+import XCTest
+@testable import Desk
+
+final class ClockSolarTests:XCTestCase {
+    @MainActor func testISOWeekDoesNotFollowLocaleOrCalendarYear() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        let start=try XCTUnwrap(calendar.date(from:.init(year:2026,month:12,day:27,hour:12)))
+        for region in ["tr_TR","en_US","en_GB"] {
+            OrbitLanguage.snapshot=OrbitFormat(choice:region=="tr_TR" ? .turkish:.english,region:Locale(identifier:region))
+            for i in 0...8 {
+                let date=try XCTUnwrap(calendar.date(byAdding:.day,value:i,to:start))
+                let reading=ClockISOWeek(date,zone:calendar.timeZone)
+                XCTAssertEqual(reading.week,i==0 ? 52:i<8 ? 53:1)
+                XCTAssertEqual(reading.year,i<8 ? 2026:2027)
+                if i==6 {
+                    XCTAssertEqual(reading.detail,region=="tr_TR" ? "2026 · ISO 53. hafta":"ISO week 53 of 2026")
+                }
+            }
+        }
+    }
+
+    @MainActor func testSolarEventsAndDurationShareRoundedEndpoints() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        var cal=Calendar(identifier:.gregorian)
+        cal.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        let city=ForecastPlace(name:"İstanbul",latitude:41.01,longitude:28.98)
+        let expected=[
+            (2026,12,28,"08:28","17:42",554),
+            (2026,12,29,"08:28","17:43",555),
+            (2026,12,31,"08:29","17:44",555),
+            (2027,1,1,"08:29","17:45",556)
+        ]
+        for (year,month,day,rise,set,minutes) in expected {
+            let now=try XCTUnwrap(cal.date(from:.init(year:year,month:month,day:day,hour:12)))
+            let sun=ClockSun(now+city.longitude*240)
+            let raw=try XCTUnwrap(sun.interval(city.latitude,city.longitude))
+            let shown=ClockSolarDisplay(raw)
+            XCTAssertEqual(shown.minutes,minutes)
+            XCTAssertEqual(ClockSolarDisplay.label(raw.start,relativeTo:now,zone:cal.timeZone),rise)
+            XCTAssertEqual(ClockSolarDisplay.label(raw.end,relativeTo:now,zone:cal.timeZone),set)
+            let reading=ClockDayReading(date:now,calendar:cal)
+            let events=reading.daylight(city)
+            XCTAssertEqual(try XCTUnwrap(events.rise),raw.start)
+            XCTAssertEqual(try XCTUnwrap(events.set),raw.end)
+            XCTAssertEqual(reading.fraction,0.5)
+        }
+    }
+
+    @MainActor func testSolarRoundingBoundaryAndOffsetChanges() throws {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        let epoch=Date(timeIntervalSinceReferenceDate:0)
+        XCTAssertEqual(ClockSolarDisplay.rounded(epoch+29.999),epoch)
+        XCTAssertEqual(ClockSolarDisplay.rounded(epoch+30),epoch+60)
+        XCTAssertEqual(ClockSolarDisplay.rounded(epoch-30),epoch)
+        XCTAssertEqual(ClockSolarDisplay.label(epoch+86_375,relativeTo:epoch,zone:.gmt),"00:00 +1")
+        let berlin=try XCTUnwrap(TimeZone(identifier:"Europe/Berlin"))
+        let begin=try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-03-29T00:30:00Z"))
+        let end=begin+3600
+        let interval=ClockSolarDisplay(DateInterval(start:begin,end:end))
+        XCTAssertEqual(interval.minutes,60)
+        XCTAssertEqual(ClockSolarDisplay.offsets(begin,end,zone:berlin),"UTC+01:00 → UTC+02:00")
+        XCTAssertEqual(interval.change(from:interval),"Aynı")
+        let shorter=ClockSolarDisplay(DateInterval(start:begin,end:end-59))
+        XCTAssertEqual(interval.change(from:shorter),"+1 dk")
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(interval.change(from:interval),"Unchanged")
+        XCTAssertEqual(shorter.change(from:interval),"−1 min")
+    }
+}

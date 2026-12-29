@@ -1,11 +1,20 @@
 import SwiftUI
 
-private struct ClockPlace: Identifiable {
+struct ClockPlace:Identifiable {
     let name: String
     let zone: TimeZone
     let lat: Double
     let lon: Double
     var id: String { name }
+    private static let names=[
+        "İstanbul":"Istanbul","İzmir":"Izmir","Londra":"London","Roma":"Rome","Kahire":"Cairo",
+        "Yeni Delhi":"New Delhi","Seul":"Seoul","Singapur":"Singapore","Sidney":"Sydney"
+    ]
+    var title:String {
+        guard let preset=Self.places.first(where:{$0.zone==zone && $0.lat==lat && $0.lon==lon}),
+              name==preset.name || name==Self.names[preset.name] else{return name}
+        return orbitText(preset.name,Self.names[preset.name] ?? preset.name)
+    }
     var calendar: Calendar {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
@@ -42,186 +51,290 @@ private struct ClockPlace: Identifiable {
         ClockPlace("Singapur","Asia/Singapore",1.35,103.82),
         ClockPlace("Sidney","Australia/Sydney",-33.87,151.21)
     ]
+    static func resolve(_ options:[String:String])->ClockPlace? {
+        if options["skyZone"] != nil || options["skyCoordinates"] != nil {
+            guard let id=options["skyZone"],TimeZone(identifier:id) != nil,
+                  let point=ForecastPlace.parse(options["skyCoordinates"] ?? "",name:options["city"] ?? ""),
+                  point.isValid else{return nil}
+            return ClockPlace(point.displayName,id,point.latitude,point.longitude)
+        }
+        guard let legacy=options["city"] else{return places.first}
+        return places.first{$0.name==legacy || names[$0.name]==legacy}
+    }
+    static func selecting(_ match:PlaceMatch,in current:[String:String])->[String:String]? {
+        guard let zone=match.zone,TimeZone(identifier:zone) != nil,match.place.isValid else{return nil}
+        var updated=current
+        updated["city"]=match.place.displayName
+        updated["skyZone"]=zone
+        updated["skyCoordinates"]=match.place.coordinates
+        return updated
+    }
 }
 
 extension ClockTile {
-    private var place: ClockPlace {
-        if let zone = tile.options["skyZone"], TimeZone(identifier: zone) != nil,
-           let point = ForecastPlace.parse(tile.options["skyCoordinates"] ?? "", name: tile.options["city"] ?? "") {
-            return ClockPlace(point.displayName, zone, point.latitude, point.longitude)
-        }
-        return ClockPlace.places.first { $0.id == tile.options["city"] } ?? ClockPlace.places[0]
-    }
-
-    private var placeMenu: some View {
-        let city = place
-        let current = ForecastPlace(name: city.name, latitude: city.lat, longitude: city.lon)
-        let shortcuts = ClockPlace.places.map {
-            PlaceMatch(place: .init(name: $0.name, latitude: $0.lat, longitude: $0.lon),
-                       region: $0.zone.identifier, zone: $0.zone.identifier)
-        }
-        return PlaceChooser(current: current, shortcuts: shortcuts, needsZone: true) { match in
-            guard let zone = match.zone else { return }
-            var copy = tile.options
-            copy["city"] = match.place.displayName
-            copy["skyZone"] = zone
-            copy["skyCoordinates"] = match.place.coordinates
-            tile.options = copy
-        }.frame(maxWidth: 190)
-    }
-
-    func sun(_ now: Date) -> some View {
-        let city = place
-        let noon = city.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? now
-        // Use the solar date even when local noon falls on another UTC date.
-        let solarDate = noon.addingTimeInterval(city.lon * 240)
-        let sky = ClockSun(solarDate)
-        let yesterday = ClockSun(solarDate.addingTimeInterval(-86400))
-        let interval = sky.interval(city.lat, city.lon)
-        let previous = yesterday.interval(city.lat, city.lon)
-        let day = sky.interval(city.lat, city.lon, altitude: 6)
-        let twilight = sky.interval(city.lat, city.lon, altitude: -4)
-        return VStack(spacing: 12) {
-            HStack {
-                placeMenu
-                Spacer()
-                Text(time(now, zone: city.zone)).font(.title2.bold()).monospacedDigit()
+    @ViewBuilder func skyCard(_ now:Date)->some View {
+        if let city=ClockPlace.resolve(tile.options) {
+            switch tile.kind {
+            case .sun:sun(now,city:city)
+            case .moon:moon(now,city:city)
+            case .map:map(now,city:city)
+            default:EmptyView()
             }
-            if let interval, let previous {
-                let minutes = Int((interval.duration / 60).rounded())
-                let change = Int((interval.duration - previous.duration).rounded())
-                let progress = min(1, max(0, now.timeIntervalSince(interval.start) / interval.duration))
-                ClockArc(fraction: progress, solar: true).frame(height: 93)
-                    .opacity(interval.contains(now) ? 1 : 0.44)
+        } else {
+            VStack(spacing:14) {
+                Image(systemName:"location.slash").font(.system(size:34)).foregroundStyle(C.gray)
+                Text(orbitText("Şehir bulunamadı","City unavailable")).clockType(18)
+                placeMenu(nil)
+            }
+        }
+    }
+
+    private func placeMenu(_ city:ClockPlace?)->some View {
+        Button {showOptions=true} label:{
+            HStack(spacing:7) {
+                Image(systemName:"magnifyingglass").clockType(13,C.ice)
+                Text(city?.title ?? orbitText("Şehir seç","Choose city")).clockType(14,C.white,.medium)
+                Spacer(minLength:1)
+                Image(systemName:"chevron.down").clockType(10,C.gray)
+            }.padding(.horizontal,12).frame(width:170,height:32)
+                .background(C.plate,in:Capsule()).contentShape(Capsule())
+        }
+        .help(orbitText("Bu kart için şehir seç","Choose the city for this card"))
+        .popover(isPresented:$showOptions) {
+            let current=city.map{ForecastPlace(name:$0.title,latitude:$0.lat,longitude:$0.lon)}
+            let shortcuts=ClockPlace.places.map {
+                PlaceMatch(place:.init(name:$0.title,latitude:$0.lat,longitude:$0.lon),
+                           region:$0.zone.identifier,zone:$0.zone.identifier)
+            }
+            VStack(alignment:.leading,spacing:0) {
+                Text(orbitText("Bu kart","This card")).font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary).padding(.horizontal,17).padding(.top,13)
+                PlaceBrowser(current:current,shortcuts:shortcuts,needsZone:true) {match in
+                    guard live,let next=ClockPlace.selecting(match,in:tile.options) else{return}
+                    tile.options=next
+                    showOptions=false
+                } close:{showOptions=false}
+            }.buttonStyle(.automatic)
+        }
+    }
+
+    private func sun(_ now:Date,city:ClockPlace)->some View {
+        let noon=city.calendar.date(bySettingHour:12,minute:0,second:0,of:now) ?? now
+        let solarDate=noon.addingTimeInterval(city.lon*240)
+        func event(_ value:Date)->String {
+            ClockSolarDisplay.label(value,relativeTo:now,zone:city.zone,twelveHour:twelveHour)
+        }
+        let sky=ClockSun(solarDate)
+        let yesterday=ClockSun(solarDate.addingTimeInterval(-86400))
+        let interval=sky.interval(city.lat,city.lon)
+        let previous=yesterday.interval(city.lat,city.lon)
+        let day=sky.interval(city.lat,city.lon,altitude:6)
+        let twilight=sky.interval(city.lat,city.lon,altitude:-4)
+        return VStack(spacing:12) {
+            HStack {
+                placeMenu(city)
+                Spacer()
+                Text(time(now,zone:city.zone)).clockType(23)
+            }
+            if let interval {
+                let shown=ClockSolarDisplay(interval)
+                let progress=min(1,max(0,now.timeIntervalSince(interval.start)/max(1,interval.duration)))
+                ClockArc(fraction:progress,solar:true).frame(height:92)
+                    .opacity(interval.contains(now) ? 1:0.54)
                 HStack {
-                    Label(time(interval.start, zone: city.zone), systemImage: "sunrise.fill")
+                    Label(event(interval.start),systemImage:"sunrise.fill").clockType(19,C.gold)
                     Spacer()
-                    Label(time(interval.end, zone: city.zone), systemImage: "sunset.fill")
-                }.font(.title3.bold())
+                    Label(event(interval.end),systemImage:"sunset.fill").clockType(19,C.ember)
+                }
                 Divider()
                 HStack {
-                    Text("Gündüz  \(minutes/60) sa \(minutes%60) dk")
+                    Text(orbitText("Gündüz  ","Daylight  ")+C.duration(shown.minutes)).clockType(15,C.white,.medium)
                     Spacer()
-                    Text(String(format: "%@%d dk %d sn", change < 0 ? "−" : "+",abs(change)/60,abs(change)%60))
-                        .foregroundStyle(.secondary).help("Düne göre değişim")
-                }.fontWeight(.semibold)
-                if let day, let twilight {
-                    Text("ALTIN SAATLER").font(.caption.bold()).foregroundStyle(.secondary)
-                    HStack {
-                        Text("\(time(twilight.start, zone: city.zone)) – \(time(day.start, zone: city.zone))")
-                        Spacer()
-                        Image(systemName: "sun.max.fill").foregroundStyle(.orange)
-                        Spacer()
-                        Text("\(time(day.end, zone: city.zone)) – \(time(twilight.end, zone: city.zone))")
-                    }.monospacedDigit()
-                }
-                Text("Yaklaşık yerel saatler").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("Bu tarihte güneş ufku geçmiyor.")
-            }
-        }
-    }
-
-    func moon(_ now: Date) -> some View {
-        let city = place
-        let phase = ClockMoon(now).phase
-        let lit = 0.5 * (1 - cos(2 * .pi * phase))
-        let names = ["Yeni ay","Büyüyen hilal","İlk dördün","Büyüyen şişkin ay","Dolunay","Küçülen şişkin ay","Son dördün","Küçülen hilal"]
-        let day = city.calendar.dateInterval(of: .day, for: now) ?? DateInterval(start: now,duration: 86400)
-        let crossing = ClockMoon.horizon(during: day, lat: city.lat, lon: city.lon)
-        return VStack(spacing: 12) {
-            HStack {
-                placeMenu
-                Spacer()
-                Text("Ay takvimi").foregroundStyle(.secondary)
-            }
-            HStack(spacing: 18) {
-                ClockMoonDisk(fraction: phase, south: city.lat < 0).frame(width: 115, height: 115)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(names[Int((phase*8).rounded())%8]).font(.title3.bold())
-                    Text(String(format: "%%%.1f aydınlık", lit*100)).foregroundStyle(.secondary)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            HStack {
-                Label(crossing.rise.map { time($0, zone: city.zone) } ?? "—", systemImage: "moonrise.fill")
-                Spacer()
-                Label(crossing.set.map { time($0, zone: city.zone) } ?? "—", systemImage: "moonset.fill")
-            }.font(.title3.bold())
-            Divider()
-            ForEach([0.5, 0.0], id: \.self) { target in
-                let date = ClockMoon.next(target, after: now)
-                HStack {
-                    Text(target == 0.5 ? "Sonraki dolunay" : "Sonraki yeni ay")
-                    Spacer()
-                    Text(date.formatted(Date.FormatStyle(timeZone: city.zone).day().month(.wide).locale(ClockMath.tr))).fontWeight(.semibold)
-                }
-            }
-            Text("Yaklaşık yerel saatler").font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    func map(_ now: Date) -> some View {
-        let city = place
-        let sky = ClockSun(now)
-        return VStack(spacing: 14) {
-            HStack {
-                Label("Dünya", systemImage: "globe.europe.africa").font(.headline)
-                Spacer()
-                Text("UTC  " + time(now, zone: .gmt)).fontWeight(.medium)
-            }
-            ClockEarth(sky: sky, place: city, accent: tile.tint)
-                .frame(height: 161).background(Color.black.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
-            HStack {
-                placeMenu
-                Spacer()
-                Image(systemName: sky.elevation(city.lat, city.lon) > 0 ? "sun.max.fill" : "moon.stars.fill").foregroundStyle(tile.tint)
-                Text(time(now, zone: city.zone)).font(.title2.bold())
-            }
-            HStack {
-                ForEach([6,10,17], id: \.self) { i in
-                    let city = ClockPlace.places[i]
-                    VStack {
-                        Text(city.name).font(.caption).foregroundStyle(.secondary)
-                        Text(time(now, zone: city.zone)).font(.headline)
-                    }.frame(maxWidth: .infinity)
-                }
-            }
-        }.monospacedDigit()
-    }
-
-    func stars(_ now: Date) -> some View {
-        let paused = reduceMotion || int("pause", 0) == 1
-        let t = paused ? 0 : now.timeIntervalSinceReferenceDate
-        return Button {
-            tile.options["pause"] = paused ? "0" : "1"
-        } label: {
-            Canvas { context, size in
-                let field = Path(roundedRect: CGRect(origin: .zero, size: size),cornerRadius: 17)
-                context.clip(to: field)
-                let sky = Gradient(colors: [Color(red:0.04,green:0.06,blue:0.15), tile.tint.opacity(0.42),.indigo.opacity(0.48)])
-                context.fill(field,with: .linearGradient(sky,startPoint: .zero,endPoint: CGPoint(x:size.width*0.1,y:size.height*1.4)))
-                for i in 1...112 {
-                    let x = Double((i*173) % 307) / 307 * size.width
-                    let y = (sin(Double(i*i*73)) * 0.49 + 0.5) * size.height
-                    let glow = 0.63 + 0.35*sin(t * Double(i%7+1)/4 + Double(i))
-                    let r = i % 11 == 0 ? 1.6 : 0.85
-                    let star = Path(ellipseIn: CGRect(x: x-r,y: y-r,width: 2*r,height: 2*r))
-                    context.fill(star,with: .color(.white.opacity(glow)))
-                    if i % 11 == 0 {
-                        let glowSpot = Path(ellipseIn: CGRect(x: x-4,y: y-4,width: 8,height: 8))
-                        context.fill(glowSpot,with: .color(.white.opacity(glow*0.12)))
+                    if let previous {
+                        Text(shown.change(from:ClockSolarDisplay(previous))).clockType(14,C.gray,.medium)
+                            .help(orbitText("Düne göre","Since yesterday"))
+                            .accessibilityLabel(orbitText("Düne göre","Since yesterday"))
+                            .accessibilityValue(shown.change(from:ClockSolarDisplay(previous)))
                     }
                 }
-                let fly = t.truncatingRemainder(dividingBy: 11)
-                if fly < 1.2 && !paused {
-                    let start = CGPoint(x: size.width - (fly-0.2)*size.width, y: (fly-0.2)*size.height)
-                    let end = CGPoint(x: size.width - fly*size.width, y: fly*size.height)
-                    var streak = Path()
-                    streak.move(to: start); streak.addLine(to: end)
-                    context.stroke(streak, with: .linearGradient(Gradient(colors: [.clear, .white]),startPoint: start,endPoint: end),lineWidth: 1.5)
+                if let day,let twilight {
+                    Text(orbitText("Altın saatler","Golden hours")).clockType(13,C.gray)
+                    HStack(spacing:4) {
+                        Text("\(event(twilight.start)) – \(event(day.start))")
+                        Spacer(minLength:3)
+                        Image(systemName:"sun.max.fill").foregroundStyle(C.gold).accessibilityHidden(true)
+                        Spacer(minLength:3)
+                        Text("\(event(day.end)) – \(event(twilight.end))")
+                    }.clockType(16,C.white,.medium)
                 }
-            }.contentShape(Rectangle())
-        }.help(paused ? "Yıldızları hareket ettir" : "Gökyüzünü duraklat")
+                let offsets=ClockSolarDisplay.offsets(interval.start,interval.end,zone:city.zone)
+                Text(offsets ?? orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
+            } else {
+                Spacer()
+                let up=sky.elevation(city.lat,city.lon)>0
+                Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
+                    .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
+                Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
+                    .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).multilineTextAlignment(.center)
+                Spacer()
+            }
+        }.frame(width:303)
+    }
+
+    private func moon(_ now:Date,city:ClockPlace)->some View {
+        let phase=ClockMoon(now).phase
+        let lit=0.5*(1-cos(2 * .pi*phase))
+        let names=OrbitLanguage.english
+            ? ["New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous","Last quarter","Waning crescent"]
+            : ["Yeni ay","Büyüyen hilal","İlk dördün","Büyüyen şişkin ay","Dolunay","Küçülen şişkin ay","Son dördün","Küçülen hilal"]
+        let day=city.calendar.dateInterval(of:.day,for:now) ?? DateInterval(start:now,duration:86400)
+        let crossing=ClockMoon.horizon(during:day,lat:city.lat,lon:city.lon)
+        let amount=OrbitFormat.current.percent(lit*100,digits:1)
+        return VStack(spacing:12) {
+            HStack {
+                placeMenu(city)
+                Spacer()
+                Text(orbitText("Ay takvimi","Moon phases")).clockType(14,C.gray,.medium)
+            }
+            HStack(spacing:16) {
+                ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:114,height:114)
+                    .accessibilityHidden(true)
+                VStack(alignment:.leading,spacing:6) {
+                    Text(names[Int((phase*8).rounded())%8]).clockType(21,C.white,.semibold,minimum:0.68)
+                    Text(amount+orbitText(" aydınlık"," illuminated"))
+                        .clockType(15,C.violet,.medium)
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+            HStack {
+                Label(crossing.rise.map{time($0,zone:city.zone)} ?? "—",systemImage:"moonrise.fill")
+                Spacer()
+                Label(crossing.set.map{time($0,zone:city.zone)} ?? "—",systemImage:"moonset.fill")
+            }.clockType(19,C.violet)
+            Divider()
+            ForEach([0.5,0.0],id:\.self) {target in
+                let date=ClockMoon.next(target,after:now)
+                HStack {
+                    Text(target==0.5 ? orbitText("Sonraki dolunay","Next full moon"):orbitText("Sonraki yeni ay","Next new moon"))
+                        .clockType(14,C.gray,.medium)
+                    Spacer()
+                    Text(OrbitFormat.current.date(date,zone:city.zone,template:"d MMMM"))
+                        .clockType(15)
+                }
+            }
+            Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
+        }.frame(width:303)
+    }
+
+    private func map(_ now:Date,city:ClockPlace)->some View {
+        let sky=ClockSun(now)
+        let daylight=sky.elevation(city.lat,city.lon)>0
+        return VStack(spacing:12) {
+            HStack {
+                Text(orbitText("Dünya","World")).clockType(20)
+                Spacer()
+                Text("UTC  "+time(now,zone:.gmt)).clockType(16,C.gray,.medium)
+            }
+            ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:306,height:153)
+                .background(C.plate,in:RoundedRectangle(cornerRadius:15)).accessibilityHidden(true)
+            HStack(spacing:6) {
+                placeMenu(city)
+                Spacer(minLength:3)
+                Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").foregroundStyle(daylight ? C.gold:C.violet)
+                Text(time(now,zone:city.zone)).clockType(22)
+            }
+            HStack(spacing:2) {
+                ForEach([6,10,17],id:\.self) {i in
+                    let city=ClockPlace.places[i]
+                    VStack(spacing:3) {
+                        Text(city.title).clockType(13,C.gray,.medium)
+                        Text(time(now,zone:city.zone)).clockType(19)
+                    }.frame(maxWidth:.infinity).accessibilityElement(children:.combine)
+                }
+            }
+        }.frame(width:306)
+    }
+
+    func stars(_ now:Date)->some View {
+        let paused=tile.motionPaused
+        let title=paused ? orbitText("Hareketi sürdür","Resume motion"):orbitText("Hareketi durdur","Pause motion")
+        return Button {
+            guard live,!reduceMotion else{return}
+            tile.motionPaused.toggle()
+        } label:{
+            AnimatedSky(running:moving && !paused,accent:tile.tint)
+        }.help(title).accessibilityLabel(title)
+        .onAppear {
+            guard live,!restoredStarChoice else{return}
+            if int("pause",0)==1 {tile.motionPaused=true}
+            restoredStarChoice=true
+        }
+        .onChange(of:reduceMotion,initial:true) {_,reduced in
+            if live {tile.motionAvailable = !reduced}
+        }
+    }
+}
+
+/// This is presentation time only. A hidden or paused animation has no
+/// elapsed catch-up; the first visible frame continues from the last pose.
+struct ClockStarMotion {
+    private(set) var anchor:Date?
+    private(set) var offset=4.0
+    func time(_ now:Date)->Double {
+        offset+max(0,anchor.map{now.timeIntervalSince($0)} ?? 0)
+    }
+    mutating func setRunning(_ running:Bool,at now:Date) {
+        guard running != (anchor != nil) else{return}
+        offset=time(now)
+        anchor=running ? now:nil
+    }
+}
+
+private struct AnimatedSky:View {
+    let running:Bool
+    let accent:Color
+    @State private var motion=ClockStarMotion()
+    var body:some View {
+        TimelineView(.animation(minimumInterval:1/60,paused:!running)) {frame in
+            SkyField(time:motion.time(frame.date),accent:accent)
+        }.onChange(of:running,initial:true) {_,active in motion.setRunning(active,at:.now)}
+    }
+}
+
+private struct SkyField:View {
+    let time:Double
+    let accent:Color
+    var body:some View {
+        Canvas {context,size in
+            let field=Path(roundedRect:CGRect(origin:.zero,size:size),cornerRadius:19,style:.continuous)
+            context.clip(to:field)
+            context.fill(field,with:.color(.rgb(0x090b1a)))
+            let glow=Gradient(colors:[accent.opacity(0.40),Color.rgb(0x544399).opacity(0.26),.clear])
+            let center=CGPoint(x:size.width*0.77,y:size.height*1.21)
+            context.fill(field,with:.radialGradient(glow,center:center,startRadius:0,endRadius:size.width*0.94))
+            for i in 1...149 {
+                let x=Double((i*173)%307)/307*size.width
+                let y=(sin(Double(i*i*73))*0.49+0.5)*size.height
+                let pulse=0.68+0.31*sin(time*Double(i%7+1)/4+Double(i))
+                let r=i%11==0 ? 1.5:0.76
+                let star=Path(ellipseIn:CGRect(x:x-r,y:y-r,width:2*r,height:2*r))
+                context.fill(star,with:.color(.white.opacity(pulse)))
+                if i%11==0 {
+                    let halo=Path(ellipseIn:CGRect(x:x-6,y:y-6,width:12,height:12))
+                    context.fill(halo,with:.radialGradient(Gradient(colors:[Color.white.opacity(pulse*0.36),.clear]),
+                                                          center:CGPoint(x:x,y:y),startRadius:0,endRadius:6))
+                }
+            }
+            let fly=time.truncatingRemainder(dividingBy:11)
+            if fly<1.2 {
+                let start=CGPoint(x:size.width-(fly-0.23)*size.width,y:(fly-0.23)*size.height)
+                let end=CGPoint(x:size.width-fly*size.width,y:fly*size.height)
+                var streak=Path()
+                streak.move(to:start)
+                streak.addLine(to:end)
+                context.stroke(streak,with:.linearGradient(Gradient(colors:[.clear,.white]),startPoint:start,endPoint:end),
+                               style:StrokeStyle(lineWidth:1.2,lineCap:.round))
+            }
+        }.contentShape(Rectangle())
     }
 }
 
@@ -298,26 +411,43 @@ private struct ClockEarth: View {
             func xy(_ lat: Double, _ lon: Double) -> CGPoint {
                 CGPoint(x:(lon+180)/360*size.width, y:(90-lat)/180*size.height)
             }
-            var night = Path()
-            for x in stride(from:-180, to:180, by:2) {
-                let lon = Double(x)
-                let h = (lon-sky.longitude)*ClockSun.degree
-                let boundary = atan(-cos(h)/tan(sky.declination))/ClockSun.degree
-                let y = xy(boundary,lon).y
-                night.addRect(CGRect(x:xy(0,lon).x,y:sky.declination > 0 ? y : 0,
-                                    width:size.width/180+0.25,height:sky.declination > 0 ? size.height-y : y))
+            let poleY=sky.declination>=0 ? size.height:0
+            let tangent=tan(sky.declination)
+            var night=Path()
+            night.move(to:CGPoint(x:0,y:poleY))
+            for n in 0...720 {
+                let lon=Double(n)*0.5-180
+                let h=(lon-sky.longitude)*ClockSun.degree
+                let angle=atan(-cos(h)/(tangent==0 ? 1e-12:tangent))
+                night.addLine(to:xy(angle/ClockSun.degree,lon))
             }
-            context.fill(night,with: .color(.black.opacity(0.27)))
+            night.addLine(to:CGPoint(x:size.width,y:poleY))
+            night.closeSubpath()
+            context.fill(night,with:.color(Color.rgb(0x091021).opacity(0.78)))
+            var dayDots=Path(),nightDots=Path()
             for (lat,lon) in Self.land {
-                let p = xy(Double(lat),Double(lon))
-                let day = sky.elevation(Double(lat),Double(lon)) > 0
-                context.fill(Path(ellipseIn: CGRect(x:p.x-1.23,y:p.y-1.23,width:2.46,height:2.46)),
-                             with:.color(day ? accent : .primary.opacity(0.34)))
+                let p=xy(Double(lat),Double(lon))
+                let area=CGRect(x:p.x-1.13,y:p.y-1.13,width:2.26,height:2.26)
+                if sky.elevation(Double(lat),Double(lon))>0 {dayDots.addEllipse(in:area)}
+                else {nightDots.addEllipse(in:area)}
             }
-            let sun = xy(sky.declination/ClockSun.degree, sky.longitude)
-            context.draw(Image(systemName:"sun.max.fill"), in:CGRect(x:sun.x-8,y:sun.y-8,width:16,height:16))
-            let location = xy(place.lat,place.lon)
-            context.fill(Path(ellipseIn: CGRect(x:location.x-3,y:location.y-3,width:6,height:6)),with: .color(.orange))
+            context.fill(dayDots,with:.color(accent))
+            context.fill(nightDots,with:.color(Color.rgb(0xa3add1).opacity(0.64)))
+            let sun=xy(sky.declination/ClockSun.degree,sky.longitude)
+            // Wrap the marker at the date line to keep both edge halves visible.
+            for shift in [-size.width,0,size.width] {
+                let c=CGPoint(x:sun.x+shift,y:sun.y)
+                let disk=Path(ellipseIn:CGRect(x:c.x-5,y:c.y-5,width:10,height:10))
+                context.fill(disk,with:.color(.rgb(0xffcf75)))
+                context.stroke(disk,with:.color(.rgb(0x401905)),lineWidth:1)
+                let halo=Path(ellipseIn:CGRect(x:c.x-17,y:c.y-17,width:34,height:34))
+                context.fill(halo,with:.radialGradient(Gradient(colors:[Color.rgb(0xffcf75).opacity(0.5),.clear]),
+                                                        center:c,startRadius:1,endRadius:17))
+            }
+            let location=xy(place.lat,place.lon)
+            let pin=Path(ellipseIn:CGRect(x:location.x-3.8,y:location.y-3.8,width:7.6,height:7.6))
+            context.stroke(pin,with:.color(.black),lineWidth:3)
+            context.fill(pin,with:.color(.rgb(0xff765b)))
         }.clipShape(RoundedRectangle(cornerRadius: 15))
     }
 }

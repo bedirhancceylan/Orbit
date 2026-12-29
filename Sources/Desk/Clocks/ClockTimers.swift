@@ -3,256 +3,462 @@ import AppKit
 import Engine
 import UniformTypeIdentifiers
 
-extension ClockTile {
-    var run: ClockRun { ClockRun(tile.options) }
-
-    func toggleRun() {
-        guard !tile.isPreview else { return }
-        run.toggle(Date.now, options: &tile.options)
-    }
-
-    func resetRun() {
-        lastStep = nil
-        reminder = nil
-        ClockRun.reset(&tile.options)
-    }
-
-    func controls() -> some View {
-        HStack(spacing: 9) {
-            button(run.running ? "pause.fill" : "play.fill", run.running ? "Duraklat" : "Başlat", toggleRun)
-            button("arrow.counterclockwise", "Sıfırla", resetRun)
+struct ClockLaps {
+    let totals:[TimeInterval]
+    let splits:[TimeInterval]
+    init(_ raw:String) {
+        var clean=[TimeInterval](),intervals=[TimeInterval]()
+        for part in raw.split(separator:",") {
+            let last=clean.last ?? 0
+            guard let value=Double(part),value.isFinite,(last...1e12).contains(value) else{continue}
+            clean.append(value)
+            intervals.append(value-last)
         }
+        totals=clean
+        splits=intervals
     }
-
-    private var lapTotals: [TimeInterval] {
-        (tile.options["laps"] ?? "").split(separator: ",").compactMap { Double($0) }
-    }
-
-    private func exportLaps(_ totals: [TimeInterval], _ splits: [TimeInterval]) {
-        guard !tile.isPreview else { return }
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Turlar.csv"
-        panel.allowedContentTypes = [.commaSeparatedText]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        var csv = "Tur,Süre (sn),Toplam (sn)\n"
+    var csv:String {
+        var result="Tur,Süre (sn),Toplam (sn)\n"
         for i in totals.indices {
-            csv += String(format: "%d,%.2f,%.2f\n", i+1, splits[i], totals[i])
+            result += String(format:"%d,%.2f,%.2f\n",i+1,splits[i],totals[i])
         }
-        do { try csv.write(to: url, atomically: true, encoding: .utf8) }
-        catch { exportError = error.localizedDescription }
-    }
-
-    func stopwatch() -> some View {
-        let totals = lapTotals
-        let splits = totals.indices.map { totals[$0] - ($0 > 0 ? totals[$0-1] : 0) }
-        let best = splits.min(), worst = splits.max()
-        return VStack(spacing: 10) {
-            HStack {
-                Label("Kronometre", systemImage: "stopwatch").font(.headline)
-                Spacer()
-                Button("CSV") { exportLaps(totals, splits) }.disabled(totals.isEmpty).help("Turları kaydet")
-            }
-            timeline(run.running ? 1/30 : 60) { now in
-                Text(ClockMath.stopwatch(run.elapsed(now))).monospacedDigit()
-                    .font(.system(size: 52,weight: .medium,design: .rounded)).lineLimit(1).minimumScaleFactor(0.62)
-            }
-            HStack {
-                controls()
-                Spacer()
-                Button {
-                    let total = run.elapsed(.now)
-                    tile.options["laps"] = (tile.options["laps"] ?? "") + (totals.isEmpty ? "" : ",") + String(total)
-                } label: {
-                    Label("Tur", systemImage: "flag.fill").padding(.vertical, 7).padding(.horizontal, 15)
-                        .background(tile.tint.opacity(0.23), in: Capsule())
-                }.disabled(!run.running)
-            }
-            Divider()
-            HStack {
-                Text("TUR")
-                Spacer()
-                Text("SÜRE")
-                Text("TOPLAM").frame(width: 110, alignment: .trailing)
-            }.font(.caption.bold()).foregroundStyle(.secondary)
-            ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(totals.indices.reversed(), id: \.self) { i in
-                        HStack {
-                            Text(String(format: "%02d", i+1))
-                            Spacer()
-                            Text(ClockMath.stopwatch(splits[i]))
-                            Text(ClockMath.stopwatch(totals[i])).frame(width: 110, alignment: .trailing)
-                        }.font(.body.monospacedDigit()).foregroundStyle(splits.count > 1 && splits[i] == best
-                                  ? Color.green : (splits.count > 1 && splits[i] == worst ? .red : .primary))
-                    }
-                }
-            }
-        }.alert("CSV kaydedilemedi", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-            Button("Tamam") { exportError = nil }
-        } message: { Text(exportError ?? "") }
-    }
-
-    private func cycle(_ date: Date) -> ClockCycle {
-        ClockCycle(elapsed: run.elapsed(date), focusSeconds: tile.phaseSeconds("focus", 25),
-                   restSeconds: tile.phaseSeconds("rest", 5), longSeconds: tile.phaseSeconds("long", 15))
-    }
-
-    func pomodoro(_ now: Date) -> some View {
-        let current = cycle(now)
-        let accent: Color = current.focus ? tile.tint : .mint
-        return HStack(spacing: 18) {
-            ZStack {
-                Circle().stroke(.primary.opacity(0.12), lineWidth: 5)
-                Circle().trim(from: 0, to: current.remaining / current.length)
-                    .stroke(accent, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-                Text(ClockMath.mmss(current.remaining))
-                    .font(.system(size: current.length >= 60000 ? 23 : current.length >= 6000 ? 27 : 32, weight: .semibold, design: .rounded))
-                    .monospacedDigit().lineLimit(1)
-            }.frame(width: 126, height: 126)
-            VStack(alignment: .leading, spacing: 11) {
-                HStack {
-                    Text(current.focus ? "Odak" : (current.round < 3 ? "Mola" : "Uzun mola")).font(.title3.bold())
-                    Spacer()
-                    button("slider.horizontal.3", "Süreler") { showOptions.toggle() }
-                        .popover(isPresented: $showOptions) {
-                            TimeSettingsPanel { PhaseEditor(tile:tile) }
-                        }
-                }
-                HStack(spacing: 7) {
-                    ForEach(0..<4) { i in
-                        Capsule().fill(i <= current.round ? accent : Color.primary.opacity(0.13)).frame(height: 6)
-                    }
-                }
-                HStack {
-                    controls()
-                    Spacer()
-                    button("forward.end.fill", "Sonraki aşama") {
-                        let instant = Date.now
-                        let next = run.elapsed(instant) + cycle(instant).remaining
-                        var options = tile.options
-                        options["elapsed"] = String(next)
-                        options["anchor"] = run.running ? String(instant.timeIntervalSince1970) : nil
-                        lastStep = nil
-                        tile.options = options
-                    }
-                }
-            }
-        }
-    }
-
-    var soundToggle: some View {
-        Toggle("Geçiş sesi", isOn: Binding(get: { int("sound", 1) == 1 }, set: { tile.options["sound"] = $0 ? "1" : "0" }))
-    }
-
-    func countdown(_ now: Date) -> some View {
-        let initial = Calendar.current.dateInterval(of: .year, for: now)?.end ?? now.addingTimeInterval(86400)
-        let target = Date(timeIntervalSince1970: ClockMath.timestamp(tile.options["target"]) ?? initial.timeIntervalSince1970)
-        let started = Date(timeIntervalSince1970: ClockMath.timestamp(tile.options["since"]) ?? now.timeIntervalSince1970)
-        let duration = target.timeIntervalSince(started)
-        let diff = max(0, Int(ceil(target.timeIntervalSince(now))))
-        let values = [diff/86400, (diff/3600)%24, (diff/60)%60, diff%60]
-        return VStack(spacing: 9) {
-            HStack {
-                Text(tile.options["title"] ?? "Yeni yıl").font(.headline).lineLimit(1)
-                Spacer()
-                Text(target.formatted(.dateTime.day().month(.abbreviated).year().hour().minute().locale(ClockMath.tr))).font(.caption).foregroundStyle(.secondary)
-                button("pencil", "Hedefi düzenle") { showOptions.toggle() }
-                    .popover(isPresented: $showOptions) {
-                        VStack(spacing: 14) {
-                            TextField("Başlık", text: value("title", "Yeni yıl")).textFieldStyle(.roundedBorder)
-                            DatePicker("Hedef", selection: Binding(get: { target }, set: { newDate in
-                                tile.options["target"] = String(newDate.timeIntervalSince1970)
-                                tile.options["since"] = String(Date.now.timeIntervalSince1970)
-                            }), displayedComponents: [.date, .hourAndMinute])
-                            Button("Tamam") { showOptions = false }.buttonStyle(.borderedProminent)
-                        }.padding().frame(width: 300)
-                    }
-            }
-            HStack {
-                ForEach(0..<4) { i in
-                    VStack(spacing: 2) {
-                        Text(String(format: "%02d", values[i])).font(.system(size: 34,weight: .semibold,design: .rounded))
-                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                        Text(["GÜN", "SAAT", "DAKİKA", "SANİYE"][i]).font(.caption2.bold()).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity)
-                }
-            }
-            if diff == 0 {
-                Text("Süre doldu").font(.caption.bold()).foregroundStyle(tile.tint)
-            } else {
-                ProgressView(value: min(1, max(0, now.timeIntervalSince(started) / max(1, duration)))).progressViewStyle(.linear)
-            }
-        }.onAppear {
-            guard tile.options["target"] == nil, !tile.isPreview else { return }
-            tile.options["target"] = String(target.timeIntervalSince1970)
-            tile.options["since"] = String(now.timeIntervalSince1970)
-        }
-    }
-
-    func progress(_ now: Date) -> some View {
-        let units: [Calendar.Component] = [.year, .month, .weekOfYear, .day]
-        return VStack(spacing: 15) {
-            ForEach(0..<4) { i in
-                let fraction = ClockMath.progress(units[i], now)
-                HStack(spacing: 8) {
-                    Text(["Yıl", "Ay", "Hafta", "Gün"][i]).fontWeight(.semibold).frame(width: 43, alignment: .leading)
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.primary.opacity(0.1))
-                            Capsule().fill(tile.tint.gradient).frame(width: geo.size.width * fraction)
-                        }
-                    }.frame(height: 9)
-                    Text(String(format: "%%%.1f", fraction*100)).monospacedDigit().frame(width: 58, alignment: .trailing)
-                }
-            }
-        }
-    }
-
-    func day(_ now: Date) -> some View {
-        let p = ClockMath.progress(.day, now)
-        let remaining = Int(ceil((Calendar.current.dateInterval(of: .day, for: now)?.end.timeIntervalSince(now) ?? 0)/60))
-        return VStack(spacing: 8) {
-            HStack {
-                Text(dateLabel(now)).font(.headline)
-                Spacer()
-                Text(time(now)).monospacedDigit().foregroundStyle(.secondary)
-            }
-            ClockArc(fraction: p, solar: false)
-            HStack(alignment: .firstTextBaseline) {
-                Text(String(format: "%%%.1f", p*100)).font(.system(size: 31,weight: .bold,design: .rounded))
-                Spacer()
-                Text("\(remaining/60) sa \(remaining%60) dk kaldı").monospacedDigit().foregroundStyle(.secondary)
-            }
-        }
+        return result
     }
 }
 
-struct ClockArc: View {
-    let fraction: Double
-    let solar: Bool
-    var body: some View {
-        GeometryReader { geo in
-            let w = max(0, geo.size.width - 32)
-            let h = max(0, geo.size.height - 28)
-            let day = solar || (0.25...0.75).contains(fraction)
-            ZStack(alignment: .topLeading) {
-                Canvas { context, size in
-                    func point(_ p: Double) -> CGPoint { CGPoint(x: 16 + w*p, y: 14 + h*(1-sin(p * .pi))) }
-                    var path = Path(), done = Path()
-                    path.move(to: point(0)); done.move(to: point(0))
-                    for i in 1...120 {
-                        let p = Double(i)/120
-                        path.addLine(to: point(p))
-                        if p <= fraction { done.addLine(to: point(p)) }
+extension ClockTile {
+    var run:ClockRun {ClockRun(tile.options)}
+
+    func toggleRun() {
+        guard live else{return}
+        run.toggle(Date.now,options:&tile.options)
+    }
+
+    func resetRun() {
+        guard live else{return}
+        lastStep=nil
+        reminder=nil
+        ClockRun.reset(&tile.options)
+    }
+
+    func controls(_ accent:Color=C.mint,size:CGFloat=36)->some View {
+        HStack(spacing:9) {
+            button(run.running ? "pause.fill":"play.fill",
+                   run.running ? orbitText("Duraklat","Pause"):orbitText("Başlat","Start"),
+                   color:C.black,fill:accent,size:size,toggleRun)
+            button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:size,resetRun)
+        }
+    }
+
+    private func exportLaps(_ laps:ClockLaps) {
+        guard live,!laps.totals.isEmpty else{return}
+        let panel=NSSavePanel()
+        panel.nameFieldStringValue=orbitText("Turlar.csv","Laps.csv")
+        panel.allowedContentTypes=[.commaSeparatedText]
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        do {try laps.csv.write(to:url,atomically:true,encoding:.utf8)}
+        catch {exportError=orbitText("Turlar kaydedilemedi. Başka bir klasör seç.","Couldn’t save laps. Choose another folder.")}
+    }
+
+    private func durationText(_ elapsed:TimeInterval)->String {
+        let text=ClockMath.stopwatch(elapsed)
+        return text.replacingOccurrences(of:".",with:OrbitFormat.current.numberLocale.decimalSeparator ?? ".")
+    }
+
+    func stopwatch()->some View {
+        let laps=ClockLaps(tile.options["laps"] ?? "")
+        return VStack(spacing:10) {
+            HStack {
+                Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
+                Spacer()
+                Button {exportLaps(laps)} label:{
+                    Label("CSV",systemImage:"square.and.arrow.up")
+                        .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
+                        .background(C.plate,in:Capsule())
+                }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
+            }
+            TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
+                let elapsed=run.elapsed(instant ?? frame.date)
+                VStack(spacing:10) {
+                    Text(durationText(elapsed)).clockType(62,C.white,.medium,minimum:0.4).frame(height:69)
+                    if laps.totals.isEmpty {
+                        stopwatchTicks(elapsed.truncatingRemainder(dividingBy:60)).frame(height:60)
                     }
-                    context.stroke(path, with: .color(.primary.opacity(0.25)), style: StrokeStyle(lineWidth: 2,dash:[3,5]))
-                    context.stroke(done, with: .linearGradient(Gradient(colors: [.indigo,.pink,.orange,.yellow]), startPoint: point(0), endPoint: point(1)), lineWidth: 3)
                 }
-                Image(systemName: day ? "sun.max.fill" : "moon.stars.fill")
-                    .font(.system(size: 24)).foregroundStyle(day ? Color.orange : Color.indigo)
-                    .shadow(color: (day ? Color.orange : .indigo).opacity(0.6), radius: 8)
-                    .position(x: 16 + w*fraction, y: 14 + h*(1-sin(fraction * .pi)))
+            }
+            HStack {
+                controls(C.ice,size:40)
+                Spacer()
+                Button {
+                    guard live,run.running else{return}
+                    let total=run.elapsed(.now)
+                    guard total >= (laps.totals.last ?? 0) else{return}
+                    let previous=tile.options["laps"] ?? ""
+                    tile.options["laps"]=previous+(previous.isEmpty ? "":",")+String(total)
+                } label:{
+                    Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
+                        .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
+                }.disabled(!run.running)
+            }
+            if !laps.totals.isEmpty {lapHistory(laps)}
+        }.padding(.horizontal,8).padding(.vertical,6)
+        .alert(orbitText("CSV kaydedilemedi","Couldn’t save CSV"),
+               isPresented:Binding(get:{exportError != nil},set:{if !$0 {exportError=nil}})) {
+            Button(orbitText("Tamam","OK")) {exportError=nil}
+        } message:{Text(exportError ?? "")}
+    }
+
+    private func stopwatchTicks(_ seconds:Double)->some View {
+        Canvas {ctx,size in
+            for i in 0...60 {
+                let x=1+Double(i)*(size.width-2)/60
+                let h:CGFloat=i%5==0 ? 37:20
+                var tick=Path()
+                tick.move(to:CGPoint(x:x,y:size.height-h))
+                tick.addLine(to:CGPoint(x:x,y:size.height-1))
+                ctx.stroke(tick,with:.color(Double(i)<=seconds ? C.ice:i%5==0 ? C.gray:C.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
+            }
+            let x=1+(size.width-2)*seconds/60
+            var hand=Path()
+            hand.move(to:CGPoint(x:x,y:1))
+            hand.addLine(to:CGPoint(x:x,y:size.height-1))
+            ctx.stroke(hand,with:.color(C.ice),style:.init(lineWidth:2,lineCap:.round))
+        }.accessibilityHidden(true)
+    }
+
+    private func lapHistory(_ laps:ClockLaps)->some View {
+        let best=laps.splits.min(),worst=laps.splits.max()
+        return VStack(spacing:6) {
+            HStack {
+                Text(orbitText("Tur","Lap"))
+                Spacer()
+                Text(orbitText("Süre","Split"))
+                Text(orbitText("Toplam","Total")).frame(width:115,alignment:.trailing)
+            }.clockType(13,C.gray,.medium).padding(.trailing,8)
+            ScrollView {
+                LazyVStack(spacing:5) {
+                    ForEach(laps.totals.indices.reversed(),id:\.self) {i in
+                        let fastest=best != worst && laps.splits[i]==best
+                        let slowest=best != worst && laps.splits[i]==worst
+                        HStack {
+                            Text(String(format:"%02d",i+1)).clockType(14,C.gray,.medium)
+                            if fastest || slowest {
+                                Image(systemName:fastest ? "arrow.down":"arrow.up")
+                                    .clockType(11,fastest ? C.mint:C.ember)
+                                    .accessibilityLabel(fastest ? orbitText("En kısa","Fastest"):orbitText("En uzun","Slowest"))
+                            }
+                            Spacer()
+                            Text(durationText(laps.splits[i]))
+                                .clockType(16,fastest ? C.mint:slowest ? C.ember:C.white)
+                            Text(durationText(laps.totals[i])).clockType(16,C.gray,.regular)
+                                .frame(width:115,alignment:.trailing)
+                        }.frame(height:20)
+                    }
+                }.padding(.trailing,8).scrollTargetLayout()
+            }.frame(height:120).scrollTargetBehavior(.viewAligned)
+        }
+    }
+
+    private func cycle(_ date:Date)->ClockCycle {
+        ClockCycle(elapsed:run.elapsed(date),focusSeconds:tile.phaseSeconds("focus",25),
+                   restSeconds:tile.phaseSeconds("rest",5),longSeconds:tile.phaseSeconds("long",15))
+    }
+    private func nextPhase() {
+        guard live else{return}
+        let now=Date.now
+        let next=(run.elapsed(now)+cycle(now).remaining).rounded()
+        var options=tile.options
+        options["elapsed"]=String(next)
+        options["anchor"]=run.running ? String(now.timeIntervalSince1970):nil
+        lastStep=nil
+        tile.options=options
+    }
+
+    func pomodoro(_ now:Date)->some View {
+        let current=cycle(now)
+        let accent=current.focus ? C.ember:C.mint
+        let label=current.focus ? orbitText("Odak","Focus")
+            :current.round<3 ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
+        return HStack(spacing:18) {
+            ZStack {
+                let longBreak = !current.focus && current.round==3
+                if !longBreak {PhaseRing(fraction:current.remaining/current.length,accent:accent)}
+                VStack(spacing:6) {
+                    if longBreak {
+                        Image(systemName:"pause.circle.fill").font(.system(size:34,weight:.medium))
+                            .foregroundStyle(accent).accessibilityHidden(true)
+                    }
+                    Text(ClockMath.mmss(current.remaining))
+                        .clockType(longBreak ? 38:33,C.white,.semibold,minimum:0.55).frame(width:longBreak ? 128:102)
+                }
+            }.frame(width:131,height:131)
+            VStack(alignment:.leading,spacing:15) {
+                HStack(spacing:4) {
+                    Text(label).clockType(21,accent)
+                    Spacer(minLength:0)
+                    button("slider.horizontal.3",orbitText("Süreler","Durations")) {showOptions.toggle()}
+                        .popover(isPresented:$showOptions) {
+                            TimeSettingsPanel {PhaseEditor(tile:tile)}
+                        }
+                }
+                HStack(spacing:5) {
+                    ForEach(0..<4) {i in
+                        Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
+                    }
+                }.accessibilityElement().accessibilityLabel(orbitText("Tur","Round"))
+                    .accessibilityValue("\(current.round+1) / 4")
+                HStack {
+                    controls(accent,size:39)
+                    Spacer()
+                    button("forward.end.fill",orbitText("Sonraki aşama","Next phase"),size:39,nextPhase)
+                }
+            }
+        }.padding(.horizontal,7)
+    }
+
+    var soundToggle:some View {
+        Toggle(orbitText("Geçiş sesi","Transition sound"),isOn:Binding(get:{int("sound",1)==1},
+               set:{tile.options["sound"]=$0 ? "1":"0"}))
+    }
+
+    @ViewBuilder func countdown(_ now:Date)->some View {
+        let target=ClockDeadline.target(tile.options,now:now,preview:tile.isPreview)
+        if let target {
+            let state=ClockDeadline(now:now,target:target)
+            let title=(tile.options["title"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+            let fallback=tile.isPreview ? orbitText("Yeni yıl","New Year"):orbitText("Geri sayım","Countdown")
+            VStack(spacing:4) {
+                HStack {
+                    Text(title.isEmpty ? fallback:title).clockType(17,C.gold).help(title)
+                    Spacer(minLength:0)
+                    button("pencil",orbitText("Tarihi düzenle","Edit date")) {showOptions.toggle()}
+                        .popover(isPresented:$showOptions) {ClockDateEditor(tile:tile,date:target)}
+                }
+                if state.finished {
+                    Text(orbitText("Süre doldu","Time’s up")).clockType(34,C.white,.medium)
+                        .frame(maxWidth:.infinity,minHeight:64,alignment:.leading)
+                } else {
+                    HStack(alignment:.lastTextBaseline,spacing:8) {
+                        ForEach(state.leading..<4,id:\.self) {i in
+                            let main=i==state.leading
+                            VStack(spacing:0) {
+                                Text(main ? String(state.values[i]):String(format:"%02d",state.values[i]))
+                                    .clockType(main ? 43:25,main ? C.white:C.gray,.semibold,minimum:0.42)
+                                    .frame(height:main ? 50:36)
+                                Text(state.name(i)).clockType(13,main ? C.gold:C.gray,.medium)
+                            }.frame(maxWidth:.infinity)
+                        }
+                    }.frame(height:65)
+                }
+                HStack {
+                    Text(OrbitFormat.current.date(target,template:"d MMMM y")+" · "+time(target))
+                        .clockType(13,C.gray,.medium)
+                    Spacer(minLength:5)
+                    if !state.finished,let stamp=ClockMath.timestamp(tile.options["since"]),target.timeIntervalSince1970>stamp {
+                        let progress=(now.timeIntervalSince1970-stamp)/(target.timeIntervalSince1970-stamp)
+                        ClockRail(fraction:min(1,max(0,progress)),tint:C.gold,count:23)
+                            .frame(width:86,height:8)
+                    }
+                }.frame(height:22)
+            }.padding(.horizontal,8)
+        } else {
+            VStack(spacing:14) {
+                Text(orbitText("Tarihe geri sayım","Event countdown")).clockType(20)
+                Button {showOptions.toggle()} label:{
+                    Label(orbitText("Tarih seç","Choose date"),systemImage:"calendar")
+                        .clockType(15,C.black).padding(.horizontal,19)
+                        .frame(height:38).background(C.gold,in:Capsule())
+                }.popover(isPresented:$showOptions){ClockDateEditor(tile:tile,date:now)}
             }
         }
+    }
+
+    func progress(_ now:Date)->some View {
+        let units:[Calendar.Component]=[.year,.month,.weekOfYear,.day]
+        let labels=OrbitLanguage.english ? ["Year","Month","Week","Day"]:["Yıl","Ay","Hafta","Gün"]
+        let colors=[C.violet,C.ice,C.mint,C.gold]
+        return VStack(spacing:3) {
+            ForEach(units.indices,id:\.self) {i in
+                ClockPeriodRow(label:labels[i],color:colors[i],now:now,
+                               interval:civilCalendar.dateInterval(of:units[i],for:now),twelveHour:twelveHour)
+            }
+        }.padding(.horizontal,7)
+    }
+
+    func day(_ now:Date)->some View {
+        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:tile.options["pZone"],twelveHour:tile.options["12h"]))
+    }
+}
+
+struct ClockDeadline {
+    let values:[Int]
+    let leading:Int
+    var finished:Bool {values.allSatisfy{$0==0}}
+    static func target(_ options:[String:String],now:Date,preview:Bool)->Date? {
+        if let stamp=ClockMath.timestamp(options["target"]) {return Date(timeIntervalSince1970:stamp)}
+        return preview ? Calendar(identifier:.gregorian).dateInterval(of:.year,for:now)?.end:nil
+    }
+    init(now:Date,target:Date) {
+        let diff=max(0,Int(ceil(target.timeIntervalSince(now))))
+        values=[diff/86400,(diff/3600)%24,(diff/60)%60,diff%60]
+        leading=values.firstIndex(where:{$0>0}) ?? 3
+    }
+    func name(_ index:Int)->String {
+        let en=values[index]==1 ? ["Day","Hour","Minute","Second"]:["Days","Hours","Minutes","Seconds"]
+        return orbitText(["Gün","Saat","Dakika","Saniye"][index],en[index])
+    }
+}
+
+private struct ClockDateEditor:View {
+    @ObservedObject var tile:Tile
+    @State private var target:Date
+    @State private var title:String
+    @Environment(\.dismiss) private var dismiss
+    init(tile:Tile,date:Date) {
+        self.tile=tile
+        _target=State(initialValue:date)
+        _title=State(initialValue:tile.options["title"] ?? "")
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text(orbitText("Tarih seç","Choose date")).font(.headline)
+            TextField(orbitText("Başlık","Title"),text:$title).textFieldStyle(.roundedBorder)
+            DatePicker(orbitText("Hedef","Deadline"),selection:$target,displayedComponents:[.date,.hourAndMinute])
+            HStack {
+                Spacer()
+                Button(orbitText("Vazgeç","Cancel")) {dismiss()}.keyboardShortcut(.cancelAction)
+                Button(orbitText("Tamam","Done")) {
+                    guard !tile.isPreview else{return}
+                    var options=tile.options
+                    options["title"]=title.isEmpty ? nil:title
+                    if ClockMath.timestamp(options["target"]) != target.timeIntervalSince1970 {
+                        let wholeMinute=floor(target.timeIntervalSince1970/60)*60
+                        options["target"]=String(wholeMinute)
+                        options["since"]=String(Date.now.timeIntervalSince1970)
+                    }
+                    tile.options=options
+                    dismiss()
+                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }.clockPanel(width:324)
+    }
+}
+
+private struct ClockPeriodRow:View {
+    let label:String
+    let color:Color
+    let now:Date
+    let interval:DateInterval?
+    let twelveHour:Bool
+    @State private var open=false
+    private var usable:DateInterval? {
+        guard let interval,interval.duration>0 else{return nil}
+        return interval
+    }
+    var body:some View {
+        Button {open=true} label:{
+            HStack(spacing:9) {
+                Text(label).clockType(15,ClockInk.gray,.medium).frame(width:51,alignment:.leading)
+                if let span=usable {
+                    let progress=now.timeIntervalSince(span.start)/span.duration
+                    ClockRail(fraction:progress,tint:color,count:36).frame(height:14)
+                    Text(ClockInk.percent(progress)).clockType(17,color).frame(width:63,alignment:.trailing)
+                } else {
+                    Spacer()
+                    Text("—").clockType(17,ClockInk.gray)
+                }
+            }.frame(height:30).contentShape(Rectangle())
+        }.disabled(usable==nil)
+        .popover(isPresented:$open) {
+            if let span=usable {
+                let minutes=max(0,Int(ceil(span.end.timeIntervalSince(now)/60)))
+                VStack(alignment:.leading,spacing:12) {
+                    Text(label).font(.headline)
+                    LabeledContent(orbitText("Başlangıç","Start"),value:date(span.start))
+                    LabeledContent(orbitText("Bitiş","End"),value:date(span.end))
+                    Divider()
+                    LabeledContent(orbitText("Kalan","Remaining"),value:ClockInk.duration(minutes))
+                }.monospacedDigit().clockPanel(width:310)
+            }
+        }
+    }
+    private func date(_ instant:Date)->String {
+        OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
+    }
+}
+
+private struct PhaseRing:View {
+    let fraction:Double
+    let accent:Color
+    var body:some View {
+        Canvas {ctx,size in
+            let center=CGPoint(x:size.width/2,y:size.height/2)
+            let radius=min(size.width,size.height)/2-2
+            for i in 0..<60 where i%15 != 14 {
+                let angle=Double(i)*Double.pi/30
+                func point(_ r:CGFloat)->CGPoint {
+                    CGPoint(x:center.x+r*sin(angle),y:center.y-r*cos(angle))
+                }
+                var path=Path()
+                path.move(to:point(radius-(i%5==0 ? 11:7)))
+                path.addLine(to:point(radius))
+                let color=Double(i)<fraction*60 ? accent:ClockInk.track
+                ctx.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:i%5==0 ? 3.5:2.1,lineCap:.round))
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+struct ClockArc:View {
+    let fraction:Double
+    let solar:Bool
+    var body:some View {
+        Canvas {ctx,size in
+            let amount=min(1,max(0,fraction))
+            let inset:CGFloat=solar ? 15:8
+            let w=max(0,size.width-inset*2),h=max(0,size.height-inset*2)
+            let base=size.height-inset
+            func point(_ p:Double)->CGPoint {
+                CGPoint(x:inset+w*p,y:base-h*sin(p*Double.pi))
+            }
+            func path(_ progress:Double)->Path {
+                var p=Path()
+                p.move(to:point(0))
+                for n in 1...180 {p.addLine(to:point(Double(n)/180*progress))}
+                return p
+            }
+            let colors=solar ? [ClockInk.gold,ClockInk.ember]:[ClockInk.ice,ClockInk.violet]
+            let gradient=Gradient(colors:colors)
+            if solar {
+                var shade=path(1)
+                shade.closeSubpath()
+                let light=Gradient(colors:[ClockInk.gold.opacity(0.17),ClockInk.gold.opacity(0)])
+                ctx.fill(shade,with:.linearGradient(light,startPoint:point(0.5),endPoint:CGPoint(x:size.width/2,y:base)))
+                for i in 0...24 {
+                    let x=inset+Double(i)*w/24
+                    let tall=i%6==0
+                    var tick=Path()
+                    tick.move(to:CGPoint(x:x,y:base+5))
+                    tick.addLine(to:CGPoint(x:x,y:base+(tall ? 12:8)))
+                    ctx.stroke(tick,with:.color(ClockInk.gray.opacity(tall ? 0.8:0.5)),
+                               style:.init(lineWidth:1.25,lineCap:.round))
+                }
+            }
+            let stroke=StrokeStyle(lineWidth:solar ? 3.5:4.5,lineCap:.round)
+            ctx.stroke(path(1),with:.color(ClockInk.track),style:stroke)
+            if amount>0 {
+                ctx.stroke(path(amount),with:.linearGradient(gradient,startPoint:point(0),endPoint:point(1)),style:stroke)
+            }
+            let cursor=point(amount)
+            let r:CGFloat=solar ? 7.5:5.5
+            let disc=Path(ellipseIn:CGRect(x:cursor.x-r,y:cursor.y-r,width:r*2,height:r*2))
+            if solar {
+                let halo=Path(ellipseIn:CGRect(x:cursor.x-15,y:cursor.y-15,width:30,height:30))
+                let glow=Gradient(colors:[ClockInk.gold.opacity(0.54),.clear])
+                ctx.fill(halo,with:.radialGradient(glow,center:cursor,startRadius:2,endRadius:15))
+            }
+            ctx.stroke(disc,with:.color(ClockInk.black),lineWidth:3)
+            ctx.fill(disc,with:.color(solar ? ClockInk.gold:ClockInk.white))
+        }.accessibilityHidden(true)
     }
 }

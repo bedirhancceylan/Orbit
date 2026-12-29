@@ -1,5 +1,6 @@
 import SwiftUI
 import EventKit
+import AppKit
 
 /// A day query runs only inside the popover after a user action. No event data enters Tile.options.
 struct ClockAgenda: View {
@@ -15,7 +16,11 @@ struct ClockAgenda: View {
         } label: {
             Image(systemName: "calendar.badge.clock").font(.title3).frame(width: 28,height: 28)
         }
-        .help("Günün etkinliklerini görüntüle")
+        .help(orbitText("Günün etkinlikleri","Day’s events"))
+        .accessibilityLabel(orbitText("Günün etkinlikleri","Day’s events"))
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in show=false}
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) {_ in show=false}
+        .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))) {_ in show=false}
         .disabled(preview)
         .popover(isPresented: $show) {
             if !preview {
@@ -30,53 +35,79 @@ private struct ClockAgendaDetails: View {
     @Binding var optedIn: Bool
     @State private var entries: [Entry] = []
     @State private var waiting = false
-    @State private var error: String?
+    private enum Issue {
+        case access,refresh
+        var title:String {
+            switch self {
+            case .access:return orbitText("Takvim erişimi kapalı","Calendar access off")
+            case .refresh:return orbitText("Yenilenemedi","Couldn’t refresh")
+            }
+        }
+    }
+    @State private var error:Issue?
 
     private struct Entry: Identifiable {
         let id = UUID()
-        let title: String
-        let start: String
+        let title: String?
+        let date: Date
+        let allDay: Bool
+        var start:String {allDay ? orbitText("Tüm gün","All day"):OrbitFormat.current.time(date)}
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(date.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(ClockMath.tr))).font(.headline)
+            Text(OrbitFormat.current.date(date)).font(.headline)
             if waiting { ProgressView().controlSize(.small) }
-            else if let error { Text(error).foregroundStyle(.secondary) }
+            else if let error {
+                Text(error.title).foregroundStyle(.secondary)
+                Button(orbitText("Tekrar dene","Retry")) {
+                    Task {await read(allowPrompt:false)}
+                }
+            }
             else if !optedIn {
-                Text("macOS takvimleri okumak için tam erişim ister. Yalnızca seçili gün okunur. Etkinlikler değiştirilmez ve kaydedilmez.")
-                Button("Takvim erişimi iste") {
+                Text(orbitText("macOS takvimleri okumak için tam erişim ister. Yalnızca seçili gün okunur. Etkinlikler değiştirilmez ve kaydedilmez.","macOS requires full access to read calendars. Orbit reads the selected day only and never changes or saves events."))
+                Button(orbitText("Takvim erişimi iste","Request calendar access")) {
                     Task { await read(allowPrompt: true) }
                 }.buttonStyle(.borderedProminent)
             } else {
                 if entries.isEmpty {
-                    Text("Bugün için etkinlik yok.").foregroundStyle(.secondary)
+                    Text(orbitText("Bugün için etkinlik yok.","No events for this day.")).foregroundStyle(.secondary)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
                             ForEach(entries) { item in
                                 HStack(alignment: .firstTextBaseline) {
                                     Text(item.start).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 58, alignment: .leading)
-                                    Text(item.title).lineLimit(3)
+                                    Text(item.title ?? orbitText("Başlıksız","Untitled")).lineLimit(3)
                                     Spacer(minLength: 0)
                                 }
                             }
                         }
                     }.frame(height: min(208, CGFloat(entries.count) * 50))
                 }
-                Button("Takvimi bu widget’ta gizle") {
+                Button(orbitText("Takvimi bu widget’ta gizle","Hide events on this widget")) {
                     optedIn = false
                     entries.removeAll()
                 }
             }
-        }.padding().frame(width: 280).fixedSize(horizontal: false, vertical: true)
+        }.clockPanel(width:292)
             .task { if optedIn { await read(allowPrompt: false) } }
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in ensurePermission()}
+            .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in ensurePermission()}
             .onDisappear { entries.removeAll() }
+    }
+
+    private func ensurePermission() {
+        guard optedIn,EKEventStore.authorizationStatus(for:.event) != .fullAccess else{return}
+        entries.removeAll()
+        optedIn=false
+        error = .access
     }
 
     @MainActor
     private func read(allowPrompt: Bool) async {
         waiting = true
+        error=nil
         defer { waiting = false }
         do {
             let store = EKEventStore()
@@ -86,16 +117,15 @@ private struct ClockAgendaDetails: View {
             guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
                   let day = Calendar.current.dateInterval(of: .day, for: date) else {
                 optedIn = false
-                error = "Takvimi okumak için macOS erişimi yok. Gün notları kullanılabilir."
+                error = .access
                 return
             }
             let filter = store.predicateForEvents(withStart: day.start, end: day.end, calendars: nil)
             let events = store.events(matching: filter).sorted { $0.startDate < $1.startDate }
             entries = events.map { event in
-                let time = event.startDate.formatted(.dateTime.hour().minute().locale(ClockMath.tr))
-                return Entry(title: event.title ?? "Başlıksız", start: event.isAllDay ? "Tüm gün" : time)
+                Entry(title:event.title,date:event.startDate,allDay:event.isAllDay)
             }
             optedIn = true
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = .refresh }
     }
 }
