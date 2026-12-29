@@ -54,7 +54,7 @@ struct GapEndRequest:Equatable {
         let entry=focus.gapEntry(tile)
         let known=entry?.spans.first?.start
         return GapRun(widget:tile.id,id:id,started:known,target:Double(tile.timer.activeDuration),
-                      originalLeave:nil,departure:nil)
+                      originalLeave:nil,departure:nil,unknownGoal:true)
     }
 
     @discardableResult func pauseGap(_ tile:Tile) -> Bool {
@@ -189,8 +189,19 @@ struct GapEndRequest:Equatable {
     }
 
     @discardableResult func confirmEndGap(_ tile:Tile,request:GapEndRequest) -> Bool {
-        guard takeDecision(tile,request) else {return false}
-        focus.finishInk(tile)
+        guard request.elapsed.isFinite,request.elapsed>=0,
+              (focus.gapEntry(tile)?.seconds ?? 0)==request.elapsed,
+              takeDecision(tile,request) else {return false}
+        if request.elapsed==0 {
+            // Reset also drops the unfinished, empty archive row.
+            tile.reset()
+            tile.gapRun=nil
+        } else {
+            var run=runForGap(tile)
+            run?.stoppedEarly=true
+            tile.gapRun=run
+            focus.finishInk(tile)
+        }
         publishGap()
         return true
     }

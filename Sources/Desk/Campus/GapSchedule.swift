@@ -73,6 +73,8 @@ struct GapRun:Codable,Equatable {
     var pausedAt:Date?
     var needsReview=false
     var withoutPlan=false
+    var stoppedEarly:Bool?
+    var unknownGoal:Bool?
 
     func belongs(to tile:Tile) -> Bool {
         tile.inkDesign == .gap && widget==tile.id && id==tile.timer.runID &&

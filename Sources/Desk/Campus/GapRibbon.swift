@@ -36,6 +36,7 @@ struct GapRibbon:View {
     let active:Bool
     let dragging:Bool
     let pulse:CGFloat
+    var early=false
     private struct Shift {
         let start:Double
         let from:Double
@@ -132,9 +133,9 @@ struct GapRibbon:View {
         let state:OrbitGapRibbon.State=ready ? .ready:finished ? .complete:mode == .paused ? .paused:.playing
         return OrbitGapRibbon(state:state,selection:selection,now:mark,busy:schedule,spans:history,
                               gaps:waits,departure:plan.limits.departure?.timeIntervalSince(origin),
-                              phase:0.07+phase/GapWave.period,active:motion,focused:active,
+                              phase:0.07+phase/GapWave.period,active:motion,focused:active,pressed:dragging,
                               reduceMotion:mode == .still,completion:emphasis,buffer:GapPlan.lead,
-                              highlight:pulse)
+                              highlight:pulse,early:early)
     }
 }
 

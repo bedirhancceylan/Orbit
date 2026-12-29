@@ -553,6 +553,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
     @Published private(set) var retryingSave=false
+    var gapSaveSettled:Bool {
+        hasStarted && pending==nil && writerTicket==nil && saveIssue==nil && !retryingSave
+    }
     private var discardOnQuit=false
     var quitting=false
     var recoveredCount=0
@@ -1161,6 +1164,12 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         save()
     }
     private func finishWrite(_ issue:LayoutFile.Problem?) {
+        // A completed focus card must see the last writer finish even when
+        // there was no preceding error or retry to publish a change.
+        if issue==nil && !retryingSave && saveIssue==nil && failure==nil &&
+            timed.values.contains(where:{$0.inkDesign == .gap && $0.timer.phase == .finished}) {
+            objectWillChange.send()
+        }
         if retryingSave {retryingSave=false}
         if saveIssue != issue {saveIssue=issue}
         if let issue {

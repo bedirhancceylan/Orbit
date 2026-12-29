@@ -20,6 +20,16 @@
 
 *macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
 
+## Erken bitirirsen ne kaydedilir?
+
+**Bitir**’e dört saniye sonra basarsan **4 sn kaydet** seçeneğini görürsün. Onay vermeni beklerken geçen süre ve molalar toplama girmez. Kaydın tamamlandığında **Kaydedildi** yazısı görünür ve **Yeni aralık** düğmesi açılır.
+
+<img src="../assets/cards/boslugum-erken.png" width="352" alt="Dört saniyelik odak kaydedildi. Hedef 25 dakika olarak kaldı ve Yeni aralık düğmesi etkin.">
+
+*Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-erken-en.png)*
+
+Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre geçmediyse kart başa döner ve geçmişe kayıt eklenmez.
+
 ## Süre nasıl belirlenir?
 
 Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 01.14’teyse iki dakika pay bırakır. Saat 00.19’u birkaç saniye geçtiğinde 01.12’ye kadar **52 tam dakika** kalır.

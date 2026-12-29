@@ -232,9 +232,11 @@ struct InkGap:View {
     }
     private var origin:Date {
         if tile.timer.phase == .ready {return now}
-        if let run=tile.gapRun {return run.origin(at:now,fallback:reference)}
-        let start=min(now,desk.focus.gapEntry(tile)?.spans.first?.start ?? reference)
-        return start+floor(now.timeIntervalSince(start)/GapPlan.horizon)*GapPlan.horizon
+        let finished=tile.timer.phase == .finished || tile.timer.ringing
+        let anchor=finished ? desk.focus.gapEntry(tile)?.spans.last?.end ?? now:now
+        if let run=tile.gapRun {return run.origin(at:anchor,fallback:reference)}
+        let start=min(anchor,desk.focus.gapEntry(tile)?.spans.first?.start ?? reference)
+        return start+floor(anchor.timeIntervalSince(start)/GapPlan.horizon)*GapPlan.horizon
     }
 
     var body:some View {

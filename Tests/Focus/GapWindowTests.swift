@@ -306,3 +306,127 @@ extension GapWindowTests {
         XCTAssertEqual(s.desk.focus.archive.completedCount,1)
     }
 }
+
+extension GapWindowTests {
+    @MainActor func testB21ConfirmationDelayDoesNotAddTimeOrShiftTheResult() async throws {
+        let s=Scenario()
+        XCTAssertTrue(s.start())
+        let id=try XCTUnwrap(s.tile.timer.runID)
+        s.advance(4)
+        let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+        let stop=s.now
+        s.advance(70)
+        XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+        XCTAssertFalse(s.desk.confirmEndGap(s.tile,request:request))
+        let row=try XCTUnwrap(s.desk.focus.archive.sessions[id])
+        let result=try XCTUnwrap(GapOutcome(entry:row,run:s.tile.gapRun))
+        XCTAssertEqual(result.seconds,4)
+        XCTAssertEqual(result.ended,stop)
+        XCTAssertEqual(result.selectedEnd,s.time.base+1500)
+        XCTAssertEqual(result.title,orbitText("4 sn odak","4 sec focus"))
+        XCTAssertEqual(result.goalLabel,orbitText("Hedef 25 dk","Goal 25 min"))
+        XCTAssertEqual(GapOutcome(entry:row,run:nil)?.goalLabel,"")
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+        // A detached Desktop has not confirmed a write.
+        XCTAssertFalse(s.desk.gapSaveSettled)
+        XCTAssertEqual(s.tile.timer.runID,id)
+        XCTAssertEqual(s.tile.inkDesign,.gap)
+    }
+
+    @MainActor func testB22ZeroAndFractionalSecondsInTheArchive() async throws {
+        let samples:[(Double,String)]=[(0,""),(0.4,orbitText("<1 sn","<1 sec")),
+            (1,orbitText("1 sn","1 sec")),(59.99,orbitText("59 sn","59 sec")),
+            (60,orbitText("1 dk","1 min")),(61,orbitText("1 dk","1 min"))]
+        for (elapsed,value) in samples {
+            let s=Scenario()
+            XCTAssertTrue(s.start())
+            let id=try XCTUnwrap(s.tile.timer.runID)
+            s.advance(elapsed)
+            let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+            let confirm=elapsed==0 ? orbitText("Bitir","End"):orbitText(value+" kaydet","Save "+value)
+            XCTAssertEqual(GapOutcome.confirm(request.elapsed),confirm)
+            XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+            let archive=s.desk.focus.archive
+            XCTAssertTrue(archive.validForStorage)
+            if elapsed==0 {
+                XCTAssertNil(archive.sessions[id])
+                XCTAssertEqual(archive.completedCount,0)
+                XCTAssertNil(s.tile.timer.runID)
+                XCTAssertNil(s.tile.gapRun)
+                XCTAssertEqual(s.tile.timer.phase,.ready)
+                continue
+            }
+            let restored=try JSONDecoder().decode(FocusArchive.self,from:JSONEncoder().encode(archive))
+            let row=try XCTUnwrap(restored.sessions[id])
+            let result=try XCTUnwrap(GapOutcome(entry:row,run:s.tile.gapRun))
+            XCTAssertEqual(result.seconds,elapsed,accuracy:0.00001)
+            XCTAssertEqual(result.title,value+orbitText(" odak"," focus"))
+            if elapsed==61 {
+                XCTAssertTrue(result.details(twelveHour:false).joined().contains(orbitText("1 dk 1 sn","1 min 1 sec")))
+            }
+        }
+    }
+
+    @MainActor func testB23OnlyNetIntervalsCountAndRoundOnce() async throws {
+        let s=Scenario()
+        XCTAssertTrue(s.start())
+        s.advance(2.6)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(65)
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        s.advance(1.6)
+        let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+        XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+        let row=try XCTUnwrap(s.desk.focus.gapEntry(s.tile))
+        let result=try XCTUnwrap(GapOutcome(entry:row,run:s.tile.gapRun))
+        XCTAssertEqual(result.seconds,4.2,accuracy:0.00001)
+        XCTAssertEqual(result.title,orbitText("4 sn odak","4 sec focus"))
+        XCTAssertEqual(result.intervals.count,2)
+        XCTAssertEqual(result.intervals.last?.start,result.intervals.first.map{$0.end+65})
+        XCTAssertEqual(result.details(twelveHour:false).count,3)
+        XCTAssertEqual(result.selectedEnd.timeIntervalSince(s.time.base),1565,accuracy:0.00001)
+    }
+
+    @MainActor func testB24NaturalCompletionAndAcceptedGoalAreDistinct() async throws {
+        let s=Scenario()
+        XCTAssertTrue(s.start())
+        s.advance(1500)
+        XCTAssertNil(s.desk.beginEndingGap(s.tile))
+        let completed=try XCTUnwrap(s.desk.focus.gapEntry(s.tile))
+        let natural=try XCTUnwrap(GapOutcome(entry:completed,run:s.tile.gapRun))
+        XCTAssertEqual(natural.title,orbitText("25 dk tamamlandı","25 min complete"))
+        XCTAssertFalse(natural.early)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+
+        let a=Scenario()
+        a.busy(28)
+        XCTAssertTrue(a.start())
+        a.advance(600)
+        XCTAssertTrue(a.desk.pauseGap(a.tile))
+        a.advance(120)
+        XCTAssertTrue(a.desk.resumeGap(a.tile,acceptingMinutes:14,at:a.now))
+        a.advance(4)
+        let request=try XCTUnwrap(a.desk.beginEndingGap(a.tile))
+        XCTAssertTrue(a.desk.confirmEndGap(a.tile,request:request))
+        let row=try XCTUnwrap(a.desk.focus.gapEntry(a.tile))
+        let shortened=try XCTUnwrap(GapOutcome(entry:row,run:a.tile.gapRun))
+        XCTAssertEqual(shortened.goal,1440)
+        XCTAssertEqual(shortened.title,orbitText("10 dk odak","10 min focus"))
+        XCTAssertEqual(shortened.goalLabel,orbitText("Hedef 24 dk","Goal 24 min"))
+    }
+
+    @MainActor func testB25KeyboardRingIsOnlyForTheReadyHandle() {
+        var view=OrbitGapRibbon(state:.ready,selection:0..<1500,now:0,phase:0.07,active:false)
+        XCTAssertFalse(view.showsKeyboardFocus)
+        view.focused=true
+        XCTAssertTrue(view.showsKeyboardFocus)
+        view.pressed=true
+        XCTAssertFalse(view.showsKeyboardFocus)
+        view.pressed=false
+        view.state = .playing
+        XCTAssertFalse(view.showsKeyboardFocus)
+        XCTAssertEqual(OrbitGapRibbon.x(1500),58.33333333,accuracy:0.000001)
+        XCTAssertEqual(OrbitGapRibbon.x(4),0.15555556,accuracy:0.000001)
+        XCTAssertEqual(OrbitGapRibbon.offsets,[0,1800,3600,5400,7200])
+    }
+}

@@ -28,6 +28,8 @@ private struct GapAxis:View {
     let mode:GapRibbon.Mode
     let active:Bool
     var dragging=false
+    var early=false
+    var detail:[String]=[]
     var catalogPulse:CGFloat?
     var twelveHour:Bool?
     private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
@@ -43,7 +45,8 @@ private struct GapAxis:View {
     }
     private var description:String {
         var parts=(0...4).map{stamp(plan.origin+Double($0*1800))}
-        if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
+        if !detail.isEmpty {parts+=detail}
+        else if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
         for interval in plan.busy where interval.start<plan.origin+GapPlan.horizon {
             parts.append(orbitText("Meşgul","Busy")+" "+stamp(interval.start)+" – "+stamp(interval.end))
         }
@@ -54,7 +57,7 @@ private struct GapAxis:View {
     var body:some View {
         ZStack(alignment:.top) {
             let ribbon=GapRibbon(mode:mode,plan:plan,start:start,edge:edge,spans:spans,
-                                 position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0)
+                                 position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0,early:early)
             if catalogPulse != nil {ribbon.picture(at:0,emphasis:0)}
             else {ribbon}
             ZStack {
@@ -154,6 +157,7 @@ struct InkGapFace:View {
     @State private var dragging:Double?
     @State private var dragStart:Double?
     @FocusState private var handleFocus:Bool
+    @State private var keyboardFocus=false
     @State private var input=""
     @State private var typing=false
     @State private var changed=false
@@ -174,6 +178,14 @@ struct InkGapFace:View {
     }
     private var unavailable:Bool {plan.source == .unavailable || plan.source == .loading}
     private var entry:FocusEntry? {desk.focus.gapEntry(tile)}
+    private var outcome:GapOutcome? {
+        guard finished,let entry else {return nil}
+        return GapOutcome(entry:entry,run:tile.gapRun)
+    }
+    private var details:[String] {
+        guard let outcome,outcome.early else {return []}
+        return outcome.details(twelveHour:twelveHour)
+    }
     private var left:TimeInterval {tile.timer.remaining(at:now)}
     private var fit:Int? {
         guard tile.timer.paused,!changeNotice,decision==nil else {return nil}
@@ -210,8 +222,7 @@ struct InkGapFace:View {
     private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
     private var title:String {
         if finished {
-            let total=Int((entry?.seconds ?? 0)/60)
-            return total>0 ? orbitText("\(total) dk tamamlandı","\(total) min complete"):orbitText("Tur bitti","Session complete")
+            return outcome?.title ?? orbitText("Tur bitti","Session complete")
         }
         if tile.timer.paused {return orbitText("Duraklatıldı","Paused")}
         if tile.timer.running {
@@ -228,6 +239,7 @@ struct InkGapFace:View {
         return orbitText("Boşluğum","Focus Window")
     }
     private var intervalDescription:String {
+        if !details.isEmpty {return details.joined(separator:", ")}
         guard ready,let slot=plan.slot,plan.source == .agenda || plan.limits.departure != nil else {return title}
         let a=OrbitFormat.current.time(slot.start,twelveHour:twelveHour,seconds:true)
         let b=OrbitFormat.current.time(slot.end,twelveHour:twelveHour,seconds:true)
@@ -236,7 +248,10 @@ struct InkGapFace:View {
     }
     private var status:String {
         if desk.saveIssue != nil {return orbitText("Kaydedilemedi","Couldn’t save")}
-        if finished {return end.map(time) ?? ""}
+        if finished {
+            if let outcome,outcome.early {return outcome.goalLabel}
+            return end.map(time) ?? ""
+        }
         if decision != nil {return orbitText("Kalan ","Left ")+tile.timer.display(at:now)}
         if conflict {return orbitText("Odak zaten açık","Focus already active")}
         if changeNotice {return orbitText("Aralık değişti","Window changed")}
@@ -288,7 +303,7 @@ struct InkGapFace:View {
             .accessibilityElement(children:.contain)
             .accessibilityLabel(orbitText("Boşluğum","Focus Window"))
             .onChange(of:tile.timer.phase) { _,_ in
-                if !ready {typing=false;dragging=nil}
+                if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
                 if !tile.timer.paused {decision=nil}
                 if finished {changed=false}
             }
@@ -337,11 +352,13 @@ struct InkGapFace:View {
     }
     private var track:some View {
         let spans=entry?.spans ?? []
-        let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0/120} ?? end.map(plan.fraction) ?? 0
+        let selection=outcome?.selectedEnd ?? end
+        let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0/120} ?? selection.map(plan.fraction) ?? 0
         return ZStack {
             GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
                     position:finished ? (end ?? now):now,finished:finished,
-                    ready:ready,mode:motion,active:dragging != nil || handleFocus,dragging:dragging != nil,twelveHour:twelveHour)
+                    ready:ready,mode:motion,active:keyboardFocus && handleFocus,
+                    dragging:dragging != nil,early:outcome?.early==true,detail:details,twelveHour:twelveHour)
                 .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
             if ready,!typing,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
@@ -351,10 +368,16 @@ struct InkGapFace:View {
                     .accessibilityAdjustableAction { direction in
                         choose(chosen+(direction == .increment ? 1:-1))
                     }
-                    .onKeyPress(.leftArrow) {choose(chosen-1);return .handled}
-                    .onKeyPress(.rightArrow) {choose(chosen+1);return .handled}
+                    .onChange(of:handleFocus) {_,focus in
+                        // A default first responder is not keyboard navigation.
+                        let event=NSApp?.currentEvent
+                        keyboardFocus=focus && event?.type == .keyDown && event?.keyCode==48
+                    }
+                    .onKeyPress(.leftArrow) {keyboardFocus=true;choose(chosen-1);return .handled}
+                    .onKeyPress(.rightArrow) {keyboardFocus=true;choose(chosen+1);return .handled}
                     .highPriorityGesture(DragGesture(minimumDistance:0,coordinateSpace:.named("gapStrip"))
                         .onChanged { value in
+                            keyboardFocus=false
                             if dragStart==nil {dragStart=Double(chosen)}
                             let minute=(dragStart ?? Double(chosen))+value.translation.width*120/280
                             dragging=max(Double(GapPlan.shortest),min(Double(plan.capacity),minute))
@@ -362,6 +385,8 @@ struct InkGapFace:View {
                             let value=chosen
                             dragging=nil
                             dragStart=nil
+                            handleFocus=false
+                            keyboardFocus=false
                             choose(value)
                         })
                     .background {if visible {Color.clear.widgetInput()}}
@@ -376,6 +401,17 @@ struct InkGapFace:View {
                             .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(colors.ruler))
                     }
                 }.frame(width:280,height:56).background(colors.card)
+            } else if inspecting,!details.isEmpty {
+                ScrollView {
+                    Button {inspecting=false} label:{
+                        VStack(spacing:2) {
+                            ForEach(details.indices,id:\.self) {i in
+                                Text(details[i]).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                        }.font(.system(size:12,weight:.semibold))
+                            .frame(width:276).frame(minHeight:56).contentShape(Rectangle())
+                    }
+                }.frame(width:280,height:56).background(colors.card).widgetInput(scrollOnly:true)
             } else if inspecting,let start,let end {
                 Button {inspecting=false} label:{
                     VStack(spacing:4) {
@@ -408,20 +444,19 @@ struct InkGapFace:View {
             } else if let decision {
                 minor(orbitText("Vazgeç","Cancel"),width:70) {cancel(decision)}
                     .keyboardShortcut(.cancelAction)
-                let value=Int(decision.elapsed/60)
-                let save=value>0 ? orbitText("\(value) dk kaydet","Save \(value) min"):
-                    decision.elapsed>=1 ? orbitText("\(Int(decision.elapsed)) sn kaydet","Save \(Int(decision.elapsed)) sec"):
-                    orbitText("Bitir","End")
-                primary(save) {
+                primary(GapOutcome.confirm(decision.elapsed)) {
                     _=desk.confirmEndGap(tile,request:decision)
                     self.decision=nil
                     refresh()
                 }.keyboardShortcut(.defaultAction)
             } else if finished {
-                if let start,let end {
+                if outcome?.early==true {
+                    if desk.gapSaveSettled {caption(orbitText("Kaydedildi","Saved"))}
+                    else {Spacer(minLength:0)}
+                } else if let start,let end {
                     caption(time(start)+" – "+time(end))
                 } else {Spacer(minLength:0)}
-                primary(orbitText("Yeni aralık","Find time")) {
+                primary(orbitText("Yeni aralık","Find time"),enabled:outcome?.early != true || desk.gapSaveSettled) {
                     if tile.timer.ringing {tile.acknowledge()}
                     _=desk.resetGap(tile)
                     changed=false

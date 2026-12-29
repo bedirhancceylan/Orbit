@@ -26,6 +26,7 @@ struct OrbitGapRibbon: View {
     var completion: Double = 0
     var buffer: TimeInterval = 120
     var highlight: CGFloat = 0
+    var early = false
 
     @Environment(\.accessibilityReduceMotion) private var systemReduce
 
@@ -47,13 +48,16 @@ struct OrbitGapRibbon: View {
         return CGFloat(8 + 7 * sin(unit * .pi) + 0.73 * (ready ? 1 : 0.58) * light)
     }
 
+    var showsKeyboardFocus: Bool { state == .ready && focused && !pressed }
+
     var body: some View {
         let still = systemReduce || reduceMotion
         let snapshot = OrbitGapSnapshot(
             ready: state == .ready, selection: selection, now: now, busy: busy,
             spans: spans, gaps: gaps, departure: departure,
             phase: still || !phase.isFinite ? 0.07 : phase - floor(phase),
-            focused: pressed || focused,
+            pressed: pressed, keyboardFocus: showsKeyboardFocus,
+            early: state == .complete && early,
             finish: still || !active || state != .complete ? 0 : min(1, max(0, completion)),
             highlight: highlight, buffer: buffer.isFinite ? max(0, buffer) : 0
         )
@@ -77,7 +81,7 @@ private struct OrbitGapSnapshot: Sendable {
     let busy, spans, gaps: [Range<TimeInterval>]
     let departure: TimeInterval?
     let phase: Double
-    let focused: Bool
+    let pressed, keyboardFocus, early: Bool
     let finish: Double
     let highlight: CGFloat
     let buffer: Double
@@ -108,10 +112,11 @@ private struct OrbitGapSnapshot: Sendable {
                 c.fill(disc(mark,22,1.32),with:.color(color(0x707780,0.87)))
             }
         }
+        if early && end > start { drawResult(from:start,to:end,in:&c) }
         for interval in busy where !interval.isEmpty {
             drawBusy(interval,in:&c)
         }
-        if end > start {
+        if !early && end > start {
             drawSelection(from:start,to:end,in:&c)
             for gap in gaps where !gap.isEmpty {
                 let a = x(gap.lowerBound), w = x(gap.upperBound) - a
@@ -123,14 +128,23 @@ private struct OrbitGapSnapshot: Sendable {
                     c.fill(shape(a+(w-dash)/2,y,dash,3,0.7),with:.color(color(0xc3c7d1)))
                 }
             }
-            let halo = max(highlight,CGFloat(sin(.pi*finish)))
-            let radius: CGFloat = focused ? 6.5 : 5
-            c.fill(shape(end-1,6,2,32,1),with:.color(color(0xf8f9fa)))
-            c.fill(disc(end,22,radius+2.2+halo*1.9),with:.color(color(0x60f0d1,0.13+0.32*Double(halo))))
-            c.fill(disc(end,22,radius),with:.color(color(0xf8f9fa)))
-            c.fill(disc(end,22,2.08),with:.color(color(0x128773)))
         }
-        if now.isFinite {
+        if end > start || (early && now.isFinite) {
+            let tip = early ? x(now) : end
+            let halo = max(highlight,CGFloat(sin(.pi*finish)))
+            let radius: CGFloat = pressed ? 6.5 : 5
+            c.fill(shape(tip-1,6,2,32,1),with:.color(color(0xf8f9fa)))
+            if keyboardFocus {
+                // A two-point dark separation and a two-point white outer ring.
+                c.fill(disc(tip,22,radius+4),with:.color(.white))
+                c.fill(disc(tip,22,radius+2),with:.color(color(0x08090b)))
+            } else {
+                c.fill(disc(tip,22,radius+2.2+halo*1.9),with:.color(color(0x60f0d1,0.13+0.32*Double(halo))))
+            }
+            c.fill(disc(tip,22,radius),with:.color(color(0xf8f9fa)))
+            c.fill(disc(tip,22,2.08),with:.color(color(0x128773)))
+        }
+        if now.isFinite && !early {
             let mark = x(now)
             if ready {
                 c.fill(shape(mark-0.5,11,1,22,0.5),with:.color(color(0xf8f9fa,0.67)))
@@ -148,6 +162,37 @@ private struct OrbitGapSnapshot: Sendable {
             flag.addLine(to:CGPoint(x:mark,y:9))
             flag.closeSubpath()
             c.fill(flag,with:.color(color(0xffb36b)))
+        }
+    }
+
+    private func drawResult(from start: CGFloat, to end: CGFloat, in c: inout GraphicsContext) {
+        // Only the unworked tail is outlined. Gaps between real spans stay empty.
+        let edge = x(now)
+        if end-edge > 1 {
+            let count = max(1,Int(((end-edge)/4.5).rounded()))
+            let pitch = (end-edge)/CGFloat(count)
+            let width = min(3.26,pitch*0.79)
+            for i in 0..<count {
+                let center = edge+(CGFloat(i)+0.5)*pitch
+                let a = center-width/2
+                if busy.contains(where:{ x($0.lowerBound-buffer)<a+width && x($0.upperBound)>a }) { continue }
+                let half = OrbitGapRibbon.halfHeight(at:(center-start)/(end-start),phase:0.07,ready:false)
+                let outline = shape(a+0.4,22-half+0.4,width-0.8,half*2-0.8,width/2)
+                c.stroke(outline,with:.color(color(0x9096a2)),lineWidth:0.8)
+            }
+        }
+        for span in spans where !span.isEmpty {
+            let a = max(start,x(span.lowerBound)), b = min(end,x(span.upperBound))
+            guard b>a else { continue }
+            let count = max(1,Int(((b-a)/4.5).rounded()))
+            let pitch = (b-a)/CGFloat(count)
+            // No minimum width. A four-second interval is exactly 280*4/7200 pt.
+            let width = min(3.26,count == 1 ? pitch : pitch*0.79)
+            for i in 0..<count {
+                let center = a+(CGFloat(i)+0.5)*pitch
+                let half = OrbitGapRibbon.halfHeight(at:(center-start)/(end-start),phase:0.07,ready:false)
+                c.fill(shape(center-width/2,22-half,width,half*2,width/2),with:.color(color(0x60f0d1)))
+            }
         }
     }
 
