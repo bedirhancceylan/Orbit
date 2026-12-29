@@ -28,7 +28,8 @@ final class ToolTime {
                         for(int i=0;i<60;i++)hand(g,x,y,r-4,i%5==0?r-14:r-7,i/60.0,i%5==0?white:faint,i%5==0?3:1);
                         hand(g,x,y,32,-4,(now.getHour()+now.getMinute()/60.0)/12,white,5);
                         hand(g,x,y,46,-4,(now.getMinute()+now.getSecond()/60.0)/60,white,3);
-                        hand(g,x,y,54,-10,now.getSecond()/60.0,blue,2);
+                        double seconds=now.getSecond()+(Ink.reduced?0:now.getNano()/1e9);
+                        hand(g,x,y,54,-10,seconds/60,blue,2);
                         g.setColor(blue);g.fillOval(x-4,y-4,8,8);
                         label(g,shortTime.format(now),w-87,h/2-12,41,white);label(g,day.format(now),w-87,h/2+24,13,faint);
                     }else if(c.kind.equals("flip")){
@@ -47,14 +48,14 @@ final class ToolTime {
                         label(g,ZoneId.systemDefault().getId().replace('_',' '),w/2,h-16,13,faint);
                     }
                 }));
-                c.tick(1000,c::repaint);
+                if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,c::repaint);
             }
         }
     }
     private static void hand(Graphics2D g,int x,int y,int r,int s,double f,Color color,int stroke){
         double a=f*2*Math.PI,X=Math.sin(a),Y=-Math.cos(a);
         g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(color);
-        g.drawLine(x+(int)(X*s),y+(int)(Y*s),x+(int)(X*r),y+(int)(Y*r));
+        g.draw(new java.awt.geom.Line2D.Double(x+X*s,y+Y*s,x+X*r,y+Y*r));
     }
     private static void world(Card c){
         JPanel rows=grid(3,1);c.add(rows);

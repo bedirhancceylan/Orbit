@@ -167,9 +167,9 @@ public final class UsageCard extends JPanel {
                         SESSION.begin(SESSION.exe,Action.LOGOUT);
                 }));
             } else {
-                note = "İmzalı codex.exe ile ChatGPT’ye bağlan.";
-                info = "Ayrı oturum • Windows Kimlik Bilgileri";
-                actions.add(button("Codex.exe seç",true,this::choose));
+                note = "Kalan hakkını bu kartta gör.";
+                info = "Bağlanmak için Codex uygulamasını seç.";
+                if(!preview)actions.add(button("Bağlan",true,this::choose));
             }
             if (!preview && SESSION.message != null) {
                 note = SESSION.message;
@@ -186,11 +186,13 @@ public final class UsageCard extends JPanel {
                 String title=w.minutes()==10080?"7 gün":w.minutes()==0?"Limit":w.minutes()%60==0?w.minutes()/60+" saat":w.minutes()+" dk";
                 boolean expired=w.resetSeconds()>0 && w.resetSeconds()<=Instant.now().getEpochSecond();
                 String stamp=w.resetSeconds()==0?"":DATE.format(Instant.ofEpochSecond(w.resetSeconds()));
-                body.add(Ink.quota(title,w.remaining(),stamp,expired,new Color(i++==0?0x60f0d1:0x59b9ff)));
+                body.add(Ink.quota(this,title,w.remaining(),stamp,expired,new Color(i++==0?0x60f0d1:0x59b9ff)));
             }
         }else{
         body.add(label(heading,16,WHITE));
-        if (!preview && !browserError && provider == Provider.CODEX && SESSION.job == null && !SESSION.windows.isEmpty()) {
+        if(preview){
+            body.add(meter(new Window(68,300,0)));body.add(meter(new Window(42,10080,0)));
+        }else if (!browserError && provider == Provider.CODEX && SESSION.job == null && !SESSION.windows.isEmpty()) {
             for (Window w : SESSION.windows) body.add(meter(w));
             if (SESSION.windows.size() == 1) body.add(label("Görünürken dakikada bir yenilenir.",12,MUTED));
         } else {
@@ -198,9 +200,9 @@ public final class UsageCard extends JPanel {
             body.add(label(info,12,MUTED));
         }
         }
-        actions.add(button("Web’de aç", false, this::web));
+        if(!preview)actions.add(button("Web’de aç", false, this::web));
         add(body,BorderLayout.CENTER);
-        add(actions,BorderLayout.SOUTH);
+        if(!preview)add(actions,BorderLayout.SOUTH);
         revalidate();
         repaint();
     }

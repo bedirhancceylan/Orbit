@@ -113,10 +113,10 @@ final class Ink {
         for(int i=0;i<12;i++){
             double n=samples[samples.length-12+i];
             if(n<0)continue;
-            int xx=x+i*14,y=h-57,bar=(int)Math.round(Math.min(1,n)*(h-70));
-            g.setPaint(new GradientPaint(0,y-bar,violet,0,y,new Color(0x5831ac)));
-            g.fillRoundRect(xx,y-bar,11,bar,4,4);
-            g.setColor(new Color(0xd7c3ff));g.fillRoundRect(xx,y-bar,11,3,3,3);
+            int xx=x+i*14,y=h-57;double bar=Math.max(3,Math.min(1,n)*(h-70));
+            g.setPaint(new GradientPaint(0,(float)(y-bar),violet,0,y,new Color(0x5831ac)));
+            g.fill(new RoundRectangle2D.Double(xx,y-bar,11,bar,4,4));
+            g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
         }
         g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
         g.drawString(state[1]<0?"RAM   —":String.format("RAM    %.1f / %.1f GB",state[3],state[4]),10,h-31);
@@ -138,19 +138,27 @@ final class Ink {
             }
         };
     }
-    static JComponent quota(String period,double percent,String reset,boolean expired,Color color){
+    static JComponent quota(JComponent source,String period,double percent,String reset,boolean expired,Color color){
         JButton face=new JButton(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
-                int w=getWidth(),h=getHeight(),r=Math.min(43,(h-22)/2),x=w/2,y=r+1;
+                int w=getWidth(),h=getHeight(),r=Math.min(59,Math.min(w/2-1,(h-23)/2)),x=w/2,y=r+2;
                 Shape circle=new Ellipse2D.Double(x-r,y-r,2*r,2*r);
                 g.setColor(color.darker().darker().darker());g.fill(circle);
                 g.setColor(color);g.draw(circle);
                 if(!expired) {
                     Graphics2D fluid=(Graphics2D)g.create();fluid.clip(circle);
-                    int level=(int)Math.round(2*r*percent/100);
-                    fluid.setPaint(new GradientPaint(0,y+r-level,color.darker(),0,y+r,color.darker().darker().darker()));
-                    fluid.fillRect(x-r,y+r-level,2*r,level);fluid.dispose();
+                    double level=2*r*percent/100.,t=demoTime(source)/1150.;
+                    double amplitude=Math.min(3.6,Math.min(level,2*r-level));
+                    for(int layer=0;layer<2;layer++){
+                        Path2D path=new Path2D.Double();path.moveTo(x-r,y+r);
+                        for(int i=-r;i<=r;i+=2)
+                            path.lineTo(x+i,y+r-level+amplitude*Math.sin(i*.085+layer*2+t*(layer==0?1:-1)));
+                        path.lineTo(x+r,y+r);path.closePath();
+                        fluid.setPaint(new GradientPaint(0,(float)(y+r-level),layer==0?color.darker().darker():color.darker(),0,y+r,color.darker().darker().darker()));
+                        fluid.fill(path);
+                    }
+                    fluid.dispose();
                 }
                 boolean reveal=isSelected()&&!reset.isEmpty();
                 g.setColor(Color.WHITE);g.setFont(Tools.font(reveal?12:21));
@@ -159,7 +167,7 @@ final class Ink {
                 g.setColor(color);g.setFont(Tools.font(13));g.drawString(period,x-g.getFontMetrics().stringWidth(period)/2,h-4);g.dispose();
             }
         };
-        face.setContentAreaFilled(false);face.setBorderPainted(false);face.setToolTipText(reset);
+        face.setContentAreaFilled(false);face.setBorderPainted(false);face.setToolTipText(reset.isEmpty()?null:reset);
         face.getAccessibleContext().setAccessibleName(period+" "+(expired?"Yenileniyor":Math.round(percent)+"%")+" "+reset);
         face.addActionListener(e->face.setSelected(!face.isSelected()));
         return face;

@@ -224,7 +224,11 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         setOpaque(false);setPreferredSize(new Dimension(352,176));
         ticker=new Timer(500,e->{
             if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
-            if (current!=null && current.playing()) repaint();
+            boolean rolling=current!=null && current.playing();
+            // Display cadence is independent of the media service poll deadline.
+            int interval=rolling && Ink.active(this) && !Ink.reduced?16:500;
+            if(((Timer)e.getSource()).getDelay()!=interval)((Timer)e.getSource()).setDelay(interval);
+            if(rolling)repaint();
         });
         if (preview) return;
         // A monitor fallback or the file-access action can hide a connected
@@ -372,11 +376,11 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             Shape old=g.getClip();
             boolean ink=Ink.active(this);
             Snapshot shown=current;
-            if(ink && catalogPreview)shown=new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,false,true,null);
+            if(catalogPreview)shown=new Snapshot("Sunlit","Mira West",(61000+Ink.demoTime(this))%180000,180000,true,true,true,true,false,true,null);
             if(ink) {
                 double position=shown==null?0:shown.position;
                 if(!catalogPreview && shown!=null && shown.playing)position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
-                Ink.vinyl(g,shown==null?null:shown.art,Ink.reduced?0:(position+Ink.demoTime(this))*Math.PI/7200);
+                Ink.vinyl(g,shown==null?null:shown.art,Ink.reduced?0:position*Math.PI/7200);
             } else {
             g.clip(new RoundRectangle2D.Double(15,26,122,122,26,26));
             if (current!=null && current.art!=null) {
@@ -388,6 +392,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 g.setColor(new Color(255,255,255,206));
                 for(int i=0;i<7;i++) {
                     int h=new int[]{20,47,33,70,48,28,14}[i];
+                    if(catalogPreview)h+=(int)(Math.sin(.004*Ink.demoTime(this)+i)*9);
                     g.fillRoundRect(37+12*i,87-h/2,6,h,6,6);
                 }
             }
