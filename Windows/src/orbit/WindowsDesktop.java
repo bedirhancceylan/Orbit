@@ -74,6 +74,15 @@ final class WindowsDesktop implements AWTEventListener {
         if(window.getGraphicsConfiguration().getDevice().isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT))
             window.setBackground(new Color(0,0,0,0));
         else window.setBackground(Cards.bg);
+        if(window instanceof RootPaneContainer root){
+            root.getRootPane().setOpaque(false);root.getLayeredPane().setOpaque(false);
+            if(root.getContentPane() instanceof JComponent c)c.setOpaque(false);
+        }
+    }
+    private static void corners(Window window,Shape shape){
+        // Legacy display drivers without per-pixel alpha may still support shaped windows.
+        if(window.isOpaque() && window.getGraphicsConfiguration().getDevice()
+                .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSPARENT))window.setShape(shape);
     }
     void start() {
         Toolkit.getDefaultToolkit().getSystemEventQueue().push(selectionQueue);
@@ -254,6 +263,9 @@ final class WindowsDesktop implements AWTEventListener {
         JComponent view=Cards.create(item.kind,item.content,owner::changed,false);
         Cards.Surface surface=new Cards.Surface(view,item.surface);
         w.setContentPane(surface);w.setBounds(item.frame());
+        Runnable mask=()->corners(w,surface.outline(0));
+        surface.addComponentListener(new ComponentAdapter(){public void componentResized(ComponentEvent e){mask.run();}});
+        view.addPropertyChangeListener(Ink.flag,e->mask.run());
         Tile t=new Tile(item,w,surface,view);tiles.put(w,t);
         return t;
     }
@@ -264,7 +276,16 @@ final class WindowsDesktop implements AWTEventListener {
         if(ghost==null) {
             refreshIcons();
             ghost=new JWindow();transparent(ghost);ghost.setFocusableWindowState(false);ghost.setAlwaysOnTop(true);
-            ghost.add(new JLabel(new ImageIcon(image)));ghost.setSize(Cards.size(kind));
+            Dimension size=Cards.size(kind);
+            ghost.add(new JComponent(){
+                protected void paintComponent(Graphics context){
+                    var g=(Graphics2D)context.create();Cards.quality(g);
+                    g.drawImage(image,0,0,getWidth(),getHeight(),null);g.dispose();
+                }
+            });
+            ghost.setSize(size);
+            int arc=Ink.pick(kind)?68:46;
+            corners(ghost,new java.awt.geom.RoundRectangle2D.Double(0,0,size.width,size.height,arc,arc));
             ghostKind=kind;
             if(owner.frame.getGraphicsConfiguration().getDevice().isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT))owner.frame.setOpacity(.08f);
         }
@@ -461,7 +482,7 @@ final class WindowsDesktop implements AWTEventListener {
             DesktopLayout.setLocked(t.data,!t.data.locked,lastScreens);select(Set.of());owner.changed();
             if(!t.data.locked)placementSettingsChanged();
         });
-        if(t.data.kind.equals("timer"))entry.accept(t.data.compact?"Geniş · 2 × 1":"Kare · 1 × 1",()->{
+        if(t.data.kind.equals("timer")&&!TimeCards.editing(t.view))entry.accept(t.data.compact?"Geniş · 2 × 1":"Kare · 1 × 1",()->{
             if(!DesktopLayout.resizeTimer(t.data,installedItems(),screens(),icons)){
                 Toolkit.getDefaultToolkit().beep();return;
             }

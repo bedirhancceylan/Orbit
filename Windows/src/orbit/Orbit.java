@@ -25,7 +25,7 @@ public final class Orbit implements Gallery.Host {
     private Writer writer;
     private boolean closing;
     private Rectangle normalBounds;
-    private final Color border=new Color(50,52,70);
+    private final Color border=new Color(0x31343b);
     Orbit(Board board) {
         this.board=board;
         gallery=new Gallery(board,this);
@@ -36,7 +36,7 @@ public final class Orbit implements Gallery.Host {
                 if(!gallery.query.getText().isEmpty()||gallery.query.hasFocus())return;
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);g.setColor(Cards.muted);
                 g.setFont(gallery.query.getFont().deriveFont(12f));
-                g.drawString("Widget ara    Ctrl + F",13,(gallery.query.getHeight()+9)/2);g.dispose();
+                g.drawString("Widget ara     Ctrl + F",1,(gallery.query.getHeight()+9)/2);g.dispose();
             }
         });
     }
@@ -49,7 +49,7 @@ public final class Orbit implements Gallery.Host {
                 @Override protected JButton createIncreaseButton(int direction){return empty();}
                 @Override protected void paintTrack(Graphics g,JComponent c,Rectangle r){}
                 @Override protected void paintThumb(Graphics g,JComponent c,Rectangle r){
-                    g.setColor(isThumbRollover()?Cards.muted:new Color(75,78,104));
+                    g.setColor(isThumbRollover()?Cards.muted:new Color(70,74,83));
                     g.fillRoundRect(r.x+2,r.y,Math.max(2,r.width-3),r.height,6,6);
                 }
             });
@@ -103,7 +103,8 @@ public final class Orbit implements Gallery.Host {
         frame.setBounds(area.x+(area.width-w)/2,area.y+(area.height-h)/2,w,h);
         frame.addWindowListener(new WindowAdapter(){
             public void windowClosing(WindowEvent event){hideCatalog();}
-            public void windowIconified(WindowEvent event){if(tray!=null)hideCatalog();}
+            public void windowIconified(WindowEvent event){if(tray!=null)hideCatalog();gallery.syncMotion();}
+            public void windowDeiconified(WindowEvent event){gallery.syncMotion();}
         });
         writer=new Writer(board,()->status("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et."));
         desktop=new WindowsDesktop(this);
@@ -126,18 +127,18 @@ public final class Orbit implements Gallery.Host {
         return false;
     }
     /** Same chrome for the interactive window and the headless catalog capture. */
-    private JPanel content(){
+    JPanel content(){
         JPanel pane=new JPanel(new BorderLayout());pane.setBackground(Cards.bg);
         pane.setBorder(BorderFactory.createLineBorder(border));pane.add(gallery);
-        JPanel title=new JPanel(new BorderLayout());title.setBackground(new Color(24,25,37));title.setPreferredSize(new Dimension(0,34));
-        JLabel caption=new JLabel("   Orbit  /  Masaüstüm");caption.setForeground(Cards.muted);
-        caption.setFont(new Font("Dialog",Font.BOLD,12));title.add(caption);
+        JPanel title=new JPanel(new BorderLayout());title.setBackground(Cards.side);title.setPreferredSize(new Dimension(0,34));
+        JLabel caption=new JLabel("     Masaüstüm");caption.setForeground(Cards.muted);
+        caption.setFont(new Font("Dialog",Font.PLAIN,12));title.add(caption);
         JPanel buttons=Gallery.plain(new GridLayout(1,3,3,0));
-        String[] names={"−","□","×"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
+        String[] names={"Küçült","Büyüt","Kaldır"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
         for(int i=0;i<3;i++){
-            JButton b=Gallery.button(names[i],i==1?this::maximize:this::hideCatalog);
+            JButton b=Gallery.glyph(names[i],hints[i],i==1?this::maximize:this::hideCatalog);
             b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
-            b.setBackground(i==2?new Color(82,44,62):title.getBackground());b.setToolTipText(hints[i]);
+            b.setBackground(title.getBackground());b.setForeground(Cards.muted);b.setToolTipText(hints[i]);
             b.getAccessibleContext().setAccessibleName(hints[i]);buttons.add(b);
         }
         title.add(buttons,BorderLayout.EAST);pane.add(title,BorderLayout.NORTH);
@@ -158,7 +159,7 @@ public final class Orbit implements Gallery.Host {
         };
         caption.addMouseListener(drag);caption.addMouseMotionListener(drag);
         JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new JLabel("  ◢ ");
-        grip.setForeground(Cards.muted);grip.setPreferredSize(new Dimension(26,14));
+        grip.setForeground(border.brighter());grip.setPreferredSize(new Dimension(26,14));
         grip.setCursor(Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR));
         MouseAdapter size=new MouseAdapter(){
             Point start;Dimension initial;
