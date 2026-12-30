@@ -270,7 +270,7 @@ struct CatalogWeatherArt: View {
     private var panelRadar:some View {
         HStack(spacing:9) {
             VStack(alignment:.leading,spacing:6) {
-                Text("İstanbul").font(.system(size:17,weight:.semibold)).foregroundStyle(sky)
+                Text(RadarExamples.panelCity).font(.system(size:17,weight:.semibold)).foregroundStyle(sky)
                 headline(clock(14,20),format.twelveHour ? 27:39)
                 HStack(spacing:10) {
                     ForEach(0..<7,id:\.self) {i in
@@ -366,19 +366,19 @@ struct CatalogWeatherArt: View {
             LinearGradient(colors:[.black.opacity(0.52),.clear,.black.opacity(0.65)],startPoint:.top,endPoint:.bottom)
             VStack {
                 HStack {
-                    Label("München",systemImage:"location.fill")
+                    Label(RadarExamples.historyCity,systemImage:"location.fill")
                     Spacer()
-                    Text(clock(9,40))
+                    Text(RadarExamples.clock(RadarExamples.historyFrames[RadarExamples.selected]))
                 }
                 Spacer()
                 HStack(spacing:8) {
-                    ForEach(0..<10,id:\.self) {i in
-                        let active=i==7
+                    ForEach(RadarExamples.historyFrames.indices,id:\.self) {i in
+                        let active=i==RadarExamples.selected
                         Capsule().fill(active ? sky:.white.opacity(0.36)).frame(width:active ? 20:7,height:7)
                             .overlay { if active {Capsule().stroke(sky.opacity(0.32+0.68*accent),lineWidth:1+pulse).padding(-3)} }
                     }
                     Spacer()
-                    Text(clock(10)).font(.system(size:11))
+                    if let last=RadarExamples.historyFrames.last {Text(RadarExamples.clock(last)).font(.system(size:11))}
                 }
             }.padding(18)
         }.background(.black)
@@ -482,17 +482,18 @@ struct CatalogWeatherArt: View {
                 Image(systemName:"soccerball").foregroundStyle(mint)
                 Text(orbitText("Bitti","Final")).foregroundStyle(dim)
                 Spacer()
-                Text(orbitText("25 Ara","Dec 25")).foregroundStyle(dim)
+                Text(MatchExamples.day).foregroundStyle(dim)
             }
-            ForEach(0..<2,id:\.self) {i in
+            ForEach(MatchExamples.matches.indices,id:\.self) {i in
+                let match=MatchExamples.matches[i]
                 HStack {
                     Circle().fill(i==0 ? sky:iris).frame(width:9,height:9)
-                    Text(i==0 ? "Atlas":"Nova").frame(maxWidth:.infinity,alignment:.leading)
-                    Text(i==0 ? "2 – 1":clock(19,30))
+                    Text(match.home).frame(maxWidth:.infinity,alignment:.leading)
+                    Text(MatchExamples.result(match))
                         .font(.system(size:i==0 ? 22:15,weight:.semibold,design:.rounded))
                         .frame(width:87,height:36).background(.white.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
                         .overlay { if i==0 {highlight(mint)} }
-                    Text(i==0 ? "Bora":"Arda").frame(maxWidth:.infinity,alignment:.trailing)
+                    Text(match.away).frame(maxWidth:.infinity,alignment:.trailing)
                     Circle().fill(i==0 ? gold:mint).frame(width:9,height:9)
                 }
             }

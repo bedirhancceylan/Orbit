@@ -34,6 +34,8 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 **⌘F** ile aramayı aç. Kartın adını yazıp **↓** ve **Return** ile ayrıntıyı incele. **Esc** ile kapattığında aradığın sözcük kutuda kalır.
 
+**Maçlar** kartında Atlas’ın Bora’yı 2–1 yendiğini, Nova ile Arda’nın maçının 19.30’da başlayacağını görürsün. **Yağış radarı** örneği İstanbul’u gösterir. Bu örnekler için konumunu paylaşman gerekmez.
+
 ## Aynı kartın farklı görünümlerini bul
 
 **Sayaç** yazdığında **Hazır süreli sayaç** ve **Kadranlı sayaç** birlikte görünür. **Sayaç kadran** yazarak ikinci kartı öne alabilirsin. İki tasarımı ayrı ayrı favorilerine ekleyebilirsin. Dili değiştirdiğinde favorilerin ve yerleşimin korunur.

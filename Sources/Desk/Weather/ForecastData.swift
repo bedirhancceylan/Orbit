@@ -51,7 +51,7 @@ struct RegionRain {
 
 enum ForecastExamples {
     static let coordinates = "47.57, 10.29"
-    static let radarCoordinates = "48.14, 11.58"
+    static let radarCoordinates = "41.01, 28.98"
     static let weather = WeatherReading(
         place: "Rettenberg", condition: "Overcast", now: 28, currentCode: 3, feels: 26, minimum: 22, maximum: 31,
         hours: zip(["Now","11","12","13","14"], zip([3,3,3,61,63], [28,29,30,30,29])).map {
@@ -77,9 +77,9 @@ enum ForecastExamples {
         hours: [10,11,13,16,15,14,15,15,16,18,16,12,11,9,6,6,8,9,9,10,11,12,12,10].enumerated().map {
             (String(format:"%02d:00",($0.offset+10)%24),Double($0.element))
         })
-    static let radar = RegionRain(place: "München", captions: Array(stride(from: -120, through: 0, by: 10)).map {
+    static var radar:RegionRain { RegionRain(place: RadarExamples.panelCity, captions: Array(stride(from: -120, through: 0, by: 10)).map {
         $0 == 0 ? "Now" : "\($0) min"
-    }, frames: [])
+    }, frames: []) }
 }
 
 enum ForecastResult {

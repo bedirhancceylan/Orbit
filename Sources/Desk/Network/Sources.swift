@@ -495,8 +495,11 @@ struct SourceTile: View {
                 }
             }
             HStack {
-                if tile.isPreview {
-                    Text(needsPlace ? (tile.kind == .radar ? "München":"Rettenberg") :
+                if tile.isPreview && tile.kind == .football {
+                    Text(MatchExamples.day).font(.system(size:13,weight:.medium))
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                } else if tile.isPreview {
+                    Text(needsPlace ? (tile.kind == .radar ? RadarExamples.historyCity:"Rettenberg") :
                         (tile.kind == .stocks ? FinanceExamples.stock.code:tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example))
                         .font(.system(size:13,weight:.medium)).frame(maxWidth:.infinity,alignment:.leading)
                 } else if needsPlace {
@@ -609,7 +612,8 @@ struct SourceTile: View {
         } else if !d.ticks.isEmpty {
             SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
         } else if !d.matches.isEmpty {
-            SourceMatches(data:d)
+            if tile.isPreview && tile.kind == .football {MatchExampleRows(matches:d.matches)}
+            else {SourceMatches(data:d)}
         } else if tile.kind == .radar {
             SourceRadar(data:d,preview:tile.isPreview)
         } else {
@@ -735,10 +739,14 @@ private struct SourceRadar:View {
     let data:Reading
     let preview:Bool
     @State private var frame:Double?
+    private func time(_ date:Date)->String {
+        preview ? RadarExamples.clock(date):OrbitFormat.current.time(date)
+    }
     var body:some View {
         let count=data.images.count
         if count>0 {
-            let index=max(0,min(count-1,Int(frame ?? Double(count-1))))
+            let initial=preview ? RadarExamples.selected:count-1
+            let index=max(0,min(count-1,Int(frame ?? Double(initial))))
             let pair=data.images[index]
             VStack(spacing:5) {
                 ZStack {
@@ -751,7 +759,7 @@ private struct SourceRadar:View {
                     Circle().fill(.white).frame(width:6,height:6)
                 }.aspectRatio(1,contentMode:.fit).background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:10))
                 HStack(spacing:6) {
-                    Text(OrbitFormat.current.time(pair.0)).font(.caption).monospacedDigit()
+                    Text(time(pair.0)).font(.caption).monospacedDigit()
                     if !preview && count>1 {
                         WidgetSlider(value:Binding(get:{Double(index)},set:{frame=$0}),in:0...Double(count-1),step:1)
                             .accessibilityLabel(orbitText("Radar zamanı","Radar time"))
@@ -764,7 +772,7 @@ private struct SourceRadar:View {
                 HStack {
                     ForEach(data.radarSlots.indices,id:\.self) {i in
                         let slot=data.radarSlots[i]
-                        Text(slot.available ? OrbitFormat.current.time(slot.time):"–")
+                        Text(slot.available ? time(slot.time):"–")
                             .foregroundStyle(slot.time==pair.0 ? .primary:.secondary)
                             .frame(maxWidth:.infinity).lineLimit(1).minimumScaleFactor(0.76)
                     }
@@ -959,7 +967,7 @@ enum SourceExamples {
             return value
         case .radar:
             var value=Reading(headline:"",sub:"",symbol:"cloud.rain")
-            value.images=(0..<6).map{(t.addingTimeInterval(Double($0-5)*600),Data())}
+            value.images=RadarExamples.historyFrames.map{($0,Data())}
             value.radarSlots=value.images.map{($0.0,true)}
             return value
         case .pollen:
@@ -975,10 +983,7 @@ enum SourceExamples {
             return value
         case .football:
             var value=Reading(headline:"",sub:"",symbol:"soccerball")
-            value.matches=[
-                .init(home:"Atlas",away:"Bora",time:t,score:"0 - 0",postponed:false,finished:true),
-                .init(home:"Nova",away:"Arda",time:t,score:nil,postponed:true,finished:false),
-                .init(home:"Deniz",away:"Poyraz",time:t,score:nil,postponed:false,finished:false)]
+            value.matches=MatchExamples.matches
             return value
         case .currencies:
             return FinanceExamples.currency
