@@ -8,6 +8,8 @@
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
+Geçmiş birikince solda **30 sn önce**, sağda **Şimdi** görünür. Hız bir anda arttığında iki çizginin ölçeği birlikte değişir. Bağlantı kesildiğinde çizgi boşluğun üzerinden geçmez.
+
 ## Network Activity
 
 **See traffic in both directions.** Compare data sent and received over the last 30 seconds. When traffic stops, the line stays flat.

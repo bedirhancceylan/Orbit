@@ -62,26 +62,44 @@ struct NetworkTrafficFace: View {
     }
 
     private var content: some View {
-        VStack(spacing: style == .ink ? 11 : 8) {
-            if frame.status == .warming {
-                Text(measuring).font(.system(size: compact ? 17 : 20, weight: .medium))
-                    .frame(height: frame.hasHistory ? (style == .ink ? 57 : 46) : nil)
-            } else {
-                let pair = rates
-                HStack(spacing: compact ? 10 : 16) {
-                    column(pair.down, incoming: true)
-                    column(pair.up, incoming: false)
+        VStack(spacing: style == .ink ? 3 : 8) {
+            Group {
+                if frame.status == .warming {
+                    Text(measuring).font(.system(size: compact ? 17 : 20, weight: .medium))
+                } else if frame.last == nil {
+                    VStack(spacing: 3) {
+                        HStack(spacing: compact ? 10 : 16) {
+                            missingColumn(incoming: true)
+                            missingColumn(incoming: false)
+                        }
+                        Text(error).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.secondary)
+                    }
+                } else {
+                    let pair = rates
+                    HStack(spacing: compact ? 10 : 16) {
+                        column(pair.down, incoming: true)
+                        column(pair.up, incoming: false)
+                    }
                 }
-            }
+            }.frame(height: frame.hasHistory ? (style == .ink ? 54 : 46) : nil)
             if frame.hasHistory {
                 let cursor = frame.historyEdge
-                NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: cursor, edge: frame.now)
+                NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: cursor,
+                               motion: NetworkPlotMotion(frame))
                     .frame(height: style.graphHeight)
                     .animation(interactive && !reduced && cursor.previous != nil ? .easeOut(duration: 0.18) : nil,
                                value: frame.now)
                     .accessibilityHidden(true)
-            } else if frame.status == .disconnected || frame.status == .unavailable {
-                Text(error).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.secondary)
+                if style == .ink {
+                    HStack {
+                        Text(orbitText("30 sn önce", "30 s ago"))
+                        Spacer()
+                        Text(orbitText("Şimdi", "Now"))
+                    }
+                    .padding(.horizontal, 3)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
+                    .accessibilityHidden(true)
+                }
             }
         }
         .foregroundStyle(colors.text)
@@ -90,19 +108,32 @@ struct NetworkTrafficFace: View {
         .background(style == .ink || solid ? colors.background : Color.clear)
     }
 
-    private func column(_ rate: MeterReadings.Rate, incoming: Bool) -> some View {
+    private func direction(_ incoming: Bool) -> some View {
         let name = incoming ? orbitText("Alınan", "Received") : orbitText("Gönderilen", "Sent")
-        return VStack(alignment: .leading, spacing: style == .ink ? 3 : 1) {
-            HStack(spacing: 5) {
-                Image(systemName: incoming ? "arrow.down" : "arrow.up").fontWeight(.bold)
-                Text(name)
+        return HStack(spacing: 5) {
+            Image(systemName: incoming ? "arrow.down" : "arrow.up").fontWeight(.bold)
+            Text(name)
+            if frame.last != nil {
                 Path { path in
                     path.move(to: .init(x: 0, y: 3))
                     path.addLine(to: .init(x: 18, y: 3))
                 }.stroke(style: .init(lineWidth: 1.7, lineCap: .round, dash: incoming ? [] : [4, 3]))
                     .frame(width: 18, height: 6).padding(.leading, 2)
-            }.font(.system(size: compact ? 12 : 13, weight: .semibold))
-                .foregroundStyle(incoming ? colors.down : colors.up).lineLimit(1).minimumScaleFactor(0.85)
+            }
+        }.font(.system(size: compact ? 12 : 13, weight: .semibold))
+            .foregroundStyle(incoming ? colors.down : colors.up).lineLimit(1).minimumScaleFactor(0.85)
+    }
+
+    private func missingColumn(incoming: Bool) -> some View {
+        HStack(spacing: 5) {
+            direction(incoming)
+            Text("—").font(.system(size: 17, weight: .semibold)).fixedSize()
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func column(_ rate: MeterReadings.Rate, incoming: Bool) -> some View {
+        VStack(alignment: .leading, spacing: style == .ink ? 3 : 1) {
+            direction(incoming)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(rate.number).font(.system(size: style == .ink ? 29 : 23, weight: .semibold, design: .rounded))
                     .monospacedDigit().minimumScaleFactor(0.55)
@@ -164,17 +195,43 @@ struct NetworkTrafficDetail: View {
     }
 }
 
-/// Time advances only when a new measurement arrives. The transition moves
-/// the window horizontally. It never interpolates rates or rescales the plot.
+/// Only the drawing changes between samples. Keep the last point's screen
+/// height separate from the scale of older samples. Otherwise a scale change
+/// (e.g. 8/10 to 75/100) first collapses the tip to 8/100, then lifts it.
+struct NetworkPlotMotion {
+    typealias Vector = AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>>
+    var vector: Vector
+
+    init(_ frame: NetworkTrafficFrame) {
+        let gain = 1 / frame.ceiling
+        vector = Vector(.init(frame.now, gain), .init((frame.last?.down ?? 0) * gain, (frame.last?.up ?? 0) * gain))
+    }
+
+    func point(_ sample: NetworkTrafficFrame.Reading, incoming: Bool, frame: NetworkTrafficFrame,
+               cursor: ReadingEdge, plot: CGRect) -> CGPoint {
+        let time = cursor.time(at: vector.first.first)
+        var point = frame.point(sample, incoming: incoming, edge: time, plot: plot)
+        guard time < frame.now else { return point }
+        let ratio: Double
+        if sample.end == frame.now {
+            ratio = incoming ? vector.second.first : vector.second.second
+        } else {
+            ratio = (incoming ? sample.down : sample.up) * vector.first.second
+        }
+        point.y = plot.maxY - plot.height * min(1, max(0, ratio))
+        return point
+    }
+}
+
 private struct NetworkHistory: View, Animatable {
     let frame: NetworkTrafficFrame
     let colors: NetworkColors
     let compact: Bool
     let cursor: ReadingEdge
-    var edge: TimeInterval
-    var animatableData: Double {
-        get { edge }
-        set { edge = newValue }
+    var motion: NetworkPlotMotion
+    var animatableData: NetworkPlotMotion.Vector {
+        get { motion.vector }
+        set { motion.vector = newValue }
     }
 
     var body: some View {
@@ -194,13 +251,8 @@ private struct NetworkHistory: View, Animatable {
             for run in frame.runs {
                 let idle = run.allSatisfy { $0.peak == 0 }
                 for incoming in [true, false] where incoming || !idle {
-                    let time = cursor.time(at: edge)
-                    var points = run.map {
-                        frame.point($0, incoming: incoming, edge: time, plot: plot)
-                    }
-                    if time < frame.now, run.last?.end == frame.now, points.count > 1 {
-                        let i = points.count - 1
-                        points[i].y = cursor.reveal(points[i].y, from: points[i - 1].y, at: time)
+                    let points = run.map {
+                        motion.point($0, incoming: incoming, frame: frame, cursor: cursor, plot: plot)
                     }
                     guard let first = points.first, let last = points.last else { continue }
                     let color = idle ? colors.secondary.opacity(0.7) : (incoming ? colors.down : colors.up)
