@@ -51,6 +51,18 @@ enum ShelfPalette {
         let d=x-y
         return d.x*d.x+d.y*d.y+d.z*d.z
     }
+    struct Preview {
+        let image:CGImage
+        let colors:[ShelfSwatch]
+    }
+    static func preview(_ url:URL)throws->Preview {
+        guard ShelfMedia.isImage(url) else{throw ShelfMedia.Issue.unsupported}
+        let data=try ShelfMedia.read(url)
+        try Task.checkCancellation()
+        let colors=try colors(in:ShelfMedia.image(data,maxSide:128))
+        try Task.checkCancellation()
+        return try Preview(image:ShelfMedia.image(data,maxSide:548),colors:colors)
+    }
     static func extract(_ url:URL)throws->[ShelfSwatch] {
         guard ShelfMedia.isImage(url) else{throw ShelfMedia.Issue.unsupported}
         let data=try ShelfMedia.read(url)
@@ -138,33 +150,58 @@ enum ShelfPalette {
     }
 }
 
+struct ShelfPaletteChoice {
+    private(set) var selected:Int?
+    private(set) var copied:String?
+
+    func current(_ colors:[ShelfSwatch])->ShelfSwatch? {
+        colors.first{$0.id==selected} ?? colors.first
+    }
+    mutating func select(_ swatch:ShelfSwatch) {
+        selected=swatch.id
+        copied=nil
+    }
+    mutating func copy(_ colors:[ShelfSwatch],using write:(String)->Bool) {
+        guard let swatch=current(colors) else{return}
+        copied=write(swatch.hex) ? swatch.hex:nil
+    }
+    mutating func clearFeedback() {copied=nil}
+}
+
 struct ShelfPaletteLoader:View {
     let url:URL
     let close:()->Void
-    @State private var swatches=[ShelfSwatch]()
-    @State private var error:String?
+    @State private var preview:ShelfPalette.Preview?
+    @State private var problem:ShelfMedia.Issue?
+    @State private var attempt=0
     var body:some View {
         ZStack {
             InkColor.black
-            if swatches.isEmpty {
+            if let preview {
+                ShelfPaletteFace(name:url.lastPathComponent,colors:preview.colors,image:preview.image,close:close) {hex in
+                    let paste=NSPasteboard.general
+                    paste.clearContents()
+                    return paste.setString(hex,forType:.string)
+                }
+            } else if let problem {
                 VStack(spacing:13) {
-                    if let error {
-                        Text(error).font(.system(size:16,weight:.medium))
-                        Button(orbitText("İskeleye dön","Back to dock"),action:close).foregroundStyle(InkColor.blue)
-                    } else {ProgressView().controlSize(.small)}
-                }.buttonStyle(.plain).foregroundStyle(InkColor.white).frame(width:270)
-            } else {
-                ShelfPaletteFace(name:url.lastPathComponent,colors:swatches,close:close,copy:{workCopy($0)})
-            }
+                    Text(problem == .invalid ? orbitText("Renk bulunamadı","No colors found"):problem.localizedDescription)
+                        .font(.system(size:16,weight:.medium))
+                    HStack {
+                        Button(orbitText("İskeleye dön","Back to dock"),action:close)
+                        Button(orbitText("Tekrar dene","Try again")){attempt+=1}
+                    }
+                }.foregroundStyle(.white).environment(\.colorScheme,.dark)
+            } else {ProgressView().controlSize(.small)}
         }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
-        .task(id:url) {
-            swatches=[];error=nil
-            let job=Task.detached(priority:.userInitiated){try ShelfPalette.extract(url)}
+        .task(id:attempt) {
+            preview=nil;problem=nil
+            let job=Task.detached(priority:.userInitiated){try ShelfPalette.preview(url)}
             do {
-                let colors=try await withTaskCancellationHandler(operation:{try await job.value},onCancel:{job.cancel()})
-                if !Task.isCancelled {swatches=colors}
+                let result=try await withTaskCancellationHandler(operation:{try await job.value},onCancel:{job.cancel()})
+                if !Task.isCancelled {preview=result}
             } catch {
-                if !Task.isCancelled {self.error=error.localizedDescription}
+                if !Task.isCancelled {problem=error as? ShelfMedia.Issue ?? .invalid}
             }
         }
     }
@@ -174,76 +211,70 @@ struct ShelfPaletteFace:View {
     typealias C=InkColor
     let name:String
     let colors:[ShelfSwatch]
+    let image:CGImage
     let close:()->Void
-    let copy:(String)->Void
-    @State private var selected:Int?
-    @State private var copied:String?
+    let copy:(String)->Bool
+    @State private var choice=ShelfPaletteChoice()
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private var current:ShelfSwatch? {colors.first(where:{$0.id==selected}) ?? colors.first}
-    private func copyColor(_ color:ShelfSwatch) {
-        selected=color.id
-        copy(color.hex)
-        copied=color.hex
-    }
+    private var current:ShelfSwatch? {choice.current(colors)}
+
     var body:some View {
         ZStack {
             C.black
             HStack(spacing:7) {
                 Button(action:close) {
-                    Image(systemName:"chevron.left").font(.system(size:14,weight:.bold))
-                        .frame(width:28,height:28).background(.white.opacity(0.11),in:Circle())
+                    Image(systemName:"chevron.left").font(.system(size:13,weight:.bold))
+                        .frame(width:26,height:26).background(.white.opacity(0.11),in:Circle())
                 }.accessibilityLabel(orbitText("İskeleye dön","Back to dock"))
-                Text(name).font(.system(size:15,weight:.semibold)).lineLimit(1).truncationMode(.middle)
+                Text(orbitText("Palet","Palette")).font(.system(size:15,weight:.semibold))
                 Spacer(minLength:2)
-                Image(systemName:"paintpalette.fill").foregroundStyle((current?.color ?? C.white).mix(with:.white,by:0.35))
-                    .font(.system(size:18)).accessibilityHidden(true)
-            }.frame(width:275).position(x:160,y:30)
+                Text(name).font(.system(size:12)).foregroundStyle(C.gray)
+                    .lineLimit(1).truncationMode(.middle).help(name)
+            }.frame(width:268).position(x:160,y:23)
+            Image(decorative:image,scale:2).resizable().scaledToFill()
+                .frame(width:274,height:49).clipShape(RoundedRectangle(cornerRadius:9))
+                .position(x:160,y:64).accessibilityHidden(true)
             HStack(spacing:5) {
                 ForEach(colors) {color in
                     swatch(color,active:color==current)
                 }
-            }.frame(width:276,height:70).position(x:160,y:83)
+            }.frame(width:274,height:26).position(x:160,y:106)
             if let current {
                 HStack(spacing:8) {
-                    Text(current.hex).font(.system(size:16,weight:.semibold,design:.monospaced))
-                    Text(String(format:"%.0f%%",100*current.weight)).monospacedDigit()
-                        .font(.system(size:13,weight:.medium)).foregroundStyle(C.gray)
-                    Spacer(minLength:3)
-                    Button {copyColor(current)} label:{
+                    Text(current.hex).font(.system(size:15,weight:.semibold,design:.monospaced))
+                    Text(OrbitFormat.current.percent(100*current.weight)).monospacedDigit()
+                        .font(.system(size:12,weight:.medium)).foregroundStyle(C.gray)
+                    Spacer(minLength:2)
+                    Button {choice.copy(colors,using:copy)} label:{
                         HStack(spacing:4) {
-                            Image(systemName:copied==current.hex ? "checkmark":"doc.on.doc")
-                            Text(copied==current.hex ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"))
+                            Image(systemName:choice.copied==current.hex ? "checkmark":"doc.on.doc")
+                            Text(choice.copied==current.hex ? orbitText("Kopyalandı","Copied"):orbitText("HEX kopyala","Copy HEX"))
                         }.font(.system(size:13,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        .frame(width:107,height:28).background(.white.opacity(0.11),in:Capsule())
+                        .frame(width:118,height:28).background(.white.opacity(0.11),in:Capsule())
                     }
-                }.frame(width:268).position(x:160,y:136)
+                }.frame(width:268).position(x:160,y:140)
             }
         }.foregroundStyle(C.white).buttonStyle(InkPress())
             .frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
-            .animation(reduced ? nil:.spring(duration:0.26,bounce:0.12),value:selected)
-            .task(id:copied) {
-                guard copied != nil else{return}
+            .animation(reduced ? nil:.spring(duration:0.26,bounce:0.12),value:choice.selected)
+            .task(id:choice.copied) {
+                guard choice.copied != nil else{return}
                 do {try await Task.sleep(for:.seconds(1.4))} catch{return}
-                copied=nil
+                choice.clearFeedback()
             }
     }
     private func swatch(_ color:ShelfSwatch,active:Bool)->some View {
-        Button {copyColor(color)} label:{
-            RoundedRectangle(cornerRadius:13,style:.continuous).fill(color.color)
-                .overlay(RoundedRectangle(cornerRadius:13,style:.continuous)
-                    .strokeBorder(.white.opacity(active ? 0.45:0.15),lineWidth:1))
-                .overlay(alignment:.bottom){
+        Button {choice.select(color)} label:{
+            RoundedRectangle(cornerRadius:8,style:.continuous).fill(color.color)
+                .overlay(RoundedRectangle(cornerRadius:8,style:.continuous)
+                    .strokeBorder(.white.opacity(active ? 0.65:0.15),lineWidth:1))
+                .overlay {
                     if active {
-                        Image(systemName:copied==color.hex ? "checkmark":"circle.fill")
-                            .font(.system(size:copied==color.hex ? 12:6,weight:.bold))
-                            .foregroundStyle(color.legibleInk).frame(height:23)
+                        Image(systemName:"checkmark").font(.system(size:12,weight:.bold)).foregroundStyle(color.legibleInk)
                     }
                 }
-                .frame(height:active ? 65:53).frame(height:70)
-                .contentShape(Rectangle())
-        }.onHover {over in if over {selected=color.id}}
-        .accessibilityLabel(orbitText("\(color.hex) kopyala","Copy \(color.hex)"))
-        .accessibilityValue(String(format:"%.0f%%",100*color.weight))
-        .help(color.hex)
+                .frame(height:26).contentShape(Rectangle())
+        }.accessibilityLabel(color.hex).accessibilityAddTraits(active ? .isSelected:[])
+            .accessibilityValue(OrbitFormat.current.percent(100*color.weight)).help(color.hex)
     }
 }

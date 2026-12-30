@@ -23,7 +23,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 ### [PDF Paketi](cards/pdf-paketi.md) ve [Palet](cards/palet.md)
 
-[Dosya İskelesi](cards/dosya-iskelesi.md) üzerindeki görselleri ve korumasız PDF’leri yeni bir PDF olarak kaydet. Palet’te beş renkten birini seçip HEX değerini kopyala.
+[Dosya İskelesi](cards/dosya-iskelesi.md) üzerindeki görselleri ve korumasız PDF’leri yeni bir PDF olarak kaydet. Palet’te bir renk seçip HEX değerini kopyala.
 
 ### [Uyanık tut ve Uyku seçenekleri](Uyanik.md) · macOS
 
