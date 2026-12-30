@@ -9,17 +9,12 @@ import static orbit.ReleaseInfo.*;
 /** Read-only, including for records from a previous or newer Orbit. */
 final class UpdateGuard {
     private UpdateGuard(){}
+    /** Counters keep their start and their paused time in the workspace, so they
+     * go on after an update. Only a session that reports to a task has to end. */
     static boolean busy(Properties fields){
-        for(String key:fields.stringPropertyNames()){
-            if(key.startsWith(TaskFocus.KEY)||key.equals("time.session")||key.equals("time.segment"))return true;
-        }
-        String state=fields.getProperty("time.state","idle");
-        if(!state.equals("idle")&&!state.equals("done"))return true;
-        try {
-            long carried=Long.parseLong(fields.getProperty("time.carried","0"));
-            int phase=Integer.parseInt(fields.getProperty("time.phase","0"));
-            return carried<0 || (carried>0&&!state.equals("done")) || phase!=0;
-        }catch(NumberFormatException invalid){return true;}
+        for(String key:fields.stringPropertyNames())
+            if(key.startsWith(TaskFocus.KEY)||key.equals("time.session"))return true;
+        return false;
     }
     static boolean busy(Board board){
         for(var item:board.items)if(busy(item.content))return true;

@@ -1,0 +1,67 @@
+package orbit;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+
+/** What changed for the person who uses Orbit, newest first. The lines match
+ * ReleaseNews.swift and the release page. Each holds Turkish | English. */
+final class ReleaseNews {
+    private ReleaseNews(){}
+    static final String TEXT="""
+        Günün akışında hayvanlar nehre yürüyerek geliyor, su içiyor ve uzaklaşıyor | Animals walk to the river in Day Progress, drink and leave again
+        Yeni sürüm bildirimi yenilikleri kartın içinde gösteriyor | The update notice shows what is new right in the card
+        Bugünkü çalışmada saatler, haftanın toplamı ve günlük hedef | Hours, week totals and a daily goal in Study Today
+        Kaset makaraları gerçek bir teyp gibi hızlanıyor, uzun atlamada sarıyor | Tape reels speed up like a real deck and wind through long jumps
+        Bütün kartlar iki ortak boyda, yan yana tam hizalanıyor | Every card has one of two sizes and lines up with the next
+        Yapay zekâ limitleri canlı bir sıvıyla doluyor, ayrıntılar imlecin altında | AI limits fill with a living liquid, with details under the pointer
+        Ağ trafiğinde 60 saniye, bağlantı türü ve Gbps | Sixty seconds, the connection type and Gbps in Network Traffic
+        Nova çalışan sayacı zaman çizgisinde gösteriyor | Nova shows the running counter on its timeline
+        Güncelleme Mac parolası istemiyor ve her zaman en yeni sürümü kuruyor | Updates need no Mac password and always install the newest version
+        Pil, işlemci ve grafik sıcaklığı | Battery, processor and graphics temperature
+        Claude limitleri tarayıcı açmadan kartta | Claude limits on the card without opening a browser
+        """;
+    record Entry(String turkish,String english){
+        String text(){return ReleaseMenu.text(turkish,english);}
+    }
+    static List<Entry> included(){
+        return TEXT.lines().map(line->line.split("[|]",-1)).filter(parts->parts.length==2)
+            .map(parts->new Entry(parts[0].strip(),parts[1].strip())).toList();
+    }
+    /** The page is only ever read as lines of text. */
+    static List<Entry> published(String page){
+        List<List<String>> lists=List.of(new ArrayList<>(),new ArrayList<>());
+        int current=-1;
+        for(String line:page.lines().map(String::strip).toList()){
+            if(line.startsWith("#"))current=line.endsWith("Yenilikler")?0:line.endsWith("What’s new")?1:-1;
+            else if(current>=0&&line.startsWith("- "))lists.get(current).add(line.substring(2));
+        }
+        var result=new ArrayList<Entry>();
+        if(lists.get(0).size()!=lists.get(1).size()||lists.get(0).size()>40)return result;
+        for(int i=0;i<lists.get(0).size();i++){
+            String tr=lists.get(0).get(i),en=lists.get(1).get(i);
+            if(!tr.isEmpty()&&tr.length()<=160&&!en.isEmpty()&&en.length()<=160)result.add(new Entry(tr,en));
+        }
+        return result;
+    }
+    /** Asked only when a person opens the list. Sends nothing about Orbit's user. */
+    static List<Entry> fetch(int build)throws IOException,InterruptedException{
+        var client=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(12)).build();
+        var request=HttpRequest.newBuilder(URI.create("https://api.github.com/repos/bedirhancceylan/Orbit/releases/tags/orbit-mac-"+build))
+            .timeout(Duration.ofSeconds(15)).header("User-Agent","Orbit-Windows-Updater").header("Accept","application/vnd.github+json").GET().build();
+        var response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
+        try(var body=response.body()){
+            byte[] bytes=body.readNBytes(256*1024+1);
+            if(response.statusCode()!=200||bytes.length>256*1024)throw new IOException("No release page");
+            return unknown(new String(bytes,StandardCharsets.UTF_8));
+        }
+    }
+    static List<Entry> unknown(String json)throws IOException{
+        Object page=UsageProtocol.Json.object(json).get("body");
+        var known=Set.copyOf(included());
+        return published(page instanceof String text?text:"").stream().filter(entry->!known.contains(entry)).toList();
+    }
+}

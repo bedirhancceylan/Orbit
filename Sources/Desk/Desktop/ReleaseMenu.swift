@@ -77,15 +77,22 @@ struct ReleaseReceipt: Equatable {
 }
 
 extension Desktop {
-    /// An update ends with the catalog and one line that names the version.
+    /// An update ends with a notice that names the version. After a failed
+    /// one the catalog opens too, because the person has to act.
     @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
+        rememberReleaseNews()
         guard let receipt = ReleaseReceipt.take() else { return }
+        ReleasePause.end()
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
         let text = receipt.text(version:version,installed:settings.build), succeeded = receipt.succeeded(settings.build)
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.quitting else { return }
-            self.show()
-            if succeeded { self.confirmAction(text) } else { self.message = text }
+            if succeeded { self.showReleaseNotice(.updated(ReleaseOffer.number(version,settings.build))) }
+            else {
+                self.show()
+                self.message = text
+                self.showReleaseNotice(.failed(text))
+            }
         }
     }
 
@@ -176,13 +183,8 @@ extension Desktop {
             return
         }
         closeHub()
-        let alert = NSAlert()
-        alert.messageText = result.title
-        alert.informativeText = orbitText("Orbit güncellemeyi indirip doğruladıktan sonra yeniden başlayacak. Kartların ve sayaçların kaldığı yerden devam eder.",
-                                          "Orbit will download and verify the update, then restart. Your cards and counters continue where they are.")
-        alert.addButton(withTitle:orbitText("Güncelle ve yeniden başlat","Update and Restart"))
-        alert.addButton(withTitle:orbitText("Daha sonra","Later")).keyEquivalent = "\u{1b}"
-        if alert.runModal() == .alertFirstButtonReturn { installRelease(offer) }
+        ReleasePause.end()
+        showReleaseNotice(.offer(offer.number))
     }
 
     @MainActor func checkRelease(manual:Bool) {
@@ -207,7 +209,7 @@ extension Desktop {
             self.releaseCheckID = nil
             guard self.releaseSettings != nil else { self.releaseState = .unavailable; return }
             self.releaseState = prior.afterCheck(result,manual:manual)
-            if manual { self.showCheckResult(result) }
+            if manual { self.showCheckResult(result) } else { self.offerRelease() }
         }
     }
 
@@ -231,12 +233,22 @@ extension Desktop {
         releaseState?.installing != true || releaseObstacle == nil
     }
 
+    /// Why nothing changed, in words that end the worry about the data.
+    static func keeps(_ state:ReleaseMenuState) -> String {
+        if case .offline = state {
+            return orbitText("İndirme tamamlanamadı. Bağlantını denetle. Kurulu Orbit ve verilerin değişmedi.",
+                             "The download did not finish. Check your connection. Your Orbit and your data are unchanged.")
+        }
+        return orbitText("İndirilen paket doğrulanamadı ve kurulmadı. Kurulu Orbit ve verilerin değişmedi.",
+                         "The downloaded package could not be verified and was not installed. Your Orbit and your data are unchanged.")
+    }
+
     @MainActor private func deferRelease(_ offer:ReleaseOffer) {
         ReleaseReceipt.clear()
         releaseProgress = nil
         let reason = releaseObstacle ?? orbitText("Orbit kapanamadı. Birazdan yeniden dene.","Orbit could not close. Try again in a moment.")
         releaseState = .available(offer)
-        releaseNotice(orbitText("Güncelleme bekliyor. ","The update is waiting. ") + reason)
+        showReleaseNotice(.waiting(reason))
     }
 
     @MainActor private func installRelease(_ offer:ReleaseOffer) {
@@ -252,6 +264,7 @@ extension Desktop {
             return
         }
         guard releaseObstacle == nil else { deferRelease(offer); return }
+        if releaseNoticePanel == nil { showReleaseNotice(.offer(offer.number)) }
         // A slow poll must not overwrite download or handoff state.
         releaseCheckID = nil
         releaseProgress = nil
@@ -294,7 +307,7 @@ extension Desktop {
                         else {
                             ReleaseReceipt.clear()
                             self.releaseState = .invalid
-                            self.releaseNotice(ReleaseMenuState.invalid.title)
+                            self.showReleaseNotice(.failed(Self.keeps(.invalid)))
                         }
                     }
                 }
@@ -309,7 +322,7 @@ extension Desktop {
                 self.releaseProgress = nil
                 let state:ReleaseMenuState = error is URLError ? .offline:.invalid
                 self.releaseState = state
-                self.releaseNotice(state.title)
+                self.showReleaseNotice(.failed(Self.keeps(state)))
             }
         }
     }

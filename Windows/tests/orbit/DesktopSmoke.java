@@ -45,6 +45,17 @@ public final class DesktopSmoke {
                 if(zone.intersects(cards.get(1).getBounds()))throw new AssertionError("Overlap");
                 for(var item:board.items)if(cards.stream().noneMatch(w->w.getBounds().equals(item.frame())))
                     throw new AssertionError("Model and window disagree");
+                if(!app.updateIdle())throw new AssertionError("Resting cards on the desktop hold back an update");
+                TimerGate.live().iterator().next().toggle(System.currentTimeMillis());
+                if(!app.updateIdle())throw new AssertionError("A running counter holds back an update");
+                var dialog=new JDialog(app.frame,"Editor",false);
+                dialog.setSize(200,100);dialog.setVisible(true);
+                if(app.updateIdle())throw new AssertionError("An open editor lost its protection");
+                dialog.dispose();
+                var notice=new ReleaseNotice("4.4.0 (120)",()->{},()->{},ReleaseNews::included);
+                notice.setVisible(true);notice.list(ReleaseNews.included());
+                if(!app.updateIdle()||!screen.contains(notice.getBounds()))throw new AssertionError("Update notice "+notice.getBounds());
+                notice.close();
                 app.silence();
                 System.out.println("Desktop smoke: catalog, two live timer windows, collisions and model positions passed.");
                 app.exit();

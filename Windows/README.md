@@ -76,13 +76,13 @@ Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasınd
 
 ### Yeni sürüm mevcut
 
-Orbit açıldığında ve ardından saatte bir yeni sürüm arar. Güncellemeyi seçtiğinde o anki en yeni sürümü kurar. **Ayarlar → Güncellemeleri denetle** yolundan veya bildirim alanındaki Orbit simgesine sağ tıklayarak da denetleyebilirsin. Başlıkta **Yeni sürüm mevcut** göründüğünde sürüm numarasına bak ve **Güncelle ve yeniden aç** seçeneğini kullan. **Daha sonra** mevcut kurulumunu açık bırakır.
+Orbit açıldığında ve ardından saatte bir yeni sürüm arar. Yeni sürüm varsa ekranın sağ altında küçük bir bildirim açılır. **Yenilikler** değişen şeyleri aynı kartta listeler. **Şimdi Güncelle** o anki en yeni sürümü indirir, doğrular ve Orbit’i yeniden açar. **Daha sonra** seçersen bildirim bir gün boyunca çıkmaz. Katalogdaki **Yeni sürüm mevcut** düğmesi, **Ayarlar → Güncellemeleri denetle** ve bildirim alanındaki Orbit simgesi aynı kartı açar. Odak turun sürerken bildirim bekler.
 
-Bir sayaç çalışıyorsa veya duraklatılmışsa önce turunu bitir. Açık düzenlemeleri kaydet. Orbit kaydı doğrulayamazsa ya da kurulum klasörüne yazamazsa güncelleme bekler. Yeni uygulama son denetimden geçemezse Orbit önceki sürümü geri yüklemeyi dener. Açık bir oturumu zorla sonlandırmaz. Sorun çıkarsa uygulamanın yanındaki `.orbit-update-` ile başlayan kurtarma klasörünü ve `%LOCALAPPDATA%\Orbit` verilerini koru.
+Çalışan ve duraklatılmış sayaçlar yeni sürümde kaldığı yerden sürer. Bir göreve bağlı oturumu bitir ve açık düzenlemeleri kaydet. Orbit kaydı doğrulayamazsa ya da kurulum klasörüne yazamazsa güncelleme bekler. Yeni uygulama son denetimden geçemezse Orbit önceki sürümü geri yüklemeyi dener. Açık bir oturumu zorla sonlandırmaz. Sorun çıkarsa uygulamanın yanındaki `.orbit-update-` ile başlayan kurtarma klasörünü ve `%LOCALAPPDATA%\Orbit` verilerini koru.
 
 Bu seçenek imzalı güncelleme kanalı içeren Windows paketlerinde görünür. Paketinde yoksa Orbit’i kapat, çalışma klasörünü yedekle ve güvenilir yeni paketi ayrı bir klasöre ayıkla. Veri klasörünü silme. Taşınabilir sürümde yalnızca `Orbit.jar` değişir. `Orbit.cmd` ve kurulu Java sürümün korunur.
 
-**English** · Open **Settings → Check for updates** or right-click Orbit in the notification area. When **Update available** appears, choose **Update and reopen** or **Later**. Finish active and paused timers and save your edits first. If saving, verification or folder access fails, your update waits. Keep the recovery folder beside the app if reopening fails. Only packages with a trusted update key show this option.
+**English** · Open **Settings → Check for updates** or right-click Orbit in the notification area. A small card opens in the corner when there is a new version. **What’s new** lists the changes, **Update now** installs the newest version and **Later** keeps the card away for a day. Running and paused timers continue in the new version. End a task session and save your edits first. If saving, verification or folder access fails, your update waits. Keep the recovery folder beside the app if reopening fails. Only packages with a trusted update key show this option.
 
 ## Yakınlar
 

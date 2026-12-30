@@ -110,6 +110,47 @@ extension PublicUpdateTests {
         }
     }
 
+    func testLaterLastsOneDayEvenIfTheClockIsSetBack() throws {
+        let name = "Orbit.Pause." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { defaults.removePersistentDomain(forName:name) }
+        let now = Date(timeIntervalSinceReferenceDate:820_000_000)
+        XCTAssertFalse(ReleasePause.active(defaults,now:now))
+        ReleasePause.start(defaults,now:now)
+        XCTAssertTrue(ReleasePause.active(defaults,now:now))
+        XCTAssertTrue(ReleasePause.active(defaults,now:now+ReleasePause.length-1))
+        XCTAssertFalse(ReleasePause.active(defaults,now:now+ReleasePause.length))
+        XCTAssertFalse(ReleasePause.active(defaults,now:now-60))
+        ReleasePause.end(defaults)
+        XCTAssertFalse(ReleasePause.active(defaults,now:now))
+    }
+
+    func testTheNoticeWaitsForAPauseAFocusSessionAndOpenWork() {
+        XCTAssertTrue(Desktop.offersRelease(paused:false,focused:false,busy:false,visible:false))
+        XCTAssertFalse(Desktop.offersRelease(paused:true,focused:false,busy:false,visible:false))
+        XCTAssertFalse(Desktop.offersRelease(paused:false,focused:true,busy:false,visible:false))
+        XCTAssertFalse(Desktop.offersRelease(paused:false,focused:false,busy:true,visible:false))
+        XCTAssertFalse(Desktop.offersRelease(paused:false,focused:false,busy:false,visible:true))
+    }
+
+    func testNewsComesFromTheReleasePageAsPlainLines() throws {
+        let included = ReleaseNews.included
+        XCTAssertGreaterThan(included.count,4)
+        XCTAssertEqual(Set(included).count,included.count)
+        XCTAssertEqual(ReleaseNews.text.split(separator:"\n").count,included.count,"Every line needs both languages")
+        let page = "### Yenilikler\r\n- Bir\r\n- İki\r\n\r\n### What’s new\r\n- One\r\n- Two\r\n\r\n**Full Changelog**: https://example.com\r\n"
+        XCTAssertEqual(ReleaseNews.published(page),[.init(turkish:"Bir",english:"One"),.init(turkish:"İki",english:"Two")])
+        XCTAssertEqual(ReleaseNews.published("### Yenilikler\n- Bir\n### What’s new\n"),[])
+        XCTAssertEqual(ReleaseNews.published("**Full Changelog**: https://example.com"),[])
+        let data = try JSONSerialization.data(withJSONObject:["tag_name":"orbit-mac-120","body":page])
+        XCTAssertEqual(ReleaseNews.page(data).count,2)
+        XCTAssertEqual(ReleaseNews.page(Data("[]".utf8)),[])
+        XCTAssertEqual(ReleaseNews.since(included[2].english,in:included),Array(included[..<2]))
+        XCTAssertEqual(ReleaseNews.since(included[0].english,in:included),[])
+        XCTAssertEqual(ReleaseNews.since(nil,in:included),[])
+        XCTAssertEqual(ReleaseNews.since("unknown",in:included),[])
+    }
+
     @MainActor func testTheCatalogNamesTheRunningDownload() {
         let desk = Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         XCTAssertNil(desk.releaseActivity)

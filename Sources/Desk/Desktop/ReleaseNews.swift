@@ -1,0 +1,81 @@
+import Foundation
+
+/// What changed for the person who uses Orbit, newest first. The publishing
+/// job puts the same lines on the release page, so an older version can ask
+/// for the lines it does not know yet. Each line holds Turkish | English.
+enum ReleaseNews {
+    static let text = """
+    Günün akışında hayvanlar nehre yürüyerek geliyor, su içiyor ve uzaklaşıyor | Animals walk to the river in Day Progress, drink and leave again
+    Yeni sürüm bildirimi yenilikleri kartın içinde gösteriyor | The update notice shows what is new right in the card
+    Bugünkü çalışmada saatler, haftanın toplamı ve günlük hedef | Hours, week totals and a daily goal in Study Today
+    Kaset makaraları gerçek bir teyp gibi hızlanıyor, uzun atlamada sarıyor | Tape reels speed up like a real deck and wind through long jumps
+    Bütün kartlar iki ortak boyda, yan yana tam hizalanıyor | Every card has one of two sizes and lines up with the next
+    Yapay zekâ limitleri canlı bir sıvıyla doluyor, ayrıntılar imlecin altında | AI limits fill with a living liquid, with details under the pointer
+    Ağ trafiğinde 60 saniye, bağlantı türü ve Gbps | Sixty seconds, the connection type and Gbps in Network Traffic
+    Nova çalışan sayacı zaman çizgisinde gösteriyor | Nova shows the running counter on its timeline
+    Güncelleme Mac parolası istemiyor ve her zaman en yeni sürümü kuruyor | Updates need no Mac password and always install the newest version
+    Pil, işlemci ve grafik sıcaklığı | Battery, processor and graphics temperature
+    Claude limitleri tarayıcı açmadan kartta | Claude limits on the card without opening a browser
+    """
+
+    struct Entry: Equatable, Hashable {
+        let turkish: String
+        let english: String
+        var text: String { orbitText(turkish, english) }
+    }
+
+    static let included = entries(text)
+
+    static func entries(_ text: String) -> [Entry] {
+        text.split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2, parts.allSatisfy({ (1...160).contains($0.count) }) else { return nil }
+            return .init(turkish: parts[0], english: parts[1])
+        }
+    }
+
+    /// The release page lists the lines once per language. Anything else on
+    /// the page is ignored and nothing on it is ever followed or run.
+    static func published(_ page: String) -> [Entry] {
+        var lists: [[String]] = [[], []], current: Int?
+        for line in page.split(whereSeparator: \.isNewline).map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("#") {
+                current = line.hasSuffix("Yenilikler") ? 0 : line.hasSuffix("What’s new") ? 1 : nil
+            } else if let current, line.hasPrefix("- ") {
+                lists[current].append(String(line.dropFirst(2)))
+            }
+        }
+        guard lists[0].count == lists[1].count, lists[0].count <= 40 else { return [] }
+        return zip(lists[0], lists[1]).filter { (1...160).contains($0.count) && (1...160).contains($1.count) }
+            .map { .init(turkish: $0, english: $1) }
+    }
+
+    /// Lines that the reader has not had yet.
+    static func since(_ known: String?, in entries: [Entry]) -> [Entry] {
+        guard let known, let end = entries.firstIndex(where: { $0.english == known }) else { return [] }
+        return Array(entries[..<end])
+    }
+
+    private struct Page: Decodable { let body: String? }
+    static func page(_ data: Data) -> [Entry] {
+        published((try? JSONDecoder().decode(Page.self, from: data))?.body ?? "")
+    }
+
+    /// Asked only when a person opens the list. Sends nothing about Orbit's user.
+    static func fetch(build: Int) async throws -> [Entry] {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 15
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/bedirhancceylan/Orbit/releases/tags/orbit-mac-\(build)")!)
+        request.setValue("Orbit-macOS", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 256 * 1024 else { throw URLError(.badServerResponse) }
+        let known = Set(included)
+        return page(data).filter { !known.contains($0) }
+    }
+}

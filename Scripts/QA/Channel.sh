@@ -63,6 +63,7 @@ attempt initial
 attempt normal
 grep -q "^release create orbit-mac-107 .*--draft .*--target $GITHUB_SHA" "$LOG"
 grep -q '^release edit orbit-mac-107 .*--draft=false --latest' "$LOG"
+grep -q '^### Yenilikler' <<< "$(sed 's/.*--notes //' "$LOG")"
 test "$(grep -c '/commits/main' "$LOG")" = 2
 test "$(grep -c '^api --paginate' "$LOG")" = 2
 echo "PASS stable channel, incomplete or superseded builds never reach latest"

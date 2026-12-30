@@ -1,6 +1,12 @@
 # Orbit Mac güncellemeleri
 
-Orbit açıldığında ve saatte bir GitHub Releases kanalını denetler. Menüden elle de denetlenebilir. Yeni sürüm bildirimi yalnızca imzası doğrulanmış, kurulu sürümden daha yüksek build numaralı paketler için çıkar. Kullanıcı güncellemeyi seçtiğinde Orbit o anki en yeni sürümü bir kez daha sorar, arşivi indirir, doğrular ve yeniden başlar. Açılan yeni sürüm kataloğu gösterir ve kurulan sürümü derleme numarasıyla bildirir. Tek başına bir main push işlemi yayın oluşturmaz.
+Orbit açıldığında ve saatte bir GitHub Releases kanalını denetler. Menüden elle de denetlenebilir. Yeni sürüm bildirimi yalnızca imzası doğrulanmış, kurulu sürümden daha yüksek build numaralı paketler için çıkar. Kullanıcı güncellemeyi seçtiğinde Orbit o anki en yeni sürümü bir kez daha sorar, arşivi indirir, doğrular ve yeniden başlar. Açılan yeni sürüm, kurulan sürümü derleme numarasıyla küçük bir kartta bildirir. Kurulum tamamlanamazsa katalog açılır ve nedeni yazar. Tek başına bir main push işlemi yayın oluşturmaz.
+
+## Bildirim ve yenilikler
+
+Yeni sürüm bulunduğunda ekranın sağ üstünde **Yenilikler** ve **Şimdi Güncelle** düğmeleri olan bir kart açılır. Kart klavyeyi almaz. Odak sayacı çalışırken, düzenleme açıkken ya da son 24 saatte **Daha sonra** seçildiyse açılmaz. Teklif bu sürede menüde ve katalogda durur.
+
+Yenilik satırları [ReleaseNews.swift](../../Sources/Desk/Desktop/ReleaseNews.swift) dosyasında tutulur, her satır `Türkçe | English` biçimindedir. Kullanıcının fark edeceği bir değişiklikte en üste bir satır ekle ve aynı satırı [ReleaseNews.java](../../Windows/src/orbit/ReleaseNews.java) dosyasına yaz. `News.sh` iki listenin eşitliğini denetler ve satırları yayın sayfasına koyar. Orbit bu sayfayı yalnızca kullanıcı **Yenilikler**’i açtığında okur, metin olarak gösterir ve kurulu sürümün bildiği satırları listelemez.
 
 ## GitHub ile teslim
 

@@ -277,7 +277,9 @@ public final class Orbit implements Gallery.Host {
     @Override public void updates(JPopupMenu menu){releases.settings(menu);}
     boolean updateIdle(){
         if(closing||TimeCards.busyForUpdate()||UpdateGuard.busy(board)||TimeCards.history().unreadable())return false;
-        for(Window window:Window.getWindows())if(window instanceof Dialog && window.isShowing())return false;
+        // Cards are dialogs of their own and do not hold back an update.
+        for(Window window:Window.getWindows())
+            if(window instanceof Dialog && window.isShowing() && !desktop.tiles.containsKey(window))return false;
         for(var tile:desktop.tiles.values()){
             var view=tile.view();
             if(TimeCards.editing(view) || view instanceof Tools.Card tool && tool.busy())return false;
@@ -291,11 +293,11 @@ public final class Orbit implements Gallery.Host {
             prepared.layout().writable(data);
             desktop.cancel();desktop.finishArrange();
             writer.finishPending();
+            // Study time up to this moment belongs to the history, the rest to the next start.
+            TimeCards.checkpoint();
             if(!updateIdle() || !TimeCards.flushHistory())return false;
             var snapshot=board.snapshot();
-            if(Files.notExists(data.resolve("workspace.properties"),LinkOption.NOFOLLOW_LINKS)){
-                writer.schedule(snapshot);writer.finishPending();
-            }
+            writer.schedule(snapshot);writer.finishPending();
             String saved=UpdateGuard.saved(data,snapshot);
             if(!updateIdle())return false;
             // No nested event loop from the last check through the approval.

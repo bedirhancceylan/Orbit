@@ -582,6 +582,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var displayRetry:DispatchWorkItem?
     var releaseTimer:Timer?
     var releaseCheckID:UUID?
+    var releaseNoticePanel:NSPanel?
+    var releaseNewsBefore:String?
     /// Share of the running download, for the catalog and the menu.
     @Published var releaseProgress:Double?
     @Published var releaseState:ReleaseMenuState? {

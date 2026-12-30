@@ -16,6 +16,7 @@ final class ReleaseMenu {
     private Timer periodic;
     private boolean checking,installing,stopped;
     private Offer offer;
+    private ReleaseNotice notice;
     record Offer(ReleaseInfo release,byte[] envelope){}
     interface Feed{byte[] read() throws Exception;}
     /** The offer on screen can be hours old. Install what is newest now, so
@@ -109,27 +110,33 @@ final class ReleaseMenu {
             checking=false;
             if(error==null)offer=result;
             refresh();
-            if(!manual)return;
+            if(!manual){if(offer!=null)announce(false);return;}
             if(error!=null)feedback(text("Sürüm doğrulanamadı. Daha sonra yeniden dene.",
                 "Could not verify the release. Try again later."));
             else if(offer==null)feedback(text("Daha yeni bir sürüm yok.","No newer version is available."));
-            else choose();
+            else announce(true);
         },EventQueue::invokeLater);
+    }
+    /** An hourly check stays quiet for a day after "Later" and during a focus round. */
+    private void announce(boolean asked){
+        if(stopped||installing||notice!=null&&notice.isShowing())return;
+        Offer shown=offer;
+        try{if(!asked&&(TimeCards.focusing()||!app.updateIdle()||ReleaseNotice.paused(UpdateGuard.home(),System.currentTimeMillis())))return;}
+        catch(IOException noHome){return;}
+        notice=new ReleaseNotice(shown.release.version()+" ("+shown.release.build()+")",this::choose,()->{
+            try{ReleaseNotice.pause(UpdateGuard.home(),System.currentTimeMillis());}catch(IOException noHome){/* ask again in an hour */}
+        },()->ReleaseNews.fetch(shown.release.build()));
+        notice.setVisible(true);
     }
     private void choose(){
         if(stopped||checking||installing)return;
         if(offer==null){check(true);return;}
         if(!app.updateIdle()){busy();return;}
-        app.showCatalog();
         Offer selected=offer;
-        Object[] options={text("Güncelle ve yeniden aç","Update and reopen"),text("Daha sonra","Later")};
-        String message="Orbit "+selected.release.version()+" · "+selected.release.build()+"\n\n"+
-            text("Orbit çalışma alanını kaydedip yeniden açacak.","Orbit will save your workspace and reopen.");
-        if(JOptionPane.showOptionDialog(app.frame,message,title(false,false,true),JOptionPane.YES_NO_OPTION,
-                JOptionPane.INFORMATION_MESSAGE,null,options,options[1])!=0)return;
-        if(stopped||checking||installing||selected!=offer)return;
-        if(!app.updateIdle()){busy();return;}
+        // The badge and the menu open the notice first. Its button starts the update.
+        if(notice==null||!notice.isShowing()){announce(true);return;}
         installing=true;refresh();
+        notice.progress(title(true,false,true));
         CompletableFuture.supplyAsync(()->{
             try{return UpdateInstaller.prepare(layout,UpdateGuard.home(),newest(selected,layout.stamp(),ReleaseChannel::latest).envelope);}
             catch(Exception ex){throw new CompletionException(ex);}
@@ -138,13 +145,14 @@ final class ReleaseMenu {
             if(error==null && app.updateIdle() && app.finishForUpdate(prepared))return;
             if(prepared!=null)prepared.cancel();
             installing=false;refresh();
+            if(notice!=null)notice.close();
             if(!app.updateIdle())busy();
             else feedback(text("Güncelleme başlatılamadı. Bağlantıyı, disk alanını ve klasör izinlerini kontrol et.",
                 "Update could not start. Check your connection, free space and folder permissions."));
         },EventQueue::invokeLater);
     }
     private void busy(){
-        feedback(text("Güncelleme bekliyor. Çalışan veya duraklatılmış sayaçları bitir ve açık düzenlemeleri kaydet.",
-            "Update paused. Finish running or paused timers and save any open edits."));
+        feedback(text("Güncelleme bekliyor. Görev oturumunu bitir ve açık düzenlemeleri kaydet.",
+            "The update is waiting. End the task session and save any open edits."));
     }
 }

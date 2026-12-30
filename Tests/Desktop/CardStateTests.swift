@@ -163,6 +163,30 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    @MainActor func testUpdateNoticeStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func notice(_ subject: ReleaseNoticeModel.Subject, news: ReleaseNoticeModel.News = .closed, state: ReleaseMenuState = .ready,
+                    progress: Double? = nil, light: Bool = false) -> AnyView {
+            let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+            desk.releaseState = state
+            desk.releaseProgress = progress
+            let model = ReleaseNoticeModel(subject)
+            model.news = news
+            model.entered = true
+            return AnyView(ReleaseNoticeView(desk: desk, model: model) { _ in }.environment(\.colorScheme, light ? .light : .dark))
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let few = ReleaseNoticeModel.News.shown(Array(ReleaseNews.included.prefix(4)))
+            try export("update-" + (english ? "en" : "tr"), columns: 3, cell: CGSize(width: 356, height: 400), [
+                ("Offer", notice(.offer("4.4.0 (120)"))), ("Offer, light", notice(.offer("4.4.0 (120)"), light: true)), ("What is new", notice(.offer("4.4.0 (120)"), news: few)),
+                ("A long list", notice(.offer("4.4.0 (120)"), news: .shown(ReleaseNews.included))), ("Downloading", notice(.offer("4.4.0 (120)"), state: .downloading, progress: 0.42)), ("Restarting", notice(.offer("4.4.0 (120)"), state: .installing)),
+                ("Updated", notice(.updated("4.4.0 (120)"))), ("Waiting", notice(.waiting(orbitText("Çalan alarmı kapat.", "Turn off the alarm.")))), ("Failed", notice(.failed(Desktop.keeps(.offline))))
+            ])
+        }
+    }
+
     @MainActor func testRiverStates() throws {
         func scene(_ hour: Int, minute: Int = 0, at time: Double) -> (String, AnyView) {
             let light = RiverLight(hour: hour, minute: minute)

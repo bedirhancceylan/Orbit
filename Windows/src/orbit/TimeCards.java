@@ -41,8 +41,9 @@ public final class TimeCards {
         return c.m.history.flush();
     }
     static boolean busyForUpdate(){
-        return shielded || live.stream().anyMatch(m->m.active() || m.data.containsKey("time.session"));
+        return shielded || live.stream().anyMatch(m->m.data.containsKey("time.session"));
     }
+    static boolean focusing(){return live.stream().anyMatch(m->m.running()&&m.studying());}
     static Rhythm.Goal goal(){return goal;}
     static Rhythm.Week week(){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded);}
     static void privacy(boolean hidden){

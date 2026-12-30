@@ -91,6 +91,20 @@ public final class UpdateTest {
         check(ReleaseMenu.newest(shown,installed,()->envelope)==shown);
         check(ReleaseMenu.newest(shown,installed,()->bytes("{}"))==shown);
         check(ReleaseMenu.newest(shown,installed,()->{throw new IOException("offline");})==shown);
+        // The release page is shown as text, never followed.
+        var lines=ReleaseNews.included();
+        check(lines.size()==ReleaseNews.TEXT.lines().count());
+        String page="### Yenilikler\r\n- Bir\r\n- "+lines.get(0).turkish()+"\r\n\r\n### What’s new\r\n- One\r\n- "+lines.get(0).english()+"\r\n\r\n**Full Changelog**: x";
+        check(ReleaseNews.published(page).size()==2);
+        check(ReleaseNews.published("### Yenilikler\n- Bir\n### What’s new\n").isEmpty());
+        check(ReleaseNews.unknown("{\"body\":\""+page.replace("\r\n","\\r\\n")+"\"}").equals(List.of(new ReleaseNews.Entry("Bir","One"))));
+        check(ReleaseNews.unknown("{\"body\":null}").isEmpty());
+        Path quiet=Files.createTempDirectory("orbit-later-");
+        check(!ReleaseNotice.paused(quiet,1000));
+        ReleaseNotice.pause(quiet,1000);
+        check(ReleaseNotice.paused(quiet,1000)&&ReleaseNotice.paused(quiet,ReleaseNotice.PAUSE+999));
+        check(!ReleaseNotice.paused(quiet,ReleaseNotice.PAUSE+1000)&&!ReleaseNotice.paused(quiet,999));
+        Files.delete(quiet.resolve("update-later"));Files.delete(quiet);
         refuse(()->verified(new byte[MAX_JSON+1],installed));
         refuse(()->verified(envelope,new Stamp(21,"4",b64(new byte[32]))));
         refuse(()->Stamp.make("21","4",installed.pin().replace("=","")));
@@ -182,10 +196,14 @@ public final class UpdateTest {
             board.items.add(item);
             var state=item.content;
             check(!UpdateGuard.busy(board));
-            for(String pair:List.of("time.state=running","time.state=paused","time.carried=156","time.carried=x",
-                    "time.phase=1","time.session=focus","task.focus.id=task","task.focus.retry=PAUSED")){
+            for(String pair:List.of("time.session=focus","task.focus.id=task","task.focus.retry=PAUSED")){
                 String[] p=pair.split("=");
                 state.clear();state.setProperty(p[0],p[1]);check(UpdateGuard.busy(board));
+            }
+            // A running or paused counter continues in the new version.
+            for(String pair:List.of("time.state=running","time.carried=156","time.phase=1","time.segment=x")){
+                String[] p=pair.split("=");
+                state.clear();state.setProperty(p[0],p[1]);check(!UpdateGuard.busy(board));
             }
             state.clear();state.setProperty("time.state","done");state.setProperty("time.carried","1000");
             check(!UpdateGuard.busy(board));

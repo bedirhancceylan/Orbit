@@ -49,7 +49,9 @@ current() {
 current || { echo "Superseded or unable to verify main." >&2; exit 4; }
 # gh creates a draft, uploads all files, then publishes. An interrupted
 # upload must never change the feed consumed by installed applications.
+notes=(--generate-notes)
+news="$(bash "$(dirname "$0")/News.sh")" && notes+=(--notes "$news") || echo "Published without the list of changes." >&2
 gh release create "$tag" "${assets[@]}" --draft --repo "$GITHUB_REPOSITORY" \
-    --target "$GITHUB_SHA" --title "Orbit · $ORBIT_BUILD_NUMBER" --generate-notes
+    --target "$GITHUB_SHA" --title "Orbit · $ORBIT_BUILD_NUMBER" "${notes[@]}"
 current || { echo "Superseded. Draft left unpublished." >&2; exit 4; }
 gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
