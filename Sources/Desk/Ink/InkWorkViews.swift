@@ -99,6 +99,44 @@ struct InkTaskList:View {
     }
 }
 
+struct InkAssignmentView:View {
+    @ObservedObject var tile:Tile
+    let event:InkEvent
+    let assignment:CampusEvent
+    let next:()->Void
+    var body:some View {
+        VStack(alignment:.leading,spacing:5) {
+            Button(action:next) {
+                VStack(alignment:.leading,spacing:5) {
+                    HStack {
+                        Text(event.title).font(.system(size:19,weight:.semibold))
+                        Spacer(minLength:4)
+                        if event.count>1 {Text("\(event.page) / \(event.count) →").font(.caption)}
+                    }
+                    Text(event.stamp).font(.system(size:15,weight:.medium)).monospacedDigit()
+                    if !event.detail.isEmpty {
+                        Text(event.detail).font(.system(size:14,weight:.medium)).foregroundStyle(InkColor.orange)
+                    }
+                }.lineLimit(1).minimumScaleFactor(0.82).frame(maxWidth:.infinity,alignment:.leading)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Spacer(minLength:0)
+            HStack {
+                Spacer(minLength:4)
+                Button {tile.desktop?.show(tile)} label:{
+                    Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"ellipsis")
+                        .frame(width:30,height:28).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(orbitText("Kaynağı kontrol et","Check the source"))
+            }
+            if event.partial || event.denied {
+                Text(event.partial ? orbitText("Kısmi takvim","Partial calendar"):orbitText("Takvim erişimi yok","Calendar unavailable"))
+                    .font(.caption).foregroundStyle(InkColor.orange)
+            }
+        }.padding(.horizontal,23).padding(.vertical,17).frame(width:320,height:168)
+            .foregroundStyle(.white).background(InkColor.black).environment(\.colorScheme,.dark)
+    }
+}
+
 struct InkEventView:View {
     typealias C=InkColor
     let event:InkEvent
@@ -152,9 +190,9 @@ struct InkEventView:View {
                 }.lineLimit(1).minimumScaleFactor(0.66).contentShape(Rectangle())
             }.accessibilityHint(orbitText("Sonraki kayıt","Next event"))
             Button {action(.configure)} label:{
-                Image(systemName:event.denied ? "exclamationmark.triangle.fill":"plus.circle")
-                    .foregroundStyle(event.denied ? gold:C.gray).frame(width:36,height:36).contentShape(Rectangle())
-            }.accessibilityLabel(event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")).position(x:294,y:139)
+                Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"plus.circle")
+                    .foregroundStyle(event.denied || event.partial ? gold:C.gray).frame(width:36,height:36).contentShape(Rectangle())
+            }.accessibilityLabel(event.partial ? orbitText("Kısmi takvim","Partial calendar"):event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")).position(x:294,y:139)
         }
     }
 }

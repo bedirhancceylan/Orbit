@@ -14,6 +14,10 @@ extension CampusCategory {
 
 struct UpcomingFace: View {
     @ObservedObject var tile:Tile
+    @State private var visible=false
+    private var live:Bool {
+        CampusSession.canRefresh(preview:tile.isPreview,visible:visible,idle:tile.desktop?.isDesktopIdle == true)
+    }
     @ObservedObject private var session:CampusSession
     init(tile:Tile) {
         self.tile = tile
@@ -27,15 +31,17 @@ struct UpcomingFace: View {
                 TimelineView(.everyMinute) { time in
                     face(tile.campusAgenda,at:time.date)
                 }
-                .task(id:tile.campusAgenda.calendarID) {
-                    guard tile.campusAgenda.calendarID != nil else { return }
+                .task(id:live ? tile.campusAgenda.calendarID:nil) {
+                    guard live,tile.campusAgenda.calendarID != nil else { return }
                     while !Task.isCancelled {
                         session.refresh(tile)
                         do { try await Task.sleep(for:.seconds(30)) } catch { return }
                     }
                 }
-                .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in session.refresh(tile) }
-                .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)) { _ in session.refresh(tile,force:true) }
+                .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in if live {session.refresh(tile)} }
+                .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)) { _ in if live {session.refresh(tile,force:true)} }
+                .background(MeterVisibility(visible:$visible))
+                .onDisappear {visible=false}
             }
         }.frame(width:252,height:252)
             .buttonStyle(.plain)
@@ -43,7 +49,7 @@ struct UpcomingFace: View {
     private func face(_ agenda:CampusAgenda,at now:Date) -> some View {
         // A hidden card can outlive an access grant. Guard the first frame before its refresh task runs.
         let granted = !tile.isPreview && agenda.calendarID != nil && CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
-        let items = agenda.next(at:now,live:granted ? session.live : [])
+        let items = agenda.visibleEvents(at:now,live:granted ? session.live : [])
         let error = !tile.isPreview && (session.accessError != nil || session.badAgenda)
         return VStack(alignment:.leading,spacing:0) {
             HStack(spacing:7) {
@@ -62,18 +68,22 @@ struct UpcomingFace: View {
                         .frame(width:26,height:26).background(.white.opacity(0.12),in:Circle())
                 }.accessibilityLabel(orbitText("Etkinlik ekle","Add event"))
             }.padding(.bottom,9)
+            if !tile.isPreview && session.partialCalendar {
+                Text(orbitText("Kısmi takvim","Partial calendar")).font(.caption).foregroundStyle(Metrics.amber)
+            }
             if let first = items.first {
                 Button { tile.desktop?.show(tile) } label: {
                     VStack(alignment:.leading,spacing:3) {
                         HStack(alignment:.firstTextBaseline,spacing:5) {
                             Text(first.timeLeft(at:now))
-                                .font(.system(size:30,weight:.semibold,design:.rounded)).monospacedDigit().lineLimit(1)
+                                .font(.system(size:first.pastDue(at:now) ? 15:30,weight:.semibold,design:.rounded)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.72)
                             Spacer(minLength:0)
                             Text(first.kind.label).font(.system(size:12,weight:.semibold)).lineLimit(1)
                                 .foregroundStyle(first.kind.accent).layoutPriority(1)
                         }
                         Text(first.title).font(.system(size:14.5,weight:.semibold)).lineLimit(1)
-                        Text(detail(first)).font(.system(size:11.5,weight:.medium)).monospacedDigit()
+                        Text(first.kind == .homework ? first.deadlineStamp(at:now):detail(first)).font(.system(size:11.5,weight:.medium)).monospacedDigit()
                             .lineLimit(1).opacity(0.74)
                         Spacer(minLength:5)
                         ForEach(Array(items.dropFirst().prefix(3))) { entry in
@@ -113,7 +123,7 @@ struct UpcomingFace: View {
         return CampusClock.format(item.start,item.allDay ? "d MMM":"d MMM HH:mm",zone:item.zone)
     }
     private func emptyMessage(_ model:CampusAgenda,error:Bool) -> String {
-        if error { return orbitText("Kaynağı kontrol et","Check the source") }
+        if error || session.partialCalendar { return orbitText("Kaynağı kontrol et","Check the source") }
         if model.calendarID != nil && session.reading { return orbitText("Takvim okunuyor…","Reading calendar…") }
         if model.calendarID != nil || !model.saved.isEmpty || !model.imported.isEmpty {
             return orbitText("Yaklaşan etkinlik yok","No upcoming events")
@@ -161,6 +171,9 @@ struct UpcomingSettings:View {
                 } else {
                     sources(agenda)
                 }
+                if session.partialCalendar {
+                    Text(orbitText("Kısmi takvim","Partial calendar")).font(.callout).foregroundStyle(.orange)
+                }
                 list(agenda)
             }
         }
@@ -173,8 +186,7 @@ struct UpcomingSettings:View {
                 guard let key = deleting else { return }
                 var updated = tile.campusAgenda
                 if updated.imported[key] != nil {
-                    updated.imported[key] = nil
-                    updated.saved.removeAll(where:{$0.source == key})
+                    updated.removeImport(key)
                 } else { updated.saved.removeAll(where:{$0.id == key}) }
                 tile.campusAgenda = updated
             }
@@ -194,6 +206,7 @@ struct UpcomingSettings:View {
             }
             DatePicker(orbitText("Başlangıç","Starts"),selection:$starts,
                        displayedComponents: allDay ? [.date] : [.date,.hourAndMinute])
+                .environment(\.locale,CampusClock.locale)
                 .environment(\.timeZone,TimeZone(identifier:zone) ?? .current)
             Picker(orbitText("Saat dilimi","Time zone"),selection:$zone) {
                 ForEach(TimeZone.knownTimeZoneIdentifiers,id:\.self) { item in Text(item).tag(item) }
@@ -250,7 +263,7 @@ struct UpcomingSettings:View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             ForEach(Array(model.imported.keys.sorted().enumerated()),id:\.element) { index,key in
                 HStack {
-                    Text("ICS \(index+1) · "+(model.imported[key].map{CampusClock.format($0,"d MMM HH:mm",zone:.current)} ?? "—")).font(.caption)
+                    Text("ICS \(index+1) · "+orbitText("Son okuma ","Last read ")+(model.imported[key].map{CampusClock.format($0,"d MMM HH:mm",zone:.current)} ?? "—")).font(.caption)
                     Spacer()
                     Button(orbitText("Yenile","Refresh")) { session.importFile(tile,replacing:key) }
                     Button(orbitText("Kaldır","Remove")) { deleting = key }
@@ -259,9 +272,17 @@ struct UpcomingSettings:View {
             if let note = session.note { Text(note).font(.caption) }
         }
     }
+    private func correct(_ row:CampusEvent,to category:CampusCategory?) {
+        var model=tile.campusAgenda
+        guard !session.badAgenda,!tile.isPreview,tile.desktop?.writable != false else {return}
+        let liveAllowed=model.calendarID != nil && session.accessError==nil &&
+            CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
+        guard model.correct(row,to:category,live:liveAllowed ? session.live:[]) else {return}
+        tile.campusAgenda=model
+    }
     @ViewBuilder private func list(_ model:CampusAgenda) -> some View {
         let granted = !tile.isPreview && model.calendarID != nil && CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
-        let rows = (model.saved + (granted ? session.live : [])).sorted { $0.start < $1.start }
+        let rows = model.events(live:granted ? session.live : []).sorted { $0.start < $1.start }
         if !rows.isEmpty {
             Divider()
             Text(orbitText("Kayıtlar","Entries")).font(.headline)
@@ -272,6 +293,22 @@ struct UpcomingSettings:View {
                         Text([CampusClock.format(row.start,"d MMM yyyy",zone:row.zone),row.timeLabel,
                               row.zone.identifier,row.room].filter{!$0.isEmpty}.joined(separator:" · "))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        if row.shownAsFree {
+                            Text(orbitText("Takvimde serbest","Shown as free")).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if row.pastDue(at:.now) {
+                            Text(orbitText("Teslim zamanı geçti","Past due")).font(.caption)
+                        }
+                        if row.source != "manual" {
+                            Menu(orbitText("Tür","Type")+" · "+row.kind.label) {
+                                ForEach(CampusCategory.allCases,id:\.self) {category in
+                                    Button(category.label) {correct(row,to:category)}
+                                }
+                                if model.categoryOverrides?[row.id] != nil {
+                                    Button(orbitText("Varsayılan","Default")) {correct(row,to:nil)}
+                                }
+                            }.fixedSize().disabled(tile.isPreview)
+                        }
                     }
                     Spacer()
                     if row.source == "manual" {
@@ -281,7 +318,7 @@ struct UpcomingSettings:View {
                         }
                         Button(orbitText("Sil","Remove")) { deleting = row.id }
                     } else {
-                        Text(row.source == "ek" ? "Calendar":"ICS").font(.caption).foregroundStyle(.secondary)
+                        Text(row.source == "ek" ? orbitText("Takvim","Calendar"):"ICS").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
