@@ -53,6 +53,8 @@ sources=(Windows/src/orbit/*.java)
 tests=(Windows/tests/orbit/*.java)
 "$bin/javac" "${flags[@]}" -d "$classes" "${sources[@]}"
 "$bin/javac" "${flags[@]}" -cp "$classes" -d "$test_classes" "${tests[@]}"
+version="$(sed -n 's/.*<key>CFBundleShortVersionString<\/key><string>\([^<]*\)<\/string>.*/\1/p' Resources/Info.plist)"
+"${java[@]}" -cp "$classes:$test_classes" orbit.UpdateStamp "$classes" "$version"
 compile=$SECONDS
 count=0
 for file in "${tests[@]}"; do

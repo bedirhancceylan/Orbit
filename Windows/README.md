@@ -70,7 +70,17 @@ Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri kor
 
 Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv`, Çalışma ritmi hedefi `focus-goal.txt` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
 
-Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Güncellemeden önce bildirim alanından Orbit’ten çık ve çalışma klasörünü yedekle. Yeni paketi ayrı bir uygulama klasörüne ayıklayıp aç. Veri klasörünü silme. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
+Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
+
+### Yeni sürüm mevcut
+
+Orbit açıldığında ve ardından altı saatte bir yeni sürüm arar. **Ayarlar → Güncellemeleri denetle** yolundan veya bildirim alanındaki Orbit simgesine sağ tıklayarak da denetleyebilirsin. Başlıkta **Yeni sürüm mevcut** göründüğünde sürüm numarasına bak ve **Güncelle ve yeniden aç** seçeneğini kullan. **Daha sonra** mevcut kurulumunu açık bırakır.
+
+Bir sayaç çalışıyorsa veya duraklatılmışsa önce turunu bitir. Açık düzenlemeleri kaydet. Orbit kaydı doğrulayamazsa ya da kurulum klasörüne yazamazsa güncelleme bekler. Yeni uygulama son denetimden geçemezse Orbit önceki sürümü geri yüklemeyi dener. Açık bir oturumu zorla sonlandırmaz. Sorun çıkarsa uygulamanın yanındaki `.orbit-update-` ile başlayan kurtarma klasörünü ve `%LOCALAPPDATA%\Orbit` verilerini koru.
+
+Bu seçenek imzalı güncelleme kanalı içeren Windows paketlerinde görünür. Paketinde yoksa Orbit’i kapat, çalışma klasörünü yedekle ve güvenilir yeni paketi ayrı bir klasöre ayıkla. Veri klasörünü silme. Taşınabilir sürümde yalnızca `Orbit.jar` değişir. `Orbit.cmd` ve kurulu Java sürümün korunur.
+
+**English** · Open **Settings → Check for updates** or right-click Orbit in the notification area. When **Update available** appears, choose **Update and reopen** or **Later**. Finish active and paused timers and save your edits first. If saving, verification or folder access fails, your update waits. Keep the recovery folder beside the app if reopening fails. Only packages with a trusted update key show this option.
 
 ## Yakınlar
 

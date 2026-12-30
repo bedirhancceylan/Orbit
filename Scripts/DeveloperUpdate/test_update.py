@@ -316,8 +316,31 @@ class TransactionTests(unittest.TestCase):
                 if error:
                     self.assertIn(error, result.stderr)
 
+            contents = app / "Contents"
+            info = {"CFBundleIdentifier": "local.kiyi.desktop"}
+            (contents / "Info.plist").write_bytes(plistlib.dumps(info))
             check(app)
             check(app.resolve())
+            helpers = contents / "Helpers"
+            helpers.mkdir()
+            (helpers/"OrbitBusy").write_bytes(b"fixture")
+            check(app, b"unexpectedFile")
+            import base64
+            source = (contents/"Info.plist").read_bytes()
+            def pin(key, **values):
+                (contents/"Info.plist").write_bytes(plistlib.dumps(dict(info, OrbitUpdatePublicKey=key, **values)))
+            key = base64.b64encode(bytes(range(32))).decode()
+            pin(key)
+            check(app, b"invalidBundle")
+            (helpers/"OrbitRelease").write_bytes(b"fixture")
+            check(app)
+            pin("invalid")
+            check(app, b"invalidBundle")
+            pin(key, OrbitDeveloperHandoff="1")
+            check(app, b"invalidBundle")
+            (contents/"Info.plist").write_bytes(source)
+            shutil.rmtree(helpers)
+            check(app)
             alias = work / "Linked.app"
             alias.symlink_to(app)
             check(alias, b"invalidBundle")

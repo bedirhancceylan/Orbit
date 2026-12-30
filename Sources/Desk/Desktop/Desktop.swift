@@ -583,6 +583,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var editStart:OrbitProfile?
     var controlWindow:NSWindow?
     var displayRetry:DispatchWorkItem?
+    var releaseTimer:Timer?
+    var releaseCheckID:UUID?
+    @Published var releaseState:ReleaseMenuState? {
+        didSet { if status != nil && hasStarted && !quitting { configureMainMenu() } }
+    }
     var hasStarted=false
     var sequence=0
     private var writerTicket:Int?
@@ -591,7 +596,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var gapSaveSettled:Bool {
         hasStarted && pending==nil && writerTicket==nil && saveIssue==nil && !retryingSave
     }
-    private var discardOnQuit=false
+    private(set) var discardOnQuit=false
     var quitting=false
     var recoveredCount=0
     var escapeMonitor:Any?
@@ -638,6 +643,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if StudyAlerts.available {social.circle.start()}
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
+        startReleaseChecks()
         iconProtection.start(self)
         marquee.start(self)
         let workspace=NSWorkspace.shared.notificationCenter
@@ -813,6 +819,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func applicationWillTerminate(_ notification: Notification) {
         quitting=true
+        releaseTimer?.invalidate()
         MainActor.assumeIsolated {clearSessionNotes()}
         iconProtection.stop();marquee.stop()
         closeCardPanel()
@@ -874,6 +881,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             self.searchCatalog()
         })
         app.submenu?.addItem(CommandItem(orbitText("Ayarlar…","Settings…"),key:","){[weak self] in self?.settings()})
+        if let menu=app.submenu {addReleaseCommand(to:menu)}
         app.submenu?.addItem(CommandItem(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()})
         app.submenu?.addItem(CommandItem(orbitText("Orbit’ten Çık","Quit Orbit"), key: "q") { NSApp.terminate(nil) })
         let edit = main.addItem(withTitle: orbitText("Düzen","Edit"), action: nil, keyEquivalent: "")
@@ -898,6 +906,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        addReleaseCommand(to:menu)
         menu.command(catalogInMenuBar ? orbitText("Pencereyi geri getir","Restore window"):orbitText("Kart ekle…","Add a card…"),symbol:"plus") { [weak self] in self?.bringBackCatalog() }
         menu.command(orbitText("Hızlı erişim","Quick access"),symbol:"square.grid.2x2") { [weak self] in self?.toggleHub() }
         menu.command(orbitText("Yakınlar ve hesap…","Close friends and account…"),symbol:"person.2"){[weak self] in self?.showPeersPanel()}

@@ -40,6 +40,9 @@ public final class TimeCards {
         if(c.m.running()){c.m.toggle(System.currentTimeMillis());c.changed.run();c.refresh();}
         return c.m.history.flush();
     }
+    static boolean busyForUpdate(){
+        return shielded || live.stream().anyMatch(m->m.active() || m.data.containsKey("time.session"));
+    }
     static Rhythm.Goal goal(){return goal;}
     static Rhythm.Week week(){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded);}
     static void privacy(boolean hidden){

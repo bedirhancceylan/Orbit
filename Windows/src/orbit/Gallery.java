@@ -13,6 +13,7 @@ final class Gallery extends JPanel {
         void addCard(String kind,Point where);
         void ghost(String kind,Point where,BufferedImage image);
         void cancel();
+        default void updates(JPopupMenu menu) {}
         void favorite(String kind);
         void arrange();
         void undo();
@@ -183,6 +184,7 @@ final class Gallery extends JPanel {
                 }
             }
         }
+        host.updates(settings);
         preferences.setComponentPopupMenu(settings);
         preferences.addActionListener(e->settings.show(preferences,0,-settings.getPreferredSize().height));
         commands.add(preferences);

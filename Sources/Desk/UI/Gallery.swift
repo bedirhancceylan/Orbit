@@ -61,7 +61,7 @@ struct Library:View {
             HStack(spacing:0){
                 if !mini {side;Divider()}
                 VStack(spacing:0){
-                    toolbar(mini)
+                    toolbar(mini, width:width, offer:desk.catalogOffer)
                     if desk.failure != nil {LayoutNotice(desk:desk).padding(.horizontal,16)}
                     else if let note=desk.message {banner(note)}
                     browser(width:min(width-44,664))
@@ -163,7 +163,36 @@ struct Library:View {
             .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
     }
-    private func toolbar(_ mini:Bool)->some View {
+    func toolbar(_ mini:Bool, width:CGFloat, offer:ReleaseOffer?)->some View {
+        let split = mini && width < 724 && offer != nil
+        return VStack(spacing:0) {
+            toolbarRow(mini,offer:split ? nil:offer)
+            if split, let offer {
+                updateAction(offer)
+                    .frame(maxWidth:.infinity,alignment:.trailing)
+                    .padding(.horizontal,15).padding(.bottom,8)
+            }
+        }
+    }
+
+    private func updateAction(_ offer:ReleaseOffer)->some View {
+        Button { desk.chooseRelease() } label: {
+            HStack(spacing:6) {
+                Image(systemName:"arrow.down.circle.fill").font(.system(size:15))
+                Text(offer.label).lineLimit(1)
+            }
+            .padding(.horizontal,4)
+        }
+        .buttonStyle(ShellButton(.quiet))
+        .background(style.accent.opacity(0.10),in:RoundedRectangle(cornerRadius:10,style:.continuous))
+        .fixedSize()
+        .help(offer.help)
+        .accessibilityIdentifier("Orbit.Catalog.Update")
+        .accessibilityLabel(offer.label)
+        .accessibilityHint(offer.help)
+    }
+
+    private func toolbarRow(_ mini:Bool,offer:ReleaseOffer?)->some View {
         HStack(spacing:12){
             if mini {
                 Menu {
@@ -188,6 +217,7 @@ struct Library:View {
              .background(style.input,in:RoundedRectangle(cornerRadius:11))
              .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(searching ? style.accent:style.edge))
             Spacer(minLength:0)
+            if let offer { updateAction(offer) }
             OrbitProfileMenu(desk:desk)
             Menu {
                 Button(orbitText("Masaüstünü düzenle","Edit desktop")){desk.toggleEditing()}

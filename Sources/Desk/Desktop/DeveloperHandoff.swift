@@ -16,6 +16,7 @@ extension Desktop {
     }
 
     @MainActor func canTerminateForUpdate() -> Bool {
+        guard allowReleaseHandoff() else {return false}
         let journal = URL.applicationSupportDirectory
             .appendingPathComponent("Orbit Developer Update/installation-transaction.json")
         guard FileManager.default.fileExists(atPath: journal.path),

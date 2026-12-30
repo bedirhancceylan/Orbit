@@ -120,6 +120,15 @@ struct OrbitHub:View {
                 Button {desk.show()} label:{Image(systemName:"plus")}.help(orbitText("Kataloğu aç","Open catalog"))
                 Button {desk.openMenu()} label:{Image(systemName:"ellipsis")}.help(orbitText("Orbit menüsü","Orbit menu"))
             }.buttonStyle(.borderless).padding(.horizontal,15).frame(height:58)
+            if let state=desk.releaseState, state.isOffer || state.busy {
+                Button {desk.chooseRelease()} label: {
+                    Label(state.title, systemImage:state.isOffer ? "arrow.down.circle.fill":"arrow.triangle.2.circlepath")
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                }
+                .buttonStyle(.borderless).disabled(state.busy)
+                .help(state.offer?.help ?? state.title)
+                .padding(.horizontal,17).padding(.bottom,8)
+            }
             Divider()
             ScrollView {
                 VStack(alignment:.leading,spacing:14){

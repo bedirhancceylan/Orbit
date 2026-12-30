@@ -43,6 +43,8 @@ Ağ kullanan kartlar bağlantı gerektirir. Katalog görselleri test verisiyle �
 
 ## İlk açılış ve gizlilik
 
+**Yeni sürüm mevcut** düğmesi, GitHub güncelleme kanalı etkin bir pakette daha yeni ve imzası doğrulanmış bir sürüm bulunduğunda çıkar. Tıklayınca Orbit paketi indirir, denetler ve uygulamayı yeniden açar. Çalışan ya da duraklatılmış sayaç varsa kurulum bekler. Eski bir paketten geçişte ilk kanal destekli sürümü elle kurmak gerekir. [Mac ve yayın ayarları](Scripts/PublicUpdate/README.md) · [Windows](Windows/Updates.md)
+
 Her kullanıcı kendi düzeniyle başlar. Mac paketi hesap, dosya listesi, anahtar, cihaz kimliği veya önceki bir kullanıcının çalışma geçmişini içermez. Windows kayıtları oturum açan kullanıcının `%LOCALAPPDATA%\Orbit` klasöründe tutulur. Yeni bir hesapta diğer kullanıcıların kartları yüklenmez. Güncelleme mevcut kullanıcının kayıtlarını korur.
 
 - Sistem kartları ölçümleri çalıştıkları cihazdan alır. Katalogda görülen aygıtlar yalnızca tasarım önizlemesidir.

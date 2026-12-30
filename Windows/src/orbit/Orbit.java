@@ -25,10 +25,12 @@ public final class Orbit implements Gallery.Host {
     private Nearby nearby;
     private Writer writer;
     private boolean closing;
+    private final ReleaseMenu releases;
     private Rectangle normalBounds;
     private final Color border=new Color(0x31343b);
     Orbit(Board board) {
         this.board=board;
+        releases=new ReleaseMenu(this,ReleaseMenu.configuration());
         gallery=new Gallery(board,this);
         scrollbars(gallery);
         gallery.query.setUI(new BasicTextFieldUI(){
@@ -125,6 +127,7 @@ public final class Orbit implements Gallery.Host {
         showCatalog();
         desktop.start();
         nearby=new Nearby(board,home);
+        releases.start();
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));
@@ -153,7 +156,7 @@ public final class Orbit implements Gallery.Host {
             b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
             b.setBackground(title.getBackground());b.setForeground(Cards.muted);buttons.add(b);
         }
-        title.add(buttons,BorderLayout.EAST);pane.add(title,BorderLayout.NORTH);
+        releases.title(title,buttons);pane.add(title,BorderLayout.NORTH);
         MouseAdapter drag=new MouseAdapter(){
             Point grab;
             public void mousePressed(MouseEvent e){
@@ -205,7 +208,7 @@ public final class Orbit implements Gallery.Host {
                 String key=item.getLabel();item.setLabel(Ui.t(key));
                 Ui.on(gallery,()->item.setLabel(Ui.t(key)));
             }
-            menu.add(open);menu.add(peers);menu.add(group);menu.add(mute);menu.addSeparator();menu.add(leave);
+            menu.add(open);menu.add(peers);menu.add(group);menu.add(mute);releases.tray(menu);menu.addSeparator();menu.add(leave);
             TrayIcon icon=new TrayIcon(Cards.icon(32),"Orbit",menu);icon.setImageAutoSize(true);
             icon.addMouseListener(new MouseAdapter(){
                 public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))showCatalog();}
@@ -271,7 +274,39 @@ public final class Orbit implements Gallery.Host {
         if(!EventQueue.isDispatchThread()){EventQueue.invokeLater(this::changed);return;}
         if(!closing){writer.schedule(board.snapshot());if(nearby!=null)nearby.changed();}
     }
+    @Override public void updates(JPopupMenu menu){releases.settings(menu);}
+    boolean updateIdle(){
+        if(closing||TimeCards.busyForUpdate()||UpdateGuard.busy(board)||TimeCards.history().unreadable())return false;
+        for(Window window:Window.getWindows())if(window instanceof Dialog && window.isShowing())return false;
+        for(var tile:desktop.tiles.values()){
+            var view=tile.view();
+            if(TimeCards.editing(view) || view instanceof Tools.Card tool && tool.busy())return false;
+        }
+        return true;
+    }
+    boolean finishForUpdate(UpdateInstaller.Prepared prepared){
+        if(!EventQueue.isDispatchThread()||!updateIdle())return false;
+        try{
+            Path data=UpdateGuard.home();
+            prepared.layout().writable(data);
+            desktop.cancel();desktop.finishArrange();
+            writer.finishPending();
+            if(!updateIdle() || !TimeCards.flushHistory())return false;
+            var snapshot=board.snapshot();
+            if(Files.notExists(data.resolve("workspace.properties"),LinkOption.NOFOLLOW_LINKS)){
+                writer.schedule(snapshot);writer.finishPending();
+            }
+            String saved=UpdateGuard.saved(data,snapshot);
+            if(!updateIdle())return false;
+            // No nested event loop from the last check through the approval.
+            prepared.approve(saved);
+        }catch(Exception error){return false;}
+        closing=true;
+        shutdown();
+        return true;
+    }
     @Override public void exit(){
+        if(releases.installing()){showCatalog();status(ReleaseMenu.title(true,false,true));return;}
         if(closing)return;
         closing=true;desktop.cancel();desktop.finishArrange();
         try{
@@ -285,6 +320,10 @@ public final class Orbit implements Gallery.Host {
                 "Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
             closing=true;
         }
+        shutdown();
+    }
+    private void shutdown(){
+        releases.stop();
         if(nearby!=null)nearby.stop();
         desktop.stop();writer.close();
         if(tray!=null)SystemTray.getSystemTray().remove(tray);
@@ -347,6 +386,8 @@ public final class Orbit implements Gallery.Host {
         switch(option){
             case "--icon" -> Files.write(output,iconBytes(),StandardOpenOption.CREATE_NEW);
             case "--self-test" -> {
+                if(Orbit.class.getResource("/"+ReleaseInfo.STAMP)!=null && Files.isRegularFile(UpdateLayout.runningJar()))
+                    ReleaseInfo.Stamp.read(UpdateLayout.runningJar());
                 SwingUtilities.invokeAndWait(Orbit::checkPreviews);
                 Files.writeString(output,"OK",StandardOpenOption.CREATE_NEW);
             }

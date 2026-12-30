@@ -40,7 +40,7 @@ if (-not $node -or $node.InnerText -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid
 $version = $node.InnerText
 
 function Test-OrbitImage([string] $App, [string] $Sandbox) {
-    foreach ($file in 'Orbit.exe', 'app\Orbit.jar', 'app\Orbit.cfg', 'runtime\bin\server\jvm.dll') {
+    foreach ($file in 'Orbit.exe', 'app\Orbit.jar', 'app\Orbit.cfg', 'runtime\bin\server\jvm.dll', 'runtime\bin\javaw.exe') {
         if (-not [IO.File]::Exists((Join-Path $App $file))) { throw "Missing image file: $file" }
     }
     $cfg = [IO.File]::ReadAllText((Join-Path $App 'app\Orbit.cfg'))
@@ -92,6 +92,8 @@ try {
     Invoke-OrbitTool 'javac' ($common + @('-cp', $classes, '-d', $tests) + $testFiles.FullName)
 
     $headless = @('-Djava.awt.headless=true', '-Dfile.encoding=UTF-8', "-Duser.home=$testHome", "-Djava.io.tmpdir=$testHome")
+    # Public metadata only. The signing key never enters the build or the image.
+    Invoke-OrbitTool 'java' ($headless + @('-cp', "$classes;$tests", 'orbit.UpdateStamp', $classes, $version))
     $count = 0
     foreach ($file in $testFiles) {
         if ($file.Name -notlike '*Test.java' -or [IO.File]::ReadAllText($file.FullName) -notmatch '\bpublic\s+static\s+void\s+main\s*\(') { continue }

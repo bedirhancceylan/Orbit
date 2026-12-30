@@ -11,11 +11,22 @@ func verifyBundle(_ root:URL) throws {
     // Foundation can enumerate /var/... with /private/var/... URLs. Compare
     // components in the same representation after rejecting symbolic links.
     let scope=root.resolvingSymlinksInPath().pathComponents
-    let allowed:Set<String>=[
+    var allowed:Set<String>=[
         "Contents/Info.plist", "Contents/MacOS/Orbit",
         "Contents/Resources/Orbit.icns", "Contents/Resources/Beni Oku.txt",
         "Contents/_CodeSignature/CodeResources"
     ]
+    let data=try Data(contentsOf:root.appendingPathComponent("Contents/Info.plist"))
+    guard let info=try PropertyListSerialization.propertyList(from:data,format:nil) as? [String:Any]
+        else {throw Problem.invalidBundle}
+    if info["OrbitUpdatePublicKey"] != nil {
+        guard let value=info["OrbitUpdatePublicKey"] as? String,let pin=Data(base64Encoded:value),
+              pin.count==32,pin.base64EncodedString()==value,Set(pin).count>1,
+              info["OrbitDeveloperHandoff"]==nil,info["OrbitDeveloperCommit"]==nil else {
+            throw Problem.invalidBundle
+        }
+        allowed.formUnion(["Contents/Helpers/OrbitRelease","Contents/Helpers/OrbitBusy"])
+    }
     let keys:[URLResourceKey]=[.isDirectoryKey,.isRegularFileKey,.isSymbolicLinkKey]
     var enumerationFailed=false
     guard let entries=files.enumerator(at:root,includingPropertiesForKeys:keys,options:[],errorHandler:{ _,_ in

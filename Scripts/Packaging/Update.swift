@@ -7,6 +7,8 @@ private let fm = FileManager.default
 #if ORBIT_UPDATE_TESTS
 // Tests can only exchange two fixture bundles under their private working directory.
 private let folder = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("fixture", isDirectory:true)
+#elseif ORBIT_RELEASE_UPDATE
+private let folder = PublicInstall.folder
 #else
 private let folder = URL(fileURLWithPath: "/Applications", isDirectory: true)
 #endif
@@ -30,6 +32,13 @@ private struct Deferred: Error, CustomStringConvertible {
 private struct Developer {
     let checker:URL
     let journal:URL
+    var requested: Bool {
+        #if ORBIT_RELEASE_UPDATE
+        return true
+        #else
+        return false
+        #endif
+    }
     init(_ executable:String,_ state:String) throws {
         guard executable.hasPrefix("/"),state.hasPrefix("/") else {throw Failure("Mutlak dosya yolları gerekli.")}
         checker=URL(fileURLWithPath:executable)
@@ -45,6 +54,9 @@ private struct Developer {
     func requireIdle() throws {
         let task=Process()
         task.executableURL=checker
+        #if ORBIT_UPDATE_TESTS && ORBIT_RELEASE_UPDATE
+        task.arguments=["--layout",PublicInstall.root.appendingPathComponent("layout.json").path]
+        #endif
         try task.run()
         task.waitUntilExit()
         guard task.terminationReason == .exit else {throw Failure("Sayaç denetimi kesildi.")}
@@ -128,7 +140,10 @@ private func requireLiveHandoff() throws {
 }
 
 private func closeNormally(_ app:NSRunningApplication, developer:Developer?) throws {
-    if developer != nil {
+    if developer?.requested == true {
+        // Only the explicit Orbit menu action may request a live handoff.
+        guard app.processIdentifier == getppid() else {throw Deferred("Orbit değişti.")}
+    } else if developer != nil {
         guard !app.isActive else {throw Deferred("Çalışan uygulama korundu.")}
         try requireLiveHandoff()
     }
@@ -184,11 +199,29 @@ private struct Transaction:Codable {
     }
 }
 
+// Hold both sides of RENAME_SWAP. Standard, developer and GitHub installs
+// serialize on the same bundle inode even while their journal paths differ.
+private func lockBundle(_ bundle: URL) throws -> Int32 {
+    let fd = open(bundle.path,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)
+    guard fd >= 0 else {throw Failure("Orbit açılamadı.")}
+    guard flock(fd,LOCK_EX|LOCK_NB)==0 else {
+        close(fd)
+        throw Deferred("Başka bir güncelleme sürüyor.")
+    }
+    return fd
+}
+
 private func update(_ developer:Developer?,check:Bool) throws {
     let original=try Transaction.identity(target)
+    let oldLock = try lockBundle(target)
+    defer {close(oldLock)}
+    guard try Transaction.identity(target)==original else {throw Failure("Orbit değişti.")}
     let old = try validate(target)
+    #if ORBIT_RELEASE_UPDATE
+    try PublicInstall.unpack(installed:target, build:old)
+    #endif
     let new = try validate(source)
-    guard new >= old else {throw Failure("Daha eski bir pakete dönülmedi.")}
+    guard developer?.requested == true ? new > old : new >= old else {throw Failure("Daha eski bir pakete dönülmedi.")}
     _ = try running()
     print("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
     if fm.contentsEqual(atPath:source.path, andPath:target.path) {
@@ -206,10 +239,17 @@ private func update(_ developer:Developer?,check:Bool) throws {
         else {do {try fm.removeItem(at:area)} catch {print("Geçici dizin kaldı. \(area.path)")}}
     }
     try command("/usr/bin/ditto","--norsrc","--noextattr",source.path,other.path)
+    let newLock = try lockBundle(other)
+    defer {close(newLock)}
     guard try validate(other) == new else {throw Failure("Kopya doğrulanamadı.")}
     try command("/usr/bin/diff","-rq",source.path,other.path)
     let active=try running()
-    if developer != nil {
+    if developer?.requested == true {
+        #if ORBIT_RELEASE_UPDATE && !ORBIT_UPDATE_TESTS
+        guard active?.processIdentifier == getppid(), !OrbitRelease.developerManaged(in:.applicationSupportDirectory)
+        else { throw Deferred("Orbit değişti.") }
+        #endif
+    } else if developer != nil {
         #if ORBIT_UPDATE_TESTS
         let isRunning = ProcessInfo.processInfo.environment["ORBIT_TEST_RUNNING"] == "1"
         #else
@@ -226,6 +266,9 @@ private func update(_ developer:Developer?,check:Bool) throws {
     if let developer {try JSONEncoder().encode(transaction).write(to:developer.journal,options:.atomic)}
     do {
         if let active {
+            #if ORBIT_RELEASE_UPDATE
+            guard try Transaction.identity(target)==original, try validate(target)==old else {throw Failure("Orbit değişti.")}
+            #endif
             try closeNormally(active, developer:developer)
             // Orbit flushes the latest timer and focus state on normal exit.
             try developer?.requireIdle()
@@ -257,6 +300,22 @@ private func update(_ developer:Developer?,check:Bool) throws {
 
 private func run() throws -> Int32 {
     let args=Array(CommandLine.arguments.dropFirst())
+    #if ORBIT_RELEASE_UPDATE
+    guard args == ["--github"] else {throw Failure("Beklenmeyen güncelleme parametresi.")}
+    try PublicInstall.requireContext(target)
+    #if !ORBIT_UPDATE_TESTS
+    guard try running()?.processIdentifier == getppid() else {throw Deferred("Orbit değişti.")}
+    defer {
+        if !fm.fileExists(atPath:PublicInstall.root.appendingPathComponent("installation-transaction.json").path) {
+            try? fm.removeItem(at:PublicInstall.root)
+        }
+    }
+    #endif
+    let helper = target.appendingPathComponent(PublicInstall.helpers + "OrbitBusy")
+    let user=try Developer(helper.path,PublicInstall.root.path)
+    try update(user,check:false)
+    return 0
+    #else
     if args.isEmpty || (args.count==1 && ["","--check","--build"].contains(args[0])) {
         try update(nil,check:args.first=="--check")
         return 0
@@ -279,6 +338,7 @@ private func run() throws -> Int32 {
     }
     if args[0]=="--developer" {try update(developer,check:false)}
     return 0
+    #endif
 }
 
 do {exit(try run())} catch {

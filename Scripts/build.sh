@@ -65,7 +65,18 @@ plutil -lint "$app/Contents/Info.plist"
 xcrun swiftc -parse-as-library Sources/Desk/UI/OrbitMark.swift Scripts/Packaging/Icon.swift -o "$build/icon"
 "$build/icon" "$build/Orbit.iconset"
 iconutil -c icns "$build/Orbit.iconset" -o "$app/Contents/Resources/Orbit.icns"
-codesign --force --sign - --timestamp=none "$app"
+identity=-
+if [[ ${1:-} != --developer ]]; then
+    identity="${ORBIT_MAC_IDENTITY:--}"
+    if [[ -n ${ORBIT_BUILD_NUMBER:-} ]]; then
+        [[ "$ORBIT_BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] || exit 2
+        plutil -replace CFBundleVersion -string "$ORBIT_BUILD_NUMBER" "$app/Contents/Info.plist"
+    fi
+    bash Scripts/PublicUpdate/Embed.sh "$app" "${ORBIT_UPDATE_PUBLIC_KEY:-}" "$identity"
+fi
+sign=(--force --sign "$identity")
+if [[ "$identity" == - ]]; then sign+=(--timestamp=none); else sign+=(--options runtime --timestamp); fi
+codesign "${sign[@]}" "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
 if [[ ${1:-} == --developer ]]; then
     # The developer helper uses a private checkout, never dist or the user DMG.

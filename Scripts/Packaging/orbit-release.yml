@@ -1,0 +1,114 @@
+name: Orbit signed releases
+on:
+  push:
+    branches: [main]
+    paths: ['Sources/**', 'Resources/**', 'Scripts/**', 'Windows/**', 'Package.swift', '.github/workflows/orbit-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orbit-stable
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'bedirhancceylan/Orbit' && github.ref == 'refs/heads/main' && vars.ORBIT_RELEASE_ENABLED == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test bundled Windows app
+        shell: pwsh
+        env:
+          ORBIT_UPDATE_PUBLIC_KEY: ${{ vars.ORBIT_UPDATE_PUBLIC_KEY }}
+        run: |
+          if (!$env:ORBIT_UPDATE_PUBLIC_KEY) { throw "Missing public key" }
+          $env:ORBIT_BUILD_NUMBER = [string](100 + [int]$env:GITHUB_RUN_NUMBER)
+          ./Windows/build.ps1 -Jdk $env:JAVA_HOME_21_X64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-windows
+          path: dist/Orbit-Windows.zip
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+  mac:
+    needs: windows
+    if: github.repository == 'bedirhancceylan/Orbit' && github.ref == 'refs/heads/main' && vars.ORBIT_RELEASE_ENABLED == 'true'
+    runs-on: macos-26
+    timeout-minutes: 50
+    environment: orbit-release
+    outputs:
+      release_digest: ${{ steps.sign.outputs.release_digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure stable build
+        run: echo "ORBIT_BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Test and verify the two architectures
+        env:
+          ORBIT_UPDATE_PUBLIC_KEY: ${{ vars.ORBIT_UPDATE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ORBIT_UPDATE_PUBLIC_KEY"
+          bash Scripts/QA/Channel.sh
+          bash Scripts/QA/PublicUpdate.sh
+          /usr/bin/python3 -IB Scripts/DeveloperUpdate/test_update.py
+          swift test -j 3
+          bash Scripts/build.sh --stage
+          bash Scripts/verify.sh --stage
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbit-windows
+          path: ${{ runner.temp }}/windows
+      - name: Prepare Windows manifest tool
+        run: |
+          xcrun swiftc -swift-version 5 -parse-as-library Sources/Engine/OrbitRelease.swift Scripts/PublicUpdate/WindowsFeed.swift -o "$RUNNER_TEMP/windows-feed"
+      - name: Sign manifests and verify the archives
+        id: sign
+        env:
+          ORBIT_PRIVATE_BASE64: ${{ secrets.ORBIT_UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ORBIT_PRIVATE_BASE64"
+          key="$ORBIT_PRIVATE_BASE64"
+          unset ORBIT_PRIVATE_BASE64
+          tag="$(printf '%s' "$key" | /usr/bin/base64 -D | bash Scripts/PublicUpdate/Prepare.sh "$PWD/.build/Staged/Orbit.app" "$RUNNER_TEMP/out")"
+          test "$tag" = "orbit-mac-$ORBIT_BUILD_NUMBER"
+          cp .build/Staged/Orbit.dmg "$RUNNER_TEMP/out/"
+          cp "$RUNNER_TEMP/windows/Orbit-Windows.zip" "$RUNNER_TEMP/out/"
+          printf '%s' "$key" | /usr/bin/base64 -D | "$RUNNER_TEMP/windows-feed" "$PWD/.build/Staged/Orbit.app" "$RUNNER_TEMP/out"
+          unset key
+          digest="$(bash Scripts/PublicUpdate/Channel.sh --digest "$RUNNER_TEMP/out")"
+          echo "release_digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-stable
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+  publish:
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: Scripts/PublicUpdate
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbit-stable
+          path: ${{ runner.temp }}/out
+      - name: Publish one complete release for the verified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORBIT_RELEASE_DIGEST: ${{ needs.mac.outputs.release_digest }}
+        run: |
+          export ORBIT_BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
+          bash Scripts/PublicUpdate/Channel.sh "$RUNNER_TEMP/out"
