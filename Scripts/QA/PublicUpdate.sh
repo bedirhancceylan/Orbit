@@ -13,7 +13,7 @@ cp Scripts/Packaging/Update.swift "$work/main.swift"
 xcrun swiftc "${common[@]}" -parse-as-library Sources/Engine/OrbitRelease.swift Scripts/QA/PublicUpdate.swift -o "$work/check"
 "$work/check" "$work"
 xcrun swiftc "${common[@]}" -D ORBIT_RELEASE_UPDATE -D ORBIT_UPDATE_TESTS \
-    Sources/Engine/OrbitRelease.swift Scripts/PublicUpdate/Install.swift "$work/main.swift" -o "$work/install"
+    Sources/Engine/OrbitRelease.swift Sources/Engine/SessionRelay.swift Scripts/PublicUpdate/Install.swift "$work/main.swift" -o "$work/install"
 app="$work/Orbit.app"
 mkdir -p "$app/Contents/MacOS"
 cp Resources/Info.plist "$app/Contents/Info.plist"
@@ -36,7 +36,7 @@ Scripts/PublicUpdate/Prepare.sh "$app" "$work/assets" <"$work/test.key" >"$work/
 [[ "$(cat "$work/tag")" == orbit-mac-16 ]]
 rm "$work/test.key"
 echo 'PASS no-key behavior, universal ad-hoc host and helpers, offline release preparation'
-for test in running paused rollback corrupt current developer locked upgrade; do
+for test in running paused rollback corrupt current developer locked upgrade session unexpected; do
     path="$work/$test"
     mkdir -m 700 "$path" "$path/fixture"
     cp "$work/assets/"* "$path/"
@@ -53,7 +53,8 @@ for test in running paused rollback corrupt current developer locked upgrade; do
             corrupt) printf x >>Orbit-macOS.zip; rc=1 ;;
             current) plutil -replace CFBundleVersion -string 16 fixture/Orbit.app/Contents/Info.plist; expected=16; rc=1 ;;
             developer) plutil -insert OrbitDeveloperHandoff -string 1 fixture/Orbit.app/Contents/Info.plist; rc=1 ;;
-            upgrade) expected=16 ;;
+            upgrade|session) expected=16 ;;
+            unexpected) rc=1 ;;
         esac
         if [[ "$test" == current || "$test" == developer ]]; then
             codesign --force --sign - --timestamp=none fixture/Orbit.app
@@ -71,6 +72,11 @@ fd = os.open('fixture/Orbit.app', os.O_RDONLY | os.O_DIRECTORY)
 fcntl.flock(fd, fcntl.LOCK_EX)
 sys.exit(subprocess.call([sys.argv[1], '--github']))
 PYTHON
+        elif [[ "$test" == session ]]; then
+            printf 'example-session' | "$work/install" --github --session >log 2>&1 || result=$?
+            ! grep -rq 'example-session' . || { echo 'FAIL session on disk'; exit 1; }
+        elif [[ "$test" == unexpected ]]; then
+            "$work/install" --github --other >log 2>&1 || result=$?
         else
             "$work/install" --github >log 2>&1 || result=$?
         fi

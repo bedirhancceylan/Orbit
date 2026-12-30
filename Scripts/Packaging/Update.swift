@@ -120,7 +120,15 @@ private func swap(_ other: URL) throws {
     }
 }
 
+#if ORBIT_RELEASE_UPDATE
+private var session: Data?
+#endif
+
 private func launch() throws {
+    #if ORBIT_RELEASE_UPDATE
+    let offer = session.flatMap { SessionRelay.Offer($0,in:PublicInstall.root) }
+    defer { withExtendedLifetime(offer) {} }
+    #endif
     try command("/usr/bin/open","-g",target.path)
     let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
@@ -307,7 +315,10 @@ private func update(_ developer:Developer?,check:Bool) throws {
 private func run() throws -> Int32 {
     let args=Array(CommandLine.arguments.dropFirst())
     #if ORBIT_RELEASE_UPDATE
-    guard args == ["--github"] else {throw Failure("Beklenmeyen güncelleme parametresi.")}
+    guard args.first == "--github", args.count == 1 || args == ["--github",SessionRelay.argument] else {
+        throw Failure("Beklenmeyen güncelleme parametresi.")
+    }
+    if args.count == 2 {session = try FileHandle.standardInput.readToEnd()}
     try PublicInstall.requireContext(target)
     #if !ORBIT_UPDATE_TESTS
     guard try running()?.processIdentifier == getppid() else {throw Deferred("Orbit değişti.")}

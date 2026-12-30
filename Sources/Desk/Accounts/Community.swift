@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import Engine
 import UserNotifications
 
 extension Desktop {
@@ -155,6 +156,21 @@ extension Desktop {
         case .locked:notice=CommunityIssue("locked").localizedDescription
         case .missing:break
         }
+    }
+    /// The session that an update may carry to the next build. Only one that
+    /// the person asked Orbit to keep.
+    var travelingSession:Data? {
+        guard let token,let origin,defaults.string(forKey:Self.restoreKey)==origin.absoluteString else{return nil}
+        return Data(token.utf8)
+    }
+    /// Runs once after an update, before anything reads the saved session.
+    func adoptSession(){
+        guard let path=defaults.string(forKey:SessionRelay.key) else{return}
+        defaults.removeObject(forKey:SessionRelay.key)
+        guard let origin,defaults.string(forKey:Self.restoreKey)==origin.absoluteString,
+              let folder=SessionRelay.trusted(path),let bytes=SessionRelay.collect(from:folder),
+              let value=String(data:bytes,encoding:.utf8),CommunityResponse.validToken(value) else{return}
+        _=OrbitSessionVault.put(value,for:origin)
     }
     func closeAccountSheet(){
         google.cancel()

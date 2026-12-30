@@ -212,15 +212,14 @@ enum OrbitSessionVault {
         return .found(text)
     }
     static func put(_ token:String,for origin:URL)->Bool {
-        var q=key(origin)
         let attributes=[kSecValueData as String:Data(token.utf8),kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly] as [String:Any]
-        return quietly {
-            if SecItemUpdate(q as CFDictionary,attributes as CFDictionary)==errSecSuccess{return true}
-            // An item of an older build can not be changed, only replaced.
-            SecItemDelete(q as CFDictionary)
-            q.merge(attributes){_,new in new}
-            return SecItemAdd(q as CFDictionary,nil)==errSecSuccess
+        // Any build can change an item, but only the build that made it can
+        // read it. Replace the item, so that it belongs to this build.
+        let saved=quietly {
+            SecItemDelete(key(origin) as CFDictionary)
+            return SecItemAdd(key(origin).merging(attributes){_,new in new} as CFDictionary,nil)==errSecSuccess
         }
+        return saved && fetch(origin) == .found(token)
     }
     static func remove(_ origin:URL) {_=quietly{SecItemDelete(key(origin) as CFDictionary)}}
 }

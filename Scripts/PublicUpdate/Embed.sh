@@ -33,6 +33,7 @@ for arch in arm64 x86_64; do
     flags=(-O -swift-version 5 -target "$arch-apple-macosx15.0" -sdk "$sdk")
     xcrun swiftc "${flags[@]}" Scripts/Packaging/OrbitBusy.swift -o "$work/OrbitBusy.$arch"
     xcrun swiftc "${flags[@]}" -D ORBIT_RELEASE_UPDATE "$work/main.swift" Sources/Engine/OrbitRelease.swift \
+        Sources/Engine/SessionRelay.swift \
         Scripts/PublicUpdate/Install.swift -o "$work/OrbitRelease.$arch"
 done
 mkdir "$work/Helpers"

@@ -635,6 +635,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             UNUserNotificationCenter.current().delegate=self
         }
         OrbitLanguage.snapshot=OrbitFormat(choice:file.initialLanguage())
+        social.adoptSession()
         if requireFirstLogin() {return}
         finishLaunching()
     }

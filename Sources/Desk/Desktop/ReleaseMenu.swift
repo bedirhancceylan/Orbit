@@ -274,6 +274,16 @@ extension Desktop {
                 task.executableURL = app.appendingPathComponent("Contents/Helpers/OrbitRelease")
                 task.currentDirectoryURL = folder
                 task.arguments = ["--github"]
+                UserDefaults.standard.removeObject(forKey:SessionRelay.key)
+                if let session = self.social.travelingSession {
+                    // Smaller than the buffer of a pipe, so this never waits.
+                    let pipe = Pipe()
+                    try pipe.fileHandleForWriting.write(contentsOf:session)
+                    try pipe.fileHandleForWriting.close()
+                    task.arguments = ["--github",SessionRelay.argument]
+                    task.standardInput = pipe
+                    UserDefaults.standard.set(folder.path,forKey:SessionRelay.key)
+                }
                 task.standardOutput = FileHandle.nullDevice
                 task.standardError = FileHandle.nullDevice
                 task.terminationHandler = { [weak self] task in
