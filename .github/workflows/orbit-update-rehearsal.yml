@@ -41,7 +41,7 @@ jobs:
         timeout-minutes: 8
         env:
           ORBIT_REHEARSAL: ${{ runner.temp }}/rehearsal
-        run: bash .github/update/rehearse.sh orbit-mac-109 ${{ matrix.state }}
+        run: bash .github/update/rehearse.sh orbit-mac-115 ${{ matrix.state }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
