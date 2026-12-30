@@ -1,19 +1,27 @@
-# Pil sıcaklığı · Battery temperature
+# Sıcaklık · Temperature
 
 [Mac sistem kartları](../System.md)
 
-<img src="assets/cards/pil-sicakligi.png" width="320" alt="Pil sıcaklığı 32,4 °C. Sistem normal. Son ölçümler turuncu çizgide gösteriliyor.">
+<img src="assets/cards/pil-sicakligi.png" width="320" alt="Pil sıcaklığı 32,4 °C. Sistem normal. Son ölçümler sıcaklığa göre renklenen bir çizgide gösteriliyor.">
 
 *Örnek ölçüm · macOS*
 
-**Sistem → Pil sıcaklığı** kartını ekle. Büyük sayı pilin derecesini, çizgi son ölçümleri gösterir. Sağ üstteki okla son ölçüm saatini ve macOS’un bildirdiği ısıl durumu inceleyebilirsin. Birden fazla pil sensörü varsa en yüksek değer gösterilir. Ayrıntıda sensör sayısı ve aralığı bulunur.
+**Sistem → Sıcaklık** kartını ekle. Üstteki **Pil**, **İşlemci** ve **Grafik** seçenekleri arasında geç. Ortadaki büyük sayı seçtiğin parçanın derecesini, çizgi son beş dakikayı gösterir. Kart yalnızca Mac’inde gerçekten ölçülen parçaları listeler.
 
-Orbit, Mac’in doğrudan bildirdiği değeri veya pil paketindeki sıcaklığı okur. Yalnızca sanal sıcaklık sunuluyorsa kartta **Tahmini** yazar. Farklı kaynakların ölçümleri çizgide birleştirilmez. Isıl durum ayrı bir sistem göstergesidir. İşlemci sıcaklığı ölçülmez.
+Renk sıcaklığa göre değişir. Açık mavi serin, turkuaz ve yeşil normal, sarı ve turuncu sıcak demektir. Kırmızı yalnızca macOS sistemin kritik durumda olduğunu bildirdiğinde görünür. Pil ile işlemcinin sıcaklık aralıkları farklı olduğu için renk ölçekleri de ayrıdır.
 
-Ölçüm kesilirse **Yeniden dene** düğmesini kullan. Dahili pili olmayan Mac’lerde kart bunu belirtir. Masaüstünde örnek değer kullanılmaz.
+Sağ üstteki okla en sıcak noktayı, sensör sayısını, fan hızını, son ölçüm saatini ve macOS’un bildirdiği ısıl durumu inceleyebilirsin.
+
+İşlemci ve grafik değeri, o an çalışan sensörlerin ortalamasıdır. Orbit uyuyan çekirdeklerin bildirdiği sabit değerleri ölçüm saymaz. Pilde yalnızca sanal sıcaklık varsa kartta **Tahmini** yazar. Farklı kaynakların ölçümleri çizgide birleştirilmez. Kart ekranda değilken ölçüm durur.
+
+Mac’in sıcaklık paylaşmıyorsa kart, macOS’un bildirdiği ısıl durumu dört kademede gösterir. Yönetici izni gerekmez. Orbit donanım denetleyicisinden yalnızca okur, fan veya güç ayarı değiştirmez.
 
 ## English
 
 <img src="assets/cards/battery-temperature.png" width="320" alt="Example battery temperature of 32.4 °C, recent measurements and nominal system thermal state.">
 
-Add **System → Battery temperature**. Select the arrow to check when the battery was last measured and see the system thermal state. If several packs report a temperature, the card shows the warmest one and lists the count and range in details. Virtual readings are marked **Estimated**. Use **Retry** if the reading stops. A Mac without an internal battery shows a separate message.
+Add **System → Temperature** and switch between **Battery**, **CPU** and **GPU**. The large number is the current temperature and the line shows the last five minutes. The card lists only the components your Mac really measures.
+
+Light blue is cool, turquoise and green are normal, yellow and orange are warm. Red appears only when macOS reports a critical thermal state. Select the arrow for the hottest spot, the number of sensors, fan speed, the time of the last reading and the system thermal state.
+
+CPU and GPU values are the average of the sensors that are awake. Fixed values from sleeping cores are ignored. Virtual battery readings are marked **Estimated**. On a Mac without readable sensors the card shows the macOS thermal state in four steps. No administrator rights are needed.

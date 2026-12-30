@@ -37,7 +37,7 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | [Saat ve sayaç](Showcase/assets/screens/katalog-saat-ve-sayac.webp) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
 | [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
-| Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
+| Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |
 | Araçlar | Hesap makinesi, Birim çevirici, Parola üreteci, Araç kutusu, Dosya araçları |
@@ -102,7 +102,7 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | --- | --- | --- |
 | [3D](Data.md) | 4 | **Kum saati** süreyi iki hazneyle gösterir. **Kır evi** yerel ışığı ve isteğe bağlı hava verisini kullanır. **Bilgisayarım** pil durumunu gösterir. **Sahne** açık oynatıcıyı denetler. SceneKit modelleri stilizedir. Parçacık fiziği ve ses analizi yok. |
 | Everyday | 10 | [Saat, Sade saat, Takvim](Clock.md), [Anımsatıcılar, Müzik](Work.md), [Hava durumu, Hava kalitesi, Yağış radarı](Data.md), [Haberler ve Ses aygıtları](System.md). Takvim ve Anımsatıcılar EventKit izniyle, oynatıcı Apple Events ile çalışır. Core Audio cihaz ve düzey seçimi sunar. Uygulama başına ses mikseri yoktur. |
-| [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık pil sensörüne bağlıdır. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan devir sayısı ölçülmez. |
+| [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık pil sensörüne bağlıdır. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan devir sayısı ölçülmez. |
 | [Workspace](Work.md) | 9 | **Not, Günün sözü, Fotoğraflar, Uygulamalar, Kestirmeler, Akıllı ev, [Web sayfası](System.md), Git projesi, Okuma listesi.** Ev sahneleri mevcut Kestirmeler üzerinden çalışır. Git yerel durumu okur. Web görünümünde JavaScript ve gezinme kapalıdır. |
 | [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati İngilizcedir. Dünya saati 12 bölgeye kadar destekler. |
 | [Wellbeing](Clock.md) | 4 | **Molalar, Nefes, Su ve [Polen](Data.md).** İlk üçü kullanıcının başlattığı yerel oturumlardır. Sağlık hizmetlerinden veri almazlar. Polen tahmini konuma ve mevsime bağlıdır. |

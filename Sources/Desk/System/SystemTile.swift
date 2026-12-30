@@ -17,7 +17,7 @@ struct SystemTile: View {
                 case .servers: SystemLists(kind: .servers)
                 case .appTime: SystemAppTime(tile: tile)
                 case .speedTest: SystemSpeed()
-                default: LiveSystemTool(kind: tile.kind, session: tile.meterSession)
+                default: LiveSystemTool(tile: tile, kind: tile.kind, session: tile.meterSession)
                 }
             }
         }
@@ -27,6 +27,7 @@ struct SystemTile: View {
 }
 
 private struct LiveSystemTool: View {
+    let tile: Tile
     let kind: Kind
     @ObservedObject var session: MeterSession
     @State private var client = UUID()
@@ -37,7 +38,8 @@ private struct LiveSystemTool: View {
         case .activity: return .activity
         case .network: return .address
         case .devices: return .batteries
-        case .temperature, .energy, .battery: return .power
+        case .temperature: return .heat
+        case .energy, .battery: return .power
         case .disks: return .storage
         case .ports: return .ports
         case .cameraMic: return .privacy
@@ -50,7 +52,9 @@ private struct LiveSystemTool: View {
         ZStack {
             Color.clear
             if let value = session.snapshot {
-                SensorTool(kind: kind, data: value, refresh: session.refreshDevices)
+                SensorTool(kind: kind, data: value, heat: .init(get: { tile.options["heatSource"] ?? "" },
+                                                               set: { tile.options["heatSource"] = $0 }),
+                           refresh: session.refreshDevices)
             } else { Text(SystemText.wait).font(.system(size: 15, weight: .medium)) }
         }
         .background(MeterVisibility(visible: $visible))

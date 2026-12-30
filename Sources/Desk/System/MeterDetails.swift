@@ -18,7 +18,9 @@ enum SystemPreview {
         let series = [0.27,0.32,0.25,0.37,0.44,0.48,0.42,0.62,0.75,0.65,0.55,0.42,0.45,0.38,
                       0.46,0.56,0.54,0.63,0.69,0.74,0.70,0.66,0.54,0.36,0.42,0.63,0.78,0.71,0.63,0.68,0.76]
         for (i, load) in series.enumerated() {
-            value.observations.append(["CPU": load, "temperature": 24.8 + 10 * load, "watts": 100 * load - 54.5, "GPU": 0.41, "RAM": 0.6125, "Disk": 0.691],
+            value.observations.append(["CPU": load, "temperature": 24.8 + 10 * load,
+                                       HeatReading.key(.cpu): 41 + 24 * load, HeatReading.key(.gpu): 37 + 14 * load,
+                                       "watts": 100 * load - 54.5, "GPU": 0.41, "RAM": 0.6125, "Disk": 0.691],
                                       at: Double(i * 2))
         }
         value.top = [.init(name: "Draft", load: 82, bytes: 850_000_000),
@@ -28,6 +30,8 @@ enum SystemPreview {
         value.powerSource = .init(level: 0.87, charging: true, plugged: true, minutes: 18, adapterWatts: 65,
                                   netWatts: 21.5, celsius: 32.4, cycles: 89, thermal: .nominal)
         value.internalBattery = value.powerSource
+        value.heat = .init(cpu: .init(value: 59.2, warmest: 66.8, count: 12), gpu: .init(value: 47.6, warmest: 49.1, count: 8),
+                           battery: [32.4], fans: [.init(rpm: 1840, top: 5780)], known: [.battery, .cpu, .gpu])
         value.power = [.init(name: "This Mac", level: 0.87, symbol: "laptopcomputer", charging: true),
                        .init(name: orbitText("Kulaklık", "Headphones"), level: 0.72, symbol: "headphones"),
                        .init(name: orbitText("Fare", "Mouse"), level: 0.58, symbol: "computermouse")]
@@ -74,6 +78,7 @@ struct SensorPanel: View {
 struct SensorTool: View {
     let kind: Kind
     let data: MeterReadings
+    var heat: Binding<String> = .constant("")
     var refresh: (() -> Void)?
     var body: some View {
         Group {
@@ -90,7 +95,7 @@ struct SensorTool: View {
             case .battery: SensorBattery(source: data.powerSource ?? .init(), ink: false)
             case .devices: SensorInputs(data: data)
             case .energy: SensorEnergy(source: data.powerSource ?? .init(), timeline: data.observations)
-            case .temperature: SensorTemperature(data: data, refresh: refresh)
+            case .temperature: SensorTemperature(data: data, choice: heat, refresh: refresh)
             case .cameraMic: SensorPrivacyFace(privacy: data.privacy ?? .init())
             case .disks: SensorStorage(data: data, compact: false)
             case .ports: SensorDevices(data: data, compact: false, refresh: refresh)

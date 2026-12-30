@@ -75,6 +75,7 @@ struct MeterReadings {
     var memoryUsed: UInt64?
     var memoryTotal: UInt64?
     var powerSource: SystemReadings.Power?
+    var heat: HeatReading?
     var inputsUnavailable = false
     var connectionsUnavailable = false
     var volumesUnavailable = false
@@ -94,6 +95,7 @@ struct MeterReadings {
         if query != .devices { copy.devices = [] }
         if query != .ports { copy.connections = [] }
         if query != .storage { copy.disks = [] }
+        if query != .heat { copy.heat = nil }
         return copy
     }
     var download = Rate(number: "–", unit: "MB/s")
@@ -311,15 +313,19 @@ struct MeterSource {
             let sample = SR.machine(activity: queries.contains(.activity), metrics: queries.contains(.system))
             return machine(sample, at: now)
         case .power:
-            let source = SR.power(includeAdapter: false)
+            let heat = queries.contains(.heat) ? HeatSensors.shared.read() : nil
+            let source = SR.power(includeAdapter: false, sensors: heat?.battery ?? [])
             let input = queries.contains(.batteries) ? SR.inputReadings() : []
             let accessories = input ?? []
             result = Self.batteries(source, accessories: accessories)
             result.inputsUnavailable = input == nil
             result.powerSource = source
+            result.heat = heat
             result.peripherals = accessories
             var telemetry = source.celsius.map { [source.temperatureKey: $0] } ?? [:]
             telemetry["watts"] = source.netWatts
+            telemetry[HeatReading.key(.cpu)] = heat?.cpu?.value
+            telemetry[HeatReading.key(.gpu)] = heat?.gpu?.value
             observations.append(telemetry, at: Date.timeIntervalSinceReferenceDate, window: 300, maximumGap: 8)
             result.observations = observations
         case .storage:

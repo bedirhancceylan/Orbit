@@ -220,7 +220,7 @@ enum SystemReadings {
     }
 
     struct BatteryHeat: Equatable {
-        enum Source: String { case battery, pack, virtual }
+        enum Source: String { case battery, pack, sensor, virtual }
         let source: Source
         let values: [Double]
         var value: Double? { values.max() }
@@ -233,13 +233,16 @@ enum SystemReadings {
             let c = number.doubleValue / 100
             return c.isFinite && (-30...95).contains(c) ? c : nil
         }
-        static func resolve(_ raw: [String: Any], packs: () -> [[String: Any]]) -> Self? {
+        // macOS 27 no longer publishes the battery temperature with the power
+        // source. The controller still measures it.
+        static func resolve(_ raw: [String: Any], sensors: [Double] = [], packs: () -> [[String: Any]]) -> Self? {
             if let actual = degrees(raw["Temperature"]) { return Self(source:.battery, values:[actual]) }
             let nested = raw["BatteryData"] as? [String: Any]
             if let actual = degrees(nested?["Temperature"]) { return Self(source:.battery, values:[actual]) }
             let rows = packs().compactMap { $0["BatteryData"] as? [String: Any] }
             let actual = rows.compactMap { degrees($0["Temperature"]) }
             if !actual.isEmpty { return Self(source:.pack, values:actual) }
+            if !sensors.isEmpty { return Self(source:.sensor, values:sensors) }
             let estimates = (rows + [nested ?? [:],raw]).compactMap { degrees($0["VirtualTemperature"]) }
             return estimates.isEmpty ? nil : Self(source:.virtual, values:estimates)
         }
@@ -260,9 +263,9 @@ enum SystemReadings {
         var heat: BatteryHeat?
         var temperatureKey: String { heat?.key ?? "temperature" }
 
-        mutating func applyBattery(_ raw: [String: Any], packs: () -> [[String: Any]] = { [] }) {
+        mutating func applyBattery(_ raw: [String: Any], sensors: [Double] = [], packs: () -> [[String: Any]] = { [] }) {
             netWatts = nil
-            heat = hasBattery == false ? nil : BatteryHeat.resolve(raw, packs:packs)
+            heat = hasBattery == false ? nil : BatteryHeat.resolve(raw, sensors:sensors, packs:packs)
             celsius = heat?.value
             cycles = (raw["CycleCount"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
             // Hardware reports signed milliamps, sometimes in a 32 or 64-bit
@@ -278,7 +281,7 @@ enum SystemReadings {
             if abs(watts) <= 300 { netWatts = watts }
         }
     }
-    static func power(includeAdapter: Bool = true) -> Power {
+    static func power(includeAdapter: Bool = true, sensors: [Double] = []) -> Power {
         var p = Power()
         p.thermal = ProcessInfo.processInfo.thermalState
         if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -306,7 +309,7 @@ enum SystemReadings {
         // IOPS can be temporarily empty on wake. Use the battery's own
         // presence flag if it is available before interpreting that absence.
         if let installed = raw["BatteryInstalled"] as? Bool { p.hasBattery = installed }
-        p.applyBattery(raw) { registry("AppleSmartBatteryPack", ["BatteryData"]) }
+        p.applyBattery(raw, sensors: sensors) { registry("AppleSmartBatteryPack", ["BatteryData"]) }
         return p
     }
 

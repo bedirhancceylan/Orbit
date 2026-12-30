@@ -46,7 +46,7 @@ enum Kind: String, Codable, CaseIterable, Identifiable {
         case .activity: return ("Yoğun işlemler", "chart.bar", "Top Processes", "Sistem")
         case .battery: return ("Pil ayrıntıları", "battery.75percent", "Battery Details", "Sistem")
         case .energy: return ("Pil gücü", "bolt", "Battery Power", "Sistem")
-        case .temperature: return ("Pil sıcaklığı", "thermometer.medium", "Battery Temperature", "Sistem")
+        case .temperature: return ("Sıcaklık", "thermometer.medium", "Temperature", "Sistem")
         case .devices: return ("Giriş aygıtları", "keyboard", "Input Devices", "Sistem")
         case .cameraMic: return ("Kamera ve mikrofon", "mic", "Camera & Microphone", "Sistem")
         case .network: return ("Ağ özeti", "arrow.up.arrow.down", "Network Summary", "Sistem")

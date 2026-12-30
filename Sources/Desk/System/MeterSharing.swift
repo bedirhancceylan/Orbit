@@ -3,12 +3,12 @@ import Combine
 
 enum MeterQuery: Hashable {
     enum Channel { case machine, power, network, storage, privacy, backup, audio }
-    case cpu, system, activity, batteries, power, network, address, storage, devices, ports, privacy, backup, audio
+    case cpu, system, activity, batteries, power, heat, network, address, storage, devices, ports, privacy, backup, audio
 
     var channel: Channel {
         switch self {
         case .cpu, .system, .activity: return .machine
-        case .batteries, .power: return .power
+        case .batteries, .power, .heat: return .power
         case .network, .address: return .network
         case .storage, .devices, .ports: return .storage
         case .privacy: return .privacy
@@ -35,7 +35,7 @@ enum MeterQuery: Hashable {
         case .cpu: return .cpu
         case .activity: return .activity
         case .system: return .system
-        case .batteries, .power: return .batteries
+        case .batteries, .power, .heat: return .batteries
         case .network, .address: return .network
         case .storage: return .storage
         default: return .devices
@@ -166,7 +166,7 @@ private actor MeterWorker {
     }
 
     func refreshDevices() {
-        guard clients.values.contains(where: { $0.query == .devices || $0.query == .ports || $0.query == .audio || $0.query == .power }),
+        guard clients.values.contains(where: { $0.query == .devices || $0.query == .ports || $0.query == .audio || $0.query == .power || $0.query == .heat }),
               latest != nil else { return }
         let now = ContinuousClock.now
         if let lastRefresh, lastRefresh.duration(to: now) < .milliseconds(800) { return }
@@ -202,7 +202,7 @@ private actor MeterWorker {
                 case .machine, .network: delay = initial ? .milliseconds(450) : .seconds(1)
                 case .privacy: delay = .seconds(1)
                 case .audio: delay = .seconds(2)
-                case .power: delay = .seconds(demand.contains(.power) ? 5 : 15)
+                case .power: delay = .seconds(demand.contains(.power) || demand.contains(.heat) ? 5 : 15)
                 case .storage: delay = .seconds(10)
                 case .backup: delay = .seconds(60)
                 }

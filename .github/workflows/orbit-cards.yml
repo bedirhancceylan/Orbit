@@ -4,7 +4,7 @@ name: Orbit card sheets
 on:
   push:
     branches: [main]
-    paths: ['Sources/Desk/**', 'Tests/Desktop/CardSheetTests.swift', '.github/workflows/orbit-cards.yml']
+    paths: ['Sources/Desk/**', 'Tests/Desktop/CardSheetTests.swift', 'Tests/Desktop/CardStateTests.swift', '.github/workflows/orbit-cards.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +41,12 @@ jobs:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
           ORBIT_CARD_PART: scenes
         run: bash .github/cards.sh 150 CardSheetTests/testCatalogMatchesTheDesktopCardInBothLanguages
+      - name: Draw the states of single cards
+        if: always()
+        timeout-minutes: 4
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 150 CardStateTests
       - name: Draw the sheets
         if: matrix.mac == 'macos-26'
         timeout-minutes: 10
