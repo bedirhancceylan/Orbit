@@ -1,10 +1,12 @@
 package orbit;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.*;
 import java.util.*;
 
@@ -113,6 +115,7 @@ final class Rhythm {
             Path temp=Files.createTempFile(file.getParent(),".goal-",".tmp");
             try{
                 Files.writeString(temp,Integer.toString(next),StandardCharsets.UTF_8);
+                try(FileChannel channel=FileChannel.open(temp,StandardOpenOption.WRITE)){channel.force(true);}
                 if(Thread.currentThread().isInterrupted())throw new IOException();
                 Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
                 current=new Snapshot(next,false,current.version()+1);return next;

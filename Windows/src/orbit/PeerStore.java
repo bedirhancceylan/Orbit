@@ -1,6 +1,7 @@
 package orbit;
 
 import java.io.*;
+import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.nio.file.attribute.*;
 import java.util.*;
@@ -67,6 +68,7 @@ final class PeerStore {
             if(!windows)Files.setPosixFilePermissions(tmp,PosixFilePermissions.fromString("rw-------"));
             // Windows inherits the current profile's LocalAppData permissions. Keys use DPAPI.
             try(OutputStream out=Files.newOutputStream(tmp,LinkOption.NOFOLLOW_LINKS)){p.store(out,null);}
+            try(FileChannel channel=FileChannel.open(tmp,StandardOpenOption.WRITE)){channel.force(true);}
             Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
             cache.values().removeIf(value->!p.containsValue(value));
         }finally{Files.deleteIfExists(tmp);}
