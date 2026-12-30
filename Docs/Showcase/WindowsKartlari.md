@@ -32,7 +32,7 @@ Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden ç
 
 “Sunumu bitir” yazıp **Enter**’a bas. Görevin yanındaki **Odaklan**’ı seç, 25 veya 50 dakika belirle ve **Başlat**’a tıkla. 25 dakikalık turu 10 dakika sonra duraklatırsan **Sürdür**’e bastığında 15 dakika kalır.
 
-Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön. Görev sen satıra tıklayana kadar açık kalır. Süre kaydedilemezse kartı açık tutup **Tekrar dene**’yi seç. Yeniden açılışta bekleyen süre görev adı olmadan **Odak** altında görünebilir.
+Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön. Görev sen satıra tıklayana kadar açık kalır. Süre kaydedilemezse kartı açık tutup **Tekrar dene**’yi seç. Kart açıkken yeniden denersen Orbit süreyi görev adıyla birlikte kaydetmeye çalışır. Uygulamayı yeniden açtıysan bekleyen süre görev adı olmadan **Odak** altında görünebilir. Hem çalışma günlüğü hem kart kaydı yazılamadıysa son bölüm kaybolabilir.
 
 ## Hesap makinesi ve birim çevirici
 

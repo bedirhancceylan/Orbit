@@ -52,10 +52,10 @@ public final class TaskReviewTest {
         if(fail){Files.move(file,backup);Files.createDirectory(file);}
         click(c,"Bitir");Cards.layout(c);
         if(fail){
-            check(t.stage()==TaskFocus.Stage.FAILED&&label(c,Ui.t("Süre kaydedilemedi")),"write error before confirmation");
+            check(t.stage()==TaskFocus.Stage.FAILED&&label(c,Ui.t("Süre kaydedilemedi."))&&label(c,Ui.t("Kartı açık tutup tekrar dene.")),"write error before confirmation");
             check(!label(c,Ui.en()?"10 min saved":"10 dk kaydedildi")&&find(c,JButton.class,Ui.t("Bitti"))==null,"no early success");
             click(c,"Tekrar dene");
-            check(t.stage()==TaskFocus.Stage.FAILED,"still unavailable");
+            check(t.stage()==TaskFocus.Stage.UNVERIFIED,"unreadable log does not retry forever");
             c.dispose();
             Files.delete(file);Files.move(backup,file);
             TimeCards.initialize(dir);p=(Properties)p.clone();c=create(p,ink);t=TaskFocus.from(c);
@@ -104,6 +104,66 @@ public final class TaskReviewTest {
         var restored=create(stale,false);TaskFocus.from(restored).finish();restored.dispose();
         check(new TimeHistory(dir).recorded(id)==5000&&Files.readAllLines(file).size()==1,"stale snapshot is idempotent");
     }
+    private static void second(Path dir,boolean ink,String route)throws Exception{
+        Files.createDirectories(dir);
+        Path file=dir.resolve("focus-history.tsv"),backup=dir.resolve("previous.tsv");
+        TimeCards.initialize(dir);
+        now=LocalDate.now().atTime(14,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        var data=new Properties();data.setProperty("item.size","2");
+        data.setProperty("item.0","0Sunum");data.setProperty("item.1","0Sunum");
+        var card=create(data,ink);var t=TaskFocus.from(card);
+        t.draft(1);t.start("Sunum",1500000);String id=t.identity();
+        advance(t,600);t.pause();now+=120000;t.resume();advance(t,180);
+        Files.move(file,backup);Files.createDirectory(file);
+        t.review();Cards.layout(card);
+        check(t.stage()==TaskFocus.Stage.FAILED,"second write fails");
+        var queued=TimeCards.history().unsaved(id);
+        check(queued.topic().equals("Sunum"),"live topic retained");
+        Files.delete(file);Files.move(backup,file);
+        boolean restart=!route.startsWith("live");
+        boolean conflict=route.endsWith("conflict");
+        boolean same=route.endsWith("same");
+        if(conflict||same){
+            long delta=conflict?1000:0;
+            Files.writeString(file,queued.id()+"\t"+(queued.from()+delta)+"\t"+(queued.to()+delta)+"\tOriginal\n",StandardOpenOption.APPEND);
+        }
+        if(route.equals("bad"))Files.writeString(file,"bad row\n",StandardOpenOption.APPEND);
+        String initial=Files.readString(file);
+        if(restart){
+            card.dispose();TimeCards.initialize(dir);
+            data=(Properties)data.clone();data.setProperty("item.0","0Başka");data.setProperty("item.2","0Sunum");data.setProperty("item.size","3");
+            if(route.equals("missing"))data.remove(TaskFocus.KEY+"from");
+            if(route.equals("missing-id"))data.remove(TaskFocus.KEY+"id");
+            if(route.equals("gap"))data.setProperty(TaskFocus.KEY+"elapsed","800000");
+            card=create(data,ink);t=TaskFocus.from(card);
+            check(!t.selected(0)&&!t.selected(1)&&!t.selected(2)&&!t.running(),"no task inferred");
+            if(route.equals("restore")){
+                check(TimeCards.history().recorded(id)==600000,"unconfirmed interval not logged before Retry");
+                check(label(card,Ui.en()?"3 min is waiting to be saved.":"3 dk kaydedilmeyi bekliyor."),"only missing 3 minutes");
+                check(label(card,Ui.en()?"The task name couldn’t be restored.":"Görev adı geri alınamadı."),"name not reconstructed");
+            }
+        }
+        var untouched=(Properties)data.clone();
+        if(t.stage()==TaskFocus.Stage.FAILED)click(card,"Tekrar dene");
+        Cards.layout(card);
+        if(conflict||route.startsWith("missing")||route.equals("gap")||route.equals("bad")){
+            check(label(card,Ui.en()?"Couldn’t verify the entry.":"Kayıt doğrulanamadı."),"unverifiable "+route);
+            check(find(card,JButton.class,Ui.t("Tekrar dene"))==null&&find(card,JButton.class,Ui.t("Bitti"))==null,"no loop");
+            check(!t.finish()&&untouched.equals(data)&&Files.readString(file).equals(initial),"preserve both files");
+        }else{
+            if(route.equals("restore"))check(label(card,Ui.en()?"3 min saved under Focus.":"3 dk Odak olarak kaydedildi."),"verified generic topic");
+            if(!same||!restart)check(t.stage()==TaskFocus.Stage.CONFIRM,"still needs confirmation");
+            check(t.finish(),"confirmed");
+            var disk=new TimeHistory(dir);var entries=disk.endingAfter(0);
+            String topic=same?"Original":restart?"Odak":"Sunum";
+            check(disk.recorded(id)==780000&&entries.size()==2,"one identity, two intervals");
+            check(entries.get(0).topic().equals("Sunum")&&entries.get(0).to()-entries.get(0).from()==600000,"first topic untouched");
+            check(entries.get(1).from()-entries.get(0).to()==120000&&entries.get(1).topic().equals(topic),"second topic "+route);
+            check(TimeCards.history().endingAfter(0).equals(entries),"same topics in memory and on disk");
+            check(Files.readAllLines(file).size()==2,"no duplicate");
+        }
+        check("0Sunum".equals(data.getProperty("item.1")),"task left open");card.dispose();
+    }
     public static void main(String[] args)throws Exception{
         Path root=Files.createTempDirectory("review-task-");
         try{
@@ -112,12 +172,15 @@ public final class TaskReviewTest {
                     replay(root.resolve("auto"),true);replay(root.resolve("paused"),false);
                     for(Ui.Mode mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
                         Ui.activate(mode);
+                        for(boolean ink:new boolean[]{true,false})
+                            for(String route:List.of("live","restore","same","live-same","conflict","live-conflict","missing","missing-id","bad","gap"))
+                                second(root.resolve(mode+"-"+ink+"-"+route),ink,route);
                         for(boolean ink:new boolean[]{true,false})for(boolean fail:new boolean[]{true,false})
                             scenario(root.resolve(mode+"-"+ink+"-"+fail),ink,fail,ink);
                     }
                 }catch(Exception ex){throw new RuntimeException(ex);}
             });
-            System.out.println("Task review · 600 + 180 seconds, 120 excluded, two writes, failed retries, reopen, TR/EN and two faces passed");
+            System.out.println("Task review · 600 + 180 s, 120 excluded, 40 second-span cases, original and generic topics, collisions, no replay, TR/EN passed");
         }finally{
             try(var files=Files.walk(root)){for(var path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);}
         }

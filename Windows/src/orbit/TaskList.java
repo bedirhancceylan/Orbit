@@ -170,8 +170,8 @@ final class TaskList {
         focus.cancel();
         if(focus.stage()==TaskFocus.Stage.LIST)draft.requestFocusInWindow();
     }
-    private String workedTime(){
-        long ms=focus.worked();
+    private String workedTime(){return span(focus.worked());}
+    private String span(long ms){
         return ms%60_000==0?ms/60_000+Ui.t(" dk"):TimeModel.clock(ms,false);
     }
     private void updateClock(){
@@ -205,7 +205,7 @@ final class TaskList {
             b.setForeground(selected?green:blue);
         }
         updateClock();
-        if(stage==TaskFocus.Stage.FAILED)adding=false;
+        if(stage==TaskFocus.Stage.FAILED||stage==TaskFocus.Stage.UNVERIFIED)adding=false;
         if(idle||adding){
             if(!idle&&stage!=TaskFocus.Stage.DONE&&stage!=TaskFocus.Stage.FAILED){
                 head.add(duration,BorderLayout.EAST);
@@ -246,9 +246,21 @@ final class TaskList {
                 footer.add(text(prompt,14,faint),BorderLayout.NORTH);
                 footer.add(grid(1,2,button("Duraklatılmış bırak",this::escape),button("Bitir",focus::finish)));
             }else if(stage==TaskFocus.Stage.FAILED){
-                footer.add(row(text("Süre kaydedilemedi",14,coral),button("Tekrar dene",focus::retry)));
+                boolean restored=focus.waiting()>0;
+                String reason=restored?Ui.t("%s kaydedilmeyi bekliyor.").formatted(span(focus.waiting())):Ui.t("Süre kaydedilemedi.");
+                String next=Ui.t(restored?"Görev adı geri alınamadı.":"Kartı açık tutup tekrar dene.");
+                footer.add(grid(2,1,text(reason,14,coral),text(next,13,faint)));
+                footer.add(button("Tekrar dene",focus::retry),BorderLayout.SOUTH);
+            }else if(stage==TaskFocus.Stage.UNVERIFIED){
+                footer.add(text("Kayıt doğrulanamadı.",14,coral));
             }else{
-                footer.add(row(text(workedTime()+Ui.t(" kaydedildi"),14,green),button("Bitti",this::escape)));
+                String saved=focus.recovered()==focus.worked()&&focus.recovered()>0
+                    ?Ui.t("%s Odak olarak kaydedildi.").formatted(workedTime()):workedTime()+Ui.t(" kaydedildi");
+                footer.add(row(text(saved,14,green),button("Bitti",this::escape)));
+            }
+            if(focus.recovered()>0&&stage!=TaskFocus.Stage.DONE){
+                String note=Ui.t("%s Odak olarak kaydedildi.").formatted(span(focus.recovered()));
+                footer.add(text(note,13,green),BorderLayout.SOUTH);
             }
         }
         card.revalidate();card.repaint();

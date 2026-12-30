@@ -402,6 +402,12 @@ final class Strings {
         labels.put("Süre","Duration");
         labels.put("Süre doldu","Time’s up");
         labels.put("Süre kaydedilemedi","Couldn’t save time");
+        labels.put("Süre kaydedilemedi.","Couldn’t save your time.");
+        labels.put("Kartı açık tutup tekrar dene.","Keep this card open and try again.");
+        labels.put("%s kaydedilmeyi bekliyor.","%s is waiting to be saved.");
+        labels.put("Görev adı geri alınamadı.","The task name couldn’t be restored.");
+        labels.put("%s Odak olarak kaydedildi.","%s saved under Focus.");
+        labels.put("Kayıt doğrulanamadı.","Couldn’t verify the entry.");
         labels.put("Süre kaydedilemedi. Tekrar dene.","Can’t save time. Retry.");
         labels.put("Süre, etiket ve alarm sesi","Duration, label and alarm");
         labels.put("Sıfırla","Reset");

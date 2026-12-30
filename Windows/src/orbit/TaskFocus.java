@@ -10,7 +10,7 @@ import javax.swing.*;
 final class TaskFocus {
     static final String KEY="task.focus.";
     private static final Set<TaskFocus> owners=Collections.newSetFromMap(new WeakHashMap<>());
-    enum Stage { LIST, DRAFT, RUNNING, PAUSED, CONFIRM, FAILED, DONE }
+    enum Stage { LIST, DRAFT, RUNNING, PAUSED, CONFIRM, FAILED, UNVERIFIED, DONE }
     private final Tools.Card card;
     private final LongSupplier source;
     private final Runnable redraw,tick;
@@ -19,6 +19,10 @@ final class TaskFocus {
     private long lastObserved;
     private Stage stage=Stage.LIST;
     private Stage afterRetry=Stage.PAUSED;
+    private TimeHistory.Entry restored;
+    private long recovered;
+    long waiting(){return restored==null?0:restored.to()-restored.from();}
+    long recovered(){return recovered;}
     private String id="";
     private int row=-1;
     private boolean concealed;
@@ -33,35 +37,45 @@ final class TaskFocus {
         });
         owners.add(this);
         concealed=TimeCards.locked();
+        if(card.data.stringPropertyNames().stream().noneMatch(k->k.startsWith(KEY)))return;
+        // Isolate incomplete snapshots without discarding or extending them.
+        stage=Stage.UNVERIFIED;
         try{
-            String identity=UUID.fromString(card.get(KEY+"id","")).toString();
+            String rawId=card.get(KEY+"id","");
+            String identity=UUID.fromString(rawId).toString();
+            if(!identity.equals(rawId))return;
             long duration=Long.parseLong(card.get(KEY+"length",""));
             long elapsed=Long.parseLong(card.get(KEY+"elapsed",""));
             if(duration<1000||duration>86_400_000||elapsed<0||elapsed>duration)return;
             id=identity;
-            elapsed=Math.min(duration,Math.max(elapsed,TimeCards.history().recorded(id)));
+            var history=TimeCards.history();
+            boolean retry=List.of("retry","segment","from","to").stream().anyMatch(k->card.data.containsKey(KEY+k));
+            long recorded=history.recorded(id);
+            if(!retry)elapsed=Math.min(duration,Math.max(elapsed,recorded));
             clock=model(duration,elapsed,"");
-            restoreRetry(duration);
-            stage=clock.history.unsaved(id)!=null||clock.history.recorded(id)<elapsed
-                ?Stage.FAILED:elapsed==duration?Stage.DONE:Stage.PAUSED;
-            if(stage!=Stage.DONE)TimeCards.register(clock);
-            // The next host snapshot must not advertise an old running state.
-            card.data.remove(KEY+"until");card.data.setProperty(KEY+"elapsed",""+elapsed);
-        }catch(IllegalArgumentException ignored){/* ordinary list, no saved session */}
+            if(retry)stage=restoreRetry(elapsed);
+            else if(recorded!=elapsed||history.unreadable()&&elapsed>0)stage=Stage.UNVERIFIED;
+            else stage=elapsed==duration?Stage.DONE:Stage.PAUSED;
+            if(stage!=Stage.DONE&&stage!=Stage.UNVERIFIED)TimeCards.register(clock);
+            if(stage!=Stage.UNVERIFIED){
+                card.data.remove(KEY+"until");card.data.setProperty(KEY+"elapsed",""+elapsed);
+            }
+        }catch(IllegalArgumentException ignored){/* preserve the incomplete snapshot */}
     }
-    // A failed pause blocks further segments until this specific span is
-    // durable. Keep only its timing and identity. Do not reconstruct a task.
-    private void restoreRetry(long duration){
+    private Stage restoreRetry(long elapsed){
         try{
             var intent=Stage.valueOf(card.get(KEY+"retry",""));
-            if(intent!=Stage.CONFIRM&&intent!=Stage.PAUSED&&intent!=Stage.DONE)return;
-            String segment=id+"/"+UUID.fromString(card.get(KEY+"segment",""));
+            if(intent!=Stage.CONFIRM&&intent!=Stage.PAUSED&&intent!=Stage.DONE)return Stage.UNVERIFIED;
+            String raw=card.get(KEY+"segment","");
+            if(!UUID.fromString(raw).toString().equals(raw))return Stage.UNVERIFIED;
             long from=Long.parseLong(card.get(KEY+"from","")),to=Long.parseLong(card.get(KEY+"to",""));
-            if(from<0||to<=from||to-from>duration||clock.history.contains(segment))return;
-            if(to-from>clock.elapsed(source.getAsLong()))return;
-            afterRetry=intent;
-            clock.history.enqueue(new TimeHistory.Entry(segment,from,to,"Odak"));
-        }catch(IllegalArgumentException ignored){/* old, incomplete or already stored snapshot */}
+            if(from<0||to<=from||to-from>elapsed)return Stage.UNVERIFIED;
+            var item=new TimeHistory.Entry(id+"/"+raw,from,to,"Odak");
+            if(!clock.history.verifiable(id,item,elapsed))return Stage.UNVERIFIED;
+            if(clock.history.stored(item.id())!=null)return intent;
+            afterRetry=intent;restored=item;
+            return Stage.FAILED;
+        }catch(IllegalArgumentException ignored){return Stage.UNVERIFIED;}
     }
     private TimeModel model(long duration,long elapsed,String topic){
         var state=new Properties();
@@ -102,7 +116,7 @@ final class TaskFocus {
     boolean hidden(){return concealed;}
     boolean selected(int i){return i==row&&i>=0;}
     boolean running(){return stage==Stage.RUNNING;}
-    boolean occupied(){return clock!=null&&stage!=Stage.DONE;}
+    boolean occupied(){return stage==Stage.UNVERIFIED||clock!=null&&stage!=Stage.DONE;}
     boolean blocked(){return TimeCards.otherFocus(clock);}
     long remaining(){return clock==null?0:clock.value(confirmed());}
     long worked(){return clock==null?0:clock.elapsed(confirmed());}
@@ -127,7 +141,7 @@ final class TaskFocus {
     }
     void resume(){
         if(stage!=Stage.PAUSED||concealed||blocked()||card.closed())return;
-        lastObserved=source.getAsLong();clock.observe(lastObserved,false);
+        recovered=0;lastObserved=source.getAsLong();clock.observe(lastObserved,false);
         clock.toggle(lastObserved);stage=Stage.RUNNING;
         if(card.isDisplayable())pulse.start();
         save();
@@ -161,21 +175,44 @@ final class TaskFocus {
         if(next==Stage.DONE){TimeCards.unregister(clock);row=-1;}
         stage=next;save();return true;
     }
+    private boolean verifyAndSave(Stage intent){
+        var span=restored!=null?restored:clock.history.unsaved(id);
+        if(span==null){
+            try{
+                span=new TimeHistory.Entry(id+"/"+card.get(KEY+"segment",""),
+                    Long.parseLong(card.get(KEY+"from","")),Long.parseLong(card.get(KEY+"to","")),"Odak");
+            }catch(NumberFormatException ignored){/* invalid interval */}
+        }
+        if(span==null||!clock.history.retryTask(id,span,worked())){
+            stage=Stage.UNVERIFIED;TimeCards.unregister(clock);redraw.run();changed();RhythmCard.changed();
+            return false;
+        }
+        if(restored!=null){
+            var saved=clock.history.stored(restored.id());
+            if(saved!=null){
+                if(saved.topic().equals("Odak"))recovered=waiting();
+                restored=null;
+            }
+        }
+        return settle(intent);
+    }
     void retry(){
         if(stage!=Stage.FAILED||card.closed()||concealed)return;
-        clock.history.flush();settle(afterRetry);
+        verifyAndSave(afterRetry);
     }
     void cancel(){
         if(stage==Stage.CONFIRM){stage=Stage.PAUSED;save();}
         else if(stage==Stage.DRAFT){stage=Stage.LIST;row=-1;redraw.run();}
         else if(stage==Stage.DONE){
-            clock=null;id="";row=-1;stage=Stage.LIST;redraw.run();
+            if(card.data.keySet().removeIf(k->k.toString().startsWith(KEY))&&!card.closed())card.changed.run();
+            clock=null;id="";row=-1;recovered=0;stage=Stage.LIST;redraw.run();
         }
     }
     boolean finish(){
+        if(stage==Stage.UNVERIFIED)return false;
         if(!occupied())return true;
         stopClock();
-        if(stage==Stage.FAILED)clock.history.flush();
+        if(stage==Stage.FAILED)return verifyAndSave(Stage.DONE);
         return settle(Stage.DONE);
     }
     private void save(){

@@ -276,6 +276,37 @@ final class TimeHistory {
         for(String key:pending)if(key.startsWith(session+"/"))return entries.get(key);
         return null;
     }
+    Entry stored(String key){return pending.contains(key)?null:entries.get(key);}
+    private static boolean sameInterval(Entry a,Entry b){return a.from()==b.from()&&a.to()==b.to();}
+    boolean verifiable(String session,Entry item,long expected){
+        if(unreadable())return false;
+        Entry existing=entries.get(item.id());
+        if(existing!=null&&!sameInterval(existing,item))return false;
+        if(recorded(session)+(existing==null?item.to()-item.from():0)!=expected)return false;
+        return entries.values().stream().noneMatch(e->e.id().startsWith(session+"/")&&!e.id().equals(item.id())
+            &&e.from()<item.to()&&e.to()>item.from());
+    }
+    private void forgetPending(Entry item){
+        if(!pending.remove(item.id()))return;
+        var old=entries.remove(item.id());
+        var rows=ending.get(old.to());rows.remove(old);if(rows.isEmpty())ending.remove(old.to());
+        if(earliest==old.from())earliest=entries.values().stream().mapToLong(Entry::from).min().orElse(Long.MAX_VALUE);
+    }
+    boolean retryTask(String session,Entry item,long expected){
+        if(path==null)return false;
+        var disk=new TimeHistory(path.getParent());
+        if(!disk.verifiable(session,item,expected)){
+            forgetPending(item);
+            if(!disk.unreadable())for(var row:disk.entries.values())index(row);
+            return false;
+        }
+        // Recovery is offered before inserting anything into the shared history.
+        // A committed row, including the topic chosen by its author, always wins.
+        if(disk.contains(item.id()))forgetPending(item);
+        for(var row:disk.entries.values())index(row);
+        if(!contains(item.id()))enqueue(item);
+        flush();return true;
+    }
     // Replaying a task snapshot never replaces an existing history row.
     void enqueue(Entry item){
         if(index(item))pending.add(item.id());
@@ -289,11 +320,13 @@ final class TimeHistory {
     // or a stale workspace snapshot. Never append a second logged interval.
     private boolean reconcile(){
         var disk=new TimeHistory(path.getParent());
+        if(disk.unreadable())return false;
         for(Entry entry:disk.entries.values()){
-            if(!pending.contains(entry.id())){index(entry);continue;}
-            var queued=entries.get(entry.id());
-            if(queued.from()!=entry.from()||queued.to()!=entry.to())return false;
-            pending.remove(entry.id());
+            if(pending.contains(entry.id())){
+                if(!sameInterval(entries.get(entry.id()),entry))return false;
+                forgetPending(entry);
+            }
+            index(entry);
         }
         recheck=false;return true;
     }
