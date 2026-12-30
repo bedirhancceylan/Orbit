@@ -6,18 +6,34 @@ struct PersonalDayPanel: View {
     let reduced: Bool
     @State private var detail = false
 
+    private var zoneValue: String {
+        let zone = date.zoneLabel ?? orbitText("Mac ile aynı", "Same as Mac")
+        if !tile.isPreview, let place = tile.desktop?.current.savedPlace, place.isValid {
+            return zone + ". " + orbitText("Gün ışığı", "Daylight") + ". " + place.displayName
+        }
+        return zone + ". " + PersonalDaylight.estimate
+    }
+
     var body: some View {
-        PersonalDayFace(date:date,reduced:reduced)
+        PersonalDayFace(date: date, reduced: reduced, interactive: !tile.isPreview)
             .overlay(alignment:.top) {
                 if !tile.isPreview {
                     Button { detail = true } label: {
-                        Color.clear.frame(width:252,height:42).contentShape(Rectangle())
+                        Color.clear.frame(width: 252, height: 42).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RiverZoneButton())
+                    .focusEffectDisabled()
+                    .onKeyPress(.return) { detail = true; return .handled }
+                    .onKeyPress(.space) { detail = true; return .handled }
+                    .accessibilityValue(zoneValue)
                     .accessibilityLabel(orbitText("Saat dilimi","Time zone"))
                     .help(orbitText("Saat dilimi","Time zone"))
                     .popover(isPresented:$detail) {
-                        PersonalSettings(tile:tile,id:.day).frame(width:265).padding(16).lineLimit(nil)
+                        VStack(alignment: .leading, spacing: 12) {
+                            PersonalSettings(tile: tile, id: .day)
+                        }
+                        .frame(width: 265).padding(16).lineLimit(nil)
+                        .onExitCommand { detail = false }
                     }
                 }
             }
@@ -27,13 +43,36 @@ struct PersonalDayPanel: View {
                         .lineLimit(1).minimumScaleFactor(0.78).frame(maxWidth:125)
                         .padding(.horizontal,7).padding(.vertical,3)
                         .background(.black.opacity(0.73),in:Capsule())
-                        .padding(.top,37).allowsHitTesting(false)
+                        .frame(maxWidth: .infinity, alignment: date.riverLight.lightX < 126 ? .trailing : .leading)
+                        .padding(.horizontal, 18).padding(.top, 35)
+                        .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
     }
 }
 
+/// Let the native popover return to its presenting button. Read focus from
+/// the button itself so static renders never create a second focus binding.
+private struct RiverZoneButton: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.overlay {
+            if focused || configuration.isPressed {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.white, lineWidth: 2)
+                    .padding(.horizontal, 11).padding(.vertical, 5)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
 struct PersonalDaylight: View {
+    static var estimate: String {
+        orbitText("Işık saat dilimine göre yaklaşık gösteriliyor.",
+                  "Lighting is estimated from the card’s local time.")
+    }
     @ObservedObject var tile: Tile
     var body: some View {
         if !tile.isPreview, let place = tile.desktop?.current.savedPlace, place.isValid {
@@ -69,6 +108,9 @@ struct PersonalDaylight: View {
                     }.font(.callout)
                 }
             }.monospacedDigit()
+        } else {
+            Text(Self.estimate).font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

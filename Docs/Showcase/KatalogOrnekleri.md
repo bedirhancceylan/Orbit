@@ -62,7 +62,7 @@ Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi A
 
 **Günün akışı · Aylık takvim**
 
-<img src="assets/screens/katalog-ornek-m006-tr.webp" width="320" alt="Günün yüzde 39’u geçti. 14 saat 40 dakika kaldı."> <img src="assets/screens/katalog-ornek-m020-tr.webp" width="320" alt="28 Aralık 2026 Pazartesi seçili.">
+<img src="assets/screens/katalog-ornek-m006-tr.png" width="320" alt="Günün yüzde 39’u geçti. 14 saat 40 dakika kaldı."> <img src="assets/screens/katalog-ornek-m020-tr.webp" width="320" alt="28 Aralık 2026 Pazartesi seçili.">
 
 **Tarihe geri sayım · Kartlı saat**
 
@@ -320,7 +320,7 @@ In **Nova**, a 25-minute session fits between 2:00 and 2:30 PM. Two minutes are 
 
 **Day Progress · Landscape · Monthly Calendar**
 
-<img src="assets/screens/katalog-ornek-m006-en.webp" width="320" alt="39 percent of the day has passed. 14 hours and 40 minutes remain."> <img src="assets/screens/katalog-ornek-m020-en.webp" width="320" alt="Monday, December 28, 2026 is selected.">
+<img src="assets/screens/katalog-ornek-m006-en.png" width="320" alt="39 percent of the day has passed. 14 hours and 40 minutes remain."> <img src="assets/screens/katalog-ornek-m020-en.webp" width="320" alt="Monday, December 28, 2026 is selected.">
 
 **Event Countdown · Flip Clock**
 

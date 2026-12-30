@@ -7,7 +7,7 @@ Galeri ve karşılaştırma sahneleri sabit bir örnek kullanır. Masaüstünde 
 | 02 | Countdown | İlk hedef bir sonraki yılbaşıdır. Başlığı ve hedefi tarih seçiciden değiştir. Geçmiş hedef sıfırda kalır. Bir gün 24 saat olarak hesaplanır. |
 | 03 | Clock | Analog ibreler ve sayı aynı zamana bağlıdır. Saat dilimini ve 12/24 saat biçimini seçebilirsin. |
 | 04 | Files | **Dosya seç…** ile kendi dosyalarını ekle veya kartın üstüne sürükle. Kayıt varsayılan uygulamada açılır. Üçten fazla kayıtta oklar sayfayı değiştirir. Yol yerel düzende saklanır. Kaldır komutu yalnızca kaydedilen yolu kaldırır. |
-| 06 | Day Progress | Gün uzunluğu saat dilimi ve yaz saatine uyar. Bağlı profil konumuyla gündüz güneş yayı hesaplanır. Gece ay simgesi gösterilir. Konum yoksa yay günün geçen kısmını gösterir. |
+| 06 | Day Progress | Gün uzunluğu saat dilimi ve yaz saatine uyar. [Günün akışı](Showcase/GununAkisi.md) kartındaki hayvan kartın saatine, güneş ve gölgeler kayıtlı konumuna uyar. Konum yoksa ışık kartın saatine göre değişir. |
 | 08 | Currency | ECB’nin günlük referans kurları. TRY, EUR, USD, GBP ve CHF arasından baz parayı seç. Üç karşılık yerel hesaplanır. Otomatik mod görünürken altı saatte bir kontrol eder. |
 | 10 | Audio Device | Varsayılan ses çıkışını ve varsa düzeyini Core Audio ile okur. Kartın ayarlarından okumayı kapatabilirsin. Daha önce kapattıysan **Bu Mac’i kullan** ile aç. Denetim ayrıca onay ister. Desteklenen aygıtta sürgü, kaydırma ve ok tuşları ile ayarla. Aygıt değiştiğinde veya son görünüm kapandığında denetim kilitlenir. |
 | 11 | Stock | Seçtiğin sembol ile Yahoo Finance grafik verisi istenir. Otomatik mod görünürken 15 dakikada bir yeniler. Fiyatlar gecikmeli olabilir. [Grafikteki boşluklar](Data.md#fiyat-grafiğini-okuma) eksik ölçümleri gösterir. |
@@ -21,7 +21,7 @@ Galeri ve karşılaştırma sahneleri sabit bir örnek kullanır. Masaüstünde 
 
 *Örnek tarih · [İngilizce gün görünümü](Showcase/assets/cards/gun-akisi-en.png)*
 
-**Günün akışı** kartında gece yarısına kalan süreye bak. Başka bir şehirde çalışıyorsan kartın ayarlarından saat dilimini seç. **Aylık takvim**’de bir gün seçerek o günün haftanın hangi gününe denk geldiğini görebilirsin.
+**[Günün akışı](Showcase/GununAkisi.md)** kartında sabah dokuzda nehirden su içen geyiği ve gece yarısına kalan süreyi görebilirsin. Başka bir şehirde çalışıyorsan üstteki tarihe tıklayıp saat dilimini seç. **Aylık takvim**’de bir gün seçerek o günün haftanın hangi gününe denk geldiğini görebilirsin.
 
 ## Müziğini sahneden yönet
 

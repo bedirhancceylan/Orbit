@@ -37,7 +37,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Hazır süreli sayaç · Günün akışı**
 
-<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç · Yarım daire biçimindeki sayaç 5 dakika gösteriyor."> <img src="assets/screens/kart-gorunumu-m006.webp" width="320" alt="Günün akışı · 28 Aralık Pazartesi. Günün %39’u geçti, 14 saat 40 dakika kaldı.">
+<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç · Yarım daire biçimindeki sayaç 5 dakika gösteriyor."> <img src="assets/screens/kart-gorunumu-m006.png" width="320" alt="Günün akışı · 28 Aralık Pazartesi. Günün %39’u geçti, 14 saat 40 dakika kaldı.">
 
 **Sistem özeti · Çapraz kurlar**
 

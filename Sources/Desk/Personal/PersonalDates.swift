@@ -7,6 +7,7 @@ struct PersonalDateModel {
     let calendar: Calendar
     let midnight: DateInterval
     let dayReading: ClockDayReading
+    let riverSun: (elevation: Double, angle: Double, night: Bool)?
     var progress: Double { dayReading.fraction }
     let sun: Double
     let arcSymbol: String
@@ -48,6 +49,15 @@ struct PersonalDateModel {
         twelve = format.usesTwelveHour(override)
         let reading = ClockDayReading(date: now, calendar: cal, twelveHour: override)
         dayReading = reading
+        if !preview, let place, place.isValid {
+            let solar = ClockSun(now)
+            let height = solar.elevation(place.latitude, place.longitude)
+            let events = reading.daylight(place)
+            let night = RiverLight.night(at: now, rise: events.rise, set: events.set, elevation: height)
+            riverSun = (height, (place.longitude - solar.longitude) * ClockSun.degree, night)
+        } else {
+            riverSun = nil
+        }
         midnight = cal.dateInterval(of: .day, for: now)!
         let reference = preview && cal.timeZone.secondsFromGMT(for: now) == 0
         if reference {
@@ -173,11 +183,12 @@ struct PersonalDates: View {
     @ObservedObject var tile: Tile
     let id: PanelID
     @State private var visible = false
+    @State private var suspended = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         Group {
-            if tile.isPreview || !visible {
+            if tile.isPreview || !visible || (id == .day && suspended) {
                 face(PersonalDateModel(tile: tile, date: .now))
             } else {
                 let step = id == .day || id == .calendar ? 60.0 : 1.0
@@ -188,7 +199,13 @@ struct PersonalDates: View {
             }
         }
         .background {
-            if !tile.isPreview { MeterVisibility(visible: $visible).accessibilityHidden(true) }
+            if !tile.isPreview {
+                MeterVisibility(visible: $visible).accessibilityHidden(true)
+                if id == .day {
+                    Color.clear.onReceive(MeterPowerGate.shared.$suspended) { suspended = $0 }
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
         }
         .onAppear {
             if !tile.isPreview && id == .countdown && ClockMath.timestamp(tile.options["pTarget"]) == nil {
@@ -205,7 +222,8 @@ struct PersonalDates: View {
         case .clock:
             PersonalTimeFace(date: date, reduced: reduced || tile.isPreview)
         case .day:
-            PersonalDayPanel(tile:tile,date:date,reduced:reduced || tile.isPreview)
+            let animated = RiverScene.animates(visible: visible && !suspended, preview: tile.isPreview, reduced: reduced)
+            PersonalDayPanel(tile: tile, date: date, reduced: !animated)
         case .calendar:
             PersonalMonthFace(date: date, reduced: reduced || tile.isPreview) { value in
                 guard !tile.isPreview else { return }
