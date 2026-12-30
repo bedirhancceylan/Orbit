@@ -291,6 +291,7 @@ final class Gallery extends JPanel {
             case "system"->"system overview";
             case "ram"->"memory bellek";
             case "disks"->"disk usage diskler disk kullanımı free space drive";
+            case "heat"->"gpu temperature heat fan ısı derece ekran kartı";
             case "water"->"water tracker";
             case "breathe"->"breathing";
             case "budget"->"monthly spending aylık bütçe";

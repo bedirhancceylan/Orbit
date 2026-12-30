@@ -17,7 +17,7 @@ public class PresenceSourcesTest {
         return item;
     }
     private static void sources(Board b){
-        check(Ink.catalog.size()==47,"catalog count");
+        check(Ink.catalog.size()==48,"catalog count");
         int eligible=0;
         for(String key:Ink.catalog){
             b.items.clear();
@@ -86,7 +86,7 @@ public class PresenceSourcesTest {
             try(Board b=new Board(root)){
                 check(Nearby.sample(b,NOW+1)==WORK&&Nearby.sample(b,NOW+300000)==CLEAR,"restored source and expiration");
             }
-            System.out.println("Presence · 47 appearances, 7 actual starters, 4096 combinations, invalid start, lock and restart passed");
+            System.out.println("Presence · 48 appearances, 7 actual starters, 4096 combinations, invalid start, lock and restart passed");
         }finally{
             try(var files=Files.walk(root)){for(var p:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}
         }

@@ -28,7 +28,7 @@ public final class Tools {
         group("Günlük","calendar","*Takvim","weather","Hava durumu","tasks","*Görevler");
         group("Çalışma alanı","note","Not","reading","*Okuma listesi","files","*Dosya rafı","apps","*Uygulamalar","words","*Metin sayacı");
         group("Araçlar","calculator","*Hesap makinesi","units","Birim çevirici","color","Renk seçici");
-        group("Sistem","system","Sistem özeti","cpu","İşlemci yükü","ram","Bellek","disks","Boş alan");
+        group("Sistem","system","Sistem özeti","cpu","İşlemci yükü","ram","Bellek","disks","Boş alan","heat","Sıcaklık");
         group("Sağlık","water","Su takibi","breathe","Nefes");
         group("Finans","budget","*Aylık harcama","rates","Euro kurları");
         group("Geliştirme","compare","*Metin karşılaştır","codec","*Metin kodlama","epoch","Unix zamanı","checksum","SHA-256 özeti");
@@ -51,6 +51,7 @@ public final class Tools {
         switch(kind){
             case "clock","digital","flip","word","world","calendar","countdown","progress" -> ToolTime.build(c);
             case "water","breathe","stars","moon","cube","system","cpu","ram","disks" -> ToolVisual.build(c);
+            case "heat" -> HeatCard.build(c);
             case "weather","rates" -> ToolOnline.build(c);
             case "rhythm" -> new RhythmCard(c);
             default -> ToolWork.build(c);
@@ -238,7 +239,7 @@ public final class Tools {
         }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
-        void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
+        void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         String ask(String prompt,String initial){
             if(preview||closed)return null;
             return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);

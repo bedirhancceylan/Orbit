@@ -10,7 +10,7 @@ ZIP dosyasının tamamını ayıkla. **Orbit-Windows-Portable.zip** için Java 1
 
 ## Seçki
 
-Altı kartı **Seçki**’de, 47 görünümün tamamını **Tümü** bölümünde bulabilirsin. **Çalışma ritmi** ve **Yakınlar** için **Ders**’i aç veya **Ctrl+F** ile ara.
+Altı kartı **Seçki**’de, 48 görünümün tamamını **Tümü** bölümünde bulabilirsin. **Çalışma ritmi** ve **Yakınlar** için **Ders**’i aç veya **Ctrl+F** ile ara.
 
 <img src="assets/next/windows.webp" width="900" alt="Windows Seçkisi ve üç sütunda altı tam kart">
 

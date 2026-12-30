@@ -107,6 +107,6 @@ public final class StudioTest {
         try(Board b=new Board(root)){
             SwingUtilities.invokeAndWait(()->{cards();gallery(b);});icons();
         }finally{Files.deleteIfExists(root.resolve("orbit.lock"));Files.delete(root);}
-        System.out.println("Studio · 47 faces × 4 scales, 47 shared catalogue and desktop faces, 5 widths, 9 ICO entries passed");
+        System.out.println("Studio · 48 faces × 4 scales, 48 shared catalogue and desktop faces, 5 widths, 9 ICO entries passed");
     }
 }

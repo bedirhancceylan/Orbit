@@ -19,7 +19,7 @@ public final class InkTest {
         Gallery gallery=new Gallery(board,new Host());
         check(gallery.grid.getComponentCount()==6,"first view");
         check(gallery.results("Seçki","").equals(Ink.picks),"selection order");
-        check(Cards.list.size()==41 && new HashSet<>(Ink.catalog).size()==47,"legacy identities");
+        check(Cards.list.size()==42 && new HashSet<>(Ink.catalog).size()==48,"legacy identities");
         check(gallery.results("Seçki","study focus").containsAll(List.of("pomodoro","ink.pomodoro")),"translated search");
         check(gallery.results("Seçki","study rhythm").contains("rhythm"),"study rhythm search");
         check(gallery.results("Ders","").contains("rhythm"),"weekly study in Ders");

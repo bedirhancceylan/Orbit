@@ -25,7 +25,7 @@ public final class LiveResultTest {
         }
     }
     private static void desktop(){
-        check(Ink.catalog.size()==47&&new HashSet<>(Ink.catalog).size()==47,"inventory");
+        check(Ink.catalog.size()==48&&new HashSet<>(Ink.catalog).size()==48,"inventory");
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);
             for(String key:Ink.catalog){
@@ -201,6 +201,6 @@ public final class LiveResultTest {
         }finally{
             try(var files=Files.walk(root)){for(var f:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);}
         }
-        System.out.println("Live results · 47 placed cards × TR/EN × 3 surfaces, "+controls+" controls, selection, motion, save and failure passed");
+        System.out.println("Live results · 48 placed cards × TR/EN × 3 surfaces, "+controls+" controls, selection, motion, save and failure passed");
     }
 }

@@ -1,6 +1,6 @@
 # Sıcaklık · Temperature
 
-[Mac sistem kartları](../System.md)
+[Mac sistem kartları](../System.md) · [Windows’ta sıcaklık](WindowsKartlari.md#sıcaklık)
 
 <img src="assets/cards/pil-sicakligi.png" width="320" alt="Pil sıcaklığı 32,4 °C. Sistem normal. Son ölçümler sıcaklığa göre renklenen bir çizgide gösteriliyor.">
 
@@ -25,3 +25,9 @@ Add **System → Temperature** and switch between **Battery**, **CPU** and **GPU
 Light blue is cool, turquoise and green are normal, yellow and orange are warm. Red appears only when macOS reports a critical thermal state. Select the arrow for the hottest spot, the number of sensors, fan speed, the time of the last reading and the system thermal state.
 
 CPU and GPU values are the average of the sensors that are awake. Fixed values from sleeping cores are ignored. Virtual battery readings are marked **Estimated**. On a Mac without readable sensors the card shows the macOS thermal state in four steps. No administrator rights are needed.
+
+### Windows
+
+<img src="assets/windows-kartlari/gpu-temperature.png" width="286" alt="Graphics processor at 58.3 °C, 44 to 58.8 degrees over the last five minutes, fan at 1,240 rpm.">
+
+Add **System → Temperature** on Windows for the graphics processor and the thermal zone of the PC. Red appears when the graphics driver’s own warning temperature is reached. Windows does not give the processor temperature to a normal user, so Orbit never labels the thermal zone as the CPU. If the PC shares no temperature, the card shows the CPU load instead.

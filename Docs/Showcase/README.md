@@ -33,7 +33,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 Uzun bir indirme için süre ayır. Mac’in boşta uykuya geçmesini geçici olarak önle. Gerektiğinde süreyi uzat veya durdur.
 
-### [Kart ekle · 116 Mac ve 47 Windows görünümü](KartGorunumleri.md)
+### [Kart ekle · 116 Mac ve 48 Windows görünümü](KartGorunumleri.md)
 
 [<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · Kullanılabilir pencere, seçilen odak ve derse kalan pay">](KartGorunumleri.md) [<img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">](KartGorunumleri.md)
 
@@ -49,7 +49,7 @@ Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç
 
 ## Kart dizini
 
-Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var.
+Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **48** katalog seçeneği var.
 
 | Kullanım | Kartlar |
 | --- | --- |

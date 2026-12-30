@@ -111,7 +111,7 @@ public final class LocaleTest {
             boolean en=(i&1)==0;
             app.language(en?Ui.Mode.EN:Ui.Mode.TR);
             Cards.layout(pane);Cards.layout(pane);
-            check(menu.title.getText().equals(en?"All":"Tümü")&&menu.displayed().size()==47,"catalog relabel");
+            check(menu.title.getText().equals(en?"All":"Tümü")&&menu.displayed().size()==48,"catalog relabel");
             check(menu.catalog.getViewport().getViewPosition().equals(old),"catalog scroll");
             check(find(pane,JButton.class,en?"Settings":"Ayarlar")!=null,"settings");
             check("er".equals(input.getSelectedText())&&input.getText().equals("Ders"),"note untouched");
@@ -147,6 +147,6 @@ public final class LocaleTest {
         }finally{
             try(var walk=Files.walk(root)){for(Path p:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}
         }
-        System.out.println("Languages · system priority, region, 1,440 minutes, 47 surfaces, 10 switches, inputs, scroll, data and migration passed");
+        System.out.println("Languages · system priority, region, 1,440 minutes, 48 surfaces, 10 switches, inputs, scroll, data and migration passed");
     }
 }

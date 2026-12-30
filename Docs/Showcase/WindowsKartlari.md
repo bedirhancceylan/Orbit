@@ -124,6 +124,14 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cu
 
 **Bellek** kartı kullanılan RAM miktarını toplamla karşılaştırır. **Boş alan** kartındaki yüzde ise ölçülen sürücünün boş kısmını gösterir. Ölçüm alınamadığında görünen çizgi, değerin sıfır olduğu anlamına gelmez.
 
+## Sıcaklık
+
+<img src="assets/windows-kartlari/ekran-karti-sicakligi.png" width="286" alt="Grafik işlemci 58,3 °C. Son beş dakikada 44 ile 58,8 derece arasında. Fan dakikada 1.240 devir.">
+
+**Sistem → Sıcaklık** kartını ekle. Büyük sayı ekran kartının sıcaklığını, çizgi son beş dakikayı gösterir. Renk maviden yeşile, sarıya ve turuncuya derece derece değişir. Kırmızı, ekran kartı sürücüsünün bildirdiği uyarı sıcaklığına ulaşıldığında görünür. **Sistem** düğmesi bilgisayarın ısıl bölgesine geçer.
+
+Windows, normal kullanıcıya işlemci sıcaklığını vermez. Bu yüzden Orbit ısıl bölgeyi işlemci diye adlandırmaz. Bazı bilgisayarlar bu bölge için hep aynı değeri bildirir. Kart bunu fark edince **Sensör değeri değişmiyor** yazar. Sıcaklık hiç paylaşılmıyorsa kart işlemci yükünü gösterir. Yönetici izni gerekmez. Ölçüm yalnızca kart ekrandayken beş saniyede bir yapılır.
+
 ## Hareket ve kısa molalar
 
 <img src="assets/windows-kartlari/nefes.png" width="286" alt="Nefes kartında dört saniye alıp altı saniye verme turu hazır."> <img src="assets/windows-kartlari/donen-kup.png" width="286" alt="Dönen küpün sol üstünde hareketi duraklatma simgesi görünüyor.">
@@ -152,6 +160,6 @@ Durumun yeniden görünmesi birkaç dakika sürebilir. Boş durum, arkadaşını
 
 <img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması analog, dijital ve kartlı saat gibi seçenekleri gösteriyor.">
 
-**Ayarlar → Dil** ile arayüz dilini seç. Galeride **Seçki** altı siyah kart görünümünü bir araya getirir. **Tümü** bölümünde 41 kart türü ve altı Seçki görünümüyle toplam **47 seçenek** vardır.
+**Ayarlar → Dil** ile arayüz dilini seç. Galeride **Seçki** altı siyah kart görünümünü bir araya getirir. **Tümü** bölümünde 42 kart türü ve altı Seçki görünümüyle toplam **48 seçenek** vardır.
 
 Aramaya “saat” yaz. **Dünya saati**’ni bulup **+** ile masaüstüne ekle. Sonra **Masaüstünde**’yi aç. Eklediğin görünümün yanındaki **Karta git** ile karta dön.

@@ -63,7 +63,7 @@ public final class CatalogTest {
                 app.active=filter;app.refresh();
                 checkLayout(app,app);
                 List<Gallery.Target> shown=app.displayed();
-                if(filter.equals("Tümü"))check(shown.size()==47,"all records");
+                if(filter.equals("Tümü"))check(shown.size()==48,"all records");
                 if(filter.equals("Masaüstünde"))check(shown.size()==4&&shown.get(0).key().equals(shown.get(1).key()),"duplicate desktop instances");
                 if(!List.of("Seçki","Tümü","Masaüstünde","Favoriler").contains(filter))
                     for(var face:shown)all.add(face.key());
@@ -132,7 +132,7 @@ public final class CatalogTest {
                     var actions=new ArrayList<JButton>();collect(tile,actions);
                     stops.addAll(actions);
                 }
-                check(stops.size()==47*3,"47 complete groups of keyboard targets");
+                check(stops.size()==48*3,"48 complete groups of keyboard targets");
                 stops.addAll(menu.filters.values());
                 for(var stop:stops)focusVisible(stop,FocusEvent.Cause.TRAVERSAL_FORWARD);
                 Collections.reverse(stops);
@@ -177,6 +177,6 @@ public final class CatalogTest {
         }finally{
             try(var files=Files.walk(root)){for(var f:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);}
         }
-        System.out.println("Catalog · all 47 by category, real cards, double instances, search, focus and stagger passed");
+        System.out.println("Catalog · all 48 by category, real cards, double instances, search, focus and stagger passed");
     }
 }

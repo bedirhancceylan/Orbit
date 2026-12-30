@@ -69,6 +69,7 @@ final class Nearby {
         TimeCards.privacy(protect);
         MediaCard.privacy(protect);
         MetricHub.shared.privacy(protect);
+        HeatHub.shared.privacy(protect);
         changed();
     }
     private void installEvents(){

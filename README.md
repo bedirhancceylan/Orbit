@@ -18,7 +18,7 @@
 
 Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve Windows’taki **Çalışma ritmi** örnek verilerle gösteriliyor.
 
-[Sabit galeri ve puanlar](Docs/Showcase/Secim.md) · [116 Mac görünümü](Docs/Catalog.md) · [47 Windows seçeneği](Docs/Showcase/WindowsKartlari.md)
+[Sabit galeri ve puanlar](Docs/Showcase/Secim.md) · [116 Mac görünümü](Docs/Catalog.md) · [48 Windows seçeneği](Docs/Showcase/WindowsKartlari.md)
 
 ### Bir işe başla
 

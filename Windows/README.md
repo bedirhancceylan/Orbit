@@ -1,6 +1,6 @@
 # Orbit • Windows
 
-Windows sürümünde 41 kart türü ve 6 ek Ink görünümüyle toplam 47 seçenek var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
+Windows sürümünde 42 kart türü ve 6 ek Ink görünümüyle toplam 48 seçenek var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
 
 ## Nasıl açarım?
 
@@ -50,6 +50,8 @@ Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri kor
 
  `90`, `90:00` ve `1:30:00` aynı 90 dakikayı verir. En kısa süre 1 saniye, en uzun 24 saattir. Sağ tıkla kare veya geniş görünüm seç. Cam, Yumuşak, Dijital, Çan ve Sessiz seçenekleri bulunur. Çalma süresini bir kez, 10 saniye, 30 saniye veya durdurana kadar olarak ayarlayabilirsin. Ders odağında konuyu kaydet ve **Günlük** ile geçmişini incele. Uyurken veya uygulama kapalıyken ses çıkmaz. Zamanında çalışmayan alarm, Zamanlayıcı için en çok 60 saniye, Ders odağı için 5 saniye gecikmeyle çalışabilir. Uzun kesintiden sonra gözetimsiz çalışma turları eklenmez.
 
+**Sıcaklık.** Ekran kartının sıcaklığını ve fan hızını sürücüden, bilgisayarın ısıl bölgesini Windows’tan okur. Windows normal kullanıcıya işlemci sıcaklığını vermediği için kart onu göstermez. Sıcaklık paylaşılmıyorsa işlemci yükü görünür. Kart ekrandayken arka planda gizli bir PowerShell süreci çalışır, kart kapanınca o da kapanır.
+
 **Dosya rafı.** Explorer’dan bir veya birkaç yerel dosyayı ya da klasörü kartın üzerine bırak. **+ Ekle** ile de seçebilirsin. Yalnızca konumları kaydedilir. Orbit asıllarını taşımaz, kopyalamaz veya silmez. Rafta adla arayabilir, klasör simgesiyle konumu gösterebilirsin. Dosyanın adına tıkladığında açılacak tam konum görüntülenir. **×** kısayolu kaldırır. **Geri al** son kaldırmayı geri getirir. Raf en fazla 500 öğe tutar. Taşınan bir dosyanın yeni konumunu yeniden ekle.
 
 **Görevler ve okuma.** Metni veya HTTPS bağlantısını karta yazıp Enter’a bas. Tamamlanan bir göreve tekrar tıklarsan görev yeniden açılır. Fotoğraf kartında bir görsel seçtiğinde **Doldur** çerçeveyi kaplar, **Sığdır** görselin tamamını gösterir. Görünüm tercihi asıl dosyayı değiştirmez.
@@ -95,7 +97,7 @@ Sistem tepsisinden, **Arkadaşlar** menüsünden veya **Yakınlar → Yönet** i
 Kaynak kodundaki `Windows/tests/orbit` klasörü yerleşim, etkileşim, katalog ve Çalışma ritmi testlerini içerir.
 
 - Yerel testler kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 35 araç için 70 çizimi ve 41 kartın katalog önizlemesini sınar. `PlacementTest` 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
-- `InteractionTest` çalışan ve duraklatılmış sayaçları, raf işlemlerini, kart içi metin girişini ve saatlik tahminleri yapay verilerle sınar. `StudioTest` 47 görünümün köşelerini dört ölçekte, kategori düzenini beş pencere genişliğinde, hareketli önizlemeleri ve Windows simgesinin dokuz çözünürlüğünü denetler.
+- `InteractionTest` çalışan ve duraklatılmış sayaçları, raf işlemlerini, kart içi metin girişini ve saatlik tahminleri yapay verilerle sınar. `StudioTest` 48 görünümün köşelerini dört ölçekte, kategori düzenini beş pencere genişliğinde, hareketli önizlemeleri ve Windows simgesinin dokuz çözünürlüğünü denetler.
 - `RhythmTest` gece yarısını, yaz saati geçişini, iki çakışan çalışma aralığını, duraklamayı ve hedefin kaydedilememesini ayrı ayrı sınar. Uykuda ya da kilitliyken geçen süre, sistem olayı sağlanırsa dışarıda tutulur. Beş saniyeden uzun gözlem boşlukları da net süreye eklenmez. Zorla kapatmada kaydedilmemiş açık bölüm eksik kalabilir.
 - JAR’ın kendi kontrolü için `java -jar .\Orbit.jar --self-test .\kontrol.ok` çalıştır. Hedef dosya önceden var olmamalı. Başarılı çalışmada `OK` yazar. Bu test Windows görev çubuğunu, canlı Explorer oturumunu, gerçek alarm çıkışını, müzik oynatıcısını, dış servisleri veya gerçek hesap girişini sınamaz.
 
