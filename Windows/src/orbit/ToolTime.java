@@ -8,17 +8,17 @@ import javax.swing.*;
 import static orbit.Tools.*;
 
 final class ToolTime {
-    static final DateTimeFormatter day=DateTimeFormatter.ofPattern("d MMMM EEEE",tr),
-        time=DateTimeFormatter.ofPattern("HH:mm:ss",tr), shortTime=DateTimeFormatter.ofPattern("HH:mm",tr),
-        date=DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm",tr).withResolverStyle(ResolverStyle.STRICT);
+    static final DateTimeFormatter date=DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm",tr).withResolverStyle(ResolverStyle.STRICT);
+    private static final String[] TENS={"","on","yirmi","otuz","kırk","elli"};
+    private static final String[] ENGLISH_TENS={"","","twenty","thirty","forty","fifty"};
     private static final String[] digits={"","bir","iki","üç","dört","beş","altı","yedi","sekiz","dokuz"};
-    static String words(int i){return i==0?"sıfır":(new String[]{"","on","yirmi","otuz","kırk","elli"}[i/10]+" "+digits[i%10]).strip();}
+    static String words(int i){return i==0?"sıfır":(TENS[i/10]+" "+digits[i%10]).strip();}
     private static final String[] ENGLISH={"zero","one","two","three","four","five","six","seven","eight","nine",
         "ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"};
     static String spoken(int i){
         if(!Ui.en())return words(i);
         if(i<20)return ENGLISH[i];
-        return new String[]{"","","twenty","thirty","forty","fifty"}[i/10]+(i%10==0?"":" "+ENGLISH[i%10]);
+        return ENGLISH_TENS[i/10]+(i%10==0?"":" "+ENGLISH[i%10]);
     }
     static String hours(LocalTime now){
         int hour=Ui.amPm()?1+(now.getHour()+11)%12:now.getHour();
@@ -60,32 +60,38 @@ final class ToolTime {
                 long[] last={Long.MIN_VALUE};
                 c.add(art((g,w,h)->{
                     double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
-                    LocalDateTime now=c.preview?Poster.NOW.toLocalDateTime():LocalDateTime.now();String stamp=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss").format(now);
+                    LocalDateTime now=c.preview?Poster.NOW.toLocalDateTime():LocalDateTime.now();
                     if(c.kind.equals("clock")){
                         int x=70,y=h/2,r=Math.min(66,h/2-6);
                         g.setColor(new Color(4,12,31,125));g.fillOval(x-r,y-r,2*r,2*r);
-                        for(int i=0;i<60;i++)hand(g,x,y,r-4,i%5==0?r-14:r-7,i/60.0,i%5==0?white:faint,i%5==0?3:1);
-                        hand(g,x,y,32,-4,(now.getHour()+now.getMinute()/60.0)/12,white,5);
-                        hand(g,x,y,46,-4,(now.getMinute()+now.getSecond()/60.0)/60,white,3);
+                        var tick=new java.awt.geom.Line2D.Double();
+                        var major=stroke(3);
+                        var minor=stroke(1);
+                        for(int i=0;i<60;i++){
+                            boolean hour=i%5==0;
+                            hand(g,tick,x,y,r-4,hour?r-14:r-7,i/60.0,hour?white:faint,hour?major:minor);
+                        }
+                        hand(g,tick,x,y,32,-4,(now.getHour()+now.getMinute()/60.0)/12,white,stroke(5));
+                        hand(g,tick,x,y,46,-4,(now.getMinute()+now.getSecond()/60.0)/60,white,major);
                         double seconds=now.getSecond()+(Ink.reduced?0:now.getNano()/1e9);
-                        hand(g,x,y,54,-10,seconds/60,blue,2);
+                        hand(g,tick,x,y,54,-10,seconds/60,blue,stroke(2));
                         g.setColor(blue);g.fillOval(x-4,y-4,8,8);
                         var side=(Graphics2D)g.create(141,0,w-141,h);
                         line(side,Ui.clock(now),w-141,h/2-12,43,white);line(side,Ui.date(now),w-141,h/2+24,13,faint);side.dispose();
                     }else if(c.kind.equals("flip")){
+                        var format=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss");
+                        String stamp=format.format(now),prior=pulse>0?format.format(now.minusSeconds(1)):stamp;
                         for(int i=0;i<3;i++){
                             int x=i*(w/3)+4,width=w/3-8;
                             String digits=stamp.substring(i*3,i*3+2);
-                            String prior=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss").format(now.minusSeconds(1)).substring(i*3,i*3+2);
-                            double shift=digits.equals(prior)?0:pulse;
                             var face=(Graphics2D)g.create();
                             face.setPaint(new GradientPaint(0,55,ink,0,56,CardStyle.TRACK));
                             face.fillRoundRect(x,6,width,100,28,28);
                             for(int d=0;d<2;d++){
                                 int center=x+width/2+(d==0?-17:17);
                                 var page=(Graphics2D)face.create();
-                                if(shift>0&&digits.charAt(d)!=prior.charAt(d)){
-                                    page.translate(0,55*.16*shift);page.scale(1,1-.16*shift);
+                                if(pulse>0&&digits.charAt(d)!=prior.charAt(i*3+d)){
+                                    page.translate(0,55*.16*pulse);page.scale(1,1-.16*pulse);
                                 }
                                 label(page,digits.substring(d,d+1),center,55,52,i==2?blue:white);page.dispose();
                             }
@@ -96,11 +102,12 @@ final class ToolTime {
                         wordFace(g,w,now,pulse);
                     }else{
                         line(g,Ui.date(now),w,22,16,CardStyle.CYAN);
-                        String digits=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss").format(now);
+                        var format=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss");
+                        String digits=format.format(now);
                         if(pulse>0){
                             var fm=g.getFontMetrics(font(wordSize(g,digits,w-2,56)));
                             int stop=digits.lastIndexOf(':')+3;
-                            String prior=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss").format(now.minusSeconds(1));
+                            String prior=format.format(now.minusSeconds(1));
                             int start=0;
                             while(start<stop-1&&start<prior.length()&&digits.charAt(start)==prior.charAt(start))start++;
                             int x=(w-fm.stringWidth(digits))/2+fm.stringWidth(digits.substring(0,start));
@@ -120,10 +127,13 @@ final class ToolTime {
             }
         }
     }
-    private static void hand(Graphics2D g,int x,int y,int r,int s,double f,Color color,int stroke){
+    private static BasicStroke stroke(int width){
+        return new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
+    }
+    private static void hand(Graphics2D g,java.awt.geom.Line2D tick,int x,int y,int r,int s,double f,Color color,Stroke stroke){
         double a=f*2*Math.PI,X=Math.sin(a),Y=-Math.cos(a);
-        g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(color);
-        g.draw(new java.awt.geom.Line2D.Double(x+X*s,y+Y*s,x+X*r,y+Y*r));
+        tick.setLine(x+X*s,y+Y*s,x+X*r,y+Y*r);
+        g.setStroke(stroke);g.setColor(color);g.draw(tick);
     }
     private static void world(Card c){
         JPanel rows=grid(3,1);c.add(rows);

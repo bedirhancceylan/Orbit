@@ -386,11 +386,12 @@ final class ToolVisual {
     // sqrt(3)/sqrt(36-3) is the maximum projected radius before scaling.
     static void project(int w,int h,double a,double b,double[] x,double[] y){
         double size=Math.min(w,h)*1.42;
+        double ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
         for(int i=0;i<8;i++){
             int u=(i&1)*2-1,v=(i&2)-1,z=(i&4)/2-1;
-            double right=Math.cos(a)*u-Math.sin(a)*z,back=Math.sin(a)*u+Math.cos(a)*z;
-            double f=size/(6+Math.sin(b)*v+Math.cos(b)*back);
-            x[i]=w*.5+right*f;y[i]=h*.5+(Math.cos(b)*v-Math.sin(b)*back)*f;
+            double right=ca*u-sa*z,back=sa*u+ca*z;
+            double f=size/(6+sb*v+cb*back);
+            x[i]=w*.5+right*f;y[i]=h*.5+(cb*v-sb*back)*f;
         }
     }
     static void cube(Graphics2D g,int w,int h,double time){
@@ -398,6 +399,7 @@ final class ToolVisual {
         double[] x=new double[8],y=new double[8];
         project(w,h,a,b,x,y);
         double[] nz={Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)};
+        var edge=new Line2D.Double();
         for(int pass=0;pass<2;pass++){
             g.setStroke(new BasicStroke(pass==0?1.3f:2.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
             g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,violet));
@@ -408,7 +410,9 @@ final class ToolVisual {
                     double facing=nz[j]*((vertex&(1<<j))==0?-1:1);
                     if(facing< -1./6)front=true;
                 }
-                if(front==(pass==1))g.draw(new Line2D.Double(x[vertex],y[vertex],x[vertex+bit],y[vertex+bit]));
+                if(front==(pass==1)){
+                    edge.setLine(x[vertex],y[vertex],x[vertex+bit],y[vertex+bit]);g.draw(edge);
+                }
             }
         }
     }
@@ -416,6 +420,7 @@ final class ToolVisual {
         g.setPaint(new RadialGradientPaint(w*.45f,h*.6f,Math.max(1,w*.49f),new float[]{0,1},
             new Color[]{new Color(89,81,176,78),new Color(17,22,34,0)}));
         g.fillRect(0,0,w,h);
+        var point=new Ellipse2D.Double();
         for(int layer=0;layer<2;layer++)for(int i=1;i<=(layer==0?218:98);i++){
             double z=1-((i*.618+layer*.46+time*(layer==0?.026:.085))%1);
             double size=(layer==0?.7:1.2)+(layer==0?.9:2.6)*(1-z);
@@ -426,7 +431,8 @@ final class ToolVisual {
             double fade=Math.min(1,(1-z)*7)*Math.min(1,z*20);
             int alpha=(int)((layer==0?103+115*highlight:232)*fade);
             g.setColor(new Color(hue.getRed(),hue.getGreen(),hue.getBlue(),alpha));
-            g.fill(new Ellipse2D.Double(x-size/2,y-size/2,size,size));
+            point.setFrame(x-size/2,y-size/2,size,size);
+            g.fill(point);
         }
     }
     private static void animate(Card c){

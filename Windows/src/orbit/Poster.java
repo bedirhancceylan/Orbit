@@ -3,7 +3,6 @@ package orbit;
 import java.awt.*;
 import java.awt.geom.*;
 import java.time.*;
-import java.time.format.*;
 import java.util.*;
 import javax.swing.*;
 import static orbit.CardStyle.*;
@@ -32,11 +31,6 @@ final class Poster extends JComponent {
     }
     private static void line(Graphics2D g,int y){
         g.setColor(EDGE);g.drawLine(21,y,331,y);
-    }
-    private static void tag(Graphics2D g,String caption,int right,int y,Color color){
-        g.setFont(font(Font.BOLD,12));int width=g.getFontMetrics().stringWidth(caption)+24;
-        g.setColor(color);g.fillRoundRect(right-width,y-17,width,25,15,15);
-        g.setColor(ON);g.drawString(caption,right-width+12,y);
     }
     private void timer(Graphics2D g){
         boolean watch=key.equals("stopwatch"),focus=key.equals("pomodoro");
@@ -280,12 +274,15 @@ final class Poster extends JComponent {
     }
     // Only these scenes move their own geometry. For every other preview the
     // sample is static and a single emphasis is painted on its measured part.
-    static void motion(JComponent sample,String key,double amount){
-        boolean moves=switch(key){
+    private static boolean moves(String key){
+        return switch(key){
             case "ink.pomodoro","ink.music","files","word","weather","digital","cube","stars","water"->true;
             default->false;
         };
-        sample.putClientProperty("ink.demo",moves&&!Ink.reduced?(long)(amount*480):0L);
+    }
+    static void motion(JComponent sample,String key,double amount){
+        long time=!Ink.reduced&&moves(key)?(long)(amount*480):0L;
+        if(Ink.demoTime(sample)!=time)sample.putClientProperty("ink.demo",time);
     }
     private static void halo(Graphics2D g,double x,double y,double radius){
         g.draw(new Ellipse2D.Double(x-radius,y-radius,radius*2,radius*2));
@@ -296,18 +293,17 @@ final class Poster extends JComponent {
         g.fillRoundRect(x,y,w,h,12,12);
     }
     static void accent(Graphics2D original,String key,double amount){
-        if(amount<=0||Ink.reduced)return;
+        if(amount<=0||Ink.reduced||moves(key))return;
         Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
         Color hue=switch(key){
             case "ink.timer","timer","budget","moon","countdown","music"->GOLD;
-            case "ram","cube","ink.cpu","disks","flip"->VIOLET;
-            case "water","world","reading","stars","stopwatch","clock","cpu"->BLUE;
+            case "ram","ink.cpu","disks","flip"->VIOLET;
+            case "world","reading","stopwatch","clock","cpu"->BLUE;
             default->MINT;
         };
         g.setColor(new Color(hue.getRed(),hue.getGreen(),hue.getBlue(),(int)(amount*174)));
         g.setStroke(new BasicStroke(1.85f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         switch(key){
-            case "ink.pomodoro","ink.music","files","word","weather","digital","cube","stars"->{}
             case "ink.timer"->{
                 double a=Ink.dialAngle(202./300);
                 g.draw(new Line2D.Double(258+47*Math.sin(a),91-49*Math.cos(a),
@@ -351,7 +347,6 @@ final class Poster extends JComponent {
             case "cpu"->g.drawLine(328,125,338,125);
             case "ram"->halo(g,14+324*9.8/16,154,7);
             case "disks"->halo(g,95,154,7);
-            case "water"->{}
             case "breathe"->halo(g,88,92,60);
             case "budget"->g.drawRoundRect(226,7,105,37,19,19);
             case "rates"->band(g,30,48,78,29);

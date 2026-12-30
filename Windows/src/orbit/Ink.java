@@ -12,9 +12,6 @@ import javax.swing.*;
 /** A face is independent of the board's durable kind, UUID and geometry. */
 final class Ink {
     static boolean reduced;
-    static boolean moving(String key,boolean visible,boolean selected){
-        return !reduced && visible && selected && (key.equals("ink.timer") || key.equals("ink.pomodoro") || key.equals("ink.music"));
-    }
     static long demoTime(JComponent card) {
         return card.getClientProperty("ink.demo") instanceof Long ms ? ms:0;
     }
@@ -43,28 +40,32 @@ final class Ink {
     static void flower(Graphics2D g,int x,int y,double progress){
         Graphics2D petal=(Graphics2D)g.create();
         petal.translate(x,y);
+        var origin=petal.getTransform();
+        Path2D p=new Path2D.Double();
+        p.moveTo(0,0);p.curveTo(26,-21,65,-20,100,-5);
+        p.curveTo(74,-3,44,28,0,0);
+        var edge=new Color(238,255,188,85);
+        petal.setStroke(new BasicStroke(.82f));
         for(int j=0;j<7;j++){
             int n=18-j*2;
             double open=Math.max(0,Math.min(1,(progress-.066*(5-j))/.37));
             double radius=(55-j*7.15)*(.85+.15*progress)*(.93+.07*open);
+            var fill=new GradientPaint(11,0,new Color(24,53,12,155),100,-5,new Color(155+13*j,219+5*j,61,140+j*14));
             for(int i=0;i<n;i++){
-                Graphics2D leaf=(Graphics2D)petal.create();
-                leaf.rotate(i*2*Math.PI/n+2.39996*j+(1-open)*.75+.035*Math.sin(8*i+j));
-                leaf.scale(radius/100,radius*(19.0/n)/100);
-                Path2D p=new Path2D.Double();
-                p.moveTo(0,0);p.curveTo(26,-21,65,-20,100,-5);
-                p.curveTo(74,-3,44,28,0,0);
-                leaf.setPaint(new GradientPaint(11,0,new Color(24,53,12,155),100,-5,new Color(155+13*j,219+5*j,61,140+j*14)));
-                leaf.fill(p);
-                leaf.setColor(new Color(238,255,188,85));
-                leaf.setStroke(new BasicStroke(.82f));leaf.draw(p);leaf.drawLine(11,0,100,-5);
-                leaf.dispose();
+                petal.setTransform(origin);
+                petal.rotate(i*2*Math.PI/n+2.39996*j+(1-open)*.75+.035*Math.sin(8*i+j));
+                petal.scale(radius/100,radius*(19.0/n)/100);
+                petal.setPaint(fill);petal.fill(p);
+                petal.setColor(edge);petal.draw(p);petal.drawLine(11,0,100,-5);
             }
         }
+        petal.setTransform(origin);
+        var dot=new Ellipse2D.Double();
+        Color shade=new Color(0x83b328),light=new Color(0xebff61);
         for(int i=0;i<38;i++){
             double a=i*2.39996,r=Math.sqrt(i/38.)*(6+4*progress);
-            petal.setColor(i%3==0?new Color(0x83b328):new Color(0xebff61));
-            petal.fill(new Ellipse2D.Double(Math.cos(a)*r-1,Math.sin(a)*r-1,2,2));
+            petal.setColor(i%3==0?shade:light);
+            dot.setFrame(Math.cos(a)*r-1,Math.sin(a)*r-1,2,2);petal.fill(dot);
         }
         petal.dispose();
     }
@@ -73,9 +74,12 @@ final class Ink {
     static void dial(Graphics2D g,int x,int y,double left){
         Graphics2D d=(Graphics2D)g.create();d.translate(x,y);
         int last=dialTick(left);
+        var major=new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
+        var minor=new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
+        var inactive=new Color(0x404247);
         for(int i=0;i<60;i++){
-            d.setStroke(new BasicStroke(i%5==0?3:2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            d.setColor(left>0&&i<=last?orange:new Color(0x404247));
+            d.setStroke(i%5==0?major:minor);
+            d.setColor(left>0&&i<=last?orange:inactive);
             d.drawLine(0,-54,0,i%5==0?-40:-46);
             d.rotate(Math.PI/30);
         }
@@ -122,8 +126,10 @@ final class Ink {
         g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
         g.drawString(state[1]<0?ToolVisual.denied(state,1)?"RAM   ·   "+Ui.t("Erişim izni yok"):"RAM   —":
             "RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
+        long filled=Math.round(ResultMotion.between(oldMemory,state[1],step)*38);
+        var empty=new Color(0x32283c);
         for(int i=0;i<38;i++){
-            g.setColor(i<Math.round(ResultMotion.between(oldMemory,state[1],step)*38)?violet:new Color(0x32283c));
+            g.setColor(i<filled?violet:empty);
             g.fillRoundRect(10+i*(w-20)/38,h-21,6,12,3,3);
         }
     }

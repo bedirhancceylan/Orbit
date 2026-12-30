@@ -58,10 +58,17 @@ public final class InkTest {
             check(!Ink.active(card),"classic "+key);
             Cards.dispose(kind,card);
         }
-        check(Ink.moving("ink.music",true,true),"visible selected");
-        check(!Ink.moving("ink.music",false,true) && !Ink.moving("ink.timer",true,false),"hidden or idle");
-        board.reduceMotion=Ink.reduced=true;
-        check(!Ink.moving("ink.music",true,true),"reduced");
+        check(gallery.sleeping()&&gallery.moving()==0,"hidden gallery");
+        var sample=(JComponent)Poster.surface("ink.music").getComponent(0);
+        try{
+            Poster.motion(sample,"ink.music",1);
+            check(Ink.demoTime(sample)>0,"active preview");
+            Poster.motion(sample,"ink.music",0);
+            check(Ink.demoTime(sample)==0,"idle");
+            board.reduceMotion=Ink.reduced=true;
+            Poster.motion(sample,"ink.music",1);
+            check(Ink.demoTime(sample)==0,"reduced");
+        }finally{Cards.dispose("ink.music",sample);}
     }
     public static void main(String[] args)throws Exception {
         Path root=Files.createTempDirectory("ink-board-");

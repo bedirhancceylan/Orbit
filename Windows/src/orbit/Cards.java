@@ -8,7 +8,7 @@ import java.util.List;
 import javax.swing.*;
 
 final class Cards {
-    static final Color bg=new Color(0x17191e),side=new Color(0x14161b),muted=CardStyle.SUB,blue=CardStyle.BLUE;
+    static final Color bg=new Color(0x17191e),side=new Color(0x14161b),muted=CardStyle.SUB;
     static final List<String> time=List.of("timer","pomodoro","stopwatch");
     static final List<String> list;
     static {var all=new ArrayList<>(time);all.add("limits");all.add("music");all.add("nearby");all.addAll(Tools.kinds());list=List.copyOf(all);}

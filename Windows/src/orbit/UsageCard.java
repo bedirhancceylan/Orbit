@@ -9,16 +9,13 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.RenderingHints;
 import java.awt.event.HierarchyEvent;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import javax.swing.BorderFactory;
@@ -47,8 +44,6 @@ public final class UsageCard extends JPanel {
     }
     private static final Color WHITE = CardStyle.FG, MUTED = CardStyle.SUB;
     private static final Color BLUE = CardStyle.BLUE, GREEN = CardStyle.MINT;
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.forLanguageTag("tr"))
-            .withZone(ZoneId.systemDefault());
     private static final Session SESSION = new Session();
     private final Properties data;
     private final transient Runnable changed;
