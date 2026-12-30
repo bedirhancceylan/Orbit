@@ -85,7 +85,7 @@ struct NetworkTrafficFace: View {
                 NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: cursor,
                                motion: NetworkPlotMotion(frame))
                     .frame(height: style.graphHeight)
-                    .animation(interactive && !reduced && cursor.previous != nil ? .easeOut(duration: 0.18) : nil,
+                    .animation(frame.revealDuration(live: interactive, reduced: reduced).map { .linear(duration: $0) },
                                value: frame.now)
                     .accessibilityHidden(true)
                 if style == .ink {
@@ -174,7 +174,8 @@ struct NetworkTrafficDetail: View {
                 row(orbitText("Ortalama", "Average"), average, colors.secondary)
             }.font(.system(size: 13, weight: .medium)).monospacedDigit()
             HStack {
-                Text(orbitText("Ölçek", "Scale"))
+                Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
+                     orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
                 Spacer()
                 Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
             }.font(.system(size: 12)).foregroundStyle(colors.secondary)
@@ -193,31 +194,61 @@ struct NetworkTrafficDetail: View {
     }
 }
 
-/// Only the drawing changes between samples. Keep the last point's screen
-/// height separate from the scale of older samples. Otherwise a scale change
-/// (e.g. 8/10 to 75/100) first collapses the tip to 8/100, then lifts it.
+/// Interpolate screen heights between two confirmed scales. The new tip
+/// starts at the prior reading's height, even while a peak enters or exits.
 struct NetworkPlotMotion {
-    typealias Vector = AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>>
+    typealias Vector = Double
     var vector: Vector
 
-    init(_ frame: NetworkTrafficFrame) {
-        let gain = 1 / frame.ceiling
-        vector = Vector(.init(frame.now, gain), .init((frame.last?.down ?? 0) * gain, (frame.last?.up ?? 0) * gain))
-    }
+    init(_ frame: NetworkTrafficFrame) { vector = frame.now }
 
     func point(_ sample: NetworkTrafficFrame.Reading, incoming: Bool, frame: NetworkTrafficFrame,
                cursor: ReadingEdge, plot: CGRect) -> CGPoint {
-        let time = cursor.time(at: vector.first.first)
+        let time = cursor.time(at: vector)
         var point = frame.point(sample, incoming: incoming, edge: time, plot: plot)
-        guard time < frame.now else { return point }
-        let ratio: Double
-        if sample.end == frame.now {
-            ratio = incoming ? vector.second.first : vector.second.second
-        } else {
-            ratio = (incoming ? sample.down : sample.up) * vector.first.second
-        }
-        point.y = plot.maxY - plot.height * min(1, max(0, ratio))
+        guard time < frame.now, let prior = frame.samples.dropLast().last else { return point }
+        let old = sample.end == frame.now ? prior : sample
+        let fraction = frame.previousScale.fraction(incoming ? old.down : old.up)
+        point.y = cursor.reveal(point.y, from: plot.maxY - plot.height * fraction, at: time)
         return point
+    }
+}
+
+/// A monotone cubic through the recorded coordinates. A local maximum or
+/// a level pair has horizontal tangents. There are no overshoots or new
+/// extrema, including when sample times are uneven.
+enum NetworkTrace {
+    static func path(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        guard points.count > 1 else { return path }
+        func slope(_ index: Int) -> CGFloat {
+            let a = points[index], b = points[index + 1]
+            return b.x > a.x ? (b.y - a.y) / (b.x - a.x) : 0
+        }
+        func tangent(_ index: Int) -> CGFloat {
+            if index == 0 { return slope(0) }
+            if index == points.count - 1 { return slope(index - 1) }
+            let left = slope(index - 1), right = slope(index)
+            guard left * right > 0 else { return 0 }
+            return 2 * left * right / (left + right)
+        }
+        var outgoing = tangent(0)
+        for index in 1..<points.count {
+            let a = points[index - 1], b = points[index]
+            let third = (b.x - a.x) / 3
+            let incoming = tangent(index)
+            if third > 0 {
+                path.addCurve(to: b,
+                              control1: CGPoint(x: a.x + third, y: a.y + third * outgoing),
+                              control2: CGPoint(x: b.x - third, y: b.y - third * incoming))
+            } else if a != b {
+                path.addLine(to: b)
+            }
+            outgoing = incoming
+        }
+        return path
     }
 }
 
@@ -276,9 +307,7 @@ private struct NetworkHistory: View, Animatable {
                         mark(radius: width / 2)
                         continue
                     }
-                    var path = Path()
-                    path.move(to: first)
-                    for point in points.dropFirst() { path.addLine(to: point) }
+                    let path = NetworkTrace.path(points)
                     if points.contains(where: { plot.maxY - $0.y > 1 }) {
                         var fill = path
                         fill.addLine(to: .init(x: last.x, y: plot.maxY))
@@ -298,6 +327,13 @@ private struct NetworkHistory: View, Animatable {
 }
 
 extension NetworkTrafficFrame {
+    /// No display clock is scheduled between observations. Each new interval
+    /// scrolls smoothly across most of its measured duration.
+    func revealDuration(live: Bool, reduced: Bool) -> TimeInterval? {
+        guard live, !reduced, let from = historyEdge.previous else { return nil }
+        return min(1, (now - from) * 0.94)
+    }
+
     var historyEdge: ReadingEdge {
         let previous = samples.dropLast().last
         guard let last, last.end == now, let previous, last.follows(previous), hasActivity else {
@@ -332,7 +368,7 @@ extension NetworkTrafficFrame {
 
     func point(_ sample: Reading, incoming: Bool, edge: TimeInterval, plot: CGRect) -> CGPoint {
         let age = min(Self.seconds, max(0, edge - sample.end))
-        let height = plot.height * (incoming ? sample.down : sample.up) / ceiling
+        let height = plot.height * scale.fraction(incoming ? sample.down : sample.up)
         return .init(x: plot.maxX - plot.width * age / Self.seconds, y: plot.maxY - height)
     }
 }

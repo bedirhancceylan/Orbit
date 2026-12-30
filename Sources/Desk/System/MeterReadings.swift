@@ -182,7 +182,7 @@ struct MeterSource {
         result.unavailable = frame.status == .disconnected || frame.status == .unavailable
         if let latest = frame.last {
             // Compatibility values for existing consumers. All three faces
-            // plot frame.samples directly against frame.ceiling.
+            // project the same frame through its shared scale.
             let peak = max(1.0 / 125_000, frame.samples.map(\.peak).max() ?? 0)
             result.down = frame.samples.map { $0.down / peak }
             result.up = frame.samples.map { $0.up / peak }

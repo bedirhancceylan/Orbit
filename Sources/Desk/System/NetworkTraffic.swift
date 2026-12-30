@@ -63,28 +63,64 @@ struct NetworkTrafficFrame: Equatable {
     let samples: [Reading]
     let now: TimeInterval
     let status: Status
-    let ceiling: Double
+    let scale: Scale
+    let previousScale: Scale
+    var ceiling: Double { scale.ceiling }
+
+    /// One shared, zero-based axis. The live band is linear, so e.g. 400
+    /// and 200 kbps retain a 2:1 ratio. A brief outlier can use the top
+    /// band without flattening the rest of the 30-second recording.
+    struct Scale: Equatable {
+        let ceiling: Double
+        let knee: Double?
+        init(_ samples: [Reading], fixed: Double? = nil) {
+            if let fixed, fixed.isFinite, fixed > 0 {
+                ceiling = fixed
+                knee = nil
+                return
+            }
+            let peak = samples.lazy.map(\.peak).max() ?? 0
+            ceiling = NetworkTrafficFrame.tier(peak)
+            guard peak > 0 else { knee = nil; return }
+            let recent = samples.lazy.map(\.peak).filter { $0 > 0 }.suffix(6).sorted()
+            guard !recent.isEmpty else { knee = nil; return }
+            // Ignore brief spikes, but give a sustained transfer
+            // the whole graph once it takes over the recent window.
+            let normal = recent[(recent.count - 1) / 2]
+            let limit = NetworkTrafficFrame.tier(normal)
+            knee = limit * 2 < ceiling ? limit : nil
+        }
+
+        func fraction(_ rate: Double) -> Double {
+            guard rate > 0 else { return 0 }
+            guard let knee else { return min(1, rate / ceiling) }
+            if rate <= knee { return 0.76 * rate / knee }
+            return 0.76 + 0.24 * min(1, log(rate / knee) / log(ceiling / knee))
+        }
+    }
     var last: Reading? { status == .active || status == .quiet ? samples.last : nil }
     var hasActivity: Bool { samples.contains { $0.peak > 0 } }
     var hasHistory: Bool { samples.contains { $0.span > 0 } }
 
-    init(samples: [Reading] = [], now: TimeInterval = 0, status: Status = .warming, ceiling: Double = 10) {
+    init(samples: [Reading] = [], now: TimeInterval = 0, status: Status = .warming,
+         ceiling: Double? = nil, previousScale: Scale? = nil) {
         self.samples = samples
         self.now = now
         self.status = status
-        self.ceiling = ceiling
+        scale = Scale(samples, fixed: ceiling)
+        self.previousScale = previousScale ?? Scale(Array(samples.dropLast()))
     }
 
-    // A session may expand to the next 1–2–5 tier but never auto-zooms
-    // just because the peak scrolled out of view.
+    /// A little headroom and a small set of stable steps per decade. There
+    /// is no Mbps floor: a measured few bytes per second can still be seen.
     static func tier(_ speed: Double) -> Double {
-        var base = 10.0
-        while speed > base {
-            if speed <= 2 * base { return 2 * base }
-            if speed <= 5 * base { return 5 * base }
-            base *= 10
+        guard speed.isFinite, speed > 0 else { return 10 }
+        let decade = pow(10.0, floor(log10(speed)))
+        for step in [1.25, 1.6, 2, 2.5, 3.2, 4, 5, 6.3, 8, 10, 12.5] {
+            let bound = step * decade
+            if bound >= speed * 1.08 { return bound }
         }
-        return base
+        return speed
     }
 
     struct Summary {
@@ -130,14 +166,14 @@ struct NetworkTrafficFrame: Equatable {
 struct NetworkTrafficSampler {
     private var baseline: SystemReadings.Network?
     private var history: [NetworkTrafficFrame.Reading]
-    private var ceiling: Double
+    private var previousScale: NetworkTrafficFrame.Scale?
     private var previousTime: TimeInterval?
 
     /// Resume a visible history without retaining any previous counters,
     /// interface names or addresses while hidden.
     init(keeping previous: NetworkTrafficFrame? = nil) {
         history = previous?.samples ?? []
-        ceiling = previous?.ceiling ?? 10
+        previousScale = previous?.scale
         previousTime = previous?.now
     }
 
@@ -146,7 +182,7 @@ struct NetworkTrafficSampler {
         let now = sample.when
         guard now.isFinite else {
             baseline = nil
-            return Frame(samples: history, now: previousTime ?? 0, status: .unavailable, ceiling: ceiling)
+            return Frame(samples: history, now: previousTime ?? 0, status: .unavailable)
         }
         if let previousTime, now < previousTime {
             history.removeAll(keepingCapacity: true)
@@ -154,7 +190,7 @@ struct NetworkTrafficSampler {
         }
         previousTime = now
         history.removeAll { $0.end <= now - Frame.seconds }
-        if history.isEmpty { ceiling = 10 }
+        if history.isEmpty { previousScale = nil }
 
         let status: Frame.Status
         if sample.failed || sample.interfaces.isEmpty {
@@ -169,18 +205,13 @@ struct NetworkTrafficSampler {
                 history.append(point)
                 if history.count > 60 { history.removeFirst(history.count - 60) }
                 status = point.peak == 0 ? .quiet : .active
-                if point.peak > ceiling {
-                    ceiling = Frame.tier(point.peak)
-                } else if ceiling > 10, history.allSatisfy({ $0.peak == 0 }),
-                          history.reduce(0, { $0 + $1.span }) >= Frame.seconds - 0.000_001,
-                          zip(history, history.dropFirst()).allSatisfy({ $1.follows($0) }) {
-                    ceiling = 10
-                }
             } else {
                 status = .warming
             }
             baseline = sample
         }
-        return Frame(samples: history, now: now, status: status, ceiling: ceiling)
+        let frame = Frame(samples: history, now: now, status: status, previousScale: previousScale)
+        previousScale = frame.scale
+        return frame
     }
 }

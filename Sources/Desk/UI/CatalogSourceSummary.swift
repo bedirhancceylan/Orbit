@@ -259,8 +259,8 @@ struct CatalogSourceSummary: View {
             }
             Spacer(minLength: 0)
             ZStack {
-                trace([points.map { CGPoint(x: ($0.end - origin) / range, y: $0.down / sample.ceiling) }], mint)
-                trace([points.map { CGPoint(x: ($0.end - origin) / range, y: $0.up / sample.ceiling) }], sky, dashed: true)
+                trace([points.map { CGPoint(x: ($0.end - origin) / range, y: sample.scale.fraction($0.down)) }], mint, traffic: true)
+                trace([points.map { CGPoint(x: ($0.end - origin) / range, y: sample.scale.fraction($0.up)) }], sky, dashed: true, traffic: true)
             }.frame(height: 53)
         }
     }
@@ -367,7 +367,7 @@ struct CatalogSourceSummary: View {
         return groups
     }
 
-    private func trace(_ groups: [[CGPoint]], _ tint: Color, dashed: Bool = false) -> some View {
+    private func trace(_ groups: [[CGPoint]], _ tint: Color, dashed: Bool = false, traffic: Bool = false) -> some View {
         let emphasis = pulse
         return Canvas { context, size in
             let stroke = StrokeStyle(lineWidth: dashed ? 1.8 : 2.3, lineCap: .round,
@@ -378,7 +378,8 @@ struct CatalogSourceSummary: View {
                 }
                 guard let first = points.first, let last = points.last else { continue }
                 var line = Path()
-                line.addLines(points)
+                if traffic { line = NetworkTrace.path(points) }
+                else { line.addLines(points) }
                 if !dashed {
                     var fill = line
                     fill.addLine(to: CGPoint(x: last.x, y: size.height))

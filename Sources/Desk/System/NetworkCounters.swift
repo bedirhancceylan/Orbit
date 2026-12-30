@@ -2,6 +2,10 @@ import Foundation
 import Darwin
 
 extension SystemReadings.Network {
+    static func isCarrier(_ name: String) -> Bool {
+        name.hasPrefix("en") || name.hasPrefix("pdp_ip")
+    }
+
     /// Query physical Wi-Fi, Ethernet and mobile interfaces only. Exclude
     /// software tunnels and loopback so a VPN does not count a packet twice.
     /// An active local link is not a test of connectivity to any website.
@@ -23,7 +27,7 @@ extension SystemReadings.Network {
             let flags = UInt32(IFF_UP | IFF_RUNNING)
             guard item.ifa_flags & flags == flags, let p = item.ifa_addr else { continue }
             let name = String(cString: item.ifa_name)
-            guard name.hasPrefix("en") || name.hasPrefix("pdp_ip") else { continue }
+            guard isCarrier(name) else { continue }
             switch Int32(p.pointee.sa_family) {
             case AF_INET:
                 // Only the existing standalone network tool displays the local IPv4. Ignore a self-assigned v4

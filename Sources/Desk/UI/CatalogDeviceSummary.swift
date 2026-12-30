@@ -141,8 +141,8 @@ struct CatalogDeviceSummary: View {
         let frame = NetworkTrafficFrame.example
         let rates = NetworkRatePair(frame.last, bits: bits)
         let start = frame.now - NetworkTrafficFrame.seconds
-        let down = frame.samples.map { CGPoint(x: ($0.end - start) / NetworkTrafficFrame.seconds, y: $0.down / frame.ceiling) }
-        let up = frame.samples.map { CGPoint(x: ($0.end - start) / NetworkTrafficFrame.seconds, y: $0.up / frame.ceiling) }
+        let down = frame.samples.map { CGPoint(x: ($0.end - start) / NetworkTrafficFrame.seconds, y: frame.scale.fraction($0.down)) }
+        let up = frame.samples.map { CGPoint(x: ($0.end - start) / NetworkTrafficFrame.seconds, y: frame.scale.fraction($0.up)) }
         return VStack(spacing: 5) {
             HStack(spacing: 12) {
                 rate(rates.down, incoming: true)
@@ -196,7 +196,8 @@ struct CatalogDeviceSummary: View {
                 let points = series.map { CGPoint(x: rect.minX + rect.width * $0.x, y: rect.maxY - rect.height * $0.y) }
                 guard let first = points.first, let last = points.last else { continue }
                 var line = Path()
-                line.addLines(points)
+                if secondary.isEmpty { line.addLines(points) }
+                else { line = NetworkTrace.path(points) }
                 if !dashed {
                     var fill = line
                     fill.addLine(to: CGPoint(x: last.x, y: rect.maxY))

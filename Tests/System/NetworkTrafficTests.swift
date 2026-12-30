@@ -42,10 +42,10 @@ final class NetworkTrafficTests: XCTestCase {
         let rates = NetworkRatePair(try XCTUnwrap(frame.last), bits: true)
         XCTAssertEqual(rates.down, .init(number: "10", unit: "kbps"))
         XCTAssertEqual(rates.up, .init(number: "0", unit: "kbps"))
-        XCTAssertEqual(frame.ceiling, 10)
+        XCTAssertEqual(frame.ceiling, 0.0125, accuracy: 0.000001)
         let plot = CGRect(x: 0, y: 0, width: 280, height: 60)
         let dot = frame.point(try XCTUnwrap(frame.last), incoming: true, edge: frame.now, plot: plot)
-        XCTAssertEqual(plot.maxY - dot.y, 0.06, accuracy: 0.000001)
+        XCTAssertEqual(plot.maxY - dot.y, 48, accuracy: 0.000001)
         frame = source.consume(sample(3, 1_251, 1))
         let tiny = NetworkRatePair(try XCTUnwrap(frame.last), bits: true, english: false)
         XCTAssertEqual(tiny.down, .init(number: "<0,1", unit: "kbps"))
@@ -170,32 +170,26 @@ final class NetworkTrafficTests: XCTestCase {
         XCTAssertEqual(frame.summary?.coverage, 30)
     }
 
-    func testN04bCeilingGrowsAndOnlyResetsOnCompleteSilenceOrExpiry() {
-        XCTAssertEqual([0,10,11,25,50,75,101,210,1100].map { Frame.tier(Double($0)) },
-                       [10,10,20,50,50,100,200,500,2000])
+    func testN04bOldSpikeCannotPinTheActiveScale() {
         var source = NetworkTrafficSampler()
-        _ = source.consume(sample(0,0,0))
+        _ = source.consume(sample(0, 0, 0))
         var received: UInt64 = 9_375_000 // 75 Mbps
-        var frame = source.consume(sample(1,received,0))
+        var frame = source.consume(sample(1, received, 0))
         XCTAssertEqual(frame.ceiling, 100)
         for i in 2...32 {
             received += 1_000_000
-            frame = source.consume(sample(Double(i),received,0))
-            XCTAssertEqual(frame.ceiling, 100)
+            frame = source.consume(sample(Double(i), received, 0))
+            XCTAssertEqual(frame.ceiling, i <= 30 ? 100 : 10)
+            XCTAssertEqual(frame.summary?.peak.down, i <= 30 ? 75 : 8)
+            XCTAssertGreaterThan(frame.scale.fraction(8), 0.5)
+            XCTAssertEqual(frame.scale.knee, i <= 30 ? 10 : nil)
         }
-        XCTAssertEqual(frame.samples.map(\.peak).max(), 8)
-        XCTAssertEqual((frame.last?.down ?? 0) / frame.ceiling, 0.08)
-        for i in 33...62 {
-            frame = source.consume(sample(Double(i),received,0))
-            XCTAssertEqual(frame.ceiling, i < 62 ? 100 : 10)
-        }
-        frame = source.consume(sample(63,received+1_000_000,0))
-        XCTAssertEqual((frame.last?.down ?? 0) / frame.ceiling, 0.8)
-        frame = source.consume(sample(64,received+10_375_000,0))
+        XCTAssertEqual(frame.scale.fraction(8), 0.8, accuracy: 0.000001)
+        frame = source.consume(sample(33, received + 9_375_000, 0))
         XCTAssertEqual(frame.ceiling, 100)
-        frame = source.consume(.init(when: 94, interfaces: [:]))
+        frame = source.consume(.init(when: 63, interfaces: [:]))
         XCTAssertTrue(frame.samples.isEmpty)
-        XCTAssertEqual(frame.ceiling, 10)
+        XCTAssertNil(frame.scale.knee)
         XCTAssertNil(frame.last)
     }
 
@@ -298,5 +292,26 @@ extension NetworkTrafficTests {
             XCTAssertEqual(face.down, .init(number: "100", unit: "Mbps"))
             XCTAssertEqual(face.up, .init(number: en ? "<0.1" : "<0,1", unit: "Mbps"))
         }
+    }
+}
+
+extension NetworkTrafficTests {
+    func testTunnelAndCarrierDoNotDoubleCountTheSameTransfer() throws {
+        let names = ["en0", "pdp_ip0", "utun7", "ipsec0", "ppp0", "lo0", "awdl0", "bridge0"]
+        XCTAssertEqual(names.filter(Snapshot.isCarrier), ["en0", "pdp_ip0"])
+        func counters(_ t: Double, _ volume: UInt64) -> Snapshot {
+            let interfaces = ["en0", "utun7"].filter(Snapshot.isCarrier)
+            let counts = Snapshot.Counts(inbound: volume, outbound: volume / 2, index: 1)
+            return Snapshot(when: t, interfaces: Dictionary(uniqueKeysWithValues: interfaces.map { ($0, counts) }))
+        }
+        var sampler = NetworkTrafficSampler()
+        _ = sampler.consume(counters(1, 1_000))
+        let frame = sampler.consume(counters(2, 126_000))
+        XCTAssertEqual(frame.last?.down, 1)
+        XCTAssertEqual(frame.last?.up, 0.5)
+        let still = sampler.consume(counters(3, 126_000))
+        XCTAssertEqual(still.status, .quiet)
+        XCTAssertEqual(still.last?.down, 0)
+        XCTAssertEqual(still.last?.up, 0)
     }
 }

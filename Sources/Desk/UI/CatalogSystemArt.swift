@@ -274,9 +274,7 @@ struct CatalogSystemArt: View {
                         let values = run.map { frame.point($0, incoming: incoming, edge: frame.now, plot: plot) }
                         guard let first = values.first, let end = values.last else { continue }
                         let tint = idle ? p.sub : (incoming ? p.aqua : p.lilac)
-                        var path = Path()
-                        path.move(to: first)
-                        for value in values.dropFirst() { path.addLine(to: value) }
+                        let path = NetworkTrace.path(values)
                         if !idle {
                             var fill = path
                             fill.addLine(to: .init(x: end.x, y: plot.maxY))
