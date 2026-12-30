@@ -241,8 +241,7 @@ enum CampusICS {
         var cancelAll = false,skippedTasks=0,skipDepth=0
         let allowed:Set<String> = ["UID","SUMMARY","LOCATION","CATEGORIES","DTSTART","DTEND","DURATION","STATUS","RECURRENCE-ID","EXDATE","RRULE","RDATE","SEQUENCE","TRANSP"]
         for line in logical {
-            guard let colon = line.firstIndex(of:":") else { throw Failure.malformed }
-            let parts = line[..<colon].split(separator:";")
+            guard let (parts,colon) = property(line) else { throw Failure.malformed }
             guard let key = parts.first?.uppercased() else { throw Failure.malformed }
             let value = String(line[line.index(after:colon)...])
             let component=value.uppercased()
@@ -304,6 +303,23 @@ enum CampusICS {
             }
         }
         return snapshot
+    }
+
+    // A quoted parameter such as ALTREP="cid:part1" may contain ":" and ";".
+    // If the quote never closes, use the first colon in the line.
+    private static func property(_ line:Substring) -> ([Substring],Substring.Index)? {
+        var quoted=false,start=line.startIndex
+        var parts:[Substring]=[]
+        for i in line.indices {
+            switch line[i] {
+            case "\"":quoted.toggle()
+            case ";" where !quoted:parts.append(line[start..<i]);start=line.index(after:i)
+            case ":" where !quoted:return ((parts+[line[start..<i]]).filter{!$0.isEmpty},i)
+            default:break
+            }
+        }
+        guard let colon=line.firstIndex(of:":") else {return nil}
+        return (line[..<colon].split(separator:";"),colon)
     }
 
     private static func expand(_ row:Row,in result:inout Snapshot,defaultZone:TimeZone,cancel:Bool) throws {

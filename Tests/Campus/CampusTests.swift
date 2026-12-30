@@ -65,6 +65,13 @@ final class CampusTests:XCTestCase {
         XCTAssertTrue(result.events.allSatisfy{ $0.title == "Computers" })
         XCTAssertFalse(result.events.contains { CampusRoute.key($0.start) == "2026-12-29" })
     }
+    func testO18QuotedParametersKeepTheirSeparators() throws {
+        let result = try fixture("DTSTART;TZID=\"Europe/Istanbul\":20261228T100000\nSUMMARY;LANGUAGE=en;ALTREP=\"cid:part1;a\":Math: \"limits\"\nLOCATION;ALTREP=\"https://example.invalid/a;b\":FENS G077")
+        XCTAssertEqual(result.events.map(\.title),["Math: \"limits\""])
+        XCTAssertEqual(result.events.map(\.room),["FENS G077"])
+        XCTAssertEqual(result.events.map(\.start),[CampusClock.date(2026,12,28,10)])
+        XCTAssertEqual(try fixture("DTSTART:20261228T100000\nSUMMARY;X-NOTE=\"open:Math").events.map(\.title),["Math"])
+    }
     func testO18UnreadableSnapshotAndInvalidZone() {
         for malformed in ["DTSTART:20260230","DTSTART;TZID=NoSuchTown/Invalid:20261228T100000",
                           "DTSTART:20261228T100000\nRRULE:FREQ=HOURLY","DTSTART:20261228T100000\nDTEND:20261228T090000"] {
