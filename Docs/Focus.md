@@ -27,12 +27,21 @@ Tur sürerken yeni konuyu yazıp Enter’a bas. O ana kadar çalıştığın sü
 Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **… → Günlük çalışma** kullan. Orbit menüsü, Hub, Çalışıyorum kartının **Bugün** göstergesi ve Ders Odak ayarlarındaki **Geçmiş** düğmesi de aynı pencereyi açar. Grafikte günlere tıkla, oklarla birer gün gez veya tarihe basıp takvimden istediğin günü seç. **Bugün** son yedi güne geri döner.
 
 - **Konular** aynı konuya ait turları toplar. Büyük/küçük harf ve fazladan boşluk farkları gruplamayı etkilemez. Günlük satırlar saat, dakika, saniye biçimindedir. Gece yarısını geçen süreler günlere bölünür.
-- **Oturumlar** seçili günle kesişen turları listeler. Kaleme bas, konuyu veya süreyi düzelt ve **Kaydet** seç. Yalnız adı değiştirirsen süre dilimleri ve kalan süre korunur. Devam eden çalışma için doğrudan kartın konu alanını kullan.
+- **Oturumlar** seçili günle kesişen turları listeler. Tek konulu bir turda kalemle konuyu veya süreyi düzelt ve **Kaydet** seç. Devam eden çalışma için kartın konu alanını kullan.
+- Birden fazla konuyla çalıştıysan turun yanındaki oku seç. Bir bölümün adını değiştirdiğinde diğer bölümlerin adı ve süresi korunur. **Süreyi değiştir** ile turu sonundan kısaltabilirsin. **Devam** ile hangi bölümlerin kısalacağını veya silineceğini incele. Son adımda onaylayana kadar kayıt aynı kalır.
+- Örneğin 15 dakika Matematik ve ardından 10 dakika Kimya çalıştın. Toplamı 12 dakikaya indirirsen yalnız 12 dakika Matematik kalır. Düzenleme, gece yarısını geçen bir turun iki güne yayılan tüm bölümlerini kapsar.
 - Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır. [Yakınlar](Showcase/cards/yakinlar.md) ile hesap açmadan çalışma veya mola durumunu paylaşabilirsin. [Özel sunucu hesabında](Accounts.md) paylaşımı açarsan onayladığın arkadaşların bugünkü toplam süreni de görür.
 
 ![Dört tur ve üç konulu örnek gün](Previews/FocusHistory.png)
 
 [Önceki gün](Previews/FocusPastDay.png) · [Tur listesi](Previews/FocusSessions.png) · [Kalemle düzenleme](Previews/FocusSessionEdit.png) · [Kayıt sonrası](Previews/FocusRenamed.png)
+
+### Tek turda üç konu
+
+Saat 14.00’te Fizik, 14.10’da Matematik çalışmaya başladın. 14.15’te duraklatıp 14.17’de Kimya ile devam ettin ve 14.27’de bitirdin. **Oturumlar** listesinde **3 konu · 25 dk** görürsün. İki dakikalık ara bu toplama girmez.
+
+- Son bölümde Biyoloji çalıştıysan 14.17–14.27 satırını seç, adını düzelt ve **Kaydet**’e bas. Yalnız o bölüm değişir.
+- Toplam çalışma süresini düzeltmek için **Süreyi değiştir**’i seç. `0:12:00` yazıp **Devam**’a bas. Matematikten 3 dakika ve son bölümün tamamı çıkarılacak. Onaylarsan aynı turda 10 dakika Fizik ve 2 dakika Matematik kalır. **Vazgeç** ile 25 dakikalık kaydı koruyabilirsin.
 
 ## Çalışıyorum kartı
 

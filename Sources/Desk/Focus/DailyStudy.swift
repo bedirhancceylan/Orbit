@@ -212,11 +212,6 @@ struct FocusHistory:View {
     private func sessionList(_ rows:[FocusEntry])->some View {
         ScrollView {
             LazyVStack(alignment:.leading,spacing:10) {
-                if !rows.isEmpty {
-                    Text(orbitText("Düzenleme, gece yarısını geçenler dahil turun tamamını değiştirir.",
-                                   "Edits apply to the full session, including time across midnight."))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                }
                 ForEach(rows) { row in
                     FocusSessionRow(row:row,store:store,canEdit:canEdit,accent:accent)
                 }
@@ -240,6 +235,7 @@ private struct FocusSessionRow:View {
     let store:FocusStore
     let canEdit:Bool
     let accent:Color
+    @State private var detail:FocusEntry?
     @State private var editing=false
     @State private var topic=""
     @State private var duration=""
@@ -268,7 +264,7 @@ private struct FocusSessionRow:View {
                     .frame(width:30,height:30).foregroundStyle(row.completed ? Color.teal:accent)
                     .background((row.completed ? Color.teal:accent).opacity(0.13),in:Circle())
                 VStack(alignment:.leading,spacing:3) {
-                    Text(StudyTopic.name(row.label)).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.label)
+                    Text(row.historyTitle).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.historyTitle)
                     HStack(spacing:5) {
                         Text(OrbitFormat.current.date(row.started,zone:store.archive.calendar.timeZone,template:"d MMM")
                              + " " + OrbitFormat.current.time(row.started,zone:store.archive.calendar.timeZone))
@@ -277,8 +273,16 @@ private struct FocusSessionRow:View {
                     }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength:2)
-                Text(StudyTime.text(row.seconds,exact:true)).monospacedDigit().font(.system(size:14,weight:.semibold,design:.rounded))
-                if canEdit && !active {
+                if !row.hasTopicHistory {
+                    Text(StudyTime.text(row.seconds,exact:true)).monospacedDigit().font(.system(size:14,weight:.semibold,design:.rounded))
+                }
+                if row.hasTopicHistory {
+                    Button {detail=row} label:{
+                        Image(systemName:"chevron.right").frame(width:26,height:26)
+                            .background(accent.opacity(0.1),in:Circle()).foregroundStyle(accent)
+                    }.buttonStyle(.plain)
+                        .accessibilityLabel(orbitText("Oturum ayrıntıları","Session details")+", "+row.historyTitle)
+                } else if canEdit && !active {
                     Button {
                         if editing {editing=false}
                         else {
@@ -297,8 +301,10 @@ private struct FocusSessionRow:View {
                         .accessibilityLabel(editing ? orbitText("İptal","Cancel"):orbitText("Oturumu düzenle","Edit session"))
                 }
             }
-            if editing && canEdit && !active {
+            if editing && canEdit && !active && !row.hasTopicHistory {
                 Divider()
+                Text(row.dayRange(zone:store.archive.calendar.timeZone)+" · "+orbitText("Turun tamamı","Full session"))
+                    .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing:10) {
                     VStack(alignment:.leading,spacing:4) {
                         Text(orbitText("Konu","Topic")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -323,6 +329,9 @@ private struct FocusSessionRow:View {
             .background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:12))
             .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(editing ? accent.opacity(0.5):Color.primary.opacity(0.06)).allowsHitTesting(false))
             .onChange(of:active) {_,running in if running {editing=false}}
+            .sheet(item:$detail) {snapshot in
+                FocusIntervalEditor(row:snapshot,store:store,canEdit:canEdit,accent:accent)
+            }
     }
     private func save() {
         guard canSave else{return}
@@ -331,5 +340,187 @@ private struct FocusSessionRow:View {
         else if let n=DurationText.parse(duration) {success=store.correct(row.id,label:topic,seconds:n)}
         else {success=false}
         if success {editing=false}
+    }
+}
+
+private extension FocusEntry {
+    var historyTitle:String {
+        let count=historyTopicCount
+        guard count>1 else{return StudyTopic.name(spans.isEmpty ? label:topic(at:0))}
+        return orbitText("\(count) konu","\(count) topics")+" · "+StudyTime.text(seconds)
+    }
+    func dayRange(zone:TimeZone)->String {
+        let first=spans.first?.start ?? started,last=spans.last?.end ?? started
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=zone
+        let format=OrbitFormat.current
+        let initial=format.date(first,zone:zone,template:"d MMM yyyy")
+        guard !calendar.isDate(first,inSameDayAs:last) else{return initial}
+        return initial+" – "+format.date(last,zone:zone,template:"d MMM yyyy")
+    }
+}
+
+private struct FocusIntervalEditor:View {
+    let row:FocusEntry
+    @ObservedObject var store:FocusStore
+    let canEdit:Bool
+    let accent:Color
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var selected:Int?
+    @State private var topic=""
+    @State private var duration=""
+    @State private var shortening=false
+    @State private var review:FocusEntry.Trim?
+    @State private var failed=false
+    @FocusState private var typing:Bool
+
+    private var zone:TimeZone {store.archive.calendar.timeZone}
+    private var editable:Bool {canEdit && store.historyEditable(row)}
+    private var trim:FocusEntry.Trim? {
+        guard let seconds=DurationText.parse(duration) else{return nil}
+        return FocusEntry.Trim(row,to:seconds)
+    }
+    private func stamp(_ i:Int)->String {
+        let span=row.spans[i],format=OrbitFormat.current
+        let showDay = !store.archive.calendar.isDate(row.started,inSameDayAs:row.spans.last?.end ?? row.started)
+        func mark(_ date:Date)->String {
+            let day=showDay ? format.date(date,zone:zone,template:"d MMM")+" ":""
+            return day+format.time(date,zone:zone,seconds:span.seconds<60)
+        }
+        return mark(span.start)+" – "+mark(span.end)
+    }
+    private func length(_ seconds:Double)->String {
+        if seconds<1 {return orbitText("<1 sn","<1 sec")}
+        return StudyTime.text(seconds,exact:seconds>=3600 && Int(seconds)%60 != 0)
+    }
+    private func loss(_ change:FocusEntry.Trim.Loss)->String {
+        let name=StudyTopic.name(row.topic(at:change.id)),amount=length(change.amount)
+        return change.removed
+            ? orbitText("\(name) \(amount) silinecek.","\(name)’s \(amount) will be removed.")
+            : orbitText("\(name) \(amount) kısalacak.","\(name) will lose \(amount).")
+    }
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                VStack(alignment:.leading,spacing:4) {
+                    Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded))
+                    Text(row.dayRange(zone:zone)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {dismiss()} label:{Image(systemName:"xmark").frame(width:26,height:26)}
+                    .buttonStyle(.plain).accessibilityLabel(orbitText("Kapat","Close"))
+            }
+            if let change=review {confirmation(change)}
+            else {
+                intervals
+                Divider()
+                if failed {
+                    Text(orbitText("Değişiklik kaydedilemedi.","Couldn’t save changes.")).foregroundStyle(.orange)
+                } else if editable {
+                    if shortening {durationEditor}
+                    else if let i=selected {topicEditor(i)}
+                    else {
+                        HStack {
+                            Text(orbitText("Yalnız seçtiğin bölümün konusu değişir.","Only the selected interval’s topic will change."))
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                            Spacer()
+                            Button(orbitText("Süreyi değiştir","Change duration")) {
+                                duration=StudyTime.text(row.seconds,exact:true)
+                                shortening=true;typing=true
+                            }
+                        }
+                    }
+                } else {
+                    Text(orbitText("Bu turda birden fazla konu var.","This session has multiple topics.")).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(20).frame(width:446,height:454)
+        .animation(reduce ? nil:.easeInOut(duration:0.16),value:selected)
+        .onExitCommand {if selected != nil || shortening {cancel()} else {dismiss()}}
+    }
+
+    private var intervals:some View {
+        ScrollView {
+            LazyVStack(spacing:6) {
+                ForEach(row.spans.indices,id:\.self) {i in
+                    let name=StudyTopic.name(row.topic(at:i))
+                    Button {
+                        topic=name;selected=i;typing=true
+                    } label:{
+                        HStack(spacing:10) {
+                            RoundedRectangle(cornerRadius:2).fill(accent.opacity(selected==i ? 1:0.28)).frame(width:4,height:32)
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(name).fontWeight(.semibold).lineLimit(1).help(name)
+                                Text(stamp(i)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(length(row.spans[i].seconds)).monospacedDigit()
+                            if editable && !shortening {
+                                Image(systemName:selected==i ? "pencil.circle.fill":"pencil").foregroundStyle(accent)
+                            }
+                        }
+                        .padding(10).background(selected==i ? accent.opacity(0.12):Color.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:11))
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).disabled(!editable || shortening || failed)
+                }
+            }
+        }
+    }
+    private func cancel() {
+        selected=nil;shortening=false;review=nil;typing=false
+    }
+    private var cancelButton:some View {
+        Button(orbitText("Vazgeç","Cancel")){cancel()}.keyboardShortcut(.cancelAction)
+    }
+    private func topicEditor(_ i:Int)->some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(orbitText("Yalnız seçtiğin bölümün konusu değişir.","Only the selected interval’s topic will change."))
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                TextField(orbitText("Çalışma konusu","Study topic"),text:$topic).focused($typing)
+                    .onChange(of:topic){_,value in if value.count>72 {topic=String(value.prefix(72))}}
+                cancelButton
+                Button(orbitText("Kaydet","Save")) {
+                    if store.renameInterval(row,index:i,to:topic) {dismiss()} else {failed=true}
+                }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)
+                    .disabled(StudyTopic.clean(topic).isEmpty || StudyTopic.clean(topic)==row.topic(at:i))
+            }
+        }
+    }
+    private var durationEditor:some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(orbitText("Tur süresi","Duration")).font(.callout.weight(.medium))
+            HStack {
+                TextField("0:25:00",text:$duration).monospacedDigit().focused($typing).frame(width:110)
+                Spacer()
+                cancelButton
+                Button(orbitText("Devam","Continue")) {review=trim}
+                    .buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction).disabled(trim==nil)
+            }
+        }
+    }
+    @ViewBuilder private func confirmation(_ plan:FocusEntry.Trim)->some View {
+        Text(StudyTime.text(row.seconds,exact:true)+" → "+StudyTime.text(plan.result.seconds,exact:true))
+            .font(.title3.weight(.medium)).monospacedDigit()
+        ScrollView {
+            VStack(alignment:.leading,spacing:14) {
+                ForEach(plan.losses) {change in
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(stamp(change.id)).font(.caption).foregroundStyle(.secondary)
+                        Text(loss(change)).fixedSize(horizontal:false,vertical:true)
+                    }
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }
+        HStack {
+            Spacer()
+            cancelButton
+            Button(orbitText("Süreyi değiştir","Change duration"),role:.destructive) {
+                if store.applyTrim(plan) {dismiss()} else {review=nil;failed=true}
+            }.disabled(!editable)
+        }
     }
 }

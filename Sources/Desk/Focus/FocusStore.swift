@@ -32,6 +32,61 @@ struct FocusEntry: Codable, Equatable, Identifiable {
     var seconds: Double { spans.reduce(0) { $0 + $1.seconds } }
 }
 
+// All edits address the original span index. Repeated names and pauses never
+// become one interval. No new fields are written to older layout archives.
+extension FocusEntry {
+    var historyTopicCount:Int {
+        guard spanTopics?.isEmpty == false else{return spans.isEmpty ? 0:1}
+        return Set(spans.indices.map{StudyTopic.key(StudyTopic.name(topic(at:$0)))}).count
+    }
+    var hasTopicHistory:Bool {historyTopicCount>1}
+
+    fileprivate func withHistory(_ kept:[StudySpan],renaming index:Int?=nil,to name:String="")->Self {
+        // Capture labels before changing the fallback. The last surviving
+        // interval is the session label, including after removing a whole topic.
+        var edited=self
+        edited.spans=kept
+        let names=kept.indices.map{$0==index ? name:topic(at:$0)}
+        edited.label=names.last ?? label
+        var frozen=[Int:String]()
+        for i in names.indices where names[i] != edited.label {frozen[i]=names[i]}
+        edited.spanTopics=frozen.isEmpty ? nil:frozen
+        return edited
+    }
+
+    struct Trim {
+        struct Loss:Identifiable {
+            let id:Int
+            let amount:Double
+            let removed:Bool
+        }
+        let original:FocusEntry
+        let result:FocusEntry
+        let losses:[Loss]
+
+        init?(_ row:FocusEntry,to seconds:Int) {
+            guard row.hasTopicHistory,(1...DurationText.limit).contains(seconds),
+                  Double(seconds)<row.seconds,row.spans.allSatisfy(\.valid) else{return nil}
+            var remaining=Double(seconds)
+            var kept=[StudySpan](),changes=[Loss]()
+            for (i,span) in row.spans.enumerated() {
+                if remaining>=span.seconds {
+                    kept.append(span)
+                    remaining-=span.seconds
+                } else {
+                    if remaining>0 {kept.append(.init(start:span.start,end:span.start+remaining))}
+                    changes.append(.init(id:i,amount:span.seconds-remaining,removed:remaining==0))
+                    remaining=0
+                }
+            }
+            guard !kept.isEmpty,!changes.isEmpty,kept.allSatisfy(\.valid) else{return nil}
+            original=row
+            result=row.withHistory(kept)
+            losses=changes
+        }
+    }
+}
+
 struct FocusArchive: Codable, Equatable {
     var sessions: [UUID:FocusEntry] = [:]
     // Retain the original v2 field for lossless round trips with older builds.
@@ -62,7 +117,7 @@ struct FocusArchive: Codable, Equatable {
         return true
     }
     mutating func correct(_ id:UUID, label:String, seconds:Int) {
-        guard var row = sessions[id], (1...DurationText.limit).contains(seconds) else { return }
+        guard var row = sessions[id], !row.hasTopicHistory, (1...DurationText.limit).contains(seconds) else { return }
         var left = Double(seconds)
         var edited = [StudySpan]()
         for segment in row.spans where left > 0 {
@@ -510,9 +565,31 @@ final class FocusStore: ObservableObject {
         }
         return Int(min(Double(limit),available))
     }
+
+    func historyEditable(_ row:FocusEntry)->Bool {
+        guard !active(row.id),row.hasTopicHistory,archive.sessions[row.id]==row else{return false}
+        if let tile=suspended[row.id]?.tile,tile.timer.runID==row.id,tile.timer.paused {return false}
+        return true
+    }
+    @discardableResult func renameInterval(_ row:FocusEntry,index:Int,to text:String)->Bool {
+        let name=StudyTopic.clean(text)
+        guard row.spans.indices.contains(index),!name.isEmpty,name != row.topic(at:index) else{return false}
+        return applyHistory(row,result:row.withHistory(row.spans,renaming:index,to:name))
+    }
+    @discardableResult func applyTrim(_ change:FocusEntry.Trim)->Bool {
+        applyHistory(change.original,result:change.result)
+    }
+    private func applyHistory(_ row:FocusEntry,result:FocusEntry)->Bool {
+        let instant=now()
+        guard historyEditable(row),result.seconds<=row.seconds,
+              row.spans.allSatisfy({$0.valid && $0.end<=instant}) else{return false}
+        archive.sessions[row.id]=result
+        onChange?()
+        return true
+    }
     @discardableResult func rename(_ id:UUID,to text:String)->Bool {
         let name=StudyTopic.clean(text)
-        guard !name.isEmpty,!active(id),archive.sessions[id] != nil else{return false}
+        guard !name.isEmpty,!active(id),archive.sessions[id]?.hasTopicHistory==false else{return false}
         if let tile=suspended[id]?.tile,tile.timer.runID==id,tile.timer.paused {
             tile.label=name
             tile.options["studyLabel"]=name
@@ -523,7 +600,7 @@ final class FocusStore: ObservableObject {
     }
     @discardableResult func correct(_ id:UUID,label:String,seconds:Int) -> Bool {
         let label=StudyTopic.clean(label)
-        guard !active(id), archive.sessions[id] != nil, !label.isEmpty,
+        guard !active(id), archive.sessions[id]?.hasTopicHistory==false, !label.isEmpty,
               seconds > 0, seconds <= allowedSeconds(id) else { return false }
         var edited=archive
         edited.correct(id,label:label,seconds:seconds)
