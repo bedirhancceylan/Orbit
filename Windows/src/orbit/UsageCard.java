@@ -14,6 +14,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
@@ -30,7 +31,7 @@ import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import static orbit.UsageProtocol.*;
 
-/** One explicitly attached, in-memory Codex session shared by visible cards. */
+/** One explicitly attached session per provider, shared by visible cards. Quotas stay in memory. */
 public final class UsageCard extends JPanel {
     private static final long serialVersionUID = 1;
     private enum Provider {
@@ -42,9 +43,16 @@ public final class UsageCard extends JPanel {
         final URI url;
         Provider(String title, String url) { this.title = title; this.url = URI.create(url); }
     }
+    private static final Color CLAUDE = new Color(0xf6a47d), CLAUDE_LIQUID = new Color(0xff9a5f);
     private static final Color WHITE = CardStyle.FG, MUTED = CardStyle.SUB;
     private static final Color BLUE = CardStyle.BLUE, GREEN = CardStyle.MINT;
-    private static final Session SESSION = new Session();
+    // A failure, a retry or a disconnect of one provider never touches the other.
+    private static final Session CODEX_SESSION = new Session(false), CLAUDE_SESSION = new Session(true);
+    private Session session() {
+        return provider == Provider.CODEX ? CODEX_SESSION : provider == Provider.CLAUDE ? CLAUDE_SESSION : null;
+    }
+    private final List<Runnable> ticks = new ArrayList<>();
+    private final Timer clock = new Timer(1000, e -> ticks.forEach(Runnable::run));
     private final Properties data;
     private final transient Runnable changed;
     private final boolean preview;
@@ -74,8 +82,9 @@ public final class UsageCard extends JPanel {
     public static void dispose(JComponent view) {
         if (view instanceof UsageCard card) {
             card.closed = true;card.previous=List.of();card.transition.stop();
-            card.expiry.stop();
-            SESSION.visible(card, false);
+            card.expiry.stop();card.clock.stop();
+            CODEX_SESSION.visible(card, false);
+            CLAUDE_SESSION.visible(card, false);
         }
     }
     private UsageCard(Properties data, Runnable changed, boolean preview) {
@@ -100,14 +109,16 @@ public final class UsageCard extends JPanel {
 
     private void sync() {
         boolean showing = !closed && !preview && isShowing();
-        SESSION.visible(this, showing && provider == Provider.CODEX);
+        CODEX_SESSION.visible(this, showing && provider == Provider.CODEX);
+        CLAUDE_SESSION.visible(this, showing && provider == Provider.CLAUDE);
         if (showing) drawCard();
-        else expiry.stop();
+        else { expiry.stop(); clock.stop(); }
     }
     private void select(Provider next) {
         if (preview || closed || next == provider) return;
         provider = next;
         browserError = false;
+        previous = List.of();
         data.setProperty("limitsProvider", next.name());
         changed.run();
         sync();
@@ -154,6 +165,8 @@ public final class UsageCard extends JPanel {
         return amount>0&&amount<.5?"<"+Ui.percent(1):amount<100&&amount>=99.5?">"+Ui.percent(99):Ui.percent(Math.round(amount));
     }
     static String period(Window w){
+        if(w.name().equals(Window.SESSION))return Ui.t("Oturum");
+        if(!w.name().isEmpty())return w.minutes()==10080?w.name()+Ui.t(" · haftalık"):w.name();
         return w.minutes()==10080?Ui.t("7 gün"):w.minutes()==0?Ui.t("Limit"):w.minutes()%60==0?w.minutes()/60+Ui.t(" saat"):w.minutes()+Ui.t(" dk");
     }
     static String reset(Window w,long now){
@@ -161,12 +174,24 @@ public final class UsageCard extends JPanel {
         var moment=Instant.ofEpochSecond(w.resetSeconds()).atZone(ZoneId.systemDefault());
         return Ui.monthDay(moment)+" "+Ui.clock(moment);
     }
+    static String countdown(Window w,long now){
+        return w.resetSeconds()==0||expired(w,now)?"":ToolTime.countdownText((w.resetSeconds()*1000-now+999)/1000);
+    }
+    /** Three rows fit. Keep the session and the week, then the model limit closest to running out. */
+    static List<Window> featured(List<Window> windows){
+        if(windows.size()<=3)return windows;
+        var plain=windows.stream().filter(w->w.name().isEmpty()||w.name().equals(Window.SESSION)).limit(3).toList();
+        var named=windows.stream().filter(w->!plain.contains(w)).sorted(java.util.Comparator.comparingDouble(Window::remaining))
+            .limit(3-plain.size()).toList();
+        return windows.stream().filter(w->plain.contains(w)||named.contains(w)).toList();
+    }
     private void drawCard() {
         if (closed) return;
         long now = System.currentTimeMillis();
-        expiry.stop();
-        if (!preview && isShowing() && !browserError && provider == Provider.CODEX && SESSION.job == null) {
-            int remaining = resetDelay(SESSION.windows, now);
+        expiry.stop();clock.stop();ticks.clear();
+        Session session = session();
+        if (!preview && isShowing() && !browserError && session != null && session.job == null) {
+            int remaining = resetDelay(session.windows, now);
             if (remaining > 0) {
                 expiry.setInitialDelay(remaining);
                 expiry.restart();
@@ -178,47 +203,67 @@ public final class UsageCard extends JPanel {
         add(preview?label(Ui.t("Kalan kullanım"),16,WHITE):tabs, BorderLayout.NORTH);
         JPanel body = row(0,1);
         JPanel actions = row(1,0);
-        boolean account=provider==Provider.CODEX;
-        boolean busy=account&&!preview&&SESSION.job!=null;
-        boolean connected=account&&!preview&&SESSION.exe!=null;
+        boolean account=session!=null,claude=provider==Provider.CLAUDE;
+        boolean busy=account&&!preview&&session.job!=null;
+        boolean connected=account&&!preview&&session.exe!=null;
         List<Window> windows=preview?List.of(new Window(68,300,0),new Window(42,10080,0)):
-            !account||browserError||busy?List.of():priority(SESSION.windows,now);
+            !account||browserError||busy&&(!claude||session.windows.isEmpty())?List.of():priority(featured(session.current(now)),now);
         if(account){
-            if(busy)actions.add(button("İptal",false,()->SESSION.stop("İşlem iptal edildi.")));
+            if(busy)actions.add(button("İptal",false,()->session.stop("İşlem iptal edildi.")));
             else if(connected){
-                actions.add(button("Yenile",true,()->SESSION.begin(SESSION.exe,Action.REFRESH)));
-                actions.add(button("Çıkış",false,()->{
-                    if(JOptionPane.showConfirmDialog(this,Ui.t("Orbit’in Codex oturumu kapatılsın mı?"),
+                actions.add(button("Yenile",true,()->session.refresh()));
+                actions.add(button(claude?"Bağlantıyı kes":"Çıkış",false,()->{
+                    if(JOptionPane.showConfirmDialog(this,Ui.t(claude?"Orbit’in Claude bağlantısı kesilsin mi?":"Orbit’in Codex oturumu kapatılsın mı?"),
                             Ui.t("AI Limitleri"),JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)
-                        SESSION.begin(SESSION.exe,Action.LOGOUT);
+                        session.begin(session.exe,Action.LOGOUT);
                 }));
             }else actions.add(button("Bağlan",true,this::choose));
         }
         actions.add(button(account?Ui.t("Web’de aç"):Ui.t("Kullanımı aç"),!account,this::web));
         if(windows.isEmpty()){
-            String heading=browserError?Ui.t("Tarayıcı açılamadı"):busy?(connected?Ui.t("Yenileniyor"):Ui.t("Codex’e bağlanıyor…")):
+            String heading=browserError?Ui.t("Tarayıcı açılamadı"):busy?(connected?Ui.t("Yenileniyor"):Ui.t(claude?"Claude’a bağlanıyor…":"Codex’e bağlanıyor…")):
                 account&&connected?Ui.t("Kalan kullanım"):provider.title+Ui.t(" limitlerin");
             body.add(label(heading,17,WHITE));
             if(account&&!browserError){
-                if(SESSION.message!=null)body.add(label(Ui.t(SESSION.message),13,BLUE));
+                if(session.message!=null)body.add(label(Ui.t(session.message),13,claude?CLAUDE:BLUE));
+                else if(!connected&&claude)body.add(label(busy?Ui.t("Claude Code denetleniyor."):Ui.t("Claude Code’da giriş yaptıysan bağlan."),13,MUTED));
                 else if(!connected)body.add(label(busy?Ui.t("Girişi tarayıcıda tamamla."):Ui.t("OpenAI imzalı Codex uygulamasını seç."),13,MUTED));
             }
         }else if(Ink.active(this)){
             body=row(1,0);
             int i=0;
-            for(Window w:windows)body.add(Ink.quota(this,period(w),w.remaining(),reset(w,now),expired(w,now),
-                    new Color(i++==0?0x68efd1:0x72bcff),fill(w,now)));
+            for(Window w:windows){
+                String[] left={countdown(w,now)};
+                var ring=Ink.quota(this,period(w),w.remaining(),reset(w,now),expired(w,now),
+                    claude?CLAUDE_LIQUID:new Color(i++==0?0x68efd1:0x72bcff),fill(w,now),()->left[0]);
+                if(!preview)ticks.add(()->{left[0]=countdown(w,System.currentTimeMillis());ring.repaint();});
+                body.add(ring);
+            }
         }else{
-            for(Window w:windows)body.add(meter(w,now,fill(w,now)));
+            for(Window w:windows){
+                JPanel line=meter(w,now,fill(w,now),claude?CLAUDE:null);
+                JLabel left=(JLabel)line.getComponent(1);
+                String exact=reset(w,now);
+                if(!preview&&!exact.isEmpty()){
+                    left.setToolTipText(exact);
+                    Runnable tick=()->left.setText(countdown(w,System.currentTimeMillis()));
+                    tick.run();ticks.add(tick);
+                }
+                body.add(line);
+            }
         }
+        if(claude&&!preview&&!windows.isEmpty())ticks.add(()->{
+            if(session.current(System.currentTimeMillis()).isEmpty())SwingUtilities.invokeLater(this::drawCard);
+        });
+        if(!preview&&isShowing()&&!ticks.isEmpty())clock.start();
         if(!busy||!connected)previous=List.copyOf(windows);
         add(body,BorderLayout.CENTER);
         if(!preview)add(actions,BorderLayout.SOUTH);
         revalidate();
         repaint();
     }
-    static JPanel meter(Window w,long now){return meter(w,now,w::remaining);}
-    private static JPanel meter(Window w,long now,java.util.function.DoubleSupplier fill){
+    static JPanel meter(Window w,long now){return meter(w,now,w::remaining,null);}
+    private static JPanel meter(Window w,long now,java.util.function.DoubleSupplier fill,Color tint){
         boolean expired = expired(w, now);
         String period = period(w);
         String reset = reset(w,now);
@@ -231,6 +276,7 @@ public final class UsageCard extends JPanel {
                 Cards.quality((Graphics2D)g);g.setColor(CardStyle.TRACK);
                 g.fillRoundRect(0,0,getWidth(),5,5,5);
                 g.setColor(w.remaining() > 20 ? GREEN : w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
+                if(tint!=null&&w.remaining()>15)g.setColor(tint);
                 if(!expired)((Graphics2D)g).fill(new java.awt.geom.RoundRectangle2D.Double(0,0,getWidth()*fill.getAsDouble()/100,5,5,5));
             }
         };
@@ -239,11 +285,15 @@ public final class UsageCard extends JPanel {
         return line;
     }
     private void choose() {
+        boolean claude = provider == Provider.CLAUDE;
+        Session session = session();
+        Path known = claude ? ClaudeUsage.known() : null;
+        if (known != null) { session.begin(known, Action.CONNECT); return; }
         var pick = new JFileChooser();
-        pick.setDialogTitle(Ui.t("OpenAI imzalı codex.exe seç"));
-        pick.setFileFilter(new FileNameExtensionFilter("Codex (.exe)", "exe"));
+        pick.setDialogTitle(Ui.t(claude ? "Anthropic imzalı claude.exe seç" : "OpenAI imzalı codex.exe seç"));
+        pick.setFileFilter(new FileNameExtensionFilter(claude ? "Claude Code (.exe)" : "Codex (.exe)", "exe"));
         if (pick.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && !closed)
-            SESSION.begin(pick.getSelectedFile().toPath(), Action.CONNECT);
+            session.begin(pick.getSelectedFile().toPath(), Action.CONNECT);
     }
     private void web() {
         URI destination = provider.url;
@@ -264,10 +314,21 @@ public final class UsageCard extends JPanel {
     }
 
     static long delay(boolean connected, boolean busy, int visible, long now, long last) {
+        return delay(connected, busy, visible, now, last, 60000);
+    }
+    static long delay(boolean connected, boolean busy, int visible, long now, long last, long interval) {
         if (!connected || busy || visible == 0) return -1;
-        return now < last || now - last >= 60000 ? 0 : 60000 - (now - last);
+        return now < last || now - last >= interval ? 0 : interval - (now - last);
+    }
+    /** Claude Code repeats its own copy for a minute and does not name a rate limit. Read slowly, retry more slowly. */
+    static long claudeInterval(int failures) {
+        return failures == 0 ? 120000 : Math.min(1800000, 75000L << Math.min(failures - 1, 5));
     }
     private static final class Session {
+        private final boolean claude;
+        private int failures;
+        private long measured;
+        private boolean restored;
         private final Set<UsageCard> shown = new HashSet<>();
         private final Timer next = new Timer(60000, e -> schedule());
         private final Timer timeout = new Timer(20000, e -> stop("Bağlantı zaman aşımına uğradı."));
@@ -276,25 +337,37 @@ public final class UsageCard extends JPanel {
         private long last;
         private String message;
         private List<Window> windows = List.of();
-        Session() { next.setRepeats(false); timeout.setRepeats(false); }
+        Session(boolean claude) { this.claude = claude; next.setRepeats(false); timeout.setRepeats(false); }
         void visible(UsageCard card, boolean show) {
+            if (show && claude && !restored) { restored = true; exe = ClaudeTool.load(); }
             if (show ? shown.add(card) : shown.remove(card)) schedule();
+        }
+        /** Keep a Claude reading through short failures, but never past fifteen minutes. */
+        List<Window> current(long now) {
+            return claude && (now < measured || now - measured >= 900000) ? List.of() : windows;
+        }
+        /** A click never asks sooner than Claude Code can have a new answer. */
+        void refresh() {
+            long now = System.currentTimeMillis(), floor = failures == 0 ? 75000 : claudeInterval(failures);
+            if (claude && now >= last && now - last < floor) return;
+            begin(exe, Action.REFRESH);
         }
         private void schedule() {
             next.stop();
-            long wait = delay(exe != null, job != null, shown.size(), System.currentTimeMillis(), last);
+            long wait = delay(exe != null, job != null, shown.size(), System.currentTimeMillis(), last,
+                    claude ? claudeInterval(failures) : 60000);
             if (wait == 0) begin(exe, Action.REFRESH);
             else if (wait > 0) { next.setInitialDelay((int)wait); next.restart(); }
         }
         void begin(Path path, Action action) {
             if (path == null || job != null || shown.isEmpty()) return;
             next.stop();
-            UsageClient client = new UsageClient();
+            UsageClient client = claude ? new ClaudeUsage() : new UsageClient();
             job = client;
             if(action!=Action.REFRESH)windows=List.of();
             message = null;
             last = System.currentTimeMillis();
-            timeout.setInitialDelay(action == Action.CONNECT ? 180000 : 20000);
+            timeout.setInitialDelay(claude ? 60000 : action == Action.CONNECT ? 180000 : 20000);
             timeout.restart();
             shown.forEach(UsageCard::drawCard);
             worker(() -> {
@@ -311,18 +384,30 @@ public final class UsageCard extends JPanel {
             if (client != job) return;
             timeout.stop();
             job = null;
-            windows = result;
+            boolean retained = claude && action == Action.REFRESH && problem == ErrorCode.SERVICE;
+            if (!retained) windows = result;
+            failures = problem == ErrorCode.SERVICE ? failures + 1 : 0;
             if (problem == null) {
+                measured = System.currentTimeMillis();
                 exe = action == Action.LOGOUT ? null : path;
+                if (claude && action != Action.REFRESH) ClaudeTool.save(exe);
                 if (action == Action.CONNECT) last = System.currentTimeMillis();
             } else {
                 if (problem == ErrorCode.SIGNED_OUT || problem == ErrorCode.UNSAFE) exe = null;
                 if (problem == ErrorCode.UNAVAILABLE) exe = path;
-                message = switch (problem) {
+                if (claude && (problem == ErrorCode.OUTDATED || problem == ErrorCode.UNSUPPORTED)) exe = null;
+                message = claude ? switch (problem) {
+                    case SIGNED_OUT -> "Claude Code’da giriş yap, sonra bağlan.";
+                    case UNAVAILABLE -> "Bu hesap için limit bildirilmedi.";
+                    case UNSAFE -> "Claude Code imzası doğrulanamadı.";
+                    case OUTDATED -> "Claude Code’u güncelle, sonra bağlan.";
+                    case UNSUPPORTED -> "Bu oturumda Claude aboneliği yok.";
+                    case SERVICE -> "Limitler alınamadı. Yeniden denenecek.";
+                } : switch (problem) {
                     case SIGNED_OUT -> "Oturum kapalı veya giriş tamamlanamadı.";
                     case UNAVAILABLE -> "Bu hesap için limit bildirilmedi.";
                     case UNSAFE -> "İmza veya özel oturum alanı doğrulanamadı.";
-                    case SERVICE -> "Bağlantı kurulamadı. Tekrar dene.";
+                    default -> "Bağlantı kurulamadı. Tekrar dene.";
                 };
             }
             shown.forEach(UsageCard::drawCard);
@@ -334,7 +419,8 @@ public final class UsageCard extends JPanel {
             timeout.stop();
             job = null;
             message = detail;
-            windows = List.of();
+            if (claude) failures++;
+            else windows = List.of();
             last = System.currentTimeMillis();
             worker(client::stop);
             shown.forEach(UsageCard::drawCard);

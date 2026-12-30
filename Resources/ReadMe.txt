@@ -30,7 +30,7 @@ Süreyi klavyeden dakika (90), dakika ve saniye (26:20) veya saat, dakika ve san
 
 Ders Odak’ta Kart ayarları’nı açıp çalışma konunu yaz. Konu, devam eden veya duraklatılmış turun tamamı için kaydedilir. Önceki konuları saat simgesinden seç. Günlük çalışma ekranını katalogdan veya menüden aç. Bir gün seçerek konulara ayrılan net süreyi gör. Konular yalnızca bu Mac’te kalır.
 
-Geliştirme → AI Limitleri kartında ChatGPT ile giriş yaparak Codex limitlerini görebilirsin. Bağlı Codex kartı görünürken limitler dakikada bir yenilenir. Bu özellik imzalı Codex aracını kullanır. Ayrı oturum açılır, editöründeki oturum değişmez. Claude, Cursor ve Copilot için karttan sağlayıcının kullanım sayfasını açabilirsin. Web oturumlarını tarayıcı yönetir.
+Geliştirme → AI Limitleri kartında ChatGPT ile giriş yaparak Codex limitlerini görebilirsin. Bağlı Codex kartı görünürken limitler dakikada bir yenilenir. Bu özellik imzalı Codex aracını kullanır. Ayrı oturum açılır, editöründeki oturum değişmez. Claude Pro ve Max limitlerini görmek için Claude sekmesinde Claude Code ile bir kez giriş yap. Cursor ve Copilot için karttan sağlayıcının kullanım sayfasını açabilirsin. Web oturumlarını tarayıcı yönetir.
 
 Orbit 4.1’de Ders Masam, Yaşayan Masa ve dosyadan token sayan araç kaldırıldı. Eski düzeninde bunlardan biri varsa ilk kayıtta özgün dosya layout.json.pre-4-1 olarak saklanır. Hareketli Desk, Ders Odak ve günlük geçmiş korunur.
 

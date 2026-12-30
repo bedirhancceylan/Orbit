@@ -71,7 +71,7 @@ struct FocusQA {
         for (index,provider) in LimitProvider.allCases.enumerated().dropFirst() {
             try click(panel,x:62+CGFloat(index)*87,fromTop:72)
             try check(tile.limitProvider == provider && !session.busy && !session.connected,provider.name)
-            if provider == .claude {try capture(panel,"LimitsWeb")}
+            if provider == .cursor {try capture(panel,"LimitsWeb")}
         }
         try click(panel,x:61,fromTop:72)
         try check(tile.limitProvider == .codex,"Codex")

@@ -68,6 +68,7 @@ struct InkQuota {
     var countdown:String?=nil
     var age:String?=nil
     var cycleEnd:Date?=nil
+    var provider:LimitProvider = .codex
 }
 
 enum InkState {
@@ -370,6 +371,7 @@ struct InkSurface: View {
                     } else {
                         VStack(spacing:5) {
                             Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
+                                .readingChange(percentage,numbers:true)
                             if let countdown=value.countdown {
                                 Text(countdown).font(.system(size:12,weight:.semibold))
                             }
@@ -379,7 +381,7 @@ struct InkSurface: View {
                     .background {
                         QuotaLegibility(detail:showingReset)
                     }
-                Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(LimitProvider.codex.ringTint)
+                Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(value.provider.ringTint)
             }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}

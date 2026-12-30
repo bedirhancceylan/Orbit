@@ -331,113 +331,163 @@ private struct InkShuttle:View {
 }
 
 extension LimitReading {
-    func ink(at date:Date)->InkState {
+    /// The card shows two rings. Page any further, model-specific meters.
+    static let ringsPerPage=2
+    var ringPages:Int {max(1,(windows.count+(unmeasured == nil ? 0:1)+Self.ringsPerPage-1)/Self.ringsPerPage)}
+
+    func ink(at date:Date,provider:LimitProvider = .codex,page:Int=0)->InkState {
         guard !isStale(at:date),!windows.isEmpty else {
             return .empty(.limits,orbitText("Güncel ölçüm yok","No current measurement"),action:orbitText("Yenile","Refresh"))
         }
-        return .limits(presentation(at: date).map {
+        let rows=presentation(at:date),start=min(max(0,page),ringPages-1)*Self.ringsPerPage
+        return .limits(rows.dropFirst(start).prefix(Self.ringsPerPage).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
-                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),cycleEnd:$0.reset)
+                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
+                     cycleEnd:$0.reset,provider:provider)
         })
     }
 }
+/// Each provider keeps its own session, failure, retry and sign-out. Only the
+/// selection and the drawing are shared.
 private struct InkLimits:View {
     @ObservedObject var tile:Tile
-    @ObservedObject var session:LimitSession = .shared
+    @ObservedObject var codex:LimitSession = .shared
+    @ObservedObject var claude:LimitSession = .claude
     let visible:Bool
     @State private var client=UUID()
-    @State private var confirmLogout=false
-    @State private var inspecting=false
+    @State private var signingOut:LimitProvider?
+    @State private var inspecting:LimitProvider?
     @State private var browserFailure:LimitProvider?
-    private var native:Bool {tile.ringProviders.contains(.codex)}
-    private var web:Bool {!native || session.failure == .missingCLI}
-    private func state(at date:Date)->InkState {
-        if web {
-            if browserFailure != nil {
-                return .empty(.limits,orbitText("Tarayıcı açılamadı","Couldn’t open browser"),action:orbitText("Tekrar dene","Try again"))
-            }
-            return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)
+    @State private var page=0
+    private var linked:[LimitProvider] {tile.ringProviders.filter(\.live)}
+    private var focus:LimitProvider {inspecting ?? tile.ringProviders.first ?? tile.limitProvider}
+    private func session(_ provider:LimitProvider)->LimitSession {provider == .claude ? claude:codex}
+
+    private func state(_ provider:LimitProvider,at date:Date)->InkState {
+        if browserFailure == provider {
+            return .empty(.limits,orbitText("Tarayıcı açılamadı","Couldn’t open browser"),action:orbitText("Tekrar dene","Try again"))
         }
+        guard provider.live else {return .empty(.limits,provider.name,action:LimitProvider.usageAction)}
+        let session=session(provider)
         if let failure=session.failure {
-            if let retry=LimitClock.retry(session.retryAt,at:date) {
-                if let data=session.reading,!data.isStale(at:date) {return data.ink(at:date)}
-                return .empty(.limits,failure.message,action:retry)
+            if failure.needsTool {
+                let text=provider == .claude ? failure.message(for:provider):provider.name
+                return .empty(.limits,text,action:provider.helpAction)
             }
-            return .empty(.limits,failure.message,action:orbitText("Tekrar dene","Retry"))
+            if let retry=LimitClock.retry(session.retryAt,at:date) {
+                if let data=session.reading,!data.isStale(at:date) {return data.ink(at:date,provider:provider,page:page)}
+                return .empty(.limits,failure.message(for:provider),action:retry)
+            }
+            return .empty(.limits,failure.message(for:provider),action:orbitText("Tekrar dene","Retry"))
         }
-        if session.connected,let data=session.reading {return data.ink(at:date)}
-        let text=session.busy ? orbitText("Bağlanıyor…","Connecting…"):orbitText("Codex kullanımını görüntüle","View Codex usage")
-        return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):orbitText("ChatGPT ile bağlan","Connect ChatGPT"))
+        if session.connected,let data=session.reading {return data.ink(at:date,provider:provider,page:page)}
+        let idle=provider == .claude ? orbitText("Claude kullanımını görüntüle","View Claude usage"):orbitText("Codex kullanımını görüntüle","View Codex usage")
+        let text=session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):
+            session.busy ? orbitText("Bağlanıyor…","Connecting…"):idle
+        let connect=provider == .claude ? provider.signIn:orbitText("ChatGPT ile bağlan","Connect ChatGPT")
+        return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):connect)
     }
-    private var primaryAction:String? {
+    private func primaryAction(_ provider:LimitProvider)->String? {
+        let session=session(provider)
         if session.busy && session.reading == nil {return orbitText("İptal","Cancel")}
-        if session.failure == .missingCLI {return LimitProvider.usageAction}
-        if session.failure != nil {return orbitText("Yenile","Refresh")}
+        if session.failure?.needsTool==true {return provider.helpAction}
+        if session.failure != nil,session.connected || provider == .codex {return orbitText("Yenile","Refresh")}
         return session.connected ? nil:orbitText("Bağlan","Connect")
     }
+    private func ring(_ provider:LimitProvider,at date:Date)->LimitRingData {
+        let session=session(provider)
+        let retry=LimitClock.retry(session.retryAt,at:date),data=session.reading
+        let weekly=data?.weekly(at:date)
+        // A slow retry must not cover a reading that is still valid.
+        let notice=provider == .claude && weekly != nil ? nil:retry
+        return LimitRingData(weekly:weekly,session:data?.session(at:date),
+                             actionTitle:retry == nil ? primaryAction(provider):nil,retry:notice,measured:data?.date)
+    }
     private func select(_ provider:LimitProvider) {
-        if provider != .codex || session.failure == .missingCLI {
-            browserFailure = NSWorkspace.shared.open(provider.dashboard) ? nil : provider
+        let session=session(provider)
+        if !provider.live || session.failure?.needsTool==true {
+            browserFailure=NSWorkspace.shared.open(provider.live ? provider.helpPage:provider.dashboard) ? nil:provider
+            if browserFailure==nil,provider == .claude {session.dismissMissingTool()}
         } else if session.busy && session.reading == nil {session.cancel()}
         else if !session.connected {session.perform(.connect)}
-        else if tile.ringProviders.count == 1 || session.reading == nil || session.failure != nil || session.reading?.isStale(at:.now)==true {session.perform(.refresh)}
-        else {inspecting.toggle()}
+        else if tile.ringProviders.count==1 || session.reading==nil || session.reading?.isStale(at:.now)==true ||
+                    (session.failure != nil && !session.retryBlocked) {session.perform(.refresh)}
+        else {
+            page=0
+            inspecting=inspecting==nil ? provider:nil
+        }
     }
     @ViewBuilder private func face(at date:Date)->some View {
-        let retry=native ? LimitClock.retry(session.retryAt,at:date):nil
-        if tile.ringProviders.count==2 && !inspecting {
-            PairedLimits(providers:tile.ringProviders,weekly:session.reading?.weekly(at:date),
-                         actionTitle:retry == nil ? primaryAction:nil,live:visible,select:select,
-                         date:date,retry:retry,measured:session.reading?.date,browserFailure:browserFailure)
+        if tile.ringProviders.count==2 && inspecting==nil {
+            PairedLimits(providers:tile.ringProviders,
+                         data:Dictionary(uniqueKeysWithValues:linked.map{($0,ring($0,at:date))}),
+                         live:visible,select:select,date:date,browserFailure:browserFailure)
         } else {
-            InkMotion(state:state(at:date),visible:visible){_ in
-                if retry==nil {select(native ? .codex:tile.limitProvider)}
-            }.overlay(alignment:.top) {
+            let provider=focus,session=session(provider)
+            let retry=provider.live ? LimitClock.retry(session.retryAt,at:date):nil
+            InkMotion(state:state(provider,at:date),visible:visible){_ in
+                if retry==nil {select(provider)}
+            }.id(page).overlay(alignment:.top) {
                 if let retry,let data=session.reading,!data.isStale(at:date) {
                     Text(retry+" · "+LimitClock.age(data.date,at:date))
                         .font(.system(size:11,weight:.medium)).monospacedDigit().foregroundStyle(.orange)
                         .padding(.horizontal,7).padding(.vertical,2).background(InkColor.black,in:Capsule())
                 }
+            }.overlay(alignment:.topLeading) {
+                if provider.live,session.failure?.needsTool != true,let data=session.reading,data.ringPages>1 {
+                    let next=(min(page,data.ringPages-1)+1)%data.ringPages
+                    let title=next==0 ? orbitText("Genel limitler","Overall limits"):orbitText("Modele özel limitler","Model-specific limits")
+                    Button {page=next} label:{
+                        Image(systemName:next==0 ? "chevron.left":"chevron.right").font(.system(size:12,weight:.bold))
+                            .frame(width:28,height:28).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(title).accessibilityLabel(title).padding(6)
+                }
             }
         }
     }
+    @ViewBuilder private func commands(_ provider:LimitProvider)->some View {
+        let session=session(provider)
+        if session.failure?.needsTool==true {
+            Button(provider.name+" · "+orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}
+                .disabled(session.busy)
+        }
+        if session.connected {
+            Button(provider.name+" · "+orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy || session.retryBlocked)
+            Button(provider.name+" · "+orbitText("Oturumu kapat","Sign out")){signingOut=provider}.disabled(session.busy)
+        }
+    }
     var body:some View {
-        Group {
-            if native,session.connected,session.reading != nil || session.retryAt != nil {
+        let ticking=linked.contains{let s=session($0);return s.connected && (s.reading != nil || s.retryAt != nil)}
+        return Group {
+            if ticking {
                 InkReadings(minimumInterval:1,paused:!visible) {date in face(at:date)}
             } else {face(at:.now)}
         }.overlay(alignment:.topTrailing) {
-            if inspecting {
-                Button {inspecting=false} label:{Image(systemName:"chevron.backward").frame(width:28,height:28)}
+            if inspecting != nil {
+                Button {inspecting=nil;page=0} label:{Image(systemName:"chevron.backward").frame(width:28,height:28)}
                     .buttonStyle(.plain).accessibilityLabel(orbitText("Geri","Back")).padding(6)
             } else {
                 Menu {
                     RingSelection(tile:tile)
-                    if native && session.connected {
-                        Divider()
-                        Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy || session.retryBlocked)
-                        Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
-                    }
+                    if linked.contains(where:{session($0).connected}) {Divider()}
+                    ForEach(linked) {provider in commands(provider)}
                 } label:{Image(systemName:"ellipsis").frame(width:26,height:26)}
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel(orbitText("Sağlayıcılar","Providers")).padding(7)
             }
-        }.onChange(of:tile.ringProviders){_,_ in inspecting=false;browserFailure=nil}
-        .contextMenu {
-            if native,session.failure == .missingCLI {
-                Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}
-                    .disabled(session.busy)
-            }
-            if native && session.connected {
-                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy || session.retryBlocked)
-                Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
-            }
-        }.alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout){
+        }.onChange(of:tile.ringProviders){_,_ in inspecting=nil;browserFailure=nil;page=0}
+        .contextMenu {ForEach(linked) {provider in commands(provider)}}
+        .alert(signingOut?.signOutQuestion ?? "",isPresented:Binding(get:{signingOut != nil},set:{if !$0 {signingOut=nil}}),presenting:signingOut){provider in
             Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
-            Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
-        } message:{
-            Text(orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Editöründeki oturum açık kalır.","Disconnect all Orbit widgets on this Mac. Your editor stays signed in."))
-        }.onChange(of:visible && native,initial:true){_,active in session.setVisible(client,active)}
-        .onDisappear {session.setVisible(client,false)}
+            Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session(provider).perform(.logout)}
+        } message:{provider in Text(provider.signOutNote)}
+        .onChange(of:visible ? linked:[],initial:true){_,active in
+            codex.setVisible(client,active.contains(.codex))
+            claude.setVisible(client,active.contains(.claude))
+        }
+        .onDisappear {
+            codex.setVisible(client,false)
+            claude.setVisible(client,false)
+        }
     }
 }

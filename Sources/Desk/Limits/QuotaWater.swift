@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A card has at most two 104 pt wells. Only Codex supplies a measured level.
+/// A card has at most two 104 pt wells. Codex and Claude supply measured levels.
 struct QuotaRing: Equatable {
     struct Period: Hashable {
         let slot: Int
@@ -15,21 +15,49 @@ struct QuotaRing: Equatable {
 
     init(provider: LimitProvider, fraction: Double?, slot: Int, name: String, reset: Date?) {
         self.provider = provider
-        if provider == .codex, let fraction, fraction.isFinite, (0...1).contains(fraction) {
+        if provider.live, let fraction, fraction.isFinite, (0...1).contains(fraction) {
             level = fraction
         } else {
             level = nil
         }
-        period = Period(slot: slot, name: name, reset: provider == .codex ? reset : nil, measured: level != nil)
+        period = Period(slot: slot, name: name, reset: provider.live ? reset : nil, measured: level != nil)
     }
 
     init(_ quota: InkQuota, index: Int) {
-        self.init(provider: .codex, fraction: quota.readableFraction, slot: quota.window ?? index,
+        self.init(provider: quota.provider, fraction: quota.readableFraction, slot: quota.window ?? index,
                   name: quota.label, reset: quota.cycleEnd)
     }
 
     static func center(_ index: Int, count: Int) -> CGFloat {
         count == 1 ? 160 : 85 + 150 * CGFloat(index)
+    }
+}
+
+/// One liquid for both providers. Only its hue tells them apart.
+struct QuotaPalette {
+    let edge: Color
+    let crest: Color
+    let body: Color
+    let foot: Color
+    let rear: Color
+    let well: Color
+
+    init(_ provider: LimitProvider) {
+        if provider == .claude {
+            edge = InkColor.hex(0xF6A47D)
+            crest = InkColor.hex(0xDE7848)
+            body = InkColor.hex(0x9A4420)
+            foot = InkColor.hex(0x552310)
+            rear = InkColor.hex(0xB85B30)
+            well = InkColor.hex(0x29170F)
+        } else {
+            edge = InkColor.hex(0xE47793)
+            crest = InkColor.hex(0xCE4169)
+            body = InkColor.hex(0x8B1E3F)
+            foot = InkColor.hex(0x501226)
+            rear = InkColor.hex(0xA83458)
+            well = InkColor.hex(0x29101B)
+        }
     }
 }
 
@@ -131,7 +159,7 @@ private struct QuotaFlow: View {
                     let ring = water.rings[i]
                     if let target = ring.level {
                         let level = running ? change?.value(i, target: target, at: now) ?? target : target
-                        QuotaLiquid(level: level, time: QuotaWater.flows(level, live: running) ? now : water.time,
+                        QuotaLiquid(provider: ring.provider, level: level, time: QuotaWater.flows(level, live: running) ? now : water.time,
                                     right: i == 1)
                             .equatable()
                             .frame(width: 104, height: 104)
@@ -158,8 +186,9 @@ private struct QuotaBezel: View {
 
     var body: some View {
         let tint = provider.ringTint
-        let edge = provider == .codex ? InkColor.hex(0xE47793) : tint
-        let base = provider == .codex ? InkColor.hex(0x29101B) : tint.opacity(0.08)
+        let palette = QuotaPalette(provider)
+        let edge = provider.live ? palette.edge : tint
+        let base = provider.live ? palette.well : tint.opacity(0.08)
         Circle()
             .fill(LinearGradient(colors: [base, InkColor.hex(0x100E13)],
                                  startPoint: .top, endPoint: .bottom))
@@ -174,6 +203,7 @@ private struct QuotaBezel: View {
 }
 
 private struct QuotaLiquid: View, Equatable {
+    let provider: LimitProvider
     let level: Double
     let time: Double
     let right: Bool
@@ -183,9 +213,8 @@ private struct QuotaLiquid: View, Equatable {
             guard level > 0 else { return }
             let center = QuotaWave.baseline(level)
             let strength = QuotaWave.amplitude(level)
-            let edge = InkColor.hex(0xE47793)
-            let body = InkColor.hex(0x8B1E3F)
-            let foot = InkColor.hex(0x501226)
+            let palette = QuotaPalette(provider)
+            let edge = palette.edge, body = palette.body, foot = palette.foot
             let bounds = CGRect(origin: .zero, size: size)
             context.clip(to: Path(ellipseIn: bounds))
             if level >= 1 {
@@ -208,11 +237,11 @@ private struct QuotaLiquid: View, Equatable {
                 shape.addLine(to: CGPoint(x: 0, y: size.height))
                 shape.closeSubpath()
                 if rear {
-                    context.fill(shape, with: .color(InkColor.hex(0xA83458).opacity(0.68)))
+                    context.fill(shape, with: .color(palette.rear.opacity(0.68)))
                     context.stroke(line, with: .color(edge.opacity(0.6)), lineWidth: 0.9)
                 } else {
                     let sheen = Gradient(stops: [
-                        .init(color: InkColor.hex(0xCE4169), location: 0),
+                        .init(color: palette.crest, location: 0),
                         .init(color: body, location: 0.4),
                         .init(color: foot, location: 1)
                     ])

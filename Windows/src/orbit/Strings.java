@@ -110,6 +110,18 @@ final class Strings {
         labels.put("Bu aya bir harcama ekle","Add this month’s first expense");
         labels.put("Bu ekranda yeterli boş alan yok.","There isn’t enough space on this display.");
         labels.put("Bu gün için kayıt yok","No entries on this date");
+        labels.put("Oturum","Session");
+        labels.put("· haftalık","· weekly");
+        labels.put("Orbit’in Claude bağlantısı kesilsin mi?","Disconnect Claude from Orbit?");
+        labels.put("Claude’a bağlanıyor…","Connecting to Claude…");
+        labels.put("Claude Code denetleniyor.","Checking Claude Code.");
+        labels.put("Claude Code’da giriş yaptıysan bağlan.","Connect if Claude Code is signed in.");
+        labels.put("Anthropic imzalı claude.exe seç","Select claude.exe signed by Anthropic");
+        labels.put("Claude Code’da giriş yap, sonra bağlan.","Sign in to Claude Code, then connect.");
+        labels.put("Claude Code imzası doğrulanamadı.","Can’t verify the Claude Code signature.");
+        labels.put("Claude Code’u güncelle, sonra bağlan.","Update Claude Code, then connect.");
+        labels.put("Bu oturumda Claude aboneliği yok.","No Claude subscription in this session.");
+        labels.put("Limitler alınamadı. Yeniden denenecek.","Couldn’t get limits. Retrying soon.");
         labels.put("Bu hesap için limit bildirilmedi.","No limits reported for this account.");
         labels.put("Bu kart ve ayarları kaldırılsın mı?","Remove this card and its settings?");
         labels.put("Bu konum açılsın mı?","Open this location?");

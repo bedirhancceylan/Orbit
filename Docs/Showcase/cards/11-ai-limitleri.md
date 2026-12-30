@@ -2,17 +2,14 @@
 
 [Ink 01](../README.md#kartlar) · **macOS** · [Windows’ta AI limitleri](#windows)
 
-<img src="../assets/cards/chat-claude.png" width="320" alt="Soldaki Chat halkasında haftalık Codex hakkının yüzde 42’si kalmış. Sağdaki Claude halkasında Web’de aç düğmesi var.">
-<img src="../assets/cards/chat-claude.webp" width="320" alt="Haftalık kalan hak yüzde 42’de sabitken yalnızca Chat’in bordo su yüzeyi akıyor.">
-
-*SwiftUI kartı, örnek veriler · [Sabit görsel](../assets/cards/chat-claude.png) · [Hareketli örnek](../assets/cards/chat-claude.webp) · [Önizleme kapsamı](../../Validation.md)*
-
 ## Aynı kartta Chat ve Claude
 
 Mac’te kartın sağ üstündeki **…** menüsünden **Codex** ve **Claude** seç. Hangi sırayla seçersen seç, **Chat** solda ve **Claude** sağda görünür.
 
 - **Chat** halkasındaki yüzde, ChatGPT ile bağlandığın Codex hesabının haftalık kalan hakkını gösterir. Örnekte %42 kalmış. Halkaya tıklayarak diğer dönemleri ve yenilenme zamanlarını gör. Geri okuna basarak iki sağlayıcıya dön.
-- **Claude** halkasında **Web’de aç** ile kullanım sayfana git. Hesap bilgilerin tarayıcıda kalır. Orbit bu halkada canlı oran göstermez. Cursor ve GitHub Copilot da kendi kullanım panellerini açar.
+- **Claude** halkasındaki turuncu sıvı, Claude aboneliğinin haftalık kalan hakkını gösterir. **Bağlan** ile [Claude Code üzerinden bir kez giriş yap](../../Limits.md#claude). Halkaya tıklayınca oturum ve haftalık limitler, sol üstteki okla varsa modele özel limitler açılır.
+- Adın altındaki satır kısa dönemdeki kalan hakkı yazar. İki halka ayrı hesaplardan beslenir. Birindeki hata diğerini etkilemez.
+- Cursor ve GitHub Copilot kendi kullanım panellerini tarayıcıda açar.
 
 ## Tek sağlayıcıyla dönemleri karşılaştır
 
@@ -25,10 +22,7 @@ Mac’te kartın sağ üstündeki **…** menüsünden **Codex** ve **Claude** s
 
 ## AI Limits · Rings
 
-<img src="../assets/cards/chat-claude-en.png" width="320" alt="The left Chat ring shows 42% of the weekly Codex allowance remaining. Claude opens the usage page in a browser.">
-<img src="../assets/cards/chat-claude-en.webp" width="320" alt="The burgundy surface moves while the weekly percentage and Claude action stay in place.">
-
-Select **Codex** and **Claude** in the card menu. **Chat** shows your remaining weekly Codex allowance. Select it to see other periods and reset times. **Open in browser** takes you to Claude’s usage page. Set the second provider to **None** to see [Codex periods side by side](../assets/cards/codex-halkalar-en.png).
+Select **Codex** and **Claude** in the card menu. **Chat** shows your remaining weekly Codex allowance. Select it to see other periods and reset times. **Claude** shows your remaining weekly Claude allowance in orange once you sign in through Claude Code. Set the second provider to **None** to see [Codex periods side by side](../assets/cards/codex-halkalar-en.png).
 
 <a name="windows"></a>
 

@@ -13,8 +13,8 @@ final class QuotaWaterTests: XCTestCase {
     }
 
     @MainActor private func pair(_ data: LimitReading, time: Double = 0.65) -> PairedLimits {
-        PairedLimits(providers: [.claude, .codex], weekly: data.weekly(at: now), actionTitle: nil,
-                     live: false, select: { _ in }, date: now, measured: data.date, time: time)
+        PairedLimits(providers: [.claude, .codex], data: [.codex: .init(weekly: data.weekly(at: now), measured: data.date)],
+                     live: false, select: { _ in }, date: now, time: time)
     }
 
     @MainActor func testProviderAndWindowOrderDoNotChangeTheReading() {
@@ -34,14 +34,14 @@ final class QuotaWaterTests: XCTestCase {
         XCTAssertEqual(QuotaRing.center(0, count: 2) + QuotaRing.center(1, count: 2), 320)
     }
 
-    @MainActor func testOnlyVisiblePartialCodexLevelsNeedFrames() {
+    @MainActor func testOnlyVisiblePartialMeasuredLevelsNeedFrames() {
         for n: Double? in [nil, -.infinity, .nan, -0.01, 0, 0.42, 1, 1.01] {
             for provider in LimitProvider.allCases {
                 let ring = QuotaRing(provider: provider, fraction: n, slot: 0, name: "weekly", reset: nil)
-                if provider != .codex { XCTAssertNil(ring.level) }
+                if provider == .cursor || provider == .copilot { XCTAssertNil(ring.level) }
                 for live in [false, true] {
                     let drawing = QuotaWater(rings: [ring], y: 66, time: 0, live: live)
-                    XCTAssertEqual(drawing.running, live && provider == .codex && n == 0.42)
+                    XCTAssertEqual(drawing.running, live && provider.live && n == 0.42)
                 }
             }
         }
@@ -49,8 +49,8 @@ final class QuotaWaterTests: XCTestCase {
         XCTAssertNil(pair(empty).rings.first?.level)
         let stale = LimitReading(windows: report().windows, date: now - 900)
         XCTAssertNil(pair(stale).rings.first?.level)
-        let hidden = PairedLimits(providers: [.codex, .claude], weekly: report().weekly(at: now),
-                                  actionTitle: "Connect", live: true, select: { _ in }, date: now)
+        let hidden = PairedLimits(providers: [.codex, .claude],
+                                  data: [.codex: .init(weekly: report().weekly(at: now), actionTitle: "Connect")], live: true, select: { _ in }, date: now)
         XCTAssertTrue(hidden.rings.allSatisfy { $0.level == nil })
     }
 
@@ -116,8 +116,9 @@ final class QuotaWaterTests: XCTestCase {
         for english in [false, true] {
             OrbitLanguage.english = english
             var taps = [LimitProvider]()
-            let card = PairedLimits(providers: [.claude, .codex], weekly: report().weekly(at: now),
-                                    actionTitle: nil, live: false, select: { taps.append($0) }, date: now)
+            let connect = english ? "Connect" : "Bağlan"
+            let card = PairedLimits(providers: [.claude, .codex],
+                                    data: [.codex: .init(weekly: report().weekly(at: now)), .claude: .init(actionTitle: connect)], live: false, select: { taps.append($0) }, date: now)
             let host = NSHostingView(rootView: card.environment(\.accessibilityEnabled, true))
             let bounds = CGRect(x: 0, y: 0, width: 320, height: 168)
             let panel = NSPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel],
@@ -140,7 +141,7 @@ final class QuotaWaterTests: XCTestCase {
                     XCTAssertTrue(value.hasPrefix(english ? "42%" : "%42"))
                 } else {
                     XCTAssertTrue(name.contains("Claude"))
-                    XCTAssertEqual(value, english ? "Open in browser" : "Web’de aç")
+                    XCTAssertEqual(value, connect)
                 }
                 XCTAssertTrue(item.accessibilityPerformPress?() == true)
             }

@@ -106,7 +106,9 @@ Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 s
 
 Codex için desteklenen imzalı uygulamada bağlantıyı aç. Kalan payı kontrol et. Dönem halkasını seçtiğinde varsa yenilenme zamanını görürsün. Yenileme sürerken geçerli ölçüm yoksa yüzde gösterilmez.
 
-Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Claude kullanımı, Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.
+Claude için önce Claude Code’da giriş yap, sonra **Claude → Bağlan** seç. Oturum, haftalık ve varsa modele özel limitler geri sayımla birlikte görünür.
+
+Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.
 
 ## Müziği denetleme
 

@@ -23,21 +23,27 @@ enum LimitTransport {
         return ["PATH":"/usr/bin:/bin","HOME":userHome.path,"CODEX_HOME":sessionHome.path,
                 "TMPDIR":temporaryDirectory.path,"LANG":"en_US.UTF-8"]
     }
+    /// A private folder that belongs to Orbit, never the user's own tool home.
+    static func sessionFolder(_ name:String) throws -> URL {
+        let fm=FileManager.default
+        guard let support=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask).first else {throw LimitFailure.storage}
+        let folder=support.appendingPathComponent(name,isDirectory:true)
+        do {
+            try fm.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        } catch {throw LimitFailure.storage}
+        guard let attributes=try? fm.attributesOfItem(atPath:folder.path),
+              attributes[.type] as? FileAttributeType == .typeDirectory,
+              attributes[.ownerAccountID] as? UInt32 == getuid(),
+              let permissions=attributes[.posixPermissions] as? Int,permissions & 0o077 == 0 else {throw LimitFailure.storage}
+        return folder
+    }
     static func run(_ action:LimitsRPC.Action, open:@escaping @MainActor (URL)->Bool, stream:LimitStream?=nil) -> Response {
         var rpc=LimitsRPC(action)
         do {
             guard let cli=CodexExecutable.locate() else {throw LimitFailure.missingCLI}
             guard !Task.isCancelled else {throw CancellationError()}
             let fm=FileManager.default
-            guard let support=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask).first else {throw LimitFailure.storage}
-            let sessionHome=support.appendingPathComponent("Orbit-Codex",isDirectory:true)
-            do {
-                try fm.createDirectory(at:sessionHome,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-            } catch {throw LimitFailure.storage}
-            guard let attributes=try? fm.attributesOfItem(atPath:sessionHome.path),
-                  attributes[.type] as? FileAttributeType == .typeDirectory,
-                  attributes[.ownerAccountID] as? UInt32 == getuid(),
-                  let permissions=attributes[.posixPermissions] as? Int,permissions & 0o077 == 0 else {throw LimitFailure.storage}
+            let sessionHome=try sessionFolder("Orbit-Codex")
             let process=Process(), input=Pipe(), output=Pipe()
             process.executableURL=cli
             process.currentDirectoryURL=sessionHome
@@ -142,12 +148,32 @@ enum LimitTransport {
     }
 }
 
-/// One connection per local Orbit user, even with multiple cards and profiles.
+/// How often one provider may be asked. Codex pushes changes and is checked
+/// once a minute. Claude Code answers from its own copy for a minute, so a
+/// reading every two minutes is always a new one. Its reply does not separate
+/// a rate limit from a lost connection, so every retry starts slowly.
+struct LimitCadence {
+    let refresh:TimeInterval
+    let floor:TimeInterval
+    let retry:TimeInterval
+    let ceiling:TimeInterval
+}
+extension LimitProvider {
+    /// Only these providers can supply a measured level.
+    var live:Bool {self == .codex || self == .claude}
+    var cadence:LimitCadence {
+        self == .claude ? .init(refresh:120,floor:75,retry:75,ceiling:1800) : .init(refresh:60,floor:0,retry:5,ceiling:300)
+    }
+}
+
+/// One connection per provider and local Orbit user, even with multiple cards
+/// and profiles. A failure of one never touches the other's session.
 /// Only the explicit opt-in survives restarts. Quotas stay in memory.
 @MainActor final class LimitSession: ObservableObject {
     static let shared=LimitSession()
-    private static let refreshInterval:TimeInterval=60
-    private static let optIn="Orbit.CodexLimits.connected"
+    static let claude=LimitSession(provider:.claude)
+    let provider:LimitProvider
+    private let optIn:String
     @Published private(set) var connected:Bool
     @Published private(set) var busy=false
     @Published private(set) var authorizing=false
@@ -175,19 +201,23 @@ enum LimitTransport {
     private let supportsStream:Bool
     private let clock:()->Date
 
-    convenience init(defaults:UserDefaults = .standard,runner:Runner?=nil) {
+    convenience init(provider:LimitProvider = .codex,defaults:UserDefaults = .standard,runner:Runner?=nil) {
         if let runner {
-            self.init(defaults:defaults,streaming:false,clock:{ Date() },transport:{ action,open,_ in runner(action,open) })
+            self.init(defaults:defaults,streaming:false,clock:{ Date() },provider:provider,transport:{ action,open,_ in runner(action,open) })
+        } else if provider == .claude {
+            self.init(defaults:defaults,streaming:false,clock:{ Date() },provider:provider,transport:ClaudeTransport.run)
         } else {
             self.init(defaults:defaults,streaming:true,clock:{ Date() },transport:LimitTransport.run)
         }
     }
-    init(defaults:UserDefaults,streaming:Bool,clock:@escaping ()->Date,transport:@escaping Transport) {
+    init(defaults:UserDefaults,streaming:Bool,clock:@escaping ()->Date,provider:LimitProvider = .codex,transport:@escaping Transport) {
+        self.provider=provider
         self.defaults=defaults
+        optIn=provider == .claude ? "Orbit.ClaudeLimits.connected":"Orbit.CodexLimits.connected"
         self.clock=clock
         self.transport=transport
         self.supportsStream=streaming
-        connected=defaults.bool(forKey:Self.optIn)
+        connected=defaults.bool(forKey:optIn)
     }
     deinit {
         wakeup?.cancel()
@@ -198,7 +228,7 @@ enum LimitTransport {
     func setVisible(_ id:UUID,_ visible:Bool) {
         if visible {
             guard visibleCards.insert(id).inserted,visibleCards.count==1 else{return}
-            if supportsStream {
+            if supportsStream || provider == .claude {
                 let center=NSWorkspace.shared.notificationCenter
                 wakeObserver=center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in
                     Task { @MainActor in self?.resume() }
@@ -220,10 +250,12 @@ enum LimitTransport {
     func suspend() {
         sleeping=true
         cancelWakeup()
-        if stream != nil {stop()}
+        // A sign-in in the browser outlives the screen going to sleep.
+        if stream != nil || (provider == .claude && busy && !authorizing) {stop()}
     }
     func resume() {
         sleeping=false
+        guard supportsStream else {refreshIfDue();return}
         guard !visibleCards.isEmpty,connected,!busy else{return}
         perform(.refresh)
     }
@@ -245,7 +277,7 @@ enum LimitTransport {
     private func nextRead(_ now:Date) -> Date {
         if let retryAt {return retryAt}
         guard let start=lastAttempt,now>=start else{return now}
-        let regular=start+Self.refreshInterval
+        let regular=start+provider.cadence.refresh
         // Never retry an already-expired period repeatedly. Its one check
         // shares the first eligible read with all other visible cards.
         let resets=(reading?.windows.compactMap(\.reset) ?? []) + [reading?.unmeasured?.reset].compactMap{$0}
@@ -268,14 +300,20 @@ enum LimitTransport {
         cancelWakeup()
     }
     func cancel() {stop()}
+    /// Forget a missing tool once its download page is open, so that the next
+    /// click looks for it again.
+    func dismissMissingTool() {
+        guard !busy,failure == .missingCLI || failure == .outdatedCLI else {return}
+        failure=nil
+    }
     private func authenticate() {
         guard !connected else{return}
         connected=true
-        defaults.set(true,forKey:Self.optIn)
+        defaults.set(true,forKey:optIn)
     }
     private func clearAccount() {
         connected=false
-        defaults.removeObject(forKey:Self.optIn)
+        defaults.removeObject(forKey:optIn)
         reading=nil
         retryAt=nil
         lastAttempt=nil
@@ -323,6 +361,10 @@ enum LimitTransport {
             guard !busy else{return}
             if let retryAt,retryAt>now {schedule(retryAt);return}
             retryAt=nil
+            if let last=lastAttempt,now>=last,now.timeIntervalSince(last)<provider.cadence.floor {
+                schedule(last+provider.cadence.floor)
+                return
+            }
             if let stream {
                 cancelWakeup()
                 busy=true
@@ -343,6 +385,8 @@ enum LimitTransport {
         busy=true
         failure=nil
         lastAttempt=now
+        // Claude Code opens the browser on its own, without a callback.
+        authorizing=provider == .claude && action == .connect
         revision+=1
         let expected=revision
         let channel:LimitStream? = supportsStream && action != .logout && !visibleCards.isEmpty ?
@@ -385,7 +429,7 @@ enum LimitTransport {
         failure=result.failure
         if connected,let error=result.failure,(error == .service || error == .timeout || result.retryDelay != nil) {
             failures=min(failures+1,7)
-            let seconds=min(300.0,5*pow(2.0,Double(failures-1)))
+            let seconds=min(provider.cadence.ceiling,provider.cadence.retry*pow(2.0,Double(failures-1)))
             retryAt=now+max(seconds,result.retryDelay ?? 0)
         } else {
             retryAt=nil

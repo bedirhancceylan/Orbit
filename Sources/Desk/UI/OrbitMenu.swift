@@ -163,21 +163,21 @@ extension Desktop: UNUserNotificationCenterDelegate {
     }
 }
 private struct LimitAccountSettings:View {
-    @ObservedObject private var model=LimitSession.shared
+    @ObservedObject var model:LimitSession
     @State private var confirm=false
     var body:some View {
         if model.connected {
             HStack {
-                Label(orbitText("Codex bağlı","Codex connected"),systemImage:"checkmark.circle")
+                Label(orbitText("\(model.provider.name) bağlı","\(model.provider.name) connected"),systemImage:"checkmark.circle")
                 Spacer()
                 Button(orbitText("Çıkış yap…","Sign out…")){confirm=true}.disabled(model.busy)
-            }.alert(orbitText("Orbit’teki Codex oturumu kapatılsın mı?","Sign out of Codex in Orbit?"),isPresented:$confirm){
+            }.alert(model.provider.signOutQuestion,isPresented:$confirm){
                 Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
                 Button(orbitText("Çıkış yap","Sign out"),role:.destructive){model.perform(.logout)}
             } message:{
-                Text(orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Editöründeki oturum açık kalır.","Disconnect all Orbit widgets on this Mac. Your editor stays signed in."))
+                Text(model.provider.signOutNote)
             }
-            if let failure=model.failure {Text(failure.message).font(.caption).foregroundStyle(.secondary)}
+            if let failure=model.failure {Text(failure.message(for:model.provider)).font(.caption).foregroundStyle(.secondary)}
         }
     }
 }
@@ -319,7 +319,8 @@ struct OrbitSettings:View {
                 desk.settingsVisible=false
                 DispatchQueue.main.async {desk.showCommunity()}
             }.buttonStyle(ShellButton())
-            LimitAccountSettings()
+            LimitAccountSettings(model:.shared)
+            LimitAccountSettings(model:.claude)
             if let local=try? MacProfile.read(desk.profileURL),local.host==nil {
                 Divider()
                 Button(orbitText("Yerel oturumu kapat ve Orbit’ten çık","Sign out locally and quit Orbit")) {signOut(local)}

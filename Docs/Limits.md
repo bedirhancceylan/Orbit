@@ -26,11 +26,38 @@ Hata sürerse Spotlight’tan **Anahtar Zinciri Erişimi** uygulamasını aç. O
 
 Orbit, [Codex’in `keyring` seçeneğini](https://learn.chatgpt.com/docs/auth) zorunlu tutar. Güvenli kayıt başarısız olursa oturum bilgilerini düz metin dosyasına yazmaz. Kart hata türünü gösterir ve sağlayıcının ham hata metnini saklamaz.
 
+## Claude
+
+Kart, Pro ve Max aboneliğinin **kalan** kullanımını gösterir. Haftalık hakkının %6’sını kullandıysan kartta %94 görünür. Oturum, haftalık ve hesabın bildiriyorsa modele özel limitler ayrı satırlardır.
+
+### Mac’te bağlan
+
+1. [Claude Code](https://code.claude.com/docs/en/setup) kurulu değilse kur. Sürüm 2.1.273 veya üstü olmalı. Orbit bilinen kurulum konumlarına ve VS Code uzantısına bakar. Yalnızca Anthropic imzası doğrulanan programı çalıştırır.
+2. **Claude → Claude Code ile giriş yap** düğmesine bas ve açılan tarayıcıda girişi tamamla. Girişi Claude Code yönetir. Orbit parola, çerez veya erişim anahtarı almaz.
+3. Bir kez giriş yapman yeterli. Oturum, Orbit’e ayrılmış bir kayıtla macOS Anahtar Zinciri’nde kalır ve Orbit yeniden açıldığında kullanılır. Kendi Claude Code oturumun bundan etkilenmez. Claude oturumun süresi dolduğunda kart yeniden giriş ister.
+
+Anahtar Zinciri kaydı reddederse Claude Code oturumu bir dosyaya yazar. Orbit bu durumda oturumu kapatır ve hatayı gösterir.
+
+### Windows’ta bağlan
+
+Claude Code, Windows’ta oturumunu [kendi profil klasöründeki bir dosyada](https://code.claude.com/docs/en/authentication#credential-management) saklar. Windows kimlik bilgisi deposunu kullanmaz. Bu nedenle Orbit Windows’ta yeni bir oturum açmaz ve bu dosyayı okumaz. Önce Claude Code’da kendin giriş yap, sonra kartta **Claude → Bağlan** seç. Program standart konumda değilse `claude.exe` dosyasını seçmen istenir. **Bağlantıyı kes** yalnızca Orbit’i ayırır.
+
+### Veriler nasıl alınır
+
+Orbit, Claude Code’un [`/usage` raporunu](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusagereport) çalıştırır ve yalnızca yapılandırılmış limit satırlarını okur. Komut bir modele ileti göndermez, kullanım hakkından düşmez ve API ücreti oluşturmaz. Anthropic bu raporun biçimini deneysel olarak tanımlar. Biçim değişirse kart tahmini bir oran göstermez, hatayı bildirir.
+
+- Kart görünürken limitler iki dakikada bir okunur. Claude Code aynı yanıtı bir dakika boyunca yinelediği için daha sık istek yeni bilgi getirmez. Geri sayım her saniye ilerler.
+- Okuma başarısız olursa Orbit 75 saniyeden başlayıp en çok 30 dakikaya kadar artan aralıklarla yeniden dener. Rapor, istek sınırı ile bağlantı kopmasını ayırmaz.
+- Son geçerli ölçüm en çok 15 dakika gösterilir. Sonrasında oranın yerini **—** alır.
+- Claude ve Codex bağlantıları ayrıdır. Birindeki hata, bekleme veya çıkış diğerini değiştirmez.
+
 ## Diğer hesaplar
 
-[Claude](https://claude.ai/settings/usage), [Cursor](https://cursor.com/dashboard/spending) ve [GitHub Copilot](https://github.com/settings/copilot) seçenekleri sağlayıcının sayfasını tarayıcıda açar. Girişi orada yap. Orbit çerezlerini okumaz. Bu üç hesap için kart içinde canlı oran yoktur. Görünen kullanım bilgisi plana ve kurum izinlerine bağlıdır.
+[Cursor](https://cursor.com/dashboard/spending) ve [GitHub Copilot](https://github.com/settings/copilot) seçenekleri sağlayıcının sayfasını tarayıcıda açar. Girişi orada yap. Orbit çerezlerini okumaz. Bu iki hesap için kart içinde canlı oran yoktur. Görünen kullanım bilgisi plana ve kurum izinlerine bağlıdır.
 
 ## Doğrulama
+
+[Claude testleri](../Tests/Limits/ClaudeLimitsTests.swift) örnek raporlarla yüzde hesabını, eksik verileri, oturumun bitmesini, iki sağlayıcının bağımsızlığını, yeniden açılışı ve yeniden denemeyi denetler. Bu testler Claude Code’u başlatmaz ve gerçek hesap kullanmaz.
 
 [Eşzamanlama testleri](../Tests/Limits/LimitSyncTests.swift) örnek veriler ve yerel iletişim kanallarıyla çalışır. Birden çok kartı, gecikmiş yanıtları, dönem değişimini, yeniden denemeyi ve oturum kapatmayı sınamak için `swift test --filter LimitSyncTests` çalıştırabilirsin. Bu testler Codex’i başlatmaz.
 

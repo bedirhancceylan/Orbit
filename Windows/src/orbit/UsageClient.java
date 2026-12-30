@@ -14,14 +14,14 @@ import java.util.concurrent.TimeUnit;
 import static orbit.UsageProtocol.*;
 
 /** One bounded transaction. The signed client owns OAuth and Windows Credential Manager. */
-final class UsageClient {
-    private volatile boolean stopped;
+class UsageClient {
+    volatile boolean stopped;
     private volatile Process verifier;
     private volatile Process server;
 
     // No path is interpolated into command text. Keep the checked executable open
     // without write/delete sharing until Windows has loaded the verified image.
-    private static final String CHECK = """
+    private static final String VERIFY = """
         $ErrorActionPreference = 'Stop'
         $path = $env:ORBIT_SELECTED
         if ([IO.DriveInfo]::new([IO.Path]::GetPathRoot($path)).DriveType -ne 'Fixed') { exit 1 }
@@ -30,7 +30,14 @@ final class UsageClient {
             $signature = Get-AuthenticodeSignature -LiteralPath $path
             if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode') { exit 1 }
             $publisher = $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
-            if ($publisher -notin @('OpenAI, L.L.C.', 'OpenAI, LLC', 'OpenAI OpCo, LLC', 'OpenAI, Inc.')) { exit 1 }
+            if ($publisher -notin @(PUBLISHERS)) { exit 1 }
+            FOLDER
+            [Console]::WriteLine('OK')
+            [Console]::Out.Flush()
+            [void][Console]::ReadLine()
+        } finally { $lock.Dispose() }
+        """;
+    private static final String FOLDER = """
             $user = [Security.Principal.WindowsIdentity]::GetCurrent().User
             $dir = $env:CODEX_HOME
             if (-not [IO.Directory]::Exists($dir)) {
@@ -46,18 +53,18 @@ final class UsageClient {
             foreach ($rule in $access.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
                 if ($rule.AccessControlType -eq 'Allow' -and $rule.IdentityReference -ne $user) { exit 1 }
             }
-            [Console]::WriteLine('OK')
-            [Console]::Out.Flush()
-            [void][Console]::ReadLine()
-        } finally { $lock.Dispose() }
         """;
+    static String verification(String publishers, boolean folder) {
+        return VERIFY.replace("PUBLISHERS", publishers).replace("FOLDER", folder ? FOLDER : "");
+    }
+    private static final String CHECK = verification("'OpenAI, L.L.C.', 'OpenAI, LLC', 'OpenAI OpCo, LLC', 'OpenAI, Inc.'", true);
 
-    private static Path local(String key) throws Failure {
+    static Path local(String key) throws Failure {
         String value = System.getenv(key);
         if (value == null || !value.matches("[A-Za-z]:[\\\\/].+")) throw new Failure(ErrorCode.UNSAFE);
         return Path.of(value);
     }
-    private static ProcessBuilder restricted(ProcessBuilder pb, Path root, Path home) {
+    static ProcessBuilder restricted(ProcessBuilder pb, Path root, Path home) {
         var env = pb.environment();
         env.clear();
         for (String key : List.of("SystemRoot", "WINDIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP")) {
@@ -68,7 +75,7 @@ final class UsageClient {
         env.put("CODEX_HOME", home.toString());
         return pb.redirectError(ProcessBuilder.Redirect.DISCARD);
     }
-    private synchronized Process launch(ProcessBuilder process, boolean check) throws IOException {
+    synchronized Process launch(ProcessBuilder process, boolean check) throws IOException {
         if (stopped) throw new Failure(ErrorCode.SERVICE);
         Process child = process.start();
         if (check) verifier = child;

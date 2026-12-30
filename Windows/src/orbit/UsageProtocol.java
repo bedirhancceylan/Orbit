@@ -13,8 +13,12 @@ import java.util.regex.Pattern;
 final class UsageProtocol {
     private UsageProtocol() {}
     enum Action { CONNECT, REFRESH, LOGOUT }
-    record Window(double remaining, int minutes, long resetSeconds) {}
-    enum ErrorCode { SIGNED_OUT, UNAVAILABLE, UNSAFE, SERVICE }
+    /** A named window is a session or a model limit, not described by its length alone. */
+    record Window(double remaining, int minutes, long resetSeconds, String name) {
+        static final String SESSION = "session";
+        Window(double remaining, int minutes, long resetSeconds) { this(remaining, minutes, resetSeconds, ""); }
+    }
+    enum ErrorCode { SIGNED_OUT, UNAVAILABLE, UNSAFE, SERVICE, OUTDATED, UNSUPPORTED }
     static final class Failure extends IOException {
         private static final long serialVersionUID = 1;
         final ErrorCode kind;
@@ -138,11 +142,12 @@ final class UsageProtocol {
                 return result;
             }
             if (eat('[')) {
+                var items = new ArrayList<Object>(); // A JSON null stays a null entry.
                 if (!eat(']')) {
-                    do { value(depth + 1); } while (eat(','));
+                    do { items.add(value(depth + 1)); } while (eat(','));
                     if (!eat(']')) throw new Failure(ErrorCode.SERVICE);
                 }
-                return List.of(); // Array contents are irrelevant to account and quota.
+                return items;
             }
             if (eat('"')) return string();
             if (line.startsWith("true", pos)) { pos += 4; return true; }

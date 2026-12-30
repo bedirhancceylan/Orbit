@@ -23,10 +23,29 @@ extension Tile {
 extension LimitReading {
     func weekly(at date:Date)->LimitWindowDisplay? {
         guard !isStale(at:date) else{return nil}
-        let week=windows.firstIndex{$0.minutes==10080}.map{firstIndex+$0}
+        let week=windows.firstIndex{$0.minutes==10080 && $0.scope==nil}.map{firstIndex+$0}
             ?? (unmeasured?.minutes == 10080 ? unmeasured?.index:nil)
         guard let week else{return nil}
         return presentation(at:date).first{$0.id==week}
+    }
+    /// The current session, or the shorter period of a provider without one.
+    func session(at date:Date)->LimitWindowDisplay? {
+        guard !isStale(at:date) else{return nil}
+        let index=windows.firstIndex{$0.scope == .session}
+            ?? windows.firstIndex{$0.scope==nil && ($0.minutes.map{$0<10080} ?? false)}
+        guard let index else{return nil}
+        return presentation(at:date).first{$0.id==firstIndex+index}
+    }
+    /// The tabbed card has room for three meters. Keep the session and the
+    /// week, then the model-specific limit that is closest to running out.
+    func featured(at date:Date)->[LimitWindowDisplay] {
+        let rows=presentation(at:date)
+        guard rows.count>3 else{return rows}
+        let named=Set(windows.indices.filter{if case .named = windows[$0].scope {return true};return false}.map{firstIndex+$0})
+        let plain=rows.filter{!named.contains($0.id)}.prefix(3)
+        let scoped=rows.filter{named.contains($0.id)}.sorted{($0.remaining ?? 100)<($1.remaining ?? 100)}.prefix(3-plain.count)
+        let shown=Set((plain+scoped).map(\.id))
+        return rows.filter{shown.contains($0.id)}
     }
 }
 
@@ -43,30 +62,49 @@ struct RingSelection:View {
     }
 }
 
-/// A browser destination never inherits the other provider's percentage.
+/// What one ring may show. A browser destination has no entry here and never
+/// inherits a percentage, a failure or a reset of the other provider.
+struct LimitRingData {
+    var weekly: LimitWindowDisplay?
+    var session: LimitWindowDisplay?
+    var actionTitle: String?
+    var retry: String?
+    var measured: Date?
+
+    func current(at date: Date) -> Bool {
+        guard actionTitle == nil else { return false }
+        guard let measured else { return true }
+        return date >= measured && date.timeIntervalSince(measured) < 900
+    }
+}
+
 struct PairedLimits: View {
     let providers: [LimitProvider]
-    let weekly: LimitWindowDisplay?
-    let actionTitle: String?
+    let data: [LimitProvider: LimitRingData]
     let live: Bool
     let select: (LimitProvider) -> Void
     var date: Date = .now
-    var retry: String?
-    var measured: Date?
     var browserFailure: LimitProvider?
     var time: Double = 0.65
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    private var value: LimitWindowDisplay? {
-        guard actionTitle == nil, let weekly else { return nil }
-        if let measured, date < measured || date.timeIntervalSince(measured) >= 900 { return nil }
-        return weekly
+    private func weekly(_ provider: LimitProvider) -> LimitWindowDisplay? {
+        guard provider.live, let entry = data[provider], entry.current(at: date) else { return nil }
+        return entry.weekly
+    }
+
+    /// The shorter allowance of the same reading, under the provider's name.
+    private func session(_ provider: LimitProvider) -> String? {
+        guard provider.live, let entry = data[provider], entry.current(at: date),
+              let window = entry.session, !window.refreshing, window.remaining != nil else { return nil }
+        return window.label + " " + window.percentage
     }
 
     var rings: [QuotaRing] {
-        let fraction = value.flatMap { LimitGauge.fraction($0) }
-        return LimitProvider.ringOrder(providers).map { provider in
-            QuotaRing(provider: provider, fraction: fraction, slot: 0, name: "weekly", reset: value?.reset)
+        LimitProvider.ringOrder(providers).map { provider in
+            let value = weekly(provider)
+            return QuotaRing(provider: provider, fraction: value.flatMap { LimitGauge.fraction($0) }, slot: 0,
+                             name: "weekly", reset: value?.reset)
         }
     }
 
@@ -80,7 +118,7 @@ struct PairedLimits: View {
 
     private func action(_ provider: LimitProvider) -> String? {
         if browserFailure == provider { return orbitText("Tekrar dene", "Try again") }
-        if provider == .codex { return actionTitle }
+        if provider.live { return data[provider]?.actionTitle }
         return orbitText("Web’de aç", "Open in browser")
     }
 
@@ -89,29 +127,42 @@ struct PairedLimits: View {
             if browserFailure == provider { return orbitText("Tarayıcı açılamadı, ", "Couldn’t open browser, ") + action }
             return action
         }
+        let value = weekly(provider)
         if value?.refreshing == true { return orbitText("Yenileniyor", "Refreshing") }
         let percentage = value?.percentage ?? "—"
         let amount = percentage == "—" ? orbitText("Ölçüm yok", "No reading") : percentage
-        return [amount, value?.renewal, retry].compactMap { $0 }.joined(separator: ", ")
+        return [amount, value?.renewal, session(provider), data[provider]?.retry].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private func label(_ provider: LimitProvider) -> String {
+        switch provider {
+        case .codex: return orbitText("Codex haftalık kalan hak", "Codex weekly allowance remaining")
+        case .claude: return orbitText("Claude haftalık kalan hak", "Claude weekly allowance remaining")
+        default: return provider.name + ", " + period(provider)
+        }
+    }
+
+    private func symbol(_ provider: LimitProvider, _ action: String) -> String {
+        if browserFailure == provider { return "arrow.clockwise" }
+        if !provider.live || action == LimitProvider.usageAction { return "arrow.up.right" }
+        return action == LimitProvider.installAction ? "arrow.down.circle" : "person.crop.circle"
     }
 
     @ViewBuilder private func content(_ provider: LimitProvider) -> some View {
         let tint = provider.ringTint
-        let codex = provider == .codex
-        let caption = period(provider)
-        let name = codex ? "Chat" : provider.name
-        let label = codex ? orbitText("Codex haftalık kalan hak", "Codex weekly allowance remaining") : name + ", " + caption
-        let help = [label, reading(provider), codex ? measured.map { LimitClock.age($0, at: date) } : nil]
+        let value = weekly(provider), entry = data[provider]
+        let caption = period(provider), brief = session(provider)
+        let name = provider == .codex ? "Chat" : provider.name
+        let soft = provider == .codex ? InkColor.hex(0xFFADC3) : provider == .claude ? InkColor.hex(0xFFCBB2) : tint
+        let help = [label(provider), reading(provider), entry?.measured.map { LimitClock.age($0, at: date) }]
             .compactMap { $0 }.joined(separator: " · ")
         QuotaButton { select(provider) } label: {
             ZStack {
-                if codex { QuotaLegibility(heading: true).position(x: 66, y: 66) }
+                if provider.live { QuotaLegibility(heading: true).position(x: 66, y: 66) }
                 Text(caption).font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(codex ? InkColor.hex(0xFFADC3) : tint).frame(width: 78).position(x: 66, y: 35)
+                    .foregroundStyle(soft).frame(width: 78).position(x: 66, y: 35)
                 if let action = action(provider) {
-                    let web = !codex || actionTitle == LimitProvider.usageAction
-                    let symbol = browserFailure == provider ? "arrow.clockwise" : web ? "arrow.up.right" : "person.crop.circle"
-                    Image(systemName: symbol).font(.system(size: 23, weight: .semibold))
+                    Image(systemName: symbol(provider, action)).font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(tint).position(x: 66, y: 63)
                     Text(action).font(.system(size: 12, weight: .semibold))
                         .frame(width: 88).position(x: 66, y: 86)
@@ -121,20 +172,25 @@ struct PairedLimits: View {
                 } else {
                     let clock = LimitClock.remaining(until: value?.reset, at: date)
                     Text(value?.percentage ?? "—").font(.system(size: 29, weight: .bold, design: .rounded))
+                        .readingChange(value?.percentage, numbers: true)
                         .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: 59)
-                    if let text = retry ?? clock {
+                    if let text = entry?.retry ?? clock {
                         Text(text).font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
+                            .foregroundStyle(entry?.retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
                             .frame(width: 88).position(x: 66, y: 88)
                     }
                 }
-                Text(name).font(.system(size: 15, weight: .bold)).position(x: 66, y: 143)
+                Text(name).font(.system(size: 15, weight: .bold)).position(x: 66, y: brief == nil ? 143 : 135)
+                if let brief {
+                    Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(soft)
+                        .frame(width: 128).position(x: 66, y: 152)
+                }
             }
             .frame(width: 132, height: 160)
             .monospacedDigit().contentShape(Rectangle())
         }
-        .disabled(codex && retry != nil)
-        .accessibilityLabel(Text(verbatim: label))
+        .disabled(entry?.retry != nil)
+        .accessibilityLabel(Text(verbatim: label(provider)))
         .accessibilityValue(Text(verbatim: reading(provider)))
         .accessibilityIdentifier("limits.ring." + provider.rawValue)
         .help(help)

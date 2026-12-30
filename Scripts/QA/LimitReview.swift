@@ -33,7 +33,7 @@ import SwiftUI
                 precondition(!session.busy && session.reading==reading)
             }
             let tile=Tile(PanelID.limits.record(style:.dusk))
-            if state=="website" {tile.limitProvider = .claude}
+            if state=="website" {tile.limitProvider = .cursor}
             for english in [false,true] {
                 OrbitLanguage.english=english
                 for dark in [false,true] {

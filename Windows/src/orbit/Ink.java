@@ -151,6 +151,11 @@ final class Ink {
     }
     static JComponent quota(JComponent source,String period,double percent,String reset,boolean expired,Color color,
                             java.util.function.DoubleSupplier fill){
+        return quota(source,period,percent,reset,expired,color,fill,()->reset);
+    }
+    /** The footer can count down between readings. Selecting the ring still shows the exact time. */
+    static JComponent quota(JComponent source,String period,double percent,String reset,boolean expired,Color color,
+                            java.util.function.DoubleSupplier fill,java.util.function.Supplier<String> footer){
         JButton face=new JButton(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
@@ -189,7 +194,8 @@ final class Ink {
                 g.drawString(period,x-g.getFontMetrics().stringWidth(period)/2,h-(reset.isEmpty()?4:20));
                 if(!reset.isEmpty()){
                     g.setFont(Tools.font(12));g.setColor(CardStyle.SUB);
-                    g.drawString(reset,x-g.getFontMetrics().stringWidth(reset)/2,h-4);
+                    String note=footer.get();
+                    g.drawString(note,x-g.getFontMetrics().stringWidth(note)/2,h-4);
                 }
                 g.dispose();
             }

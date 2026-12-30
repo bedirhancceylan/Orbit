@@ -20,7 +20,7 @@ private extension LimitProvider {
     var details:String {
         switch self {
         case .codex:return orbitText("Kalan yüzdeleri ve yenilenme saatlerini bu kartta takip et.","Track remaining percentages and reset times on this card.")
-        case .claude:return orbitText("Claude hesabında Ayarlar → Kullanım sayfasını aç.","Open Settings → Usage in your Claude account.")
+        case .claude:return orbitText("Claude Code ile bir kez giriş yap. Oturum ve haftalık limitlerin bu kartta görünsün.","Sign in once with Claude Code to see your session and weekly limits on this card.")
         case .cursor:return orbitText("Cursor panelinde plan kullanımını ve harcama sınırını kontrol et.","See plan usage and spending limits on your Cursor dashboard.")
         case .copilot:return orbitText("GitHub hesabında Copilot kullanımını ve plana dahil kredileri gör.","View Copilot usage and included credits on GitHub.")
         }
@@ -30,16 +30,22 @@ private extension LimitProvider {
 struct LimitsFace:View {
     @ObservedObject var tile:Tile
     private let session:LimitSession?
-    init(tile:Tile,session:LimitSession?=nil) {
+    private let claude:LimitSession?
+    init(tile:Tile,session:LimitSession?=nil,claude:LimitSession?=nil) {
         self.tile=tile
         self.session=session
+        self.claude=claude
     }
 
     // This instance is never registered for refresh and cannot reach the CLI.
     private static let illustration=LimitSession(runner:{_,_ in .init()})
 
     var body:some View {
-        ActiveLimitsFace(tile:tile,session:tile.isPreview ? Self.illustration:(session ?? .shared))
+        // A separate identity ends one provider's visibility before the
+        // other's begins. Their sessions never observe each other.
+        let claudeCard=tile.limitProvider == .claude
+        ActiveLimitsFace(tile:tile,session:tile.isPreview ? Self.illustration:claudeCard ? (claude ?? .claude):(session ?? .shared))
+            .id(claudeCard)
             .allowsHitTesting(!tile.isPreview)
     }
 
@@ -66,7 +72,7 @@ private struct ActiveLimitsFace:View {
         return session.reading
     }
     private var provider:LimitProvider {tile.limitProvider}
-    private var native:Bool {provider == .codex && !tile.isPreview}
+    private var native:Bool {provider.live && !tile.isPreview}
     private var warning:LimitFailure? {browserFailed ? .browser : native ? session.failure : nil}
 
     var body:some View {
@@ -80,8 +86,8 @@ private struct ActiveLimitsFace:View {
                         .disabled(session.busy || session.retryBlocked).help(orbitText("Yenile","Refresh"))
                         .accessibilityLabel(orbitText("Yenile","Refresh"))
                     Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:28,height:28).contentShape(Rectangle())}
-                        .disabled(session.busy).help(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
-                        .accessibilityLabel(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
+                        .disabled(session.busy).help(provider.signOut)
+                        .accessibilityLabel(provider.signOut)
                 }
                 Button {dashboard()} label:{Image(systemName:"arrow.up.right.square").frame(width:28,height:28).contentShape(Rectangle())}
                     .help(orbitText("Kullanım sayfasını aç","Open usage page"))
@@ -124,27 +130,28 @@ private struct ActiveLimitsFace:View {
               if !tile.isPreview {session.setVisible(refreshID,active)}
           }
           .onDisappear {if native {session.setVisible(refreshID,false)}}
-          .alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout) {
+          .alert(provider.signOutQuestion,isPresented:$confirmLogout) {
               Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
               Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
           } message:{
-              Text(orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Editöründeki oturum açık kalır.","Disconnect all Orbit widgets on this Mac. Your editor stays signed in."))
+              Text(provider.signOutNote)
           }
     }
 
     private func gauges(_ reading:LimitReading,at now:Date)->some View {
         VStack(spacing:11) {
             HStack(spacing:9) {
-                ForEach(reading.presentation(at:now)) { window in
+                ForEach(reading.featured(at:now)) { window in
                     LimitGauge(window:window, tint:provider.tint,
-                               current:warning == nil && !reading.isStale(at:now),now:now)
+                               current:warning == nil && !reading.isStale(at:now),single:provider == .claude,now:now)
                         .id(window.label)
                 }
-            }
+            }.help(reading.presentation(at:now).map{$0.label+" · "+$0.percentage}.joined(separator:"\n"))
             HStack(spacing:6) {
                 if session.busy {ProgressView().controlSize(.mini)}
                 if let warning {
-                    Text(LimitClock.retry(session.retryAt,at:now) ?? warning.message).foregroundStyle(.orange).lineLimit(2).help(warning.message)
+                    let message=warning.message(for:provider)
+                    Text(LimitClock.retry(session.retryAt,at:now) ?? message).foregroundStyle(.orange).lineLimit(2).help(message)
                     Spacer(minLength:2)
                     Text(orbitText("Son ölçüm ","Last reading ")+LimitClock.age(reading.date,at:now)).monospacedDigit().fixedSize()
                 } else {
@@ -152,7 +159,7 @@ private struct ActiveLimitsFace:View {
                     Text(reading.isStale(at:now) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
                     Text(LimitClock.age(reading.date,at:now)).monospacedDigit().help(OrbitFormat.current.time(reading.date))
                     Spacer()
-                    Text("Codex").fontWeight(.semibold)
+                    Text(provider.name).fontWeight(.semibold)
                 }
             }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.83))
         }
@@ -162,15 +169,16 @@ private struct ActiveLimitsFace:View {
         browserFailed = !NSWorkspace.shared.open(provider.dashboard)
     }
     private func intro(retry:String?)->some View {
-        let isWeb = provider != .codex || warning == .missingCLI
+        let needsTool = warning?.needsTool == true
+        let isWeb = !provider.live || needsTool
         let waiting = native && session.busy
         let keychain = warning?.involvesKeychain == true
         let heading = warning == .missingKeychain ? orbitText("Anahtar zinciri bulunamadı","No default keychain") :
             keychain ? orbitText("Anahtar zincirine erişilemedi","Keychain unavailable"):provider.headline
         let label = waiting ? (session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):orbitText("Bağlanıyor…","Connecting…")) : heading
-        let detail = waiting ? orbitText("Giriş tamamlanınca bu kart kendiliğinden güncellenir.","This card will update when sign-in is complete.") : warning?.message ?? provider.details
-        let title = waiting ? orbitText("İptal","Cancel") : isWeb ? LimitProvider.usageAction :
-            (keychain || (native && session.connected) ? orbitText("Tekrar dene","Try again"):orbitText("ChatGPT ile giriş yap","Sign in with ChatGPT"))
+        let detail = waiting ? orbitText("Giriş tamamlanınca bu kart kendiliğinden güncellenir.","This card will update when sign-in is complete.") : warning?.message(for:provider) ?? provider.details
+        let title = waiting ? orbitText("İptal","Cancel") : needsTool ? provider.helpAction : isWeb ? LimitProvider.usageAction :
+            (keychain || (native && session.connected) ? orbitText("Tekrar dene","Try again"):provider.signIn)
         return VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
                 ZStack {
@@ -188,6 +196,7 @@ private struct ActiveLimitsFace:View {
                 Button {
                     browserFailed=false
                     if waiting { session.cancel() }
+                    else if needsTool { browserFailed = !NSWorkspace.shared.open(provider.helpPage) }
                     else if isWeb { dashboard() }
                     else { session.perform(session.connected ? .refresh:.connect) }
                 } label:{
@@ -203,7 +212,7 @@ private struct ActiveLimitsFace:View {
                             .padding(.horizontal,14).frame(height:35).background(.white.opacity(0.10),in:Capsule())
                     }
                 }
-                if warning == .missingCLI {
+                if needsTool {
                     Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}.font(.caption)
                 }
             }
@@ -215,6 +224,8 @@ struct LimitGauge: View {
     let window: LimitWindowDisplay
     let tint: Color
     let current: Bool
+    /// Keep every meter in the provider's hue, without a second accent.
+    var single = false
     var now:Date = .now
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -226,7 +237,8 @@ struct LimitGauge: View {
 
     var body: some View {
         let fraction = Self.fraction(window)
-        let color = (fraction ?? 1) < 0.15 ? Metrics.amber : window.id == 0 ? tint : Metrics.mint
+        let low = single ? Color.rgb(0xff6b57) : Metrics.amber
+        let color = (fraction ?? 1) < 0.15 ? low : window.id == 0 || single ? tint : Metrics.mint
         VStack(alignment: .leading, spacing: 6) {
             Text(window.label).font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
@@ -271,7 +283,11 @@ struct LimitSettings:View {
         }
         if tile.limitProvider == .codex || (tile.inkDesign == .limits && tile.alternateLimit == .codex) {
             Text(orbitText("Masaüstündeki karttan ChatGPT ile giriş yap. İmzalı Codex aracı, oturumu Orbit için ayrı olarak Anahtar Zinciri’nde saklar. Geri sayım saniyelik. Kart açıkken limitler bildirimle ve dakikalık kontrolle yenilenir.","Sign in with ChatGPT on the desktop card. The signed Codex tool stores a separate Orbit session in Keychain. The countdown ticks every second. Visible cards receive updates and check once a minute."))
-        } else {
+        }
+        if tile.limitProvider == .claude || (tile.inkDesign == .limits && tile.alternateLimit == .claude) {
+            Text(orbitText("Masaüstündeki karttan Claude Code ile giriş yap. İmzalı Claude Code, girişi tarayıcıda tamamlar ve oturumu Orbit için ayrı olarak Anahtar Zinciri’nde saklar. Orbit parola, çerez veya erişim anahtarı almaz. Geri sayım saniyelik. Kart açıkken limitler iki dakikada bir okunur. Okuma, kullanım hakkından düşmez.","Sign in with Claude Code on the desktop card. The signed Claude Code completes sign-in in your browser and stores a separate Orbit session in Keychain. Orbit receives no password, cookie or token. The countdown ticks every second. Visible cards read the limits every two minutes, which uses none of your allowance."))
+        }
+        if !tile.limitProvider.live && tile.alternateLimit?.live != true {
             Text(orbitText("Kullanım bilgileri sağlayıcının kendi sayfasında açılır. Giriş tarayıcıda yapılır. Orbit bu hesaba erişmez.","Usage opens on the provider’s website. You sign in in the browser. Orbit has no access to this account."))
         }
         Link(orbitText("Kullanım sayfasını aç","Open usage page"),destination:tile.limitProvider.dashboard)

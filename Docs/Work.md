@@ -60,7 +60,9 @@ Kamerayı durdurmak için **Kapat**’a bas. Kart tamamen gizlendiğinde, Mac uy
 
 Kartı **Geliştirme** kategorisinden veya ⌘F ile arayarak ekle. **Codex → ChatGPT ile giriş yap** seçeneği, bu Mac’te kurulu imzalı Codex aracını kullanır. Tarayıcıda giriş yaptığında Codex CLI, Orbit için ayrı bir oturum açar. Kod editöründeki oturumun ayrı kalır. Kart görünürken hesabın sunduğu kalan kullanım yüzdelerini ve yenilenme saatlerini dakikada bir günceller. Dairesel okla elle yenileyebilirsin.
 
-Claude, Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıcının kullanım sayfasına gider. Bu hizmetlerin limitleri kartta gösterilmez. Codex aracı bulunamadığında da tarayıcıdan kullanım sayfasına ulaşabilirsin. [Giriş, limitler ve oturumu kapatma](Limits.md) hakkında ayrıntılı bilgi alabilirsin.
+**Claude → Claude Code ile giriş yap** seçeneği aynı düzeni imzalı Claude Code ile kurar. Oturum, haftalık ve varsa modele özel limitlerin kalan yüzdesi iki dakikada bir okunur.
+
+Cursor ve GitHub Copilot için **Tarayıcıda aç** düğmesi sağlayıcının kullanım sayfasına gider. Bu hizmetlerin limitleri kartta gösterilmez. Codex aracı bulunamadığında da tarayıcıdan kullanım sayfasına ulaşabilirsin. [Giriş, limitler ve oturumu kapatma](Limits.md) hakkında ayrıntılı bilgi alabilirsin.
 
 ## Sütun topla
 

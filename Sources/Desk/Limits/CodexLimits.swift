@@ -31,13 +31,22 @@ extension Tile {
 }
 
 struct LimitWindow: Equatable, Sendable {
+    /// A meter that is not described by its length alone.
+    enum Scope: Equatable, Sendable { case session, named(String) }
     let minutes: Int?
     let remaining: Double
     let reset: Date?
     // A partial notification must not make another period appear freshly measured.
     var measuredAt: Date? = nil
+    var scope: Scope? = nil
     func expired(at now: Date) -> Bool { reset.map { $0 <= now } ?? false }
-    func title(_ index: Int) -> String { Self.title(minutes:minutes,index:index) }
+    func title(_ index: Int) -> String {
+        switch scope {
+        case .session: return orbitText("Oturum","Session")
+        case .named(let name): return minutes == 10080 ? orbitText("\(name) · haftalık","\(name) · weekly") : name
+        case nil: return Self.title(minutes:minutes,index:index)
+        }
+    }
     static func title(minutes:Int?,index:Int) -> String {
         guard let m = minutes else {return index == 0 ? orbitText("Ana limit","Primary") : orbitText("Ek limit","Secondary")}
         if m == 10080 { return orbitText("Haftalık","Weekly") }
@@ -60,6 +69,12 @@ struct LimitReading: Equatable, Sendable {
     }
     var unmeasured:Unmeasured?=nil
     var firstIndex:Int=0
+    /// JSON booleans also bridge to NSNumber and are never a measurement.
+    static func number(_ raw:Any?) -> Double? {
+        guard let value=raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+              value.doubleValue.isFinite else {return nil}
+        return value.doubleValue
+    }
     func isStale(at now: Date) -> Bool { now < date || now.timeIntervalSince(date) >= 900 }
 
     /// Select only the Codex bucket. A missing value must never become a full allowance.
@@ -73,11 +88,7 @@ struct LimitReading: Equatable, Sendable {
         var firstIndex=0
         for (index,key) in ["primary","secondary"].enumerated() {
             guard let raw=bucket[key] as? Object else {continue}
-            func number(_ key:String) -> Double? {
-                guard let value=raw[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
-                      value.doubleValue.isFinite else {return nil}
-                return value.doubleValue
-            }
+            func number(_ key:String) -> Double? {Self.number(raw[key])}
             let duration = number("windowDurationMins").flatMap(Int.init(exactly:)).flatMap { (1...525600).contains($0) ? $0:nil }
             let seconds = number("resetsAt")
             let reset = seconds.flatMap { (1..<253402300800).contains($0) ? Date(timeIntervalSince1970:$0) : nil }
@@ -125,21 +136,21 @@ struct LimitWindowDisplay: Identifiable, Equatable {
 extension LimitReading {
     func presentation(at now:Date,zone:TimeZone = .autoupdatingCurrent)->[LimitWindowDisplay] {
         let format=OrbitFormat.current
-        func display(_ index:Int,_ minutes:Int?,_ remaining:Double?,_ reset:Date?,_ measured:Date?=nil)->LimitWindowDisplay {
+        func display(_ index:Int,_ label:String,_ remaining:Double?,_ reset:Date?,_ measured:Date?=nil)->LimitWindowDisplay {
             let stamp=measured ?? date
             let stale=now<stamp || now.timeIntervalSince(stamp)>=900
             let expired=reset.map{$0<=now} ?? false
             let renewal=expired ? orbitText("Yenileniyor","Refreshing"):reset.map {
                 format.date($0,zone:zone,template:"d MMM")+" · "+format.time($0,zone:zone)
             }
-            return LimitWindowDisplay(id:index,label:LimitWindow.title(minutes:minutes,index:index),
+            return LimitWindowDisplay(id:index,label:label,
                                       remaining:expired || stale ? nil:remaining,renewal:renewal,refreshing:expired,reset:reset)
         }
         var values=windows.enumerated().map {index,w in
-            display(firstIndex+index,w.minutes,w.remaining,w.reset,w.measuredAt)
+            display(firstIndex+index,w.title(firstIndex+index),w.remaining,w.reset,w.measuredAt)
         }
         if let unmeasured {
-            values.insert(display(unmeasured.index,unmeasured.minutes,nil,unmeasured.reset),at:unmeasured.index)
+            values.insert(display(unmeasured.index,LimitWindow.title(minutes:unmeasured.minutes,index:unmeasured.index),nil,unmeasured.reset),at:unmeasured.index)
         }
         // Partition only the valid, exhausted windows. Keep primary and
         // secondary order stable inside each group, even for equal dates.
@@ -157,10 +168,31 @@ extension LimitReading {
 
 extension LimitProvider {
     static var usageAction:String {orbitText("Kullanımı aç","View usage")}
+    static var installAction:String {orbitText("Aracı indir","Get the tool")}
+    /// Where a missing or old tool is installed. Codex keeps its usage page.
+    var helpPage:URL {self == .claude ? URL(string:"https://code.claude.com/docs/en/setup")!:dashboard}
+    var helpAction:String {self == .claude ? Self.installAction:Self.usageAction}
+    /// Claude signs in inside Claude Code itself, so name that program.
+    var signIn:String {
+        self == .claude ? orbitText("Claude Code ile giriş yap","Sign in with Claude Code"):orbitText("ChatGPT ile giriş yap","Sign in with ChatGPT")
+    }
+    var signOut:String {
+        self == .claude ? orbitText("Orbit’teki Claude oturumunu kapat","Sign out of Claude in Orbit"):orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit")
+    }
+    var signOutQuestion:String {
+        self == .claude ? orbitText("Claude oturumu kapatılsın mı?","Sign out of Claude?"):orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?")
+    }
+    var signOutNote:String {
+        self == .claude ? orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Kendi Claude Code oturumun açık kalır.","Disconnect all Orbit widgets on this Mac. Your own Claude Code stays signed in.")
+            :orbitText("Bu Mac’teki tüm Orbit kartları bağlantıyı kesecek. Editöründeki oturum açık kalır.","Disconnect all Orbit widgets on this Mac. Your editor stays signed in.")
+    }
+}
+extension LimitFailure {
+    var needsTool:Bool {self == .missingCLI || self == .outdatedCLI}
 }
 
 enum LimitFailure: Error, Equatable {
-    case missingCLI, signedOut, unsupported, unavailable, service, timeout, browser, storage
+    case missingCLI, outdatedCLI, signedOut, unsupported, unavailable, service, timeout, browser, storage
     case missingKeychain, keychain
     var involvesKeychain:Bool {self == .missingKeychain || self == .keychain}
     /// The provider can return a string, an RPC error or a nested failure.
@@ -191,9 +223,22 @@ enum LimitFailure: Error, Equatable {
         }
         return inspect(error,depth:0) ?? fallback
     }
+    func message(for provider:LimitProvider) -> String {
+        guard provider == .claude else {return message}
+        switch self {
+        case .missingCLI: return orbitText("İmzalı Claude Code bulunamadı. Kurduktan sonra tekrar dene.","Signed Claude Code not found. Install it, then try again.")
+        case .outdatedCLI: return orbitText("Claude Code sürümün eski. Güncelledikten sonra tekrar dene.","Your Claude Code is out of date. Update it, then try again.")
+        case .signedOut: return orbitText("Claude oturumu kapalı veya süresi doldu. Tekrar giriş yap.","Your Claude session ended. Sign in again to see your limits.")
+        case .unsupported: return orbitText("Bu oturumda Claude aboneliği yok. Pro veya Max hesabınla giriş yap.","This session has no Claude subscription. Sign in with your Pro or Max account.")
+        case .unavailable: return orbitText("Claude bu hesap için limit bildirmedi.","Claude did not return limits for this account.")
+        case .service: return orbitText("Claude limitleri alınamadı. Orbit kendiliğinden yeniden deneyecek.","Could not get your Claude limits. Orbit will try again.")
+        default: return message
+        }
+    }
     var message: String {
         switch self {
         case .missingCLI: return orbitText("İmzalı Codex aracı bulunamadı. Limitlerini tarayıcıda görebilirsin.","Signed Codex tool not found. View your limits in the browser.")
+        case .outdatedCLI: return orbitText("Aracın sürümü eski. Güncelledikten sonra tekrar dene.","The tool is out of date. Update it, then try again.")
         case .signedOut: return orbitText("Oturum kapalı. Tekrar giriş yap.","Sign in again to see your limits.")
         case .unsupported: return orbitText("Bu oturum ChatGPT limitlerini desteklemiyor.","This session does not support ChatGPT limits.")
         case .unavailable: return orbitText("Codex bu hesap için limit bildirmedi.","Codex did not return limits for this account.")

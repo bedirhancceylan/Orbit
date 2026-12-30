@@ -115,6 +115,9 @@ public final class UsageTest {
             var live=UsageCard.create(state,()->{},false);
             ToolsTest.find(live,javax.swing.JButton.class,"Claude").doClick(0);
             equal("CLAUDE",state.getProperty("limitsProvider"));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")!=null);
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Web’de aç")!=null);
+            ToolsTest.find(live,javax.swing.JButton.class,"Cursor").doClick(0);
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")==null);
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kullanımı aç")!=null);
             UsageCard.dispose(live);

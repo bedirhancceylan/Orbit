@@ -49,8 +49,13 @@ enum CodexExecutable {
         return urls
     }
 
+    static var architecture: String { arch }
+
     static func extensionCandidates(in root: URL) -> [URL] {
-        let prefix = "openai.chatgpt-"
+        extensionCandidates(in: root, prefix: "openai.chatgpt-", binary: "bin/macos-" + cpu + "/codex")
+    }
+
+    static func extensionCandidates(in root: URL, prefix: String, binary: String) -> [URL] {
         let suffix = "-darwin-" + arch
         guard root.isFileURL, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
         return names.filter { name in
@@ -59,22 +64,26 @@ enum CodexExecutable {
             let parts = version.split(separator: ".", omittingEmptySubsequences: false)
             return parts.count == 3 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { ("0"..."9").contains($0) } }
         }.sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-            .map { root.appendingPathComponent($0 + "/bin/macos-" + cpu + "/codex", isDirectory: false) }
+            .map { root.appendingPathComponent($0 + "/" + binary, isDirectory: false) }
     }
 
-    private static let requirement: SecRequirement? = {
+    private static let requirement = signature(identifier: "codex", team: "2DC432GLL2")
+
+    static func signature(identifier: String, team: String) -> SecRequirement? {
         let expression = """
-        identifier "codex" and anchor apple generic and
+        identifier "\(identifier)" and anchor apple generic and
         certificate 1[field.1.2.840.113635.100.6.2.6] exists and
         certificate leaf[field.1.2.840.113635.100.6.1.13] exists and
-        certificate leaf[subject.OU] = "2DC432GLL2"
+        certificate leaf[subject.OU] = "\(team)"
         """
         var value: SecRequirement?
         guard SecRequirementCreateWithString(expression as CFString, [], &value) == errSecSuccess else { return nil }
         return value
-    }()
+    }
 
-    static func validated(_ candidate: URL) -> URL? {
+    static func validated(_ candidate: URL) -> URL? { signed(candidate, by: requirement) }
+
+    static func signed(_ candidate: URL, by requirement: SecRequirement?) -> URL? {
         guard candidate.isFileURL, candidate.host?.isEmpty != false, let requirement else { return nil }
         let url = candidate.resolvingSymlinksInPath()
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isExecutableKey, .volumeIsLocalKey]),
