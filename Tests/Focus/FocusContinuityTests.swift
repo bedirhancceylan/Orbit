@@ -65,20 +65,25 @@ final class FocusContinuityTests:XCTestCase {
         XCTAssertEqual(store.archive.sessions[id]?.seconds,25)
     }
 
-    func testOtherFocusRejectedWhileRunningOrPausedButTimersRemainIndependent() {
+    func testAllStartsAreExclusiveAndPausingReleasesTheSlot() {
         let c=Clock(),store=c.store(),first=c.tile(),other=c.tile()
         store.start(tile:first,label:"A",minutes:1)
         let unchanged=other.record
         store.start(tile:other,label:"B",minutes:1)
         XCTAssertEqual(other.record,unchanged)
+        store.toggle(other)
+        XCTAssertEqual(other.record,unchanged)
+        let run=first.timer.runID
         c.elapsed=10
         store.toggle(first)
         store.start(tile:other,label:"B",minutes:1)
-        XCTAssertEqual(other.record,unchanged)
-        store.toggle(other)
+        c.elapsed+=15
+        store.toggle(first)
         XCTAssertTrue(other.timer.running)
         XCTAssertTrue(first.timer.paused)
-        XCTAssertEqual(store.archive.sessions.count,1)
+        XCTAssertEqual(first.timer.remaining(at:c.date),50)
+        XCTAssertEqual(first.timer.runID,run)
+        XCTAssertEqual(store.archive.sessions.count,2)
     }
 
     func testBreakSignalRequiresRealRestTimeAndExcludesSleepAndPause() {

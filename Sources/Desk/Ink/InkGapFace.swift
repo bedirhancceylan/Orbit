@@ -174,8 +174,8 @@ struct InkGapFace:View {
     private var ringing:Bool {tile.timer.ringing && tile.timer.tone != .silent}
     private var conflict:GapConflict? {
         guard desk.saveIssue==nil,decision==nil else {return nil}
-        let canVisit=ready ? plan.slot != nil && !unavailable : tile.timer.paused && !changeNotice
-        return canVisit ? desk.gapBlocker(tile):nil
+        guard ready || tile.timer.paused else {return nil}
+        return desk.gapBlocker(tile,at:now)
     }
     private var changeNotice:Bool {
         changed || (tile.timer.paused && desk.needsGapReview(tile,at:now) && decision==nil)
@@ -220,7 +220,7 @@ struct InkGapFace:View {
         return conflictDuringRun
     }
     private var warning:Bool {
-        unavailable || changeNotice || rush || fit != nil || conflict != nil || tile.gapRun?.departureLost==true
+        unavailable || changeNotice || rush || fit != nil || tile.gapRun?.departureLost==true
     }
     private var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
     private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
@@ -257,7 +257,6 @@ struct InkGapFace:View {
             return end.map(time) ?? ""
         }
         if decision != nil {return orbitText("Kalan ","Left ")+tile.timer.display(at:now)}
-        if let conflict {return conflict.status}
         if changeNotice {return orbitText("Aralık değişti","Window changed")}
         if tile.gapRun?.departureLost==true {return orbitText("Çıkış doğrulanamıyor","Departure unavailable")}
         if let fit {return orbitText("\(fit) dk sığıyor","\(fit) min fit")}
@@ -292,15 +291,28 @@ struct InkGapFace:View {
     var body:some View {
         ZStack(alignment:.topLeading) {
             colors.card
-            header.frame(width:281,height:34).position(x:163.5,y:32)
-            track.position(x:160,y:76)
-            controls.frame(width:274,height:36).position(x:160,y:131)
-                .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:conflict != nil ? 5:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
+            if let counter=conflict {
+                GapCounterStrip(counter:counter,now:now,colors:colors,visible:visible,reduced:reduced)
+                    .position(x:160,y:59)
+                HStack(spacing:8) {
+                    minor(orbitText("Duraklat","Pause"),width:141) {
+                        guard visible else {return}
+                        _=desk.pauseFromGap(tile,matching:counter)
+                        refresh()
+                    }
+                    visit(counter)
+                }.frame(width:274,height:36).position(x:160,y:131)
+            } else {
+                header.frame(width:281,height:34).position(x:163.5,y:32)
+                track.position(x:160,y:76)
+                controls.frame(width:274,height:36).position(x:160,y:131)
+                .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
                     view.opacity(opacity)
                 } keyframes:{_ in
                     MoveKeyframe(0.74)
                     CubicKeyframe(1,duration:0.18)
                 }
+            }
         }.frame(width:320,height:168)
             .foregroundStyle(colors.text).buttonStyle(GapButtonStyle())
             .clipShape(RoundedRectangle(cornerRadius:34,style:.continuous))
@@ -309,6 +321,11 @@ struct InkGapFace:View {
             .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)) {note in
                 guard visible,!tile.isPreview,let target=note.object as? Tile,target === tile else {return}
                 primaryFocus=true
+            }
+            .onChange(of:conflict?.card) { _,value in
+                guard value != nil else {return}
+                typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false
+                inspecting=false;plans=false;changed=false
             }
             .onChange(of:tile.timer.phase) { _,_ in
                 if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
@@ -477,19 +494,15 @@ struct InkGapFace:View {
                     primary(orbitText("Planı düzenle","Edit plans")) {plans=true}
                 } else {
                     duration
-                    if let conflict {
-                        visit(conflict)
-                    } else {
-                        primary(orbitText("Başlat","Start"),icon:"play.fill",
-                                enabled:plan.canStart(chosen) && (!typing || typed != nil)) {
-                            let selected=chosen
-                            if let typed {choose(typed)}
-                            let ok=desk.startGap(tile,minutes:selected,at:desk.focus.now(),expected:plan)
-                            if ok {lastStart = .now}
-                            changed = !ok
-                            inspecting=false
-                            refresh()
-                        }
+                    primary(orbitText("Başlat","Start"),icon:"play.fill",
+                            enabled:plan.canStart(chosen) && (!typing || typed != nil)) {
+                        let selected=chosen
+                        if let typed {choose(typed)}
+                        let ok=desk.startGap(tile,minutes:selected,at:desk.focus.now(),expected:plan)
+                        if ok {lastStart = .now}
+                        changed = !ok
+                        inspecting=false
+                        refresh()
                     }
                 }
             } else {
@@ -510,8 +523,6 @@ struct InkGapFace:View {
                         changed = !desk.reassessGap(tile,at:desk.focus.now())
                         refresh()
                     }.accessibilityLabel(orbitText("Uygun süreyi yeniden kontrol et","Check available time again"))
-                } else if let conflict {
-                    visit(conflict)
                 } else if let fit {
                     primary(orbitText("\(fit) dk sürdür","Resume \(fit) min"),enabled:desk.saveIssue==nil) {resume(fit)}
                 } else {

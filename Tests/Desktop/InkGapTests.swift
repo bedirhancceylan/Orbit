@@ -138,7 +138,9 @@ final class InkGapTests:XCTestCase {
         desk.focus.reading={.init(continuous:elapsed.continuous+1,awake:elapsed.awake+1)}
         card.handleInkTimer(.toggle)
         XCTAssertTrue(card.timer.paused)
-        XCTAssertFalse(desk.startGap(other,minutes:25))
+        XCTAssertTrue(desk.startGap(other,minutes:25))
+        XCTAssertFalse(desk.resumeGapWithoutPlan(card))
+        XCTAssertTrue(other.timer.running)
         XCTAssertEqual(card.timer.runID,run)
         card.handleInkTimer(.finish)
         XCTAssertEqual(card.timer.phase,.finished)

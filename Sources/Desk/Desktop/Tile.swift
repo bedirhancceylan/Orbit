@@ -132,8 +132,7 @@ final class Tile: ObservableObject, Identifiable {
             previousPhase = nil
             return nil
         }
-        let cycle = ClockCycle(elapsed: run.elapsed(now), focusSeconds: phaseSeconds("focus", 25),
-                               restSeconds: phaseSeconds("rest", 5), longSeconds: phaseSeconds("long", 15))
+        let cycle = pomodoroCycle(elapsed:run.elapsed(now))
         defer { previousPhase = (anchor,cycle.step) }
         guard let old = previousPhase, old.anchor == anchor, cycle.step == old.step + 1,
               cycle.length - cycle.remaining < 5, phaseTone != .silent else { return nil }

@@ -64,16 +64,17 @@ final class FocusTests: XCTestCase {
         XCTAssertEqual(service.archive.sessions[second]?.seconds,300)
     }
 
-    func testO07ClassicTwoTimersSleepAndResume() throws {
+    func testO07ClassicTimersAreExclusiveThroughSleepAndRestore() throws {
         let time = FocusTime(), service = time.service(), a = time.tile(), b = time.tile()
         a.timer.configure(minutes:90); b.timer.configure(minutes:1)
         service.toggle(a); service.toggle(b)
+        XCTAssertTrue(a.timer.running)
+        XCTAssertEqual(b.timer.phase,.ready)
         a.compact = true
         service.sleep([a,b])
         time.step(63,sleep:true)
         service.update(a,at:time.wall); service.update(b,at:time.wall)
-        XCTAssertTrue(b.timer.ringing)
-        b.reset()
+        XCTAssertEqual(b.timer.phase,.ready)
         XCTAssertEqual(a.timer.display(at:time.wall),"88:57")
         let row = try JSONDecoder().decode(Record.self,from:JSONEncoder().encode(a.record))
         let relaunched = Tile(row)
@@ -81,6 +82,15 @@ final class FocusTests: XCTestCase {
         time.service().update(relaunched,at:time.wall,restoring:true)
         XCTAssertEqual(relaunched.timer.display(at:time.wall),"87:57")
         XCTAssertEqual(relaunched.timer.runID,a.timer.runID)
+        service.toggle(a)
+        service.toggle(b)
+        XCTAssertTrue(b.timer.running)
+        service.sleep([a,b])
+        time.step(63,sleep:true)
+        service.update(b,at:time.wall)
+        XCTAssertTrue(b.timer.ringing)
+        XCTAssertTrue(a.timer.paused)
+        b.reset()
     }
 
     func testO08ActivePauseSleepAndBreak() throws {

@@ -26,10 +26,12 @@ final class TaskFocus {
     private String id="";
     private int row=-1;
     private boolean concealed;
+    final boolean recoveredRunning;
 
     TaskFocus(Tools.Card card,LongSupplier source,Runnable redraw,Runnable tick){
         this.card=card;this.source=source;this.redraw=redraw;this.tick=tick;
         pulse=new javax.swing.Timer(250,e->observe());pulse.setCoalesce(true);
+        recoveredRunning=card.data.containsKey(KEY+"until");
         card.putClientProperty(KEY,this);
         if(card.preview)return;
         card.addHierarchyListener(e->{
@@ -56,7 +58,7 @@ final class TaskFocus {
             if(retry)stage=restoreRetry(elapsed);
             else if(recorded!=elapsed||history.unreadable()&&elapsed>0)stage=Stage.UNVERIFIED;
             else stage=elapsed==duration?Stage.DONE:Stage.PAUSED;
-            if(stage!=Stage.DONE&&stage!=Stage.UNVERIFIED)TimeCards.register(clock);
+            if(stage!=Stage.DONE&&stage!=Stage.UNVERIFIED)TimerGate.register(clock,card);
             if(stage!=Stage.UNVERIFIED){
                 card.data.remove(KEY+"until");card.data.setProperty(KEY+"elapsed",""+elapsed);
             }
@@ -108,7 +110,7 @@ final class TaskFocus {
         TaskFocus t=from(view);if(t==null)return;
         t.pulse.stop();owners.remove(t);
         if(t.running())t.pause();
-        if(t.clock!=null)TimeCards.unregister(t.clock);
+        if(t.clock!=null)TimerGate.unregister(t.clock);
         view.putClientProperty(KEY,null);changed();
     }
     Stage stage(){return stage;}
@@ -117,7 +119,8 @@ final class TaskFocus {
     boolean selected(int i){return i==row&&i>=0;}
     boolean running(){return stage==Stage.RUNNING;}
     boolean occupied(){return stage==Stage.UNVERIFIED||clock!=null&&stage!=Stage.DONE;}
-    boolean blocked(){return TimeCards.otherFocus(clock);}
+    TimerGate.Source blocker(){return TimerGate.blocker(clock);}
+    boolean blocked(){return blocker()!=null;}
     long remaining(){return clock==null?0:clock.value(confirmed());}
     long worked(){return clock==null?0:clock.elapsed(confirmed());}
     private long confirmed(){
@@ -143,7 +146,7 @@ final class TaskFocus {
     boolean start(String topic,long duration){
         if(card.preview||card.closed()||concealed||stage!=Stage.DRAFT||blocked()||duration<1000||duration>86_400_000)return false;
         id=UUID.randomUUID().toString();
-        clock=model(duration,0,topic.strip());TimeCards.register(clock);
+        clock=model(duration,0,topic.strip());TimerGate.register(clock,card);
         stage=Stage.PAUSED;resume();return running();
     }
     void resume(){
@@ -179,7 +182,7 @@ final class TaskFocus {
         if(clock.history.unsaved(id)!=null||clock.history.recorded(id)<worked()){
             afterRetry=next;stage=Stage.FAILED;save();return false;
         }
-        if(next==Stage.DONE){TimeCards.unregister(clock);row=-1;}
+        if(next==Stage.DONE){TimerGate.unregister(clock);row=-1;}
         stage=next;save();return true;
     }
     private boolean verifyAndSave(Stage intent){
@@ -191,7 +194,7 @@ final class TaskFocus {
             }catch(NumberFormatException ignored){/* invalid interval */}
         }
         if(span==null||!clock.history.retryTask(id,span,worked())){
-            stage=Stage.UNVERIFIED;TimeCards.unregister(clock);redraw.run();changed();RhythmCard.changed();
+            stage=Stage.UNVERIFIED;TimerGate.unregister(clock);redraw.run();changed();RhythmCard.changed();
             return false;
         }
         if(restored!=null){

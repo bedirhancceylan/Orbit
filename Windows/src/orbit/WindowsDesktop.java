@@ -94,6 +94,11 @@ final class WindowsDesktop implements AWTEventListener {
             if(active){cancel();finishArrange();select(Set.of());}return active;
         });
         for(Board.Item item:owner.board.items)if(Cards.list.contains(item.kind))install(item);
+        var paused=TimerGate.recover(System.currentTimeMillis());
+        if(!paused.isEmpty()){
+            owner.changed();
+            SwingUtilities.invokeLater(()->{if(!closed)TimerGate.choose(owner.frame,paused);});
+        }
         reflow();
         monitorTimer.start();
         if(owner.board.autoShift)autoScan.start();
@@ -271,6 +276,8 @@ final class WindowsDesktop implements AWTEventListener {
         w.setUndecorated(true);w.setType(Window.Type.UTILITY);w.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         transparent(w);w.setAutoRequestFocus(false);
         JComponent view=Cards.create(item.kind,item.content,owner::changed,false);
+        if(Cards.time.contains(item.kind)||item.kind.equals("tasks"))
+            TimerGate.route(view,()->showCard(item.id));
         Cards.Surface surface=new Cards.Surface(view,item.surface);
         w.setContentPane(surface);w.setBounds(item.frame());
         Runnable mask=()->corners(w,surface.outline(0));

@@ -308,16 +308,13 @@ final class FocusStore: ObservableObject {
         }
     }
 
-    private func anotherStudy(_ tile:Tile) -> Bool {
-        if anchors.contains(where:{ $0.key != tile.id && $0.value.study }) {return true}
-        return suspended.values.contains { work in
-            guard let other=work.tile else {return false}
-            return other.id != tile.id && other.isStudyMode && other.timer.paused
-        }
+    private func anotherCounter(_ tile:Tile) -> Bool {
+        if let desk=tile.desktop {return !desk.allowCounter(tile)}
+        return anchors.keys.contains {$0 != tile.id}
     }
 
     func start(tile:Tile,label:String,minutes:Int) {
-        guard !tile.isPreview,!anotherStudy(tile),(1...1440).contains(minutes), !tile.timer.running, !tile.timer.paused, !tile.timer.ringing else { return }
+        guard !tile.isPreview,!anotherCounter(tile),(1...1440).contains(minutes), !tile.timer.running, !tile.timer.paused, !tile.timer.ringing else { return }
         tile.setStudyMode(true)
         tile.label = String(label.prefix(72))
         tile.configureStudy(work:minutes*60, rest:minutes == 25 ? 300 : 600)
@@ -326,7 +323,7 @@ final class FocusStore: ObservableObject {
     }
 
     func startTask(tile:Tile,label:String,plan:TaskStudyPlan) {
-        guard !tile.isPreview,!anotherStudy(tile),plan.valid,!tile.timer.running,!tile.timer.paused,!tile.timer.ringing else{return}
+        guard !tile.isPreview,!anotherCounter(tile),plan.valid,!tile.timer.running,!tile.timer.paused,!tile.timer.ringing else{return}
         tile.setStudyMode(true)
         if tile.savedTaskPlan==nil {
             tile.configureStudy(work:TaskStudyPlan.standard.work,rest:TaskStudyPlan.standard.rest)
@@ -340,7 +337,7 @@ final class FocusStore: ObservableObject {
 
     private func toggle(_ tile:Tile,task:TaskStudyPlan?) {
         guard !tile.isPreview else {return}
-        if tile.isStudyMode && !tile.timer.running && !tile.timer.ringing && anotherStudy(tile) {return}
+        if !tile.timer.running && !tile.timer.ringing && anotherCounter(tile) {return}
         let date = now(), clock = reading()
         if let last = previousTap[tile.id], clock.continuous-last < 0.085 { return }
         previousTap[tile.id] = clock.continuous
@@ -497,7 +494,12 @@ final class FocusStore: ObservableObject {
         onChange?()
     }
     func pauseGapTimer(_ tile:Tile) -> Bool {
-        guard tile.inkDesign == .gap,tile.timer.running,!tile.studyBreak else {return false}
+        guard tile.inkDesign == .gap,!tile.studyBreak else {return false}
+        return pauseCounter(tile)
+    }
+
+    func pauseCounter(_ tile:Tile) -> Bool {
+        guard tile.kind.isTimer,tile.timer.running,!tile.isPreview else {return false}
         let date=now()
         update(tile,at:date)
         guard tile.timer.running else {return false}
@@ -507,7 +509,7 @@ final class FocusStore: ObservableObject {
     }
 
     func resumeGapTimer(_ tile:Tile,remaining:TimeInterval) -> Bool {
-        guard tile.inkDesign == .gap,tile.timer.paused,!tile.studyBreak,!anotherStudy(tile),
+        guard tile.inkDesign == .gap,tile.timer.paused,!tile.studyBreak,!anotherCounter(tile),
               remaining>0,remaining<=tile.timer.remaining(at:now()) else {return false}
         previousTap[tile.id]=nil
         tile.timer.checkpoint(remaining:remaining)

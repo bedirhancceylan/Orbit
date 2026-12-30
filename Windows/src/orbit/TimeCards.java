@@ -20,7 +20,7 @@ public final class TimeCards {
     private static final Color MINT=CardStyle.MINT;
     private static final int[] PRESETS={1,3,5,10,25};
     private static TimeHistory history=new TimeHistory(null);
-    private static final Set<TimeModel> live=new HashSet<>();
+    private static final Set<TimeModel> live=TimerGate.live();
     private TimeCards() {}
 
     private static boolean shielded;
@@ -32,11 +32,6 @@ public final class TimeCards {
     }
     static TimeHistory history(){return history;}
     static boolean locked(){return shielded;}
-    static void register(TimeModel m){live.add(m);}
-    static void unregister(TimeModel m){live.remove(m);}
-    static boolean otherFocus(TimeModel own){
-        return live.stream().anyMatch(m->m!=own&&(m.active()||m.phase()%2==1||m.data.containsKey("time.session")));
-    }
     static boolean removeActive(JComponent view){
         return view instanceof Card c&&c.m.focus&&c.m.active();
     }
@@ -51,6 +46,7 @@ public final class TimeCards {
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;
         shielded=hidden;
+        if(hidden)MenuSelectionManager.defaultManager().clearSelectedPath();
         TaskFocus.protect(hidden);Gallery.privacy();
         long now=System.currentTimeMillis();
         for(var m:live)m.observe(now,hidden);
@@ -64,6 +60,12 @@ public final class TimeCards {
     static boolean flushHistory() {return history.flush();}
     public static JComponent create(String kind,Properties data,Runnable changed,boolean preview) {
         return new Card(new TimeModel(kind,data,history),changed,preview);
+    }
+    static void settleDeadline(JComponent view,long now){
+        if(view instanceof Card c)c.pulse(now);
+    }
+    static void resumeRecovered(JComponent view){
+        if(view instanceof Card c&&!c.m.running())c.action(Card.TOGGLE);
     }
     static boolean editing(JComponent card){return card instanceof Card c && c.editor!=null;}
     public static void dispose(JComponent card) {
@@ -110,8 +112,9 @@ public final class TimeCards {
             public boolean doAccessibleAction(int index){
                 int[] choices=actions();if(index<0||index>=choices.length)return false;
                 int command=choices[index];
+                long revision=m.revision();
                 if(SwingUtilities.isEventDispatchThread())action(command);
-                else SwingUtilities.invokeLater(()->{if(!shielded)action(command);});
+                else SwingUtilities.invokeLater(()->{if(revision==m.revision())action(command);});
                 return true;
             }
         }
@@ -125,7 +128,9 @@ public final class TimeCards {
             ticker=new Timer(50,e->pulse(System.currentTimeMillis()));
             ticker.setCoalesce(true);
             if (preview) return;
-            if (m.focus) {m.attach(System.currentTimeMillis(),shielded);live.add(m);}
+            if (m.focus) m.attach(System.currentTimeMillis(),shielded);
+            TimerGate.register(m,this);
+            if(m.running()||m.focus)TaskFocus.changed();
             setFocusable(true);
             addHierarchyListener(e->{if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0)refresh();});
             if(!m.watch)registerKeyboardAction(e->action(EDIT),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
@@ -158,7 +163,7 @@ public final class TimeCards {
             if (disposed) return;
             disposed=true;ticker.stop();alarm.stop();if(editor!=null)editor.close();
             if (!preview) {
-                live.remove(m);TaskFocus.changed();
+                TimerGate.unregister(m);TaskFocus.changed();
                 if (m.focus) {
                     var entry=m.activeEntry(System.currentTimeMillis());
                     if (entry!=null) m.history.save(entry);
@@ -177,7 +182,7 @@ public final class TimeCards {
             OptionalLong end=m.expire(now);
             if (end.isPresent()) {
                 closeEditor();
-                changed.run();if(m.focus)TaskFocus.changed();
+                changed.run();TaskFocus.changed();
                 if (m.audible(end.getAsLong(),now)) alarm.play(option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length));
             }
             refresh();
@@ -241,7 +246,10 @@ public final class TimeCards {
         String description(int cmd){
             if(alarm.active())return Ui.t("Alarmı sustur");
             return switch (cmd) {
-                case TOGGLE->m.running()?Ui.t("Duraklat"):Ui.t("Başlat / devam et");
+                case TOGGLE->{
+                    var source=preview||m.running()||shielded?null:TimerGate.blocker(m);
+                    yield m.running()?Ui.t("Duraklat"):source==null?Ui.t("Başlat / devam et"):source.reason()+" "+Ui.t("Karta git");
+                }
                 case EDIT->Ui.t("Süre, etiket ve alarm sesi");
                 case RESET->Ui.t("Sıfırla");
                 case LAP->Ui.t("Tur kaydet");
@@ -253,9 +261,10 @@ public final class TimeCards {
             };
         }
         void action(int cmd) {
-            if (disposed || preview || editor!=null || cmd<0) return;
-            long now=System.currentTimeMillis();
+            if (disposed || preview || shielded || editor!=null || cmd<0) return;
+            long now=System.currentTimeMillis(),revision=m.revision();
             pulse(now);
+            if(revision!=m.revision())return;
             if (alarm.active()) {alarm.stop();refresh();return;}
             if (cmd==EDIT) {settings();return;}
             if (cmd==HISTORY) {showHistory();return;}
@@ -277,10 +286,9 @@ public final class TimeCards {
             } else if (cmd==LAP) {
                 if (!m.split(now)) return;
             } else if (cmd==SKIP) m.skip(now);
-            else if(m.focus&&!m.running()&&otherFocus(m)){
-                JOptionPane.showMessageDialog(this,Ui.t("Başka odak açık"),"Orbit",JOptionPane.PLAIN_MESSAGE);return;
-            }else m.toggle(now);
-            alarm.stop();changed.run();refresh();if(m.focus)TaskFocus.changed();
+            else if(!m.running()&&TimerGate.explain(this,m))return;
+            else m.toggle(now);
+            alarm.stop();changed.run();refresh();TaskFocus.changed();
         }
 
         @Override protected void paintComponent(Graphics original) {

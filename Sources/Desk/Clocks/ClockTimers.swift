@@ -4,7 +4,7 @@ import Engine
 import UniformTypeIdentifiers
 
 // Read the next step from the same second-precision durations as the clock.
-// A short rest after the third focus is not the long rest after the fourth.
+// Only the last focus of the configured plan leads to a long break.
 struct ClockPhaseHint {
     let name:String
     let seconds:Int
@@ -15,7 +15,7 @@ struct ClockPhaseHint {
         if !phase.focus {
             name=orbitText("Odak","Focus")
             seconds=focus
-        } else if phase.round==3 {
+        } else if phase.round+1==phase.rounds {
             name=orbitText("Uzun mola","Long break")
             seconds=long
         } else {
@@ -57,7 +57,7 @@ extension ClockTile {
 
     func toggleRun() {
         guard live else{return}
-        run.toggle(Date.now,options:&tile.options)
+        tile.toggleClockRun()
     }
 
     func resetRun() {
@@ -70,7 +70,7 @@ extension ClockTile {
     func controls(_ accent:Color=C.mint,size:CGFloat=36)->some View {
         HStack(spacing:9) {
             button(run.running ? "pause.fill":"play.fill",
-                   run.running ? orbitText("Duraklat","Pause"):orbitText("Başlat","Start"),
+                   run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start"),
                    color:C.black,fill:accent,size:size,toggleRun)
             button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:size,resetRun)
         }
@@ -186,18 +186,11 @@ extension ClockTile {
     }
 
     private func cycle(_ date:Date)->ClockCycle {
-        ClockCycle(elapsed:run.elapsed(date),focusSeconds:tile.phaseSeconds("focus",25),
-                   restSeconds:tile.phaseSeconds("rest",5),longSeconds:tile.phaseSeconds("long",15))
+        tile.pomodoroCycle(elapsed:run.elapsed(date))
     }
     private func nextPhase() {
         guard live else{return}
-        let now=Date.now
-        let next=(run.elapsed(now)+cycle(now).remaining).rounded()
-        var options=tile.options
-        options["elapsed"]=String(next)
-        options["anchor"]=run.running ? String(now.timeIntervalSince1970):nil
-        lastStep=nil
-        tile.options=options
+        if tile.advancePomodoro() {lastStep=nil}
     }
 
     func pomodoro(_ now:Date)->some View {
@@ -206,7 +199,7 @@ extension ClockTile {
                                 rest:tile.phaseSeconds("rest",5),long:tile.phaseSeconds("long",15))
         let accent=current.focus ? C.ember:C.mint
         let label=current.focus ? orbitText("Odak","Focus")
-            :current.round<3 ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
+            :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
         return HStack(spacing:18) {
             ZStack {
                 PhaseRing(fraction:current.remaining/current.length,accent:accent)
@@ -214,7 +207,7 @@ extension ClockTile {
                 VStack(spacing:2) {
                     Text(ClockMath.mmss(current.remaining))
                         .clockType(33,C.white,.semibold,minimum:0.55).frame(width:102)
-                    Text(orbitText("Tur","Round")+" \(hint.round) / 4")
+                    Text(orbitText("Tur","Round")+" \(hint.round) / \(current.rounds)")
                         .clockType(13,C.gray,.medium)
                 }
             }.frame(width:131,height:131)
@@ -228,7 +221,7 @@ extension ClockTile {
                         }
                 }
                 HStack(spacing:5) {
-                    ForEach(0..<4) {i in
+                    ForEach(0..<current.rounds,id:\.self) {i in
                         Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
                     }
                 }.accessibilityHidden(true)

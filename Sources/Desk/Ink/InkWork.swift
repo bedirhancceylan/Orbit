@@ -116,8 +116,11 @@ struct InkDay {
 }
 
 extension Desktop {
-    var inkFocus:Tile? {activeTimers.first{$0.isStudyMode}}
-    var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode && $0.inkDesign != .gap}}
+    var inkFocus:Tile? {runningCounter().flatMap{item($0.card)}}
+    var studyCard:Tile? {
+        let available=visibleItems.filter {$0.isStudyMode && $0.inkDesign != .gap && !$0.timer.running && !$0.timer.paused && !$0.timer.ringing}
+        return available.first {$0.inkDesign == .study} ?? available.first
+    }
     @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?,source:Tile?=nil)->Bool {
         guard let plan=TaskStudyPlan.resolve(minutes,saved:studyCard?.savedTaskPlan ?? .standard) else{return false}
         return startInkTask(row,plan:plan,source:source)
@@ -231,8 +234,8 @@ struct InkTasks:View {
                 Button(orbitText("Güncelle","Update")) {session.mark(row,done:row.finished==nil)}
                 Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
             }
-            .alert(orbitText("Mevcut odak turunu bitir veya sıfırla.","Finish or reset the current focus first."),isPresented:$conflict) {
-                Button(orbitText("Tura dön","Return to session")){if let t=desk.inkFocus {desk.revealInkFocus(t)}}
+            .alert(desk.runningCounter()?.status ?? orbitText("Sayaç değişti.","Timer changed."),isPresented:$conflict) {
+                Button(desk.runningCounter()?.action ?? orbitText("Sayaca git","View timer")){if let t=desk.inkFocus {desk.revealInkFocus(t)}}
                 Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
             }
     }

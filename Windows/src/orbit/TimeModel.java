@@ -22,6 +22,9 @@ final class TimeModel {
     private boolean observing,shielded;
     private static final long MAX_GAP=5000L;
     private boolean running, done;
+    // In-memory control generation, deliberately independent of the saved format.
+    private long revision;
+    long revision(){return revision;}
     private int phase;
     private final List<Long> laps=new ArrayList<>();
 
@@ -120,6 +123,7 @@ final class TimeModel {
     }
 
     private void store() {
+        revision++;
         data.setProperty("time.state",running?"running":done?"done":"idle");
         data.setProperty("time.carried",Long.toString(carried));
         data.setProperty("time.start",Long.toString(started));
@@ -179,6 +183,13 @@ final class TimeModel {
         if (entry!=null) history.save(entry);
         carried=elapsed(now);
         running=false;
+    }
+    // Restore elapsed time without claiming any unattended interval as study.
+    void pauseRestored(long now){
+        if(!running)return;
+        carried=elapsed(now);
+        running=false;
+        store();
     }
     void toggle(long now) {
         if (running) stop(now); else start(now);

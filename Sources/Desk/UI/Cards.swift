@@ -3,7 +3,13 @@ import SwiftUI
 struct Card: View {
     @ObservedObject var tile: Tile
     var shadow = true
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if tile.kind.isSessionCounter && !tile.isPreview {
+            face.counterAlert(for:tile)
+        } else {face}
+    }
+
+    @ViewBuilder private var face: some View {
         if let ink=tile.inkDesign {
             InkFace(tile:tile,design:ink)
         } else if let id = tile.panel {
@@ -35,5 +41,33 @@ struct ScaledFace: View {
         Card(tile:tile,shadow:shadow)
             .scaleEffect(tile.scale)
             .frame(width: tile.scaled.width,height: tile.scaled.height)
+    }
+}
+
+extension View {
+    func counterAlert(for tile:Tile) -> some View {
+        modifier(CounterAlert(tile:tile))
+    }
+}
+
+private struct CounterAlert:ViewModifier {
+    let tile:Tile
+    @State private var denied:GapConflict?
+
+    func body(content:Content)->some View {
+        content.onReceive(NotificationCenter.default.publisher(for:.counterBlocked)) { note in
+            guard let request=note.object as? CounterRejection,request.claim(for:tile) else {return}
+            denied=request.active
+        }.alert(denied?.status ?? "",isPresented:Binding(get:{denied != nil},set:{if !$0 {denied=nil}}),
+                presenting:denied) { active in
+            Button(active.action) {
+                guard let desk=tile.desktop,desk.runningCounter()?.matches(active)==true,
+                      let target=desk.item(active.card) else {return}
+                desk.revealInkFocus(target)
+            }
+            Button(orbitText("Tamam","OK"),role:.cancel){}
+        } message:{_ in
+            Text(orbitText("Başka bir sayaç başlatmak için çalışanı duraklat.","Pause it before starting another timer."))
+        }
     }
 }

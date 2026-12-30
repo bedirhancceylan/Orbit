@@ -1,37 +1,5 @@
 import Foundation
 
-/// The button refers to the session shown at render time, even when the
-/// same card is reset and starts another session before the click arrives.
-struct GapConflict:Equatable {
-    enum State {case working,paused,onBreak,breakPaused,ringing}
-    let card:UUID
-    let run:UUID?
-    let state:State
-
-    init(_ tile:Tile) {
-        card=tile.id
-        run=tile.timer.runID
-        if tile.timer.ringing {state = .ringing}
-        else if tile.studyBreak {state=tile.timer.paused ? .breakPaused:.onBreak}
-        else {state=tile.timer.paused ? .paused:.working}
-    }
-
-    var status:String {
-        switch state {
-        case .working:return orbitText("Başka tur sürüyor","Another session is running")
-        case .paused:return orbitText("Diğer tur duraklatıldı","Other session paused")
-        case .onBreak:return orbitText("Diğer tur molada","Other session on break")
-        case .breakPaused:return orbitText("Mola duraklatıldı","Break paused")
-        case .ringing:return orbitText("Tur bitti","Session ended")
-        }
-    }
-    var action:String {orbitText("Tura git","View session")}
-    var hint:String {
-        if state == .ringing {return orbitText("Alarmı kapatmak için tura git.","Open the session to dismiss the alarm.")}
-        return orbitText("Önce diğer turu bitir. Seçtiğin süre burada kalır.","Finish the other session first. Your selection stays here.")
-    }
-}
-
 struct GapEndRequest:Equatable {
     let token=UUID()
     let id:UUID
@@ -54,18 +22,34 @@ struct GapEndRequest:Equatable {
         if hasStarted {tick();save()}
     }
 
-    func gapBlocker(_ tile:Tile) -> GapConflict? {
+    func gapBlocker(_ tile:Tile,at now:Date?=nil) -> GapConflict? {
         guard !tile.isPreview else {return nil}
-        return activeTimers.first { $0.id != tile.id && $0.isStudyMode && !$0.isPreview }.map(GapConflict.init)
+        return runningCounter(excluding:tile.id,at:now)
     }
 
     func gapConflict(_ tile:Tile) -> Bool {gapBlocker(tile) != nil}
 
     func gapDestination(from tile:Tile,matching blocker:GapConflict) -> Tile? {
         guard ownsGap(tile),tile.timer.phase == .ready || tile.timer.paused,
-              focus.gapDecisions[tile.id]==nil,gapBlocker(tile)==blocker,
+              focus.gapDecisions[tile.id]==nil,gapBlocker(tile)?.matches(blocker)==true,
               let target=item(blocker.card),target.desktop === self else {return nil}
         return target
+    }
+
+    @discardableResult func pauseFromGap(_ tile:Tile, matching blocker:GapConflict) -> Bool {
+        guard let target=gapDestination(from:tile,matching:blocker) else {return false}
+        if target.inkDesign == .gap, current.contains(target.id) {return pauseGap(target)}
+        if target.kind.isTimer {
+            guard focus.pauseCounter(target) else {return false}
+            if var run=target.gapRun {
+                run.pausedAt=focus.now()
+                target.gapRun=run
+            }
+        } else {
+            guard ClockRun(target.options).running,target.toggleClockRun() else {return false}
+        }
+        publishGap()
+        return true
     }
 
     @discardableResult func startGap(_ tile:Tile,minutes:Int,at now:Date = .now,expected:GapPlan?=nil) -> Bool {

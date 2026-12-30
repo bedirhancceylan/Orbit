@@ -78,6 +78,7 @@ struct FocusSettings:View {
             if !tile.isPreview {
                 HStack(spacing:9) {
                     Button {
+                        if !tile.timer.running && !tile.timer.ringing && desktop?.allowCounter(tile)==false {return}
                         commitDraft()
                         editingTopic=false
                         tile.toggleInstalledTimer()
@@ -98,6 +99,7 @@ struct FocusSettings:View {
             FocusAlarmBox(tile:tile)
         }.fixedSize(horizontal:false,vertical:true)
             .onChange(of:editingTopic) {_,active in if !active {commitDraft()}}
+            .counterAlert(for:tile)
             .onDisappear(perform:commitDraft)
             .onChange(of:busy) {_,new in if new {invalidWork=false;invalidRest=false}}
     }

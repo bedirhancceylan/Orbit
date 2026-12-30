@@ -228,7 +228,11 @@ final class TaskList {
             if(stage==TaskFocus.Stage.DRAFT){
                 var cancel=button("×",this::escape);
                 cancel.setToolTipText(Ui.t("Vazgeç"));cancel.getAccessibleContext().setAccessibleName(Ui.t("Vazgeç"));
-                if(focus.blocked())footer.add(row(text("Başka odak açık",14,faint),button("Vazgeç",this::escape)));
+                var source=focus.blocker();
+                if(source!=null){
+                    footer.add(text(source.reason(),14,faint),BorderLayout.NORTH);
+                    footer.add(grid(1,2,button("Karta git",source::reveal),button("Vazgeç",this::escape)));
+                }
                 else{
                     var choose=button(minutes+Ui.t(" dk  ▾"),()->{});choose.addActionListener(e->{
                         JPopupMenu times=new JPopupMenu();
@@ -244,8 +248,12 @@ final class TaskList {
                 var add=button("+",()->{adding=true;controls();draft.requestFocusInWindow();});
                 add.getAccessibleContext().setAccessibleName(Ui.t("Yeni görev"));
                 head.add(row(summary,add),BorderLayout.EAST);
+                String session=focus.identity();
                 var toggle=button(focus.running()?Ui.t("Duraklat"):Ui.t("Sürdür"),()->{
-                    if(focus.running())focus.pause();else focus.resume();
+                    if(focus.stage()!=stage||!focus.identity().equals(session))return;
+                    if(focus.running())focus.pause();
+                    else if(focus.blocked())TimerGate.explain(card,null);
+                    else focus.resume();
                 });
                 CardStyle.accent(toggle,green);
                 footer.add(row(duration,row(toggle,button("Bitir",focus::review))));

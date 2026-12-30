@@ -57,8 +57,16 @@ final class InkTests:XCTestCase {
             desk.focus.reading={ClockReading(continuous:base.continuous+1,awake:base.awake+1)}
             tile.handleInkTimer(.toggle)
             XCTAssertTrue(tile.timer.paused)
-            XCTAssertFalse(desk.startInkTask(.init(title:"Other"),minutes:25))
+            // Paused cards keep their own task. New work uses another idle card.
+            let alternate=Tile(InkDesign.study.draft(desk).record)
+            desk.track(alternate,restoring:false)
+            desk.board.current.put(OrbitLocation(alternate.record))
+            XCTAssertTrue(desk.startInkTask(.init(title:"Other"),minutes:25))
+            XCTAssertTrue(alternate.timer.running)
             XCTAssertEqual(tile.timer.runID,id)
+            XCTAssertTrue(tile.timer.paused)
+            alternate.reset()
+            desk.board.current.remove(alternate.id)
             tile.reset()
             XCTAssertNil(tile.options["inkTaskID"])
         }

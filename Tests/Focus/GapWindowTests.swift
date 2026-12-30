@@ -55,17 +55,16 @@ final class GapWindowTests:XCTestCase {
         func update() {desk.focus.update(tile,at:now)}
     }
 
-    @MainActor func testNovaFindsPausedCopyAcrossProfilesStacksAndUnplacedCards() throws {
+    @MainActor func testNovaFindsRunningCopyAcrossProfilesStacksAndUnplacedCards() throws {
         let s=Scenario(),desk=s.desk,other=s.tile
         let card=Tile(InkDesign.gap.draft(desk).record)
         card.options["gapMinutes"]="26"
         s.register(card)
         XCTAssertTrue(s.start())
         s.advance(90)
-        XCTAssertTrue(desk.pauseGap(other))
         let timer=other.timer,history=desk.focus.archive,run=other.gapRun
         let conflict=try XCTUnwrap(desk.gapBlocker(card))
-        XCTAssertEqual(conflict.state,.paused)
+        XCTAssertEqual(conflict.state,.working)
         XCTAssertEqual(conflict.run,timer.runID)
         XCTAssertNil(desk.gapBlocker(other))
         XCTAssertNil(desk.gapBlocker(InkDesign.gap.draft(desk)))
@@ -89,6 +88,12 @@ final class GapWindowTests:XCTestCase {
         desk.board.profiles[1].put(OrbitLocation(other.record))
         checkTarget()
         XCTAssertNil(desk.gapDestination(from:InkDesign.gap.draft(desk),matching:conflict))
+        XCTAssertTrue(desk.pauseFromGap(card,matching:conflict))
+        XCTAssertNil(desk.gapBlocker(card))
+        XCTAssertEqual(other.timer.runID,timer.runID)
+        XCTAssertEqual(other.timer.remaining(at:s.now),1410)
+        XCTAssertTrue(desk.startGap(card,minutes:26,at:s.now))
+        XCTAssertTrue(other.timer.paused)
     }
 
     @MainActor func testNovaRechecksDestinationAndNeverStartsAReplacement() throws {
@@ -96,7 +101,8 @@ final class GapWindowTests:XCTestCase {
         let timer=Tile(InkDesign.timer.draft(desk).record)
         s.register(timer)
         timer.timer.start(minutes:5,at:s.now)
-        XCTAssertNil(desk.gapBlocker(s.tile))
+        XCTAssertEqual(desk.gapBlocker(s.tile)?.source,.dial)
+        timer.reset()
         let other=Tile(InkDesign.study.draft(desk).record)
         s.register(other)
         other.timer.start(minutes:25,at:s.now)
@@ -107,21 +113,158 @@ final class GapWindowTests:XCTestCase {
         other.options["studyBreak"]="1"
         XCTAssertEqual(desk.gapBlocker(s.tile)?.state,.onBreak)
         other.timer.toggle(at:s.now+60)
-        XCTAssertEqual(desk.gapBlocker(s.tile)?.state,.breakPaused)
+        XCTAssertNil(desk.gapBlocker(s.tile))
         other.timer.toggle(at:s.now+60)
         other.timer.update(at:s.now+1500)
-        let alarm=try XCTUnwrap(desk.gapBlocker(s.tile))
-        XCTAssertEqual(alarm.state,.ringing)
-        XCTAssertTrue(desk.gapDestination(from:s.tile,matching:alarm) === other)
+        XCTAssertNil(desk.gapBlocker(s.tile))
+        XCTAssertNil(desk.gapDestination(from:s.tile,matching:initial))
         XCTAssertTrue(other.timer.ringing)
         other.timer.silence()
-        XCTAssertNil(desk.gapDestination(from:s.tile,matching:alarm))
         XCTAssertNil(desk.gapBlocker(s.tile))
         XCTAssertTrue(s.plan.canStart(26))
         s.busy(15)
         XCTAssertEqual(s.plan.minutes(26),13)
         XCTAssertEqual(s.tile.timer.phase,.ready)
-        XCTAssertTrue(timer.timer.running)
+        XCTAssertFalse(timer.timer.running)
+    }
+
+    @MainActor func testNovaMirrorsConfiguredPomodoroAndKeepsBothSuspendedSessions() throws {
+        let s=Scenario(),pomo=Tile(Record(kind:.pomodoro))
+        s.register(pomo)
+        s.tile.options["gapMinutes"]="26"
+        pomo.options=["rounds":"3","focus":"40","rest":"7","long":"18"]
+        XCTAssertTrue(pomo.toggleClockRun())
+        s.advance((40+7+12)*60)
+        let reading=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        XCTAssertEqual(reading.source,.pomodoro)
+        XCTAssertEqual(reading.segments,[2400,420,2400,420,2400,1080])
+        XCTAssertEqual(reading.segment,2)
+        XCTAssertEqual(reading.remaining,1680)
+        XCTAssertEqual(reading.fraction,0.3)
+        XCTAssertFalse(s.start(26))
+        XCTAssertTrue(s.desk.pauseFromGap(s.tile,matching:reading))
+        XCTAssertNil(s.desk.gapBlocker(s.tile))
+        XCTAssertEqual(s.tile.options["gapMinutes"],"26")
+        XCTAssertTrue(s.start(26))
+        let id=s.tile.timer.runID,paused=pomo.record
+        s.advance(17)
+        XCTAssertFalse(pomo.toggleClockRun())
+        XCTAssertEqual(pomo.record,paused)
+        XCTAssertEqual(s.desk.runningCounter()?.source,.nova)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        XCTAssertTrue(pomo.toggleClockRun())
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.remaining,1680)
+        XCTAssertFalse(s.desk.pauseFromGap(s.tile,matching:reading))
+        XCTAssertFalse(s.desk.resumeGap(s.tile,at:s.now))
+        s.advance(1680)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.state,.onBreak)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.remaining,420)
+        XCTAssertTrue(pomo.advancePomodoro())
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.segment,4)
+        XCTAssertTrue(pomo.advancePomodoro())
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.remaining,1080)
+        XCTAssertTrue(pomo.toggleClockRun())
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        XCTAssertEqual(s.tile.timer.runID,id)
+        XCTAssertEqual(s.left,26*60-17)
+        XCTAssertEqual(s.desk.focus.archive.sessions.count,1)
+    }
+
+    @MainActor func testEveryCounterPairBlocksStartAndResumeAndReleasesOnPause() throws {
+        let s=Scenario(),desk=s.desk
+        let cards=[s.tile,Tile(PanelID.timer.record()),Tile(InkDesign.timer.draft(desk).record),
+                   Tile(InkDesign.study.draft(desk).record),Tile(Record(kind:.hourglass)),
+                   Tile(Record(kind:.pomodoro)),Tile(Record(kind:.stopwatch))]
+        for card in cards.dropFirst() {s.register(card)}
+        func toggle(_ card:Tile) {
+            if card === s.tile {
+                if card.timer.running {_=desk.pauseGap(card)}
+                else if card.timer.paused {_=desk.resumeGap(card,at:s.now)}
+                else {_=s.start()}
+            } else if card.kind.isTimer {card.toggle()}
+            else {card.toggleClockRun()}
+        }
+        for _ in 0...1 {
+            for card in cards {
+                s.advance(1)
+                toggle(card)
+                XCTAssertEqual(desk.runningCounter()?.card,card.id)
+                for blocked in cards where card !== blocked {
+                    let before=blocked.record
+                    toggle(blocked)
+                    XCTAssertEqual(blocked.record,before)
+                    XCTAssertEqual(desk.runningCounter()?.card,card.id)
+                }
+                s.advance(1)
+                toggle(card)
+                XCTAssertNil(desk.runningCounter())
+            }
+        }
+    }
+
+    @MainActor func testDialUsesActiveDurationAndStopwatchHasNoSyntheticGoal() throws {
+        let s=Scenario(),dial=Tile(InkDesign.timer.draft(s.desk).record)
+        s.register(dial)
+        dial.timer.configure(minutes:90)
+        dial.toggle()
+        dial.timer.configure(minutes:5)
+        s.advance(36*60)
+        let current=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        XCTAssertEqual(GapCounterStrip.clock(4933),"1:22:13")
+        XCTAssertEqual(GapCounterStrip.clock(3599.4),"1:00:00")
+        XCTAssertEqual(current.remaining,54*60)
+        XCTAssertEqual(current.fraction,0.4)
+        dial.reset()
+        let watch=Tile(Record(kind:.stopwatch))
+        s.register(watch)
+        XCTAssertTrue(watch.toggleClockRun())
+        s.advance(95)
+        watch.options["laps"]="32,71"
+        let running=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        XCTAssertNil(running.fraction)
+        XCTAssertNil(running.remaining)
+        XCTAssertEqual(running.laps,[32,71])
+        XCTAssertEqual(running.elapsed,95)
+        XCTAssertFalse(s.desk.pauseFromGap(s.tile,matching:current))
+        XCTAssertTrue(s.desk.pauseFromGap(s.tile,matching:running))
+        XCTAssertEqual(watch.options["laps"],"32,71")
+        ClockRun.reset(&watch.options)
+        XCTAssertNil(s.desk.gapBlocker(s.tile))
+        XCTAssertTrue(s.start())
+    }
+
+    @MainActor func testRestoreParallelCountersWithoutDiscardingProgressOrStartingAWinner() throws {
+        let s=Scenario(),watch=Tile(Record(kind:.stopwatch)),timer=Tile(PanelID.timer.record())
+        watch.options=["laps":"10,30","anchor":String(s.now.timeIntervalSince1970-32)]
+        timer.timer.start(minutes:5,at:s.now-20)
+        s.desk.loadArchive(.init(items:[timer.record,watch.record]))
+        XCTAssertNil(s.desk.runningCounter())
+        let copy=try XCTUnwrap(s.desk.item(timer.id)),clock=try XCTUnwrap(s.desk.item(watch.id))
+        XCTAssertEqual(copy.timer.runID,timer.timer.runID)
+        XCTAssertEqual(copy.timer.remaining(at:s.now),280)
+        XCTAssertEqual(clock.options["laps"],"10,30")
+        XCTAssertEqual(ClockRun(clock.options).offset,32)
+        XCTAssertTrue(clock.toggleClockRun())
+        copy.toggle()
+        XCTAssertTrue(copy.timer.paused)
+    }
+
+    @MainActor func testSecondPrecisionAndLegacyPlanDefaults() throws {
+        let s=Scenario(),p=Tile(Record(kind:.pomodoro))
+        s.register(p)
+        p.options=["rounds":"99","focusSeconds":"49","restSeconds":"12","longSeconds":"75"]
+        XCTAssertEqual(p.pomodoroRounds,4)
+        p.options["rounds"]="1"
+        XCTAssertTrue(p.toggleClockRun())
+        let previous=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        s.advance(49)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.remaining,75)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.state,.onBreak)
+        XCTAssertNil(s.desk.gapDestination(from:s.tile,matching:previous))
+        XCTAssertFalse(s.desk.pauseFromGap(s.tile,matching:previous))
+        s.advance(75)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.remaining,49)
+        XCTAssertEqual(s.desk.gapBlocker(s.tile)?.segment,0)
     }
 
     @MainActor func testNovaConflictAlsoBlocksShorterAndUnplannedResume() throws {

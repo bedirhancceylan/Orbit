@@ -25,7 +25,11 @@ struct ClockRun {
     }
 }
 
+/// One shared plan drives the card, Nova, alarms and presence.
 struct ClockCycle {
+    static let roundRange = 1...8
+    let rounds: Int
+    let segments: [Double]
     let focus: Bool
     let round: Int
     let remaining: Double
@@ -35,19 +39,22 @@ struct ClockCycle {
     init(elapsed: TimeInterval, focusMinutes: Int, restMinutes: Int, longMinutes: Int) {
         self.init(elapsed: elapsed, focusSeconds: focusMinutes*60, restSeconds: restMinutes*60, longSeconds: longMinutes*60)
     }
-    init(elapsed: TimeInterval, focusSeconds: Int, restSeconds: Int, longSeconds: Int) {
+    init(elapsed: TimeInterval, focusSeconds: Int, restSeconds: Int, longSeconds: Int, rounds requested: Int = 4) {
+        let rounds = Self.roundRange.contains(requested) ? requested : 4
+        self.rounds = rounds
         let elapsed = ClockMath.duration(elapsed)
         let work = Double(max(1,focusSeconds))
         let rest = Double(max(1,restSeconds))
         let pause = Double(max(1,longSeconds))
-        let total = 4 * work + 3 * rest + pause
+        segments = (1...rounds).flatMap { [work, $0 == rounds ? pause : rest] }
+        let total = Double(rounds) * work + Double(rounds - 1) * rest + pause
         let within = elapsed.truncatingRemainder(dividingBy: total)
-        round = min(3, Int(within / (work + rest)))
+        round = min(rounds - 1, Int(within / (work + rest)))
         let position = within - Double(round) * (work + rest)
         focus = position < work
-        length = focus ? work : (round < 3 ? rest : pause)
+        length = focus ? work : (round + 1 < rounds ? rest : pause)
         remaining = length - (focus ? position : position - work)
-        step = Int(elapsed / total) * 8 + round * 2 + (focus ? 0 : 1)
+        step = Int(elapsed / total) * rounds * 2 + round * 2 + (focus ? 0 : 1)
     }
 }
 

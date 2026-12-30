@@ -249,6 +249,14 @@ struct InkGap:View {
         InkGapFace(tile:tile,desk:desk,plan:plan,now:now,minutes:minutes,reference:reference,
                    visible:live,refresh:refresh)
             .background {
+                // Clock options and a plain countdown need not publish a focus
+                // entry. React to starts, pauses, resets and skips immediately.
+                if live {
+                    ForEach(desk.items.filter { $0.id != tile.id && !$0.isPreview && $0.kind.isSessionCounter }) { source in
+                        Color.clear.frame(width:0,height:0)
+                            .onReceive(source.objectWillChange) { _ in deferRefresh() }
+                    }
+                }
                 ForEach(sources) {source in
                     GapSourceObserver(tile:source,session:source.campus,visible:calendarActive,changed:deferRefresh)
                 }

@@ -134,16 +134,13 @@ extension Tile {
         case .toggle:
             guard !isPreview else{return}
             if isStudyMode && timer.phase == .finished {reset();return}
-            if isStudyMode,timer.phase == .ready,let other=desktop?.inkFocus,other.id != id {
-                desktop?.revealInkFocus(other)
-                return
-            }
             toggle()
         case .reset:reset()
         case .minutes(let m):
             if timer.phase == .ready && [25,50].contains(m) {configureStudy(work:m*60,rest:m==25 ? 300:600)}
         case .finish,.shortBreak:
             guard isStudyMode,!studyBreak,timer.phase != .ready else{return}
+            if case .shortBreak=event,desktop?.allowCounter(self)==false {return}
             if let store=desktop?.focus {store.finishInk(self)}
             else {reset()}
             if case .shortBreak=event,!isPreview {

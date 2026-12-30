@@ -232,7 +232,7 @@ struct TimerEditor: View {
                let store = tile.desktop?.focus, let id = tile.timer.runID {
                 CreditButton(store:store, tile:tile, id:id)
             }
-        }
+        }.counterAlert(for:tile)
     }
 
     private func configure(_ seconds:Int) {
@@ -263,10 +263,17 @@ struct PhaseEditor: View {
     var body: some View {
         VStack(alignment:.leading,spacing:11) {
             TimerHeading(symbol:"repeat",title:"Pomodoro",
-                         subtitle:orbitText("4 turda bir uzun mola","Long break every 4 rounds"),
+                         subtitle:orbitText("Son turdan sonra uzun mola","Long break after the last round"),
                          reset:busy ? { ClockRun.reset(&tile.options) } : nil)
             TimeCard {
                 Group {
+                    Stepper(value:Binding(get:{tile.pomodoroRounds},set:{tile.options["rounds"]=String($0)}),
+                            in:ClockCycle.roundRange) {
+                        Label(orbitText("Tur sayısı","Rounds"),systemImage:"repeat")
+                        Spacer()
+                        Text(String(tile.pomodoroRounds)).monospacedDigit()
+                    }
+                    Divider()
                     field(orbitText("Odak","Focus"),"focus",25,"scope",.indigo)
                     Divider()
                     field(orbitText("Mola","Break"),"rest",5,"cup.and.saucer.fill",.teal)
@@ -293,6 +300,16 @@ struct PhaseEditor: View {
 }
 
 extension Tile {
+    var pomodoroRounds: Int {
+        guard let count=options["rounds"].flatMap(Int.init),ClockCycle.roundRange.contains(count) else {return 4}
+        return count
+    }
+
+    func pomodoroCycle(elapsed:TimeInterval)->ClockCycle {
+        ClockCycle(elapsed:elapsed,focusSeconds:phaseSeconds("focus",25),restSeconds:phaseSeconds("rest",5),
+                   longSeconds:phaseSeconds("long",15),rounds:pomodoroRounds)
+    }
+
     var phaseTone: Tone {
         options["sound"] == "0" ? .silent : Tone(rawValue: options["phaseTone"] ?? "") ?? .glass
     }

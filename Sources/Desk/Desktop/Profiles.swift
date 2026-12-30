@@ -4,7 +4,15 @@ import AppKit
 extension Desktop {
     var current: OrbitProfile { board.current }
     var visibleItems:[Tile] { let p=current, ids=p.exposed; return p.placements.compactMap{ids.contains($0.id) ? item($0.id) : nil} }
-    var activeTimers:[Tile] { items.filter{$0.kind.isTimer && ($0.timer.running || $0.timer.paused || $0.timer.ringing)} }
+    var activeTimers:[Tile] {
+        let active=runningCounter().flatMap {item($0.card)}
+        let parked=items.filter { tile in
+            guard !tile.isPreview,tile.kind.isSessionCounter,tile.id != active?.id else {return false}
+            if tile.kind.isTimer {return tile.timer.paused || tile.timer.ringing}
+            return ClockRun(tile.options).offset>0
+        }
+        return active.map {[$0]+parked} ?? parked
+    }
     var preferredDisplay:NSScreen? { NSScreen.screens.first{$0.displayKey==current.display} ?? NSScreen.main }
     var defaultStyle:Finish {current.style ?? preferences.style}
     var defaultScale:Double {current.scale ?? preferences.scale}

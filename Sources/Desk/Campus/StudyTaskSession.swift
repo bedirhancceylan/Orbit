@@ -103,8 +103,8 @@ struct StudyTaskSession:View {
                 Button(orbitText("Vazgeç","Cancel")){dismiss()}.keyboardShortcut(.cancelAction)
                 Button(orbitText("Başlat","Start")) {
                     guard let desk=tile.desktop,desk.validTask(row,on:tile) else {problem=StudyIssue.changed.errorDescription;return}
-                    if desk.inkFocus != nil {
-                        problem=orbitText("Mevcut odak turunu bitir veya sıfırla.","Finish or reset the current focus first.")
+                    if let active=desk.runningCounter() {
+                        problem=active.hint
                         return
                     }
                     guard timerID==desk.studyCard?.id,(desk.studyCard?.savedTaskPlan ?? .standard)==saved else {
@@ -197,6 +197,7 @@ struct StudyTaskActive:View {
             }.buttonStyle(.bordered).controlSize(.small)
         }.frame(maxWidth:.infinity,alignment:.leading)
         .disabled(!valid)
+        .counterAlert(for:timer)
         .popover(isPresented:$choose) {StudyTaskSession(tile:tile,row:row)}
     }
 }

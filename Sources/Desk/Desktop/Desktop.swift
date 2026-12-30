@@ -777,7 +777,13 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         recoveredCount=archive.quarantine?.count ?? 0
         writable = !readingOnly && recoveredCount==0
         failure=writable ? nil : orbitText("Ayrılan kayıt sayısı · ","Isolated records · ")+String(recoveredCount)
-        for row in archive.items { track(Tile(row,preview:!writable && (row.kind.isTimer || row.kind == .stopwatch || row.kind == .pomodoro)),restoring:true) }
+        let restoredAt=focus.now()
+        let running=archive.items.filter { row in
+            if row.kind.isTimer {return row.timer.running && (row.timer.remaining(at:restoredAt)>0 || row.options["orbitMode"]=="focus")}
+            return row.kind.isSessionCounter && ClockRun(row.options).running
+        }
+        for row in archive.items {track(Tile(row,preview:!writable && row.kind.isSessionCounter),restoring:true)}
+        restoreCounterExclusivity(hadParallelSessions:running.count>1)
         if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
         applyProfile()
         MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
@@ -1110,7 +1116,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if !restoring { applyConnectionDefaults(tile) }
         tile.desktop=self
         itemsByID[tile.id]=tile
-        if tile.kind.isTimer || tile.kind == .pomodoro || tile.kind == .stopwatch {timed[tile.id]=tile}
+        if tile.kind.isSessionCounter {timed[tile.id]=tile}
         items.append(tile)
         if tile.kind.isTimer {focus.update(tile,at:focus.now(),restoring:restoring)}
         var lastLocked=tile.locked

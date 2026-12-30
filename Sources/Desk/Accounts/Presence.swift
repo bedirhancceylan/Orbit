@@ -47,8 +47,7 @@ struct PresenceSample {
                     select(tile,.study)
                     include(from:began,to:.distantFuture)
                 } else {
-                    let cycle=ClockCycle(elapsed:elapsed,focusSeconds:tile.phaseSeconds("focus",25),
-                                         restSeconds:tile.phaseSeconds("rest",5),longSeconds:tile.phaseSeconds("long",15))
+                    let cycle=tile.pomodoroCycle(elapsed:elapsed)
                     nextTransition=min(nextTransition,date+cycle.remaining)
                     select(tile,cycle.focus ? .study:.rest)
                     if cycle.focus {

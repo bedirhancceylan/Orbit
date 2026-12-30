@@ -79,7 +79,9 @@ final class Strings {
         labels.put("Bağlantı zaman aşımına uğradı.","Connection timed out.");
         labels.put("Bağlantıyı kes","Disconnect");
         labels.put("Bağlanıyor…","Connecting…");
-        labels.put("Başka odak açık","Another session is open");
+        labels.put("%s çalışıyor.","%s is running.");
+        labels.put("Birden fazla sayaç çalışıyordu. Süreleri korunarak duraklatıldı.","Multiple timers were running. They were paused with their times preserved.");
+        labels.put("Sürdürülecek sayaç","Timer to resume");
         labels.put("Başlat","Start");
         labels.put("Başlat / devam et","Start / resume");
         labels.put("Başlatmaya hazır","Ready");
