@@ -53,6 +53,14 @@ Fizik çalışırken 10. dakikada duraklatıp konuya Kimya yazdın. **Oturumlar*
 
 Üç dakika daha çalışırsan aynı turda 10 dakika Fizik ve 3 dakika Kimya kaydedilir. Devam etmeden turu bitirirsen geçmişte yalnızca 10 dakika Fizik kalır.
 
+### Uzun bir kaydı incelemek
+
+Aynı konuya birkaç kez döndüysen doğru bölümü başlangıç ve bitiş saatlerinden bul. Konu adı uzun olduğunda alt satıra geçer. Seçtiğin satırı çerçevesinden ve kalem simgesinden tanıyabilirsin.
+
+Süreyi kısaltırken değişecek bölümlerin listesini sonuna kadar kaydır. Makas simgesi kısalacak bölümü, çöp kutusu silinecek bölümü gösterir. **Vazgeç** ile düzenlemeden çıkabilir, son adımda **Süreyi değiştir** ile işlemi onaylayabilirsin.
+
+Ekran okuyucu için salt okunur her aralıkta konu, başlangıç ve bitiş saati ile süre tek metinde yer alır. Kısaltmayı onaylamadan önce eski ve yeni süreyi birlikte inceleyebilirsin. Düzenleme alanlarının erişilebilir adları **Çalışma konusu** ve **Tur süresi** olarak ayırt edilir.
+
 ## Çalışıyorum kartı
 
 Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.

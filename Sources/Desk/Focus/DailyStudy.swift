@@ -410,23 +410,24 @@ private struct FocusIntervalEditor:View {
     private func length(_ seconds:Double)->String {
         return StudyTime.text(seconds,exact:seconds>=60 && Int(seconds)%60 != 0)
     }
-    private func loss(_ change:FocusEntry.Trim.Loss)->String {
-        let name=StudyTopic.name(row.topic(at:change.id)),amount=length(change.amount)
+    private func loss(_ change:FocusEntry.Trim.Loss,spoken:Bool=false)->String {
+        let name=StudyTopic.name(row.topic(at:change.id))
+        let amount=spoken && StudyTime.subsecond(change.amount) ? StudyTime.spoken(change.amount):length(change.amount)
         return change.removed
             ? orbitText("\(name) \(amount) silinecek.","\(name)’s \(amount) will be removed.")
             : orbitText("\(name) \(amount) kısalacak.","\(name) will lose \(amount).")
     }
 
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded)).lineLimit(1).help(row.historyTitle)
+                    Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded)).fixedSize(horizontal:false,vertical:true).help(row.historyTitle)
                         .accessibilityLabel(row.historyLabel(spoken:true))
-                    Text(row.dayRange(zone:zone)).foregroundStyle(.secondary)
+                    Text(row.dayRange(zone:zone)).foregroundStyle(detailInk)
                 }
                 Spacer()
-                Button {dismiss()} label:{Image(systemName:"xmark").frame(width:26,height:26)}
+                Button {dismiss()} label:{Image(systemName:"xmark").frame(width:28,height:28)}
                     .buttonStyle(.plain).accessibilityLabel(orbitText("Kapat","Close"))
             }
             if let change=review {confirmation(change)}
@@ -434,14 +435,14 @@ private struct FocusIntervalEditor:View {
                 intervals
                 Divider()
                 if failed {
-                    Text(orbitText("Değişiklik kaydedilemedi.","Couldn’t save changes.")).foregroundStyle(.orange)
+                    Label(orbitText("Değişiklik kaydedilemedi.","Couldn’t save changes."),systemImage:"exclamationmark.triangle.fill").symbolRenderingMode(.multicolor).fixedSize(horizontal:false,vertical:true)
                 } else if editable {
                     if shortening {durationEditor}
                     else if let i=selected {topicEditor(i)}
                     else {
                         HStack {
                             Text(orbitText("Yalnız seçtiğin bölümün konusu değişir.","Only the selected interval’s topic will change."))
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+                                .font(.callout).foregroundStyle(detailInk).fixedSize(horizontal:false,vertical:true)
                             Spacer()
                             Button(orbitText("Süreyi değiştir","Change duration")) {
                                 duration=StudyTime.input(row.seconds)
@@ -454,13 +455,14 @@ private struct FocusIntervalEditor:View {
                     Text(store.active(row.id) ? saved+" → "+next :
                         orbitText("Kayıtlı süre \(saved) konusuna ait. Devam ettiğinde \(next) başlayacak.",
                                   "The recorded time belongs to \(saved). \(next) will start when you resume."))
-                        .fixedSize(horizontal:false,vertical:true).foregroundStyle(.secondary)
+                        .fixedSize(horizontal:false,vertical:true).foregroundStyle(detailInk)
                 } else {
-                    Text(orbitText("Bu turda birden fazla konu var.","This session has multiple topics.")).foregroundStyle(.secondary)
+                    Text(orbitText("Bu turda birden fazla konu var.","This session has multiple topics.")).foregroundStyle(detailInk)
                 }
             }
         }
-        .padding(20).frame(width:446,height:row.hasQueuedTopic ? 240:454)
+        .padding(20).frame(minWidth:320,idealWidth:446,maxWidth:446)
+        .fixedSize(horizontal:false,vertical:true)
         .onChange(of:store.archive.sessions[row.id]) {_,updated in
             if row.hasQueuedTopic && updated != row {dismiss()}
         }
@@ -468,32 +470,64 @@ private struct FocusIntervalEditor:View {
         .onExitCommand {if selected != nil || shortening {cancel()} else {dismiss()}}
     }
 
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var detailInk:Color { .primary.opacity(contrast == .increased ? 1:0.78) }
+
+    // Keep the short path bounded. A long history must never measure every row first.
+    @ViewBuilder private func bounded<Content:View>(_ count:Int,@ViewBuilder content:()->Content)->some View {
+        if count>4 {
+            ScrollView {LazyVStack(spacing:6) {content()}}.frame(height:276)
+        } else {
+            ViewThatFits(in:.vertical) {
+                VStack(spacing:6) {content()}.fixedSize(horizontal:false,vertical:true)
+                ScrollView {VStack(spacing:6) {content()}}.frame(height:276)
+            }.frame(maxHeight:276).fixedSize(horizontal:false,vertical:true)
+        }
+    }
+
     private var intervals:some View {
-        ScrollView {
-            LazyVStack(spacing:6) {
-                ForEach(row.spans.indices,id:\.self) {i in
-                    let name=StudyTopic.name(row.topic(at:i))
-                    let content=HStack(spacing:10) {
-                        RoundedRectangle(cornerRadius:2).fill(accent.opacity(selected==i ? 1:0.28)).frame(width:4,height:32)
-                        VStack(alignment:.leading,spacing:3) {
-                            Text(name).fontWeight(.semibold).lineLimit(1).help(name)
-                            Text(stamp(i)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(length(row.spans[i].seconds)).monospacedDigit()
-                            .accessibilityLabel(StudyTime.spoken(row.spans[i].seconds,exact:true))
-                        if editable && !shortening {
-                            Image(systemName:selected==i ? "pencil.circle.fill":"pencil").foregroundStyle(accent)
-                        }
+        let selectable=editable && !shortening && !failed
+        return bounded(row.spans.count) {
+            ForEach(row.spans.indices,id:\.self) {i in
+                let name=StudyTopic.name(row.topic(at:i))
+                let time=stamp(i),amount=length(row.spans[i].seconds)
+                let active=selectable && selected==i
+                let spoken=StudyTime.spoken(row.spans[i].seconds,exact:true)
+                let summary=Text(verbatim:[name,time,spoken].joined(separator:", "))
+                let line=HStack(spacing:10) {
+                    RoundedRectangle(cornerRadius:2)
+                        .fill(active ? accent:Color.primary.opacity(contrast == .increased ? 0.84:0.45))
+                        .frame(width:4,height:32)
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(verbatim:name).fontWeight(.semibold).fixedSize(horizontal:false,vertical:true)
+                        Text(time).font(.system(size:12)).monospacedDigit().foregroundStyle(detailInk)
+                            .fixedSize(horizontal:false,vertical:true)
                     }
-                    .padding(10).background(selected==i ? accent.opacity(0.12):Color.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:11))
-                    .contentShape(Rectangle())
-                    if editable && !shortening && !failed {
-                        Button {topic=name;selected=i;typing=true} label:{content}
-                            .buttonStyle(.plain)
-                    } else {
-                        content.accessibilityElement(children:.combine)
+                    Spacer(minLength:0)
+                    Text(amount).fontWeight(.medium).monospacedDigit().fixedSize()
+                    if selectable {
+                        Image(systemName:active ? "pencil.circle.fill":"pencil")
+                            .foregroundStyle(active ? accent:detailInk).frame(width:16)
                     }
+                }
+                .padding(10).frame(maxWidth:.infinity,alignment:.leading)
+                .background(active ? accent.opacity(0.13):Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:11))
+                .overlay {
+                    RoundedRectangle(cornerRadius:11)
+                        .strokeBorder(active ? accent:Color.primary.opacity(contrast == .increased ? 0.55:0.08),lineWidth:active ? 1.5:1)
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+                if selectable {
+                    Button {
+                        topic=name;selected=i;typing=true
+                    } label:{line}
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(summary)
+                    .accessibilityAddTraits(active ? .isSelected:[])
+                } else {
+                    line.accessibilityElement(children:.ignore).accessibilityLabel(summary)
+                        .accessibilityAddTraits(.isStaticText)
                 }
             }
         }
@@ -507,9 +541,11 @@ private struct FocusIntervalEditor:View {
     private func topicEditor(_ i:Int)->some View {
         VStack(alignment:.leading,spacing:8) {
             Text(orbitText("Yalnız seçtiğin bölümün konusu değişir.","Only the selected interval’s topic will change."))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(detailInk)
             HStack {
-                TextField(orbitText("Çalışma konusu","Study topic"),text:$topic).focused($typing)
+                let title=orbitText("Çalışma konusu","Study topic")
+                TextField(title,text:$topic).focused($typing)
+                    .background(IntervalFieldName(name:title,prompt:title).allowsHitTesting(false))
                     .onChange(of:topic){_,value in if value.count>72 {topic=String(value.prefix(72))}}
                 cancelButton
                 Button(orbitText("Kaydet","Save")) {
@@ -523,7 +559,10 @@ private struct FocusIntervalEditor:View {
         VStack(alignment:.leading,spacing:8) {
             Text(orbitText("Tur süresi","Duration")).font(.callout.weight(.medium))
             HStack {
-                TextField("0:25:00",text:$duration).monospacedDigit().focused($typing).frame(width:110)
+                TextField("0:25:00",text:$duration).accessibilityLabel(orbitText("Tur süresi","Duration"))
+                    .monospacedDigit().focused($typing)
+                    .background(IntervalFieldName(name:orbitText("Tur süresi","Duration"),prompt:"0:25:00").allowsHitTesting(false))
+                    .frame(minWidth:72,idealWidth:110,maxWidth:110)
                 Spacer()
                 cancelButton
                 Button(orbitText("Devam","Continue")) {review=trim}
@@ -532,18 +571,35 @@ private struct FocusIntervalEditor:View {
         }
     }
     @ViewBuilder private func confirmation(_ plan:FocusEntry.Trim)->some View {
-        Text(StudyTime.text(row.seconds,exact:true)+" → "+StudyTime.text(plan.result.seconds,exact:true))
-            .font(.title3.weight(.medium)).monospacedDigit()
-        ScrollView {
-            VStack(alignment:.leading,spacing:14) {
-                ForEach(plan.losses) {change in
+        HStack(spacing:12) {
+            Text(StudyTime.text(row.seconds,exact:true)).foregroundStyle(detailInk)
+            Image(systemName:"arrow.right").font(.body).accessibilityHidden(true)
+            Text(StudyTime.text(plan.result.seconds,exact:true))
+        }
+        .font(.system(size:20,weight:.semibold,design:.rounded)).monospacedDigit()
+        .accessibilityElement(children:.ignore)
+        .accessibilityLabel(StudyTime.spoken(row.seconds,exact:true)+" → "+StudyTime.spoken(plan.result.seconds,exact:true))
+        .accessibilityAddTraits(.isStaticText)
+        bounded(plan.losses.count) {
+            ForEach(plan.losses) {change in
+                HStack(spacing:10) {
+                    Image(systemName:change.removed ? "trash":"scissors")
+                        .font(.system(size:14,weight:.semibold)).frame(width:28,height:28)
+                        .background((change.removed ? Color.red:Color.orange).opacity(0.18),in:Circle())
+                        .accessibilityHidden(true)
                     VStack(alignment:.leading,spacing:4) {
-                        Text(stamp(change.id)).font(.caption).foregroundStyle(.secondary)
-                        Text(loss(change)).fixedSize(horizontal:false,vertical:true)
+                        Text(loss(change)).fontWeight(.medium).fixedSize(horizontal:false,vertical:true)
+                            .accessibilityLabel(loss(change,spoken:true))
+                        Text(stamp(change.id)).font(.system(size:12)).monospacedDigit()
+                            .foregroundStyle(detailInk).fixedSize(horizontal:false,vertical:true)
                     }
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading)
+                .padding(10).frame(maxWidth:.infinity,alignment:.leading)
+                .background(Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:11))
+                .accessibilityElement(children:.combine)
+            }
         }
+        Divider()
         HStack {
             Spacer()
             cancelButton
@@ -551,5 +607,45 @@ private struct FocusIntervalEditor:View {
                 if store.applyTrim(plan) {dismiss()} else {review=nil;failed=true}
             }.disabled(!editable)
         }
+    }
+}
+
+// The macOS accessibility element for TextField is the cell. Give only
+// the editable cell at this field's own bounds its localized name.
+private struct IntervalFieldName:NSViewRepresentable {
+    let name:String
+    let prompt:String
+
+    final class Marker:NSView {
+        var name="",prompt=""
+        override func hitTest(_ point:NSPoint)->NSView? {nil}
+        override func layout() {
+            super.layout()
+            guard !name.isEmpty,!bounds.isEmpty else{return}
+            DispatchQueue.main.async { [weak self] in self?.applyName() }
+        }
+        private func applyName() {
+            guard !name.isEmpty,!bounds.isEmpty,let window,let root=window.contentView else{return}
+            let box=convert(bounds,to:nil)
+            let center=window.convertPoint(toScreen:NSPoint(x:box.midX,y:box.midY))
+            guard let cell=root.accessibilityHitTest(center) as? NSTextFieldCell,
+                  let field=cell.controlView as? NSTextField,field.window===window,field.cell===cell,
+                  field.isEditable,!(field is NSSecureTextField),cell.accessibilityPlaceholderValue()==prompt else{return}
+            let actual=field.convert(field.bounds,to:nil)
+            guard box.insetBy(dx:-2,dy:-2).contains(actual),actual.insetBy(dx:-2,dy:-2).contains(box) else{return}
+            if cell.accessibilityLabel() != name {cell.setAccessibilityLabel(name)}
+        }
+    }
+    func makeNSView(context:Context)->Marker {
+        let view=Marker(frame:.zero)
+        view.setAccessibilityElement(false)
+        return view
+    }
+    func updateNSView(_ view:Marker,context:Context) {
+        let label=context.environment.accessibilityEnabled ? name:""
+        guard view.name != label || view.prompt != prompt else{return}
+        view.name=label
+        view.prompt=prompt
+        view.needsLayout=true
     }
 }
