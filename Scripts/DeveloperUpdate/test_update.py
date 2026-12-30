@@ -1,4 +1,5 @@
 """Offline developer update tests. Never touch /Applications or the launchd domain."""
+import hashlib
 import json
 import os
 import plistlib
@@ -30,6 +31,28 @@ class RunnerTests(unittest.TestCase):
                                   JOURNAL=self.path / "installation-transaction.json")
         override.start()
         self.addCleanup(override.stop)
+
+    def test_package_identity_preserves_file_boundaries_and_ignores_handoff_metadata(self):
+        app = self.path / "Orbit.app"
+        binary = app / "Contents/MacOS/Orbit"
+        resources = app / "Contents/Resources"
+        binary.parent.mkdir(parents=True)
+        resources.mkdir()
+        payload = bytes(range(256)) * 8192 + b"tail"
+        binary.write_bytes(payload)
+        (resources / "Orbit.icns").write_bytes(b"icon")
+        (resources / "Beni Oku.txt").write_bytes(b"")
+        info = {"CFBundleVersion": "15"}
+        expected = hashlib.sha256(plistlib.dumps(info, sort_keys=True))
+        for part in (payload, b"icon", b""):
+            expected.update(hashlib.sha256(part).digest())
+        with patch.object(u, "run") as unsign:
+            actual = u.package_id(app, dict(info, OrbitDeveloperCommit=A, OrbitDeveloperHandoff="1"))
+        self.assertEqual(actual, expected.hexdigest())
+        unsign.assert_called_once()
+        self.assertEqual(unsign.call_args.args[:2], ("/usr/bin/codesign", "--remove-signature"))
+        self.assertNotEqual(unsign.call_args.args[2], binary)
+        self.assertEqual(binary.read_bytes(), payload)
 
     def test_launch_agent(self):
         job = plistlib.loads(plistlib.dumps(u.job()))

@@ -31,9 +31,17 @@ struct Box {
 struct Mask {
     var points: [CGPoint] = []
     var box: Box? {
-        guard !points.isEmpty else { return nil }
-        let xs = points.map { Int($0.x) }, ys = points.map { Int($0.y) }
-        return Box(xs.min()!, ys.min()!, xs.max()! - xs.min()! + 1, ys.max()! - ys.min()! + 1)
+        guard let first = points.first else { return nil }
+        var minX = Int(first.x), minY = Int(first.y)
+        var maxX = minX, maxY = minY
+        for point in points.dropFirst() {
+            let x = Int(point.x), y = Int(point.y)
+            minX = min(minX, x)
+            minY = min(minY, y)
+            maxX = max(maxX, x)
+            maxY = max(maxY, y)
+        }
+        return Box(minX, minY, maxX - minX + 1, maxY - minY + 1)
     }
 
     // Centered algebraic circle fit. Partial battery arcs cannot use their bbox center.
@@ -58,7 +66,6 @@ struct Mask {
 }
 
 struct Raster {
-    let name: String
     let pixels: [UInt8]
     let width: Int
 
@@ -82,7 +89,7 @@ struct Raster {
             return true
         }
         guard decoded else { warning("\(name)  sRGB dönüşümü başarısız"); return nil }
-        self.name = name; pixels = bytes; width = w
+        pixels = bytes; width = w
         print("\n\(name)  \(image.width)×\(image.height)   @\(image.width/w)x")
     }
 
@@ -221,8 +228,9 @@ struct Raster {
         let ranges = (0..<7).filter { i in
             mask(Box(1199,352+i*28,66,17), { $0.g > 171 && abs($0.b-$0.r) >= 36 }).points.count > 60
         }
-        print("  Weather  28° \(temperature.box?.description ?? "—")  ayraç x≈\(divider-weatherX)  saat \(hours.count)/5  tahmin \(ranges.count)/7")
-        if let t = temperature.box {
+        let temperatureBox = temperature.box
+        print("  Weather  28° \(temperatureBox?.description ?? "—")  ayraç x≈\(divider-weatherX)  saat \(hours.count)/5  tahmin \(ranges.count)/7")
+        if let t = temperatureBox {
             print("  28° mürekkep sol üstü \(t.x-weatherX),\(t.y-weatherY)  (font kutusu farklıdır)")
         }
         if abs(divider-weatherX-278) > 2 || hours.count != 5 || ranges.count != 7 || temperature.points.count < 500 {

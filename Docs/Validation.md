@@ -1,5 +1,19 @@
 # Orbit doğrulaması
 
+## 30 Aralık 2026 · Son karşılaştırma
+
+**Orbit 4.4.0 (15)** · 116 Mac ve 47 Windows görünümü [kart rehberinde](Showcase/KartGorunumleri.md) yer alır. Son Mac kaynaklarıyla 668 XCTest ve güncelleme yardımcısının 19 testi geçti. Her iki sürüm karşılaştırılırken aynı örnek veriler ve geçici uygulama klasörleri kullanıldı.
+
+| Denetim | Kapsam ve sonuç |
+| --- | --- |
+| Katalog çizimleri | 116 görünüm × iki dil × iki yoğunluk × başlangıç ve vurgu kareleri. 928 görüntüdeki 124.723.200 piksel eşleşti. |
+| Arama, favoriler, ayrıntı | İki dilde 19’ar örnek. İlk geçişin farklı anlarına rastlayan çekimler, görünüm yerleştikten sonra tekrarlandı. 114 görüntü eşleşti. |
+| Ayrıntı pencereleri | 2.784 yerleşim ayrılan alana sığdı. Altı küçük önizlemede metin ve simgeler yeniden dizildi. Bu 72 örneğin dışındaki 2.712 görünüm eşleşti. Değişen saatler aynı dakika içinde karşılaştırıldı. |
+| Paketleme | Uygulama simgesinin on boyutu ve ICNS dosyası önceki çıktıyla bayt düzeyinde aynı. Paket kimliği hesabı artık çalıştırılabilir dosyayı bloklar halinde okuyor. |
+| Windows | 35 test programı ve taşınabilir paketin öz sınaması, önizlemesi ve ZIP denetimi geçti. Temizlik öncesi ve sonrası 1.226 kare eşleşti. Son ilerleme halkası düzeltmesinde 1.128 kareden yalnızca iki dilde üç ölçekteki altı vurgu karesi değişti. |
+
+Denetimler sentetik verilerle yürütüldü. Katalog çiziminin eşleşmesi tüm gerçek donanım, canlı sağlayıcılar, Windows masaüstü ve erişilebilirlik uygulamalarıyla denendiği anlamına gelmez. Bir güncelleme bekliyorsa etkin veya duraklatılmış oturum korunur. [Teslim durumunu kontrol et](../Scripts/DeveloperUpdate/README.md).
+
 ## 30 Aralık 2026 · Kartlar ve masaüstü
 
 **macOS** · Katalogda 116 farklı seçim var. Her ayrıntı iki dil, iki genişlik, iki sistem teması ve üç kaplamada ayrılan alana sığdı. Bu, 2.784 yerleşim kontrolüdür. Arama, favoriye alma ve ayrıntı açma için her dilde ayrıca 19 kart seçildi. [Görünümleri ve hareket örneklerini incele](Showcase/KartGorunumleri.md).

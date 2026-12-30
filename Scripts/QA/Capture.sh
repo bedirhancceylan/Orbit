@@ -30,6 +30,6 @@ for attempt in 1 2 3; do
         exit 0
     fi
     echo "Güncel görüntü bekleniyor · ${missing[*]}" >&2
-    sleep 1
+    if (( attempt < 3 )); then sleep 1; fi
 done
 exit 1

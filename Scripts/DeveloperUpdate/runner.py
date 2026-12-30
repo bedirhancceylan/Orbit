@@ -171,6 +171,15 @@ def includes_local(git, commit, local):
     raise Pending("Yerel değişiklikler main geçmişinde henüz doğrulanmadı. Yerel sürüm korundu.")
 
 
+def file_digest(path):
+    # The universal executable can be much larger than the helper itself.
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.digest()
+
+
 def package_id(app, info):
     # Ad hoc signing seals Info.plist into the executable. Compare the
     # unsigned payload of a *temporary copy*, including all app resources.
@@ -182,9 +191,9 @@ def package_id(app, info):
         binary = Path(tmp) / "Orbit"
         shutil.copyfile(app / "Contents/MacOS/Orbit", binary)
         run("/usr/bin/codesign", "--remove-signature", binary)
-        h.update(hashlib.sha256(binary.read_bytes()).digest())
+        h.update(file_digest(binary))
     for name in ("Orbit.icns", "Beni Oku.txt"):
-        h.update(hashlib.sha256((app / "Contents/Resources" / name).read_bytes()).digest())
+        h.update(file_digest(app / "Contents/Resources" / name))
     return h.hexdigest()
 
 

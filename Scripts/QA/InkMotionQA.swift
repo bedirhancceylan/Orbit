@@ -42,11 +42,13 @@ private final class Frames:NSObject,SCStreamOutput {
             CVPixelBufferUnlockBaseAddress(last,.readOnly)
         }
         guard let a=CVPixelBufferGetBaseAddress(last),let b=CVPixelBufferGetBaseAddress(frame) else{return}
+        let lastStride=CVPixelBufferGetBytesPerRow(last)
+        let frameStride=CVPixelBufferGetBytesPerRow(frame)
         for i in 0..<8 {
             let x=16+i%4*336,y=16+i/4*184
             for row in y..<(y+168) {
-                let p=a.advanced(by:row*CVPixelBufferGetBytesPerRow(last)+x*4)
-                let q=b.advanced(by:row*CVPixelBufferGetBytesPerRow(frame)+x*4)
+                let p=a.advanced(by:row*lastStride+x*4)
+                let q=b.advanced(by:row*frameStride+x*4)
                 if memcmp(p,q,320*4) != 0 {changed[i].append(pts.seconds);break}
             }
         }

@@ -16,15 +16,15 @@ build_module() {
     shift
     local map="$out/$module.map.json"
     local objects=()
-    (
+    {
         printf '{"":{"swift-dependencies":".build/ShellReview/%s.master.swiftdeps"}' "$module"
         for file in "$@"; do
             stem=".build/ShellReview/$module-${file//\//_}"
+            objects+=("$PWD/$stem.o")
             printf ',"%s":{"object":"%s.o","swift-dependencies":"%s.swiftdeps"}' "$file" "$stem" "$stem"
         done
         printf '}\n'
-    ) > "$map"
-    for file in "$@"; do objects+=("$out/$module-${file//\//_}.o"); done
+    } > "$map"
     xcrun swiftc "${common[@]}" -parse-as-library -enable-testing -DORBIT_INK_QA -module-name "$module" \
         -emit-module -emit-module-path "$out/$module.swiftmodule" -incremental -emit-object \
         -output-file-map "$map" "$@"
