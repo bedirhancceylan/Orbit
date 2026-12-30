@@ -28,7 +28,12 @@ jobs:
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         timeout-minutes: 25
-        run: swift test --build-system native -j 3 --filter CardSheetTests
+        run: |
+          mkdir -p "$ORBIT_CARD_SHEETS"
+          swift build --build-tests --build-system native -j 3
+          # A card that never returns leaves its call stack behind.
+          ( sleep 480; for id in $(pgrep xctest); do sample "$id" 3 -file "$ORBIT_CARD_SHEETS/stack-$id.txt" >/dev/null 2>&1; kill "$id"; done ) &
+          swift test --build-system native --skip-build --filter CardSheetTests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
