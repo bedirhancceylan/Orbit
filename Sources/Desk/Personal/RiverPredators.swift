@@ -40,12 +40,16 @@ extension RiverBrush {
         }
         let hind = "3 -35 m 3 -22 -8 -18 -4 -13 c -1 -9 -5 -2 -3 0 c 5 0 l 9 -1 4 -4 2 -4 c 3 -15 10 -14 15 -20 c 22 -26 21 -35 17 -40 c h"
         let front = "46 -33 m 48 -19 52 -12 50 -3 c 49 0 50 0 52 0 c 59 0 l 63 -1 59 -5 56 -5 c 56 -10 58 -23 60 -31 c h"
-        at(12,-1).shape(hind, dark)
-        at(-10,-1).shape(front, dark)
-        shape(hind, body)
-        shape(front, body)
-        shape("3 -25 m -4 -14 l 0 -13 l -2 -3 l 1 -3 l 8 -18 l h 48 -26 m 51 -14 l 50 -3 l 53 -3 l 54 -18 l h", dark.opacity(0.7))
-        let ribs = at(0,-30,1,height+0.024*pose.breath)
+        let low = pose.crouch
+        at(12,-1).leg(11, -36, pose, Self.beats.farHind, reach: 19).at(0, 0, 1, 1 - 0.15 * low).shape(hind, dark)
+        at(-10,-1).leg(53, -33, pose, Self.beats.farFore, reach: 19).at(0, 0, 1, 1 - 0.42 * low).shape(front, dark)
+        let nearHind = leg(11, -36, pose, Self.beats.hind, reach: 19).at(0, 0, 1, 1 - 0.07 * low), nearFront = leg(53, -33, pose, Self.beats.fore, reach: 19).at(0, 0, 1, 1 - 0.42 * low)
+        nearHind.shape(hind, body)
+        nearHind.shape("3 -25 m -4 -14 l 0 -13 l -2 -3 l 1 -3 l 8 -18 l h", dark.opacity(0.7))
+        nearFront.shape(front, body)
+        nearFront.shape("48 -26 m 51 -14 l 50 -3 l 53 -3 l 54 -18 l h", dark.opacity(0.7))
+        let chest = at(10, -30, turn: 14 * low).at(-10, 30)
+        let ribs = chest.at(0,-30,1,height+0.024*pose.breath)
         ribs.shape("0 -4 m 0 -16 13 -15 25 -12 c 38 -9 53 -20 66 -10 c 71 -5 65 3 60 8 c 53 14 41 9 29 6 c 13 2 5 14 0 -4 c h", body)
         ribs.shape("5 -10 m 16 -16 20 -9 35 -11 c 43 -13 55 -18 66 -10 c 55 -14 43 -10 36 -9 c 23 -7 14 -14 5 -10 c h", light)
         ribs.shape("10 1 m 22 -3 33 7 47 3 c 52 3 55 1 56 -3 c 53 16 30 5 25 5 c h", visitor == .panther ? dark : cream)
@@ -61,16 +65,17 @@ extension RiverBrush {
         let face: RiverBrush
         switch visitor {
         case .wolf:
-            shape("45 -34 m 59 -40 52 -58 67 -62 c 72 -54 64 -34 54 -29 c h", body)
-            shape("46 -34 m 48 -47 56 -50 57 -57 c 56 -53 l 55 -42 l 53 -46 l h", dark)
-            face = at(64,-53,turn:-55 + 4*pose.tail)
+            let throat = chest.at(50, -34, turn: 62 * low).at(-50, 34)
+            throat.shape("45 -34 m 59 -40 52 -58 67 -62 c 72 -54 64 -34 54 -29 c h", body)
+            throat.shape("46 -34 m 48 -47 56 -50 57 -57 c 56 -53 l 55 -42 l 53 -46 l h", dark)
+            face = throat.at(64,-53,turn:-55 * (1 - low) + 4*pose.tail*(1 - low) - 32 * low)
         case .panther, .jackal:
-            shape("48 -42 m 70 -46 65 -30 78 -25 c 63 -19 50 -26 48 -42 c h", body)
-            face = at(72,-28,turn:22 + 9*pose.tail)
+            chest.shape("48 -42 m 70 -46 65 -30 78 -25 c 63 -19 50 -26 48 -42 c h", body)
+            face = chest.at(72,-28,turn:22 + 9*pose.tail*(1 - low) - 6*low)
         case .lynx:
-            face = at(59,-42,1.06,1.06,turn:1+5*pose.tail)
+            face = chest.at(59 + 8*low,-42 + 16*low,1.06,1.06,turn:1+5*pose.tail*(1 - low) + 16*low)
         default:
-            face = at(62,-38,turn:6 + 8*pose.tail)
+            face = chest.at(62 + 8*low,-38 + 13*low,turn:6 + 8*pose.tail*(1 - low) + 14*low)
         }
         if mane {
             face.shape("-19 -5 m -18 -14 -12 -17 -5 -19 c -10 -23 l -1 -20 l 3 -23 l 9 -20 l 14 -21 l 18 -14 l 20 -4 l 18 9 l 15 7 l 14 17 l 10 14 l 7 24 l 3 21 l -2 27 l -4 20 l -9 22 l -11 16 l -17 19 l -16 11 l -23 10 l -19 4 l -25 6 l -20 -3 l -24 -1 l h", dark)
@@ -175,7 +180,8 @@ extension RiverBrush {
         for x in [-7.0,10] {
             for i in 0..<3 { perch.oval(x+Double(i)*2.6,-0.2,1.1,2.5,edge) }
         }
-        let head = breast.at(0,-37,turn: 8*sin(pose.time*0.78))
+        let look = pose.gaze
+        let head = breast.at(2.4*look,-37,turn: 5*look + 2*sin(pose.time*0.78))
         if horned {
             head.shape("-19 0 m -26 -28 l -3 -14 l 8 -10 l 27 -28 l 19 0 l h", shade)
             head.shape("-19 -12 m -23 -22 l -11 -14 l h 15 -11 m 23 -22 l 19 -9 l h", edge)
@@ -183,7 +189,8 @@ extension RiverBrush {
         head.oval(0,-1,23,20,shade)
         head.oval(0,-3,22,17,fur)
         for side in [-1.0,1] {
-            let disc = head.at(0,0,side,1)
+            // The far half of the face gets narrower as the head turns.
+            let disc = head.at(6.2*look,0,side*(1 - 0.24*side*look),1)
             disc.shape("0 -3 m 9 -22 27 -7 17 5 c 13 11 5 13 0 16 c h", cream)
             disc.oval(9,0,8.3,8.4,black)
             let eye = disc.at(9,0,1,max(0.04,1-pose.blink))
@@ -192,6 +199,6 @@ extension RiverBrush {
             eye.oval(-1.7*side,-2.7,1.55,1.55,.white)
             if horned { disc.shape("1 -1 m 0 -7 4 -11 18 -11 c 14 -8 9 -8 1 -1 c h", edge) }
         }
-        head.shape("-3 5 m 0 2 l 3 5 l 0 12 l h", edge)
+        head.at(7.6*look,0).shape("-3 5 m 0 2 l 3 5 l 0 12 l h", edge)
     }
 }

@@ -29,9 +29,9 @@ extension RiverBrush {
         body.shape("-45 5 m -24 -11 -3 -16 9 -7 c 28 5 -1 14 -14 8 c -23 4 -35 4 -45 5 c h",plumage)
         body.shape("-40 5 m -17 -7 -10 -5 1 -1 c -9 9 -32 11 -40 5 c h",pink ? fur : deep)
         body.shape("-32 4 m -17 -8 -11 -10 6 -5 c -2 1 -17 3 -32 4 c h",plumage)
-        let neck = body.at(11,-4,turn:7*pose.tail)
+        let neck = body.at(11,-4,turn:7*pose.tail*(1-pose.dip) + 120*pose.dip)
         neck.shape("-5 6 m 18 2 30 -15 14 -21 c -3 -28 11 -45 22 -43 c",plumage,width:5.4)
-        let head = neck.at(23,-43,turn:6 + pose.tail*5)
+        let head = neck.at(23,-43,turn:6 + pose.tail*5*(1-pose.dip) - 36*pose.dip)
         head.oval(0,0,7.3,5.7,plumage)
         if pink {
             head.shape("4 -3 m 11 -3 18 7 12 13 c 10 6 6 6 3 3 c h",black)
@@ -67,16 +67,19 @@ extension RiverBrush {
         oval(131,166,60,1.3,light.opacity(0.65))
     }
 
-    func giant(_ pose: RiverPose, tusks: Bool) {
+    func giant(_ pose: RiverPose, tusks: Bool, young: Bool = false) {
         let stone = tone(0x3e5480,0x7f445a,0x566478)
         let ear = tone(0x637db3,0xaf6170,0x8196a1)
         let calf = at(88,164,1,tusks ? 1 : 0.83)
         let back = calf.at(0,-26,1,1+pose.breath*0.018)
         back.at(-31,-19,turn:8*pose.tail).shape("1 -8 m -15 -3 -6 13 -12 24 c", deep, width:2)
         for x in [-24.0,25] {
-            calf.at(x+8,-1).shape("-6 -35 m 10 -36 l 8 -2 l 11 0 l -4 0 l h",deep)
-            calf.at(x,0).shape("-13 -38 m 8 -36 l 4 -8 l 8 0 l -10 0 l h",stone)
-            for i in 0..<3 { calf.oval(x+Double(i)*3,-1,1.2,1.9,ear) }
+            let hind = x < 0
+            calf.leg(x+8, -34, pose, hind ? Self.beats.farHind : Self.beats.farFore, reach: 11).at(x+8,-1)
+                .shape("-6 -35 m 10 -36 l 8 -2 l 11 0 l -4 0 l h",deep)
+            let near = calf.leg(x, -34, pose, hind ? Self.beats.hind : Self.beats.fore, reach: 11)
+            near.at(x,0).shape("-13 -38 m 8 -36 l 4 -8 l 8 0 l -10 0 l h",stone)
+            for i in 0..<3 { near.oval(x+Double(i)*3,-1,1.2,1.9,ear) }
         }
         back.shape("-37 4 m -43 -32 -15 -45 24 -35 c 46 -28 47 -3 34 3 c 16 14 -4 11 -22 3 c h",stone)
         back.shape("-36 -17 m -31 -38 -5 -45 27 -33 c -4 -40 -28 -35 -36 -17 c h",light)
@@ -88,7 +91,7 @@ extension RiverBrush {
             let flap = head.at(2,-11,turn:6*pose.breath)
             flap.shape("3 0 m -6 -16 -26 -19 -30 -12 c -43 -11 -29 4 -27 14 c -11 41 3 24 0 13 c h",ear)
             flap.shape("-24 -11 m -9 -14 -7 -8 -4 -3 c -11 0 -8 14 -16 19 c -16 4 -23 9 -24 -11 c h", stone)
-            head.shape("9 9 m 12 16 27 24 38 10 c 36 20 18 28 7 15 c h",cream)
+            if !young { head.shape("9 9 m 12 16 27 24 38 10 c 36 20 18 28 7 15 c h",cream) }
         } else {
             head.shape("-16 -1 m 2 -15 12 -9 16 3 c 22 15 41 15 38 29 c 31 39 10 33 3 25 c h", stone)
             head.shape("21 15 m 32 5 37 5 39 -4 c 43 11 38 14 34 21 c h 13 6 m 19 5 22 -1 23 -4 c 25 1 24 7 22 13 c h",cream)

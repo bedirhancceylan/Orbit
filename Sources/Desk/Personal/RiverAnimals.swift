@@ -4,12 +4,28 @@ import SwiftUI
 /// The head rotates independently of the shoulder and settles for each sip.
 struct RiverPose {
     let time: Double
+    /// 1 at the water and 0 on the way. Nobody drinks while walking.
+    var calm = 1.0
+    var gait = 0.0
+    var stride = 0.0
+    /// Where a leg stands within its step, and how far the foot is off the ground.
+    func swing(_ phase: Double) -> Double { gait * sin(stride - phase) }
+    func lift(_ phase: Double) -> Double { gait * max(0, cos(stride - phase)) }
     var breath: Double { sin(time * 2.45) }
     var tail: Double { sin(time * 1.86) + 0.21 * sin(time * 4.12) }
     var blink: Double { RiverLight.smooth((cos(time * 1.49 + 1.8) - 0.982) / 0.018) }
-    var sip: Double { RiverLight.smooth((cos(time * 0.87) + 0.64) / 1.07) }
-    var neck: Double { -43 + 85 * sip + (1 - sip) * breath * 2 }
+    var sip: Double { calm * RiverLight.smooth((cos(time * 0.87) + 0.64) / 1.07) }
+    var neck: Double { -43 + 85 * sip + (1 - sip) * breath * 2 + gait * 3 * sin(stride * 2) }
     var head: Double { 11 + 41 * sip + (1 - sip) * sin(1.58 * time) * 3 }
+    /// An owl looks to one side, waits, and looks to the other.
+    var gaze: Double {
+        let turn = sin(time * 0.42)
+        return (turn < 0 ? -1 : 1) * RiverLight.smooth((abs(turn) - 0.25) / 0.45)
+    }
+    /// A wading bird searches the shallows now and then.
+    var dip: Double { RiverLight.smooth((sin(time * 0.27 - 0.9) - 0.42) / 0.4) * (0.94 + 0.06 * sin(time * 5)) }
+    /// A hunter crouches to drink less often than a grazer bows.
+    var crouch: Double { calm * RiverLight.smooth((sin(time * 0.31 - 1.1) - 0.3) / 0.45) }
     var joint: CGPoint {
         CGPoint(x: 121 + 41 * cos(neck * .pi/180), y: 122 + 41 * sin(neck * .pi/180))
     }
@@ -26,8 +42,10 @@ extension RiverBrush {
     var black: Color { tone(0x05091c, 0x29182d, 0x20222c) }
 
     func riverLife(_ time: Double) {
-        let pose = RiverPose(time: time)
+        let visit = RiverVisit(time, sky.visitor.way)
+        let pose = RiverPose(time: time, calm: visit.calm, gait: visit.gait, stride: visit.stride)
         let bank = mirror(true)
+        distance(time)
         let x = 252 - sky.lightX
         for i in 0..<85 {
             let n = Double(i)
@@ -47,10 +65,12 @@ extension RiverBrush {
         reflection.g.drawLayer { layer in
             var reflected = bank
             reflected.g = layer
-            reflected.at(0.7 * pose.tail, 166 + 166 * 0.57, 1, -0.57).animal(pose)
+            reflected.at(0.7 * pose.tail, 166 + 166 * 0.57, 1, -0.57).animal(pose, visit)
         }
-        bank.oval(101 - sky.shadow * 0.6, 164, 42 + abs(sky.shadow)*0.36, 2.5, black.opacity(0.55))
-        bank.animal(pose)
+        if !visit.away {
+            bank.oval(101 - sky.shadow * 0.6 + visit.offset, 164, 42 + abs(sky.shadow)*0.36, 2.5, black.opacity(0.55 * (1 - visit.depth)))
+        }
+        bank.animal(pose, visit)
         if sky.visitor == .lions {
             bank.oval(184, 162, 18, 0.8, edge.opacity(0.46))
         }
@@ -69,6 +89,9 @@ extension RiverBrush {
         case .elephant:
             let angle = pose.tail * 4 * Double.pi / 180
             target = CGPoint(x: 131 + 35*cos(angle) - 44*sin(angle), y: 120 + 35*sin(angle) + 44*cos(angle))
+        case .wolf, .leopard, .lynx, .jackal, .cheetah, .panther, .caracal, .jaguar:
+            target = pose.crouch > 0.9 ? CGPoint(x: 150, y: 165) : nil
+        case .lions: target = pose.crouch > 0.9 ? CGPoint(x: 134, y: 165) : nil
         default: target = nil
         }
         if let target {
@@ -76,20 +99,76 @@ extension RiverBrush {
                 let t = time * 0.55 + Double(i)/3
                 let phase = t - floor(t)
                 let strength = min(1, max(0, (target.y - 161) / 4))
-                let fade = sin(.pi * phase) * 0.78 * strength
+                let fade = sin(.pi * phase) * 0.78 * strength * visit.calm
                 bank.oval(target.x, 166, 3+phase*21, 0.9+phase*4.2, light.opacity(fade), width: 0.86)
             }
         }
+        if visit.depth > 0, visit.depth < 1 || visit.gait > 0 {
+            // A body moving through the water pushes a wave ahead of it.
+            let front = (sky.visitor == .hippo ? 131 : 150) + visit.offset
+            for i in 0..<3 {
+                let n = Double(i), swell = 1 + 0.2 * sin(time * 3 + n)
+                bank.oval(front - n * 26, 166 + n * 1.4, (30 + n * 9) * swell, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
+            }
+        }
+        foreground(time)
     }
 
-    private func animal(_ pose: RiverPose) {
+    /// Puts a visitor on its way. It turns around its own middle.
+    private func on(_ visit: RiverVisit, _ middle: Double = 95, hop: Double = 0) -> Self {
+        let bob = visit.gait * (abs(sin(visit.stride)) * 1.1 + hop * abs(sin(visit.stride / 2)))
+        return at(middle + visit.offset, -bob, visit.facing, 1).at(-middle, 0)
+    }
+
+    /// The lake hides everything below its surface.
+    private func submerged(_ visit: RiverVisit, by depth: Double) -> Self {
+        guard visit.depth > 0 else { return on(visit) }
+        var copy = self
+        copy.g.clip(to: Path(CGRect(x: -160, y: 0, width: 620, height: 166)))
+        return copy.at(visit.offset, depth * visit.depth)
+    }
+
+    /// A leg swings from its joint and leaves the ground on the way forward.
+    func leg(_ x: Double, _ y: Double, _ pose: RiverPose, _ phase: Double, reach: Double = 15) -> Self {
+        at(x, y, 1, 1 - 0.08 * pose.lift(phase), turn: -reach * pose.swing(phase)).at(-x, -y)
+    }
+
+    /// Four beats: hind, fore, other hind, other fore.
+    static let beats = (hind: 0.0, fore: Double.pi / 2, farHind: Double.pi, farFore: Double.pi * 1.5)
+
+    private func follow(_ time: Double, _ delay: Double) -> (RiverVisit, RiverPose) {
+        let visit = RiverVisit(time - delay, .walk)
+        return (visit, RiverPose(time: time + delay, calm: visit.calm, gait: visit.gait, stride: visit.stride))
+    }
+
+    private func animal(_ pose: RiverPose, _ visit: RiverVisit) {
+        if sky.visitor.young { child(pose) }
+        guard !visit.away || sky.visitor == .lions else { return }
+        switch sky.visitor.way {
+        case .walk where sky.visitor != .lions: on(visit, hop: sky.visitor == .hare ? 11 : 0).portrait(pose)
+        case .swim: submerged(visit, by: 11).portrait(pose)
+        case .sink: submerged(visit, by: 66).portrait(pose)
+        default: portrait(pose)
+        }
+    }
+
+    /// The young one walks a few steps behind and copies its parent.
+    private func child(_ parent: RiverPose) {
+        let (visit, pose) = follow(parent.time, 1.7)
+        guard !visit.away else { return }
+        let small = on(visit, 34).at(34, 164, 0.5, 0.5).at(-95, -164)
+        if sky.visitor == .elephant { small.giant(pose, tusks: true, young: true) } else { small.grazer(pose, young: true) }
+    }
+
+    private func portrait(_ pose: RiverPose) {
         switch sky.visitor {
         case .stag, .gazelle, .elk, .zebra, .wildebeest, .giraffe: grazer(pose)
         case .lions:
             shape("122 163 m 146 155 191 152 221 159 c 197 164 166 162 151 166 c h", deep)
             at(215,158,-0.77,0.68).cat(RiverPose(time: pose.time+2), .lioness)
-            at(41,165,1.03,1.03).cat(pose, .lions)
-            at(166,167,-0.39,0.44).cat(RiverPose(time: pose.time+3), .lioness)
+            let (first, father) = follow(pose.time, 0), (second, cub) = follow(pose.time, 1.5)
+            if !first.away { on(first, 74).at(41,165,1.03,1.03).cat(father, .lions) }
+            if !second.away { on(second, 154).at(166,167,-0.39,0.44).cat(cub, .lioness) }
         case .hippo: hippo(pose)
         case .caracal: at(64,165,1.05,1.12).cat(pose, .caracal)
         case .jaguar: at(57,165,1.18,1.02).cat(pose, .jaguar)
@@ -115,7 +194,7 @@ extension RiverBrush {
         oval(x-size*0.26, y-size*0.24, size*0.21, size*0.23*open, .white)
     }
 
-    private func grazer(_ pose: RiverPose) {
+    private func grazer(_ pose: RiverPose, young: Bool = false) {
         let species = sky.visitor
         let zebra = species == .zebra
         let giraffe = species == .giraffe
@@ -131,14 +210,18 @@ extension RiverBrush {
         }
         let hind = "64 125 m 65 134 60 141 56 145 c 57 149 57 156 55 163 c 60 164 l 59 151 62 147 67 145 c 73 142 81 135 84 127 c h"
         let fore = "106 128 m 108 136 110 140 109 145 c 110 152 112 154 110 163 c 115 163 l 114 157 114 148 115 145 c 116 139 119 137 119 128 c h"
-        at(13, -1).shape(hind, shadow)
-        at(-9, -2).shape(fore, shadow)
-        shape(hind, coat)
-        shape(fore, coat)
-        shape("61 126 m 70 135 l 59 146 l 57 163 l 55 163 l 56 145 l h", shadow.opacity(0.7))
-        for (x,y) in [(55.0,163.0),(68,162),(101,161),(110,163)] {
-            at(x,y).shape("0 -2 m 4 -1 l 7 2 l -1 2 l h", black)
-        }
+        let hoof = "0 -2 m 4 -1 l 7 2 l -1 2 l h"
+        let farHind = at(13, -1).leg(74, 126, pose, Self.beats.farHind), farFore = at(-9, -2).leg(114, 129, pose, Self.beats.farFore)
+        farHind.shape(hind, shadow)
+        farHind.at(55, 163).shape(hoof, black)
+        farFore.shape(fore, shadow)
+        farFore.at(110, 163).shape(hoof, black)
+        let nearHind = leg(74, 126, pose, Self.beats.hind), nearFore = leg(114, 129, pose, Self.beats.fore)
+        nearHind.shape(hind, coat)
+        nearHind.shape("61 126 m 70 135 l 59 146 l 57 163 l 55 163 l 56 145 l h", shadow.opacity(0.7))
+        nearHind.at(55, 163).shape(hoof, black)
+        nearFore.shape(fore, coat)
+        nearFore.at(110, 163).shape(hoof, black)
         let chest = at(89, 133, 1, 1+pose.breath*0.035)
         chest.shape("-28 -10 m -26 -24 -12 -21 -3 -19 c 12 -17 20 -22 32 -19 c 43 -18 42 -4 33 2 c 19 9 7 4 -7 2 c -20 0 -28 7 -28 -10 c h", body)
         chest.shape("-24 -5 m -11 -6 -14 -11 -8 -8 c 3 -4 20 -1 26 -6 c 31 7 19 8 5 4 c -9 0 -23 6 -24 -5 c h", coat)
@@ -180,7 +263,7 @@ extension RiverBrush {
         head.shape("17 -2 m 20 -3 23 -1 22 2 c 21 6 19 4 18 3 c h", black)
         head.shape("-2 -7 m 5 -8 8 -6 13 -4 c 5 -6 l h", light)
         head.eye(6, -1, pose)
-        head.horns(species)
+        if !young { head.horns(species) }
     }
 
     private func horns(_ species: RiverLight.Visitor) {

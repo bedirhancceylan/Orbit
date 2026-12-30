@@ -73,32 +73,40 @@ struct RiverScene: View {
     let still: Bool
     var phase: Double? = nil
 
+    /// Clouds need fewer frames than legs. Low Power Mode halves both.
+    nonisolated static func frames(_ rate: Double, saving: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> Double {
+        saving ? rate / 2 : rate
+    }
+
     nonisolated static func animates(visible: Bool, preview: Bool, reduced: Bool) -> Bool {
         visible && !preview && !reduced
     }
 
     var body: some View {
         ZStack {
-            Canvas { context, size in
-                RiverBrush(context, size, light).landscape()
+            Canvas { context, size in RiverBrush(context, size, light).heavens() }
+            moving(15) { time in
+                Canvas { context, size in RiverBrush(context, size, light).drift(time) }
             }
-            if let phase {
-                life(phase)
-            } else if still {
-                life(0)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { time in
-                    life(time.date.timeIntervalSinceReferenceDate)
-                }
+            Canvas { context, size in RiverBrush(context, size, light).landscape() }
+            moving(30) { time in
+                Canvas { context, size in RiverBrush(context, size, light).riverLife(time) }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func life(_ phase: Double) -> some View {
-        Canvas { context, size in
-            RiverBrush(context, size, light).riverLife(phase)
+    /// The land between both moving layers is only drawn when the light changes.
+    @ViewBuilder private func moving<Layer: View>(_ rate: Double, @ViewBuilder _ layer: @escaping (Double) -> Layer) -> some View {
+        if let phase {
+            layer(phase)
+        } else if still {
+            layer(0)
+        } else {
+            TimelineView(.animation(minimumInterval: 1 / Self.frames(rate))) { time in
+                layer(RiverVisit.clock(time.date))
+            }
         }
     }
 }
@@ -172,7 +180,7 @@ struct RiverBrush {
     var deep: Color { tone(0x050e28, 0x241934, 0x072637) }
     var edge: Color { tone(0x4d9fc6, 0xff9950, 0xe8b56c) }
 
-    func landscape() {
+    func heavens() {
         let x = sky.lightX, y = sky.lightY
         let dawn = sky.afterNoon ? 0xfe7052 : 0xffac72
         let blue = sky.afterNoon ? 0x2b90b6 : 0x268bac
@@ -193,13 +201,10 @@ struct RiverBrush {
         if sky.elevation < -6 {
             oval(x-4, y-3, 10.5, 10.5, tone(0x416989, 0x775679, 0x416989, strength))
         }
-        let cloud = light.opacity(0.31)
-        for i in 0..<4 {
-            let air = at(Double(i)*101-44, Double([59,76,50,65][i]), 0.76, 0.72)
-            air.shape("-35 0 m -19 0 -12 -5 3 -4 c 11 -13 21 -9 26 -8 c 35 -12 41 -3 48 -3 c 68 0 l h", cloud)
-            air.oval(1, 3, 18, 0.65, cloud)
-            air.oval(29, 3, 4, 0.65, cloud)
-        }
+    }
+
+    func landscape() {
+        let x = sky.lightX, strength = sky.lightStrength
         shape("-115 65 m -55 48 -21 81 14 76 c 24 77 36 84 45 82 c 66 73 68 83 85 84 c 105 87 119 94 128 90 c 142 82 147 87 159 80 c 175 70 177 79 191 74 c 216 66 229 80 245 67 c 275 51 301 72 356 59 c 356 115 l -115 115 l h",
               tone(0x25517b, 0xbe5463, 0x689ca7, 0.65))
         shape("-115 80 m -56 71 -10 75 26 86 c 38 90 55 85 67 94 c 103 92 117 105 148 97 c 173 91 186 86 207 86 c 255 74 293 81 356 75 c 356 116 l -115 116 l h",

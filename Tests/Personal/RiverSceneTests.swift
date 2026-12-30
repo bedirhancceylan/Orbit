@@ -146,6 +146,92 @@ final class RiverSceneTests: XCTestCase {
         }
     }
 
+    func testAVisitorComesDrinksAndLeavesWithoutJumping() {
+        for visitor in RiverLight.Visitor.allCases {
+            let way = visitor.way
+            var last = RiverVisit(0, way)
+            XCTAssertEqual(last.offset, 0)
+            XCTAssertEqual(last.calm, 1)
+            var left = false, wasAway = false
+            for frame in 1...Int(RiverVisit.round * 60) {
+                let now = RiverVisit(Double(frame) / 60, way)
+                // Off the picture a body may change sides.
+                if !(now.away && last.away) {
+                    XCTAssertLessThan(abs(now.offset - last.offset), 0.75, "\(visitor) at frame \(frame)")
+                    XCTAssertLessThan(abs(now.facing - last.facing), 0.06)
+                    XCTAssertLessThan(abs(now.depth - last.depth), 0.05)
+                }
+                XCTAssertLessThan(abs(now.calm - last.calm), 0.05)
+                if abs(now.offset) > 1 { XCTAssertEqual(now.calm, 0, accuracy: 0.001) }
+                left = left || abs(now.offset) > 1 || now.depth > 0.5
+                wasAway = wasAway || now.away || now.depth == 1
+                last = now
+            }
+            XCTAssertEqual(left, way != .stay)
+            XCTAssertEqual(wasAway, way != .stay)
+            XCTAssertEqual(last, RiverVisit(0, way))
+        }
+    }
+
+    /// The next visitor of the hour arrives at an empty bank in every time zone.
+    func testTheBankIsEmptyWhenAnHourEnds() throws {
+        for zone in [0.0, 5.5, 5.75, 8.75, 12.75, -3.5] {
+            for hour in stride(from: 0.0, to: 48, by: 1) {
+                let end = Date(timeIntervalSinceReferenceDate: 820_454_400 + (hour - zone) * 3600)
+                for offset in [-1.0, 0, 1] {
+                    let time = RiverVisit.clock(end + offset)
+                    XCTAssertTrue(RiverVisit(time, .walk).away)
+                    XCTAssertTrue(RiverVisit(time - 1.7, .walk).away, "A young one follows later")
+                    XCTAssertTrue(RiverVisit(time, .swim).away)
+                    XCTAssertGreaterThan(RiverVisit(time, .sink).depth, 0.999)
+                }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(RiverVisit.clock(.distantPast), -3600)
+        XCTAssertEqual(RiverVisit(.nan, .walk), RiverVisit(0, .walk))
+        XCTAssertEqual(RiverVisit(-1, .walk), RiverVisit(RiverVisit.round - 1, .walk))
+    }
+
+    func testFeetCarryTheBody() {
+        // While a foot stands on the ground it moves back as fast as the body moves on.
+        let leg = 38.0, reach = 15 * Double.pi / 180
+        let travel = 2 * leg * sin(reach)
+        XCTAssertEqual(travel, RiverVisit.pace / 2, accuracy: 0.4)
+        let pose = RiverPose(time: 0, calm: 0, gait: 1, stride: 0)
+        XCTAssertEqual(pose.lift(0), 1)
+        XCTAssertEqual(pose.lift(.pi), 0)
+        XCTAssertEqual(RiverPose(time: 9).swing(1), 0)
+        XCTAssertEqual(RiverPose(time: 0, calm: 0).sip, 0)
+    }
+
+    func testLowPowerModeHalvesTheFrames() {
+        XCTAssertEqual(RiverScene.frames(30, saving: false), 30)
+        XCTAssertEqual(RiverScene.frames(30, saving: true), 15)
+    }
+
+    func testMistBelongsToTheMorning() {
+        XCTAssertGreaterThan(RiverLight(hour: 5, minute: 30).mist, 0.9)
+        XCTAssertEqual(RiverLight(hour: 11, minute: 0).mist, 0)
+        XCTAssertEqual(RiverLight(hour: 18, minute: 30).mist, 0)
+    }
+
+    /// A day at 1440 times its speed. Light and shade never jump.
+    func testLightChangesEvenlyThroughTheDay() {
+        var last = RiverLight(hour: 23, minute: 59)
+        for minute in 0..<1440 {
+            let now = RiverLight(hour: minute / 60, minute: minute % 60)
+            XCTAssertLessThan(abs(now.daylight - last.daylight), 0.025)
+            XCTAssertLessThan(abs(now.highSun - last.highSun), 0.012)
+            XCTAssertLessThan(abs(now.lightStrength - last.lightStrength), 0.08)
+            XCTAssertLessThan(abs(now.mist - last.mist), 0.06)
+            if min(now.lightStrength, last.lightStrength) > 0.05 {
+                XCTAssertLessThan(abs(now.lightX - last.lightX), 1)
+                XCTAssertLessThan(abs(now.shadow - last.shadow), 3)
+            }
+            last = now
+        }
+    }
+
     @MainActor func testStillIsRepeatableAndLivePoseChanges() throws {
         for hour in [0, 9, 11, 20] {
             let light = RiverLight(hour: hour, minute: 0)

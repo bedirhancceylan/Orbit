@@ -50,7 +50,7 @@ final class CardStateTests: XCTestCase {
             let detail = AnyView(ZStack {
                 InkColor.black
                 QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
-                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: "5 h 68%", age: LimitClock.age(now - 20, at: now))
+                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: orbitText("5 saatlik %68", "5 h 68%"), age: LimitClock.age(now - 20, at: now))
                     .background { QuotaLegibility(detail: true) }
             })
             try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
@@ -161,6 +161,20 @@ final class CardStateTests: XCTestCase {
                 ("First use", card { $0 = FocusArchive(timeZone: "GMT") })
             ])
         }
+    }
+
+    @MainActor func testRiverStates() throws {
+        func scene(_ hour: Int, minute: Int = 0, at time: Double) -> (String, AnyView) {
+            let light = RiverLight(hour: hour, minute: minute)
+            return ("\(hour):" + String(format: "%02d", minute) + " \(light.visitor), \(time) s",
+                    AnyView(ZStack { RiverScene(light: light, still: true, phase: time); RiverShade() }))
+        }
+        try export("river", columns: 6, cell: CGSize(width: 252, height: 252), [
+            scene(0, at: 55), scene(1, at: 28), scene(2, at: 56), scene(3, at: 4), scene(4, at: 20), scene(5, minute: 40, at: 77),
+            scene(6, at: 7), scene(7, at: 3), scene(8, at: 78), scene(9, at: 0), scene(9, at: 52.7), scene(9, at: 79),
+            scene(10, at: 77), scene(11, at: 8.6), scene(12, at: 54), scene(13, at: 20), scene(14, at: 78), scene(15, at: 22),
+            scene(16, at: 8), scene(17, at: 55), scene(18, at: 29), scene(19, at: 28), scene(20, at: 11), scene(23, at: 8.6)
+        ])
     }
 
     @MainActor func testTemperatureStates() throws {

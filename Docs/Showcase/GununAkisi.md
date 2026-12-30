@@ -8,7 +8,9 @@
 
 *Orbit’in macOS kartı · 28 Aralık 2026 · Örnek saatler ve konumsuz ışık düzeni. Görsel günün dört anını bir araya getirir.*
 
-Sabah dokuzda geyik suya eğildiğinde burnunun ucunda halkalar belirir. Öğleye yaklaşırken aslanlar gelir. Gün batınca nehirde timsahı, kıyıdaki dalda baykuşu ara.
+Her saatin bir misafiri var. Sabah dokuzda geyik, yavrusuyla ağacın altından yürüyerek gelir, suya eğilir ve burnunun ucunda halkalar belirir. Bir süre çevreye bakar, sonra uzaklaşır ve bir buçuk dakikalık turun sonunda yeniden gelir. Öğleye yaklaşırken aslanlar, öğleden sonra yavrusuyla fil gelir. Gün batınca nehirde yüzen timsahı, dalda başını çeviren baykuşu ara. Saat başında kıyı boşalır, sıradaki misafir boş kıyıya gelir.
+
+Çevre de durmaz. Gün doğmadan nehre sis iner. Gündüz kuşlar geçer, karşı kıyıda sürü ilerler, arada bir balık sıçrar. Gece yıldızlar titrer, sazların arasında ateş böcekleri yanıp söner.
 
 1. Orbit menüsünden **Kart ekle…** seçeneğini aç. **⌘F** ile **Günün akışı** kartını bul ve **Masaüstüne ekle**’yi seç.
 2. Alt satırda gece yarısına kalan süreyi gör. Örnekte sabah 09.00’da günün **%38’i** geçti, **15 saat** kaldı.
@@ -16,15 +18,15 @@ Sabah dokuzda geyik suya eğildiğinde burnunun ucunda halkalar belirir. Öğley
 
 Konum eklemeden başlayabilirsin. Işık kartın saatine göre değişir. Profilinde kayıtlı bir yer varsa güneş ve gölgeler o yere göre hareket eder. Tarihe tıklayıp **Gün ışığı** bölümünde kullanılan yeri görebilirsin. Saat dilimini değiştirdiğinde bu yer aynı kalır.
 
-Mac’te **Hareketi Azalt** açıkken su ve hayvanlar sabit kalır. Saat değiştiğinde manzara ve kalan süre güncellenir. Kart kendi başına konum izni istemez.
+Mac’te **Hareketi Azalt** açıkken su ve hayvanlar sabit kalır. **Düşük Güç Modu**’nda sahne daha az kareyle oynar. Kart görünmüyorken çizim durur. Saat değiştiğinde manzara ve kalan süre güncellenir. Kart kendi başına konum izni istemez.
 
 ## English
 
-Choose **Add a card…** from the Orbit menu, find **Day Progress · Landscape** and choose **Add to desktop**. At 9 AM a deer drinks from the river. Lions arrive before noon. After sunset, watch for an owl on the bank and a crocodile in the water.
+Choose **Add a card…** from the Orbit menu, find **Day Progress · Landscape** and choose **Add to desktop**. Every hour has its visitor. At 9 AM a deer and its fawn walk in from under the tree, drink, look around and leave again. Lions arrive before noon, an elephant with its calf after lunch. After sunset, watch for an owl that turns its head and a crocodile swimming by. Mist settles before sunrise, birds cross the sky by day, and fireflies glow in the reeds at night.
 
 The percentage and time left follow the day in your chosen time zone. Click the date to change it or select **Same as Mac**. A saved profile location guides the sunlight and shadows. Without one, the scene estimates the light from the card’s clock.
 
-With **Reduce Motion** enabled, the river and animals stay still. The scene and the time remaining continue to update. This card never asks for location access.
+With **Reduce Motion** enabled, the river and animals stay still. **Low Power Mode** draws fewer frames, and a hidden card draws none. The scene and the time remaining continue to update. This card never asks for location access.
 
 ---
 
