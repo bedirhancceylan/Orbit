@@ -46,6 +46,7 @@ struct InkMotion:View {
             }.onChange(of:active){_,on in if on {start = .now}}
         } else {
             InkSurface(state:state,animatedAt:active ? .now:nil,forecastTile:forecastTile,action:action)
+                .environment(\.inkLiveTransitions, visible && !preview && !reduced)
         }
     }
 }

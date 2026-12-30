@@ -13,6 +13,7 @@ struct CatalogWorkSummary: View {
         }
     }
 
+    @Environment(\.catalogPulse) private var emphasis
     private let sub = Color.rgb(0xBBC2CF)
     private let mint = Color.rgb(0x7CF2C4)
     private let sky = Color.rgb(0x89D7FF)
@@ -138,7 +139,8 @@ struct CatalogWorkSummary: View {
                     ForEach(0..<2, id: \.self) { column in
                         let i = row * 2 + column
                         HStack(spacing: 8) {
-                            WorkLayers(tint: hues[i]).frame(width: 34, height: 36)
+                            WorkLayers(tint: hues[i], spread: i == 0 ? emphasis : 0)
+                                .frame(width: 34, height: 44)
                             label(names[i], 18)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -266,10 +268,13 @@ private struct WorkAppIcon: View {
 
 private struct WorkLayers: View {
     let tint: Color
+    let spread: CGFloat
     var body: some View {
         Canvas { c, _ in
             for layer in 0..<3 {
-                let y = CGFloat(26 - 8 * layer)
+                // Separate the three layers around a fixed centre. No launch
+                // control is shown until a real shortcut can be run.
+                let y = 22 + CGFloat(1 - layer) * (8 + 4.5 * spread)
                 var rhombus = Path()
                 rhombus.addLines([.init(x: 1, y: y), .init(x: 17, y: y - 8),
                                   .init(x: 33, y: y), .init(x: 17, y: y + 8)])

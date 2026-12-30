@@ -421,28 +421,56 @@ struct CatalogUtilitySummary: View {
 
     private var breaks: some View {
         VStack(spacing: 0) {
-            reminder(orbitText("Göz molası", "Eye break"), minutes: 20, tint: aqua, icon: "eye")
+            reminder(orbitText("Göz molası", "Eye break"), minutes: CatalogIntervalExample.eye, tint: aqua, icon: "eye")
             rule
-            reminder(orbitText("Ayağa kalk", "Stand up"), minutes: 50, tint: lilac, icon: "figure.stand")
+            reminder(orbitText("Ayağa kalk", "Stand up"), minutes: CatalogIntervalExample.stand, tint: lilac, icon: "figure.stand")
         }
     }
 
     private func reminder(_ name: String, minutes: Int, tint: Color, icon: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 30, weight: .medium)).foregroundStyle(tint).frame(width: 42)
-            label(name, 18)
+        HStack(spacing: 7) {
+            Image(systemName: icon).font(.system(size: 25, weight: .medium)).foregroundStyle(tint).frame(width: 31)
+            Text(verbatim: name).font(.system(size: 16, weight: .semibold))
             Spacer(minLength: 0)
-            number(format.minutes(minutes), 24, tint)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text(verbatim: CatalogIntervalExample.interval(minutes, format: format))
+                .font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(tint).layoutPriority(1)
+        }
+        .minimumScaleFactor(0.88)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var sleep: some View {
-        HStack(spacing: 14) {
+    private var sleep: some View { CatalogAwakeExample() }
+}
+
+// Static catalog samples only. The reminder intervals are not countdowns.
+enum CatalogIntervalExample {
+    static let eye = 20, stand = 50, awake = 30
+
+    static func interval(_ value: Int, format: OrbitFormat) -> String {
+        let duration = format.minutes(value)
+        return format.english ? "Every " + duration : duration + " arayla"
+    }
+}
+
+struct CatalogAwakeExample: View {
+    var body: some View {
+        let format = OrbitFormat.current
+        let duration = format.minutes(CatalogIntervalExample.awake)
+        HStack(spacing: 12) {
             SleepingDisplay().frame(width: 108, height: 92)
-            VStack(alignment: .leading, spacing: 7) {
-                number(format.minutes(30), 35)
-                label(orbitText("Ekran uyuyabilir", "Display can sleep"), 15, lilac)
-            }
+            VStack(alignment: .leading, spacing: 4) {
+                if format.english {
+                    Text("Mac stays awake").font(.system(size: 16, weight: .semibold))
+                    Text(verbatim: "for " + duration).font(.system(size: 26, weight: .bold, design: .rounded))
+                } else {
+                    Text(verbatim: "Mac " + duration).font(.system(size: 26, weight: .bold, design: .rounded))
+                    Text("uyanık kalır").font(.system(size: 17, weight: .semibold))
+                }
+                Text(orbitText("Ekran uyuyabilir", "Display can sleep"))
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.rgb(0xC0A8FF))
+                    .padding(.top, 6)
+            }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.88)
         }
     }
 }
@@ -620,6 +648,7 @@ private struct SandGlass: View {
 
 /// Vector rendering of the display motif at final preview size.
 private struct SleepingDisplay: View {
+    @Environment(\.catalogPulse) private var pulse
     var body: some View {
         Canvas { context, _ in
             let art = SummaryArt(canvas: context)
@@ -631,10 +660,10 @@ private struct SleepingDisplay: View {
             art.wash(art.rect(1, 6, 106, 64, 8), [.rgb(0xCAFBFF), .rgb(0x79BAD7), .rgb(0x494C86), .rgb(0x989AC9)])
             art.fill(art.rect(3, 8, 102, 60, 6), .rgb(0x10132D))
             art.wash(art.rect(6, 11, 96, 54, 4), [.rgb(0x20213C), .rgb(0x414482), .rgb(0x8884DF)])
-            let halo = Gradient(colors: [Color.rgb(0xFCE58A).opacity(0.45), .clear])
+            let halo = Gradient(colors: [Color.rgb(0xFCE58A).opacity(0.45 + 0.4 * Double(pulse)), .clear])
             context.fill(art.oval(34, 11, 48, 42), with: .radialGradient(halo, center: CGPoint(x: 58, y: 32),
                                                                           startRadius: 6, endRadius: 22))
-            art.crescent(58, 32, 12.5)
+            art.crescent(58, 32 - 3.5 * Double(pulse), 12.5)
             art.star(29, 23, 5, .white)
             art.star(76, 30, 3.5, .white)
             art.star(89, 17, 2.5, .white)

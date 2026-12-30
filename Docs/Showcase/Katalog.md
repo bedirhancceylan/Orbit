@@ -8,7 +8,7 @@
 
 **Kartını görerek seç.** Her tasarımı kendi görselinden incele. Masana ekledikten sonra günlük ayarlarını kartın üzerinde yap.
 
-Kart ayrıntısını açtığında örnek kartın metin rengi kaplamaya uyar. Örneğin birim dönüştürücüde **İnci** üzerinde koyu, **Gece** üzerinde açık renkli değerler görürsün.
+Kart görünür olduğunda kısa bir hareketle örneği gösterir ve durur. Yeniden görmek için işaretçiyi kartın üzerine getir. **Hareketi Azalt** açıksa doğrudan sonucu görürsün. Yeni masaüstlerinde varsayılan kaplama **Gece**’dir. Daha önce seçtiğin kaplama korunur.
 
 ## Kampüse çıkmadan önce
 

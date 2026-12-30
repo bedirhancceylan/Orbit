@@ -309,25 +309,8 @@ struct CatalogWeatherArt: View {
     }
 
     private var sleep:some View {
-        HStack(spacing:14) {
-            if let image=WorkAwake.screen {
-                Image(nsImage:image).resizable().scaledToFit().frame(width:121,height:110)
-            }
-            VStack(alignment:.leading,spacing:11) {
-                HStack(spacing:6) {
-                    Image(systemName:"infinity").foregroundStyle(mint)
-                        .background(highlight(mint).padding(-4))
-                    Text(orbitText("Durdurana kadar","Until stopped"))
-                }
-                Label(orbitText("Ekran açık","Display on"),systemImage:"display").foregroundStyle(dim)
-                HStack(spacing:7) {
-                    Image(systemName:"stop.fill").font(.system(size:10)).foregroundStyle(mint)
-                    Text(orbitText("Durdur","Stop"))
-                }.frame(maxWidth:.infinity).frame(height:31).background(.white.opacity(0.11),in:Capsule())
-            }
-        }.frame(width:280)
+        CatalogAwakeExample().frame(width:280)
     }
-
 
     private var historyRadar:some View {
         ZStack {

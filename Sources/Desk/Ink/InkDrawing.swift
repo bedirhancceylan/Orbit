@@ -72,12 +72,12 @@ struct InkDrawing {
             }
         }
     }
-    func rain(_ values:[Double?],selected:Int,drops:Bool=true) {
+    func rain(_ values:[Double?],selected:Int,drops:Bool=true,highlight:Bool=true) {
         guard !values.isEmpty else{return}
         let step=286/Double(values.count), high=max(0.1,values.compactMap{$0}.max() ?? 0)
         for (i,value) in values.enumerated() {
             let x=17+step*(Double(i)+0.5)
-            if selected==i {fill(.init(x:x-step/2+1,y:58,width:step-2,height:68),7,.color(C.hex(0x12283f)))}
+            if highlight && selected==i {fill(.init(x:x-step/2+1,y:58,width:step-2,height:68),7,.color(C.hex(0x12283f)))}
             guard let value else {continue}
             let count=Int(ceil(9*value/high))
             for j in 0..<count {

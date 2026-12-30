@@ -162,13 +162,16 @@ private struct HubTile: View {
             HStack{
                 Text(tile.modeTitle).font(.callout.weight(.medium)).lineLimit(1)
                 Spacer()
-                Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin")}.help(orbitText("Hızlı erişime sabitle","Pin to Hub"))
-                Button{desk.show(tile)}label:{Image(systemName:"slider.horizontal.3")}.help(orbitText("Ayrıntılar","Details"))
+                Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin").frame(minWidth:28,minHeight:28).contentShape(Rectangle())}
+                    .help(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
+                    .accessibilityLabel(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
+                Button{desk.show(tile)}label:{Image(systemName:"slider.horizontal.3").frame(minWidth:28,minHeight:28).contentShape(Rectangle())}
+                    .help(orbitText("Ayrıntılar","Details")).accessibilityLabel(orbitText("Ayrıntılar","Details"))
             }.padding(.horizontal,4).buttonStyle(.borderless)
             Card(tile:tile,shadow:false).scaleEffect(fit)
                 .frame(width:tile.size.width*fit,height:tile.size.height*fit)
                 .background {
-                    if tile.inkDesign == nil {OrbitBackdrop().clipShape(RoundedRectangle(cornerRadius:(tile.panel == nil ? 29:tile.cardRadius)*fit,style:.continuous))}
+                    if tile.inkDesign == nil {OrbitBackdrop().clipShape(RoundedRectangle(cornerRadius:tile.cardRadius*fit,style:.continuous))}
                 }
         }
     }

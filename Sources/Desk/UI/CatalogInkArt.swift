@@ -16,7 +16,7 @@ struct CatalogInkArt: View {
             C.black
             switch design {
             case .tasks: tasks
-            case .study: study
+            case .study, .gap: CatalogFocusSummary(entry: .ink(design))
             case .upcoming: upcoming
             case .today: today
             case .timer: timer
@@ -28,7 +28,6 @@ struct CatalogInkArt: View {
             case .limits: limits
             case .network: network
             case .shelf: shelf
-            case .gap: GapCatalogArtwork()
             case .lens: lens
             case .overlap: overlap
             }
@@ -97,40 +96,6 @@ struct CatalogInkArt: View {
                 }.frame(height: 45)
             }
         }.frame(width: 284)
-    }
-
-    private static func bloomRect(_ p:Double)->CGRect {
-        func smooth(_ value:Double)->Double {
-            let u=min(1,max(0,value))
-            return u*u*(3-2*u)
-        }
-        let bud=0.33+0.645*smooth(p/0.69)+0.025*p
-        let radius=bud*(0.70+0.30*smooth((p-0.345)/0.324))
-        let scale=(0.78+0.22*p)/radius
-        return CGRect(x:230-73*scale,y:84-75*scale,width:146*scale,height:150*scale)
-    }
-
-    private var study: some View {
-        let progress = 1 - Self.remaining / Self.length
-        return ZStack {
-            Canvas { context, _ in
-                InkArtwork.bloom(&context, in: Self.bloomRect(progress),
-                                 time: 0.65 + 0.48 * emphasis, progress: progress)
-            }
-            Text(orbitText("Serbest odak", "Free focus"))
-                .font(.system(size: 17, weight: .medium)).foregroundStyle(C.lime)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: 138, alignment: .leading).position(x: 90, y: 31)
-            Text("14:36").font(.system(size: 48, weight: .medium)).monospacedDigit()
-                .tracking(-1.15).lineLimit(1).minimumScaleFactor(0.85)
-                .frame(width: 142, alignment: .leading).position(x: 89, y: 77)
-            Text(orbitText("Duraklat", "Pause"))
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(C.black)
-                .lineLimit(1).minimumScaleFactor(0.72).frame(width: 97, height: 34)
-                .background(C.lime, in: Capsule()).position(x: 69, y: 129)
-            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold))
-                .position(x: 137, y: 129)
-        }
     }
 
     private var upcoming: some View {

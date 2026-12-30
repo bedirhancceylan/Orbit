@@ -8,6 +8,7 @@ struct CatalogToolArt:View {
     @Environment(\.catalogPulse) private var pulse
     @ViewBuilder var body:some View {
         switch entry {
+        case .tool(.shortcut): CatalogWorkSummary(entry: entry)
         case .tool(let kind):
             let format=OrbitFormat.current
             let emphasis=pulse
@@ -87,7 +88,6 @@ private struct ToolIllustration {
         case .quote:quote()
         case .photos:photos()
         case .apps:apps()
-        case .shortcut:shortcut()
         case .home:home()
         case .git:git()
         case .reading:reading()
@@ -381,22 +381,6 @@ private struct ToolIllustration {
         }
         circle(62,140,2.8,mint)
         outline(box(25,26,74,77,18),light.opacity(0.62*Double(pulse)),1.5)
-    }
-    private func shortcut() {
-        let titles=[tr("Odak","Focus"),tr("Akşam","Evening"),tr("Not al","Note"),tr("Sunum","Present")]
-        for (i,title) in titles.enumerated() {
-            let tint=[mint,violet,peach,blue][i]
-            let x=20+144*Double(i%2),y=19+61*Double(i/2)
-            rect(x,y,136,54,14,tint.opacity(0.12+(i==0 ? 0.08*Double(pulse):0)))
-            for n in 0..<3 {
-                let k=y+33-Double(n)*6
-                let layer=path([(x+10,k),(x+23,k-6),(x+36,k),(x+23,k+6)])
-                paint(layer,[light,tint]);outline(layer,ink,0.55)
-            }
-            label(title,x+44,y+27,14,light,.semibold,maxWidth:66)
-            art(path([(x+115,y+21),(x+124,y+27),(x+115,y+33)]),tint)
-        }
-        circle(155,149,3,light);circle(165,149,3,muted.opacity(0.5))
     }
     private func home() {
         let titles=[tr("Masa","Desk"),tr("Salon","Lounge"),tr("Gece","Night"),

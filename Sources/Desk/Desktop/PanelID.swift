@@ -44,7 +44,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
         case .caffeine: return (("Uyanık tut","Keep Awake"), .toolbox, banner)
         }
     }
-    func record(style: Finish = .liquid, scale: Double = 1) -> Record {
+    func record(style: Finish = Preferences().style, scale: Double = 1) -> Record {
         var row = Record(kind: kind, locked: false, finish: style, scale: scale)
         row.panel = self
         return row
@@ -66,7 +66,9 @@ enum Metrics {
         func edge(_ n: Int) -> CGFloat { CGFloat(n) * (unit + gap) - gap }
         return .init(width: edge(x),height: edge(y))
     }
-    static func radius(_ size: CGSize) -> CGFloat { min(21, min(size.width,size.height) * 0.176) }
+    static func radius(_ size: CGSize) -> CGFloat {
+        min(36, (min(size.width,size.height) * 3 / 14).rounded())
+    }
     static let scales: [Double] = [0.75, 0.90, 1, 1.175, 1.25, 1.5, 1.75, 2]
 }
 
@@ -97,7 +99,9 @@ struct ScreenSpot: Codable, Equatable {
 }
 
 struct Preferences: Codable, Equatable {
-    var style = Finish.liquid
+    // The gallery and a newly created board start on the same dark ground.
+    // An archived or explicitly selected material still takes precedence.
+    var style = Finish.dusk
     var scale = 1.0
     var hidden = false
     var avoidDesktopIcons:Bool?

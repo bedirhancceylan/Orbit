@@ -320,17 +320,19 @@ private struct ClockIllustration {
         eye.closeSubpath()
         canvas.fill(eye,with:.color(mint.opacity(0.08)))
         canvas.stroke(eye,with:.color(mint),lineWidth:2)
-        ring(a,24,0,360,6,faint)
-        ring(a,24,0,216,6,mint)
-        let p=polar(a,24,216)
-        circle(p.x,p.y,3.2,light)
-        accent(p,mint)
-        circle(78,70,12,ink);circle(82,65,3,light)
-        label(tr("Göz molası","Eye break"),159,39,16,mint)
-        label("08:00",157,77,46,light,.medium,maxWidth:141)
+        // Intervals are fixed. Only the eye follows the attention cue.
+        let pupil=CGPoint(x:a.x + 9*pulse,y:a.y - 2*pulse)
+        ring(pupil,22,0,360,3,mint.opacity(0.80))
+        circle(pupil.x,pupil.y,18,mint.opacity(0.28))
+        circle(pupil.x,pupil.y,12,ink)
+        circle(pupil.x+5,pupil.y-5,3.2,light)
+        label(tr("Göz molası","Eye break"),153,42,16,mint)
+        label(CatalogIntervalExample.interval(CatalogIntervalExample.eye,format:format),
+              152,76,23,light,.bold,maxWidth:146,design:.rounded)
         rect(26,117,268,1,0,faint)
-        label(tr("Hareket molası","Stretch break"),26,137,14,muted)
-        label("28:00",294,137,17,light,.semibold,.trailing)
+        label(tr("Ayağa kalk","Stand up"),26,137,16,muted)
+        label(CatalogIntervalExample.interval(CatalogIntervalExample.stand,format:format),
+              294,137,18,violet,.semibold,.trailing,maxWidth:146,design:.rounded)
     }
     private func breath() {
         let p=CGPoint(x:83,y:84)

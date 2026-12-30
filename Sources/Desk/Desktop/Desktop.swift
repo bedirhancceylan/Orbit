@@ -43,14 +43,15 @@ private final class DesktopHost:NSHostingView<DesktopFace> {
     func applyBoundary(_ tile:Tile) {
         wantsLayer=true
         guard let layer else{return}
-        let ink=tile.inkDesign != nil
+        // NSVisualEffectView has its own layer. Keep that layer, the
+        // SwiftUI content and the separate shadow on a single contour.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.isOpaque=false
         layer.backgroundColor=NSColor.clear.cgColor
         layer.cornerCurve = .continuous
-        layer.cornerRadius=ink ? tile.cardRadius*tile.scale:0
-        layer.masksToBounds=ink
+        layer.cornerRadius=tile.cardRadius*tile.scale
+        layer.masksToBounds=true
         CATransaction.commit()
     }
 }
@@ -149,7 +150,7 @@ final class DeskPanel: NSPanel {
     private func updateShadow() {
         (contentView as? DesktopHost)?.applyBoundary(tile)
         if tile.inkDesign != nil {
-            // A classic shadow uses the smaller glass radius. Do not leave
+            // Ink renders its own edge and has no shadow window. Do not leave
             // its window behind a newly selected Ink face, even when hidden.
             if let shade {
                 removeChildWindow(shade)
@@ -765,7 +766,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         changes.removeAll()
         panels.values.forEach{$0.dispose()};panels.removeAll()
         items.removeAll();itemsByID.removeAll();timed.removeAll()
-        preferences=archive.preferences ?? Preferences()
+        // A legacy archive without preferences inherited glass at creation.
+        // Only genuinely new boards use the new dark default.
+        preferences=archive.preferences ?? Preferences(style:.liquid)
         if protectDesktopColumns && preferences.avoidDesktopIcons == false {
             iconProtection.configureColumns(preferences.reserveColumns != false,displays:NSScreen.screens.map(\.visibleFrame))
         }

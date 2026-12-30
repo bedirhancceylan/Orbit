@@ -29,7 +29,7 @@ struct CatalogSystemArt: View {
         case .panel(.batteries): batteries
         case .panel(.network): network(summary: false)
         case .panel(.storage): storage(compact: true)
-        case .panel(.activity): activity(compact: true)
+        case .panel(.activity): CatalogPanelSummary(entry: entry).frame(width: 320, height: 168)
         case .panel(.devices): connected
         case .tool(.battery): battery
         case .tool(.energy): power
@@ -41,7 +41,7 @@ struct CatalogSystemArt: View {
         case .tool(.disks): storage(compact: false)
         case .tool(.ports): ports
         case .tool(.timeMachine): backup
-        case .tool(.activity): activity(compact: false)
+        case .tool(.activity): activity
         case .tool(.appTime): usage
         case .tool(.speedTest): speed
         case .tool(.audio): audio
@@ -171,7 +171,7 @@ struct CatalogSystemArt: View {
         }
     }
 
-    private func coreBars(mark: Bool) -> some View {
+    private var coreBars: some View {
         GeometryReader { box in
             let spacing: CGFloat = box.size.width < 160 ? 3 : 6
             let width = (box.size.width - 11 * spacing) / 12
@@ -183,62 +183,37 @@ struct CatalogSystemArt: View {
                         shape.fill(p.plate)
                         shape.fill(LinearGradient(colors: [p.aqua, p.lilac], startPoint: .top, endPoint: .bottom))
                             .frame(height: box.size.height * value)
-                            .overlay { if mark && i == 8 { shape.strokeBorder(.white.opacity(strength), lineWidth: 1.5) } }
                     }.frame(width: width)
                 }
             }
         }
     }
 
-    private func processes(_ compact: Bool) -> some View {
-        VStack(spacing: compact ? 12 : 6) {
+    private var processes: some View {
+        VStack(spacing: 6) {
             ForEach(Self.apps.indices, id: \.self) { i in
                 let name = Self.apps[i]
                 HStack(spacing: 7) {
-                    SystemProgramIcon(name: name, side: compact ? 20 : 21)
+                    SystemProgramIcon(name: name, side: 21)
                     Text(name)
                     Spacer(minLength: 2)
                     Text(f.percent([82.0,48.0,19.0][i]))
                         .foregroundStyle(i == 0 ? p.aqua : p.text)
-                        .background(Capsule().fill(p.aqua.opacity(!compact && i == 0 ? strength * 0.22 : 0)).padding(-5))
-                }.font(.system(size: compact ? 13 : 14, weight: .medium))
+                        .background(Capsule().fill(p.aqua.opacity(i == 0 ? strength * 0.22 : 0)).padding(-5))
+                }.font(.system(size: 14, weight: .medium))
             }
         }
     }
 
-    @ViewBuilder private func activity(compact: Bool) -> some View {
-        if compact {
-            VStack(spacing: 12) {
-                HStack(spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("CPU")
-                            Spacer()
-                            Text(f.percent(76)).foregroundStyle(p.aqua)
-                        }
-                        coreBars(mark: true)
-                    }.frame(width: 122)
-                    processes(true)
-                }
-                VStack(spacing: 6) {
-                    HStack {
-                        Text(SystemText.memory).foregroundStyle(p.sub)
-                        Spacer()
-                        Text(f.number(9.8, digits: 1) + orbitText(" / 16 GiB kullanılıyor", " of 16 GiB used"))
-                    }.font(.system(size: 12, weight: .medium))
-                    track(0.6125, p.lilac)
-                }
+    private var activity: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(SystemText.processes).font(.system(size: 16, weight: .bold))
+                Spacer()
+                Text("CPU").foregroundStyle(p.aqua)
             }
-        } else {
-            VStack(spacing: 6) {
-                HStack {
-                    Text(SystemText.processes).font(.system(size: 16, weight: .bold))
-                    Spacer()
-                    Text("CPU").foregroundStyle(p.aqua)
-                }
-                coreBars(mark: false).frame(height: 25)
-                processes(false)
-            }
+            coreBars.frame(height: 25)
+            processes
         }
     }
 

@@ -20,7 +20,7 @@ struct CatalogStudyArt:View {
         case .panel(.timer):CatalogPanelSummary(entry:entry)
         case .panel(.three):tasks
         case .panel(.shuttle):shuttle
-        case .panel(.friends):friends
+        case .panel(.friends):CatalogPanelSummary(entry:entry)
         case .panel(.limits):limits
         default:EmptyView()
         }
@@ -42,33 +42,6 @@ struct CatalogStudyArt:View {
                     .background(i==0 ? mint.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:13))
             }
         }.padding(.horizontal,16)
-    }
-    private var friends:some View {
-        let names=[orbitText("Arkadaş 1","Friend 1"),orbitText("Arkadaş 2","Friend 2")]
-        return HStack(spacing:8) {
-            VStack(alignment:.leading,spacing:9) {
-                line(orbitText("Bugün","Today"),16,dim)
-                line(format.duration(minutes:95),27,mint)
-                Label(orbitText("Paylaşım kapalı","Sharing off"),systemImage:"lock.fill")
-                    .font(.system(size:13,weight:.medium)).foregroundStyle(dim).lineLimit(2)
-                    .padding(.vertical,7).padding(.horizontal,9)
-                    .background(dim.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
-                    .overlay(RoundedRectangle(cornerRadius:10).stroke(dim.opacity(Double(pulse)),lineWidth:1.5))
-            }.frame(maxWidth:.infinity,alignment:.leading)
-            VStack(alignment:.leading,spacing:16) {
-                ForEach(0..<2,id:\.self) { i in
-                    HStack(spacing:7) {
-                        let color=i==0 ? lilac:gold
-                        Image(systemName:"person.fill").font(.system(size:15,weight:.medium)).foregroundStyle(color)
-                            .frame(width:31,height:31).background(color.opacity(0.16),in:Circle())
-                        VStack(alignment:.leading,spacing:3) {
-                            line(names[i],14)
-                            line(orbitText("Bilinmiyor","Unknown"),12,dim,.regular)
-                        }
-                    }
-                }
-            }.frame(width:117,alignment:.leading)
-        }.padding(.horizontal,21)
     }
     private var limits:some View {
         VStack(spacing:18) {

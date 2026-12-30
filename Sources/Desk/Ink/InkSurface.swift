@@ -82,8 +82,8 @@ enum InkState {
         case let .music(_,_,playing,_,_):return playing
         case let .battery(value,charging,_):return charging && value<1
         case let .rain(_,values,_):return values.contains{($0 ?? 0)>0}
-        case let .limits(values):return values.contains{($0.remaining ?? 0)>0}
-        case let .shuttle(_,_,progress,scheduled):return scheduled && progress>0 && progress<1
+        // Discrete readings animate once on change and own no running clock.
+        case .limits,.shuttle:return false
         default:return false
         }
     }
@@ -112,7 +112,12 @@ struct InkSurface: View {
     var forecastTile:Tile?=nil
     var action:(InkAction)->Void = {_ in}
     @Environment(\.inkShowcaseActive) private var active
+    @Environment(\.inkLiveTransitions) private var transitions
     @State private var revealed=Set<Int>()
+    private var showRecordLayer:Bool {
+        if case .music=state {return transitions}
+        return false
+    }
     @FocusState private var focusControl:Bool
     @State private var dialStart:Double?
     private func number(_ x:Double)->String {
@@ -162,16 +167,12 @@ struct InkSurface: View {
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
                 } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
-            case let .rain(_,values,selected):d.rain(values,selected:selected,drops:animatedAt == nil)
+            case let .rain(_,values,selected):d.rain(values,selected:selected,drops:animatedAt == nil,highlight:!transitions)
             case let .music(_,_,playing,position,_):
-                if animatedAt == nil {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
+                if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
                 d.waveform(position)
             case let .cpu(load,cores,_,ram,_):d.cpu(cores:cores.isEmpty ? [load]:cores,memory:ram)
-            case let .shuttle(_,_,progress,_):d.shuttle(progress:progress,vehicle:animatedAt == nil)
-            case let .limits(quotas):
-                for (i,q) in quotas.prefix(2).enumerated(){
-                    d.quota(x:quotas.count==1 ? 160:85+150*Double(i),level:animatedAt == nil ? q.remaining.map{$0/100}:nil,right:i==1)
-                }
+            case .shuttle,.limits:break
             case .network:break
             case .empty,.today,.upcoming,.tasks,.gap,.shelf,.lens,.overlap:break
             }
@@ -180,8 +181,12 @@ struct InkSurface: View {
     var body:some View {
         ZStack {
             C.black
+            InkReadingBackdrop(state:state,time:time,live:transitions)
             art
-            if let animatedAt {InkLayers(state:state,sampled:animatedAt).allowsHitTesting(false).accessibilityHidden(true)}
+            if animatedAt != nil || showRecordLayer {
+                InkLayers(state:state,sampled:animatedAt ?? .now)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             switch state {
             case .overlap:InkOverlapFace.sample(active:active)
             case .lens:InkLens(live:active,sample:true)
@@ -295,16 +300,26 @@ struct InkSurface: View {
             ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:192,y:23)
             label(time,208,22,91,17,C.blue,.trailing)
             label(summary,18,47,284,12,C.white)
-            label("Open-Meteo · CC BY 4.0",18,154,284,10.5,C.gray)
+            if forecastTile != nil,let source=URL(string:"https://open-meteo.com/") {
+                Link(destination:source) {
+                    HStack(spacing:4) {
+                        Text("Open-Meteo")
+                        Image(systemName:"arrow.up.right").font(.system(size:10,weight:.semibold))
+                    }.font(.system(size:12,weight:.medium)).foregroundStyle(C.gray)
+                        .frame(width:112,height:28).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(orbitText("Tahmin kaynağı","Forecast source"))
+                    .accessibilityLabel(orbitText("Tahmin kaynağı, Open-Meteo","Forecast source, Open-Meteo"))
+                    .widgetInput().position(x:160,y:154)
+            }
             let step=286.0/Double(values.count)
             ForEach(values.indices,id:\.self){i in
                 let x=17+step*(Double(i)+0.5)
                 if values[i] == nil {label("–",x-10,110,20,16,C.gray,.center)}
                 if i%2==0 {
-                    label(RainWindow.tick(labels[i]),x-16,136,32,11.5,i==selected ? C.white:C.gray,.center)
+                    label(RainWindow.tick(labels[i]),x-16,134,32,12,i==selected ? C.white:C.gray,.center)
                 }
             }
-            Color.clear.frame(width:286,height:85).contentShape(Rectangle())
+            Color.clear.frame(width:286,height:82).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
                 .focusable().onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
                     let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
@@ -313,7 +328,7 @@ struct InkSurface: View {
                 .accessibilityValue(time+" · "+amount)
                 .accessibilityHint(summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().position(x:160,y:100)
+                .widgetInput().position(x:160,y:99)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {

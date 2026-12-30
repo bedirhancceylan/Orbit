@@ -15,6 +15,7 @@ struct CatalogFocusSummary: View {
         }
     }
 
+    @Environment(\.catalogPulse) private var accent
     private typealias C = InkColor
     private let muted = C.hex(0xBBC2CF)
     private let mint = C.hex(0x7CF2C4)
@@ -280,7 +281,7 @@ struct CatalogFocusSummary: View {
                     let scale = size.width / 136 * (0.78 + 0.22 * progress) / radius
                     let rect = CGRect(x: size.width / 2 - 73 * scale, y: size.height / 2 - 75 * scale,
                                       width: 146 * scale, height: 150 * scale)
-                    InkArtwork.bloom(&ctx, in: rect, time: 0.65, progress: progress)
+                    InkArtwork.bloom(&ctx, in: rect, time: 0.65 + 0.48 * Double(accent), progress: progress)
                 } else {
                     let scale = size.width / 138
                     ctx.translateBy(x: size.width / 2 - 232 * scale, y: size.height / 2 - 84 * scale)
@@ -354,7 +355,7 @@ struct CatalogFocusSummary: View {
                 let fill = Gradient(colors: [C.hex(0x4CCDE9), C.hex(0x60F0D1), C.hex(0xBBFFCE)])
                 for i in 0..<count {
                     let u = (CGFloat(i) + 0.5) / CGFloat(count)
-                    let half = OrbitGapRibbon.halfHeight(at: u, phase: 0.07, ready: true) * 1.36
+                    let half = OrbitGapRibbon.halfHeight(at: u, phase: 0.07 + Double(accent) * 0.38, ready: true) * 1.36
                     let bar = CGRect(x: u * end - 1.6, y: 24 - half, width: 3.2, height: 2 * half)
                     ctx.fill(Path(roundedRect: bar, cornerRadius: 1.6),
                              with: .linearGradient(fill, startPoint: .zero, endPoint: CGPoint(x: end, y: 0)))

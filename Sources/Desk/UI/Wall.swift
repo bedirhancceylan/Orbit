@@ -40,49 +40,50 @@ struct Tide: View {
     }
 }
 
+/// The content, the host clip and the shadow share one silhouette. Glass
+/// retains a little of the wallpaper but never washes out white labels.
 struct GlassFinish: View {
     let style: Finish
     let demo: Bool
     @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
         switch style {
         case .pearl: Color(white: 0.965)
-        case .dusk: Color.rgb(0x0c0e17)
-        case .clear: Color.black.opacity(0.001)
+        case .clear: opaque ? Color.rgb(0x090B10) : Color.black.opacity(0.001)
+        case .dusk: Color.rgb(0x090B10)
         case .liquid, .glass, .frost:
             ZStack {
-                if opaque { Color.rgb(0x29283c) }
-                else if style == .liquid {
-                    if #available(macOS 26, *) {
-                        Color.black.opacity(0.09).glassEffect(.clear, in: shape)
-                    } else { Frost().opacity(0.48) }
-                } else if style == .frost {
-                    if demo { Rectangle().fill(.ultraThinMaterial).opacity(0.71) }
-                    else { Frost().opacity(0.89) }
-                } else if !demo {
-                    Frost().opacity(0.30)
+                if opaque {
+                    Color.rgb(0x090B10)
+                } else {
+                    if !demo { Frost().opacity(style == .frost ? 0.94 : 0.48) }
+                    DesktopTint(frosted: style == .frost)
                 }
-                LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.035), Color.rgb(0x131048).opacity(0.13)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Color.rgb(0x0c1036).opacity(style == .glass ? 0.16 : 0.08)
-                shape.strokeBorder(.white.opacity(0.15),lineWidth: 3).blur(radius: 4)
             }
         }
     }
 }
 
+/// Keep the lightest glass stop dark enough above a plain white desktop.
+/// A single fill avoids accumulating hardware-dependent backdrop highlights.
+struct DesktopTint: View {
+    var frosted = false
+    var body: some View {
+        LinearGradient(colors: [Color.rgb(0x131923).opacity(frosted ? 0.91 : 0.84),
+                                Color.rgb(0x080B10).opacity(frosted ? 0.95 : 0.90)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
 struct GlassRim: View {
     let style: Finish
+    @Environment(\.displayScale) private var density
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
-        if style != .clear {
-            let rim = RoundedRectangle(cornerRadius: 29, style: .continuous)
-            let colors = [Color.white.opacity(0.80), .white.opacity(0.19), .white.opacity(0.06), .white.opacity(0.38)]
-            rim.strokeBorder(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.05)
-                .opacity(style == .dusk ? 0.35 : 1)
-            if [.glass, .liquid, .frost].contains(style) {
-                rim.strokeBorder(LinearGradient(colors: [.white.opacity(0.56), .white.opacity(0.05), .clear, .white.opacity(0.22)], startPoint: .top, endPoint: .bottom),lineWidth: 1.35)
-                    .blur(radius: 0.75)
-            }
+        if !opaque && style != .dusk && style != .clear {
+            RoundedRectangle(cornerRadius: 36, style: .continuous)
+                .strokeBorder(style == .pearl ? Color.black.opacity(0.10) : Color.white.opacity(0.16),
+                              lineWidth: 1 / max(1, density))
         }
     }
 }

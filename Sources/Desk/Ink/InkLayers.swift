@@ -18,6 +18,7 @@ struct InkLayers:NSViewRepresentable {
     private var signature=""
     private var moving=[CALayer]()
     private var arm:CALayer?
+    private var record:CALayer?
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
         cache.totalCostLimit=32*1024*1024
@@ -58,6 +59,7 @@ struct InkLayers:NSViewRepresentable {
         signature=""
         moving.removeAll()
         arm=nil
+        record=nil
         scene.sublayers=nil
     }
     private func startLink(){
@@ -77,16 +79,15 @@ struct InkLayers:NSViewRepresentable {
         case .battery(let level,_,_):key="power\(Int(level*200))"
         case .rain(_,let values,_):key="rain\(values)"
         case .music:key="record"
-        case .shuttle(_,_,let progress,_):key="bus\(Int(191*progress))"
-        case .limits(let readings):key="limits\(readings.map{$0.remaining})"
         default:clear();return
         }
         if key==signature {
             switch state {
             case .timer(let left,let total,_,_,let study,_,_):
                 timer=(date+left,total,study)
-            case .music(_,_,_,let position,_):
+            case .music(_,_,let playing,let position,_):
                 CATransaction.begin();CATransaction.setDisableActions(true)
+                if let record {InkRecordTransport.setPlaying(playing,on:record)}
                 arm?.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
                 CATransaction.commit()
             default:break
@@ -120,12 +121,14 @@ struct InkLayers:NSViewRepresentable {
             }
             frameTick()
             startLink()
-        case let .music(_,_,_,position,_):
+        case let .music(_,_,playing,position,_):
             let image=Self.image("vinyl",size:CGSize(width:130,height:130)) { g in
                 InkArtwork.vinyl(&g,in:CGRect(x:1,y:-4,width:136,height:136),time:0,progress:0,playing:true,arm:false)
             }
             let disc=sprite(image,center:CGPoint(x:74,y:85),size:CGSize(width:130,height:130))
+            record=disc
             loop(disc,"transform.rotation",0,2 * .pi,3.6)
+            InkRecordTransport.setPlaying(playing,on:disc)
             let arm=Self.image("tonearm",size:CGSize(width:50,height:100)){g in
                 g.translateBy(x:-99,y:0)
                 InkArtwork.tonearm(g,angle:0)
@@ -137,11 +140,6 @@ struct InkLayers:NSViewRepresentable {
             stylus.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
         case .rain(_,let values,_):rain(values)
         case .battery(let level,_,_):power(level)
-        case .shuttle(_,_,let progress,_):bus(progress)
-        case .limits(let readings):
-            for (i,q) in readings.prefix(2).enumerated() {
-                if let value=q.remaining,value>0 {liquid(readings.count==1 ? 160:85+Double(i)*150,value/100,i==1)}
-            }
         default:break
         }
     }
@@ -241,42 +239,5 @@ private extension InkLayerHost {
         glint.colors=[0.0,0.6,0.0].map{CGColor(gray:1,alpha:$0)}
         wrapper.addSublayer(glint);scene.addSublayer(wrapper)
         loop(glint,"transform.translation.x",-68,320,1.9)
-    }
-    func liquid(_ x:Double,_ value:Double,_ blue:Bool) {
-        let circle=bar(CGRect(x:x-52,y:20,width:104,height:104),blue ? 0x11273c:0x112c2d,52)
-        circle.masksToBounds=true;scene.addSublayer(circle)
-        let y=104*(1-min(1,value))
-        for band in 0..<3 {
-            let wave=CAShapeLayer(),path=CGMutablePath()
-            for j in stride(from:-112.0,through:220,by:2) {
-                let z=j*2 * .pi/110+Double(band)*2.7
-                let point=CGPoint(x:j,y:y+5*sin(z)+1.8*cos(z*2)+Double(band)*3-3)
-                if j == -112 {path.move(to:point)} else {path.addLine(to:point)}
-            }
-            path.addLine(to:CGPoint(x:220,y:110));path.addLine(to:CGPoint(x:-112,y:110));path.closeSubpath()
-            wave.path=path;wave.frame=circle.bounds
-            let fill=CAGradientLayer()
-            fill.frame=circle.bounds
-            fill.colors=(blue ? [0x59b9ff,0x1f70d6,0x103684]:[0x60f0d1,0x14a999,0x006566]).map(color)
-            fill.startPoint=CGPoint(x:0.5,y:y/104)
-            fill.opacity=band==2 ? 1:0.45
-            fill.mask=wave;circle.addSublayer(fill)
-            loop(wave,"transform.translation.x",0,band==1 ? -110:110,2.8+0.3*Double(band))
-        }
-    }
-    func bus(_ progress:Double) {
-        let image=Self.image("bus",size:CGSize(width:124,height:68)) {g in
-            InkArtwork.shuttle(&g,in:CGRect(x:0,y:0,width:124,height:68),time:0,progress:0.5)
-        }
-        let bus=sprite(image,center:CGPoint(x:66.66+191*progress,y:109.62),size:CGSize(width:115.32,height:63.24))
-        let ride=CABasicAnimation(keyPath:"transform.translation.y")
-        ride.fromValue = -0.65;ride.toValue=0.65;ride.duration=0.42
-        ride.autoreverses=true;ride.repeatCount = .infinity
-        ride.timingFunction=CAMediaTimingFunction(name:.easeInEaseOut)
-        bus.add(ride,forKey:"ride")
-        let road=CALayer()
-        for k in 0...9 {road.addSublayer(bar(CGRect(x:40*k,y:150,width:20,height:2),0xb2aa95,1))}
-        scene.addSublayer(road)
-        loop(road,"transform.translation.x",0,-40,1.25)
     }
 }

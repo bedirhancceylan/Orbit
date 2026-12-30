@@ -8,13 +8,11 @@ extension EnvironmentValues {
 
 /// Monotonic time only. A sleeping menu never accumulates missed frames.
 struct CatalogTour {
-    static let duration=0.56,stagger=0.075,quiet=6.0
+    static let duration=0.88,stagger=0.075
     private(set) var visible=[String]()
     private(set) var running=[String:Double]()
     private var waiting=[String]()
-    private var last:String?
     private var next=0.0
-    private var rest=0.0
     private(set) var enabled=false
     private(set) var scrolling=false
 
@@ -33,8 +31,6 @@ struct CatalogTour {
         running.removeAll()
         waiting=enabled && !scrolling ? visible:[]
         next=now
-        rest=now+Self.quiet
-        last=nil
     }
     mutating func show(_ key:String,_ present:Bool) {
         if present {
@@ -48,7 +44,6 @@ struct CatalogTour {
         }
     }
     mutating func interact(_ key:String?,at now:Double) {
-        rest=now+Self.quiet
         guard enabled,!scrolling,let key,visible.contains(key),running[key]==nil else{return}
         waiting.removeAll{$0==key}
         if running.count==3,let oldest=running.min(by:{$0.value<$1.value})?.key {running[oldest]=nil}
@@ -56,9 +51,7 @@ struct CatalogTour {
     }
     private mutating func begin(_ key:String,at now:Double) {
         running[key]=now
-        last=key
         next=now+Self.stagger
-        rest=now+Self.duration+Self.quiet
     }
     /// Returns nil when there is no pending frame or wakeup.
     mutating func advance(at now:Double)->Double? {
@@ -67,12 +60,11 @@ struct CatalogTour {
         if running.count<3,now>=next,!waiting.isEmpty {
             let key=waiting.removeFirst()
             begin(key,at:now)
-        } else if running.isEmpty,waiting.isEmpty,now>=rest {
-            let index=last.flatMap{visible.firstIndex(of:$0)} ?? -1
-            begin(visible[(index+1)%visible.count],at:now)
         }
         if !running.isEmpty {return 1.0/60}
-        return max(0,(waiting.isEmpty ? rest:next)-now)
+        // Do not wake a stationary gallery. A fresh exposure, hover or
+        // keyboard selection will restart only the corresponding examples.
+        return waiting.isEmpty ? nil:max(0,next-now)
     }
     func pulse(_ key:String,at now:Double)->CGFloat {
         guard let start=running[key] else{return 0}
@@ -130,8 +122,6 @@ struct CatalogTour {
     func interact(_ key:String?=nil) {
         guard tour.enabled else{return}
         tour.interact(key,at:now)
-        // Motion while typing or moving the pointer postpones the quiet tour.
-        // An existing wake will recheck its deadline without allocating a task.
         if key != nil {wake()}
     }
     private func tick()->Double? {

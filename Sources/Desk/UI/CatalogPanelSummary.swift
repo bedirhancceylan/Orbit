@@ -92,7 +92,7 @@ struct CatalogPanelSummary: View {
     }
 
     // M005. The full dial represents a preset. No control or running state.
-    @Environment(\.catalogPulse) private var dialLight
+    @Environment(\.catalogPulse) private var accent
     private var timer: some View {
         ZStack(alignment: .bottom) {
             Canvas { context, size in
@@ -103,7 +103,7 @@ struct CatalogPanelSummary: View {
                                                                  endPoint: .init(x: size.width, y: 0))
                 let focus = CGPoint(x: center.x, y: center.y - radius + 15)
                 context.fill(Path(ellipseIn: CGRect(x: focus.x - 29, y: focus.y - 29, width: 58, height: 58)), with: .radialGradient(
-                    Gradient(colors: [mint.opacity(0.10 + 0.22 * Double(dialLight)), .clear]), center: focus, startRadius: 0, endRadius: 29))
+                    Gradient(colors: [mint.opacity(0.10 + 0.22 * Double(accent)), .clear]), center: focus, startRadius: 0, endRadius: 29))
                 for tick in 0...60 {
                     let radians = CGFloat.pi * (1 + CGFloat(tick) / 60)
                     let major = tick.isMultiple(of: 5)
@@ -183,8 +183,10 @@ struct CatalogPanelSummary: View {
     }
 
     // M019. Twelve sample core readings, aggregate CPU and used physical memory.
+    private static let cores = SystemPreview.sample.cores
+    private static let busiestCore = cores.indices.max { cores[$0] < cores[$1] }
     private var activity: some View {
-        let cores: [Double] = [0.68, 0.80, 0.56, 0.88, 0.76, 0.64, 0.80, 0.86, 0.91, 0.73, 0.72, 0.77]
+        let cores = Self.cores
         let used = 9.8, total = 16.0
         return VStack(spacing: 16) {
             HStack(spacing: 15) {
@@ -198,7 +200,18 @@ struct CatalogPanelSummary: View {
                         RoundedRectangle(cornerRadius: 3)
                             .fill(Color.rgb(0x222831))
                             .overlay(alignment: .bottom) {
-                                RoundedRectangle(cornerRadius: 3).fill(gradient).frame(height: 64 * cores[i])
+                                RoundedRectangle(cornerRadius: 3).fill(gradient)
+                                    .frame(height: 64 * cores[i])
+                                    .overlay {
+                                        if i == Self.busiestCore {
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(Color.white.opacity(0.40 * Double(accent)))
+                                                .overlay {
+                                                    RoundedRectangle(cornerRadius: 3)
+                                                        .strokeBorder(Color.white.opacity(Double(accent)), lineWidth: 1.5)
+                                                }
+                                        }
+                                    }
                             }
                     }
                 }.frame(height: 64)
@@ -295,6 +308,11 @@ struct CatalogPanelSummary: View {
             ForEach(0..<2, id: \.self) { i in
                 HStack(spacing: 10) {
                     SummaryPortrait(studying: i == 0).frame(width: 36, height: 36)
+                        .overlay {
+                            if i == 0 {
+                                Circle().strokeBorder(mint.opacity(Double(accent) * 0.84), lineWidth: 1.6)
+                            }
+                        }
                     label(i == 0 ? "Ada" : "Deniz", 18)
                     Spacer(minLength: 0)
                     label(i == 0 ? orbitText("Çalışıyor", "Working") : orbitText("Molada", "On a break"),

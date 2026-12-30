@@ -10,23 +10,42 @@ final class CatalogTourTests:XCTestCase {
         var seen=Set<String>()
         for n in 0...300 {
             let t=Double(n)/100
-            XCTAssertNotNil(group.advance(at:t))
+            let delay=group.advance(at:t)
+            if seen.count < group.visible.count || !group.running.isEmpty {XCTAssertNotNil(delay)}
             XCTAssertLessThanOrEqual(group.running.count,3)
             if n==5 {XCTAssertEqual(group.running.count,1)}
             if n==9 {XCTAssertEqual(group.running.count,2)}
             if n==20 {XCTAssertEqual(group.running.count,3)}
-            if n==28 {XCTAssertEqual(group.pulse("0",at:t),1,accuracy:0.0001)}
+            if n==44 {XCTAssertEqual(group.pulse("0",at:t),1,accuracy:0.0001)}
             seen.formUnion(group.running.keys)
         }
         XCTAssertEqual(seen,Set(group.visible))
         XCTAssertTrue(group.running.isEmpty)
         group.interact(nil,at:7)
-        XCTAssertEqual(group.advance(at:8),5)
-        XCTAssertNotNil(group.advance(at:13))
-        XCTAssertEqual(group.running.count,1)
+        XCTAssertNil(group.advance(at:8))
+        XCTAssertNil(group.advance(at:13))
+        XCTAssertNil(group.advance(at:2000))
+        XCTAssertTrue(group.running.isEmpty)
+        group.interact("5",at:2000)
         XCTAssertNotNil(group.advance(at:2000))
-        XCTAssertEqual(group.running.count,1)
-        XCTAssertEqual(group.running.values.first,2000)
+        XCTAssertEqual(group.running,["5":2000])
+        XCTAssertNil(group.advance(at:2001))
+        XCTAssertTrue(group.running.isEmpty)
+    }
+    func testOneSmoothSweepThenNoAutomaticPlayback() {
+        var group=CatalogTour()
+        group.show("visible",true)
+        group.allow(true,at:0)
+        XCTAssertTrue((0.8...1.2).contains(CatalogTour.duration))
+        _=group.advance(at:0)
+        let values=(0...120).map {group.pulse("visible",at:Double($0)*CatalogTour.duration/120)}
+        XCTAssertEqual(values[0],0)
+        XCTAssertEqual(values[60],1,accuracy:0.00001)
+        XCTAssertEqual(values[120],0,accuracy:0.00001)
+        XCTAssertTrue(zip(values,values.dropFirst()).allSatisfy {abs($0-$1)<0.027})
+        XCTAssertNil(group.advance(at:CatalogTour.duration))
+        XCTAssertNil(group.advance(at:3600))
+        XCTAssertTrue(group.running.isEmpty)
     }
     func testClosingDuringScrollDoesNotSuppressTheNextVisit() {
         var group=CatalogTour()

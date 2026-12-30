@@ -318,11 +318,12 @@ struct DesktopFace:View {
     let desk:Desktop
     @ObservedObject var chrome:PanelChrome
     @State private var hover=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
         ScaledFace(tile:tile,shadow:false)
         .background {
             // A Clear card still has a grab surface, excluding its rounded corners.
-            if tile.inkDesign == nil {
+            if tile.inkDesign == nil && tile.finish == .clear {
                 RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                     .fill(.black.opacity(0.012))
             }
@@ -344,24 +345,28 @@ struct DesktopFace:View {
             }
         }
         .overlay(alignment:.top) {
-            if hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled {
-                HStack(spacing:3) {
+            if (hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled) && (!chrome.arranging || chrome.stacked) {
+                HStack(spacing:2) {
                     if chrome.stacked {
-                        Button {desk.rotate(tile.id,by:-1)} label:{Image(systemName:"chevron.left").frame(width:24,height:20)}.accessibilityLabel(orbitText("Önceki","Previous"))
-                        Button {desk.rotate(tile.id,by:1)} label:{Image(systemName:"chevron.right").frame(width:24,height:20)}.accessibilityLabel(orbitText("Sonraki","Next"))
+                        Button {desk.rotate(tile.id,by:-1)} label:{Image(systemName:"chevron.left").frame(width:28,height:28).contentShape(Rectangle())}.accessibilityLabel(orbitText("Önceki","Previous"))
+                        Button {desk.rotate(tile.id,by:1)} label:{Image(systemName:"chevron.right").frame(width:28,height:28).contentShape(Rectangle())}.accessibilityLabel(orbitText("Sonraki","Next"))
                     }
                     if !chrome.arranging {
                         Button {desk.show(tile)} label:{
-                            Image(systemName:"slider.horizontal.3").frame(width:33,height:20).contentShape(Rectangle())
+                            Image(systemName:"slider.horizontal.3").frame(width:34,height:28).contentShape(Rectangle())
                         }.help(orbitText("Kart ayarları","Card settings"))
                             .accessibilityLabel(tile.modeTitle+", "+orbitText("Kart ayarları","Card settings"))
                     }
                 }.font(.system(size:12,weight:.semibold)).buttonStyle(.plain).foregroundStyle(.white)
-                    .background(Color.rgb(0x33363a),in:Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.18)))
+                    .background(Color.rgb(0x1D2128),in:Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.18)).allowsHitTesting(false))
                     .padding(.top,1)
+                    .transition(reduced ? .identity:.opacity)
             }
-        }.onHover {if hover != $0 {hover=$0}}
+        }.onHover {inside in
+            guard hover != inside else{return}
+            withAnimation(reduced ? nil:.easeOut(duration:0.16)) {hover=inside}
+        }
         .accessibilityAction(named:Text(orbitText("Kart ayarları","Card settings"))){desk.show(tile)}
     }
 }

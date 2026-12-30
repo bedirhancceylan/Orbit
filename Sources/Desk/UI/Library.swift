@@ -34,14 +34,13 @@ struct LegacyFace: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 29, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: tile.cardRadius, style: .continuous)
         inside
             .frame(width: tile.size.width - 28, height: tile.size.height - 28)
             .padding(14)
             .background { GlassFinish(style: tile.finish, demo: demo) }
-            .clipShape(shape)
             .overlay { GlassRim(style: tile.finish).allowsHitTesting(false) }
-
+            .clipShape(shape)
             .shadow(color: tile.finish == .clear ? .black.opacity(0.65) : .clear, radius: 2, y: 1)
             .environment(\.colorScheme, tile.finish == .pearl ? .light : .dark)
             .tint(tile.tint)
