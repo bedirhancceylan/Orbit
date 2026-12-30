@@ -24,6 +24,8 @@
 
 <img src="../Previews/Window-Timer-Pair.png" width="524" alt="Klasik Timer için iki farklı boyut">
 
+**Timer · macOS** · Sayaç hazırken süreye tıklayıp dakikayı ve alarmı ayarla. Örneğin 10 dakikalık bir tur sürerken **Sonraki süreyi düzenle** ile 5 dakika seçebilirsin. O anki geri sayım korunur. Sıfırladığında veya tur bittiğinde sonraki süre 5 dakika olur.
+
 ### Pomodoro, kronometre ve geri sayım
 
 **macOS ve Windows** · Süre sınırı koymadan çalışmak için **Kronometre**’yi başlat ve her bölümün sonunda tur kaydet. Sınava kalan günler için **Geri sayım**’a hedef tarih gir. Bu kartın bitiş alarmı yok. Mac’te bağımsız **Pomodoro** ile kısa ve uzun molaları sırayla uygula. Turların konu geçmişine otomatik yazılması için **Ders Odak**’ı kullan.

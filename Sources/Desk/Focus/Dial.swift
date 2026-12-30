@@ -55,112 +55,254 @@ private struct Feedback: ButtonStyle {
 
 struct Dial: View {
     @ObservedObject var tile: Tile
-    @State private var editing = false
-    @State private var hovering = false
-    @FocusState private var resetFocus: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    private var miniature: Bool { tile.compact }
-    private var timer: Countdown { tile.timer }
-    private var reference: CGSize { miniature ? CGSize(width: 96,height: 96) : CGSize(width: 296,height: 139) }
 
     var body: some View {
-        TimerFrames(tile:tile) { date in
-            let color = timer.ringing ? Color.orange : (tile.accent == .blue ? Color.rgb(0x3063c8).opacity(tile.finish.surface == .clear ? 0.78 : 0.96) : tile.tint)
-            let remaining = timer.remaining(at: date)
-            let progress = timer.ringing ? 1 : timer.fraction(at: date)
-            let pulse = !reduce && timer.running && remaining <= 10 ? 0.85 + 0.15 * cos(remaining * .pi * 2) : 1
-            ZStack(alignment: .topLeading) {
-                GaugeRing(value: progress, color: color, width: miniature ? 2.55 : 2.95, track: .white.opacity(0.11))
-                    .frame(width: miniature ? 75 : 69, height: miniature ? 75 : 69)
-                    .shadow(color: .black.opacity(tile.finish.surface == .clear ? 0.04 : 0.20), radius: 1.6, y: 1.5)
-                    .position(x: miniature ? 48 : 49, y: miniature ? 48 : 50)
-                Button {
-                    guard !tile.isPreview else { return }
-                    if timer.ringing { tile.acknowledge() } else { editing = true }
-                } label: {
-                    Text(timer.display(at: date))
-                        .font(.system(size: digitSize, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                        .shadow(color: .black.opacity(tile.finish.surface == .clear ? 0.08 : 0.21),radius: 2,y: 2)
-                        .opacity(pulse)
-                        .frame(width: miniature ? 67 : 143, height: miniature ? 22 : 41, alignment: miniature ? .center : .leading)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(timer.ringing ? tile.timerActionLabel : orbitText("Süreyi düzenle","Edit duration"))
-                .accessibilityValue(timer.display(at: date))
-                .help(timer.ringing ? tile.timerActionLabel : orbitText("Süre ve alarm","Duration and alarm"))
-                .popover(isPresented: $editing) { TimeSettingsPanel { TimerEditor(tile:tile) } }
-                .position(x: miniature ? 48 : 167.5, y: miniature ? 36 : 40)
-                if !miniature {
-                    Text(tile.timerSubtitle).font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(Metrics.white.opacity(0.74))
-                        .lineLimit(2).minimumScaleFactor(0.82)
-                        .frame(width:142,height:32,alignment:.leading)
-                        .help(tile.timerSubtitle)
-                        .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1.3)
-                        .position(x: 168,y: 74)
-                    Button { if !tile.isPreview { tile.reset() } } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 18,weight: .regular)).frame(width: 41,height: 44)
-                            .contentShape(Rectangle())
-                    }.help(orbitText("Sıfırla","Reset")).accessibilityLabel(orbitText("Sıfırla","Reset")).focused($resetFocus)
-                    .opacity(hovering || resetFocus ? 0.96 : timer.phase == .ready ? 0.13 : 0.68)
-                    .onHover { hovering = $0 }.animation(reduce ? nil : .easeInOut(duration: 0.13),value: hovering)
-                    .position(x: 262,y: 51)
-                    ForEach(Array(Countdown.presets.enumerated()), id: \.offset) { offset, value in
-                        PresetChip(value: value, selected: value * 60 == timer.activeDuration) {
-                            tile.choosePreset(value)
-                        }
-                        .disabled(tile.timerPresetsLocked)
-                        .position(x: [38.0,92.5,148,203,257.5][offset], y: 108)
-                    }
-                }
-                Button { tile.toggleInstalledTimer() } label: {
-                    Image(systemName: timer.ringing ? "stop.fill" : timer.running ? "pause.fill" : "play.fill")
-                        .font(.system(size: miniature ? 9 : 20, weight: .semibold))
-                        .offset(x: !timer.running && !timer.ringing ? (miniature ? 0.6 : 1.6) : 0)
-                        .frame(width: miniature ? 21 : 62, height: miniature ? 21 : 62)
-                        .background(.white.opacity(miniature ? 0.15 : 0),in:Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(miniature ? 0.20 : 0),lineWidth:0.6))
-                        .shadow(color: .black.opacity(0.34), radius: 2,y: 2).contentShape(Circle())
-                }.accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
-                .position(x: miniature ? 48 : 49, y: miniature ? 60 : 50)
-                if !reduce, case let .ringing(instant) = timer.phase {
-                    Color.orange.opacity(max(0,1-date.timeIntervalSince(instant)/0.85)*0.32).allowsHitTesting(false)
-                }
-            }
-            .frame(width: reference.width,height: reference.height)
-            .buttonStyle(Feedback())
-            .allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
-            .scaleEffect(tile.size.width / reference.width)
-            .frame(width: tile.size.width, height: tile.size.height)
+        // The display clock only supplies time. Focus, editing and hover must
+        // belong to the mounted readout, even when the clock is replaced.
+        TimerFrames(tile: tile) { now in
+            DialReadout(tile: tile, now: now)
         }
     }
-    private var digitSize: CGFloat {
-        if miniature { return timer.activeDuration >= 6000 ? 15 : 17.5 }
-        return timer.activeDuration >= 60000 ? 30 : 34
+}
+
+/// Unscaled panel coordinates. The two compact targets retain a gap even at
+/// 75%, the smallest user zoom, without scaling down the AppKit focus ring.
+struct DialLayout {
+    let compact: Bool
+    var duration: CGRect {
+        compact ? CGRect(x: 17, y: 24, width: 84, height: 38)
+                : CGRect(x: 80, y: 10, width: 119, height: 38)
+    }
+    var transport: CGRect {
+        compact ? CGRect(x: 40, y: 64, width: 38, height: 38)
+                : CGRect(x: 16, y: 15, width: 52, height: 52)
+    }
+    var reset: CGRect? { compact ? nil : CGRect(x: 204, y: 23, width: 38, height: 38) }
+    static func preset(_ index: Int) -> CGRect {
+        CGRect(x: 11 + CGFloat(index) * 47, y: 73, width: 42, height: 38)
+    }
+}
+
+private struct DialReadout: View {
+    @ObservedObject var tile: Tile
+    let now: Date
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @FocusState private var focused: Control?
+    @State private var editing = false
+    @State private var request: UUID?
+    @State private var returnedByKeyboard = false
+    @State private var hovering = false
+    private enum Control: Hashable { case duration, reset }
+    private var layout: DialLayout { .init(compact: tile.compact) }
+    private var timer: Countdown { tile.timer }
+    private var accent: Color {
+        if timer.ringing { return .rgb(0xFFBA76) }
+        if tile.accent == .blue { return .rgb(0x7DF1D5) }
+        return tile.tint.mix(with: .white, by: 0.24)
+    }
+
+    private func edit() {
+        guard !tile.isPreview else { return }
+        if timer.ringing { tile.acknowledge(); return }
+        guard !editing else { return }
+        returnedByKeyboard = focused == .duration
+        request = UUID()
+        editing = true
+    }
+
+    private var timeButton: some View {
+        let area = layout.duration
+        let small = layout.compact
+        let display = timer.display(at: now)
+        let label = tile.durationAction
+        return Button(action: edit) {
+            HStack(spacing: small ? 3 : 5) {
+                Text(display).monospacedDigit()
+                    .font(.system(size: small ? 21 : 30, weight: .semibold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.60)
+                Image(systemName: "pencil")
+                    .font(.system(size: small ? 11 : 13, weight: .bold))
+                    .foregroundStyle(accent)
+                    .opacity(timer.ringing ? 0 : 1)
+                    .fixedSize().accessibilityHidden(true)
+            }
+            .frame(width: area.width, height: area.height, alignment: small ? .center : .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+        .accessibilityValue(tile.durationValue(at: now))
+        .accessibilityHint(tile.durationHintText)
+        .help(tile.timer.ringing ? label : tile.durationHelp)
+        .focused($focused, equals: .duration)
+        .onKeyPress(.return) { edit(); return .handled }
+        .popover(isPresented: $editing) {
+            TimeSettingsPanel { TimerEditor(tile: tile) }
+                .environment(\.requestedDuration, request)
+                .onExitCommand { editing = false }
+        }
+        .onChange(of: editing) { _, open in
+            if !open {
+                request = nil
+                if returnedByKeyboard { focused = .duration }
+                returnedByKeyboard = false
+            }
+        }
+        .position(x: area.midX, y: area.midY)
+    }
+
+    private var play: some View {
+        let area = layout.transport
+        let icon = timer.ringing ? "stop.fill" : timer.running ? "pause.fill" : "play.fill"
+        return Button { tile.toggleInstalledTimer() } label: {
+            Image(systemName: icon)
+                .font(.system(size: layout.compact ? 13 : 18, weight: .semibold))
+                .offset(x: !timer.running && !timer.ringing ? 1 : 0)
+                .foregroundStyle(accent)
+                .frame(width: area.width, height: area.height)
+                .background(accent.opacity(0.12), in: Circle().inset(by: 2))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
+        .position(x: area.midX, y: area.midY)
+    }
+
+    var body: some View {
+        let active = timer.running
+        let fraction = timer.ringing ? 1 : timer.fraction(at: now)
+        ZStack(alignment: .topLeading) {
+            DialTrace(progress: fraction, tint: accent)
+                .frame(width: layout.compact ? 110 : 66, height: layout.compact ? 110 : 66)
+                .position(x: layout.compact ? 59 : 42, y: layout.compact ? 59 : 41)
+                .animation(active && !reduce ? .linear(duration: timer.remaining(at: now) > 10 ? 0.34 : 0.10) : nil, value: fraction)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            timeButton
+            play
+            if let reset = layout.reset {
+                Text(tile.timerSubtitle)
+                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.80))
+                    .lineLimit(1).truncationMode(.tail)
+                    .frame(width: 119, height: 20, alignment: .leading)
+                    .help(tile.timerSubtitle).position(x: 139.5, y: 57)
+                Button { if !tile.isPreview { tile.reset() } } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: reset.width, height: reset.height)
+                        .background(.white.opacity(hovering || focused == .reset ? 0.16 : 0.075),
+                                    in: Circle().inset(by: 3))
+                        .contentShape(Circle())
+                }
+                .focused($focused, equals: .reset)
+                .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
+                .disabled(timer.phase == .ready)
+                .opacity(timer.phase == .ready ? 0.42 : 1)
+                .onHover { hovering = $0 }
+                .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovering)
+                .position(x: reset.midX, y: reset.midY)
+                ForEach(Array(Countdown.presets.enumerated()), id: \.offset) { index, value in
+                    let area = DialLayout.preset(index)
+                    PresetChip(value: value, selected: value * 60 == timer.activeDuration, tint: accent) {
+                        tile.choosePreset(value)
+                    }
+                    .disabled(tile.timerPresetsLocked)
+                    .position(x: area.midX, y: area.midY)
+                }
+            }
+        }
+        .frame(width: tile.size.width, height: tile.size.height)
+        .onChange(of: tile.compact) { _, _ in
+            returnedByKeyboard = false
+            editing = false
+            focused = nil
+        }
+        .onChange(of: timer.ringing) { _, ringing in if ringing { editing = false } }
+        .buttonStyle(Feedback())
+        .allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
+    }
+}
+
+private struct DialTrace: View, Animatable {
+    var progress: Double
+    let tint: Color
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+    var body: some View {
+        Canvas { context, size in
+            let radius = size.width / 2 - 1
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let fraction = min(1, max(0, progress))
+            for i in 0..<60 {
+                let angle = 2 * Double.pi * Double(i) / 60 - Double.pi / 2
+                let major = i.isMultiple(of: 5)
+                func point(_ length: CGFloat) -> CGPoint {
+                    CGPoint(x: center.x + cos(angle) * length, y: center.y + sin(angle) * length)
+                }
+                var tick = Path()
+                tick.move(to: point(radius - (major ? 5 : 2.6)))
+                tick.addLine(to: point(radius))
+                let weight = min(1, max(0, fraction * 60 - Double(i)))
+                let visible = 0.16 + weight * (major ? 0.84 : 0.60)
+                context.stroke(tick, with: .color(tint.opacity(visible)),
+                               style: .init(lineWidth: major ? 1.9 : 1.25, lineCap: .round))
+            }
+            if fraction > 0 && fraction < 1 {
+                let angle = 2 * Double.pi * fraction - Double.pi / 2
+                let tip = CGPoint(x: center.x + cos(angle) * (radius - 2.5),
+                                  y: center.y + sin(angle) * (radius - 2.5))
+                context.fill(Path(ellipseIn: CGRect(x: tip.x - 2.4, y: tip.y - 2.4, width: 4.8, height: 4.8)), with: .color(.white))
+            }
+        }
     }
 }
 
 private struct PresetChip: View {
     let value: Int
     let selected: Bool
+    let tint: Color
     var action: () -> Void
     @State private var hover = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @FocusState private var focus: Bool
     var body: some View {
         Button(action: action) {
-            Text("\(value)").font(.system(size: 17.5, weight: selected ? .semibold : .medium, design: .rounded))
-                .foregroundStyle(Metrics.white.opacity(selected || hover || focus ? 1 : 0.68))
-                .frame(width: 48,height: 32)
-                .background(Capsule().fill(selected ? Color.black.opacity(0.13) : .white.opacity(hover || focus ? 0.16 : 0.082)))
-                .overlay(Capsule().strokeBorder(selected ? Color.rgb(0x3286ee).opacity(0.92) : .white.opacity(0.035),lineWidth:selected ? 1.5 : 0.5))
-                .clipShape(Capsule())
-                .shadow(color: .black.opacity(selected ? 0.24 : 0.04),radius: 2.1,y: 2.5)
-                .contentShape(Capsule())
-        }.onHover { hover = $0 }.focused($focus).animation(reduce ? nil : .easeOut(duration:0.13),value:hover)
-            .accessibilityLabel(orbitText("\(value) dakika","\(value) minutes")).help(orbitText("\(value) dakika seç","Choose \(value) minutes"))
+            Text(String(value)).font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(selected ? Color.rgb(0x081412) : Metrics.white)
+                .frame(width: 42, height: 28)
+                .background(selected ? tint : .white.opacity(hover || focus ? 0.18 : 0.10), in: Capsule())
+                .frame(height: 38).contentShape(Rectangle())
+        }
+        .onHover { hover = $0 }.focused($focus)
+        .animation(reduce ? nil : .easeOut(duration: 0.14), value: hover)
+        .animation(reduce ? nil : .easeOut(duration: 0.17), value: selected)
+        .accessibilityLabel(orbitText("\(value) dakika","\(value) minutes"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(orbitText("\(value) dakika seç","Choose \(value) minutes"))
+    }
+}
+
+extension Tile {
+    var durationAction: String {
+        if timer.ringing { return timerActionLabel }
+        return timer.running || timer.paused
+            ? orbitText("Sonraki süreyi düzenle", "Edit next duration")
+            : orbitText("Süreyi düzenle", "Edit duration")
+    }
+    var durationHintText: String {
+        if timer.ringing { return "" }
+        return timer.running || timer.paused
+            ? orbitText("Yeni süre sıfırlama veya bitişten sonra uygulanır.", "The new duration applies after reset or completion.")
+            : orbitText("Süreyi ve alarmı ayarla.", "Set the duration and alarm.")
+    }
+    var durationHelp: String { timer.running || timer.paused ? durationHintText : durationAction }
+    func durationValue(at now: Date) -> String {
+        let value = timer.display(at: now)
+        guard !label.isEmpty && !timer.ringing else { return value }
+        return value + " · " + label + " · " + InkTimerCaption.duration(timer.activeDuration)
+    }
+    var resetDestination: String {
+        let value = InkTimerCaption.duration(timer.duration)
+        return orbitText("Sıfırla · \(value)", "Reset to \(value)")
     }
 }
 

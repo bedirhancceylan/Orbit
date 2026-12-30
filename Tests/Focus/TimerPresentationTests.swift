@@ -3,6 +3,68 @@ import Engine
 @testable import Desk
 
 final class TimerPresentationTests:XCTestCase {
+    @MainActor func testDialKeepsDurationAndTransportSeparateAtEveryScale() {
+        for compact in [false, true] {
+            let layout = DialLayout(compact: compact)
+            var targets = [layout.duration, layout.transport]
+            if let reset = layout.reset {
+                targets.append(reset)
+                targets += Countdown.presets.indices.map(DialLayout.preset)
+            }
+            let bounds = CGRect(origin: .zero, size: compact ? Metrics.grid(1,1) : PanelID.timer.size)
+            for (index, rect) in targets.enumerated() {
+                XCTAssertTrue(bounds.contains(rect))
+                for other in targets.dropFirst(index + 1) {
+                    XCTAssertFalse(rect.intersects(other))
+                }
+                for scale in Metrics.scales {
+                    XCTAssertGreaterThanOrEqual(min(rect.width, rect.height) * scale, 28)
+                }
+            }
+        }
+    }
+
+    @MainActor func testEditingNextDialIntervalPreservesTheRunningSelection() {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for compact in [false, true] {
+                let tile = Tile(PanelID.timer.record())
+                tile.compact = compact
+                for seconds in [1, 300, 86_400] {
+                    tile.timer.configure(seconds: seconds)
+                    XCTAssertEqual(tile.durationValue(at: start), tile.timer.display(at: start))
+                    XCTAssertEqual(tile.durationAction, english ? "Edit duration" : "Süreyi düzenle")
+                    XCTAssertEqual(tile.timer.phase, .ready)
+                }
+                tile.timer.configure(seconds: 300)
+                tile.timer.toggle(at: start)
+                let run = tile.timer.runID
+                tile.timer.configure(seconds: 600)
+                XCTAssertEqual(tile.durationAction, english ? "Edit next duration" : "Sonraki süreyi düzenle")
+                XCTAssertEqual(tile.durationValue(at: start + 105), "3:15")
+                XCTAssertEqual(tile.timerSubtitle, english ? "of 5 min" : "Toplam 5 dk")
+                tile.timer.toggle(at: start + 105)
+                XCTAssertTrue(tile.timer.paused)
+                XCTAssertEqual(tile.durationValue(at: start + 400), "3:15")
+                XCTAssertTrue(tile.resetDestination.contains(english ? "10 min" : "10 dk"))
+                tile.timer.toggle(at: start + 400)
+                XCTAssertEqual(tile.timer.runID, run)
+                XCTAssertEqual(tile.durationValue(at: start + 401), "3:14")
+                tile.timer.reset()
+                XCTAssertEqual(tile.timer.phase, .ready)
+                XCTAssertEqual(tile.durationValue(at: start + 402), "10:00")
+                tile.timer.toggle(at: start + 403)
+                tile.timer.update(at: start + 1003)
+                XCTAssertTrue(tile.timer.ringing)
+                XCTAssertEqual(tile.durationAction, tile.timerActionLabel)
+                XCTAssertTrue(tile.durationHintText.isEmpty)
+            }
+        }
+    }
+
     @MainActor func testSubtitleTracksTheActiveDurationAndKeepsTheUsersLabel() async {
         let previous=OrbitLanguage.english
         defer { OrbitLanguage.english=previous }
