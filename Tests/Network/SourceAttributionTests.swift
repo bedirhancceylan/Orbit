@@ -32,7 +32,7 @@ final class SourceAttributionTests:XCTestCase {
                     var opened=[SourceDestination]()
                     var closed=0
                     bar.update(english:english,hasResult:result,activate:{opened.append($0)},close:{closed+=1})
-                    for width:CGFloat in [324,224,168] {
+                    for width:CGFloat in [WidgetSize.square.content.width,224,168] {
                         bar.frame=CGRect(x:0,y:0,width:width,height:bar.height(for:width))
                         bar.layoutSubtreeIfNeeded()
                         let elements=bar.subviews.filter{!$0.isHidden}

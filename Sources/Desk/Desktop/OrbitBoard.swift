@@ -126,10 +126,7 @@ struct OrbitProfile:Codable,Equatable,Identifiable {
         guard !stacks.isEmpty else{return old-placements.count}
         let sizes=Dictionary(uniqueKeysWithValues:placements.compactMap { loc -> (UUID,CGSize)? in
             guard let row=rows[loc.id] else {return nil}
-            let size:CGSize
-            if let ink=InkDesign.resolve(row.panel,row.options) {size=ink.cardSize}
-            else if row.kind == .timer && loc.compact && row.options["orbitMode"] != "focus" {size=Metrics.grid(1,1)}
-            else {size=row.panel?.size ?? row.kind.toolSize}
+            let size=InkDesign.resolve(row.panel,row.options)?.cardSize ?? row.panel?.size ?? row.kind.toolSize
             return (loc.id,CGSize(width:size.width*loc.scale,height:size.height*loc.scale))
         })
         var consumed=Set<UUID>(), groups=Set<UUID>()

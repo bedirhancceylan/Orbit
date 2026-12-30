@@ -150,12 +150,12 @@ final class CardStateTests: XCTestCase {
             var data = SystemPreview.sample
             change(&data)
             return AnyView(SensorTool(kind: .temperature, data: data, heat: .constant(choice), refresh: {})
-                .frame(width: 344, height: 176).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
+                .frame(width: 320, height: 168).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
                 .environment(\.colorScheme, light ? .light : .dark))
         }
         for english in [false, true] {
             OrbitLanguage.english = english
-            try export("temperature-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 344, height: 176), [
+            try export("temperature-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
                 ("Battery", face()), ("CPU", face("cpu")), ("GPU", face("gpu")),
                 ("Battery, light", face(light: true)), ("CPU, light", face("cpu", light: true)),
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),

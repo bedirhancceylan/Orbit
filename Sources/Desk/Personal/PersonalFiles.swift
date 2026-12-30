@@ -194,7 +194,7 @@ struct PersonalFiles: View {
                         .font(.system(size: 12)).opacity(0.82)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: 72)
             .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
             .overlay {
                 RoundedRectangle(cornerRadius: 13)
@@ -229,8 +229,8 @@ struct PersonalFiles: View {
                 }.id(files.index).transition(.opacity)
             }
         }
-        .frame(width: 222, height: 98)
-        .frame(width: 252, height: 118)
+        .frame(width: 222, height: 106)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .buttonStyle(UtilityButtonStyle())
         .overlay {
             if receiving {
@@ -482,8 +482,8 @@ struct PersonalClipboard: View {
             else { idle }
         }
         .buttonStyle(UtilityButtonStyle())
-        .frame(width: 222, height: 98)
-        .frame(width: 252, height: 118)
+        .frame(width: 222, height: 106)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .allowsHitTesting(!tile.isPreview)
         .alert(orbitText("Pano takibi açılsın mı?", "Start clipboard tracking?"), isPresented: $confirm) {
             Button(orbitText("İzle", "Start")) {

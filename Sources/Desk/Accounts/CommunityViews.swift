@@ -20,13 +20,20 @@ private struct PeerAvatar:View {
 }
 struct FriendsFace:View {
     @ObservedObject var tile:Tile
+    /// A shape for the catalog only. The desktop card shows measured days.
+    private static let example:[CGFloat]=[0.42,0.68,0.35,0.86,0.58,0.24,1]
     var body:some View {
         if !tile.isPreview,let desk=tile.desktop {
             CircleDashboard(model:desk.social,circle:desk.social.circle,focus:desk.focus,desk:desk)
         } else {
-            VStack(alignment:.leading,spacing:18){
+            VStack(alignment:.leading,spacing:16){
                 Label(orbitText("Çalışıyorum","Study Status"),systemImage:"book.fill").font(.title3.bold())
-                Image(systemName:"chart.bar.xaxis").font(.system(size:38)).foregroundStyle(Metrics.cyan)
+                HStack(alignment:.bottom,spacing:9) {
+                    ForEach(Self.example.indices,id:\.self) { day in
+                        Capsule().fill(LinearGradient(colors:[Metrics.cyan,Metrics.blue.opacity(day == 6 ? 1:0.45)],startPoint:.top,endPoint:.bottom))
+                            .frame(maxWidth:.infinity).frame(height:104*Self.example[day])
+                    }
+                }.frame(height:104,alignment:.bottom).accessibilityHidden(true)
                 Text(orbitText("Sayaçların çalışırken günlük süreni takip et","Track your day as your timers run")).font(.system(size:21,weight:.semibold,design:.rounded))
                 Label(orbitText("Sunucu gerekmez","No server needed"),systemImage:"lock.fill").opacity(0.72)
             }.padding(22).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(.white)

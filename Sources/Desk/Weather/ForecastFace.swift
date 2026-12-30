@@ -187,6 +187,9 @@ private struct ForecastAtmosphere: View {
     }
     @State private var selected: Int?
     @State private var details = false
+    /// One column per hour of a day.
+    private static let room = WidgetSize.square.content.width, step = room / 24
+    private static let bars: CGFloat = 82
 
     private var particle: String {
         guard let selected else {return model.descriptors[0]}
@@ -209,7 +212,7 @@ private struct ForecastAtmosphere: View {
             Group {
                 Text(preview ? orbitText("Örnek veri","Example data"):"CAMS ENSEMBLE · Open-Meteo · CC BY 4.0")
                     .font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.78))
-                    .offset(x:16,y:229)
+                    .offset(x:18,y:283)
                 Button {
                     details.toggle()
                 } label: {
@@ -217,15 +220,15 @@ private struct ForecastAtmosphere: View {
                         .font(.system(size:11.5,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         .frame(width:116,height:23)
                         .background(.white.opacity(0.10),in:Capsule())
-                }.buttonStyle(.plain).offset(x:255,y:222)
+                }.buttonStyle(.plain).offset(x:186,y:278)
             }
         }
-        .frame(width:386,height:252,alignment:.topLeading)
+        .frame(width:WidgetSize.width,height:WidgetSize.width,alignment:.topLeading)
         .onChange(of:model.hours.map(\.hour)) {_,_ in selected=nil}
     }
 
     private var overview: some View {
-        VStack(alignment:.leading,spacing:9) {
+        VStack(alignment:.leading,spacing:18) {
             HStack(spacing:14) {
                 ZStack {
                     Circle().trim(from:0,to:0.75)
@@ -233,7 +236,7 @@ private struct ForecastAtmosphere: View {
                     Circle().trim(from:0,to:0.75*min(1,Double(model.index)/100))
                         .stroke(tint,style:StrokeStyle(lineWidth:6,lineCap:.round))
                         .readingChange(model.index)
-                }.frame(width:90,height:90).rotationEffect(.degrees(135))
+                }.frame(width:96,height:96).rotationEffect(.degrees(135))
                 .overlay {
                     VStack(spacing:0) {
                         Text(String(model.index)).font(.system(size:32,weight:.semibold,design:.rounded))
@@ -245,8 +248,8 @@ private struct ForecastAtmosphere: View {
                     Text(ForecastLabels.quality(model.description)).font(.system(size:12.5,weight:.semibold))
                         .lineLimit(1).minimumScaleFactor(0.72).frame(width:112).offset(y:7)
                 }
-                .frame(width:112)
-                VStack(alignment:.leading,spacing:6) {
+                .frame(width:110)
+                VStack(alignment:.leading,spacing:8) {
                     HStack {
                         Text("PM₂.₅")
                         Spacer()
@@ -265,7 +268,7 @@ private struct ForecastAtmosphere: View {
                 }.font(.system(size:12)).monospacedDigit()
             }
             hourPlot
-        }.frame(width:340).offset(x:23,y:43)
+        }.frame(width:Self.room).offset(x:16,y:46)
     }
 
     private var hourPlot: some View {
@@ -279,7 +282,7 @@ private struct ForecastAtmosphere: View {
         .overlay(alignment: .topLeading) {
             if let selected, model.hours.indices.contains(selected) {
                 Capsule().fill(.white).frame(width: 10, height: 2)
-                    .offset(x: 2 + 14 * CGFloat(selected), y: -4)
+                    .offset(x: 1 + Self.step * CGFloat(selected), y: -5)
                     .readingChange(selected)
             }
         }
@@ -287,10 +290,10 @@ private struct ForecastAtmosphere: View {
             if let midnight {
                 Text(orbitText("Yarın","Tomorrow")).font(.system(size: 10.5, weight: .medium))
                     .lineLimit(1).fixedSize().foregroundStyle(.white.opacity(0.83))
-                    .offset(x: min(282, CGFloat(midnight) * 14), y: 12)
+                    .offset(x: min(Self.room - 44, CGFloat(midnight) * Self.step), y: 14)
             }
         }
-        .frame(width:340,height:65,alignment:.leading)
+        .frame(width:Self.room,height:Self.bars+16,alignment:.leading)
     }
 
     private func particleColumn(_ index: Int, limit: Double) -> some View {
@@ -303,14 +306,14 @@ private struct ForecastAtmosphere: View {
                     if let amount = slot.particles {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(chosen ? Color.white : cyan.opacity(0.86))
-                            .frame(width: chosen ? 12 : 9, height: max(0,45*amount/limit))
+                            .frame(width: chosen ? 11 : 8, height: max(0,Self.bars*amount/limit))
                     } else {
                         Text("–").foregroundStyle(.white.opacity(0.82))
                     }
-                }.frame(width: 14,height: 45,alignment: .bottom)
+                }.frame(width: Self.step,height: Self.bars,alignment: .bottom)
                 Text(index%3 == 0 ? RainWindow.tick(slot.hour) : "")
                     .lineLimit(1).fixedSize().font(.system(size: 11,weight: .medium))
-                    .frame(width: 14,height: 15)
+                    .frame(width: Self.step,height: 16)
             }.background(chosen ? Color.white.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius:4))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
@@ -335,7 +338,7 @@ private struct ForecastAtmosphere: View {
                     Text(model.pollen[i]).monospacedDigit()
                 }
             }
-        }.frame(width:338).offset(x:24,y:54)
+        }.frame(width:Self.room).offset(x:16,y:58)
     }
 }
 
@@ -385,57 +388,101 @@ private struct ForecastWeather: View {
     private var window: [(hour:String,mm:Double?)] {Array(model.hourlyRain.prefix(model.hours.count))}
     private var summary:String {RainWindow.summary(hours:window.map(\.hour),amounts:window.map(\.mm))}
 
+    private enum Page: Int, CaseIterable { case week, trend, sun }
+    @State private var page = Page.week
+    private var pageName: String {
+        switch page {
+        case .week: return orbitText("7 gün","7 days")
+        case .trend: return orbitText("Sıcaklık","Temperature")
+        case .sun: return orbitText("Güneş","Sun")
+        }
+    }
+
     var body: some View {
         ZStack(alignment:.topLeading) {
             if (50...69).contains(active.icon) || (80...82).contains(active.icon) {
                 ForecastDrops()
             }
-            Rectangle().fill(.white.opacity(0.17)).frame(width:1,height:283).offset(x:277,y:42)
-            HStack(spacing:5) {
-                Image(systemName:"location.fill").font(.system(size:12)).foregroundStyle(Color.rgb(0x3980ED))
-                Text(place?.displayName ?? model.place).font(.system(size:14.5,weight:.semibold)).lineLimit(1)
-            }.frame(width:231,alignment:.leading).offset(x:16,y:13)
-            ForecastCloud(code:active.icon,night:active.night).position(x:202,y:65)
-            Text("\(active.degrees)°").monospacedDigit().font(.system(size:62,weight:.semibold,design:.rounded))
-                .frame(width:150,height:77,alignment:.leading).offset(x:11,y:30)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Text(index == 0 ? ForecastLabels.condition(model.condition) : model.hourLabel(at:index))
-                .font(.system(size:12,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(.white.opacity(0.85)).frame(width:116).offset(x:145,y:95)
-            HStack(spacing:5) {
-                Text(perceived).lineLimit(1).minimumScaleFactor(0.8).frame(width:103,alignment:.leading)
-                if let range=model.range(at:index) {
-                    Text("\(range.lowerBound)°")
-                    ForecastRange(low:range.lowerBound,high:range.upperBound,minValue:range.lowerBound,
-                                  maxValue:range.upperBound,current:active.degrees).frame(height:5)
-                    Text("\(range.upperBound)°")
-                } else {Text("–").frame(maxWidth:.infinity)}
-            }.monospacedDigit().font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.78))
-                .frame(width:245).offset(x:16,y:116)
-            Text(summary).font(.system(size:12.5,weight:.semibold)).foregroundStyle(Color.rgb(0xCDE7FF))
-                .lineLimit(1).minimumScaleFactor(0.76).frame(width:245,height:20,alignment:.leading).offset(x:16,y:139)
-            HStack(spacing:5) {
-                ForEach(model.hours.indices,id:\.self) { i in hourlyCell(i) }
-            }.offset(x:16,y:167)
-            ForecastGraph(values:model.temperatures,captions:model.times.map {RainWindow.tick(slot($0))},selection:index)
-                .offset(x:16,y:263)
-            weeklyRows
-            ForecastSun(model:model).offset(x:290,y:243)
-            if place != nil {
-                HStack(spacing:8) {
-                    Link(destination:URL(string:"https://open-meteo.com/")!) {
-                        Text("Open-Meteo").underline().frame(height:24).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    if let source=model.measured {
-                        Text(source.label(year:true)).monospacedDigit()
-                            .accessibilityLabel(orbitText("Veri zamanı","Data time")+" · "+source.label(year:true))
-                    }
-                }.font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                    .frame(width:245,height:24,alignment:.leading).offset(x:16,y:329)
-            }
-        }.frame(width:486,height:361)
+            VStack(alignment:.leading,spacing:0) {
+                HStack(spacing:5) {
+                    Image(systemName:"location.fill").font(.system(size:12)).foregroundStyle(Color.rgb(0x3980ED))
+                    Text(place?.displayName ?? model.place).font(.system(size:14.5,weight:.semibold)).lineLimit(1)
+                }.frame(width:158,height:20,alignment:.leading)
+                now.frame(height:66).padding(.top,2)
+                Text(summary).font(.system(size:12.5,weight:.semibold)).foregroundStyle(Color.rgb(0xCDE7FF))
+                    .lineLimit(1).minimumScaleFactor(0.76).frame(height:22)
+                HStack(spacing:5) {
+                    ForEach(model.hours.indices,id:\.self) { i in hourlyCell(i) }
+                }
+                Spacer(minLength:6)
+                Button {
+                    page = Page(rawValue:(page.rawValue+1)%Page.allCases.count) ?? .week
+                } label: {
+                    VStack(spacing:0) {
+                        Group {
+                            switch page {
+                            case .week: weeklyColumns
+                            case .trend:
+                                ForecastGraph(values:model.temperatures,captions:model.times.map {RainWindow.tick(slot($0))},selection:index)
+                            case .sun: ForecastSun(model:model)
+                            }
+                        }.frame(maxWidth:.infinity).frame(height:70)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).allowsHitTesting(place != nil)
+                    .accessibilityLabel(pageName)
+                    .accessibilityHint(orbitText("Sonraki görünümü gösterir","Shows the next view"))
+                    .help(orbitText("Hafta, sıcaklık ve güneş arasında geç","Switch between the week, temperature and sun"))
+                footer
+            }.frame(width:WidgetSize.square.content.width,height:WidgetSize.width-26,alignment:.topLeading)
+                .padding(.horizontal,WidgetSize.inset).padding(.top,13)
+        }.frame(width:WidgetSize.width,height:WidgetSize.width,alignment:.topLeading)
             .onChange(of:model.hours.map { ($0.cityTime?.day ?? "")+$0.name }) {_,_ in selection=0}
+    }
+
+    private var now: some View {
+        HStack(spacing:6) {
+            Text("\(active.degrees)°").monospacedDigit().font(.system(size:56,weight:.semibold,design:.rounded))
+                .lineLimit(1).minimumScaleFactor(0.7).frame(width:104,alignment:.leading)
+            ForecastCloud(code:active.icon,night:active.night)
+            VStack(alignment:.leading,spacing:4) {
+                Text(index == 0 ? ForecastLabels.condition(model.condition) : model.hourLabel(at:index))
+                    .font(.system(size:13.5,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(perceived).lineLimit(1).minimumScaleFactor(0.75)
+                HStack(spacing:4) {
+                    if let range=model.range(at:index) {
+                        Text("\(range.lowerBound)°")
+                        ForecastRange(low:range.lowerBound,high:range.upperBound,minValue:range.lowerBound,
+                                      maxValue:range.upperBound,current:active.degrees).frame(height:5)
+                        Text("\(range.upperBound)°")
+                    } else {Text("–").frame(maxWidth:.infinity)}
+                }.monospacedDigit()
+            }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.85))
+                .frame(maxWidth:.infinity,alignment:.leading)
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing:6) {
+            if place != nil {
+                Link(destination:URL(string:"https://open-meteo.com/")!) {
+                    Text("Open-Meteo").underline().contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if let source=model.measured {
+                    Text(source.label(year:true)).monospacedDigit()
+                        .accessibilityLabel(orbitText("Veri zamanı","Data time")+" · "+source.label(year:true))
+                }
+            } else {
+                Text(pageName)
+            }
+            Spacer(minLength:4)
+            HStack(spacing:4) {
+                ForEach(Page.allCases,id:\.self) { option in
+                    Capsule().fill(.white.opacity(option == page ? 0.9 : 0.28))
+                        .frame(width:option == page ? 12 : 5,height:5)
+                }
+            }.accessibilityHidden(true).padding(.trailing,8)
+        }.font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1).minimumScaleFactor(0.85).padding(.leading,8).frame(height:18)
     }
 
     private func hourlyCell(_ i:Int) -> some View {
@@ -456,10 +503,10 @@ private struct ForecastWeather: View {
                         Image(systemName:"drop.fill").font(.system(size:9)).foregroundStyle(Color.rgb(0x91E3FF))
                     }
                     Text(amount).lineLimit(1).minimumScaleFactor(0.8).font(.system(size:11,weight:.semibold))
-                }.foregroundStyle(.white.opacity(0.9)).frame(width:44,height:16)
+                }.foregroundStyle(.white.opacity(0.9)).frame(height:16)
                     .readingChange(i == index)
             }
-            .monospacedDigit().frame(width:45,height:83)
+            .monospacedDigit().padding(.horizontal,2).frame(maxWidth:.infinity).frame(height:80)
             .background(i == index ? Color.rgb(0x84C9FF).opacity(0.19) : .white.opacity(0.054),in:shape)
             .overlay {
                 shape.strokeBorder(i == index ? Color.rgb(0x91E3FF):.white.opacity(0.15),lineWidth:i == index ? 1.7:1)
@@ -471,22 +518,22 @@ private struct ForecastWeather: View {
             .help("\(label) · \(hour.degrees)° · \(amount)")
     }
 
-    private var weeklyRows: some View {
+    private var weeklyColumns: some View {
         let lower = model.days.map(\.low).min() ?? 0
         let upper = model.days.map(\.high).max() ?? 1
-        return VStack(spacing:0) {
+        return HStack(spacing:0) {
             ForEach(model.days.indices,id:\.self) { i in
                 let day = model.days[i]
-                HStack(spacing:0) {
-                    Text(ForecastLabels.weekday(day.name)).lineLimit(1).frame(width:33,alignment:.leading)
-                    ForecastIcon(code:day.icon).frame(width:16,height:15)
-                    Text("\(day.low)°").frame(width:30)
-                    ForecastRange(low:day.low,high:day.high,minValue:lower,maxValue:upper).frame(width:67,height:11)
-                    Text("\(day.high)°").frame(width:31,alignment:.trailing)
-                }.font(.system(size:11.5,weight:.medium)).monospacedDigit().frame(width:177,height:27)
-                    .accessibilityElement(children:.combine)
+                VStack(spacing:3) {
+                    Text(ForecastLabels.weekday(day.name)).foregroundStyle(.white.opacity(0.78))
+                    ForecastIcon(code:day.icon).frame(width:19,height:16)
+                    Text("\(day.high)°").fontWeight(.semibold)
+                    ForecastRange(low:day.low,high:day.high,minValue:lower,maxValue:upper).frame(width:28,height:4)
+                    Text("\(day.low)°").foregroundStyle(.white.opacity(0.78))
+                }.font(.system(size:11.5,weight:.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(maxWidth:.infinity).accessibilityElement(children:.combine)
             }
-        }.offset(x:292,y:43)
+        }
     }
 }
 
@@ -494,7 +541,7 @@ private struct ForecastDrops: View {
     var body: some View {
         Canvas { context, size in
             for i in 1...62 {
-                let x = CGFloat((i*271)%471)+7, y = CGFloat((i*i*41)%332)+3
+                let x = CGFloat((i*271)%Int(size.width-15))+7, y = CGFloat((i*i*41)%Int(size.height-29))+3
                 var stroke = Path()
                 stroke.move(to:.init(x:x,y:y))
                 stroke.addLine(to:.init(x:x-2,y:y+CGFloat(i%11)+8))
@@ -504,7 +551,7 @@ private struct ForecastDrops: View {
                     context.fill(Path(ellipseIn:dot),with:.linearGradient(.init(colors:[.black.opacity(0.1),.white.opacity(0.27)]),startPoint:dot.origin,endPoint:.init(x:dot.midX,y:dot.maxY)))
                 }
             }
-        }.frame(width:486,height:361).allowsHitTesting(false)
+        }.allowsHitTesting(false)
     }
 }
 
@@ -568,7 +615,7 @@ private struct ForecastGraph: View {
             let low = values.min() ?? 0
             Canvas { context, size in
                 let points:[CGPoint] = values.enumerated().map { i,v in
-                    let px = 5 + CGFloat(i) / CGFloat(max(1,values.count-1)) * 233
+                    let px = 5 + CGFloat(i) / CGFloat(max(1,values.count-1)) * 276
                     let py = 10 + 28 * (high-v) / max(1,high-low)
                     return CGPoint(x:px,y:py)
                 }
@@ -584,16 +631,16 @@ private struct ForecastGraph: View {
                 context.stroke(line,with:color,style:.init(lineWidth:2.25,lineCap:.round))
                 let point=points.indices.contains(selection) ? points[selection]:p
                 context.fill(Path(ellipseIn:.init(x:point.x-3,y:point.y-3,width:6,height:6)),with:.color(.white))
-            }.frame(width:245,height:45)
+            }.frame(height:45)
             Text("\(Int(high.rounded()))°").offset(x:25,y:-6)
-            Text("\(Int(low.rounded()))°").offset(x:205,y:21)
+            Text("\(Int(low.rounded()))°").offset(x:246,y:21)
             HStack(spacing:0) {
                 ForEach(captions.indices,id:\.self) { i in
                     Text(captions[i]).foregroundStyle(.white.opacity(0.65))
                     if i+1 < captions.count { Spacer() }
                 }
-            }.frame(width:241).offset(x:0,y:49)
-        }.font(.system(size:10.5,weight:.medium)).monospacedDigit().frame(width:245,height:62,alignment:.topLeading)
+            }.offset(x:0,y:49)
+        }.font(.system(size:10.5,weight:.medium)).monospacedDigit().frame(height:64,alignment:.topLeading)
     }
 }
 
@@ -603,7 +650,7 @@ private struct ForecastSun: View {
         ZStack(alignment:.topLeading) {
             Canvas { context, size in
                 func position(_ t:Double) -> CGPoint {
-                    CGPoint(x:3 + t*173, y:61 - sin(t * .pi)*55)
+                    CGPoint(x:8 + t*272, y:49 - sin(t * .pi)*42)
                 }
                 func line(_ t: Double) -> Path {
                     Path { p in
@@ -613,20 +660,20 @@ private struct ForecastSun: View {
                 }
                 context.stroke(line(1),with:.color(.white.opacity(0.27)),style:.init(lineWidth:1.6,lineCap:.round,dash:[3,4]))
                 var horizon = Path()
-                horizon.move(to:CGPoint(x:3,y:61)); horizon.addLine(to:CGPoint(x:176,y:61))
+                horizon.move(to:position(0)); horizon.addLine(to:position(1))
                 context.stroke(horizon,with:.color(.white.opacity(0.26)),lineWidth:1.25)
                 if let at = model.sun {
                     context.stroke(line(at),with:.color(.orange),style:.init(lineWidth:2.7,lineCap:.round))
                     let p = position(at)
                     context.fill(Path(ellipseIn:.init(x:p.x-5.7,y:p.y-5.7,width:11.4,height:11.4)),with:.color(.rgb(0xFFD04E)))
                 }
-            }.frame(width:179,height:64)
+            }.frame(height:56)
             HStack {
                 Label(ForecastLabels.clock(model.rise),systemImage:"sunrise.fill")
                 Spacer()
                 Label(ForecastLabels.clock(model.set),systemImage:"sunset.fill")
-            }.lineLimit(1).minimumScaleFactor(0.85).monospacedDigit().font(.system(size:11.5,weight:.medium)).frame(width:171).offset(x:4,y:66)
-        }.frame(width:179,height:79,alignment:.topLeading)
+            }.lineLimit(1).minimumScaleFactor(0.85).monospacedDigit().font(.system(size:11.5,weight:.medium)).padding(.horizontal,4).offset(y:54)
+        }.frame(height:70,alignment:.topLeading)
     }
 }
 

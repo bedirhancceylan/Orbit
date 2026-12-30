@@ -196,7 +196,7 @@ struct PersonalPlayer: View {
                 if let track {controls(track,track.identity.source)}
                 else {connect}
             }.frame(width:121,height:101)
-        }.frame(width:252,height:118)
+        }.frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
     }
 
     @Environment(\.tapeSample) private var tapeSample

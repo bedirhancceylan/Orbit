@@ -38,7 +38,7 @@ struct ShuttleFace:View {
             if tile.isPreview { face(.example,at:CampusPlan.exampleMoment) }
             else { TimelineView(.everyMinute) { tick in face(tile.campusPlan,at:tick.date) } }
         }
-        .frame(width:252,height:118)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .task { if !tile.isPreview { tile.campus.validateAlert(tile) } }
     }
     private func departureMarker(_ progress: Double, urgent: Bool) -> some View {
@@ -110,7 +110,7 @@ struct ShuttleFace:View {
                     Label(orbitText("Tarifeyi aç","View schedule"),systemImage:"arrow.up.right")
                         .font(.system(size:12,weight:.medium)).opacity(0.75).lineLimit(1)
                 }
-            }.padding(.horizontal,14).padding(.vertical,14).frame(width:252,height:118).contentShape(Rectangle())
+            }.padding(.horizontal,14).padding(.vertical,14).frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityElement(children:.combine)
         .accessibilityHint(orbitText("Tarifeyi ve çıkış ayarlarını aç","Open timetable and departure settings"))
     }

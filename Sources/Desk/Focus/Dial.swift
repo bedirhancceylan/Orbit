@@ -65,21 +65,15 @@ struct Dial: View {
     }
 }
 
-/// Unscaled panel coordinates. The two compact targets retain a gap even at
-/// 75%, the smallest user zoom, without scaling down the AppKit focus ring.
-struct DialLayout {
-    let compact: Bool
-    var duration: CGRect {
-        compact ? CGRect(x: 17, y: 24, width: 84, height: 38)
-                : CGRect(x: 80, y: 10, width: 119, height: 38)
-    }
-    var transport: CGRect {
-        compact ? CGRect(x: 40, y: 64, width: 38, height: 38)
-                : CGRect(x: 16, y: 15, width: 52, height: 52)
-    }
-    var reset: CGRect? { compact ? nil : CGRect(x: 204, y: 23, width: 38, height: 38) }
+/// Coordinates on the sheet of a wide card. The targets keep a gap even at
+/// 75%, the smallest user zoom.
+enum DialLayout {
+    static let duration = CGRect(x: 86, y: 15, width: 113, height: 38)
+    static let subtitle = CGRect(x: 86, y: 53, width: 113, height: 20)
+    static let transport = CGRect(x: 20, y: 20, width: 52, height: 52)
+    static let reset = CGRect(x: 201, y: 27, width: 38, height: 38)
     static func preset(_ index: Int) -> CGRect {
-        CGRect(x: 11 + CGFloat(index) * 47, y: 73, width: 42, height: 38)
+        CGRect(x: 11 + CGFloat(index) * 47, y: 83, width: 42, height: 38)
     }
 }
 
@@ -93,7 +87,6 @@ private struct DialReadout: View {
     @State private var returnedByKeyboard = false
     @State private var hovering = false
     private enum Control: Hashable { case duration, reset }
-    private var layout: DialLayout { .init(compact: tile.compact) }
     private var timer: Countdown { tile.timer }
     private var accent: Color {
         if timer.ringing { return .rgb(0xFFBA76) }
@@ -111,22 +104,21 @@ private struct DialReadout: View {
     }
 
     private var timeButton: some View {
-        let area = layout.duration
-        let small = layout.compact
+        let area = DialLayout.duration
         let display = timer.display(at: now)
         let label = tile.durationAction
         return Button(action: edit) {
-            HStack(spacing: small ? 3 : 5) {
+            HStack(spacing: 5) {
                 Text(display).monospacedDigit()
-                    .font(.system(size: small ? 21 : 30, weight: .semibold, design: .rounded))
+                    .font(.system(size: 30, weight: .semibold, design: .rounded))
                     .lineLimit(1).minimumScaleFactor(0.60)
                 Image(systemName: "pencil")
-                    .font(.system(size: small ? 11 : 13, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(accent)
                     .opacity(timer.ringing ? 0 : 1)
                     .fixedSize().accessibilityHidden(true)
             }
-            .frame(width: area.width, height: area.height, alignment: small ? .center : .leading)
+            .frame(width: area.width, height: area.height, alignment: .leading)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -151,11 +143,11 @@ private struct DialReadout: View {
     }
 
     private var play: some View {
-        let area = layout.transport
+        let area = DialLayout.transport
         let icon = timer.ringing ? "stop.fill" : timer.running ? "pause.fill" : "play.fill"
         return Button { tile.toggleInstalledTimer() } label: {
             Image(systemName: icon)
-                .font(.system(size: layout.compact ? 13 : 18, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .offset(x: !timer.running && !timer.ringing ? 1 : 0)
                 .foregroundStyle(accent)
                 .frame(width: area.width, height: area.height)
@@ -171,49 +163,43 @@ private struct DialReadout: View {
         let fraction = timer.ringing ? 1 : timer.fraction(at: now)
         ZStack(alignment: .topLeading) {
             DialTrace(progress: fraction, tint: accent)
-                .frame(width: layout.compact ? 110 : 66, height: layout.compact ? 110 : 66)
-                .position(x: layout.compact ? 59 : 42, y: layout.compact ? 59 : 41)
+                .frame(width: 66, height: 66)
+                .position(x: DialLayout.transport.midX, y: DialLayout.transport.midY)
                 .animation(active && !reduce ? .linear(duration: timer.remaining(at: now) > 10 ? 0.34 : 0.10) : nil, value: fraction)
                 .allowsHitTesting(false).accessibilityHidden(true)
             timeButton
             play
-            if let reset = layout.reset {
-                Text(tile.timerSubtitle)
-                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.80))
-                    .lineLimit(1).truncationMode(.tail)
-                    .frame(width: 119, height: 20, alignment: .leading)
-                    .help(tile.timerSubtitle).position(x: 139.5, y: 57)
-                Button { if !tile.isPreview { tile.reset() } } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: reset.width, height: reset.height)
-                        .background(.white.opacity(hovering || focused == .reset ? 0.16 : 0.075),
-                                    in: Circle().inset(by: 3))
-                        .contentShape(Circle())
+            Text(tile.timerSubtitle)
+                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.80))
+                .lineLimit(1).truncationMode(.tail)
+                .frame(width: DialLayout.subtitle.width, height: DialLayout.subtitle.height, alignment: .leading)
+                .help(tile.timerSubtitle)
+                .position(x: DialLayout.subtitle.midX, y: DialLayout.subtitle.midY)
+            Button { if !tile.isPreview { tile.reset() } } label: {
+                Image(systemName: "arrow.counterclockwise")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: DialLayout.reset.width, height: DialLayout.reset.height)
+                    .background(.white.opacity(hovering || focused == .reset ? 0.16 : 0.075),
+                                in: Circle().inset(by: 3))
+                    .contentShape(Circle())
+            }
+            .focused($focused, equals: .reset)
+            .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
+            .disabled(timer.phase == .ready)
+            .opacity(timer.phase == .ready ? 0.42 : 1)
+            .onHover { hovering = $0 }
+            .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovering)
+            .position(x: DialLayout.reset.midX, y: DialLayout.reset.midY)
+            ForEach(Array(Countdown.presets.enumerated()), id: \.offset) { index, value in
+                let area = DialLayout.preset(index)
+                PresetChip(value: value, selected: value * 60 == timer.activeDuration, tint: accent) {
+                    tile.choosePreset(value)
                 }
-                .focused($focused, equals: .reset)
-                .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
-                .disabled(timer.phase == .ready)
-                .opacity(timer.phase == .ready ? 0.42 : 1)
-                .onHover { hovering = $0 }
-                .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovering)
-                .position(x: reset.midX, y: reset.midY)
-                ForEach(Array(Countdown.presets.enumerated()), id: \.offset) { index, value in
-                    let area = DialLayout.preset(index)
-                    PresetChip(value: value, selected: value * 60 == timer.activeDuration, tint: accent) {
-                        tile.choosePreset(value)
-                    }
-                    .disabled(tile.timerPresetsLocked)
-                    .position(x: area.midX, y: area.midY)
-                }
+                .disabled(tile.timerPresetsLocked)
+                .position(x: area.midX, y: area.midY)
             }
         }
-        .frame(width: tile.size.width, height: tile.size.height)
-        .onChange(of: tile.compact) { _, _ in
-            returnedByKeyboard = false
-            editing = false
-            focused = nil
-        }
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .onChange(of: timer.ringing) { _, ringing in if ringing { editing = false } }
         .buttonStyle(Feedback())
         .allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)

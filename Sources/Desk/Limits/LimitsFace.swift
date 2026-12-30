@@ -122,7 +122,8 @@ private struct ActiveLimitsFace:View {
                     }
                 } else {intro(retry:nil)}
             }
-        }.padding(.horizontal,18).padding(.vertical,16).frame(width:386,height:252)
+        }.padding(.horizontal,WidgetSize.inset).padding(.vertical,WidgetSize.inset)
+          .frame(width:WidgetSize.width,height:WidgetSize.width)
           .buttonStyle(.plain)
           .onChange(of:provider) { _,_ in browserFailed=false }
           .background {if native {MeterVisibility(visible:$visible).accessibilityHidden(true)}}
@@ -140,7 +141,7 @@ private struct ActiveLimitsFace:View {
 
     private func gauges(_ reading:LimitReading,at now:Date)->some View {
         VStack(spacing:11) {
-            HStack(spacing:9) {
+            VStack(spacing:8) {
                 ForEach(reading.featured(at:now)) { window in
                     LimitGauge(window:window, tint:provider.tint,
                                current:warning == nil && !reading.isStale(at:now),single:provider == .claude,now:now)
@@ -191,7 +192,7 @@ private struct ActiveLimitsFace:View {
                     Text(label).font(.system(size:16,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.85)
                     Text(detail).font(.system(size:12)).foregroundStyle(.white.opacity(0.83)).lineLimit(3).fixedSize(horizontal:false,vertical:true)
                 }
-            }.frame(height:78)
+            }.frame(minHeight:78,maxHeight:.infinity)
             HStack(spacing:8) {
                 Button {
                     browserFailed=false
@@ -240,11 +241,12 @@ struct LimitGauge: View {
         let low = single ? Color.rgb(0xff6b57) : Metrics.amber
         let color = (fraction ?? 1) < 0.15 ? low : window.id == 0 || single ? tint : Metrics.mint
         VStack(alignment: .leading, spacing: 6) {
-            Text(window.label).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(window.label).font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
                 Text(fraction == nil ? "—" : window.percentage)
-                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.58)
                 if fraction != nil { Text(orbitText("kaldı","left")).font(.system(size: 12, weight: .medium)) }
             }

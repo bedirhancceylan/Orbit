@@ -1,8 +1,8 @@
 import SwiftUI
 import AppKit
 
-// LegacyFace reserves 14 pt per edge. Every face has a 324 × 148 or
-// 324 × 324 content area regardless of the desktop zoom or finish.
+// Every face fills the content area of its card size. The desktop zoom and
+// the finish never change that area.
 struct ClockTile: View {
     typealias C = ClockInk
     @ObservedObject var tile: Tile
@@ -33,11 +33,11 @@ struct ClockTile: View {
         }
     }
     var body:some View {
-        let height:CGFloat=tile.kind.tall ? 324:148
+        let room=tile.kind.widgetSize.content
         return ClockPulse(period:visible && instant==nil && !tile.isPreview ? cadence:nil,instant:instant){date in
             face(date)
         }
-        .frame(width:324,height:height)
+        .frame(width:room.width,height:room.height)
         .background {
             if instant==nil && !tile.isPreview {
                 MeterVisibility(visible:$onScreen)

@@ -155,7 +155,7 @@ extension ClockTile {
         let previous=yesterday.interval(city.lat,city.lon)
         let day=sky.interval(city.lat,city.lon,altitude:6)
         let twilight=sky.interval(city.lat,city.lon,altitude:-4)
-        return VStack(spacing:12) {
+        return VStack(spacing:9) {
             HStack {
                 placeMenu(city)
                 Spacer()
@@ -164,7 +164,7 @@ extension ClockTile {
             if let interval {
                 let shown=ClockSolarDisplay(interval)
                 let progress=min(1,max(0,now.timeIntervalSince(interval.start)/max(1,interval.duration)))
-                ClockArc(fraction:progress,solar:true).frame(height:92)
+                ClockArc(fraction:progress,solar:true).frame(height:86)
                     .opacity(interval.contains(now) ? 1:0.54)
                 HStack {
                     Label(event(interval.start),systemImage:"sunrise.fill").clockType(19,C.gold)
@@ -203,7 +203,7 @@ extension ClockTile {
                     .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).multilineTextAlignment(.center)
                 Spacer()
             }
-        }.frame(width:303)
+        }
     }
 
     private func moon(_ now:Date,city:ClockPlace)->some View {
@@ -215,14 +215,14 @@ extension ClockTile {
         let day=city.calendar.dateInterval(of:.day,for:now) ?? DateInterval(start:now,duration:86400)
         let crossing=ClockMoon.horizon(during:day,lat:city.lat,lon:city.lon)
         let amount=OrbitFormat.current.percent(lit*100,digits:1)
-        return VStack(spacing:12) {
+        return VStack(spacing:10) {
             HStack {
                 placeMenu(city)
                 Spacer()
                 Text(orbitText("Ay takvimi","Moon phases")).clockType(14,C.gray,.medium)
             }
             HStack(spacing:16) {
-                ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:114,height:114)
+                ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:108,height:108)
                     .accessibilityHidden(true)
                 VStack(alignment:.leading,spacing:6) {
                     Text(names[Int((phase*8).rounded())%8]).clockType(21,C.white,.semibold,minimum:0.68)
@@ -247,7 +247,7 @@ extension ClockTile {
                 }
             }
             Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
-        }.frame(width:303)
+        }
     }
 
     private func map(_ now:Date,city:ClockPlace)->some View {
@@ -255,17 +255,13 @@ extension ClockTile {
         let daylight=sky.elevation(city.lat,city.lon)>0
         let local=TimeZone.current
         let selectedDay=ClockMapDay(at:now,in:city.zone,relativeTo:local)
-        return VStack(spacing:9) {
+        return VStack(spacing:7) {
             HStack {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(orbitText("Dünya","World")).clockType(18)
-                    Text(orbitText("Yerel saat","Local time")+" · "+time(now,zone:local))
-                        .clockType(13,C.gray,.medium)
-                }
+                Text(orbitText("Yerel saat","Local time")+"  "+time(now,zone:local)).clockType(15)
                 Spacer()
-                Text("UTC  "+time(now,zone:.gmt)).clockType(16,C.gray,.medium)
-            }
-            ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:306,height:153)
+                Text("UTC  "+time(now,zone:.gmt)).clockType(15,C.gray,.medium)
+            }.frame(height:22)
+            ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.width/2)
                 .background(C.plate,in:RoundedRectangle(cornerRadius:15)).accessibilityHidden(true)
             HStack(spacing:6) {
                 placeMenu(city)
@@ -289,7 +285,7 @@ extension ClockTile {
                         .accessibilityLabel(city.title+" · "+day.fullDate+" · "+time(now,zone:city.zone))
                 }
             }
-        }.frame(width:306)
+        }
     }
 
     func stars(_ now:Date)->some View {

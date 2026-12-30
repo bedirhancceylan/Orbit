@@ -16,7 +16,7 @@ struct Card: View {
             InkFace(tile:tile,design:ink)
         } else if let id = tile.panel {
             WidgetSurface(size:tile.size,style:tile.finish,bright:id == .weather,shadow:shadow) {
-                switch id {
+                Group { switch id {
                 case .timer:
                     if tile.isStudyMode {FocusFace(tile:tile)} else {Dial(tile:tile)}
                 case .calendar where tile.mode=="upcoming":UpcomingFace(tile:tile)
@@ -28,7 +28,10 @@ struct Card: View {
                 case .air,.weather,.radar: ForecastFace(tile:tile,id:id)
                 case .batteries,.cpu,.activity,.devices,.caffeine,.system,.storage,.network: MeterFace(tile:tile,id:id)
                 case .countdown,.clock,.day,.calendar,.files,.audio,.currency,.stock,.music,.clipboard: PersonalFace(tile:tile,id:id)
-                }
+                } }
+                .frame(width:id.room.width,height:id.room.height)
+                .scaleEffect(tile.size.width/id.room.width)
+                .frame(width:tile.size.width,height:tile.size.height)
             }
         } else {
             LegacyFace(tile:tile)

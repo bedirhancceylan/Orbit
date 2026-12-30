@@ -38,10 +38,10 @@ final class FinderStabilityTests:XCTestCase {
         display.key=4
         let tiles=(0..<10).map { i -> Tile in
             var row=PanelID.timer.record()
-            row.compact=true
+            row.scale=0.65
             row.locked=i.isMultiple(of:2)
-            row.origin=CGPoint(x:100+174*(i%5),y:100+200*(i/5))
-            row.spot=ScreenSpot(screen:4,bounds:area,rect:CGRect(origin:row.origin,size:Metrics.grid(1,1)))
+            row.origin=CGPoint(x:40+250*(i%4),y:40+190*(i/4))
+            row.spot=ScreenSpot(screen:4,bounds:area,rect:CGRect(origin:row.origin,size:Tile(row,preview:true).windowSize))
             row.options["note"]="test \(i)"
             row.timer.tone = .silent
             if i==1 {row.timer.start(minutes:90,at:.now)}
@@ -132,11 +132,11 @@ final class FinderStabilityTests:XCTestCase {
             let origin=CGPoint(x:area.minX+44,y:area.minY+45)
             let cards=(0..<10).map { i -> DeskPanel in
                 var r=PanelID.timer.record(style:.clear)
-                r.compact=true;r.followsStyle=false
+                r.scale=0.65;r.followsStyle=false;r.followsScale=false
                 r.label="CS \(i)"
                 r.options["note"]="entry \(i)"
                 r.locked=i.isMultiple(of:2)
-                r.origin=CGPoint(x:origin.x+CGFloat(i%5)*164,y:origin.y+CGFloat(i/5)*200)
+                r.origin=CGPoint(x:origin.x+CGFloat(i%4)*222,y:origin.y+CGFloat(i/4)*190)
                 r.timer.tone = .silent
                 if i==1 {r.timer.start(minutes:90,at:Date())}
                 return desk.install(Tile(r))
@@ -222,11 +222,11 @@ final class FinderStabilityTests:XCTestCase {
             }
             @MainActor func add(_ x:CGFloat,locked:Bool=false)->DeskPanel {
                 let t=Tile(PanelID.timer.record())
-                t.compact=true;t.locked=locked
+                t.followsScale=false;t.scale=0.65;t.locked=locked
                 t.origin=CGPoint(x:bounds.minX+x,y:bounds.minY+180)
                 return desk.install(t)
             }
-            let a=add(220),b=add(350),c=add(515,locked:true)
+            let a=add(220),b=add(440),c=add(695,locked:true)
             let start=a.frame,other=b.frame,locked=c.frame
             let icon=CGRect(x:start.minX-8,y:start.midY-10,width:16,height:20)
             let box=CGRect(x:locked.minX+5,y:locked.minY+5,width:30,height:30)
@@ -396,7 +396,6 @@ final class FinderStabilityTests:XCTestCase {
     @MainActor func testSharedCardCannotKeepAnOffsetOccupiedInAnotherProfile() throws {
         try isolated {desk,area in
             let a=Tile(PanelID.timer.record()),b=Tile(PanelID.timer.record())
-            a.compact=true;b.compact=true
             a.origin=CGPoint(x:area.minX+360,y:area.minY+150)
             b.origin=CGPoint(x:a.origin.x-b.windowSize.width-6,y:a.origin.y)
             let panel=desk.install(a)

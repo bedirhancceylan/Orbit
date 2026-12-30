@@ -4,22 +4,17 @@ import Engine
 
 final class TimerPresentationTests:XCTestCase {
     @MainActor func testDialKeepsDurationAndTransportSeparateAtEveryScale() {
-        for compact in [false, true] {
-            let layout = DialLayout(compact: compact)
-            var targets = [layout.duration, layout.transport]
-            if let reset = layout.reset {
-                targets.append(reset)
-                targets += Countdown.presets.indices.map(DialLayout.preset)
+        let targets = [DialLayout.duration, DialLayout.transport, DialLayout.reset] +
+            Countdown.presets.indices.map(DialLayout.preset)
+        let bounds = CGRect(origin: .zero, size: PanelID.timer.room)
+        XCTAssertTrue(bounds.contains(DialLayout.subtitle))
+        for (index, rect) in targets.enumerated() {
+            XCTAssertTrue(bounds.contains(rect))
+            for other in targets.dropFirst(index + 1) {
+                XCTAssertFalse(rect.intersects(other))
             }
-            let bounds = CGRect(origin: .zero, size: compact ? Metrics.grid(1,1) : PanelID.timer.size)
-            for (index, rect) in targets.enumerated() {
-                XCTAssertTrue(bounds.contains(rect))
-                for other in targets.dropFirst(index + 1) {
-                    XCTAssertFalse(rect.intersects(other))
-                }
-                for scale in Metrics.scales {
-                    XCTAssertGreaterThanOrEqual(min(rect.width, rect.height) * scale, 28)
-                }
+            for scale in Metrics.scales {
+                XCTAssertGreaterThanOrEqual(min(rect.width, rect.height) * WidgetSize.sheetZoom * scale, 28)
             }
         }
     }

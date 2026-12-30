@@ -11,37 +11,44 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
     var name: String { orbitText(spec.0.0,spec.0.1) }
     var names: (String,String) { spec.0 }
     var kind: Kind { spec.1 }
-    var size: CGSize { spec.2 }
-    private var spec: ((String,String), Kind, CGSize) {
-        let banner = Metrics.grid(2,1), square = Metrics.grid(2,2)
+    var widgetSize: WidgetSize { spec.2 }
+    var size: CGSize { widgetSize.size }
+    /// Data-rich panels use the points of the card itself instead of a sheet.
+    var room: CGSize {
         switch self {
-        case .friends: return (("Çalışıyorum","Study Status"),.clock,Metrics.grid(3,2))
-        case .limits: return (("AI sınırları · çubuklar","AI Limits · Bars"),.aiLimits,Metrics.grid(3,2))
-        case .three: return (("Bugünün Üçü · liste","Today’s Three · List"),.reminders,square)
-        case .shuttle: return (("Kampüsten çıkış","Leave for Campus Shuttle"),.clock,banner)
-        case .air: return (("Hava kalitesi","Air Quality"), .air, Metrics.grid(3,2))
-        case .countdown: return (("Hedefe kalan süre","Date Countdown"), .countdown, Metrics.grid(1,2))
-        case .clock: return (("Analog ve dijital saat","Dual Clock"), .clock, banner)
-        case .files: return (("Dosya alanı","File Tray"), .dropZone, banner)
-        case .timer: return (("Hazır süreli sayaç","Preset Timer"), .timer, banner)
-        case .day: return (("Günün akışı","Day Progress · Landscape"), .day, square)
-        case .system: return (("Sistem özeti","System Summary"), .system, banner)
-        case .currency: return (("Çapraz kurlar","Exchange Rates"), .currencies, banner)
-        case .cpu: return (("İşlemci geçmişi","CPU History"), .activity, banner)
-        case .audio: return (("Ses çıkışı","Audio Output"), .audio, banner)
-        case .stock: return (("Hisse fiyatı","Stock Price"), .stocks, banner)
-        case .music: return (("Şimdi çalıyor","Now Playing"), .music, banner)
-        case .weather: return (("Saatlik hava","Hourly Weather"), .weather, CGSize(width: 486, height: 361))
-        case .batteries: return (("Piller","Batteries"), .battery, banner)
-        case .network: return (("Ağ trafiği · bayt","Network Traffic · Bytes"), .network, banner)
-        case .desk: return (("Çalışma masası","Desk"), .mac, square)
-        case .radar: return (("Yağış radarı","Rain Radar"), .radar, square)
-        case .storage: return (("Depolama","Storage"), .disks, banner)
-        case .activity: return (("İşlemci ve bellek","CPU & Memory · Apps"), .activity, square)
-        case .calendar: return (("Aylık takvim","Monthly Calendar"), .calendar, square)
-        case .clipboard: return (("Son iki kopya","Recent Clipboard"), .clipboard, banner)
-        case .devices: return (("Bağlı aygıtlar","Connected Devices"), .ports, square)
-        case .caffeine: return (("Uyanık tut","Keep Awake"), .toolbox, banner)
+        case .air, .weather, .friends, .limits, .countdown: size
+        default: widgetSize.sheet
+        }
+    }
+    private var spec: ((String,String), Kind, WidgetSize) {
+        switch self {
+        case .friends: return (("Çalışıyorum","Study Status"),.clock,.square)
+        case .limits: return (("AI sınırları · çubuklar","AI Limits · Bars"),.aiLimits,.square)
+        case .three: return (("Bugünün Üçü · liste","Today’s Three · List"),.reminders, .square)
+        case .shuttle: return (("Kampüsten çıkış","Leave for Campus Shuttle"),.clock, .wide)
+        case .air: return (("Hava kalitesi","Air Quality"), .air, .square)
+        case .countdown: return (("Hedefe kalan süre","Date Countdown"), .countdown, .wide)
+        case .clock: return (("Analog ve dijital saat","Dual Clock"), .clock, .wide)
+        case .files: return (("Dosya alanı","File Tray"), .dropZone, .wide)
+        case .timer: return (("Hazır süreli sayaç","Preset Timer"), .timer, .wide)
+        case .day: return (("Günün akışı","Day Progress · Landscape"), .day, .square)
+        case .system: return (("Sistem özeti","System Summary"), .system, .wide)
+        case .currency: return (("Çapraz kurlar","Exchange Rates"), .currencies, .wide)
+        case .cpu: return (("İşlemci geçmişi","CPU History"), .activity, .wide)
+        case .audio: return (("Ses çıkışı","Audio Output"), .audio, .wide)
+        case .stock: return (("Hisse fiyatı","Stock Price"), .stocks, .wide)
+        case .music: return (("Şimdi çalıyor","Now Playing"), .music, .wide)
+        case .weather: return (("Saatlik hava","Hourly Weather"), .weather, .square)
+        case .batteries: return (("Piller","Batteries"), .battery, .wide)
+        case .network: return (("Ağ trafiği · bayt","Network Traffic · Bytes"), .network, .wide)
+        case .desk: return (("Çalışma masası","Desk"), .mac, .square)
+        case .radar: return (("Yağış radarı","Rain Radar"), .radar, .square)
+        case .storage: return (("Depolama","Storage"), .disks, .wide)
+        case .activity: return (("İşlemci ve bellek","CPU & Memory · Apps"), .activity, .square)
+        case .calendar: return (("Aylık takvim","Monthly Calendar"), .calendar, .square)
+        case .clipboard: return (("Son iki kopya","Recent Clipboard"), .clipboard, .wide)
+        case .devices: return (("Bağlı aygıtlar","Connected Devices"), .ports, .square)
+        case .caffeine: return (("Uyanık tut","Keep Awake"), .toolbox, .wide)
         }
     }
     func record(style: Finish = Preferences().style, scale: Double = 1) -> Record {
@@ -54,7 +61,6 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
 }
 
 enum Metrics {
-    static let unit: CGFloat = 118, gap: CGFloat = 16
     static let white = Color.rgb(0xfafaff)
     static let blue = Color.rgb(0x347de9)
     static let cyan = Color.rgb(0x54c9ee)
@@ -62,13 +68,6 @@ enum Metrics {
     static let green = Color.rgb(0x57d779)
     static let amber = Color.rgb(0xf6b743)
     static let lilac = Color.rgb(0xaa8ceb)
-    static func grid(_ x: Int,_ y: Int) -> CGSize {
-        func edge(_ n: Int) -> CGFloat { CGFloat(n) * (unit + gap) - gap }
-        return .init(width: edge(x),height: edge(y))
-    }
-    static func radius(_ size: CGSize) -> CGFloat {
-        min(36, (min(size.width,size.height) * 3 / 14).rounded())
-    }
     static let scales: [Double] = [0.75, 0.90, 1, 1.175, 1.25, 1.5, 1.75, 2]
 }
 

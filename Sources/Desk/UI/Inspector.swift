@@ -141,11 +141,6 @@ struct Inspector:View {
             Picker(orbitText("Görünüm","Theme"),selection:Binding(get:{tile.finish.surface},set:{tile.followsStyle=false;tile.finish=$0})) {
                 ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag($0)}
             }
-            if tile.panel == .timer && !tile.isStudyMode {
-                Picker(orbitText("Boyut","Size"),selection:$tile.compact){
-                    Text("1 × 1").tag(true);Text("2 × 1").tag(false)
-                }.disabled(locked || stacked)
-            }
         }
         Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{tile.scale},set:{tile.followsScale=false;tile.scale=$0})) {
             ForEach(Array(Set(Metrics.scales+[tile.scale])).sorted(),id:\.self){value in

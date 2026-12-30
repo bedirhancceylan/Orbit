@@ -88,10 +88,8 @@ enum CatalogEntry: Hashable, Identifiable {
 
 extension Kind {
     var localizedToolName:String {orbitText(name,english)}
-    var toolSize:CGSize {
-        if self == .music {return InkDesign.size}
-        return CGSize(width:352,height:tall ? 352:176)
-    }
+    var widgetSize:WidgetSize {tall ? .square:.wide}
+    var toolSize:CGSize {widgetSize.size}
     private var aliases:String {
         switch self {
         case .toolbox:return "Araç kutusu Toolbox Uyku ekran açık tut keep display on display sleep"

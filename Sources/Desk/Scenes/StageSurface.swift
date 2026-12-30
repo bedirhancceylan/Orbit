@@ -51,22 +51,22 @@ struct StageSurface<World: View, Rotation: View>: View {
             ZStack {
                 StageLight(active:lights && !preview && !reduce && status.playing, pearl:pearl)
                 Ellipse().fill(.black.opacity(pearl ? 0.25 : 0.55))
-                    .frame(width:258,height:22).blur(radius:10).offset(y:73)
+                    .frame(width:230,height:20).blur(radius:10).offset(y:62)
                 world.allowsHitTesting(false)
             }
-            .frame(width:324,height:202).accessibilityHidden(true)
-            transport.padding(.horizontal,12).frame(width:324,height:84)
+            .frame(maxWidth:.infinity,maxHeight:.infinity).accessibilityHidden(true)
+            transport.padding(.horizontal,12).frame(maxWidth:.infinity).frame(height:80)
                 .background((pearl ? Color.white : Color.black).opacity(pearl ? 0.69 : 0.42),
                             in:RoundedRectangle(cornerRadius:20,style:.continuous))
         }
-        .frame(width:324,height:324)
+        .frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.height)
         .foregroundStyle(paper)
         .buttonStyle(.plain)
         .background {
             LinearGradient(colors:pearl ? [.stage(0xF0F3FA), .stage(0xDEE4F3)] :
                             [.stage(0x171B2A), .stage(0x10101A)],
                            startPoint:.topLeading,endPoint:.bottomTrailing)
-                .padding(-14).opacity(solid ? 1 : surfaceStrength)
+                .padding(-WidgetSize.inset).opacity(solid ? 1 : surfaceStrength)
         }
     }
 

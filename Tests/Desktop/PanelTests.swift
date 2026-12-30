@@ -12,17 +12,14 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(Set(PanelID.galleryOrder), Set(PanelID.allCases))
         XCTAssertEqual(PanelID.galleryOrder.count, 27)
         XCTAssertEqual(Finish.surfaces, [.clear, .liquid, .dusk])
-        XCTAssertEqual(Metrics.grid(4, 3), CGSize(width: 520, height: 386))
+        XCTAssertEqual(WidgetSize.wide.size, CGSize(width: 320, height: 168))
+        XCTAssertEqual(WidgetSize.square.size, CGSize(width: 320, height: 320))
         for panel in PanelID.allCases {
-            let expected: CGSize
-            switch panel.rawValue {
-            case 1,27,28: expected = CGSize(width: 386, height: 252)
-            case 2: expected = CGSize(width: 118, height: 252)
-            case 6, 16, 17, 19, 20, 22, 25: expected = CGSize(width: 252, height: 252)
-            case 13: expected = CGSize(width: 486, height: 361)
-            default: expected = CGSize(width: 252, height: 118)
-            }
+            let square = [1, 6, 13, 16, 17, 19, 20, 22, 25, 27, 28].contains(panel.rawValue)
+            let expected = (square ? WidgetSize.square : .wide).size
             XCTAssertEqual(panel.size, expected, panel.name)
+            // The sheet of a face has the shape of its card, so nothing is squeezed.
+            XCTAssertEqual(panel.room.width / panel.room.height, expected.width / expected.height, accuracy: 0.0001, panel.name)
             for style in Finish.surfaces {
                 let tile = Tile(panel.record(style: style, scale: 1.25), preview: true)
                 XCTAssertEqual(tile.panel, panel)
@@ -44,12 +41,13 @@ final class PanelTests: XCTestCase {
         timer.finish = .clear
         timer.scale = 1.5
         XCTAssertEqual(timer.id, originalID)
-        XCTAssertEqual(timer.size, CGSize(width: 118, height: 118))
-        XCTAssertEqual(timer.scaled, CGSize(width: 177, height: 177))
+        // Older layouts can still hold the retired small timer.
+        XCTAssertEqual(timer.size, WidgetSize.wide.size)
+        XCTAssertEqual(timer.scaled, CGSize(width: 480, height: 252))
         XCTAssertEqual(timer.timer.display(at: epoch + 31), "1:00")
         XCTAssertNotEqual(timer.id, second.id)
         XCTAssertEqual(second.timer.display(at: epoch + 31), "5:00")
-        XCTAssertEqual(second.size, CGSize(width: 252, height: 118))
+        XCTAssertEqual(second.size, WidgetSize.wide.size)
         XCTAssertTrue(timer.timer.running)
     }
 

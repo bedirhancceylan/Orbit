@@ -465,9 +465,6 @@ final class DeskPanel: NSPanel {
         }
         if let desk {desk.addStackMenu(m,tile)}
         if tile.kind == .timer && !tile.isStudyMode {
-            let size = m.child(orbitText("Boyut","Size"))
-            size.command("1 × 1",checked:tile.compact) { [weak tile] in tile?.compact = true }
-            size.command("2 × 1",checked:!tile.compact) { [weak tile] in tile?.compact = false }
             let presets = m.child(orbitText("Süre","Duration"))
             presets.autoenablesItems = false
             for value in Countdown.presets + [90] {

@@ -38,11 +38,7 @@ final class SourceTests: XCTestCase {
         XCTAssertEqual(Kind.allCases.count, 75)
         for kind in Kind.allCases {
             let tile = Tile(Record(kind: kind), preview: true)
-            switch kind {
-            case .music: XCTAssertEqual(tile.size, CGSize(width:320, height:168))
-            case .timer: XCTAssertEqual(tile.size.width, 252)
-            default: XCTAssertEqual(tile.size.width, 352)
-            }
+            XCTAssertEqual(tile.size.width, WidgetSize.width)
             XCTAssertTrue(Kind.categories.contains(kind.category))
         }
     }

@@ -11,7 +11,7 @@ struct WidgetSurface<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.displayScale) private var density
     private var rim: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Metrics.radius(size),style: .continuous)
+        RoundedRectangle(cornerRadius: WidgetSize.radius,style: .continuous)
     }
     var body: some View {
         let mode = opaque ? Finish.dusk : style.surface
@@ -47,7 +47,7 @@ struct SurfaceShadow: View {
         let inset: CGFloat = 28
         Canvas { context, canvasSize in
             let bounds = CGRect(origin: .zero, size: canvasSize)
-            let shape = RoundedRectangle(cornerRadius:Metrics.radius(size),style:.continuous)
+            let shape = RoundedRectangle(cornerRadius:WidgetSize.radius,style:.continuous)
                 .path(in:bounds.insetBy(dx: inset, dy: inset))
             var outside = Path(bounds)
             outside.addPath(shape)

@@ -103,7 +103,7 @@ struct ClockDayFace:View {
                         .accessibilityLabel(reading.summary)
                     Text(reading.timeLeft).font(.system(size:15,weight:.medium)).monospacedDigit()
                         .foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.79)
-                }.frame(width:143,alignment:.leading)
+                }.frame(maxWidth:.infinity,alignment:.leading)
                 Canvas {ctx,size in
                     let origin=CGPoint(x:size.width/2,y:size.height-7)
                     let radius=min(size.width/2-7,size.height-14)
@@ -126,10 +126,10 @@ struct ClockDayFace:View {
                     let disc=Path(ellipseIn:CGRect(x:cursor.x-5.3,y:cursor.y-5.3,width:10.6,height:10.6))
                     ctx.fill(disc,with:.color(ink))
                     ctx.stroke(disc,with:.color(Color.rgb(dark ? 0x090b10:0xffffff)),lineWidth:1.5)
-                }.frame(width:151,height:85).accessibilityHidden(true)
+                }.frame(width:142,height:82).accessibilityHidden(true)
             }
             }
-        }.frame(width:304)
+        }.padding(.horizontal,4)
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in showZone=false}
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) {_ in showZone=false}
             .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))) {_ in showZone=false}

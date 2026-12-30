@@ -4,13 +4,14 @@ enum NetworkTrafficStyle {
     case ink, compact, tool
     var size: CGSize {
         switch self {
-        case .ink: return .init(width: 320, height: 168)
-        case .compact: return .init(width: 252, height: 118)
-        case .tool: return .init(width: 324, height: 124) // Leave room for the existing local address.
+        case .ink: return WidgetSize.wide.size
+        case .compact: return WidgetSize.wide.sheet
+        case .tool: // Leave room for the local address.
+            return .init(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height - 20)
         }
     }
-    var inset: CGFloat { self == .ink ? 18 : self == .compact ? 13 : 7 }
-    var graphHeight: CGFloat { self == .ink ? 66 : self == .compact ? 42 : 54 }
+    var inset: CGFloat { self == .ink ? 18 : self == .compact ? 14 : 2 }
+    var graphHeight: CGFloat { self == .ink ? 66 : self == .compact ? 52 : 52 }
 }
 
 private struct NetworkColors {
@@ -202,7 +203,7 @@ struct NetworkTrafficDetail: View {
             }.font(.system(size: 12)).foregroundStyle(colors.secondary)
         }
         .foregroundStyle(colors.text).lineLimit(1).minimumScaleFactor(0.8)
-        .padding(18).frame(width: 320, height: 168)
+        .padding(18).frame(width: WidgetSize.width, height: WidgetSize.wide.height)
         .background(colors.background)
     }
 

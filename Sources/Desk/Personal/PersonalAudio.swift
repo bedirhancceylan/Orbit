@@ -98,7 +98,7 @@ struct PersonalAudio:View {
                 }
             }.frame(width: 128, alignment: .leading)
         }
-        .frame(width: 252, height: 118)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .background { if live { MeterVisibility(visible: $visible) } }
         .onChange(of: live && visible, initial: true) { _, active in session.display(client, live: active) }
         .onDisappear { session.display(client, live: false) }

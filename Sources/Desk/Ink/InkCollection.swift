@@ -56,7 +56,7 @@ extension InkDesign {
 extension Tile {
     var inkDesign:InkDesign? {InkDesign.resolve(panel,options)}
     var supportsInk:Bool {InkDesign.allCases.contains{$0.panel==panel}}
-    var cardRadius:CGFloat {inkDesign == nil ? Metrics.radius(size):36}
+    var cardRadius:CGFloat {WidgetSize.radius}
 }
 
 enum CollectionSection:Int,Identifiable,CaseIterable {

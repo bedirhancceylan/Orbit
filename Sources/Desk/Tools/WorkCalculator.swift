@@ -50,7 +50,7 @@ struct WorkCalculator:View {
                     else {display;pad}
                 }
             }
-        }.frame(width:310,height:309).buttonStyle(ClockPressure())
+        }.buttonStyle(ClockPressure())
             .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
     }
@@ -73,7 +73,7 @@ struct WorkCalculator:View {
                     workCopy(WorkMath.render(confirmed))
                 }
             }
-        }.frame(height:60)
+        }.frame(height:58)
     }
 
     private var pad:some View {
@@ -84,7 +84,7 @@ struct WorkCalculator:View {
                     let fill=key=="=" ? WorkInk.mint:operation ? WorkInk.ice.opacity(0.17):WorkInk.plate
                     let ink=key=="=" ? WorkInk.black:operation ? WorkInk.ice:WorkInk.white
                     Text(key).workType(18,ink,.semibold).monospacedDigit()
-                        .frame(maxWidth:.infinity,minHeight:36)
+                        .frame(maxWidth:.infinity,minHeight:33)
                         .background(fill,in:RoundedRectangle(cornerRadius:12,style:.continuous))
                         .contentShape(Rectangle())
                 }.accessibilityLabel(key=="⌫" ? orbitText("Son basamağı sil","Delete last character"):key=="AC" ? orbitText("Temizle","Clear"):key)

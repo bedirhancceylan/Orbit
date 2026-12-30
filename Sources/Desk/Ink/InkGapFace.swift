@@ -338,7 +338,7 @@ struct InkGapFace:View {
             }
         }.frame(width:320,height:168)
             .foregroundStyle(colors.text).buttonStyle(GapButtonStyle())
-            .clipShape(RoundedRectangle(cornerRadius:34,style:.continuous))
+            .clipShape(RoundedRectangle(cornerRadius:WidgetSize.radius,style:.continuous))
             .accessibilityElement(children:.contain)
             .accessibilityLabel(InkDesign.gap.name)
             .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)) {note in

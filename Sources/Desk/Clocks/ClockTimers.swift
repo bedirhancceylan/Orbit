@@ -93,7 +93,7 @@ extension ClockTile {
 
     func stopwatch()->some View {
         let laps=ClockLaps(tile.options["laps"] ?? "")
-        return VStack(spacing:10) {
+        return VStack(spacing:laps.totals.isEmpty ? 10:7) {
             HStack {
                 Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
                 Spacer()
@@ -106,7 +106,7 @@ extension ClockTile {
             TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
                 let elapsed=run.elapsed(instant ?? frame.date)
                 VStack(spacing:10) {
-                    Text(durationText(elapsed)).clockType(62,C.white,.medium,minimum:0.4).frame(height:69)
+                    Text(durationText(elapsed)).clockType(62,C.white,.medium,minimum:0.4).frame(height:laps.totals.isEmpty ? 69:56)
                     if laps.totals.isEmpty {
                         stopwatchTicks(elapsed.truncatingRemainder(dividingBy:60)).frame(height:60)
                     }
@@ -159,7 +159,7 @@ extension ClockTile {
                 Text(orbitText("Tur","Lap"))
                 Spacer()
                 Text(orbitText("Süre","Split"))
-                Text(orbitText("Toplam","Total")).frame(width:115,alignment:.trailing)
+                Text(orbitText("Toplam","Total")).frame(width:98,alignment:.trailing)
             }.clockType(13,C.gray,.medium).padding(.trailing,8)
             ScrollView {
                 LazyVStack(spacing:5) {
@@ -177,11 +177,11 @@ extension ClockTile {
                             Text(durationText(laps.splits[i]))
                                 .clockType(16,fastest ? C.mint:slowest ? C.ember:C.white)
                             Text(durationText(laps.totals[i])).clockType(16,C.gray,.regular)
-                                .frame(width:115,alignment:.trailing)
+                                .frame(width:98,alignment:.trailing)
                         }.frame(height:20)
                     }
                 }.padding(.trailing,8).scrollTargetLayout()
-            }.frame(height:120).scrollTargetBehavior(.viewAligned)
+            }.frame(height:95).scrollTargetBehavior(.viewAligned)
         }
     }
 
@@ -200,7 +200,7 @@ extension ClockTile {
         let accent=current.focus ? C.ember:C.mint
         let label=current.focus ? orbitText("Odak","Focus")
             :current.round+1<current.rounds ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
-        return HStack(spacing:18) {
+        return HStack(spacing:15) {
             ZStack {
                 PhaseRing(fraction:current.remaining/current.length,accent:accent)
                     .animation(moving ? .easeOut(duration:0.18):nil,value:current.focus)
@@ -210,7 +210,7 @@ extension ClockTile {
                     Text(orbitText("Tur","Round")+" \(hint.round) / \(current.rounds)")
                         .clockType(13,C.gray,.medium)
                 }
-            }.frame(width:131,height:131)
+            }.frame(width:128,height:128)
             VStack(alignment:.leading,spacing:9) {
                 HStack(spacing:4) {
                     Text(label).clockType(21,accent)
@@ -239,7 +239,7 @@ extension ClockTile {
                     button("forward.end.fill",orbitText("Sonraki aşama","Next phase"),size:39,nextPhase)
                 }
             }
-        }.padding(.horizontal,7)
+        }.padding(.horizontal,2)
     }
 
     var soundToggle:some View {
@@ -288,7 +288,7 @@ extension ClockTile {
                             .frame(width:86,height:8)
                     }
                 }.frame(height:22)
-            }.padding(.horizontal,8)
+            }.padding(.horizontal,4)
         } else {
             VStack(spacing:14) {
                 Text(orbitText("Tarihe geri sayım","Event countdown")).clockType(20)
@@ -310,7 +310,7 @@ extension ClockTile {
                 ClockPeriodRow(label:labels[i],color:colors[i],now:now,
                                interval:civilCalendar.dateInterval(of:units[i],for:now),twelveHour:twelveHour)
             }
-        }.padding(.horizontal,7)
+        }.padding(.horizontal,2)
     }
 
     func day(_ now:Date)->some View {

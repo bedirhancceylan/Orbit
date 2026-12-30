@@ -31,7 +31,7 @@ struct PersonalTimeFace: View {
             }
             .frame(width: 116, height: 93, alignment: .leading)
         }
-        .frame(width: 252, height: 118)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .accessibilityElement(children: .combine)
     }
 }
@@ -124,57 +124,61 @@ struct PersonalCountdownFace: View {
         let counts = date.remaining
         let names = units(counts)
         let finished = date.date >= date.target
-        VStack(spacing: 0) {
-            Text(date.heading)
-                .font(.system(size: 14, weight: .semibold))
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(width: 98, height: 33)
-                .help(date.heading)
+        HStack(spacing: 18) {
             ZStack {
                 // The outer, middle and inner tracks show the hours, minutes
                 // and seconds respectively. No start date is fabricated.
                 ForEach(0..<3, id: \.self) { i in
-                    let edge = 91.0-11*Double(i)
+                    let edge = 124.0-13*Double(i)
                     let fraction = Double(counts[i+1]) / (i == 0 ? 24.0 : 60.0)
-                    Circle().stroke(colors[i].opacity(0.17), lineWidth: 3.7)
+                    Circle().stroke(colors[i].opacity(0.17), lineWidth: 4.4)
                         .frame(width: edge, height: edge)
                     Circle().trim(from: 0, to: finished ? 1 : fraction)
-                        .stroke(colors[i], style: StrokeStyle(lineWidth: 3.7, lineCap: .round))
+                        .stroke(colors[i], style: StrokeStyle(lineWidth: 4.4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .frame(width: edge, height: edge)
                         .animation(reduced || counts[i+1] == (i == 0 ? 23 : 59) ? nil : .easeOut(duration: 0.19),
                                    value: counts[i+1])
                 }
                 if finished {
-                    Image(systemName: "checkmark").font(.system(size: 24, weight: .bold)).foregroundStyle(colors[1])
+                    Image(systemName: "checkmark").font(.system(size: 32, weight: .bold)).foregroundStyle(colors[1])
                 } else {
                     VStack(spacing: -2) {
                         Text(String(counts[0])).monospacedDigit()
-                            .font(.system(size: 29, weight: .bold, design: .rounded))
-                            .minimumScaleFactor(0.39).frame(width: 58)
-                        Text(names[0]).font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 36, weight: .bold, design: .rounded))
+                            .minimumScaleFactor(0.39).frame(width: 78)
+                        Text(names[0]).font(.system(size: 13, weight: .medium)).opacity(0.85)
                     }
                 }
             }
-            .frame(width: 98, height: 102)
+            .frame(width: 128, height: 128)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(finished ? orbitText("Süre doldu","Countdown complete") : "\(counts[0]) \(names[0])")
-            ForEach(0..<3, id: \.self) { i in
-                HStack(spacing: 4) {
-                    Text(names[i+1]).font(.system(size: 12.5, weight: .medium)).foregroundStyle(colors[i])
-                    Spacer(minLength: 0)
-                    Text(String(format: "%02d",counts[i+1]))
-                        .font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .contentTransition(reduced ? .identity : .numericText(countsDown: true))
-                        .animation(reduced ? nil : .easeOut(duration: 0.14), value: counts[i+1])
+            VStack(alignment: .leading, spacing: 5) {
+                Text(date.heading)
+                    .font(.system(size: 17, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.75).help(date.heading)
+                VStack(spacing: 1) {
+                    ForEach(0..<3, id: \.self) { i in
+                        HStack(spacing: 6) {
+                            Circle().fill(colors[i]).frame(width: 6, height: 6)
+                            Text(names[i+1]).font(.system(size: 13.5, weight: .medium)).opacity(0.85)
+                            Spacer(minLength: 0)
+                            Text(String(format: "%02d",counts[i+1]))
+                                .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                                .contentTransition(reduced ? .identity : .numericText(countsDown: true))
+                                .animation(reduced ? nil : .easeOut(duration: 0.14), value: counts[i+1])
+                        }
+                        .frame(height: 26)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(counts[i+1]) \(names[i+1])")
+                    }
                 }
-                .frame(width: 88, height: 27)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(counts[i+1]) \(names[i+1])")
+                Text(date.targetDay).font(.system(size: 13, weight: .medium))
+                    .lineLimit(1).minimumScaleFactor(0.8).opacity(0.85)
             }
-            Text(date.targetDay).font(.system(size: 12, weight: .medium))
-                .minimumScaleFactor(0.84).opacity(0.85).frame(width: 97, height: 29)
         }
-        .frame(width: 118, height: 252)
+        .padding(.horizontal, 20)
+        .frame(width: WidgetSize.width, height: WidgetSize.wide.height)
     }
 }

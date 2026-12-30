@@ -339,7 +339,7 @@ final class OrbitTests:XCTestCase {
                 if id == .timer {
                     tile.compact = true
                     tile.timer.configure(seconds:5400)
-                    XCTAssertEqual(tile.size,Metrics.grid(1,1))
+                    XCTAssertEqual(tile.size,id.size)
                 }
                 if let (mode,_) = tile.availableMode {
                     tile.setMode(mode)

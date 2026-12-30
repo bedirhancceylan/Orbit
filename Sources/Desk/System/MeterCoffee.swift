@@ -333,7 +333,7 @@ struct MeterCoffee: View {
                 standard
             }
         }
-        .frame(width:252,height:118)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .allowsHitTesting(!tile.isPreview)
         .alert(orbitText("Mac uyanık tutulsun mu?","Keep your Mac awake?"),isPresented:$confirm) {
             Button(orbitText("Başlat","Start")) {

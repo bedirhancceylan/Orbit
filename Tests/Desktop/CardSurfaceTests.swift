@@ -29,12 +29,30 @@ final class CardSurfaceTests:XCTestCase {
             let tile=entry.draft(in:desk)
             for scale in Metrics.scales {
                 tile.scale=scale
-                let radius=Metrics.radius(tile.size)
+                let radius=WidgetSize.radius
                 XCTAssertEqual(tile.cardRadius,radius,entry.dragKey)
                 XCTAssertLessThanOrEqual(radius*scale,min(tile.scaled.width,tile.scaled.height)*0.22,entry.dragKey)
-                XCTAssertEqual(radius,min(36,round(min(tile.size.width,tile.size.height)*3/14)),entry.dragKey)
             }
         }
         XCTAssertTrue(desk.items.isEmpty)
+    }
+
+    @MainActor func testEveryCardHasOneOfTwoSizesAndTheSameWidth() {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        var used=[WidgetSize:Int]()
+        for entry in desk.catalog("",group:.all) {
+            let tile=entry.draft(in:desk)
+            XCTAssertEqual(tile.size,entry.size,entry.dragKey)
+            guard let size=WidgetSize.of(tile.size) else{XCTFail("\(entry.dragKey) \(tile.size)");continue}
+            used[size,default:0]+=1
+            tile.compact=true
+            XCTAssertEqual(tile.size,size.size,entry.dragKey)
+        }
+        for kind in Kind.allCases {
+            XCTAssertNotNil(WidgetSize.of(Tile(Record(kind:kind),preview:true).size),kind.rawValue)
+        }
+        XCTAssertEqual(used.keys.count,2)
+        XCTAssertEqual(WidgetSize.wide.content,CGSize(width:288,height:136))
+        XCTAssertEqual(WidgetSize.square.content,CGSize(width:288,height:288))
     }
 }

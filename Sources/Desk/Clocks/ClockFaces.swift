@@ -19,10 +19,10 @@ extension ClockTile {
     }
     func analog(_ now:Date)->some View {
         let week=ClockISOWeek(now)
-        return HStack(spacing:16) {
+        return HStack(spacing:14) {
             if dial {
                 PrecisionDial(now:now,seconds:seconds,moving:seconds && moving)
-                    .frame(width:135,height:135).accessibilityHidden(true)
+                    .frame(width:128,height:128).accessibilityHidden(true)
             }
             VStack(alignment:.leading,spacing:6) {
                 HStack(spacing:2) {
@@ -31,13 +31,13 @@ extension ClockTile {
                     Spacer(minLength:0)
                     forms
                 }.frame(height:26)
-                Text(time(now,seconds:seconds)).clockType(dial ? 41:58,C.white,.medium,minimum:0.49)
+                Text(time(now,seconds:seconds)).clockType(dial ? 38:58,C.white,.medium,minimum:0.49)
                     .frame(maxWidth:.infinity,alignment:.leading)
                 Text(dateLabel(now)).clockType(14,C.gray,.medium)
                 ClockRail(fraction:ClockMath.progress(.day,now),tint:C.gold,count:24)
                     .frame(height:8).padding(.top,4)
             }
-        }.frame(width:313)
+        }
     }
     func simple(_ now:Date)->some View {
         let index=ClockTypeChoice.index(tile.options["design"])
@@ -51,7 +51,7 @@ extension ClockTile {
                 .tracking(-3).lineLimit(1).minimumScaleFactor(0.4).monospacedDigit()
                 .contentTransition(moving ? .numericText():.identity)
                 .animation(moving ? .easeOut(duration:0.18):nil,value:time(now))
-                .frame(width:308,height:120).contentShape(Rectangle())
+                .frame(maxWidth:.infinity).frame(height:120).contentShape(Rectangle())
         }.help(title)
         .contextMenu {
             Button(orbitText("Varsayılana dön","Restore default")) {tile.options["design"]=nil}
@@ -68,19 +68,19 @@ extension ClockTile {
                 if !suffix.isEmpty {Text(suffix).clockType(14,C.ember)}
                 Spacer(minLength:0)
                 forms
-            }.frame(width:302,height:30)
+            }.padding(.horizontal,5).frame(height:30)
             HStack(spacing:7) {
                 ForEach(groups.indices,id:\.self) {i in
                     ClockFlap(number:groups[i],ink:i==2 ? Color.rgb(0xff8661):.white,compact:seconds,
                               reduceMotion:reduceMotion || !visible)
                 }
-            }.frame(width:314,height:99)
+            }.frame(height:ClockFlap.height)
         }
     }
     func words(_ now:Date)->some View {
         let english=OrbitLanguage.english
         let clock=WordReading(at:now,english:english)
-        return VStack(spacing:10) {
+        return VStack(spacing:8) {
             HStack {
                 Text(time(now)).clockType(24,C.white,.medium)
                 Spacer()
@@ -92,12 +92,12 @@ extension ClockTile {
                     HStack(spacing:11) {
                         ForEach(clock.rows[i],id:\.self) {word in
                             let active=clock.lit[i].contains(word)
-                            Text(word).font(.system(size:17.6,weight:.bold,design:.monospaced))
-                                .tracking(1.45).lineLimit(1).minimumScaleFactor(0.68)
+                            Text(word).font(.system(size:16,weight:.bold,design:.monospaced))
+                                .tracking(1.3).lineLimit(1).minimumScaleFactor(0.68)
                                 .foregroundStyle(active ? (i<4 ? C.ice:C.white):C.white.opacity(0.24))
                                 .animation(moving ? .easeInOut(duration:0.2):nil,value:active)
                         }
-                    }.frame(width:311,height:22)
+                    }.frame(maxWidth:.infinity).frame(height:20)
                 }
                 }.contentShape(Rectangle())
             }.accessibilityLabel(clock.phrase).accessibilityValue(time(now))
@@ -109,8 +109,8 @@ extension ClockTile {
                 ForEach(0..<4,id:\.self) {i in
                     Circle().fill(i<clock.remainder ? C.ice:C.track).frame(width:6,height:6)
                 }
-            }.frame(height:13).accessibilityHidden(true)
-        }.frame(width:308)
+            }.frame(height:10).accessibilityHidden(true)
+        }.padding(.horizontal,4)
     }
 }
 
@@ -184,7 +184,7 @@ private struct PrecisionDial:View {
                 for i in 0..<60 {
                     let major=i%5==0
                     var path=Path()
-                    path.move(to:.init(x:0,y:major ? -r+14:-r+8))
+                    path.move(to:.init(x:0,y:major ? -r+13:-r+8))
                     path.addLine(to:.init(x:0,y:-r+4))
                     ctx.stroke(path,with:.color(major ? C.gold:C.gray.opacity(0.5)),
                                style:.init(lineWidth:major ? 2.6:1,lineCap:.round))
@@ -198,9 +198,9 @@ private struct PrecisionDial:View {
                 let minute=Double(parts.minute ?? 0)+(seconds ? second/60:0)
                 let hour=Double(parts.hour ?? 0)+minute/60
                 ZStack {
-                    arm(6,36,hour*30,C.white)
-                    arm(3.5,50,minute*6,C.white)
-                    if seconds {arm(1.4,57,second*6,C.ember)}
+                    arm(6,34,hour*30,C.white)
+                    arm(3.5,47,minute*6,C.white)
+                    if seconds {arm(1.4,54,second*6,C.ember)}
                     Circle().fill(C.ember).frame(width:10,height:10)
                     Circle().fill(C.black).frame(width:4,height:4)
                 }
@@ -213,6 +213,7 @@ private struct PrecisionDial:View {
 }
 
 private struct ClockFlap:View {
+    static let height:CGFloat=94
     let number:String
     let ink:Color
     let compact:Bool
@@ -223,12 +224,12 @@ private struct ClockFlap:View {
         ZStack {
             RoundedRectangle(cornerRadius:14,style:.continuous)
                 .fill(.linearGradient(colors:[Color.rgb(0x34363e),Color.rgb(0x191a20)],startPoint:.top,endPoint:.bottom))
-            Text(text).font(.system(size:compact ? 68:80,weight:.semibold))
+            Text(text).font(.system(size:compact ? 62:78,weight:.semibold))
                 .tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(ink)
         }
     }
     private func half(_ text:String,top:Bool)->some View {
-        face(text).mask {Rectangle().frame(height:49.5).offset(y:top ? -24.75:24.75)}
+        face(text).mask {Rectangle().frame(height:Self.height/2).offset(y:(top ? -1:1)*Self.height/4)}
     }
     var body:some View {
         ZStack {

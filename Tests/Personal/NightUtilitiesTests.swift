@@ -30,8 +30,7 @@ final class NightUtilitiesTests: XCTestCase {
 
     func testBannerFitsPersonalGrid() {
         for panel in [PanelID.files, .audio, .clipboard] {
-            XCTAssertEqual(panel.size.width, 252)
-            XCTAssertEqual(panel.size.height, 118)
+            XCTAssertEqual(panel.size, WidgetSize.wide.size)
         }
     }
 }

@@ -105,9 +105,7 @@ final class Tile: ObservableObject, Identifiable {
     var tint: Color { finish == .pearl ? accent.color.mix(with: .black, by: 0.26) : accent.color }
     var title: String { label.isEmpty ? (panel?.name ?? kind.localizedToolName) : label }
     var size: CGSize {
-        if let inkDesign {return inkDesign.cardSize}
-        if let panel { return panel == .timer && compact ? Metrics.grid(1,1) : panel.size }
-        return kind.toolSize
+        inkDesign?.cardSize ?? panel?.size ?? kind.toolSize
     }
     var scaled: CGSize { CGSize(width: size.width * scale, height: size.height * scale) }
     var record: Record {

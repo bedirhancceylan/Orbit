@@ -87,7 +87,7 @@ struct SensorTool: View {
                 VStack(spacing: 4) {
                     Label(data.localAddress ?? orbitText("Ağ etkinliği", "Network Activity"), systemImage: "network")
                         .font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .frame(width: 310, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     NetworkTrafficFace(frame: data.traffic ?? .warming, style: .tool, interactive: refresh != nil)
                 }
             case .system: SensorSystem(data: data, compact: false)
@@ -106,7 +106,7 @@ struct SensorTool: View {
             default: EmptyView()
             }
         }
-        .frame(width: 324, height: 148)
+        .frame(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height)
     }
 }
 
@@ -119,6 +119,6 @@ struct SensorInk: View {
             else { SensorCPU(data: data, ink: true) }
         }
         .environment(\.colorScheme, .dark)
-        .frame(width: 320, height: 168)
+        .frame(width: WidgetSize.width, height: WidgetSize.wide.height)
     }
 }

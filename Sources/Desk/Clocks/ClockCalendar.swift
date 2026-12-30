@@ -24,7 +24,7 @@ extension ClockTile {
         let key=ClockMath.dayKey(date,calendar:cal)
         let weekdays=OrbitLanguage.english ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]:["Paz","Pzt","Sal","Çar","Per","Cum","Cmt"]
         let names=(0..<7).map{weekdays[(cal.firstWeekday-1+$0)%7]}
-        return VStack(spacing:8) {
+        return VStack(spacing:6) {
             HStack(spacing:4) {
                 Text(OrbitFormat.current.date(month.start,template:"MMMM y"))
                     .clockType(21,C.white,.semibold,minimum:0.68)
@@ -34,10 +34,10 @@ extension ClockTile {
                     .clockType(13,C.mint).frame(width:50,height:29)
                 button("chevron.right",orbitText("Sonraki ay","Next month"),size:29){monthDelta+=1}
             }.frame(height:33)
-            Grid(horizontalSpacing:1,verticalSpacing:2) {
+            Grid(horizontalSpacing:1,verticalSpacing:1) {
                 GridRow {
                     ForEach(names,id:\.self) {name in
-                        Text(name).clockType(12,C.gray).frame(width:43,height:20)
+                        Text(name).clockType(12,C.gray).frame(maxWidth:.infinity).frame(height:18)
                     }
                 }
                 ForEach(0..<6,id:\.self) {row in
@@ -45,7 +45,7 @@ extension ClockTile {
                         ForEach(0..<7,id:\.self) {column in
                             if let day=month.days[row*7+column] {
                                 dayButton(day,cal:cal,selected:date,now:now,weekend:cal.isDateInWeekend(day))
-                            } else {Color.clear.frame(width:43,height:31)}
+                            } else {Color.clear.frame(maxWidth:.infinity).frame(height:29)}
                         }
                     }
                 }
@@ -57,8 +57,8 @@ extension ClockTile {
                     .background(C.plate,in:RoundedRectangle(cornerRadius:10))
                     .clockInput(instant==nil)
                 ClockAgenda(date:date,preview:tile.isPreview)
-            }.frame(height:36)
-        }.frame(width:308)
+            }.frame(height:34)
+        }
     }
     private func dayButton(_ date:Date,cal:Calendar,selected:Date,now:Date,weekend:Bool)->some View {
         let active=cal.isDate(date,inSameDayAs:selected),today=cal.isDate(date,inSameDayAs:now)
@@ -66,13 +66,13 @@ extension ClockTile {
         return Button {selectedDay=date} label:{
             Text("\(cal.component(.day,from:date))")
                 .clockType(15,active ? C.black:weekend ? C.gray:C.white,active || today ? .bold:.medium)
-                .frame(width:30,height:30)
+                .frame(width:28,height:28)
                 .background(active ? C.mint:Color.clear,in:Circle())
                 .overlay(Circle().strokeBorder(today ? C.mint:.clear,lineWidth:1.35))
                 .overlay(alignment:.bottom) {
                     if note {Circle().fill(active ? C.black:C.ice).frame(width:3,height:3).padding(.bottom,2)}
                 }
-                .frame(width:43,height:31).contentShape(Rectangle())
+                .frame(maxWidth:.infinity).frame(height:29).contentShape(Rectangle())
         }.accessibilityLabel(OrbitFormat.current.date(date,template:"d MMMM y") +
                     (note ? orbitText(" · not var"," · has note"):""))
         .accessibilityAddTraits(active ? .isSelected:[])
@@ -99,9 +99,9 @@ extension ClockTile {
                 zones(cities,reference:reference)
             } else {
                 ScrollView {zones(cities,reference:reference).scrollTargetLayout()}
-                    .frame(height:264).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
+                    .frame(maxHeight:.infinity).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
             }
-        }.frame(width:306,height:309,alignment:.top)
+        }.frame(maxHeight:.infinity,alignment:.top)
     }
 
     private func zones(_ cities:[String],reference:ClockReference)->some View {
@@ -113,7 +113,7 @@ extension ClockTile {
                 HStack(spacing:7) {
                     if let zone {
                         let delta=reference.difference(to:zone)
-                        CityDial(date:now,zone:zone).frame(width:44,height:44).accessibilityHidden(true)
+                        CityDial(date:now,zone:zone).frame(width:42,height:42).accessibilityHidden(true)
                         VStack(alignment:.leading,spacing:4) {
                             Text(city).clockType(16,C.white,.semibold,minimum:0.71).help(city)
                             Text(delta).clockType(13,C.gray,.medium).help(delta)
@@ -131,7 +131,7 @@ extension ClockTile {
                     button("minus",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
                         tile.options["zones"]=cities.filter{$0 != code}.joined(separator:",")
                     }
-                }.frame(height:66)
+                }.frame(height:60)
                 .overlay(alignment:.bottom){if cities.last != code {Divider()}}
             }
         }

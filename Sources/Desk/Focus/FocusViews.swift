@@ -78,12 +78,12 @@ struct FocusFace: View {
             let done = timer.phase == .finished
             ZStack {
                 GaugeRing(value:timer.ringing ? 1 : timer.fraction(at:date),color:tint,width:2.5,track:.white.opacity(0.13))
-                    .frame(width:59,height:59).position(x:42,y:42)
+                    .frame(width:62,height:62).position(x:45,y:47)
                 Button { tile.toggleInstalledTimer() } label: {
                     Image(systemName:timer.running ? "pause.fill" : timer.ringing ? "stop.fill" : "play.fill")
                         .font(.system(size:16,weight:.semibold)).offset(x:timer.running || timer.ringing ? 0 : 1)
                         .frame(width:55,height:55).contentShape(Circle())
-                }.accessibilityLabel(action).help(action).position(x:42,y:42)
+                }.accessibilityLabel(action).help(action).position(x:45,y:47)
                 Button { if !tile.isPreview { details = true } } label: {
                     VStack(alignment:.leading,spacing:2) {
                         Text(timer.display(at:date)).font(.system(size:29,weight:.semibold,design:.rounded))
@@ -92,12 +92,12 @@ struct FocusFace: View {
                             .lineLimit(2).minimumScaleFactor(0.84).foregroundStyle(.white.opacity(0.8))
                     }.frame(width:123,height:64,alignment:.leading).contentShape(Rectangle())
                 }.popover(isPresented:$details) { FocusSettingsPanel(tile:tile) }
-                    .help(tile.studyLabel + " · " + orbitText("Konu, süre ve geçmiş","Topic, duration and history")).position(x:144,y:41)
+                    .help(tile.studyLabel + " · " + orbitText("Konu, süre ve geçmiş","Topic, duration and history")).position(x:147,y:46)
                 Button { if !tile.isPreview { tile.reset() } } label: {
                     Image(systemName:"arrow.counterclockwise").font(.system(size:16))
                     .frame(width:34,height:42).contentShape(Rectangle())
                 }.opacity(timer.phase == .ready ? 0.36 : 0.84)
-                    .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:223,y:43)
+                    .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:223,y:47)
                 HStack(spacing:6) {
                     if done {
                         Button(action) { tile.toggleInstalledTimer() }
@@ -110,8 +110,8 @@ struct FocusFace: View {
                         preset(50,10)
                         preset(0,0)
                     }
-                }.frame(width:226,height:28).position(x:126,y:92)
-            }.frame(width:252,height:118)
+                }.frame(width:226,height:28).position(x:126,y:103)
+            }.frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         }.buttonStyle(.plain).allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
     }
     private var action:String {

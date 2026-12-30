@@ -130,7 +130,7 @@ struct WorkConverter:View {
 
     var body:some View {
         let output=converted(to)
-        return VStack(spacing:10) {
+        return VStack(spacing:8) {
             HStack {
                 Text(orbitText("Birim çevirici","Unit converter")).workType(18,WorkInk.white,.semibold)
                 Spacer()
@@ -171,7 +171,7 @@ struct WorkConverter:View {
             WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc") {
                 if let output {workCopy(output.full)}
             }.disabled(output==nil)
-        }.frame(width:310,height:310)
+        }
     }
     private func block(_ unit:WorkUnit,source:Bool,@ViewBuilder content:()->some View)->some View {
         let title=source ? orbitText("Kaynak","From"):orbitText("Hedef","To")

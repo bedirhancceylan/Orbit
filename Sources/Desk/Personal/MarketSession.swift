@@ -158,7 +158,7 @@ struct MarketCard<Content:View>:View {
     var body:some View {
         ZStack {
             if tile.isPreview || session.hasData {
-                content(artworkPhase).frame(width:252, height:92).position(x:126, y:46)
+                content(artworkPhase).frame(width:252, height:100).position(x:126, y:54)
                 VStack {
                     Spacer()
                     HStack(spacing:4) {
@@ -179,7 +179,7 @@ struct MarketCard<Content:View>:View {
                             else {Image(systemName:session.connected || tile.isPreview ? "arrow.clockwise":"link").frame(width:22,height:20)}
                         }.help(session.issue ?? (session.connected ? orbitText("Yenile","Refresh"):orbitText("Otomatik bağlan","Connect automatically")))
                     }.font(.system(size:10.5,weight:.medium))
-                }.padding(.horizontal,15).padding(.bottom,3)
+                }.padding(.horizontal,15).padding(.bottom,6)
             } else {
                 VStack(alignment:.leading,spacing:6) {
                     HStack {
@@ -208,7 +208,7 @@ struct MarketCard<Content:View>:View {
                 }.padding(.horizontal,16)
             }
         }
-        .frame(width:252,height:118)
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .background {
             if tile.finish.surface != .clear {
                 let dark = tile.finish.surface == .dusk

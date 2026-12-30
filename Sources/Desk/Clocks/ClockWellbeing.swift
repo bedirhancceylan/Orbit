@@ -81,7 +81,7 @@ extension ClockTile {
                 breakRow("eye",orbitText("Göz molası","Eye break"),elapsed,eyes,C.ice,nextEye)
                 breakRow("figure.stand",orbitText("Ayağa kalk","Stand up"),elapsed,stand,C.violet,!nextEye)
             }
-        }.padding(.horizontal,7)
+        }.padding(.horizontal,2)
         .onChange(of:visible){_,_ in lastStep=nil}
         .onChange(of:run.running){_,_ in lastStep=nil}
         .onChange(of:elapsed,initial:true) {_,current in
@@ -105,10 +105,10 @@ extension ClockTile {
                 let interval=period/60
                 Text(orbitText("\(interval) dakikada bir",interval==1 ? "Every minute":"Every \(interval) minutes"))
                     .clockType(12,C.gray,.medium)
-            }.frame(width:106,alignment:.leading)
+            }.frame(width:102,alignment:.leading)
             ClockRail(fraction:Double(elapsed%period)/Double(period),tint:color,count:16).frame(height:14)
             Text(ClockMath.mmss(Double(period-elapsed%period)))
-                .clockType(first ? 21:15,first ? color:C.gray).frame(width:74,alignment:.trailing)
+                .clockType(first ? 21:15,first ? color:C.gray).frame(width:66,alignment:.trailing)
         }.frame(height:34).accessibilityElement(children:.combine)
     }
 
@@ -120,7 +120,7 @@ extension ClockTile {
         let duration=min(15,max(1,int("minutes",2)))*60
         let completed=passed>=Double(duration)
         let phase=OrbitLanguage.english ? ["Inhale","Hold","Exhale","Rest"]:["Nefes al","Tut","Nefes ver","Bekle"]
-        return HStack(spacing:14) {
+        return HStack(spacing:12) {
             ZStack {
                 TimelineView(.animation(minimumInterval:1/60,paused:!moving || !running)) { frame in
                     let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
@@ -132,7 +132,7 @@ extension ClockTile {
                 } else {
                     Image(systemName:"wind").font(.system(size:25,weight:.medium)).foregroundStyle(C.ice)
                 }
-            }.frame(width:112,height:112)
+            }.frame(width:104,height:104)
             VStack(alignment:.leading,spacing:8) {
                 HStack(spacing:6) {
                     if running {
@@ -166,7 +166,7 @@ extension ClockTile {
                     weekBars(now,minimum:60)
                 }
             }
-        }.padding(.horizontal,7)
+        }.padding(.horizontal,2)
         .onChange(of:completed) {_,finished in
             guard finished,let breathStart else{return}
             recordBreathing(breathStart,seconds:duration)
@@ -203,7 +203,7 @@ extension ClockTile {
         let state=ClockWater(count:int(key,0),goal:tile.options["goal"])
         let count=state.count,fraction=state.level
         let add=orbitText("Bir bardak ekle","Add a glass")
-        return HStack(spacing:19) {
+        return HStack(spacing:16) {
             Button {
                 guard live else{return}
                 tile.options[key]=String(min(Int(Int32.max),count+1))
@@ -232,7 +232,7 @@ extension ClockTile {
                 Text(orbitText("Bardak · Son 7 gün","Glasses · Last 7 days")).clockType(13,C.gray,.medium)
                 weekBars(now,minimum:state.goal ?? 1)
             }
-        }.padding(.horizontal,7)
+        }.padding(.horizontal,2)
     }
 
     private func weekBars(_ now:Date,minimum:Int)->some View {

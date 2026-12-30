@@ -42,12 +42,10 @@ struct DialComparison: View {
         .background(Color.rgb(0x1b1e41))
     }
     private func example(_ width: CGFloat) -> some View {
-        var r = PanelID.timer.record()
-        r.compact = width == 96
-        let t = Tile(r,preview:true)
-        return WidgetSurface(size:t.size,style:.liquid) { Dial(tile:t) }
+        let t = Tile(PanelID.timer.record(style:.liquid),preview:true)
+        return Card(tile:t)
             .scaleEffect(width / t.size.width)
-            .frame(width:width,height:width == 296 ? 139 : 96)
+            .frame(width:width,height:width * t.size.height / t.size.width)
     }
 }
 
@@ -129,13 +127,13 @@ struct Panorama: View {
         room.social=offline
         try capture(FirstLogin(desk:room,social:offline,stored:nil).environment(\.colorScheme,.dark),width:510,height:616,name:"FirstLogin")
         let limitTile=Tile(PanelID.limits.record(style:.dusk),preview:true)
-        try capture(Card(tile:limitTile,shadow:false),width:386,height:252,name:"Limits")
+        try capture(Card(tile:limitTile,shadow:false),width:limitTile.size.width,height:limitTile.size.height,name:"Limits")
         let signIn=Community(focus:room.focus,serviceURL:"https://orbit.example.invalid",fetchOptions:{_ in CommunityResponse(version:1,emailEnabled:true,googleEnabled:true)})
         try capture(CommunitySheet(desk:room,model:offline).environment(\.colorScheme,.dark),width:510,height:588,name:"Community")
         try capture(CommunitySheet(desk:room,model:signIn).environment(\.colorScheme,.light),width:510,height:588,name:"Login")
         try capture(PlaceBrowser(current:nil,shortcuts:PlaceMatch.shortcuts,needsZone:false,choose:{_ in},close:{}).environment(\.colorScheme,.dark),width:345,height:452,name:"Cities")
         let focusDesk=ZStack{OrbitBackdrop(mode:0);HStack(spacing:16){Card(tile:personal);Card(tile:Tile(PanelID.desk.record()))}}
-        try capture(focusDesk,width:714,height:312,name:"Company")
+        try capture(focusDesk,width:716,height:380,name:"Company")
         let signup=[PanelID.radar,.stock,.currency,.files,.clipboard,.music].map{Tile($0.record())}
         let join=ZStack{
             OrbitBackdrop()
@@ -145,7 +143,7 @@ struct Panorama: View {
                 VStack(spacing:16){Card(tile:signup[3]);Card(tile:signup[4])}
             }
         }
-        try capture(join.environment(\.colorScheme,.dark),width:846,height:310,name:"Join")
+        try capture(join.environment(\.colorScheme,.dark),width:1052,height:412,name:"Join")
         library.firstRun=true
         try capture(Library(desk:library).environment(\.colorScheme,.light),width:940,height:716,name:"Welcome")
         library.firstRun=false

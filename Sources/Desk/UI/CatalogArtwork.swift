@@ -18,7 +18,6 @@ extension Tile {
     var example:Tile {
         var row=Record(kind:kind,finish:finish,accent:accent,options:options.filter{Self.faceOptions.contains($0.key)})
         row.panel=panel
-        row.compact=compact
         let copy=Tile(row,preview:true,example:true)
         if panel == .timer,inkDesign != nil {copy.timer.configure(seconds:1500)}
         return copy

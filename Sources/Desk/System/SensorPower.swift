@@ -192,7 +192,8 @@ struct SensorBattery: View {
                     .font(.system(size: 15, weight: .medium))
             }
         }.foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.72)
-            .frame(width: ink ? 320 : 324, height: ink ? 168 : 148)
+            .frame(width: ink ? WidgetSize.width : WidgetSize.wide.content.width,
+                   height: ink ? WidgetSize.wide.height : WidgetSize.wide.content.height)
             .background(ink ? p.background : Color.clear)
     }
 

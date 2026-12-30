@@ -244,7 +244,8 @@ struct SensorCPU: View {
                 }.accessibilityHint(action)
             } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
         }.foregroundStyle(p.text).buttonStyle(.plain)
-            .frame(width: ink ? 320 : 252, height: ink ? 168 : 118)
+            .frame(width: ink ? WidgetSize.width : WidgetSize.sheetWidth,
+                   height: ink ? WidgetSize.wide.height : WidgetSize.wide.sheet.height)
             .background(ink ? p.background : Color.clear)
     }
 }
@@ -259,7 +260,7 @@ private struct SensorProcesses: View {
         Group {
             if let reading = session.snapshot { SensorActivity(data: reading, compact: false) }
             else { Text(SystemText.wait) }
-        }.frame(width: 324, height: 148).padding(14)
+        }.frame(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height).padding(WidgetSize.inset)
             .background(MeterVisibility(visible: $visible))
             .onChange(of: visible, initial: true) { _, active in
                 session.observe(client, query: .activity, enabled: active)

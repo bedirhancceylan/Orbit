@@ -93,14 +93,12 @@ private struct CatalogLook:Hashable {
     let finish:Finish
     let accent:Accent
     let mode:String
-    let compact:Bool
     let english:Bool
     init(_ tile:Tile) {
         entry=CatalogEntry(tile)
         finish=tile.finish
         accent=tile.accent
         mode=tile.mode
-        compact=tile.compact
         english=OrbitLanguage.english
     }
 }
