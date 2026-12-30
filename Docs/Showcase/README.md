@@ -52,6 +52,12 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçe
 
 [Katalog](Katalog.md) · [Kart kataloğu](../Catalog.md) · [Masaüstü yerleşimi](Masaustu.md#konum) · [Çalışma geçmişi](Baslangic.md#gecmis) · [Geliştirici notları](Gelistirme.md)
 
+### [GitHub deposu, Açık PR’lar ve web kaynakları](WebKaynaklari.md) · macOS
+
+[<img src="assets/screens/web-kaynaklari.png" width="252" alt="Örnek GitHub deposunda yalnızca 53 numaralı kayıt Bu listede yeni işareti taşıyor">](WebKaynaklari.md)
+
+Aynı depoyu yenilediğinde ilk sayfaya hangi kayıtların geldiğini gör. Bir sitenin son yanıtlarını karşılaştır, RSS veya Atom başlıklarını oku ya da seçtiğin sayfayı masanda aç.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek

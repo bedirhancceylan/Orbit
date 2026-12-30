@@ -4,11 +4,11 @@ enum DevSourceError: LocalizedError {
     case invalidRepo, invalidURL, unreadable, tooLarge, status(Int)
     var errorDescription: String? {
         switch self {
-        case .invalidRepo: return "Herkese açık bir sahip/depo adı gir."
-        case .invalidURL: return "Sorgu, kimlik bilgisi veya # bölümü içermeyen bir HTTPS adresi gir."
-        case .unreadable: return "Kaynağın biçimi desteklenmiyor."
-        case .tooLarge: return "Yanıt 4 MB sınırını aştı."
-        case let .status(code): return "HTTP \(code) · Adresi ve erişim sınırını kontrol et."
+        case .invalidRepo: return orbitText("Herkese açık bir sahip/depo adı gir.","Enter a public owner/repository.")
+        case .invalidURL: return orbitText("Sorgu, giriş bilgisi veya # içermeyen bir HTTPS adresi gir.","Enter an HTTPS address without credentials, a query or #.")
+        case .unreadable: return orbitText("Kaynağın biçimi desteklenmiyor.","Source format not supported.")
+        case .tooLarge: return orbitText("Yanıt 4 MB sınırını aştı.","Response exceeds 4 MB.")
+        case let .status(code): return "HTTP \(code) · "+orbitText("Adresi ve erişimi kontrol et.","Check the address and access.")
         }
     }
 }
@@ -17,6 +17,18 @@ struct DevEntry: Equatable {
     var title: String
     var detail: String?
     var url: URL?
+    var stableID: Int64?
+    var number: Int?
+    var author: String?
+    var draft = false
+    var publicationDate: Date?
+    var caption: String? {
+        guard let number else {
+            return publicationDate.map{OrbitFormat.current.date($0,template:"d MMM y")}
+        }
+        let byline=author.flatMap{$0.isEmpty ? nil:" · @"+$0} ?? ""
+        return "#\(number)"+byline+(draft ? orbitText(" · Taslak"," · Draft"):"")
+    }
 }
 
 enum DevService {
@@ -27,6 +39,7 @@ enum DevService {
     struct Issue: Decodable {
         struct Marker: Decodable {}
         struct User: Decodable { let login: String }
+        let id: Int64?
         let number: Int
         let title: String
         let user: User?
@@ -35,6 +48,9 @@ enum DevService {
     }
     struct Result {
         var repo: Repo?
+        var metadataError: DevFailure?
+        var listError: DevFailure?
+        var feedTitle: String?
         var entries: [DevEntry] = []
         var statusCode: Int?
         var latency: Int?
@@ -64,14 +80,15 @@ enum DevService {
     static func githubEntries(_ data: Data, repo: String, pulls: Bool) throws -> [DevEntry] {
         let repo = try repoName(repo)
         let decoded = try JSONDecoder().decode([Issue].self, from: data)
-        guard decoded.allSatisfy({ $0.number > 0 && !$0.title.isEmpty }) else { throw OrbitNetworkError.malformed }
+        guard decoded.allSatisfy({ $0.number > 0 && !$0.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }) else { throw OrbitNetworkError.malformed }
         return decoded.compactMap { item in
             guard pulls || item.pull_request == nil else { return nil }
             let page = pulls ? "pull" : "issues"
             let url = URL(string: "https://github.com/\(repo)/\(page)/\(item.number)")
             let author = item.user.map { " · @" + $0.login } ?? ""
             let draft = item.draft == true ? " · Taslak" : ""
-            return DevEntry(title: item.title, detail: "#\(item.number)" + author + draft, url: url)
+            return DevEntry(title: item.title, detail: "#\(item.number)" + author + draft, url: url,
+                            stableID: item.id, number: item.number, author: item.user?.login,draft: item.draft == true)
         }
     }
 
@@ -81,19 +98,38 @@ enum DevService {
         case .github, .pulls:
             let repo = try repoName(source), pulls = kind == .pulls
             let base = "https://api.github.com/repos/" + repo
+            // The summary and page can fail independently. Never turn an
+            // unreadable page into an empty list or retry it for comparison.
             if !pulls {
-                let metadata = try await network.data(endpoint(base),as:.json)
-                guard let info = try? JSONDecoder().decode(Repo.self, from: metadata), info.forks_count >= 0,
-                      info.stargazers_count >= 0, !info.default_branch.isEmpty else { throw OrbitNetworkError.malformed }
-                result.repo = info
+                let request=OrbitNetwork.Request(url:try endpoint(base),format:.json)
+                do {
+                    let metadata = try await network.fetch(request).body
+                    guard let info = try? JSONDecoder().decode(Repo.self, from: metadata), info.forks_count >= 0,
+                          info.stargazers_count >= 0, !info.default_branch.isEmpty else { throw OrbitNetworkError.malformed }
+                    result.repo = info
+                } catch {
+                    try Task.checkCancellation()
+                    if error is CancellationError {throw error}
+                    result.metadataError=await DevFailure.read(error,for:request,network:network)
+                }
             }
+            try Task.checkCancellation()
             let path = pulls ? "/pulls" : "/issues"
-            let data = try await network.data(endpoint(base + path),as:.json)
-            guard let entries = try? githubEntries(data,repo:repo,pulls:pulls) else { throw OrbitNetworkError.malformed }
-            result.entries = entries
+            let request=OrbitNetwork.Request(url:try endpoint(base+path),format:.json)
+            do {
+                let data=try await network.fetch(request).body
+                guard let entries=try? githubEntries(data,repo:repo,pulls:pulls) else {throw OrbitNetworkError.malformed}
+                result.entries=entries
+            } catch {
+                try Task.checkCancellation()
+                if error is CancellationError {throw error}
+                result.listError=await DevFailure.read(error,for:request,network:network)
+            }
         case .news:
             let url = try endpoint(source)
-            result.entries = try DevFeed.entries(try await network.data(url,as:.xml),base:url)
+            let page = try DevFeed.page(try await network.data(url,as:.xml),base:url)
+            result.feedTitle=page.title
+            result.entries=page.entries
             guard !result.entries.isEmpty else { throw OrbitNetworkError.empty }
         case .uptime:
             let request = OrbitNetwork.Request(url:try endpoint(source),format:.status)
@@ -112,12 +148,17 @@ final class DevFeed: NSObject, XMLParserDelegate {
     private var stack: [String] = []
     private var itemDepth = 0
     private var title = "", target = "", date = ""
+    private var sourceTitle = ""
     private var rootKnown = false
     private let base: URL
 
     private init(_ url: URL) { base = url }
 
     static func entries(_ data: Data, base: URL) throws -> [DevEntry] {
+        try page(data,base:base).entries
+    }
+
+    static func page(_ data: Data, base: URL) throws -> (title:String?,entries:[DevEntry]) {
         guard let text = String(data: data, encoding: .utf8), !text.contains("\0"),
               !text.contains("<!DOCTYPE"), !text.contains("<!ENTITY") else { throw DevSourceError.unreadable }
         let feed = DevFeed(base)
@@ -126,7 +167,8 @@ final class DevFeed: NSObject, XMLParserDelegate {
         parser.shouldResolveExternalEntities = false
         parser.externalEntityResolvingPolicy = .never
         guard parser.parse(), feed.rootKnown else { throw DevSourceError.unreadable }
-        return feed.entries
+        let title=feed.sourceTitle.trimmingCharacters(in:.whitespacesAndNewlines)
+        return (title.isEmpty ? nil:String(title.prefix(120)),feed.entries)
     }
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                 qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
@@ -142,6 +184,10 @@ final class DevFeed: NSObject, XMLParserDelegate {
         }
     }
     func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if itemDepth==0,(stack==["rss","channel","title"] || stack==["feed","title"] || stack==["rdf:rdf","channel","title"]) {
+            if sourceTitle.count<120 {sourceTitle+=String(string.prefix(120))}
+            return
+        }
         guard itemDepth > 0 && stack.count == itemDepth + 1 else { return }
         switch stack.last {
         case "title": title += string
@@ -161,10 +207,26 @@ final class DevFeed: NSObject, XMLParserDelegate {
         guard entries.count < 40, !title.isEmpty else { return }
         let raw = target.trimmingCharacters(in: .whitespacesAndNewlines)
         var link: URL?
-        if !raw.isEmpty, let candidate = URL(string: raw, relativeTo: base)?.absoluteURL,
-           candidate.scheme == "https", candidate.host != nil, candidate.user == nil, candidate.password == nil {
+        if !raw.isEmpty,raw.count<=2048,!raw.contains("\\"),!raw.contains(where: \.isWhitespace), let candidate = URL(string: raw, relativeTo: base)?.absoluteURL,
+           candidate.scheme == "https", candidate.host?.isEmpty == false, candidate.user == nil, candidate.password == nil,
+           (1...65535).contains(candidate.port ?? 443) {
             link = candidate
         }
-        entries.append(.init(title: String(title.prefix(400)), detail: date.isEmpty ? nil : String(date.prefix(64)), url: link))
+        entries.append(.init(title: String(title.prefix(400)), detail: date.isEmpty ? nil : String(date.prefix(64)), url: link,
+                             publicationDate:Self.published(date)))
+    }
+
+    private static func published(_ raw:String)->Date? {
+        let value=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !value.isEmpty,value.count<=64 else{return nil}
+        if let date=ISO8601DateFormatter().date(from:value) {return date}
+        let reader=DateFormatter()
+        reader.locale=Locale(identifier:"en_US_POSIX")
+        reader.timeZone = .gmt
+        for pattern in ["EEE, d MMM yyyy HH:mm:ss Z","d MMM yyyy HH:mm:ss Z","yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"] {
+            reader.dateFormat=pattern
+            if let date=reader.date(from:value) {return date}
+        }
+        return nil
     }
 }
