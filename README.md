@@ -6,9 +6,9 @@
 
 Bir işe başlamak için gerekenleri masaüstüne yerleştir. **Ders Odak** ile bir tur başlat, **Not**’a sıradaki adımı yaz, molada **Müzik**’ten parçayı değiştir. Yeni bir kart eklemek istediğinde kataloğu aç.
 
-[Kartlara göz at](Docs/Showcase/README.md) · [Mac’e kur](Docs/Distribution.md) · [Windows’ta başla](Windows/README.md)
+[Kartlara göz at](Docs/Showcase/README.md) · [Mac’e kur](Docs/Distribution.md) · [Windows’ta başla](Windows/README.md) · [Windows kartlarını incele](Docs/Showcase/WindowsKartlari.md)
 
-Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçeneği var. Mac’te **Seçki → Yeni** altında Boşluğum, Dosya İskelesi, Ortak Saat ve Metin Merceği’ni bulabilirsin.
+Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var. Mac’te **Seçki → Yeni** altında Boşluğum, Dosya İskelesi, Ortak Saat ve Metin Merceği’ni bulabilirsin.
 
 ## İlk düzenini kur
 
@@ -33,7 +33,7 @@ Yakınlar isteğe bağlıdır. Hesap açmadan çalışır. Durumlar şifrelenere
 | | macOS | Windows |
 | --- | --- | --- |
 | Arayüz | SwiftUI ve AppKit | Java 17 ve Swing |
-| Katalog | 12 kategori, 116 görünüm | 40 kart türü, 46 görünüm |
+| Katalog | 12 kategori, 116 görünüm | 41 kart türü, 47 görünüm |
 | Çalıştırma | macOS 15+, Apple Silicon ve Intel için tek DMG | Java 17+ ile taşınabilir ZIP veya Windows’ta derlenen çalışma ortamı dahil uygulama |
 | Yerleşim | Finder, ⌘ ile seçim, grup taşıma | Explorer, Ctrl ile seçim, grup taşıma |
 | Müzik | Apple Music ve Spotify | Windows medya oturumunu destekleyen oynatıcılar |
@@ -53,7 +53,7 @@ Her kullanıcı kendi düzeniyle başlar. Mac paketi hesap, dosya listesi, anaht
 
 [![Windows’ta Seçki ve kart ekleme](Docs/Showcase/assets/next/windows.webp)](Docs/Showcase/Windows.md)
 
-**Seçki** altı kartı, **Tümü** 46 görünümü gösterir. **Yakınlar** kartını **Ders** altında bulabilirsin. Eşleşme ekranını karttan, sistem tepsisinden veya **Arkadaşlar** menüsünden aç.
+**Seçki** altı kartı, **Tümü** 47 görünümü gösterir. **Ders** bölümünde **Yakınlar** ve **Çalışma ritmi**’ni bulabilirsin. Eşleşme ekranını karttan, sistem tepsisinden veya **Arkadaşlar** menüsünden aç.
 
 Taşınabilir arşivi bir klasöre çıkar ve **Orbit.cmd** dosyasını çalıştır. Java 17 veya daha yenisi gerekir. Windows’ta tam JDK ile PowerShell üzerinden `./Windows/build.ps1` çalıştırıldığında `dist/Orbit-Windows.zip` içine çalışma ortamı da eklenir. macOS’ta `bash Windows/portable.sh` ile Java testlerini çalıştırıp `dist/Orbit-Windows-Portable.zip` oluşturabilirsin. [Paketler ve desteklenen işlevler](Windows/README.md)
 

@@ -1,6 +1,6 @@
 # Orbit · Kart rehberi
 
-[Kart ekle ve düzenle](Arayuz.md) · [Windows](Windows.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
+[Kart ekle ve düzenle](Arayuz.md) · [Windows](Windows.md) · [Windows kartları](WindowsKartlari.md) · [Klasik kartlar](Klasik.md) · [Kurulum ve kayıtlar](Kurulum.md)
 
 <a name="kartlar"></a>
 
@@ -41,7 +41,7 @@ Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç
 
 ## Kart dizini
 
-Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçeneği var.
+Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var.
 
 | Kullanım | Kartlar |
 | --- | --- |
