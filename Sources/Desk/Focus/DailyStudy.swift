@@ -32,13 +32,22 @@ extension Desktop {
     }
 }
 
-private enum StudyTime {
+enum StudyTime {
+    static func subsecond(_ seconds:Double)->Bool {seconds>0 && seconds<1}
     static func text(_ seconds:Double,exact:Bool=false) -> String {
-        let s=max(0,Int(seconds.rounded(.down))), m=s/60%60, h=s/3600
-        if exact {return String(format:"%d:%02d:%02d",h,m,s%60)}
-        if h>0 {return OrbitFormat.current.duration(minutes:s/60)}
-        if m>0 {return "\(m) "+orbitText("dk","min")+(s%60>0 ? " \(s%60) "+orbitText("sn","sec"):"")}
+        if subsecond(seconds) {return orbitText("<1 sn","<1 sec")}
+        let s=max(0,Int(seconds.rounded(.down)))
+        if exact {return String(format:"%d:%02d:%02d",s/3600,s/60%60,s%60)}
+        if s>=60 {return OrbitFormat.current.duration(minutes:s/60)}
         return "\(s) "+orbitText("sn","sec")
+    }
+    static func spoken(_ seconds:Double,exact:Bool=false)->String {
+        subsecond(seconds) ? orbitText("Bir saniyeden az","Less than one second"):text(seconds,exact:exact)
+    }
+    // A positive fraction is a display hint. Leaving the field untouched
+    // commits a name-only change without serializing the rounded duration.
+    static func input(_ seconds:Double)->String {
+        subsecond(seconds) ? "":text(seconds,exact:true)
     }
 }
 
@@ -146,6 +155,7 @@ struct FocusHistory:View {
                     Text(orbitText("Net çalışma","Net study time")).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                     Text(StudyTime.text(total)).font(.system(size:30,weight:.bold,design:.rounded)).monospacedDigit()
                         .help(StudyTime.text(total,exact:true))
+                        .accessibilityLabel(StudyTime.spoken(total))
                 }
                 Spacer()
                 Text(orbitText("\(totals.count) konu  ·  \(count) tur","\(totals.count) topics  ·  \(count) sessions"))
@@ -172,7 +182,7 @@ struct FocusHistory:View {
                             .background(accent.opacity(selected ? 0.16:0),in:RoundedRectangle(cornerRadius:10))
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain).help(StudyTime.text(value,exact:true))
-                        .accessibilityValue(StudyTime.text(value,exact:true))
+                        .accessibilityValue(StudyTime.spoken(value,exact:true))
                         .accessibilityAddTraits(selected ? .isSelected:[])
                 }
             }
@@ -198,6 +208,7 @@ struct FocusHistory:View {
                             Text(title).font(.system(size:14,weight:.semibold)).lineLimit(1).help(title)
                             Spacer()
                             Text(StudyTime.text(seconds,exact:true)).monospacedDigit().foregroundStyle(.secondary)
+                                .accessibilityLabel(StudyTime.spoken(seconds,exact:true))
                         }
                         GeometryReader {proxy in
                             Capsule().fill(.primary.opacity(0.07))
@@ -265,6 +276,7 @@ private struct FocusSessionRow:View {
                     .background((row.completed ? Color.teal:accent).opacity(0.13),in:Circle())
                 VStack(alignment:.leading,spacing:3) {
                     Text(row.historyTitle).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.historyTitle)
+                        .accessibilityLabel(row.historyLabel(spoken:true))
                     HStack(spacing:5) {
                         Text(OrbitFormat.current.date(row.started,zone:store.archive.calendar.timeZone,template:"d MMM")
                              + " " + OrbitFormat.current.time(row.started,zone:store.archive.calendar.timeZone))
@@ -275,19 +287,20 @@ private struct FocusSessionRow:View {
                 Spacer(minLength:2)
                 if !row.hasTopicHistory {
                     Text(StudyTime.text(row.seconds,exact:true)).monospacedDigit().font(.system(size:14,weight:.semibold,design:.rounded))
+                        .accessibilityLabel(StudyTime.spoken(row.seconds,exact:true))
                 }
                 if row.hasTopicHistory {
                     Button {detail=row} label:{
                         Image(systemName:"chevron.right").frame(width:26,height:26)
                             .background(accent.opacity(0.1),in:Circle()).foregroundStyle(accent)
                     }.buttonStyle(.plain)
-                        .accessibilityLabel(orbitText("Oturum ayrıntıları","Session details")+", "+row.historyTitle)
+                        .accessibilityLabel(orbitText("Oturum ayrıntıları","Session details")+", "+row.historyLabel(spoken:true))
                 } else if canEdit && !active {
                     Button {
                         if editing {editing=false}
                         else {
                             topic=row.label
-                            initialTime=StudyTime.text(row.seconds,exact:true)
+                            initialTime=StudyTime.input(row.seconds)
                             duration=initialTime
                             editing=true
                             typing=true
@@ -313,7 +326,8 @@ private struct FocusSessionRow:View {
                     }
                     VStack(alignment:.leading,spacing:4) {
                         Text(orbitText("Tur süresi","Duration")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        TextField("0:25:00",text:$duration).monospacedDigit()
+                        TextField(StudyTime.subsecond(row.seconds) ? StudyTime.text(row.seconds):"0:25:00",text:$duration)
+                            .monospacedDigit().accessibilityLabel(orbitText("Tur süresi","Duration"))
                     }.frame(width:105)
                 }.textFieldStyle(.roundedBorder).onSubmit {save()}
                 HStack {
@@ -344,10 +358,11 @@ private struct FocusSessionRow:View {
 }
 
 private extension FocusEntry {
-    var historyTitle:String {
+    var historyTitle:String {historyLabel(spoken:false)}
+    func historyLabel(spoken:Bool)->String {
         let count=historyTopicCount
         guard count>1 else{return StudyTopic.name(spans.isEmpty ? label:topic(at:0))}
-        return orbitText("\(count) konu","\(count) topics")+" · "+StudyTime.text(seconds)
+        return orbitText("\(count) konu","\(count) topics")+" · "+(spoken ? StudyTime.spoken(seconds):StudyTime.text(seconds))
     }
     func dayRange(zone:TimeZone)->String {
         let first=spans.first?.start ?? started,last=spans.last?.end ?? started
@@ -391,8 +406,7 @@ private struct FocusIntervalEditor:View {
         return mark(span.start)+" – "+mark(span.end)
     }
     private func length(_ seconds:Double)->String {
-        if seconds<1 {return orbitText("<1 sn","<1 sec")}
-        return StudyTime.text(seconds,exact:seconds>=3600 && Int(seconds)%60 != 0)
+        return StudyTime.text(seconds,exact:seconds>=60 && Int(seconds)%60 != 0)
     }
     private func loss(_ change:FocusEntry.Trim.Loss)->String {
         let name=StudyTopic.name(row.topic(at:change.id)),amount=length(change.amount)
@@ -406,6 +420,7 @@ private struct FocusIntervalEditor:View {
             HStack {
                 VStack(alignment:.leading,spacing:4) {
                     Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded))
+                        .accessibilityLabel(row.historyLabel(spoken:true))
                     Text(row.dayRange(zone:zone)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -427,9 +442,9 @@ private struct FocusIntervalEditor:View {
                                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                             Spacer()
                             Button(orbitText("Süreyi değiştir","Change duration")) {
-                                duration=StudyTime.text(row.seconds,exact:true)
+                                duration=StudyTime.input(row.seconds)
                                 shortening=true;typing=true
-                            }
+                            }.disabled(row.seconds<=1)
                         }
                     }
                 } else {
@@ -458,6 +473,7 @@ private struct FocusIntervalEditor:View {
                             }
                             Spacer()
                             Text(length(row.spans[i].seconds)).monospacedDigit()
+                                .accessibilityLabel(StudyTime.spoken(row.spans[i].seconds,exact:true))
                             if editable && !shortening {
                                 Image(systemName:selected==i ? "pencil.circle.fill":"pencil").foregroundStyle(accent)
                             }

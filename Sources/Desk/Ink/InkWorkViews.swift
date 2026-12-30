@@ -202,9 +202,10 @@ struct InkDayView:View {
     typealias C=InkColor
     let day:InkDay
     let action:(InkAction)->Void
-    private func total(_ seconds:Int,_ size:CGFloat)->Text {
+    private func total(_ value:Double,_ size:CGFloat)->Text {
+        let seconds=Int(value)
         let number=Font.system(size:size,weight:.semibold).monospacedDigit(),unit=Font.system(size:size*0.58,weight:.medium)
-        if seconds<60 {return Text("\(seconds)").font(number)+Text(orbitText(" sn"," sec")).font(unit)}
+        if seconds<60 {return Text(StudyTime.subsecond(value) ? "<1":String(seconds)).font(number)+Text(orbitText(" sn"," sec")).font(unit)}
         var result=Text("")
         if seconds>=3600 {result=Text("\(seconds/3600)").font(number)+Text(orbitText(" sa "," h ")).font(unit)}
         return result+Text("\(seconds/60%60)").font(number)+Text(orbitText(" dk"," min")).font(unit)
@@ -215,12 +216,14 @@ struct InkDayView:View {
                 HStack(alignment:.top){
                     VStack(alignment:.leading,spacing:1){
                         Text(orbitText("Net ders","Study time")).foregroundStyle(C.blue)
-                        total(day.seconds,27)
+                        total(day.studySeconds,27)
+                            .accessibilityLabel(StudyTime.spoken(day.studySeconds))
                     }
                     Spacer(minLength:4)
                     VStack(alignment:.trailing,spacing:3){
                         Text(orbitText("Tüm sayaçlar","All timers"))
-                        total(day.counters,22)
+                        total(day.counterSeconds,22)
+                            .accessibilityLabel(StudyTime.spoken(day.counterSeconds))
                     }.foregroundStyle(C.hex(0xd2cddd))
                 }.font(.system(size:14,weight:.medium)).lineLimit(1).minimumScaleFactor(0.62)
                 Spacer()

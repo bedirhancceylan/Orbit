@@ -57,8 +57,10 @@ struct InkDay {
     let spans:[StudySpan]
     let now:Date
     let calendar:Calendar
-    let counters:Int
-    var seconds:Int {Int(spans.reduce(0){$0+$1.seconds})}
+    let counterSeconds:Double
+    var studySeconds:Double {spans.reduce(0){$0+$1.seconds}}
+    var counters:Int {Int(counterSeconds)}
+    var seconds:Int {Int(studySeconds)}
     init(at now:Date,calendar:Calendar,study:[StudySpan],all:[StudySpan]) {
         self.calendar=calendar
         self.now=now
@@ -77,7 +79,7 @@ struct InkDay {
             return result
         }
         spans=union(study)
-        counters=Int(union(spans+all).reduce(0){$0+$1.seconds})
+        counterSeconds=union(spans+all).reduce(0){$0+$1.seconds}
     }
     var bounds:(Date,Date) {
         let day=calendar.dateInterval(of:.day,for:now)!

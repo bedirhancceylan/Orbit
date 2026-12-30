@@ -43,6 +43,10 @@ Saat 14.00’te Fizik, 14.10’da Matematik çalışmaya başladın. 14.15’te 
 - Son bölümde Biyoloji çalıştıysan 14.17–14.27 satırını seç, adını düzelt ve **Kaydet**’e bas. Yalnız o bölüm değişir.
 - Toplam çalışma süresini düzeltmek için **Süreyi değiştir**’i seç. `0:12:00` yazıp **Devam**’a bas. Matematikten 3 dakika ve son bölümün tamamı çıkarılacak. Onaylarsan aynı turda 10 dakika Fizik ve 2 dakika Matematik kalır. **Vazgeç** ile 25 dakikalık kaydı koruyabilirsin.
 
+### Bir saniyeden kısa çalışmalar
+
+Boşluğum’da 0,4 saniye çalışıp turu bitirirsen geçmişte **<1 sn** görürsün. Kayıtta 0,4 saniye korunur. Ayrı zamanlarda 0,6 ve 0,7 saniye çalıştıysan toplam 1,3 saniyedir ve ekranda **1 sn** görünür. Hiç çalışma süresi geçmediyse yeni kayıt oluşmaz.
+
 ## Çalışıyorum kartı
 
 Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.
