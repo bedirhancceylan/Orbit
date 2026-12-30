@@ -80,6 +80,11 @@ final class Strings {
         labels.put("Bağlantıyı kes","Disconnect");
         labels.put("Bağlanıyor…","Connecting…");
         labels.put("%s çalışıyor.","%s is running.");
+        labels.put("%s aktif","%s active");
+        labels.put("%s molada","%s on a break");
+        labels.put("%s kaldı","%s left");
+        labels.put("%s geçti","%s elapsed");
+        labels.put("1 dakikadan az kaldı","less than a minute left");
         labels.put("Birden fazla sayaç çalışıyordu. Süreleri korunarak duraklatıldı.","Multiple timers were running. They were paused with their times preserved.");
         labels.put("Sürdürülecek sayaç","Timer to resume");
         labels.put("Başlat","Start");

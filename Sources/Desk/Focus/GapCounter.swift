@@ -98,7 +98,19 @@ struct GapConflict: Equatable {
         step == other.step && anchor == other.anchor && offset == other.offset && segments == other.segments
     }
 
-    var status: String { source.title + orbitText(" çalışıyor.", " is running.") }
+    /// Names the running counter and what is left of it in one line.
+    var status: String {
+        let subject = source.title + (state == .onBreak ? orbitText(" molada", " on a break") : orbitText(" aktif", " active"))
+        func time(_ minutes: Int) -> String { OrbitFormat.current.duration(minutes: minutes) }
+        guard let remaining else {
+            return subject + " · " + orbitText("\(time(Int(elapsed / 60))) geçti", "\(time(Int(elapsed / 60))) elapsed")
+        }
+        if remaining < 60 { return subject + " · " + orbitText("1 dakikadan az kaldı", "less than a minute left") }
+        let left = time(Int(ceil(remaining / 60)))
+        return subject + " · " + orbitText("\(left) kaldı", "\(left) left")
+    }
+    /// The moment this phase ends if nobody pauses it.
+    func end(from now: Date) -> Date? { remaining.map { now + $0 } }
     var action: String {
         switch source {
         case .focus: return orbitText("Tura git", "View session")
@@ -107,7 +119,7 @@ struct GapConflict: Equatable {
         }
     }
     var hint: String {
-        status + orbitText(" Başka bir sayaç başlatmak için duraklat.", " Pause it to start another timer.")
+        status + orbitText(". Başka bir sayaç başlatmak için duraklat.", ". Pause it to start another timer.")
     }
 }
 

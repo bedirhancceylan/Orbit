@@ -10,7 +10,7 @@
 
 **Ders aranda ne kadar zaman var?** Nova’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
-**Saatler hep görünür.** Şeridin altında yarım saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de iki saatlik takvim aynı yerde kalır. Başka bir sayaç çalışıyorsa renkli şerit o sayacın ilerlemesini, saatler ise önündeki iki saati gösterir.
+**Saatler hep görünür.** Şeridin altında yarım saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de iki saatlik takvim aynı yerde kalır. Başka bir sayaç çalışıyorsa şerit ve saatler o sayacın başladığı andan itibaren aynı iki saati gösterir. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
 
 ## İki ders arasında 25 dakika
 
@@ -30,14 +30,14 @@
 
 *Orbit’in macOS kartı · Örnek Kadranlı sayaç ve Pomodoro oturumları*
 
-Bir sayaç başlattığında **Nova** o kartın adını, varsa etiketini ve ilerlemesini gösterir. **Sayaca git** kaynak kartı açar. Ders Odak’ta **Tura git** ile çalışma kartına dönebilirsin. Kronometrede geçen süreyi ve son dakikadaki tur işaretlerini görürsün.
+Bir sayaç başlattığında **Nova** o kartın adını, varsa etiketini, geçen ve kalan süreyi, ilerleme oranını, sıradaki molayı ve saatini gösterir. Başka bir kartta sayaç başlatmayı denersen Orbit `Pomodoro aktif · 32 dk kaldı` gibi tek satırla nedenini söyler. Oradan çalışan sayacı duraklatabilir veya kartına gidebilirsin. **Sayaca git** kaynak kartı açar. Ders Odak’ta **Tura git** ile çalışma kartına dönebilirsin. Kronometrede geçen süreyi ve tur işaretlerini görürsün.
 
 Bir Mac’te profiller arasında da aynı anda tek sayaç çalışır. Duraklatılmış turlar kaldıkları yerde bekler. Çalışan bir mola da bu süreyi kullanır. Bitiş alarmını kendi kartında kapatabilirsin. Bu sırada başka bir sayaç başlatabilirsin.
 
 ### Pomodoro’dan Nova’ya geç
 
 1. Nova’da **26 dk** seç. Pomodoro ayarlarında **Tur sayısı** için **3**, odak için **40 dk**, kısa mola için **7 dk**, uzun mola için **18 dk** seç.
-2. Pomodoro’yu başlat. İkinci odakta 12 dakika geçince Nova’da **Tur 2/3** ve **28:00** görünür. **Odak · 7 dk mola** sıradaki molayı gösterir. Mola başlayınca sıradaki odak süresini görürsün. Turkuaz bölümler odağı, turuncu bölümler molaları gösterir.
+2. Pomodoro’yu başlat. İkinci odakta 12 dakika geçince Nova’da **Tur 2/3** ve **28:00** görünür. **Sırada 7 dk mola** satırı molanın saatini de gösterir. Mola başlayınca sıradaki odak süresini görürsün. Turkuaz bölümler odağı, turuncu bölümler molaları gösterir.
 3. Nova’daki **Duraklat** ile Pomodoro’yu durdur. Seçtiğin 26 dakika hâlâ sığıyorsa **Başlat**’a bas. Daha az vaktin varsa Nova yeni sınırı gösterir.
 4. Pomodoro’ya dönmek için önce Nova’yı duraklat. Ardından Pomodoro’yu sürdür. İkinci turdaki **28:00** kaldığı yerden devam eder. Nova ikinci bir çalışma kaydı oluşturmaz.
 
@@ -68,9 +68,9 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 
 *Orbit on macOS · Sample Dial Timer and Pomodoro sessions*
 
-Start any Orbit timer on this Mac. Nova shows its name, label and progress. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and recent lap marks.
+Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remaining time, progress and what comes next with its time. The ribbon and the clock labels share one scale. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and lap marks. Starting a second timer elsewhere names the running one and lets you pause it there.
 
-**Switch without losing progress.** Choose 26 minutes in Nova. Start a three-round Pomodoro with 40 minutes of focus, a 7-minute short break and an 18-minute long break. Twelve minutes into the second focus, Nova shows **Round 2/3** and **28:00**. **Focus · 7 min break** tells you what comes next. During a break, Nova shows the next focus length. Choose **Pause** in Nova. If 26 minutes still fit, choose **Start**. Pause Nova to resume Pomodoro at **28:00**.
+**Switch without losing progress.** Choose 26 minutes in Nova. Start a three-round Pomodoro with 40 minutes of focus, a 7-minute short break and an 18-minute long break. Twelve minutes into the second focus, Nova shows **Round 2/3** and **28:00**. **Next 7 min break** tells you what comes next and when. During a break, Nova shows the next focus length. Choose **Pause** in Nova. If 26 minutes still fit, choose **Start**. Pause Nova to resume Pomodoro at **28:00**.
 
 One timer runs at a time across profiles on this Mac. A running break counts. Paused sessions and pending alarms leave room to start a different timer.
 

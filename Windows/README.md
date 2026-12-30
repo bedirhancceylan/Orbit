@@ -42,7 +42,7 @@ Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema s
 
 **Çalışma ritmi.** Ders bölümünden ekle. Bugün dahil son yedi yerel takvim gününü gösterir. Bir güne basarak konu ve çalışma aralıklarını incele. Aynı anda süren dersler net süreye bir kez girer. İlk kayıt öncesi günlerde çizgi, doğrulanmış boş günlerde sıfır görünür. Mola, normal zamanlayıcı ve uygulamanın kapalı olduğu aralıklar sayılmaz. **Hedef belirle** ile 1–1.440 tam dakika girip **Kaydet** seç. Hedefi değiştirmek veya silmek çalışma kayıtlarını değiştirmez. Hedef ve konular Yakınlar’a gönderilmez.
 
-**Tek çalışan sayaç.** Zamanlayıcı, Kronometre, Ders odağı ve Görevler’den başlatılan odak aynı bilgisayarda sırayla çalışır. Akan mola da bu süreye dahildir. Başka bir sayaç çalışıyorsa adını görürsün. **Karta git** ile kaynağı açıp **Duraklat**’ı seç. Ardından istediğin sayacı kendin başlat veya sürdür. Duraklatılan süre, tur ve etiket korunur. Hedef tarihli geri sayım, Nefes ve önizlemeler bu kuralın dışındadır.
+**Tek çalışan sayaç.** Zamanlayıcı, Kronometre, Ders odağı ve Görevler’den başlatılan odak aynı bilgisayarda sırayla çalışır. Akan mola da bu süreye dahildir. Başka bir sayaç çalışıyorsa adını ve kalan süresini görürsün. **Duraklat** onu bulunduğun yerden durdurur, **Karta git** kaynağı açar. Ardından istediğin sayacı kendin başlat veya sürdür. Duraklatılan süre, tur ve etiket korunur. Hedef tarihli geri sayım, Nefes ve önizlemeler bu kuralın dışındadır.
 
 Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri korunarak duraklatılır. Listeden birini seçip **Sürdür**’e bas veya **Duraklatılmış bırak** ile hepsini beklet.
 

@@ -31,6 +31,36 @@ final class CardStateTests: XCTestCase {
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("states-\(name).png"))
     }
 
+    @MainActor func testNovaMirrorsOtherCounters() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let colors = GapPalette(dark: true), now = Date(timeIntervalSince1970: 1_798_609_140)
+        @MainActor func face(_ kind: Kind, _ options: [String: String], minutes: Double, label: String = "") throws -> AnyView {
+            let tile = Tile(Record(kind: kind))
+            tile.options = options
+            tile.options["anchor"] = String(now.timeIntervalSince1970 - minutes * 60)
+            tile.label = label
+            let counter = try XCTUnwrap(GapConflict(tile, at: now))
+            return AnyView(ZStack(alignment: .topLeading) {
+                colors.card
+                GapCounterStrip(counter: counter, now: now, colors: colors, visible: false, reduced: true).position(x: 160, y: 46)
+                GapHourRow(origin: CounterTimeline(counter, now: now).origin, colors: colors, twelveHour: nil).position(x: 160, y: 96)
+            }.frame(width: 320, height: 168).foregroundStyle(colors.text))
+        }
+        let plan = ["focus": "48", "rest": "5", "long": "15", "rounds": "4"]
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("nova-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Pomodoro, 16 min in", face(.pomodoro, plan, minutes: 16)),
+                ("Pomodoro with a topic", face(.pomodoro, plan, minutes: 41, label: "Diferansiyel denklemler")),
+                ("Pomodoro on a break", face(.pomodoro, plan, minutes: 50)),
+                ("Before the long break", face(.pomodoro, plan, minutes: 48 * 3 + 15 + 30)),
+                ("Stopwatch", face(.stopwatch, ["laps": "300,1500"], minutes: 38)),
+                ("Long stopwatch", face(.stopwatch, [:], minutes: 200))
+            ])
+        }
+    }
+
     @MainActor func testTemperatureStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

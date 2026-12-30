@@ -38,6 +38,18 @@ struct GapEndRequest:Equatable {
 
     @discardableResult func pauseFromGap(_ tile:Tile, matching blocker:GapConflict) -> Bool {
         guard let target=gapDestination(from:tile,matching:blocker) else {return false}
+        return suspend(target)
+    }
+
+    /// Any card can stop the running counter. A tap that arrives after the
+    /// counter changed does nothing.
+    @discardableResult func pauseCounter(matching active:GapConflict)->Bool {
+        guard writable,!quitting,!isDesktopIdle,runningCounter()?.matches(active)==true,
+              let target=item(active.card),!target.isPreview else {return false}
+        return suspend(target)
+    }
+
+    private func suspend(_ target:Tile)->Bool {
         if target.inkDesign == .gap, current.contains(target.id) {return pauseGap(target)}
         if target.kind.isTimer {
             guard focus.pauseCounter(target) else {return false}

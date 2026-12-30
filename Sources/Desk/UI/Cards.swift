@@ -67,9 +67,10 @@ private struct CounterAlert:ViewModifier {
                       let target=desk.item(active.card) else {return}
                 desk.revealInkFocus(target)
             }
-            Button(orbitText("Tamam","OK"),role:.cancel){}
+            Button(orbitText("Duraklat","Pause")) {_=tile.desktop?.pauseCounter(matching:active)}
+            Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
         } message:{_ in
-            Text(orbitText("Başka bir sayaç başlatmak için çalışanı duraklat.","Pause it before starting another timer."))
+            Text(orbitText("Aynı anda tek sayaç çalışır. Süren tur duraklatılınca kaldığı yerde bekler.","One counter runs at a time. A paused session keeps its place."))
         }
     }
 }

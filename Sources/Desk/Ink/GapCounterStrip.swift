@@ -1,5 +1,52 @@
 import SwiftUI
 
+/// Places the running counter on Nova's two hours. The bars, the marker and
+/// the clock labels below them share one scale, so a bar above 14:30 really
+/// is what happens at 14:30.
+struct CounterTimeline: Equatable {
+    struct Part: Equatable {
+        let start: Date
+        let end: Date
+        let rest: Bool
+        let current: Bool
+    }
+    static let horizon = GapPlan.horizon
+    private static let page: TimeInterval = 1800
+
+    let origin: Date
+    let now: Date
+    let parts: [Part]
+    let laps: [Date]
+
+    init(_ counter: GapConflict, now: Date) {
+        self.now = now
+        // The labels start with the phase and stand still while the marker
+        // moves. A long session turns the page by half an hour.
+        let begin = now - counter.elapsed
+        let turned = max(0, ((counter.elapsed - 3 * Self.page) / Self.page).rounded(.up)) * Self.page
+        origin = begin + turned
+        let last = origin + Self.horizon
+        guard let duration = counter.duration, duration > 0 else {
+            parts = [Part(start: begin, end: now, rest: false, current: true)]
+            laps = counter.laps.map { begin + $0 }.filter { $0 >= begin + turned && $0 <= now }
+            return
+        }
+        laps = []
+        var list = [Part(start: begin, end: begin + duration, rest: counter.state == .onBreak, current: true)]
+        // Only a Pomodoro continues by itself. Other counters end.
+        if counter.source == .pomodoro, counter.segments.count > 1 {
+            var next = counter.segment
+            while let edge = list.last?.end, edge < last, list.count < 64 {
+                next = (next + 1) % counter.segments.count
+                list.append(Part(start: edge, end: edge + max(1, counter.segments[next]), rest: next % 2 == 1, current: false))
+            }
+        }
+        parts = list
+    }
+
+    func position(_ date: Date) -> Double { date.timeIntervalSince(origin) / Self.horizon }
+}
+
 /// Nova's display reads a single snapshot from the source. Only the ribbon
 /// interpolates between reads. It never advances a phase or starts a timer.
 struct GapCounterStrip: View {
@@ -8,137 +55,125 @@ struct GapCounterStrip: View {
     let colors: GapPalette
     let visible: Bool
     let reduced: Bool
+    var twelveHour: Bool?
 
-    private var accent: Color {counter.state == .onBreak ? colors.warning:colors.ink}
-    static func clock(_ seconds:TimeInterval)->String {
-        let total=Int(ceil(ClockMath.duration(seconds)))
-        if total<3600 {return ClockMath.mmss(Double(total))}
-        return String(format:"%ld:%02ld:%02ld",total/3600,(total/60)%60,total%60)
+    private var accent: Color { counter.state == .onBreak ? colors.warning : colors.ink }
+    private var timeline: CounterTimeline { .init(counter, now: now) }
+
+    static func clock(_ seconds: TimeInterval) -> String {
+        let total = Int(ceil(ClockMath.duration(seconds)))
+        if total < 3600 { return ClockMath.mmss(Double(total)) }
+        return String(format: "%ld:%02ld:%02ld", total / 3600, (total / 60) % 60, total % 60)
+    }
+    private static func length(_ value: TimeInterval) -> String {
+        let total = Int(ceil(value))
+        return total % 60 == 0 ? OrbitFormat.current.minutes(total / 60) : clock(value)
     }
 
     private var time: String { Self.clock(counter.remaining ?? floor(counter.elapsed)) }
-
-    private func duration(_ value:TimeInterval)->String {
-        let total=Int(ceil(value))
-        return total%60==0 ? OrbitFormat.current.minutes(total/60):Self.clock(value)
+    private var elapsed: String {
+        let value = Self.clock(floor(counter.elapsed))
+        return orbitText("\(value) geçti", "\(value) elapsed")
+    }
+    private var subtitle: String {
+        guard counter.duration != nil else { return counter.label.isEmpty ? orbitText("Geçen süre", "Elapsed time") : counter.label }
+        return counter.label.isEmpty ? elapsed : counter.label + " · " + elapsed
+    }
+    private var progress: String {
+        guard let fraction = counter.fraction else {
+            return orbitText("\(counter.laps.count) tur", counter.laps.count == 1 ? "1 lap" : "\(counter.laps.count) laps")
+        }
+        let share = OrbitFormat.current.percent((fraction * 100).rounded(.down))
+        return orbitText("kaldı · \(share)", "left · \(share)")
     }
 
-    private var leading: String {
-        if counter.source == .pomodoro {
-            let next=(counter.segment+1)%counter.segments.count
-            let length=duration(counter.segments[next])
-            if counter.state == .working {
-                let long=next==counter.segments.count-1
-                let phase=long ? orbitText("uzun mola","long break"):orbitText("mola","break")
-                return orbitText("Odak","Focus")+" · "+length+" "+phase
-            }
-            let phase=next==0 ? orbitText("Uzun mola","Long break"):orbitText("Kısa mola","Short break")
-            return phase+" · "+length+orbitText(" odak"," focus")
+    /// What happens next, and when.
+    static func upcoming(_ counter: GapConflict, now: Date, twelveHour: Bool? = nil) -> String {
+        guard let end = counter.end(from: now) else {
+            let began = OrbitFormat.current.time(now - counter.elapsed, twelveHour: twelveHour)
+            return orbitText("Başlangıç \(began)", "Started \(began)")
         }
-        if counter.source == .stopwatch {return orbitText("Geçen süre","Elapsed")}
-        if counter.state == .onBreak {return orbitText("Mola","Break")}
-        if counter.source == .focus || counter.source == .nova {return orbitText("Odak","Focus")}
-        return Self.clock(floor(counter.elapsed))+orbitText(" geçti"," elapsed")
+        let stamp = OrbitFormat.current.time(end, twelveHour: twelveHour)
+        guard counter.source == .pomodoro, counter.segments.count > 1 else { return orbitText("Bitiş \(stamp)", "Ends \(stamp)") }
+        let next = (counter.segment + 1) % counter.segments.count, length = Self.length(counter.segments[next])
+        let phase = next % 2 == 0 ? orbitText("odak", "focus")
+            : next == counter.segments.count - 1 ? orbitText("uzun mola", "long break") : orbitText("mola", "break")
+        return orbitText("Sırada \(length) \(phase) · \(stamp)", "Next \(length) \(phase) · \(stamp)")
     }
-
-    private var trailing: String {
-        if counter.source == .pomodoro {
-            return orbitText("Tur ","Round ")+"\(counter.segment/2+1)/\(counter.segments.count/2)"
+    static func round(_ counter: GapConflict) -> String {
+        switch counter.source {
+        case .pomodoro: return orbitText("Tur ", "Round ") + "\(counter.segment / 2 + 1)/\(counter.segments.count / 2)"
+        case .stopwatch: return ""
+        default: return counter.state == .onBreak ? orbitText("Mola", "Break")
+            : orbitText("Hedef ", "Goal ") + length(counter.duration ?? 0)
         }
-        if let value=counter.duration {
-            return orbitText("Hedef ","Target ")+duration(value)
-        }
-        return orbitText("Tur ","Laps ")+String(counter.laps.count)
     }
 
     var body: some View {
-        VStack(spacing:0) {
-            HStack(spacing:8) {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(counter.source.title).font(.system(size:counter.label.isEmpty ? 20:18,weight:.bold))
-                        .tracking(-0.45).minimumScaleFactor(0.8)
-                    if !counter.label.isEmpty {
-                        Text(verbatim:counter.label).font(.system(size:12,weight:.medium)).foregroundStyle(colors.sub)
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(counter.source.title).font(.system(size: 19, weight: .bold)).tracking(-0.45).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    Text(time).font(.system(size: 25, weight: .semibold)).tracking(-0.9).monospacedDigit()
+                        .foregroundStyle(accent).layoutPriority(1)
+                }.frame(height: 25)
+                HStack(spacing: 8) {
+                    Text(verbatim: subtitle).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    Text(progress).layoutPriority(1)
+                }.font(.system(size: 12, weight: .medium)).foregroundStyle(colors.sub).monospacedDigit().frame(height: 15)
+                HStack(spacing: 8) {
+                    Text(Self.upcoming(counter, now: now, twelveHour: twelveHour)).foregroundStyle(accent).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    Text(Self.round(counter)).foregroundStyle(colors.text).layoutPriority(1)
+                }.font(.system(size: 12.5, weight: .semibold)).monospacedDigit().frame(height: 16)
+            }.frame(width: 274)
+            Group {
+                if visible && !reduced {
+                    TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 / 30 : nil)) { tick in
+                        let delta = tick.date.timeIntervalSince(now)
+                        ribbon(delta: delta >= 0 && delta < 2 ? delta : 0)
                     }
-                }.frame(maxWidth:.infinity,alignment:.leading)
-                Text(time).font(.system(size:27,weight:.semibold)).tracking(-1)
-                    .monospacedDigit().minimumScaleFactor(0.6).foregroundStyle(accent)
-                    .frame(width:time.count>5 ? 112:92,alignment:.trailing)
-            }.frame(height:32)
-            HStack(spacing:6) {
-                Text(leading).foregroundStyle(accent).minimumScaleFactor(0.76)
-                Spacer(minLength:0)
-                Text(trailing).foregroundStyle(colors.sub).layoutPriority(1)
-            }.font(.system(size:13,weight:.medium)).monospacedDigit().frame(height:16)
-            if visible && !reduced {
-                TimelineView(.animation(minimumInterval:ProcessInfo.processInfo.isLowPowerModeEnabled ? 1/30:nil)) { tick in
-                    let delta=tick.date.timeIntervalSince(now)
-                    ribbon(delta:delta>=0 && delta<2 ? delta:0)
-                }.frame(height:26)
-            } else {
-                ribbon(delta:0).frame(height:26)
-            }
-        }.lineLimit(1).frame(width:274,height:74)
-            .accessibilityElement(children:.combine).accessibilityHint(counter.hint)
+                } else { ribbon(delta: 0) }
+            }.frame(width: 292, height: 28)
+        }.lineLimit(1).frame(width: 292, height: 84)
+            .accessibilityElement(children: .combine).accessibilityHint(counter.hint)
     }
 
-    private func ribbon(delta:TimeInterval) -> some View {
-        Canvas {context,size in
-            let width=size.width-10,mid=size.height/2
-            context.translateBy(x:3,y:0)
-            let elapsed=counter.elapsed+delta
-            let phase=reduced ? 0.07:elapsed.truncatingRemainder(dividingBy:OrbitGapRibbon.period)/OrbitGapRibbon.period
-            func bar(_ x:CGFloat,_ width:CGFloat,_ half:CGFloat,_ tint:Color) {
-                let rect=CGRect(x:2+x-width/2,y:mid-half*0.70,width:width,height:1.40*half)
-                context.fill(Path(roundedRect:rect,cornerRadius:width/2),with:.color(tint))
+    private func ribbon(delta: TimeInterval) -> some View {
+        let line = timeline
+        return Canvas { context, size in
+            context.translateBy(x: 6, y: 0)
+            let width: CGFloat = 280, mid = size.height / 2, count = 61
+            let at = CGFloat(line.position(now + delta)) * width
+            let phase = reduced ? 0.07 : (counter.elapsed + delta).truncatingRemainder(dividingBy: OrbitGapRibbon.period) / OrbitGapRibbon.period
+            func bar(_ x: CGFloat, _ wide: CGFloat, _ half: CGFloat, _ tint: Color) {
+                context.fill(Path(roundedRect: CGRect(x: x - wide / 2, y: mid - half * 0.74, width: wide, height: 1.48 * half),
+                                  cornerRadius: wide / 2), with: .color(tint))
             }
-            func marker(_ x:CGFloat) {
-                bar(x,2,12,colors.text)
-                let disc=Path(ellipseIn:CGRect(x:x-2,y:mid-4,width:8,height:8))
-                context.fill(disc,with:.color(colors.text))
-                context.stroke(disc,with:.color(colors.card),lineWidth:1.5)
-            }
-            guard let duration=counter.duration else {
-                // The trailing minute scrolls continuously. Absolute lap
-                // timestamps move with it and no end or target is implied.
-                let first=elapsed-60
-                for i in 0...60 {
-                    let second=Int(elapsed)-i
-                    guard second>=0 else {break}
-                    let x=(Double(second)-first)*width/60
-                    let height=OrbitGapRibbon.halfHeight(at:x/width,phase:phase,ready:false)
-                    bar(x,3,height,accent.opacity(0.2+0.8*x/width))
+            for i in 0..<count {
+                let x = (CGFloat(i) + 0.5) * width / CGFloat(count)
+                let date = line.origin + Double(x / width) * CounterTimeline.horizon
+                guard let part = line.parts.first(where: { $0.start <= date && date < $0.end }) ??
+                        (counter.duration == nil && x <= at ? line.parts.first : nil) else {
+                    // Nothing is planned here. The axis itself stays visible.
+                    bar(x, 2, 1.6, colors.bar)
+                    continue
                 }
-                for lap in counter.laps.reversed() {
-                    if lap<first {break}
-                    if lap<=elapsed {bar((lap-first)*width/60,2,12,colors.warning)}
-                }
-                marker(width)
-                return
+                let length = max(1, part.end.timeIntervalSince(part.start))
+                let unit = min(1, max(0, date.timeIntervalSince(part.start) / length))
+                let half = OrbitGapRibbon.halfHeight(at: counter.duration == nil ? Double(x / max(1, at)) : unit, phase: phase, ready: false)
+                let done = x <= at
+                let glow = 0.80 + 0.20 * cos((Double(x / width) * 2.4 - phase) * 2 * .pi)
+                bar(x, 3.35, half, (part.rest ? colors.warning : colors.ink).opacity(done ? glow : part.current ? 0.36 : 0.22))
             }
-            let sections=counter.segments
-            let total=sections.reduce(0,+)
-            let gutter:CGFloat=4
-            let available=width-gutter*CGFloat(sections.count-1)
-            var start:CGFloat=0
-            var tip:CGFloat=0
-            for (index,length) in sections.enumerated() {
-                let w=available*length/total
-                let bars=max(1,Int((w/4.55).rounded()))
-                let pitch=w/Double(bars)
-                let tint=index%2==1 ? colors.warning:colors.ink
-                let progress=index<counter.segment ? 1:index>counter.segment ? 0:min(1,elapsed/duration)
-                if index==counter.segment {tip=start+progress*w}
-                for i in 0..<bars {
-                    let u=(Double(i)+0.5)/Double(bars)
-                    let height=OrbitGapRibbon.halfHeight(at:u,phase:phase,ready:false)
-                    let filled=u<=progress
-                    let opacity=filled ? 0.76+0.24*cos((u-phase)*2*Double.pi):index==counter.segment ? 0.3:0.17
-                    bar(start+u*w,min(3.35,pitch*0.8),height,tint.opacity(opacity))
-                }
-                start+=w+gutter
-            }
-            marker(tip)
+            for lap in line.laps { bar(CGFloat(line.position(lap)) * width, 2, 13, colors.warning) }
+            let marker = min(width, max(0, at))
+            bar(marker, 2, 17, colors.text)
+            let disc = Path(ellipseIn: CGRect(x: marker - 4, y: mid - 4, width: 8, height: 8))
+            context.fill(disc, with: .color(colors.text))
+            context.stroke(disc, with: .color(colors.card), lineWidth: 1.5)
         }.accessibilityHidden(true)
     }
 }

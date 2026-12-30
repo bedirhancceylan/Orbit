@@ -24,6 +24,20 @@ final class TimerGate {
             return name()+(label.isEmpty()?"":" · "+label)+phase+" · "+TimeModel.clock(clock.value(now),clock.watch);
         }
         String reason(){return Ui.t("%s çalışıyor.").formatted(name());}
+        /** Names the counter and what is left of it, in one line. */
+        String status(long now){
+            boolean rest=clock.focus&&!clock.studying();
+            String subject=Ui.t(rest?"%s molada":"%s aktif").formatted(name());
+            long ms=clock.value(now),minutes=clock.watch?ms/60000:(ms+59999)/60000;
+            if(!clock.watch&&ms<60000)return subject+" · "+Ui.t("1 dakikadan az kaldı");
+            String time=minutes<60?minutes+(Ui.en()?" min":" dk"):minutes/60+(Ui.en()?" h":" sa")+(minutes%60==0?"":" "+minutes%60+(Ui.en()?" min":" dk"));
+            return subject+" · "+Ui.t(clock.watch?"%s geçti":"%s kaldı").formatted(time);
+        }
+        void pause(){
+            if(!current()||!clock.running())return;
+            var task=TaskFocus.from(view);
+            if(task!=null)task.pause();else TimeCards.pauseRunning(view);
+        }
         private boolean current(){
             return !TimeCards.locked()&&owners.get(clock)==view&&clock.revision()==revision;
         }
@@ -49,11 +63,13 @@ final class TimerGate {
         if(source==null)return false;
         if(!TimeCards.locked()&&origin.isShowing()){
             var menu=new JPopupMenu();
-            menu.getAccessibleContext().setAccessibleName(source.reason());
-            var heading=new JLabel(source.reason());
+            String status=source.status(System.currentTimeMillis());
+            menu.getAccessibleContext().setAccessibleName(status);
+            var heading=new JLabel(status);
             heading.setBorder(BorderFactory.createEmptyBorder(5,8,5,8));
             menu.add(heading);menu.addSeparator();
             menu.add(Ui.t("Karta git")).addActionListener(e->source.reveal());
+            menu.add(Ui.t("Duraklat")).addActionListener(e->source.pause());
             menu.show(origin,0,origin.getHeight()/2);
         }
         return true;

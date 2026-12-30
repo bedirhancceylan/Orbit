@@ -313,9 +313,9 @@ struct InkGapFace:View {
         ZStack(alignment:.topLeading) {
             colors.card
             if let counter=conflict {
-                GapCounterStrip(counter:counter,now:now,colors:colors,visible:visible,reduced:reduced)
-                    .position(x:160,y:49)
-                GapHourRow(origin:now,colors:colors,twelveHour:twelveHour)
+                GapCounterStrip(counter:counter,now:now,colors:colors,visible:visible,reduced:reduced,twelveHour:twelveHour)
+                    .position(x:160,y:46)
+                GapHourRow(origin:CounterTimeline(counter,now:now).origin,colors:colors,twelveHour:twelveHour)
                     .position(x:160,y:96)
                 HStack(spacing:8) {
                     minor(orbitText("Duraklat","Pause"),width:141) {

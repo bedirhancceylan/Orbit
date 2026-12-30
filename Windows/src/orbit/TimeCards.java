@@ -70,6 +70,10 @@ public final class TimeCards {
     static void resumeRecovered(JComponent view){
         if(view instanceof Card c&&!c.m.running())c.action(Card.TOGGLE);
     }
+    /** Pauses from another card. The time and the round stay where they are. */
+    static void pauseRunning(JComponent view){
+        if(view instanceof Card c&&c.m.running())c.action(Card.TOGGLE);
+    }
     static boolean editing(JComponent card){return card instanceof Card c && c.editor!=null;}
     public static void dispose(JComponent card) {
         if (card instanceof Card c) c.dispose();

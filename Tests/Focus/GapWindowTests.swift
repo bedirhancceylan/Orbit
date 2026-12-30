@@ -190,6 +190,77 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(s.desk.focus.archive.sessions.count,1)
     }
 
+    @MainActor func testMirroredCounterSharesTheAxisOfTheClockLabels() throws {
+        let s=Scenario(),pomo=Tile(Record(kind:.pomodoro))
+        s.register(pomo)
+        pomo.options=["rounds":"4","focus":"48","rest":"5","long":"15"]
+        XCTAssertTrue(pomo.toggleClockRun())
+        let begin=s.now
+        s.advance(12*60)
+        let first=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(first,now:s.now)
+        XCTAssertEqual(line.origin,begin)
+        XCTAssertEqual(line.position(s.now),0.1,accuracy:0.0001)
+        XCTAssertEqual(first.end(from:s.now),begin+48*60)
+        // 48 focus, 5 break, 48 focus, 5 break, then the next focus fills the window.
+        XCTAssertEqual(line.parts.prefix(4).map{$0.end.timeIntervalSince(begin)/60},[48,53,101,106])
+        XCTAssertEqual(line.parts.prefix(4).map(\.rest),[false,true,false,true])
+        XCTAssertEqual(line.parts.filter(\.current).count,1)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.parts.last).end,line.origin+CounterTimeline.horizon)
+        XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+1800)
+        // The labels stand still while the marker moves.
+        s.advance(60)
+        let later=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        XCTAssertEqual(CounterTimeline(later,now:s.now).origin,line.origin)
+        XCTAssertTrue(first.status.contains("Pomodoro"))
+        XCTAssertTrue(first.status.contains("36"),first.status)
+        XCTAssertEqual(GapCounterStrip.round(first).suffix(3),"1/4")
+        XCTAssertTrue(GapCounterStrip.upcoming(first,now:begin+720).contains("5"))
+        s.advance(36*60)
+        XCTAssertTrue(try XCTUnwrap(s.desk.gapBlocker(s.tile)).status.contains("4"))
+    }
+
+    @MainActor func testMirroredLongAndOpenCountersStayOnTheAxis() throws {
+        let s=Scenario(),dial=Tile(InkDesign.timer.draft(s.desk).record)
+        s.register(dial)
+        dial.timer.configure(minutes:240)
+        dial.toggle()
+        for minute in stride(from:0,to:240,by:7) {
+            let counter=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(counter,now:s.now)
+            XCTAssertTrue((0...0.76).contains(line.position(s.now)),"\(minute)")
+            XCTAssertEqual(line.parts.count,1)
+            s.advance(7*60)
+        }
+        dial.reset()
+        let watch=Tile(Record(kind:.stopwatch))
+        s.register(watch)
+        XCTAssertTrue(watch.toggleClockRun())
+        s.advance(3*3600+95)
+        watch.options["laps"]="32,10000"
+        let counter=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(counter,now:s.now)
+        XCTAssertNil(counter.end(from:s.now))
+        XCTAssertTrue((0...0.76).contains(line.position(s.now)))
+        XCTAssertEqual(line.parts.last?.end,s.now,"Nothing is announced for the future")
+        XCTAssertEqual(line.laps.count,1,"A lap before the visible window is left out")
+    }
+
+    @MainActor func testAnyCardCanPauseTheRunningCounterOnce() throws {
+        let s=Scenario(),pomo=Tile(Record(kind:.pomodoro)),timer=Tile(PanelID.timer.record())
+        s.register(pomo);s.register(timer)
+        XCTAssertTrue(pomo.toggleClockRun())
+        s.advance(600)
+        let active=try XCTUnwrap(s.desk.runningCounter())
+        timer.toggle()
+        XCTAssertFalse(timer.timer.running)
+        XCTAssertTrue(s.desk.pauseCounter(matching:active))
+        XCTAssertFalse(s.desk.pauseCounter(matching:active))
+        XCTAssertEqual(ClockRun(pomo.options).elapsed(s.now),600)
+        timer.toggle()
+        XCTAssertTrue(timer.timer.running)
+        XCTAssertFalse(s.desk.pauseCounter(matching:active),"An old tap must not stop another counter")
+        XCTAssertTrue(timer.timer.running)
+        XCTAssertTrue(s.start() == false)
+    }
+
     @MainActor func testEveryCounterPairBlocksStartAndResumeAndReleasesOnPause() throws {
         let s=Scenario(),desk=s.desk
         let cards=[s.tile,Tile(PanelID.timer.record()),Tile(InkDesign.timer.draft(desk).record),

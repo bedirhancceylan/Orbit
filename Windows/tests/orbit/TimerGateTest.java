@@ -63,6 +63,10 @@ public final class TimerGateTest {
             second.blockedBy(first);
             var choice=TimerGate.blocker(null);
             choice.reveal();check(first.opens==1&&first.running(),"go to exact source");
+            check(choice.status(System.currentTimeMillis()).startsWith(Cards.name(Ink.base(a))+" "),"status names the counter");
+            choice.pause();check(!first.running()&&TimerGate.blocker(null)==null,"pause from another card");
+            choice.pause();check(!first.running(),"a second tap changes nothing");
+            first.toggle();choice.pause();check(first.running(),"an old tap cannot stop a later run");
             first.toggle();
             check(!second.running()&&TimerGate.blocker(null)==null,"pause does not start another");
             second.toggle();
@@ -101,6 +105,8 @@ public final class TimerGateTest {
             check(choices.get(0).detail(now).contains("28:00")&&choices.get(0).clock().phase()==2,"phase and remaining");
             check(choices.get(1).clock().laps().equals(List.of(12000L))&&choices.get(1).clock().value(now)==20000,"lap and elapsed");
             check(choices.get(3).clock().value(now)==299000&&TimeCards.history().recent().equals(topics),"no invented study");
+            check(choices.get(0).status(now).equals(Cards.name("pomodoro")+" aktif · 28 dk kaldı"),choices.get(0).status(now));
+            check(choices.get(1).status(now).endsWith("0 dk geçti"),choices.get(1).status(now));
             var saved=(Properties)study.clone();
             choices.get(2).resume();
             choices.get(0).resume();
