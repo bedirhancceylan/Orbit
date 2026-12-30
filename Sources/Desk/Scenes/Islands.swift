@@ -218,6 +218,67 @@ private struct IslandView: NSViewRepresentable {
     }
 }
 
+// Only schedule redraws. The countdown owns its deadline independently of visibility.
+struct IslandDrawSchedule: TimelineSchedule, Equatable {
+    let live: Bool
+    private let running: Bool
+
+    init(visible: Bool, awake: Bool, unlocked: Bool, preview: Bool, running: Bool) {
+        live = visible && awake && unlocked && !preview
+        self.running = running
+    }
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
+        // Supply one frame but no future wakeups. Keep the same scene and controls mounted.
+        guard live else { return AnySequence(CollectionOfOne(startDate)) }
+        let active: PeriodicTimelineSchedule = .periodic(from: startDate, by: running ? 1 : 60)
+        return AnySequence(active.entries(from: startDate, mode: mode))
+    }
+}
+
+struct IslandPresentation {
+    let kind: Kind
+    let supports3D: Bool
+
+    var showsPower: Bool { kind == .mac }
+    var showsLid: Bool { kind == .mac && supports3D }
+    // The hourglass still needs its clock even when the sand is a still image.
+    var usesTimeline: Bool { kind != .mac || supports3D }
+
+    func powerLabel(_ reading: SystemReadings.Power) -> String {
+        if reading.hasBattery == false { return "AC" }
+        guard let level = reading.level, (0...1).contains(level) else {
+            return reading.plugged ? "AC" : orbitText("Pil —","Battery —")
+        }
+        let percent = Int((level * 100).rounded())
+        return orbitText("Pil %\(percent)","Battery \(percent)%") + (reading.charging ? " ⚡︎" : "")
+    }
+
+    func refreshPower(hasBattery: Bool?) -> Bool {
+        showsPower && (supports3D || hasBattery != false)
+    }
+}
+
+// Keep battery updates local to the readout, independent of scene rendering.
+private struct IslandPower: View {
+    let presentation: IslandPresentation
+    let live: Bool
+    @State private var power = ""
+
+    var body: some View {
+        Text(power).monospacedDigit()
+            .task(id: live) {
+                while live && !Task.isCancelled {
+                    let p = SystemReadings.power(includeAdapter: presentation.supports3D)
+                    let label = presentation.powerLabel(p)
+                    if power != label { power = label }
+                    guard presentation.refreshPower(hasBattery: p.hasBattery) else { return }
+                    try? await Task.sleep(for: .seconds(30))
+                }
+            }
+    }
+}
+
 struct IslandTile: View {
     @ObservedObject var tile: Tile
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -229,7 +290,6 @@ struct IslandTile: View {
     @State private var lid = -0.24
     @State private var weather: Reading?
     @State private var notice: String?
-    @State private var power = ""
     @State private var loading = false
     @State private var weatherTask: Task<Void, Never>?
     private func isNight(_ now: Date) -> Bool {
@@ -255,21 +315,15 @@ struct IslandTile: View {
             island
         }
     }
-    private var island: some View {
-        let k = tile.kind
-        let live = visible && awake && unlocked && !tile.isPreview
-        let motion = SceneMotion(visible:live,awake:awake,reduced:reduced,
-                                 lowPower:lowPower,paused:tile.motionPaused)
-        return VStack(spacing: 5) {
-            HStack {
-                Text(tile.title).font(.headline).lineLimit(1)
-                Spacer()
-                if SceneMotion.supports3D { WidgetSlider(value: $angle, in: -Double.pi...Double.pi).frame(width: 104).accessibilityLabel(orbitText("Döndür","Rotate")).help(orbitText("Döndür","Rotate")) }
-            }
-            TimelineView(.periodic(from: Date(), by: tile.timer.running ? 1 : 60)) { tick in
+    @ViewBuilder private func scene(_ presentation: IslandPresentation, schedule: IslandDrawSchedule) -> some View {
+        let k = presentation.kind
+        if presentation.usesTimeline {
+            let motion = SceneMotion(visible:schedule.live,awake:awake,reduced:reduced,
+                                     lowPower:lowPower,paused:tile.motionPaused)
+            TimelineView(schedule) { tick in
                 VStack(spacing: 6) {
                     Group {
-                        if SceneMotion.supports3D {
+                        if presentation.supports3D {
                             IslandView(kind: k, tint: tile.tint, angle: angle, fraction: tile.timer.fraction(at: tick.date), running: tile.timer.running,
                                opening: lid, sky: weather?.weatherCode ?? 0, night: isNight(tick.date),
                                animate:motion.canAnimate)
@@ -291,15 +345,31 @@ struct IslandTile: View {
                     }
                 }
             }
-            if k == .mac {
-                HStack { Text(orbitText("Kapak","Lid")); WidgetSlider(value: $lid, in: -0.5...1.53).accessibilityLabel(orbitText("Kapak açısı","Lid angle")); Text(power).monospacedDigit() }
-                    .task(id:live) {
-                        while live && !Task.isCancelled {
-                            let p = SystemReadings.power()
-                            power = p.level.map { orbitText("Pil %\(Int($0*100))","Battery \(Int($0*100))%") + (p.charging ? " ⚡︎" : "") } ?? "AC"
-                            try? await Task.sleep(for: .seconds(30))
-                        }
+        } else {
+            SceneStill(kind:k).allowsHitTesting(false)
+        }
+    }
+    private var island: some View {
+        let k = tile.kind
+        let presentation = IslandPresentation(kind:k, supports3D:SceneMotion.supports3D)
+        let schedule = IslandDrawSchedule(visible: visible, awake: awake, unlocked: unlocked,
+                                          preview: tile.isPreview, running: tile.timer.running)
+        return VStack(spacing: 5) {
+            HStack {
+                Text(tile.title).font(.headline).lineLimit(1)
+                Spacer()
+                if presentation.supports3D { WidgetSlider(value: $angle, in: -Double.pi...Double.pi).frame(width: 104).accessibilityLabel(orbitText("Döndür","Rotate")).help(orbitText("Döndür","Rotate")) }
+            }
+            scene(presentation, schedule:schedule)
+            if presentation.showsPower {
+                HStack {
+                    if presentation.showsLid {
+                        Text(orbitText("Kapak","Lid"))
+                        WidgetSlider(value: $lid, in: -0.5...1.53)
+                            .accessibilityLabel(orbitText("Kapak açısı","Lid angle"))
                     }
+                    IslandPower(presentation:presentation, live:schedule.live)
+                }
             } else if k == .landscape {
                 HStack {
                     PlaceChooser(current: tile.sourcePlace) { match in
