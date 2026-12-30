@@ -328,7 +328,11 @@ final class Poster extends JComponent {
             }
             case "world"->band(g,232,23,103,30);
             case "countdown"->band(g,17,127,202,29);
-            case "progress"->halo(g,20+312*ToolTime.progress(NOW,0),117,7);
+            case "progress"->{
+                // Tools.Card insets, then ToolTime.progress preview and track offsets.
+                int inset=18+6,top=H-14-24-24;
+                halo(g,inset+(W-2*inset)*ToolTime.progress(NOW,0),top+11/2.0,7);
+            }
             case "calendar"->{
                 LocalDate date=NOW.toLocalDate();
                 int start=Math.floorMod(date.withDayOfMonth(1).getDayOfWeek().getValue()-Ui.first().getValue(),7);

@@ -90,7 +90,7 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 
 Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç saat dilimini karşılaştır. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
 
-Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 saat sayılır. Bitişte alarm çalmaz. **Zamanın ilerleyişi** ise gün, hafta, ay veya yılın ne kadarının geçtiğini gösterir.
+Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 saat sayılır. Bitişte alarm çalmaz. **Zamanın ilerleyişi** ise gün, hafta, ay veya yılın ne kadarının geçtiğini gösterir. Galerideki kısa ışık halkası, dolu kısmın tam nerede bittiğini gösterir.
 
 ## Hava durumu ve Euro kurları
 
