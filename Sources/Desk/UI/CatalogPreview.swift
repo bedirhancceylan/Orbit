@@ -57,6 +57,7 @@ struct CatalogPreview:View {
                     CatalogDetailSample(entry:entry,kind:tile.kind,size:tile.size,radius:tile.cardRadius)
                 } else {
                     Card(tile:tile,shadow:false)
+                        .foregroundStyle(tile.finish == .pearl ? Color.black : Color.white)
                 }
             }
                 .frame(width:tile.size.width,height:tile.size.height)
