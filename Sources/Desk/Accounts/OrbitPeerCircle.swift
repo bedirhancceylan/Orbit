@@ -72,6 +72,29 @@ import Foundation
     private var pulse: Task<Void, Never>?
     private var listener: Task<Void, Never>?
     private var subscription = UUID()
+
+    // A subscription can reconnect many times with the same topics. Never
+    // compare service seconds across sockets or to either device's clock.
+    private struct Reception {
+        let id = UUID()
+        var opened = false
+        var since: Int64?
+        var last: [UUID: Int64] = [:]
+
+        mutating func begin(at time: Int64?) {
+            // A second open on one socket leaves the boundary ambiguous.
+            since = opened ? nil : time
+            opened = true
+            last.removeAll()
+        }
+
+        mutating func isCurrent(_ time: Int64?, for id: UUID) -> Bool {
+            guard let since, let time, time > since, time >= (last[id] ?? since) else { return false }
+            last[id] = time
+            return true
+        }
+    }
+    private var reception: Reception?
     private var subscribed = [String]()
     private var sender: Task<Void, Never>?
     private var outbox = [Delivery]()
@@ -342,7 +365,7 @@ import Foundation
         }
     }
 
-    private func ingest(_ packet: Packet) {
+    private func ingest(_ packet: Packet, time: Int64?) {
         let date = now()
         guard !suspended, !storageFailed else { return }
         if let item = pending, item.invitation.expiry > date {
@@ -373,7 +396,11 @@ import Foundation
             remove(person.id, notify: false)
             if !storageFailed { issue = .removed }
         } else if frame.kind == .clear || frame.kind.active {
-            latest[person.id] = frame
+            // Remember even an ambiguous, authenticated transition so an old
+            // packet cannot revive it after a restart or hide a newer clear.
+            guard !frame.kind.active || frame.milliseconds > person.received else { return }
+            let current = reception?.isCurrent(time, for: person.id) == true
+            latest[person.id] = current || frame.kind == .clear ? frame : nil
             if frame.milliseconds > person.received {
                 storage.people[index].received = frame.milliseconds
                 save()
@@ -385,6 +412,8 @@ import Foundation
     private func subscribe(_ topics: [String]) {
         guard topics != subscribed else { return }
         subscribed = topics
+        reception = nil
+        latest.removeAll()
         listener?.cancel()
         revealing?.cancel()
         connected = false
@@ -396,10 +425,18 @@ import Foundation
             while !Task.isCancelled {
                 do {
                     let began = Date()
-                    try await relay.listen(topics: topics) { [weak self] packet in
-                        guard let self, self.subscription == id else { return }
-                        if let packet { self.ingest(packet) }
-                        else { self.opened(id) }
+                    guard self?.subscription == id else { return }
+                    let attempt = Reception()
+                    self?.reception = attempt
+                    try await relay.listen(topics: topics) { [weak self] event in
+                        guard let self, self.subscription == id, self.reception?.id == attempt.id else { return }
+                        switch event {
+                        case .open(let time):
+                            self.reception?.begin(at: time)
+                            self.opened(id)
+                        case .message(let packet, let time):
+                            self.ingest(packet, time: time)
+                        }
                     }
                     if Date().timeIntervalSince(began) > 180 { delay = 2 }
                 } catch OrbitPeerRelayError.limited(let seconds) {
@@ -418,15 +455,18 @@ import Foundation
     }
 
     private func opened(_ id: UUID) {
-        // Allow the relay to deliver recent cached transitions before drawing
-        // a status. A replay can never extend a packet's five-minute lease.
+        guard let attempt = reception?.id else { return }
+        connected = false
+        latest.removeAll()
+        present()
         revealing?.cancel()
         // The first retry is jittered by up to one second. Allow peers
         // recovering together to subscribe before our single fresh update.
         let wait = linkLost && resampleCounters != nil && storage.people.contains(where: \.sharing) ? 1100 : 350
         revealing = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(wait)) } catch { return }
-            guard let self, self.subscription == id else { return }
+            guard !Task.isCancelled, let self, self.subscription == id,
+                  self.reception?.id == attempt else { return }
             self.connected = true
             self.offline = false
             if self.linkLost {
@@ -449,6 +489,7 @@ import Foundation
     }
 
     private func lost() {
+        reception = nil
         linkLost = true
         needsSample = true
         activeRequest.removeAll()

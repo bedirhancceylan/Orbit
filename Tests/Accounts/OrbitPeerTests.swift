@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 import Engine
 @testable import Desk
 
@@ -10,28 +11,45 @@ private final class PeerClock {
 @MainActor private final class PeerTestRelay: OrbitPeerRelay {
     private var subscribers: [UUID: ([String], Receiver)] = [:]
     private(set) var packets: [Packet] = []
+    private var second: Int64 = 1_800_000_000
+    private var times: [String: Int64] = [:]
+    private(set) var live = Set<String>()
     var failed = false
     var publishOnlyFailure = false
     var limit = false
     var attempts = 0
     var subscriptions: Int { subscribers.count }
+    var holdListener: ((Int) -> Bool)?
     func publish(_ packet: Packet) async throws {
         attempts += 1
         if failed || publishOnlyFailure { throw OrbitPeerRelayError.disconnected }
         if limit { throw OrbitPeerRelayError.limited(120) }
         packets.append(packet)
+        second += 1
+        times[packet.message] = second
+        if subscribers.values.contains(where: { $0.0.contains(packet.topic) }) {
+            live.insert(packet.message)
+        }
         replay(packet)
     }
     func replay(_ packet: Packet) {
-        for (topics, receive) in subscribers.values where topics.contains(packet.topic) { receive(packet) }
+        for (topics, receive) in subscribers.values where topics.contains(packet.topic) {
+            receive(.message(packet, time: times[packet.message]))
+        }
     }
     func listen(topics: [String], receive: @escaping Receiver) async throws {
         if failed { throw OrbitPeerRelayError.disconnected }
+        while holdListener?(topics.count) == true {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         let id = UUID()
         subscribers[id] = (topics, receive)
         defer { subscribers[id] = nil }
-        receive(nil)
-        for packet in packets where topics.contains(packet.topic) { receive(packet) }
+        second += 1
+        receive(.open(time: second))
+        for packet in packets where topics.contains(packet.topic) {
+            receive(.message(packet, time: times[packet.message]))
+        }
         while !Task.isCancelled {
             try await Task.sleep(for: .milliseconds(20))
             if failed { throw OrbitPeerRelayError.disconnected }
@@ -252,7 +270,7 @@ final class OrbitPeerTests: XCTestCase {
         XCTAssertEqual(state.attempts.count, 1)
     }
 
-    @MainActor func testPrivateVaultAndFreshRestartGetCurrentState() async throws {
+    @MainActor func testPrivateVaultAndFreshRestartWaitForRenewal() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let vault = OrbitPeerVault(folder: root.appendingPathComponent("protected"))
@@ -276,6 +294,10 @@ final class OrbitPeerTests: XCTestCase {
         try await eventually { !a.busy }
         let resumed = OrbitPeerCircle(relay: relay, vault: vault, now: { clock.now })
         resumed.start()
+        try await eventually { resumed.connected }
+        XCTAssertNil(resumed.people.first?.status)
+        clock.advance(240)
+        a.tick()
         try await eventually { resumed.people.first?.status == .study }
         resumed.reset()
         try await eventually { a.people.isEmpty }
@@ -305,11 +327,41 @@ final class OrbitPeerTests: XCTestCase {
     }
 
     @MainActor func testConfirmedOutageHoldsThreePeersAndRestoresOnlyLatest() async throws {
+        try await recoverThreePeers(listenersFirst:nil)
+    }
+
+    @MainActor func testAllListenersPresentBeforeFirstPostStillNeedRenewal() async throws {
+        try await recoverThreePeers(listenersFirst:true)
+    }
+
+    @MainActor func testAllListenersLateStayNeutralUntilRenewal() async throws {
+        try await recoverThreePeers(listenersFirst:false)
+    }
+
+    @MainActor private func recoverThreePeers(listenersFirst:Bool?) async throws {
         let clock = PeerClock(), relay = PeerTestRelay()
         let (a, friends) = try await group(clock, relay: relay)
         let before = relay.attempts
         relay.failed = true
         try await eventually { !a.connected && friends.allSatisfy { !$0.connected } }
+        // A brief flash of the previous study state would be a failure
+        // even if the final label were correct.
+        var seenStudy=false
+        let observations=friends.map { peer in
+            peer.$people.sink { people in
+                if people.first?.status == .study {seenStudy=true}
+            }
+        }
+        defer { observations.forEach { $0.cancel() } }
+        if let listenersFirst {
+            // This fixture has one sender with three subscribed topics and
+            // three receivers with one each. Gate events, not wall time.
+            relay.holdListener={ [weak relay] topics in
+                guard let relay else {return false}
+                if listenersFirst {return topics==3 && relay.subscriptions<3}
+                return topics==1 && relay.attempts<before+3
+            }
+        }
         for minute in 1...60 {
             clock.advance(60)
             a.observe(minute.isMultiple(of: 2) ? .study : .rest)
@@ -321,12 +373,26 @@ final class OrbitPeerTests: XCTestCase {
         XCTAssertEqual(relay.attempts, before)
         relay.failed = false
         try await eventually(seconds: 6) {
-            a.connected && friends.allSatisfy { $0.people.first?.status == .rest }
+            a.connected && !a.busy && friends.allSatisfy { $0.connected } && relay.attempts == before + 3
         }
-        XCTAssertEqual(relay.attempts, before + 3)
+        // Each peer reconnects with independent jitter. Only receivers already
+        // listening at publish time can show the first fresh announcement.
+        let delivered = relay.packets.suffix(3).filter { relay.live.contains($0.message) }.count
+        if let listenersFirst {XCTAssertEqual(delivered,listenersFirst ? 3:0)}
+        XCTAssertEqual(friends.filter { $0.people.first?.status == .rest }.count, delivered)
+        XCTAssertFalse(friends.contains { $0.people.first?.status == .study })
         clock.advance(239)
         a.tick()
         XCTAssertEqual(relay.attempts, before + 3)
+        clock.advance(1)
+        a.tick()
+        // All listeners may already have received the original rest state.
+        // Wait for the renewal itself before checking the exact attempt count.
+        try await eventually {
+            relay.attempts == before + 6 && !a.busy && friends.allSatisfy { $0.people.first?.status == .rest }
+        }
+        XCTAssertEqual(relay.attempts, before + 6)
+        XCTAssertFalse(seenStudy)
     }
 
     @MainActor func testOfflinePauseAndShareOffClearBeforeLeaseExpires() async throws {

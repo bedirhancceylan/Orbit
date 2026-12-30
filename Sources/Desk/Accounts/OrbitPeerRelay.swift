@@ -1,10 +1,17 @@
 import Foundation
+import Synchronization
+
+/// Local delivery context only. The encrypted envelope and POST are unchanged.
+enum OrbitPeerEvent: Sendable {
+    case open(time: Int64?)
+    case message(OrbitPeerWire.Envelope, time: Int64?)
+}
 
 protocol OrbitPeerRelay: Sendable {
     typealias Packet = OrbitPeerWire.Envelope
-    typealias Receiver = @MainActor @Sendable (Packet?) -> Void
+    typealias Receiver = @MainActor @Sendable (OrbitPeerEvent) -> Void
     func publish(_ packet: Packet) async throws
-    /// nil marks the ntfy "open" event. A closed or failed link throws.
+    /// A closed or failed link throws. Each new listen has its own service clock.
     func listen(topics: [String], receive: @escaping Receiver) async throws
 }
 
@@ -70,6 +77,41 @@ final class OrbitPeerHTTPS: OrbitPeerRelay {
         let event: String
         let topic: String
         let message: String?
+        let time: ServiceSecond?
+    }
+
+    // A bad clock must not discard a valid invitation, clear or removal.
+    private struct ServiceSecond: Decodable {
+        let value: Int64?
+        init(from decoder: Decoder) throws {
+            let raw = try? decoder.singleValueContainer().decode(Int64.self)
+            // Positive Unix seconds through year 9999, never milliseconds.
+            value = raw.flatMap { (1...253_402_300_799).contains($0) ? $0 : nil }
+        }
+    }
+
+    static func parse(_ raw: URLSessionWebSocketTask.Message, topics: [String]) -> OrbitPeerEvent? {
+        let data: Data
+        switch raw {
+        case .data(let bytes): data = bytes
+        case .string(let text): data = Data(text.utf8)
+        @unknown default: return nil
+        }
+        // JSONDecoder normally chooses one of multiple identical keys. Reject
+        // ambiguous seconds even when a key was escaped, without losing controls.
+        let decoder = JSONDecoder()
+        let timeKeys = Mutex(0)
+        decoder.keyDecodingStrategy = .custom { path in
+            let key = path.last! // The decoder supplies the current key last.
+            if path.count == 1, key.stringValue == "time" { timeKeys.withLock { $0 += 1 } }
+            return key
+        }
+        guard let item = try? decoder.decode(Event.self, from: data) else { return nil }
+        let time = timeKeys.withLock { $0 == 1 } ? item.time?.value : nil
+        if item.event == "open" { return .open(time: time) }
+        guard item.event == "message", topics.contains(item.topic), let text = item.message,
+              text.utf8.count == 92 else { return nil }
+        return .message(Packet(topic: item.topic, message: text), time: time)
     }
 
     func listen(topics: [String], receive: @escaping Receiver) async throws {
@@ -90,18 +132,8 @@ final class OrbitPeerHTTPS: OrbitPeerRelay {
                     }
                     throw error
                 }
-                let data: Data
-                switch raw {
-                case .data(let bytes): data = bytes
-                case .string(let text): data = Data(text.utf8)
-                @unknown default: continue
-                }
-                guard !Task.isCancelled, let item = try? JSONDecoder().decode(Event.self, from: data) else { continue }
-                if item.event == "open" { await receive(nil) }
-                if item.event == "message", topics.contains(item.topic), let text = item.message,
-                   text.utf8.count == 92 {
-                    await receive(Packet(topic: item.topic, message: text))
-                }
+                guard !Task.isCancelled, let event = Self.parse(raw, topics: topics) else { continue }
+                await receive(event)
             }
         } onCancel: {
             socket.cancel(with: .goingAway, reason: nil)

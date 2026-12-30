@@ -60,6 +60,8 @@ Mac’te Kum saati çalışırken, Pomodoro’nun çalışma evresinde veya Boş
 
 Kesinti sırasında kronometreyi duraklatırsan eski çalışma durumu yeniden gönderilmez. Mac kilitliyken ve uyurken yeni çalışma durumu paylaşılmaz.
 
+Mac yeniden bağlandığında eski bir **Çalışıyor** bilgisini geri getirmez. Örneğin arkadaşın bu sırada molaya geçtiyse yeni bilgi gelene kadar **Durum yok** görürsün. Güncelleme bağlantının açıldığı saniyeye denk gelirse Orbit bir sonraki güncellemeyi bekler. Arkadaşın paylaşımı durdurduğunda gelen kaldırma isteği ise hemen uygulanır.
+
 ## Paylaşımı durdur
 
 Mac’te tek kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç. Paylaşımı kapattığında ilgili kişilere yeni çalışma ve mola durumları gönderilmez. Orbit son durumu kaldırmayı dener. Çevrimdışıysan bağlantı geri geldiğinde hâlâ geçerli olan kaldırma isteğini yeniden gönderir. Bu sırada arkadaşının gördüğü bilgi gönderildiği andan itibaren en fazla beş dakika geçerli kalır. Arkadaşını listeden çıkardığında bu cihazdaki eşleşme silinir. Tekrar bağlanmak için yeni bir davet gerekir.

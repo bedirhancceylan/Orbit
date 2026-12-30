@@ -5,6 +5,7 @@ import Foundation
 /// construct a live relay or point the vault at the application's directory.
 @MainActor final class SyntheticPeers:OrbitPeerRelay {
     private var observers:[UUID:([String], Receiver)]=[:]
+    private var second:Int64=1_800_000_000
     private(set) var posted=0
     var publishError:Error?
     var listenError:Error?
@@ -16,7 +17,10 @@ import Foundation
         if let publishError {throw publishError}
         if delayed {await withCheckedContinuation {held=$0}}
         posted+=1
-        for (topics,receive) in observers.values where topics.contains(packet.topic) {receive(packet)}
+        second+=1
+        for (topics,receive) in observers.values where topics.contains(packet.topic) {
+            receive(.message(packet,time:second))
+        }
     }
 
     func listen(topics:[String],receive:@escaping Receiver) async throws {
@@ -24,7 +28,8 @@ import Foundation
         let id=UUID()
         observers[id]=(topics,receive)
         defer {observers[id]=nil}
-        receive(nil)
+        second+=1
+        receive(.open(time:second))
         while !Task.isCancelled {
             try await Task.sleep(for:.milliseconds(10))
             if let listenError {throw listenError}
