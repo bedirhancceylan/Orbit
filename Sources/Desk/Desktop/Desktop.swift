@@ -949,7 +949,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
         let scale = appearance.child(orbitText("Genel ölçek","Scale"))
         for value in Metrics.scales {
-            scale.command("%\(Int((value*100).rounded()))",checked:preferences.scale == value) { [weak self] in
+            scale.command(OrbitFormat.current.percent(value*100),checked:preferences.scale == value) { [weak self] in
                 guard let self else { return }
                 preferences.scale = value
                 refreshDefaults()

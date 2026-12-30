@@ -75,7 +75,7 @@ private struct ProfileEditor:View {
             }
             Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{desk.current.scale},set:{desk.board.current.scale=$0;desk.refreshDefaults()})){
                 Text(orbitText("Genel","Default")).tag(Double?.none)
-                ForEach(Metrics.scales,id:\.self){Text("%\(Int(($0*100).rounded()))").tag(Optional($0))}
+                ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag(Optional($0))}
             }
             Divider()
             HStack{

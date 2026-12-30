@@ -83,7 +83,7 @@ extension Desktop {
         capture(); editing=nil; board.active=id; board.undo=nil;firstRun=false
 
         if !current.initialized {
-            guard let screen=preferredDisplay else{message="Ekran bulunamadı";return}
+            guard let screen=preferredDisplay else{message=orbitText("Ekran bulunamadı","No display found");return}
             board.current.initialized=true
             let starters=current.type.starters
             let boxes=Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects,ids:starters.map{$0.0})
@@ -96,7 +96,8 @@ extension Desktop {
                 track(tile,restoring:false)
                 if boxes.indices.contains(i) { board.current.put(OrbitLocation(tile.record)) }
                 else if let point=freeSpot(tile) {tile.origin=point;board.current.put(OrbitLocation(tile.record))}
-                else {board.pinned.insert(tile.id);message="Ekran dolu. Yerleşmeyen kartlara Hub’dan erişebilirsin."}
+                else {board.pinned.insert(tile.id);message=orbitText("Ekran dolu. Yerleşmeyen kartlara Hub’dan erişebilirsin.",
+                                                                         "Display full. Find the remaining cards in the Hub.")}
             }
         }
         applyProfile();tick();save()
@@ -237,8 +238,8 @@ extension Desktop {
             for id in group.members {
                 if let tile=item(id) {sub.command(tile.modeTitle,checked:id==t.id){[weak self] in self?.reveal(id)}}
             }
-            sub.command("Sırada öne taşı"){[weak self] in self?.reorder(t.id)}
-            if !t.locked {sub.command("Yığından ayır"){[weak self] in self?.split(t.id)}}
+            sub.command(orbitText("Sırada öne taşı","Move to front")){[weak self] in self?.reorder(t.id)}
+            if !t.locked {sub.command(orbitText("Yığından ayır","Remove from stack")){[weak self] in self?.split(t.id)}}
         } else if !t.locked {
             let fits=visibleItems.filter{$0.id != t.id && $0.scaled==t.scaled}
             if !fits.isEmpty {
@@ -246,7 +247,7 @@ extension Desktop {
                 for other in fits {sub.command(other.modeTitle){[weak self] in self?.join(t.id,other.id)}}
             }
         }
-        menu.command(arranging ? "Düzenlemeyi bitir":"Masaüstünü düzenle"){[weak self] in self?.toggleEditing()}
+        menu.command(arranging ? orbitText("Düzenlemeyi bitir","Finish editing"):orbitText("Masaüstünü düzenle","Edit desktop")){[weak self] in self?.toggleEditing()}
     }
     func join(_ id:UUID,_ target:UUID){
         guard writable,let a=item(id),let b=item(target),a !== b,!positionLocked(a) else{return}
