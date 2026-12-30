@@ -138,6 +138,8 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cl
 
 Zamanlayıcı ve kronometre de çalışma durumunu tetikleyebilir. Konu, dosya ve günlük toplam gönderilmez. Aktarım dış bir hizmet kullanır. Bağlantı kesilirse önceki durum kısa süre daha görünebilir.
 
+Örneğin çevrimdışıyken çalışmayı bırakıp molaya geçtiysen bağlantı döndüğünde Windows yalnız güncel durumunu gönderir. Paylaşımı kapattıysan önceki durumu kaldırmayı dener.
+
 **Kartı gizlemek paylaşımı durdurmaz.** Eşleşmeyi koruyarak bir kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç.
 
 ## Galeride kart bulma

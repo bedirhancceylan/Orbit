@@ -29,6 +29,7 @@ final class Nearby {
     private final javax.swing.Timer pulse;
     private final Color mint=new Color(0xa2ead5);
     private int sampled=-1;
+    private long sampledUntil;
     Peers.View view(){return snapshot;}
     Nearby(Board board,Path home){
         this.board=board;NearbyCard.bind(this);
@@ -66,27 +67,42 @@ final class Nearby {
             public void systemAwoke(SystemSleepEvent e){asleep=false;privacyChanged();}
         });
     }
-    static int sample(Board board,long now){
-        int result=CLEAR;
+    // Deadlines remain local. An event queued on the relay executor must not
+    // revive a timer that finished after the EDT sampled the board.
+    record Activity(int state,long until){}
+    static int sample(Board board,long now){return activity(board,now).state();}
+    static Activity activity(Board board,long now){
+        if(TimeCards.locked())return new Activity(CLEAR,0);
+        long work=0,pause=0;
         for(Board.Item entry:board.items){
             String kind=Ink.base(entry.kind);
-            if(kind.equals("tasks")&&TaskFocus.advertised(entry.content,now))return WORK;
+            if(kind.equals("tasks")&&TaskFocus.advertised(entry.content,now)){
+                work=Math.max(work,Long.parseLong(entry.content.getProperty(TaskFocus.KEY+"until")));
+            }
             if(!Cards.time.contains(kind)||!"running".equals(entry.content.getProperty("time.state")))continue;
+            long start;
+            try{start=Long.parseLong(entry.content.getProperty("time.start",""));}
+            catch(NumberFormatException invalid){continue;}
+            if(start<=0||start>now)continue;
             TimeModel clock=new TimeModel(kind,entry.content,null);
-            if(!clock.watch&&clock.deadline()<=now)continue;
-            if(!clock.focus||clock.studying())return WORK;
-            result=BREAK;
+            if(clock.watch)return new Activity(WORK,Long.MAX_VALUE);
+            long end=clock.deadline();
+            if(end<=now)continue;
+            if(!clock.focus||clock.studying())work=Math.max(work,end);
+            else pause=Math.max(pause,end);
         }
-        return result;
+        if(work>now)return new Activity(WORK,work);
+        return pause>now?new Activity(BREAK,pause):new Activity(CLEAR,0);
     }
     void changed(){refresh(false);}
     private void refresh(boolean tick){
         if(closing)return;
         if(tick&&snapshot!=null&&snapshot.end()==0&&snapshot.friends().isEmpty()&&sampled==CLEAR)return;
-        int state=blocked||asleep?CLEAR:sample(board,System.currentTimeMillis());
-        if(state==sampled&&!tick)return;
-        sampled=state;
-        loop.execute(()->peers.refresh(state));
+        long now=System.currentTimeMillis();
+        var latest=blocked||asleep?new Activity(CLEAR,0):activity(board,now);
+        if(latest.state()==sampled&&latest.until()==sampledUntil&&!tick)return;
+        sampled=latest.state();sampledUntil=latest.until();
+        loop.execute(()->peers.refresh(latest.state(),now,latest.until()));
     }
     void stop(){
         closing=true;pulse.stop();NearbyCard.bind(null);

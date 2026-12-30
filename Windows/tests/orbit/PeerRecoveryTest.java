@@ -20,6 +20,7 @@ public final class PeerRecoveryTest {
         BiConsumer<String,String> receive;
         Consumer<Boolean> status;
         int posts;
+        String route,packet;
         boolean available=true,cooling,failNext;
         CompletableFuture<Boolean> delayed;
         Peers peers;
@@ -36,6 +37,7 @@ public final class PeerRecoveryTest {
         public boolean canPost(){return !cooling;}
         public CompletableFuture<Boolean> post(String topic,String body){
             check(available&&!cooling,"offline post");posts++;
+            route=topic;packet=body;
             if(failNext){failNext=false;return CompletableFuture.completedFuture(false);}
             for(Endpoint endpoint:devices)if(endpoint.available&&endpoint.channels.contains(topic))endpoint.receive.accept(topic,body);
             var next=delayed;delayed=null;
@@ -148,6 +150,67 @@ public final class PeerRecoveryTest {
         check(a.view.friends().get(0).acknowledged()==0&&b.state()==CLEAR,"pause clears timestamp");
         for(Endpoint e:List.of(a,b,c,d))e.peers.stop().join();
     }
+    private static void sendSample(Endpoint from,Board board){
+        var activity=Nearby.activity(board,now);
+        from.peers.refresh(activity.state(),now,activity.until());
+    }
+    private static void simultaneous(Path root)throws Exception{
+        var a=new Endpoint(root);var b=new Endpoint(root);a.pair(b);
+        try(Board board=new Board(root.resolve("simultaneous"))){
+            var focus=Ink.item("ink.pomodoro",new java.awt.Point());
+            var one=Ink.item("ink.timer",new java.awt.Point());
+            var two=Ink.item("stopwatch",new java.awt.Point());
+            focus.content.setProperty("time.phase","1");one.content.setProperty("time.duration0","3000");
+            for(var x:List.of(focus,one,two)){
+                x.content.setProperty("time.state","running");x.content.setProperty("time.start",""+now);
+            }
+            board.items.add(focus);board.items.add(one);sendSample(a,board);
+            check(b.state()==CLEAR,"no consent");a.share(true);
+            check(b.state()==WORK,"work outranks break");
+            int sent=a.posts;
+            for(int n=0;n<50;n++){
+                board.items.add(two);sendSample(a,board);
+                board.items.remove(two);sendSample(a,board);
+            }
+            check(a.posts==sent&&b.state()==WORK,"stopping a second watch is silent");
+            check(Nearby.activity(board,now).until()==now+3000,"remaining timer controls local validity");
+            now+=3000;sendSample(a,board);
+            check(a.posts==sent+1&&b.state()==BREAK,"last work ends on running break");
+            focus.content.setProperty("time.state","idle");now+=100;sendSample(a,board);
+            check(a.posts==sent+2&&b.state()==CLEAR,"only one withdrawal");
+        }
+        a.peers.stop().join();b.peers.stop().join();
+    }
+    private static void stress(Path root)throws Exception{
+        var a=new Endpoint(root);var b=new Endpoint(root);a.pair(b);a.share(true);
+        now+=1000;a.connect(false);int before=a.posts;
+        a.peers.refresh(WORK);
+        now+=301000;a.connect(true);
+        check(a.posts==before&&b.state()==CLEAR,"reconnected sender replayed stale offline work");
+        a.connect(false);a.peers.refresh(WORK,now,now+300);now+=300;a.connect(true);
+        check(a.posts==before&&b.state()==CLEAR,"timer expired before reconnect");
+        a.peers.refresh(BREAK,now-6000,Long.MAX_VALUE);
+        check(a.posts==before&&b.state()==CLEAR,"queued sample after wake");
+        a.peers.refresh(WORK);
+        check(a.posts==before+1&&b.state()==WORK,"fresh activity");
+        now+=239999;a.peers.refresh(WORK);
+        check(a.posts==before+1,"no duplicate heartbeat");
+        now++;a.peers.refresh(WORK);check(a.posts==before+2,"240 second heartbeat");
+        now+=299999;b.peers.refresh(CLEAR);check(b.state()==WORK,"before expiry");
+        now++;b.peers.refresh(CLEAR);check(b.state()==CLEAR,"300 second expiry");
+        b.connect(false);now+=500;a.peers.refresh(BREAK);
+        now+=1000;a.peers.refresh(CLEAR);now+=1000;b.connect(true);
+        check(b.state()==CLEAR,"disconnect clears the previous local status");
+        now+=1000;a.peers.refresh(WORK);check(b.state()==WORK,"fresh work after reconnect");
+        b.peers.protection(true);check(b.state()==CLEAR,"sleep hides status");
+        now+=1000;a.peers.refresh(BREAK);String topic=a.route,old=a.packet;
+        now+=1000;b.peers.protection(false);b.receive.accept(topic,old);check(b.state()==CLEAR,"sleep replay");
+        a.peers.protection(true);a.connect(false);a.peers.refresh(WORK);a.start();now+=601000;
+        before=a.posts;a.connect(true);
+        check(a.posts==before&&b.state()==CLEAR&&a.view.allowed()==1,"restart restores permission only");
+        a.peers.refresh(WORK);check(b.state()==WORK,"fresh sample after restart");
+        a.peers.stop().join();b.peers.stop().join();
+    }
     private static void layout(){
         var area=new Rectangle(-900,12,800,580);
         check(Nearby.fit(new Dimension(484,730),area,17).equals(new Dimension(501,580)),"work-area height");
@@ -162,7 +225,7 @@ public final class PeerRecoveryTest {
     public static void main(String[] args)throws Exception{
         var root=Files.createTempDirectory("nearby-recovery-");
         try{
-            recover(root);permission(root);SwingUtilities.invokeAndWait(PeerRecoveryTest::layout);
+            simultaneous(root);stress(root);recover(root);permission(root);SwingUtilities.invokeAndWait(PeerRecoveryTest::layout);
             System.out.println("Yakınlar · three friends, disconnect, expiry, cooldown, late replies, restart, removal and layout passed");
         }finally{
             try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}

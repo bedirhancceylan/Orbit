@@ -69,7 +69,12 @@ final class Peers {
     private String notice="";
     private int state=CLEAR;
     private boolean online,failed,closing,protectedSession;
-    private long resumedAt;
+    private long resumedAt,sampledAt,validUntil;
+    // The UI samples at one-second intervals. An unattended gap cannot be
+    // treated as a new sample when a socket reconnects or consent changes.
+    private boolean current(long now){
+        return state!=CLEAR&&now>=sampledAt&&now-sampledAt<=5000&&now<validUntil;
+    }
     private long last;
     private View previous;
     Peers(PeerStore store,Relay relay,LongSupplier clock,Consumer<View> render) {
@@ -131,7 +136,10 @@ final class Peers {
     private void connection(boolean connected){
         boolean resumed=connected&&!online;
         online=connected;
-        if(!online)for(Contact c:people)c.incoming=CLEAR;
+        if(!online){
+            validUntil=0;
+            for(Contact c:people)c.incoming=CLEAR;
+        }
         if(resumed&&!failed&&!closing){
             long now=clock.getAsLong();
             request(now);
@@ -157,9 +165,9 @@ final class Peers {
         attempts.removeIf(t->now-t>=86400000L);
         var list=people.stream().map(p->new Person(p.id,p.alias,p.sharing,
             online&&!failed&&!protectedSession&&p.seen+LIFETIME>now?p.incoming:CLEAR,p.approved,
-            online&&!failed&&!protectedSession&&p.sharing&&p.outgoing==state&&now-p.sent<LIFETIME
+            online&&!failed&&!protectedSession&&p.sharing&&current(now)&&p.outgoing==state&&now-p.sent<LIFETIME
                 &&p.retryKind==0?p.outgoing:CLEAR,
-            !failed&&!protectedSession&&p.sharing&&state!=CLEAR?p.sent:0,p.retryKind!=0)).toList();
+            !failed&&!protectedSession&&p.sharing&&current(now)?p.sent:0,p.retryKind!=0)).toList();
         boolean issuer=pending!=null&&pending.issuer;
         View v=new View(list,issuer&&pending.in==null?"orbit1-"+format(pending.t):"",
             pending==null?"":pending.check,issuer,pending==null?0:expiry(pending.t),
@@ -303,6 +311,7 @@ final class Peers {
     }
     private void publish(Contact c,long now){
         int target=c.sharing&&!protectedSession?state:CLEAR;
+        if(target!=CLEAR&&!current(now))return;
         if(c.inFlight!=0&&c.inFlight!=target){++c.revision;c.inFlight=0;c.outgoing=CLEAR;}
         if(c.retryKind!=target||target==CLEAR&&c.liveUntil<=now)c.retryKind=0;
         if(target==CLEAR){c.sent=0;c.outgoing=CLEAR;}
@@ -326,9 +335,11 @@ final class Peers {
             }
         });
     }
-    void refresh(int activity){
+    void refresh(int activity){refresh(activity,clock.getAsLong(),Long.MAX_VALUE);}
+    void refresh(int activity,long observed,long until){
         if(failed||closing)return;
         long now=clock.getAsLong();
+        sampledAt=observed;validUntil=until;
         if(pending!=null&&now>=expiry(pending.t)){pending=null;notice="Davetin süresi doldu.";subscribe();}
         state=protectedSession?CLEAR:activity;
         request(now);
