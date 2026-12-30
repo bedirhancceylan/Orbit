@@ -99,7 +99,6 @@ struct PersonalDateModel {
     }
     var fullDate: String { format.date(date, zone: calendar.timeZone) }
     var weekDay: String { format.date(date, zone: calendar.timeZone, template: "EEEE") }
-    var monthLabel: String { calendar.shortMonthSymbols[calendar.component(.month, from: date)-1] }
     var day: Int { calendar.component(.day, from: date) }
     var shortDate: String { format.date(date, zone: calendar.timeZone, template: "d MMM") }
     // Do not report the day complete before the next midnight.

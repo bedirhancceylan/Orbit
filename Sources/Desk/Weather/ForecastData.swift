@@ -85,7 +85,6 @@ struct RegionRain {
 
 enum ForecastExamples {
     static let coordinates = "47.57, 10.29"
-    static let radarCoordinates = "41.01, 28.98"
     static let weather = WeatherReading(
         place: "Rettenberg", condition: "Overcast", now: 28, currentCode: 3, feels: 26, minimum: 22, maximum: 31,
         hours: zip(["Now","11","12","13","14"], zip([3,3,3,61,63], [28,29,30,30,29])).map {

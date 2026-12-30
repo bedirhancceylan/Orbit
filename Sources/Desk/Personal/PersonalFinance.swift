@@ -51,10 +51,6 @@ struct PersonalStock: Codable, Equatable {
     }
 
     var change: String { changeUnavailable == true ? "—" : String(format: "%+.2f %%",percent) }
-    var priceLine: String {
-        let symbol = ["USD":"$","EUR":"€","GBP":"£","TRY":"₺"][unit] ?? ""
-        return symbol + String(format:"%.2f",price)
-    }
 
     static func reading(_ reading:Reading) -> Self? {
         let pieces = reading.sub.components(separatedBy:"·").map { $0.trimmingCharacters(in:.whitespaces) }

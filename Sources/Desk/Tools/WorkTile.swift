@@ -51,37 +51,6 @@ extension Tile {
     }
 }
 
-struct WorkHeading: View {
-    var title: String
-    var symbol: String
-    init(_ title: String, _ symbol: String) { self.title = title; self.symbol = symbol }
-    var body: some View {
-        Label(title, systemImage: symbol)
-            .labelStyle(.titleAndIcon)
-            .font(.headline)
-            .lineLimit(1)
-    }
-}
-
-struct WorkGuide: View {
-    var symbol: String
-    var text: String
-    init(_ symbol: String, _ text: String) { self.symbol = symbol; self.text = text }
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 36, weight: .light)).foregroundStyle(.tint)
-            Text(text).multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 12)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-extension View {
-    func workCard(_ tint: Color = .primary, _ amount: Double = 0.065) -> some View {
-        background(tint.opacity(amount), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
 @MainActor
 func workChoose(_ types: [UTType], folders: Bool = false, multiple: Bool = false) -> [URL] {
     let panel = NSOpenPanel()

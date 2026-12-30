@@ -6,7 +6,6 @@ enum PersonalSamples {
     static let now = Date(timeIntervalSince1970: 1_798_449_647)
     static let zone = TimeZone(secondsFromGMT: 0)!
     static let target = Date(timeIntervalSince1970: 1_798_761_600)
-    static let dayProgress = 0.39
     static let sunPosition = 0.35
     static let files = ["Invoice.pdf", "Lake.jpg", "Ideas.md"]
     static let clipboard = ["See you at 6 by the lake", "example.org"]
