@@ -547,7 +547,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     let focus=FocusStore()
     var historyWindow:NSPanel?
     var cardPanel:CardPanel? {
-        didSet {if cardPanel==nil {durationRequest=nil}}
+        didSet {
+            if let previous=oldValue?.cardID {panels[previous]?.chrome.inspected=false}
+            if let active=cardPanel?.cardID {panels[active]?.chrome.inspected=true}
+            if cardPanel==nil {durationRequest=nil}
+        }
     }
     var hub:OrbitHubPanel?
     var hubIsVisible:Bool {hub?.isVisible==true}
@@ -861,7 +865,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
         add.command("Pomodoro…") { [weak self] in self?.show(Tile(Record(kind:.pomodoro,locked:false),preview:true)) }
         add.addItem(.separator())
-        add.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in self?.addExamples() }
+        add.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in
+            guard let self else{return}
+            show(preserveSelection:true)
+            catalogPlan=CatalogPlan(profile:board.active,study:false)
+        }
         menu.addItem(.separator())
         let profiles=menu.child(orbitText("Profil","Profile"))
         for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
@@ -945,8 +953,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         interruptPlacement()
         closeHub()
         if arranging {finishEditing(cancel:false)}
-        if let tile,!tile.isPreview,panels[tile.id] != nil {
-            showCardPanel(tile)
+        if let tile,!tile.isPreview {
+            openStoredCard(tile)
             return
         }
         closeCardPanel()
@@ -1016,7 +1024,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         tile.finish = defaultStyle; tile.scale = defaultScale
     }
     func duplicate(_ tile:Tile) {
-        guard writable,!quitting,!tile.isPreview else{return}
+        guard writable,!tile.isPreview,item(tile.id)===tile else{return}
         beginPlacement(Tile(tile.duplicateRecord(),preview:true))
     }
     /// Pack into unused space, never moving a previously placed window.
@@ -1046,7 +1054,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func addExamples() {
         guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
         let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
-        if layout.isEmpty {show();message="Boş alan yetersiz. Kartları tek tek ekleyebilirsin.";return}
+        if layout.isEmpty {noRoom();return}
         rememberLayout()
         firstRun=false
         if preferences.hidden { toggleVisibility() }

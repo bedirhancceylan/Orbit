@@ -220,11 +220,8 @@ extension Desktop {
         selected.origin=target;selected.spot=nil
         if preferences.hidden {toggleVisibility()}
         install(selected);tick();save()
-        if selected.inkDesign == nil {editing=selected}
-        else {
-            editing=nil
-            message=selected.modeTitle+orbitText(" masaüstüne eklendi."," added to desktop.")
-        }
+        editing=nil
+        confirmAction(selected.modeTitle+orbitText(" masaüstüne eklendi."," added to desktop."))
     }
     func startFocus(label:String,minutes:Int){
         guard (1...1440).contains(minutes) else{return}
@@ -307,6 +304,7 @@ extension Desktop {
 final class PanelChrome:ObservableObject {
     @Published var arranging=false
     @Published var highlighted=false
+    @Published var inspected=false
     @Published var stacked=false
     func refresh(_ desk:Desktop,_ id:UUID,stack:Bool?=nil) {
         let active=desk.selectedWidgets.contains(id)
@@ -336,6 +334,9 @@ struct DesktopFace:View {
                     .overlay(RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                         .strokeBorder(Color.accentColor,lineWidth:3))
                     .allowsHitTesting(false)
+            } else if chrome.inspected {
+                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
+                    .strokeBorder(Color.rgb(0x91f5d2),lineWidth:1.5).allowsHitTesting(false)
             } else if chrome.arranging {
                 RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
                     .strokeBorder(.white.opacity(0.7),lineWidth:1.5)

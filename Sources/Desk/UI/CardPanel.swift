@@ -5,10 +5,19 @@ import SwiftUI
 final class CardPanel:NSPanel {
     weak var owner:Desktop?
     let cardID:UUID?
+    private var anchor:CGRect
+    private var area:CGRect
+    private var placed=false
+    weak var returnWindow:NSWindow?
+    weak var returnResponder:NSResponder?
     override var canBecomeKey:Bool {true}
     override func cancelOperation(_ sender:Any?) {close()}
     init(desk:Desktop,cardID:UUID?,size:CGSize,anchor:CGRect,area:CGRect) {
         self.cardID=cardID
+        self.anchor=anchor
+        self.area=area
+        self.returnWindow=NSApp.keyWindow
+        self.returnResponder=NSApp.keyWindow?.firstResponder
         super.init(contentRect:Self.position(size,anchor:anchor,in:area),
                    styleMask:[.titled,.closable,.fullSizeContentView,.nonactivatingPanel],backing:.buffered,defer:false)
         owner=desk
@@ -23,8 +32,28 @@ final class CardPanel:NSPanel {
         level = .floating
         animationBehavior = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .none:.utilityWindow
     }
+    func fit(body:CGFloat) {
+        guard body.isFinite,body>0,cardID != nil else{return}
+        let bounds=screen?.visibleFrame ?? area
+        let limit=max(1,bounds.height-20)
+        let height=min(limit,ceil(body)+118)
+        guard abs(height-frame.height)>1 else{return}
+        var next=Self.position(CGSize(width:frame.width,height:height),anchor:anchor,in:bounds)
+        if placed {
+            next.origin.x=min(bounds.maxX-next.width-10,max(bounds.minX+10,frame.minX))
+            next.origin.y=max(bounds.minY+10,min(frame.maxY-next.height,bounds.maxY-next.height-10))
+        }
+        placed=true
+        setFrame(next,display:true,animate:false)
+    }
+    func restoreCaller() {
+        guard let caller=returnWindow,caller.isVisible,NSApp.isActive,
+              NSApp.keyWindow==nil || NSApp.keyWindow===self || NSApp.keyWindow===caller else{return}
+        caller.makeKey()
+        if let r=returnResponder,let view=r as? NSView,view.window===caller {caller.makeFirstResponder(r)}
+    }
     static func position(_ requested:CGSize,anchor:CGRect,in area:CGRect)->CGRect {
-        let bounds=area.insetBy(dx:10,dy:10)
+        let bounds=area.insetBy(dx:min(10,max(0,(area.width-1)/2)),dy:min(10,max(0,(area.height-1)/2)))
         let size=CGSize(width:min(requested.width,bounds.width),height:min(requested.height,bounds.height))
         let x:CGFloat,y:CGFloat
         if anchor.maxX+12+size.width<=bounds.maxX {
@@ -84,18 +113,13 @@ extension Desktop {
         panel.orderOut(nil)
         panel.contentView=nil
         panel.close()
+        if id != nil {panel.restoreCaller()}
     }
     func showCardPanel(_ tile:Tile) {
         guard !quitting,!tile.isPreview,let source=panels[tile.id],let screen=source.screen ?? preferredDisplay else{return}
         if cardPanel?.cardID==tile.id {cardPanel?.makeKeyAndOrderFront(nil);return}
         closeCardPanel()
-        let height:CGFloat
-        switch tile.panel {
-        case .timer,.three,.calendar,.limits,.shuttle:height=594
-        case .weather,.radar,.air,.music,.audio:height=480
-        case nil where tile.kind.isTimer:height=548
-        default:height=394
-        }
+        let height:CGFloat=344
         let panel=CardPanel(desk:self,cardID:tile.id,size:CGSize(width:396,height:height),anchor:source.frame,area:screen.visibleFrame)
         panel.title=tile.modeTitle
         let host=NSHostingView(rootView:Inspector(desk:self,tile:tile,local:true).ignoresSafeArea())

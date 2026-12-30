@@ -29,3 +29,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 ## Mac · Kart ayarları
 
 Kartın üzerine geldiğinde üstteki ayar düğmesini seç veya sağ tıkla ve **Kart ayarları**’nı aç. Saat, konum, ses ve süre için kataloğu açman gerekmez. Sayaç ile Ders Odak arasında geçmeden önce etkin turu bitir veya sıfırla. Yağış grafiğindeki bilgi düğmesinden güncelleme saatine, kaynağa ve lisansa ulaşabilirsin.
+
+<img src="assets/screens/sayac-ayarlari.png" width="396" alt="Hazır süreli sayaç ayarlarında beş dakika seçili. Alt bölümde alarm sesi ve bildirim ayarları var.">
+
+Örneğin **Hazır süreli sayaç** kartında **5**’i seç, **Etiket** alanına “Çay molası” yaz ve **Bitti**’ye bas. Kart ayarları açıkken düzenlediğin kartın çevresinde ince bir çizgi görürsün. Kart bu profilde gizliyse **Göster** ile görünür yapabilirsin.
