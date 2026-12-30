@@ -418,6 +418,18 @@ final class CatalogWindow:NSWindow {
             owner.dismissOpening()
             if event.keyCode==53 || event.keyCode==49 || event.keyCode==36 {return}
         }
+        // When SwiftUI moves focus out of the search field, AppKit may
+        // deliver Escape directly instead of calling cancelOperation.
+        if event.type == .keyDown,event.keyCode==53,
+           event.modifierFlags.intersection([.command,.shift,.option,.control,.function]).isEmpty,
+           attachedSheet==nil,NSApp.modalWindow==nil,
+           let owner,owner.window === self,owner.editing?.isPreview==true,
+           owner.placement==nil,owner.catalogPlan==nil,owner.hiddenCardID==nil,
+           !owner.settingsVisible,!owner.connectionsVisible,!owner.socialVisible,
+           (firstResponder as? NSTextView)?.hasMarkedText() != true {
+            owner.editing=nil
+            return
+        }
         super.sendEvent(event)
     }
     override func performKeyEquivalent(with event:NSEvent)->Bool {

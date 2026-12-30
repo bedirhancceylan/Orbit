@@ -32,6 +32,8 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 29 kartın ayrıntısında artık örnek bir sonuç görebilirsin. Örneğin, **CSV gelir özeti** için önce bir dosya seçmen gerekmez. Kartı eklediğinde kendi verinle başlarsın. **Ayna** için kamera kapalı kalır, **Pano geçmişi** için izlemeyi sen başlatırsın.
 
+**⌘F** ile aramayı aç. Kartın adını yazıp **↓** ve **Return** ile ayrıntıyı incele. **Esc** ile kapattığında aradığın sözcük kutuda kalır.
+
 ## Aynı kartın farklı görünümlerini bul
 
 **Sayaç** yazdığında **Hazır süreli sayaç** ve **Kadranlı sayaç** birlikte görünür. **Sayaç kadran** yazarak ikinci kartı öne alabilirsin. İki tasarımı ayrı ayrı favorilerine ekleyebilirsin. Dili değiştirdiğinde favorilerin ve yerleşimin korunur.
