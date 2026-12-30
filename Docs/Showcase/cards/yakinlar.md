@@ -6,7 +6,7 @@ Bir arkadaşınla çalışmaya başladığını paylaşmak için her seferinde m
 
 | macOS · Çalışıyorum | Windows · Yakınlar |
 | :---: | :---: |
-| <img src="../assets/next/yakinlar-mac.webp" width="365" alt="Çalışıyorum kartından Yakınlar yönetimi"> | <img src="../assets/next/yakinlar-windows.webp" width="365" alt="Üç temsili arkadaş durumu"> |
+| <img src="../assets/next/yakinlar-mac.webp" width="365" alt="Çalışıyorum kartında izin verilen kişi sayısı ve iki arkadaşın durumu"> | <img src="../assets/next/yakinlar-windows.webp" width="365" alt="Üç temsili arkadaş durumu"> |
 
 *Temsili durumlar · macOS ve Windows kartları örnek verilerle çizildi.*
 
@@ -19,7 +19,9 @@ Mac’te aktarım ayrıntılarını **Neler paylaşılır?** bölümünden okuya
 
 ## Birbirinizi ekleyin
 
-Mac’te **Çalışıyorum** kartından **Arkadaş ekle** veya **Yakınlar**’ı aç. Windows’ta **Yakınlar** kartını masaüstüne ekle. Her ikiniz de önce aktarım bilgisini inceleyin.
+Mac’te **Çalışıyorum** kartının sağ üstündeki **Paylaşım kapalı** düğmesine tıkla. Paylaşım açıksa burada kaç kişiye izin verdiğini görürsün. Daha önce eşleştiysen yeni biri için **Arkadaş ekle**’yi seç. **Esc** ile kartına dönebilirsin.
+
+Windows’ta **Yakınlar** kartını masaüstüne ekle. Her ikiniz de önce aktarım bilgisini inceleyin.
 
 | Adım | macOS | Windows |
 | --- | --- | --- |
@@ -31,7 +33,13 @@ Davet kodu **10 dakika** geçerlidir. Yalnızca ekleyeceğin kişiye özel mesaj
 
 ## Kiminle paylaşacağını seç
 
-Eşleştiğinizde paylaşım ikinizde de kapalıdır. Kendi durumunu göstermek istediğin arkadaşının yanındaki paylaşım seçeneğini aç. Mac’te bu seçeneğin adı **Paylaş**. Arkadaşının durumunu görmek için kendi durumunu paylaşman gerekmez.
+Eşleştiğinizde paylaşım ikinizde de kapalıdır. Durumunu göstermek istediğin arkadaşını seç. Mac’te adının altındaki **Kapalı** anahtarını aç. Hangi sayaçların durumunu paylaşacağını oku ve **Paylaş**’ı seç. Windows’ta kişinin yanındaki paylaşım seçeneğini aç.
+
+<img src="../assets/screens/yakinlar-paylasim.webp" width="374" alt="Ada için paylaşım açık, Deniz için kapalı. Arkadaşlardan gelen durumlar ayrı gösteriliyor.">
+
+*macOS · **Yakınlar ve hesap…** menüsünden açılan örnek. Yalnızca Ada’ya izin verdin. Ada’ya **Çalışıyor** durumu gönderiliyor. Kartında gördüğün 12 dakika sende kalıyor. Ada’dan güncel bilgi gelmediği için **Durum yok** yazıyor. Deniz seninle durumunu paylaştığı için **Molada** olduğunu görüyorsun.*
+
+**Paylaşım açık** o kişi için verdiğin izni gösterir. **Son gönderim** saati, aktarım servisinin son güncellemeyi ne zaman kabul ettiğini gösterir. Saat yalnızca bu kişi için doğrulanmış bir gönderim varsa görünür. Arkadaşının iletiyi aldığını veya okuduğunu buradan anlayamazsın. **Çevrimdışı** veya **Gönderilemedi** uyarısı iznini değiştirmez.
 
 ## Arkadaşın ne görür?
 
@@ -44,11 +52,11 @@ Eşleştiğinizde paylaşım ikinizde de kapalıdır. Kendi durumunu göstermek 
 
 Örneğin sayacı mutfakta kullanırken de **Çalışıyor** görünebilirsin. Böyle bir durumda başlamadan önce ilgili kişinin yanındaki paylaşımı kapatabilirsin. Saatler ve belirli bir tarihe kalan günleri gösteren geri sayım paylaşımı başlatmaz.
 
-Mac’te Kum saati ve Pomodoro’nun çalışma evresi de **Çalışıyor** durumunu gösterir. Bir sayaç çalışırken diğeri moladaysa **Çalışıyor** görünür.
+Mac’te Kum saati çalışırken, Pomodoro’nun çalışma evresinde veya Boşluğum’da bir çalışma başlattığında da **Çalışıyor** görünürsün. Bir sayaç çalışırken diğeri moladaysa **Çalışıyor** görünür.
 
 ## Paylaşımı durdur
 
-O kişi için paylaşımı kapattığında yeni çalışma ve mola bildirimleri durur. Orbit son durumu kaldırmayı dener. Çevrimdışıysan bağlantı geri geldiğinde hâlâ geçerli olan kaldırma isteğini yeniden gönderir. Bu sırada arkadaşının gördüğü bilgi gönderildiği andan itibaren en fazla beş dakika geçerli kalır. Arkadaşını listeden çıkardığında bu cihazdaki eşleşme silinir. Tekrar bağlanmak için yeni bir davet gerekir.
+Mac’te tek kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç. Paylaşımı kapattığında ilgili kişilere yeni çalışma ve mola durumları gönderilmez. Orbit son durumu kaldırmayı dener. Çevrimdışıysan bağlantı geri geldiğinde hâlâ geçerli olan kaldırma isteğini yeniden gönderir. Bu sırada arkadaşının gördüğü bilgi gönderildiği andan itibaren en fazla beş dakika geçerli kalır. Arkadaşını listeden çıkardığında bu cihazdaki eşleşme silinir. Tekrar bağlanmak için yeni bir davet gerekir.
 
 ## Veriler ve sınırlar
 

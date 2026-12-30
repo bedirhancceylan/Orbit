@@ -64,7 +64,7 @@ extension Desktop {
         guard !asleep else{return}
         // User actions, restores and wake always force a sample. Between
         // phase boundaries the desktop alarm ticker has no social work.
-        if periodic,!restoring,date>=lastCounterSample,date<nextCounterTransition {return}
+        if periodic,!restoring,!circle.needsSample,date>=lastCounterSample,date<nextCounterTransition {return}
         let sample=PresenceSample(tiles,at:date)
         lastCounterSample=date
         nextCounterTransition=sample.nextTransition

@@ -17,11 +17,11 @@ private struct PeerAvatar:View {
 struct FriendsFace:View {
     @ObservedObject var tile:Tile
     var body:some View {
-        if let desk=tile.desktop {
+        if !tile.isPreview,let desk=tile.desktop {
             CircleDashboard(model:desk.social,circle:desk.social.circle,focus:desk.focus,desk:desk)
         } else {
             VStack(alignment:.leading,spacing:18){
-                Label(orbitText("Çalışıyorum","Studying"),systemImage:"book.fill").font(.title3.bold())
+                Label(orbitText("Çalışıyorum","Study Status"),systemImage:"book.fill").font(.title3.bold())
                 Image(systemName:"chart.bar.xaxis").font(.system(size:38)).foregroundStyle(Metrics.cyan)
                 Text(orbitText("Sayaçların çalışırken günlük süreni takip et","Track your day as your timers run")).font(.system(size:21,weight:.semibold,design:.rounded))
                 Label(orbitText("Sunucu gerekmez","No server needed"),systemImage:"lock.fill").opacity(0.72)
@@ -29,9 +29,12 @@ struct FriendsFace:View {
         }
     }
 }
-private struct CircleDashboard:View {
+struct CircleDashboard:View {
     @ObservedObject var model:Community
     @ObservedObject var circle:OrbitPeerCircle
+    private enum PeerOrigin:Hashable {case summary,strip}
+    @State private var peerOrigin=PeerOrigin.summary
+    @FocusState private var focused:PeerOrigin?
     @State private var showingPeers=false
     @ObservedObject var focus:FocusStore
     var desk:Desktop
@@ -43,23 +46,26 @@ private struct CircleDashboard:View {
     var body:some View {
         VStack(spacing:12){
             HStack {
-                Label(orbitText("Çalışıyorum","Studying"),systemImage:model.origin==nil ? "book.fill":"person.2.fill").font(.system(size:16,weight:.semibold))
+                Label(orbitText("Çalışıyorum","Study Status"),systemImage:model.origin==nil ? "book.fill":"person.2.fill").font(.system(size:16,weight:.semibold))
                 Spacer()
-                Button {showingPeers=true} label:{
-                    Label(circle.offer != nil ? orbitText("Davet","Invite") :
-                          circle.people.isEmpty ? orbitText("Arkadaş ekle","Add friend"):orbitText("Yakınlar","Close friends"),
-                          systemImage:circle.people.isEmpty ? "person.badge.plus":"person.2.fill")
-                        .font(.caption.bold()).padding(.horizontal,10).frame(height:28)
+                Button {peerOrigin = .summary;showingPeers=true} label:{
+                    Label(circle.permissionSummary,systemImage:circle.people.isEmpty ? "person.badge.plus":"person.2.fill")
+                        .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal,9).frame(height:28)
                         .background(.white.opacity(0.13),in:Capsule())
                 }.help(orbitText("Arkadaşlarını yönet","Manage friends"))
+                 .focused($focused,equals:.summary)
+                 .onChange(of:showingPeers) {wasOpen,open in
+                     if wasOpen && !open {focused=peerOrigin}
+                 }
                  .popover(isPresented:$showingPeers) {
                     OrbitPeerPane(circle:circle){showingPeers=false}
                  }
                 if model.origin != nil {
                     Button{desk.showCommunity()}label:{
-                        Label(status,systemImage:model.sharing ? "dot.radiowaves.left.and.right":"lock.fill").font(.caption.bold())
-                            .padding(.horizontal,10).frame(height:26).background(.white.opacity(0.12),in:Capsule())
-                    }
+                        Label(status,systemImage:model.sharing ? "dot.radiowaves.left.and.right":"lock.fill")
+                            .labelStyle(.iconOnly).frame(width:28,height:28).background(.white.opacity(0.12),in:Circle())
+                    }.help(orbitText("Özel sunucu ve hesap","Private server and account")+" · "+status)
+                        .accessibilityLabel(orbitText("Özel sunucu ve hesap","Private server and account")+" · "+status)
                 }
             }
             HStack {
@@ -89,7 +95,8 @@ private struct CircleDashboard:View {
             }
             Divider().overlay(.white.opacity(0.2))
             if !circle.people.isEmpty && model.friends.isEmpty {
-                OrbitPeerStrip(circle:circle){showingPeers=true}
+                OrbitPeerStrip(circle:circle){peerOrigin = .strip;showingPeers=true}
+                    .focused($focused,equals:.strip)
             } else if model.origin==nil {
                 localSummary
             } else if model.friends.isEmpty || model.offline {

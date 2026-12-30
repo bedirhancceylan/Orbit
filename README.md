@@ -22,7 +22,7 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **46** katalog seçe
 - **[Dosya İskelesi](Docs/Showcase/cards/dosya-iskelesi.md) · macOS** — Finder’dan dosyalarını bırak. Birini seçip **Önizle** ile kontrol et, sonra çalıştığın uygulamaya sürükle. Görsellerle korumasız PDF’leri [tek bir PDF’ye](Docs/Showcase/cards/pdf-paketi.md) dönüştür veya bir görselden [beş renkli bir palet](Docs/Showcase/cards/palet.md) çıkar.
 - **[Ortak Saat](Docs/Showcase/cards/ortak-saat.md) · macOS** — İki şehrin çalışma saatlerini karşılaştır. Şeridi sürükle ve seçtiğin anı iki şehrin saatiyle birlikte kopyala.
 - **[Metin Merceği](Docs/Showcase/cards/metin-mercegi.md) · macOS** — Yerel bir görseldeki veya kopyalamaya izin veren bir PDF’deki metni incele. Sayfanın tamamını ya da inceleme penceresinde seçtiğin bölümü kopyala.
-- **[Yakınlar](Docs/Showcase/cards/yakinlar.md) · macOS ve Windows** — Mac’te **Çalışıyorum** kartından, Windows’ta **Yakınlar** kartından davet koduyla eşleş. O kişiyle paylaşımı açtığında çalışan sayacın **Çalışıyor**, odak molan **Molada** olarak görünür.
+- **[Yakınlar](Docs/Showcase/cards/yakinlar.md) · macOS ve Windows** — Mac’te **Çalışıyorum** kartından, Windows’ta **Yakınlar** kartından davet koduyla eşleş. O kişiyle paylaşımı açtığında çalışan sayacın **Çalışıyor**, odak molan **Molada** olarak görünür. Mac’te paylaşım iznini ve gönderim sonucunu her kişi için ayrı görebilirsin.
 
 Yakınlar isteğe bağlıdır. Hesap açmadan çalışır. Durumlar şifrelenerek [ntfy.sh](https://docs.ntfy.sh/privacy/) üzerinden iletilir. Hizmet bağlantı bilgilerini görebilir ve [gönderim sınırları](https://docs.ntfy.sh/publish/#limitations) uygular. Çalışma süren, konu başlıkların ve dosyaların Yakınlar’a gönderilmez. Paylaşım kesilse bile yerel sayacın çalışır.
 

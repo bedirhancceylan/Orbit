@@ -13,6 +13,10 @@ import Foundation
         let alias: String
         let sharing: Bool
         let status: Kind?
+        // Sender-side data is local to this session. It is never a delivery receipt.
+        var outgoing: Kind? = nil
+        var lastSent: Date? = nil
+        var failed = false
     }
     struct Offer: Equatable {
         let alias: String
@@ -29,6 +33,13 @@ import Foundation
     var busy: Bool { sender != nil || (!outbox.isEmpty && storage.retryAfter <= now()) }
     var needsFinish: Bool { busy || !announced.isEmpty || offer != nil }
     var full: Bool { people.count >= 3 }
+    var allowed: Int { people.filter(\.sharing).count }
+    @Published private(set) var offline = false
+    private(set) var needsSample = false
+    private var lastSent: [UUID: Date] = [:]
+    private var failures = Set<UUID>()
+    private var activeRequest: [UUID: UUID] = [:]
+
 
     private struct Pending {
         let invitation: Wire.Invitation
@@ -42,6 +53,8 @@ import Foundation
         let kind: Kind
         let deadline: Date
         var failures = 0
+        var recipient: UUID? = nil
+        let id = UUID()
     }
 
     private let relay: any OrbitPeerRelay
@@ -149,15 +162,48 @@ import Foundation
         guard !storageFailed, let i = storage.people.firstIndex(where: { $0.id == id }),
               storage.people[i].sharing != flag else { return }
         storage.people[i].sharing = flag
-        guard save() else { return }
+        if !flag { forgetSent(id) }
+        guard save() else { present(); return }
         reconcile()
         refresh()
+    }
+
+    /// Revoke all permissions in one write. No friend is removed and a
+    /// future opt-in always targets just one person.
+    func stopSharing() {
+        guard !storageFailed, storage.people.contains(where: \.sharing) else { return }
+        for i in storage.people.indices where storage.people[i].sharing {
+            storage.people[i].sharing = false
+            forgetSent(storage.people[i].id)
+        }
+        guard save() else { present(); return }
+        reconcile()
+        refresh()
+    }
+
+    private func forgetSent(_ id: UUID) {
+        activeRequest[id] = nil
+        lastSent[id] = nil
+        failures.remove(id)
+    }
+
+    private func record(_ item: Delivery, success: Bool) {
+        guard !suspended, !needsSample, item.kind.active, local == item.kind,
+              let id = item.recipient, activeRequest[id] == item.id,
+              storage.people.contains(where: { $0.id == id && $0.sharing }) else { return }
+        if success {
+            lastSent[id] = now()
+            failures.remove(id)
+            offline = false
+        } else { failures.insert(id) }
+        present()
     }
 
     func remove(_ id: UUID, notify: Bool = true) {
         guard let i = storage.people.firstIndex(where: { $0.id == id }) else { return }
         let person = storage.people.remove(at: i)
         announced[id] = nil
+        forgetSent(id)
         latest[id] = nil
         outbox.removeAll { $0.packet.topic == person.outgoing.topic }
         if notify { enqueue(.remove, person.outgoing) }
@@ -173,7 +219,8 @@ import Foundation
 
     func observe(_ value: Kind) {
         guard value.active || value == .clear else { return }
-        let waking = suspended
+        let waking = suspended || needsSample
+        needsSample = false
         suspended = false
         guard waking || local != value else { return }
         local = value
@@ -183,6 +230,10 @@ import Foundation
     func sleep() {
         guard !suspended else { return }
         suspended = true
+        needsSample = true
+        lastSent.removeAll()
+        activeRequest.removeAll()
+        failures.removeAll()
         local = .clear
         latest.removeAll()
         cancel()
@@ -202,10 +253,14 @@ import Foundation
         for person in storage.people {
             let id = person.id
             if !suspended && person.sharing && local.active {
+                guard !needsSample else { continue }
                 if !changed, let sent = announced[id], date >= sent, date.timeIntervalSince(sent) < 240 { continue }
                 announced[id] = date
-                enqueue(local, person.outgoing)
+                enqueue(local, person.outgoing, recipient: id)
             } else if announced.removeValue(forKey: id) != nil {
+                activeRequest[id] = nil
+                failures.remove(id)
+                outbox.removeAll { $0.recipient == id && $0.kind.active }
                 enqueue(.clear, person.outgoing)
             }
         }
@@ -234,7 +289,12 @@ import Foundation
             let live = connected && !suspended && frame.map {
                 $0.kind.active && $0.sent <= date + 30 && $0.sent + 300 > date
             } == true
-            return Person(id: person.id, alias: person.alias, sharing: person.sharing, status: live ? frame?.kind : nil)
+            let active = person.sharing && !suspended && !needsSample && local.active
+            return Person(id: person.id, alias: person.alias, sharing: person.sharing,
+                          status: live ? frame?.kind : nil,
+                          outgoing: active ? local : nil,
+                          lastSent: lastSent[person.id],
+                          failed: active && (failures.contains(person.id) || linkLost))
         }
         if people != display { people = display }
     }
@@ -342,7 +402,10 @@ import Foundation
                     if Date().timeIntervalSince(began) > 180 { delay = 2 }
                 } catch OrbitPeerRelayError.limited(let seconds) {
                     delay = max(delay, seconds)
-                } catch {}
+                } catch {
+                    guard !Task.isCancelled, self?.subscription == id else { return }
+                    self?.offline = (error as? URLError)?.code == .notConnectedToInternet
+                }
                 guard !Task.isCancelled, self?.subscription == id else { return }
                 self?.lost()
                 do { try await Task.sleep(for: .seconds(delay + Double.random(in: 0...1))) }
@@ -360,6 +423,7 @@ import Foundation
             do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
             guard let self, self.subscription == id else { return }
             self.connected = true
+            self.offline = false
             if self.linkLost {
                 self.linkLost = false
                 self.sendAfter = .distantPast
@@ -375,6 +439,9 @@ import Foundation
 
     private func lost() {
         linkLost = true
+        needsSample = true
+        activeRequest.removeAll()
+        outbox.removeAll { $0.kind.active }
         revealing?.cancel()
         connected = false
         if issue == nil { issue = .disconnected }
@@ -382,7 +449,7 @@ import Foundation
         present()
     }
 
-    private func enqueue(_ kind: Kind, _ channel: Wire.Channel, applicant: Data? = nil, until end: Date? = nil) {
+    private func enqueue(_ kind: Kind, _ channel: Wire.Channel, applicant: Data? = nil, until end: Date? = nil, recipient: UUID? = nil) {
         guard !storageFailed, !suspended || kind.priority else { return }
         let date = now()
         let current = UInt64(max(0, date.timeIntervalSince1970 * 1_000))
@@ -399,7 +466,8 @@ import Foundation
             outbox.removeAll { $0.packet.topic == channel.topic && ($0.kind.active || $0.kind == .clear) }
         }
         let lifetime: TimeInterval = kind.active ? 240 : kind == .clear ? 300 : 600
-        let item = Delivery(packet: packet, kind: kind, deadline: end ?? date + lifetime)
+        let item = Delivery(packet: packet, kind: kind, deadline: end ?? date + lifetime, recipient: recipient)
+        if let recipient { activeRequest[recipient] = item.id }
         outbox.append(item)
         if kind.priority { sendAfter = min(sendAfter, date + 45) }
         flush()
@@ -424,6 +492,7 @@ import Foundation
                 var item = self.outbox.remove(at: index)
                 if !self.storage.reserve(at: date, priority: item.kind.priority) {
                     self.issue = .limited
+                    self.record(item, success: false)
                     // Discard blocked work instead of delivering outdated claims.
                     // A future heartbeat or state change will carry fresh state.
                     continue
@@ -431,10 +500,12 @@ import Foundation
                 guard self.save() else { return }
                 do {
                     try await relay.publish(item.packet)
+                    self.record(item, success: true)
                     self.publishFailures = 0
                     self.sendAfter = .distantPast
                     if self.connected && self.issue == .disconnected { self.issue = nil }
                 } catch OrbitPeerRelayError.limited(let seconds) {
+                    self.record(item, success: false)
                     self.storage.retryAfter = self.now() + seconds
                     if item.kind == .clear, self.storage.retryAfter < item.deadline,
                        !self.outbox.contains(where: { $0.packet.topic == item.packet.topic }) {
@@ -444,6 +515,8 @@ import Foundation
                     self.save()
                 } catch {
                     guard !self.storageFailed else { return }
+                    if (error as? URLError)?.code == .notConnectedToInternet { self.offline = true }
+                    self.record(item, success: false)
                     if self.issue == nil { self.issue = .disconnected }
                     self.publishFailures = min(5, self.publishFailures + 1)
                     self.sendAfter = self.now() + [8.0, 30, 90, 180, 300][self.publishFailures - 1]
@@ -453,7 +526,8 @@ import Foundation
                               $0.packet.topic == item.packet.topic && ($0.kind == .remove || item.kind != .approve)
                           }) else { continue }
                     if item.kind.active {
-                        guard !self.suspended, self.local == item.kind,
+                        guard !self.suspended, !self.needsSample, self.local == item.kind,
+                              let recipient = item.recipient, self.activeRequest[recipient] == item.id,
                               self.storage.people.contains(where: {
                                   $0.outgoing.topic == item.packet.topic && $0.sharing
                               }) else { continue }

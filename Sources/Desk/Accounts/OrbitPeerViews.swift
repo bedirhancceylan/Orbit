@@ -1,10 +1,27 @@
 import SwiftUI
 
+extension OrbitPeerCircle {
+    var permissionSummary: String {
+        let count = allowed
+        if count == 0 { return orbitText("Paylaşım kapalı", "Sharing off") }
+        if count == 1 { return orbitText("1 kişiye izin verdin", "1 person allowed") }
+        return orbitText("\(count) kişiye izin verdin", "\(count) people allowed")
+    }
+}
+
 private extension OrbitPeerCircle.Person {
     var tint: Color { status == .study ? Color.rgb(0x86eed1) : status == .rest ? Color.rgb(0xffc080) : Color.rgb(0xb2b4be) }
+    func tint(in scheme: ColorScheme) -> Color {
+        if scheme == .dark { return tint }
+        switch status {
+        case .study: return .rgb(0x096B58)
+        case .rest: return .rgb(0x904107)
+        default: return .rgb(0x505969)
+        }
+    }
     var text: String {
-        if status == .study { return orbitText("Çalışıyor", "Studying") }
-        if status == .rest { return orbitText("Molada", "On break") }
+        if status == .study { return orbitText("Çalışıyor", "Working") }
+        if status == .rest { return orbitText("Molada", "On a break") }
         return orbitText("Durum yok", "No status")
     }
     var symbol: String { status == .study ? "waveform" : status == .rest ? "cup.and.saucer.fill" : "minus" }
@@ -12,15 +29,17 @@ private extension OrbitPeerCircle.Person {
 
 private struct OrbitPeerGlyph: View {
     let person: OrbitPeerCircle.Person
+    var scheme: ColorScheme = .dark
+    private var tint: Color { person.tint(in: scheme) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         ZStack {
-            Circle().stroke(person.tint.opacity(0.18), lineWidth: 1.5)
+            Circle().stroke(tint.opacity(0.18), lineWidth: 1.5)
             Circle().trim(from: 0.07, to: person.status == nil ? 0.19 : 0.76)
-                .stroke(person.tint, style: .init(lineWidth: 1.7, lineCap: .round)).rotationEffect(.degrees(-55))
+                .stroke(tint, style: .init(lineWidth: 1.7, lineCap: .round)).rotationEffect(.degrees(-55))
             Image(systemName: person.symbol).font(.system(size: 12, weight: .semibold))
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion && person.status == .study)
-        }.foregroundStyle(person.tint).frame(width: 30, height: 30).accessibilityHidden(true)
+        }.foregroundStyle(tint).frame(width: 30, height: 30).accessibilityHidden(true)
     }
 }
 
@@ -43,16 +62,17 @@ struct OrbitPeerStrip: View {
 }
 
 private struct OrbitPeerSwitch: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 7) {
                 configuration.label.font(.callout.weight(.medium))
                 Capsule()
-                    .fill(configuration.isOn ? Color.rgb(0x91ecd5) : Color.rgb(0x454953))
+                    .fill(configuration.isOn ? AdmissionColors(scheme: scheme).accent : Color.rgb(0x606979))
                     .frame(width: 38, height: 22)
                     .overlay {
-                        Circle().fill(configuration.isOn ? Color.rgb(0x10352b) : Color.white)
+                        Circle().fill(configuration.isOn ? AdmissionColors(scheme: scheme).onAccent : Color.white)
                             .frame(width: 16, height: 16).offset(x: configuration.isOn ? 8 : -8)
                     }
             }.frame(minHeight: 30).contentShape(Rectangle())
@@ -72,18 +92,21 @@ struct OrbitPeerPane: View {
     @State private var ticket = ""
     @State private var copied = false
     @State private var details = false
+    @State private var confirming: UUID?
     @State private var removing: UUID?
     @State private var adding = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let accent = Color.rgb(0x91ecd5)
-    private var line: Color { Color.white.opacity(0.12) }
+    @Environment(\.colorScheme) private var scheme
+    private var colors: AdmissionColors { AdmissionColors(scheme: scheme) }
+    private var accent: Color { colors.accent }
+    private var line: Color { colors.primary.opacity(0.10) }
     private var addingNew: Bool { adding || circle.people.isEmpty }
 
     private var desiredHeight: CGFloat {
         let compact: CGFloat
         if circle.offer != nil { compact = 394 }
         else if addingNew { compact = 353 + (joining ? 54 : 0) + (circle.people.isEmpty ? 0 : 31) }
-        else { compact = 193 + CGFloat(circle.people.count) * 54 + (circle.full ? 0 : 32) }
+        else { compact = 219 + CGFloat(circle.people.count) * 109 + (circle.full ? 0 : 32) + (circle.allowed > 0 ? 36 : 0) }
         return min(compact + (account == nil ? 0 : 32) + (circle.issue == nil ? 0 : 45) + (details ? 162 : 0),
                    (NSScreen.main?.visibleFrame.height ?? 700) - 100)
     }
@@ -95,7 +118,7 @@ struct OrbitPeerPane: View {
                     .font(.system(size: 19)).frame(width: 40, height: 40)
                     .background(accent.opacity(0.11), in: Circle())
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(orbitText("Yakınlar", "Close friends")).font(.system(size: 21, weight: .bold, design: .rounded))
+                    Text(orbitText("Yakınlar", "Close friends")).font(.system(size: 21, weight: .bold)).accessibilityAddTraits(.isHeader)
                     Text(header).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -108,9 +131,18 @@ struct OrbitPeerPane: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let problem = circle.issue {
+                    if let problem = circle.issue,
+                       !(problem == .disconnected && circle.connected && circle.people.contains(where: \.failed)) {
                         Label(message(problem), systemImage: "exclamationmark.circle")
-                            .font(.callout).foregroundStyle(Color.rgb(0xffc080)).fixedSize(horizontal: false, vertical: true)
+                            .font(.callout).foregroundStyle(scheme == .dark ? Color.rgb(0xFFB565) : Color.rgb(0x904107)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if circle.allowed > 0 {
+                        Button(orbitText("Herkesle durdur", "Stop sharing with everyone")) { circle.stopSharing() }
+                            .buttonStyle(.bordered)
+                    }
+                    if !circle.people.isEmpty && (circle.offline || (!circle.connected && circle.issue == .disconnected)) {
+                        Text(orbitText("Son durum karşı tarafta kısa süre görünebilir.", "Your last status may remain visible briefly."))
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     if let offer = circle.offer {
                         invitation(offer)
@@ -128,8 +160,8 @@ struct OrbitPeerPane: View {
                     Divider()
                     DisclosureGroup(isExpanded: $details) {
                         Text(orbitText(
-                            "En fazla üç kişi ekleyebilirsin. Paylaşımı her arkadaş için ayrı açarsın. Sadece çalışma veya mola durumun görünür. Adlar ve süreler bu Mac’te kalır. Bağlantı kesilirse durumun en geç beş dakika içinde kaybolur. Ücretsiz ntfy.sh servisi IP adresini, rastgele kanal adını ve ileti saatini görebilir. Şifreli iletileri genellikle 12 saat saklar. Günlük sınır dolarsa güncellemeler bekler.",
-                            "Add up to three friends. Enable sharing separately for each. Only study or break status is visible. Names and durations stay on this Mac. On disconnect, status expires within five minutes. The free ntfy.sh relay can see your IP, random topic and message times. It usually caches encrypted packets for 12 hours. Daily limits can delay updates."
+                            "En fazla üç kişi ekleyebilirsin. Paylaşımı her arkadaş için ayrı açarsın. Sadece çalışma veya mola durumun görünür. Adlar ve süreler bu Mac’te kalır. Son durum karşı tarafta kısa süre görünebilir. Ücretsiz ntfy.sh servisi IP adresini, rastgele kanal adını ve ileti saatini görebilir. Şifreli iletileri genellikle 12 saat saklar. Günlük sınır dolarsa güncellemeler bekler.",
+                            "Add up to three friends. Enable sharing separately for each. Only study or break status is visible. Names and durations stay on this Mac. Your last status may remain visible briefly. The free ntfy.sh relay can see your IP, random topic and message times. It usually caches encrypted packets for 12 hours. Daily limits can delay updates."
                         )).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                     } label: {
                         Label(orbitText("Neler paylaşılır?", "What gets shared?"), systemImage: "lock.shield")
@@ -144,9 +176,18 @@ struct OrbitPeerPane: View {
             }
         }
         .frame(width: 374, height: desiredHeight)
-        .background(Color.rgb(0x111417)).environment(\.colorScheme, .dark).tint(accent)
+        .background(colors.background).tint(accent)
         .buttonStyle(.automatic)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: circle.people.map(\.id))
+        .alert(orbitText("Durumunu paylaşmak istiyor musun?", "Share your status?"),
+               isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+               presenting: confirming) { id in
+            Button(orbitText("Paylaş", "Share")) { circle.share(true, with: id) }
+            Button(orbitText("Vazgeç", "Cancel"), role: .cancel) {}
+        } message: { _ in
+            Text(orbitText("Çalışan herhangi bir sayaç, kronometre veya odak turu durumunu paylaşır. Konu ve süre gitmez.",
+                           "Any running timer, stopwatch or focus session shares your status. Topics and durations stay private."))
+        }
         .onChange(of: circle.offer) { _, offer in
             if offer == nil { adding = false; copied = false }
         }
@@ -155,9 +196,7 @@ struct OrbitPeerPane: View {
     private var header: String {
         if circle.offer != nil { return orbitText("Tek kullanımlık davet", "Single-use invite") }
         if circle.people.isEmpty { return orbitText("Hesap gerekmez · Uçtan uca şifreli", "No account · End-to-end encrypted") }
-        if !circle.connected { return orbitText("Bağlanıyor…", "Connecting…") }
-        let count = circle.people.filter(\.sharing).count
-        return count > 0 ? orbitText("\(count) kişiyle paylaşıyorsun", "Sharing with \(count)") : orbitText("Paylaşım kapalı", "Sharing off")
+        return circle.permissionSummary
     }
 
     private var entry: some View {
@@ -166,6 +205,7 @@ struct OrbitPeerPane: View {
                 Text(orbitText("Davet oluştur", "Create invite")).tag(false)
                 Text(orbitText("Davetim var", "Use invite")).tag(true)
             }.labelsHidden().pickerStyle(.segmented)
+                .accessibilityLabel(orbitText("Davet", "Invite"))
             TextField(orbitText("Arkadaşının adı", "Friend’s name"), text: $alias)
                 .textFieldStyle(.plain).padding(12).background(line, in: RoundedRectangle(cornerRadius: 11))
                 .onChange(of: alias) { _, value in alias = String(value.prefix(28)) }
@@ -189,7 +229,7 @@ struct OrbitPeerPane: View {
 
     @ViewBuilder private func invitation(_ offer: OrbitPeerCircle.Offer) -> some View {
         HStack {
-            Text(offer.alias).font(.headline).lineLimit(1)
+            Text(offer.alias).font(.headline).lineLimit(1).help(offer.alias)
             Spacer()
             Text(timerInterval: Date.distantPast...offer.expiry, countsDown: true)
                 .font(.callout.monospacedDigit()).foregroundStyle(accent).frame(width: 68, alignment: .trailing)
@@ -221,34 +261,67 @@ struct OrbitPeerPane: View {
         Button(orbitText("Vazgeç", "Cancel")) { circle.cancel() }.buttonStyle(.borderless).foregroundStyle(.secondary)
     }
 
+    @ViewBuilder private func outgoing(_ person: OrbitPeerCircle.Person) -> some View {
+        if circle.offline {
+            Text(orbitText("Çevrimdışı", "Offline"))
+        } else if person.failed {
+            Text(orbitText("Gönderilemedi", "Couldn’t send")).foregroundStyle(colors.error)
+        } else if person.outgoing == .study {
+            Text(orbitText("Çalışıyor", "Working"))
+        } else if person.outgoing == .rest {
+            Text(orbitText("Molada", "On a break"))
+        }
+    }
+
     private func row(_ person: OrbitPeerCircle.Person) -> some View {
-        HStack(spacing: 10) {
-            OrbitPeerGlyph(person: person)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(person.alias).lineLimit(1).font(.headline)
-                Text(person.text).font(.caption).foregroundStyle(person.tint)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                OrbitPeerGlyph(person: person, scheme: scheme)
+                Text(person.alias).lineLimit(1).font(.headline).help(person.alias)
+                Spacer(minLength: 4)
+                if removing == person.id {
+                    Button(orbitText("Çıkar", "Remove"), role: .destructive) { circle.remove(person.id); removing = nil }
+                    Button(orbitText("İptal", "Cancel")) { removing = nil }
+                } else {
+                    Button { removing = person.id } label: {
+                        Image(systemName: "person.fill.xmark").frame(width: 24, height: 26)
+                    }.buttonStyle(.plain).foregroundStyle(.secondary).help(orbitText("Arkadaşlıktan çıkar", "Remove friend"))
+                        .accessibilityLabel(orbitText("Arkadaşlıktan çıkar", "Remove friend"))
+                }
             }
-            Spacer(minLength: 6)
-            if removing == person.id {
-                Button(orbitText("Çıkar", "Remove"), role: .destructive) { circle.remove(person.id); removing = nil }
-                Button(orbitText("İptal", "Cancel")) { removing = nil }
-            } else {
-                Toggle(orbitText("Paylaş", "Share"), isOn: Binding(
-                    get: { person.sharing },
-                    set: { circle.share($0, with: person.id) }))
-                    .toggleStyle(OrbitPeerSwitch())
-                    .accessibilityLabel(orbitText("\(person.alias) ile durumunu paylaş", "Share status with \(person.alias)"))
-                Button { removing = person.id } label: {
-                    Image(systemName: "person.fill.xmark").frame(width: 24, height: 26)
-                }.buttonStyle(.plain).foregroundStyle(.secondary).help(orbitText("Arkadaşlıktan çıkar", "Remove friend"))
-            }
-        }.padding(.vertical, 4)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    if person.sharing {
+                        Label(orbitText("Paylaşım açık", "Sharing on"), systemImage: "arrow.up.right")
+                            .font(.callout.weight(.medium))
+                        outgoing(person)
+                        if let date = person.lastSent {
+                            let time = OrbitFormat.current.time(date)
+                            Text(orbitText("Son gönderim \(time)", "Last sent \(time)")).foregroundStyle(.secondary)
+                        }
+                        Button(orbitText("Paylaşımı durdur", "Stop sharing")) { circle.share(false, with: person.id) }
+                            .buttonStyle(.borderless)
+                    } else {
+                        Toggle(orbitText("Kapalı", "Off"), isOn: Binding(
+                            get: { person.sharing },
+                            set: { if $0 { confirming = person.id } }))
+                            .toggleStyle(OrbitPeerSwitch())
+                            .accessibilityLabel(orbitText("\(person.alias) ile durumunu paylaş", "Share status with \(person.alias)"))
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Label(person.text, systemImage: "arrow.down.left")
+                    .foregroundStyle(person.tint(in: scheme))
+                    .accessibilityLabel(person.alias + " · " + person.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }.font(.callout).fixedSize(horizontal: false, vertical: true)
+            Divider()
+        }
     }
 
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.black)
-                .frame(maxWidth: .infinity).frame(height: 38).background(accent, in: Capsule())
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(colors.onAccent)
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 38).background(accent, in: Capsule())
         }.buttonStyle(.plain)
     }
 
