@@ -63,6 +63,12 @@ struct CatalogPreview:View {
                         .compositingGroup()
                         .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
                         .allowsHitTesting(false)
+                } else if tile.isPreview, let edge=CatalogDetailSample.compactEdge(entry,scale:layout.scale) {
+                    // Typeset at the displayed size. Only sub-minimum windows need downscaling.
+                    let side=max(216,edge)
+                    CatalogDetailSample(entry:entry,kind:tile.kind,size:CGSize(width:side,height:side),
+                                        radius:tile.cardRadius*side/tile.size.width)
+                        .scaleEffect(edge/side).frame(width:edge,height:edge)
                 } else {
                     Group {
                         if tile.inkDesign != nil {

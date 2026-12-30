@@ -4,6 +4,8 @@
 
 <img src="assets/screens/katalog-ornek-m008-tr.webp" width="320" alt="1 avro, 1,1389 ABD doları, 0,8552 sterlin veya 0,9284 İsviçre frangı."> <img src="assets/screens/katalog-ornek-m079-tr.webp" width="320" alt="18 Aralık kuru ile 2,50 avro, 2,85 ABD doları.">
 
+**Dar pencerede** · Haber akışı, Not, Klasör, Açık PR’lar, Metin farkı ve Hesap makinesi örneklerinde metin ve simgeler kullanılabilir alana göre yeniden dizilir. Örneğin küçük bir pencerede Hesap makinesi’ni seçtiğinde işlemi ve 220 sonucunu ayrı satırlarda görürsün.
+
 *SwiftUI görsellerinde örnek veriler kullanıldı. Önizleme gerçek bir işlem başlatmaz.*
 
 Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronun üç para birimindeki karşılığını gör. **Döviz çevir** aynı kurla 2,50 avroyu **2,85 ABD dolarına** çevirir.
@@ -259,6 +261,8 @@ Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi A
 ## Add card · Sample data in previews
 
 <img src="assets/screens/katalog-ornek-m008-en.webp" width="320" alt="1 euro equals 1.1389 US dollars, 0.8552 British pounds or 0.9284 Swiss francs."> <img src="assets/screens/katalog-ornek-m079-en.webp" width="320" alt="At the December 18 exchange rate, 2 euros and 50 cents is 2 US dollars and 85 cents.">
+
+**In a narrow window** · The news feed, note, folder, open pull requests, text comparison and calculator samples lay out their text and icons to fit the available space. In the calculator sample, the expression and the result, 220, appear on separate lines.
 
 *These SwiftUI previews use sample data. Viewing one does not start an action.*
 
