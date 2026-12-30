@@ -540,7 +540,26 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @Published var settingsVisible=false
     @Published var connectionsVisible=false
     @Published var socialVisible=false
-    @MainActor lazy var social=Community(focus:focus)
+    @MainActor private var community:Community? {
+        didSet {
+            oldValue?.circle.resampleCounters=nil
+            community?.circle.resampleCounters={ [weak self] in
+                guard let self,!self.quitting,!self.isDesktopIdle else{return}
+                // Read the tracked set once, including hidden stopwatches. Do
+                // not drive alarms or install the countdown ticker on reconnect.
+                self.community?.updateCounters(self.timed.values,at:self.focus.now())
+            }
+        }
+    }
+    @MainActor var social:Community {
+        get {
+            if let community {return community}
+            let model=Community(focus:focus)
+            community=model
+            return model
+        }
+        set {community=newValue}
+    }
     @Published private var sessionHidden=false
     @Published private var screenLocked=false
     @Published private var sleeping=false

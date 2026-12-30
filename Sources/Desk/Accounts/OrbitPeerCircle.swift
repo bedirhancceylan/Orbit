@@ -36,6 +36,7 @@ import Foundation
     var allowed: Int { people.filter(\.sharing).count }
     @Published private(set) var offline = false
     private(set) var needsSample = false
+    var resampleCounters: (@MainActor () -> Void)?
     private var lastSent: [UUID: Date] = [:]
     private var failures = Set<UUID>()
     private var activeRequest: [UUID: UUID] = [:]
@@ -164,6 +165,7 @@ import Foundation
         storage.people[i].sharing = flag
         if !flag { forgetSent(id) }
         guard save() else { present(); return }
+        if flag && connected && !suspended && needsSample { resampleCounters?() }
         reconcile()
         refresh()
     }
@@ -419,17 +421,26 @@ import Foundation
         // Allow the relay to deliver recent cached transitions before drawing
         // a status. A replay can never extend a packet's five-minute lease.
         revealing?.cancel()
+        // The first retry is jittered by up to one second. Allow peers
+        // recovering together to subscribe before our single fresh update.
+        let wait = linkLost && resampleCounters != nil && storage.people.contains(where: \.sharing) ? 1100 : 350
         revealing = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(wait)) } catch { return }
             guard let self, self.subscription == id else { return }
             self.connected = true
             self.offline = false
             if self.linkLost {
                 self.linkLost = false
                 self.sendAfter = .distantPast
-                // Refresh timestamps on the current active state only. Pending
-                // clears keep their original deadlines and lose to newer work.
-                self.reconcile(changed: true)
+                // A countdown or user action may already have sampled the
+                // outage. Otherwise request one fresh observation, never a
+                // renewal of a cached status. observe() reconciles synchronously.
+                if self.needsSample, !self.suspended, !self.storageFailed,
+                   self.storage.people.contains(where: \.sharing), let sample = self.resampleCounters {
+                    sample()
+                } else {
+                    self.reconcile(changed: true)
+                }
                 self.flush()
             }
             if self.issue == .disconnected { self.issue = nil }

@@ -54,6 +54,12 @@ Eşleştiğinizde paylaşım ikinizde de kapalıdır. Durumunu göstermek istedi
 
 Mac’te Kum saati çalışırken, Pomodoro’nun çalışma evresinde veya Boşluğum’da bir çalışma başlattığında da **Çalışıyor** görünürsün. Bir sayaç çalışırken diğeri moladaysa **Çalışıyor** görünür.
 
+## Bağlantı geri geldiğinde
+
+Örneğin Mac’te yalnızca kronometren çalışırken bağlantı kesildi. Yeniden bağlandığında kronometre hâlâ çalışıyorsa Orbit güncel durumunu izin verdiğin kişilere gönderir. Arkadaşın o anda çevrimdışıysa durumun bir sonraki olağan güncellemede görünebilir.
+
+Kesinti sırasında kronometreyi duraklatırsan eski çalışma durumu yeniden gönderilmez. Mac kilitliyken ve uyurken yeni çalışma durumu paylaşılmaz.
+
 ## Paylaşımı durdur
 
 Mac’te tek kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç. Paylaşımı kapattığında ilgili kişilere yeni çalışma ve mola durumları gönderilmez. Orbit son durumu kaldırmayı dener. Çevrimdışıysan bağlantı geri geldiğinde hâlâ geçerli olan kaldırma isteğini yeniden gönderir. Bu sırada arkadaşının gördüğü bilgi gönderildiği andan itibaren en fazla beş dakika geçerli kalır. Arkadaşını listeden çıkardığında bu cihazdaki eşleşme silinir. Tekrar bağlanmak için yeni bir davet gerekir.
