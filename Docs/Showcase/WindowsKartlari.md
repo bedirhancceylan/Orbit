@@ -127,3 +127,15 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cl
 **Yıldızlar** veya **Dönen küp** kartına sağ tıklayıp **Hareketi durdur** ya da **Hareketi sürdür**’ü seç. Hareketi azalt ayarı da geçerlidir. **Ay evresi** kartında günler arasında gezip yaklaşık aydınlık oranına bakabilirsin.
 
 **Su takibi**’nde günlük hedefini 1–40 bardak arasında seç. Bardak ekle veya yanlış girişi geri al. **Nefes** kartında **Başlat** ile dört saniye alma, altı saniye verme turuna geç. **Bitir** ile durdur.
+
+## Yakınlar ve paylaşım izinleri
+
+<img src="assets/windows-kartlari/yakinlar.png" width="320" alt="Kullanıcının paylaşımı kapalıyken iki arkadaşın gelen durumları Çalışıyor ve Molada olarak görünüyor.">
+
+**Kişi ekle** ile ilk daveti başlat. Sonraki davetler için **Yönet**’i kullan. En fazla üç kişiyle eşleşebilirsin. Paylaşım başlangıçta kapalıdır. Her kişiye ayrı izin verirsin.
+
+İzin sayısı, durumunu kimlerle paylaştığını gösterir. Son gönderim saati, karşı tarafın durumu aldığını veya okuduğunu doğrulamaz. Arkadaşının yanında gördüğün durum ondan gelir.
+
+Zamanlayıcı ve kronometre de çalışma durumunu tetikleyebilir. Konu, dosya ve günlük toplam gönderilmez. Aktarım dış bir hizmet kullanır. Bağlantı kesilirse önceki durum kısa süre daha görünebilir.
+
+**Kartı gizlemek paylaşımı durdurmaz.** Eşleşmeyi koruyarak bir kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç.

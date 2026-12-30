@@ -12,16 +12,21 @@ final class Peers {
         default boolean canPost(){return true;}
         CompletableFuture<Boolean> post(String topic,String message);
     }
-    record Person(UUID id,String name,boolean sharing,int state){}
+    record Person(UUID id,String name,boolean sharing,int state,boolean approved,int outgoing,
+                  long acknowledged,boolean sendFailed) {
+        Person(UUID id,String name,boolean sharing,int state){this(id,name,sharing,state,sharing,CLEAR,0,false);}
+    }
     record View(List<Person> friends,String invitation,String code,boolean issuer,long end,
-                boolean online,String notice,int remaining,boolean unavailable){}
+                boolean online,String notice,int remaining,boolean unavailable){
+        int allowed(){return (int)friends.stream().filter(Person::sharing).count();}
+    }
     private static final class Contact {
         final UUID id;
         final String alias;
         final byte[] key;
         final boolean issuer;
         final Channel in,out;
-        boolean sharing;
+        boolean sharing,approved;
         // The most recently acknowledged state is separate from a pending request.
         long seen,sent,liveUntil,revision,retryAt;
         int incoming=CLEAR,outgoing=CLEAR,inFlight,retryKind;
@@ -51,7 +56,7 @@ final class Peers {
             check=code(shared);in=new Channel(shared,issuer?"ba":"ab");out=new Channel(shared,issuer?"ab":"ba");
         }
     }
-    static final String LOCAL_REMOVAL="Kaldırma iletilemedi. Durum en çok 5 dk görünür.";
+    static final String LOCAL_REMOVAL="Son durum karşı tarafta kısa süre görünebilir.";
     private static final long LIFETIME=300_000L;
     private final List<Contact> people=new ArrayList<>();
     private final List<Long> attempts=new ArrayList<>();
@@ -63,7 +68,8 @@ final class Peers {
     private Pending pending;
     private String notice="";
     private int state=CLEAR;
-    private boolean online,failed,closing;
+    private boolean online,failed,closing,protectedSession;
+    private long resumedAt;
     private long last;
     private View previous;
     Peers(PeerStore store,Relay relay,LongSupplier clock,Consumer<View> render) {
@@ -78,6 +84,7 @@ final class Peers {
                 Contact p=new Contact(UUID.fromString(id),saved.getProperty(id+".alias"),
                     store.unwrap(saved.getProperty(id+".key")),Boolean.parseBoolean(saved.getProperty(id+".issuer")));
                 p.sharing=Boolean.parseBoolean(saved.getProperty(id+".share"));
+                p.approved=p.sharing||Boolean.parseBoolean(saved.getProperty(id+".approved"));
                 p.seen=Long.parseLong(saved.getProperty(id+".seen","0"));
                 p.liveUntil=Math.min(clock.getAsLong()+LIFETIME,Long.parseLong(saved.getProperty(id+".until","0")));
                 people.add(p);
@@ -102,6 +109,7 @@ final class Peers {
                 p.setProperty(c.id+".key",store.wrap(c.key));
                 p.setProperty(c.id+".issuer",String.valueOf(c.issuer));
                 p.setProperty(c.id+".share",String.valueOf(c.sharing));
+                p.setProperty(c.id+".approved",String.valueOf(c.approved));
                 p.setProperty(c.id+".seen",String.valueOf(c.seen));
                 if(c.liveUntil>0)p.setProperty(c.id+".until",Long.toString(c.liveUntil));
             }
@@ -123,6 +131,7 @@ final class Peers {
     private void connection(boolean connected){
         boolean resumed=connected&&!online;
         online=connected;
+        if(!online)for(Contact c:people)c.incoming=CLEAR;
         if(resumed&&!failed&&!closing){
             long now=clock.getAsLong();
             request(now);
@@ -147,7 +156,10 @@ final class Peers {
         long now=clock.getAsLong();
         attempts.removeIf(t->now-t>=86400000L);
         var list=people.stream().map(p->new Person(p.id,p.alias,p.sharing,
-            online&&p.seen+LIFETIME>now?p.incoming:CLEAR)).toList();
+            online&&!failed&&!protectedSession&&p.seen+LIFETIME>now?p.incoming:CLEAR,p.approved,
+            online&&!failed&&!protectedSession&&p.sharing&&p.outgoing==state&&now-p.sent<LIFETIME
+                &&p.retryKind==0?p.outgoing:CLEAR,
+            !failed&&!protectedSession&&p.sharing&&state!=CLEAR?p.sent:0,p.retryKind!=0)).toList();
         boolean issuer=pending!=null&&pending.issuer;
         View v=new View(list,issuer&&pending.in==null?"orbit1-"+format(pending.t):"",
             pending==null?"":pending.check,issuer,pending==null?0:expiry(pending.t),
@@ -191,11 +203,31 @@ final class Peers {
     }
     void sharing(UUID id,boolean enabled){
         for(Contact p:people)if(p.id.equals(id)&&p.sharing!=enabled&&!failed){
-            p.sharing=enabled;notice="";
+            p.sharing=enabled;p.approved|=enabled;notice="";
+            if(!enabled)withdraw(p);
             if(save())publish(p,clock.getAsLong());
             break;
         }
         update();
+    }
+    private void withdraw(Contact c){
+        c.sent=0;c.outgoing=CLEAR;
+        if(c.liveUntil>clock.getAsLong()&&(!online||!relay.canPost()))notice=LOCAL_REMOVAL;
+    }
+    void stopSharing(){
+        if(failed||closing)return;
+        notice="";
+        for(Contact c:people)if(c.sharing){c.sharing=false;withdraw(c);}
+        if(save())for(Contact c:List.copyOf(people))publish(c,clock.getAsLong());
+        update();
+    }
+    void protection(boolean value){
+        if(protectedSession==value||closing)return;
+        protectedSession=value;
+        resumedAt=clock.getAsLong();
+        for(Contact c:people){c.incoming=CLEAR;withdraw(c);}
+        // Only a fresh sample after unlocking may advertise a live state.
+        refresh(CLEAR);
     }
     void remove(UUID id){
         for(Contact p:List.copyOf(people))if(p.id.equals(id)){
@@ -231,7 +263,7 @@ final class Peers {
                 if(f.kind()==REMOVE){
                     people.remove(c);notice="Arkadaşlık sona erdi.";save();subscribe();
                 }else if(f.kind()>=WORK){
-                    c.seen=f.at();c.incoming=f.kind();save();
+                    c.seen=f.at();c.incoming=!protectedSession&&online&&f.at()>=resumedAt?f.kind():CLEAR;save();
                 }
             }
         }catch(Exception ignored){/* Invalid, expired or replayed envelope. */}
@@ -264,14 +296,17 @@ final class Peers {
             task.whenComplete((ok,error)->{
                 pendingPosts.remove(task);
                 boolean sent=error==null&&Boolean.TRUE.equals(ok);
-                if(!sent&&(tracking==null||people.contains(tracking)))notice="İleti ulaşmadı. Bağlantını kontrol et.";
+                if(!sent&&tracking==null&&!failed)notice="İleti gönderilemedi.";
                 done.accept(sent);update();
             });
         }catch(Exception e){notice="İleti gönderilemedi.";done.accept(false);}
     }
     private void publish(Contact c,long now){
+        int target=c.sharing&&!protectedSession?state:CLEAR;
+        if(c.inFlight!=0&&c.inFlight!=target){++c.revision;c.inFlight=0;c.outgoing=CLEAR;}
+        if(c.retryKind!=target||target==CLEAR&&c.liveUntil<=now)c.retryKind=0;
+        if(target==CLEAR){c.sent=0;c.outgoing=CLEAR;}
         if(!online||failed||!relay.canPost())return;
-        int target=c.sharing?state:CLEAR;
         if(c.inFlight==target||c.retryKind==target&&now<c.retryAt)return;
         if(target==CLEAR&&c.liveUntil<=now)return;
         if(c.inFlight==0&&c.retryKind==0&&target==c.outgoing&&target!=CLEAR&&now-c.sent<240_000L)return;
@@ -283,9 +318,10 @@ final class Peers {
             if(c.revision!=revision||!people.contains(c))return;
             c.inFlight=0;
             if(ok){
-                c.outgoing=target;c.sent=now;
+                c.outgoing=target;c.sent=target==CLEAR?0:now;
                 if(target==CLEAR){c.liveUntil=0;save();}
             }else{
+                if(target==CLEAR&&!failed)notice=LOCAL_REMOVAL;
                 c.retryKind=target;c.retryAt=clock.getAsLong()+60_000L;
             }
         });
@@ -294,7 +330,7 @@ final class Peers {
         if(failed||closing)return;
         long now=clock.getAsLong();
         if(pending!=null&&now>=expiry(pending.t)){pending=null;notice="Davetin süresi doldu.";subscribe();}
-        state=activity;
+        state=protectedSession?CLEAR:activity;
         request(now);
         for(Contact c:List.copyOf(people))publish(c,now);
         update();

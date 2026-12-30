@@ -110,6 +110,44 @@ public final class PeerRecoveryTest {
         check(d.view.friends().isEmpty()&&a.channels.isEmpty(),"connected removal before unsubscribe");
         for(Endpoint device:devices)device.peers.stop().join();
     }
+    private static void permission(Path root)throws Exception{
+        var a=new Endpoint(root);var b=new Endpoint(root);var c=new Endpoint(root);var d=new Endpoint(root);
+        a.pair(b);a.pair(c);a.pair(d);
+        var first=a.view.friends().get(0);
+        check(!first.approved()&&a.view.allowed()==0&&NearbyCard.permission(a.view.friends()).equals("Paylaşım kapalı"),"explicit choice");
+        b.peers.refresh(BREAK);b.share(true);
+        check(a.state()==BREAK&&a.view.allowed()==0,"incoming does not change permissions");
+        a.peers.sharing(first.id(),true);
+        check(a.view.allowed()==1&&a.view.friends().get(0).acknowledged()==0,"permission is not a post");
+        a.peers.refresh(WORK);
+        var sent=a.view.friends().get(0);
+        check(sent.approved()&&sent.acknowledged()==now&&sent.outgoing()==WORK&&sent.state()==BREAK,"local and incoming differ");
+        now+=240_000;a.failNext=true;a.peers.refresh(WORK);
+        var failed=a.view.friends().get(0);
+        check(failed.acknowledged()==sent.acknowledged()&&failed.sendFailed()&&failed.outgoing()==CLEAR
+            &&Nearby.localStatus(failed,true).equals("Gönderilemedi"),"failure survives older success");
+        a.peers.protection(true);
+        int count=a.posts;
+        check(a.state()==CLEAR&&b.state()==CLEAR,"lock clears in both directions");
+        a.connect(false);a.peers.refresh(WORK);a.connect(true);
+        check(a.posts==count&&a.view.allowed()==1,"no queued activity on reconnect while locked");
+        a.peers.protection(false);
+        check(a.state()==CLEAR&&b.state()==CLEAR&&a.posts==count,"unlock needs new sample");
+        a.peers.refresh(WORK);a.share(true);
+        check(b.state()==WORK&&c.state()==WORK&&d.state()==WORK&&a.view.allowed()==3,"all enabled separately");
+        a.connect(false);
+        check(a.view.allowed()==3&&Nearby.localStatus(a.view.friends().get(0),false).equals("Çevrimdışı"),"permissions survive disconnect");
+        a.peers.stopSharing();a.start();
+        check(a.view.allowed()==0&&a.view.friends().stream().allMatch(Peers.Person::approved),"stop all persists, no automatic opt-in");
+        a.connect(true);count=a.posts;
+        check(b.state()==CLEAR&&c.state()==CLEAR&&d.state()==CLEAR,"offline withdrawal");
+        now+=240000;a.peers.refresh(WORK);
+        check(a.posts==count,"no post after stop all");
+        a.peers.sharing(first.id(),true);a.connect(false);
+        a.peers.refresh(CLEAR);a.connect(true);
+        check(a.view.friends().get(0).acknowledged()==0&&b.state()==CLEAR,"pause clears timestamp");
+        for(Endpoint e:List.of(a,b,c,d))e.peers.stop().join();
+    }
     private static void layout(){
         var area=new Rectangle(-900,12,800,580);
         check(Nearby.fit(new Dimension(484,730),area,17).equals(new Dimension(501,580)),"work-area height");
@@ -124,7 +162,7 @@ public final class PeerRecoveryTest {
     public static void main(String[] args)throws Exception{
         var root=Files.createTempDirectory("nearby-recovery-");
         try{
-            recover(root);SwingUtilities.invokeAndWait(PeerRecoveryTest::layout);
+            recover(root);permission(root);SwingUtilities.invokeAndWait(PeerRecoveryTest::layout);
             System.out.println("Yakınlar · three friends, disconnect, expiry, cooldown, late replies, restart, removal and layout passed");
         }finally{
             try(var paths=Files.walk(root)){for(Path p:paths.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(p);}

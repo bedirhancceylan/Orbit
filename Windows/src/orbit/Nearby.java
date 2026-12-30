@@ -15,16 +15,16 @@ import static orbit.PeerWire.*;
 final class Nearby {
     private final Board board;
     private final ScheduledExecutorService loop=Executors.newSingleThreadScheduledExecutor(r->{
-        Thread t=new Thread(r,"Orbit · Yakınlar");t.setDaemon(true);return t;
+        Thread t=new Thread(r,Ui.t("Orbit · Yakınlar"));t.setDaemon(true);return t;
     });
     private Peers peers;
     private Peers.View snapshot;
     private JDialog dialog;
     private JScrollPane content;
-    private final JTextField alias=field("Arkadaşının bu cihazdaki adı");
-    private final JTextField ticket=field("Davet kodu");
+    private final JTextField alias=field(Ui.t("Arkadaşının bu cihazdaki adı"));
+    private final JTextField ticket=field(Ui.t("Davet kodu"));
     private JLabel countdown;
-    private UUID confirm;
+    private UUID confirm,consent;
     private boolean details,joining,blocked,asleep,closing;
     private final javax.swing.Timer pulse;
     private final Color mint=new Color(0xa2ead5);
@@ -47,6 +47,7 @@ final class Nearby {
     }
     private void privacyChanged(){
         boolean protect=blocked||asleep;
+        if(!closing)loop.execute(()->peers.protection(protect));
         sampled=-1;
         TimeCards.privacy(protect);
         MediaCard.privacy(protect);
@@ -98,12 +99,21 @@ final class Nearby {
     void open(){
         if(closing)return;
         if(dialog==null){
-            dialog=new JDialog((java.awt.Frame)null,"Orbit  ·  Yakınlar",false);
+            dialog=new JDialog((java.awt.Frame)null,Ui.t("Orbit  ·  Yakınlar"),false);
+            Ui.on(dialog.getRootPane(),()->{
+                if(dialog!=null&&!closing){
+                    dialog.setTitle(Ui.t("Orbit  ·  Yakınlar"));
+                    alias.getAccessibleContext().setAccessibleName(Ui.t("Arkadaşının bu cihazdaki adı"));
+                    ticket.getAccessibleContext().setAccessibleName(Ui.t("Davet kodu"));
+                    alias.setToolTipText(Ui.t("Arkadaşının bu cihazdaki adı"));ticket.setToolTipText(Ui.t("Davet kodu"));
+                    draw();
+                }
+            });
             dialog.setIconImage(Cards.icon(48));dialog.setResizable(false);
             dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             dialog.addWindowListener(new WindowAdapter(){
                 public void windowClosed(WindowEvent e){
-                    ticket.setText("");alias.setText("");joining=false;confirm=null;dialog=null;content=null;
+                    ticket.setText("");alias.setText("");joining=false;confirm=null;consent=null;dialog=null;content=null;
                 }
             });
             dialog.getRootPane().registerKeyboardAction(e->dialog.dispose(),
@@ -135,7 +145,7 @@ final class Nearby {
     private void showTime(){
         if(countdown==null || snapshot==null)return;
         long seconds=Math.max(0,(snapshot.end()-System.currentTimeMillis()+999)/1000);
-        countdown.setText(String.format(Locale.ROOT,"Davet  ·  %d:%02d",seconds/60,seconds%60));
+        countdown.setText(String.format(Locale.ROOT,Ui.t("Davet  ·  %d:%02d"),seconds/60,seconds%60));
     }
     private void browse(String page){
         loop.execute(()->{
@@ -167,81 +177,119 @@ final class Nearby {
         pane.getVerticalScrollBar().setUnitIncrement(24);
         return pane;
     }
+    static String localStatus(Peers.Person person,boolean online){
+        if(person.sendFailed())return Ui.t("Gönderilemedi");
+        if(!person.sharing())return "";
+        if(!online)return Ui.t("Çevrimdışı");
+        return person.outgoing()==CLEAR?"":NearbyCard.state(person.outgoing());
+    }
+    static String lastSent(long at){
+        if(at<=0)return "";
+        return Ui.t("Son gönderim ")+Ui.clock(java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()));
+    }
+    private static void append(JPanel body,JComponent child){
+        child.setAlignmentX(Component.LEFT_ALIGNMENT);
+        child.setMaximumSize(new Dimension(Integer.MAX_VALUE,child.getPreferredSize().height));
+        if(body.getComponentCount()>0)body.add(Box.createVerticalStrut(10));
+        body.add(child);
+    }
     private void draw(){
         if(dialog==null)return;
         int previous=content==null?0:content.getVerticalScrollBar().getValue();
         Component focus=KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-        JPanel body=Gallery.plain(new GridLayout(0,1,0,8));
+        JPanel body=Gallery.plain(null);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
         JPanel box=new JPanel(new BorderLayout(0,14));box.setBackground(Cards.bg);
         box.setBorder(new EmptyBorder(20,20,20,20));
         countdown=null;
         var v=snapshot;
         boolean linked=v!=null&&(!v.friends().isEmpty()||v.end()>0);
         var header=Gallery.plain(new BorderLayout());
-        header.add(text(" Yakınlar",24,Color.WHITE));
-        if(linked)header.add(text(v.online()?"●  Bağlı":"Bağlanıyor…",13,v.online()?mint:Cards.muted),BorderLayout.EAST);
+        header.add(text(Ui.t(" Yakınlar"),24,Color.WHITE));
+        if(linked)header.add(text(v.online()?Ui.t("●  Bağlı"):Ui.t("Bağlanıyor…"),13,v.online()?mint:Cards.muted),BorderLayout.EAST);
         box.add(header,BorderLayout.NORTH);
         if(v!=null){
+            if(!v.friends().isEmpty()){
+                JPanel permissions=Gallery.plain(new BorderLayout(14,0));
+                permissions.add(text(NearbyCard.permission(v.friends()),15,Color.WHITE));
+                if(v.allowed()>0)permissions.add(Gallery.button("Herkesle durdur",()->{
+                    consent=null;loop.execute(peers::stopSharing);
+                }),BorderLayout.EAST);
+                append(body,permissions);
+            }
             for(var person:v.friends()){
-                var strip=Gallery.plain(new BorderLayout(0,2));
-                String status=switch(person.state()){case WORK->"Çalışıyor";case BREAK->"Molada";default->"Durum bilinmiyor";};
+                var strip=Gallery.plain(new BorderLayout(14,2));
                 JLabel name=text(person.name(),15,Color.WHITE);
-                name.setToolTipText("Yerel ad · "+person.name());name.setPreferredSize(new Dimension(148,21));
-                var identity=Gallery.plain(new GridLayout(2,1));identity.add(name);
-                identity.add(text(status,12,person.state()==CLEAR?Cards.muted:mint));strip.add(identity);
+                name.setToolTipText(Ui.t("Yerel ad · ")+person.name());name.setPreferredSize(new Dimension(152,21));
+                var identity=Gallery.plain(new GridLayout(0,1));identity.add(name);
+                identity.add(text(NearbyCard.state(person.state()),13,person.state()==CLEAR?Cards.muted:mint));
+                strip.add(identity,BorderLayout.WEST);
                 Runnable remove=()->{confirm=null;loop.execute(()->peers.remove(person.id()));};
                 if(person.id().equals(confirm))strip.add(row(Gallery.button("Vazgeç",()->{confirm=null;draw();}),
                     Gallery.button("Yakınlarımdan kaldır",remove)),BorderLayout.EAST);
                 else{
-                    var share=Gallery.button(person.sharing()?"Paylaşımı kapat":"Durumumu paylaş",
-                        ()->loop.execute(()->peers.sharing(person.id(),!person.sharing())));
-                    if(person.sharing())share.setForeground(mint);
-                    strip.add(row(share,Gallery.button("Kaldır",()->{confirm=person.id();draw();})),BorderLayout.EAST);
+                    var preference=Gallery.plain(new GridLayout(0,1,0,1));
+                    preference.add(text(person.sharing()?Ui.t("Paylaşım açık"):Ui.t("Kapalı"),13,person.sharing()?mint:Cards.muted));
+                    String status=localStatus(person,v.online());
+                    if(!status.isEmpty())preference.add(text(status,13,person.sendFailed()?new Color(0xffb996):Cards.muted));
+                    if(details&&person.acknowledged()>0)preference.add(text(lastSent(person.acknowledged()),12,Cards.muted));
+                    strip.add(preference);
+                    var share=Gallery.button(person.sharing()?Ui.t("Paylaşımı durdur"):Ui.t("Durumumu paylaş"),()->{
+                        if(!person.approved()){confirm=null;consent=person.id();draw();}
+                        else loop.execute(()->peers.sharing(person.id(),!person.sharing()));
+                    });
+                    strip.add(row(share,Gallery.button("Kaldır",()->{confirm=person.id();consent=null;draw();})),BorderLayout.EAST);
                 }
-                body.add(strip);
+                append(body,strip);
+                if(person.id().equals(consent)&&!person.approved()){
+                    append(body,text(Ui.t("Çalışan herhangi bir sayaç, kronometre veya odak turu durumunu paylaşır."),13,Color.WHITE));
+                    append(body,text(Ui.t("Konu ve süre gitmez."),13,Color.WHITE));
+                    append(body,row(action(Ui.t("Paylaşımı aç"),()->{
+                        consent=null;loop.execute(()->peers.sharing(person.id(),true));
+                    }),Gallery.button("Vazgeç",()->{consent=null;draw();})));
+                }
             }
-            if(!v.notice().isBlank())body.add(row(text(v.notice(),13,new Color(0xf7d295))));
-            if(v.remaining()<=20)body.add(row(text("Kalan durum güncellemesi  ·  "+v.remaining(),13,Cards.muted)));
+            if(!v.notice().isBlank())append(body,row(text(Ui.t(v.notice()),13,new Color(0xf7d295))));
+            if(v.remaining()<=20)append(body,row(text(Ui.t("Kalan durum güncellemesi  ·  ")+v.remaining(),13,Cards.muted)));
             if(v.end()>0){
                 countdown=text("",13,Cards.muted);showTime();
-                if(!v.invitation().isEmpty())body.add(row(action("Kodu kopyala",()->{
+                if(!v.invitation().isEmpty())append(body,row(action(Ui.t("Kodu kopyala"),()->{
                     try{
                         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(v.invitation()),null);
-                        if(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JButton button)button.setText("Kopyalandı");
-                    }catch(RuntimeException ex){countdown.setText("Kopyalanamadı");}
+                        if(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JButton button)button.setText(Ui.t("Kopyalandı"));
+                    }catch(RuntimeException ex){countdown.setText(Ui.t("Kopyalanamadı"));}
                 }),countdown,Gallery.button("İptal",()->loop.execute(peers::cancel))));
                 else{
-                    body.add(row(text(v.code(),24,mint),countdown));
-                    body.add(row(text("Kodu arkadaşınla başka bir kanaldan karşılaştır.",13,Cards.muted)));
+                    append(body,row(text(v.code(),24,mint),countdown));
+                    append(body,row(text(Ui.t("Kodu arkadaşınla başka bir kanaldan karşılaştır."),13,Cards.muted)));
                     if(v.issuer()){
-                        body.add(row(text("Yerel ad",13,Cards.muted),alias));
-                        body.add(row(action("Kabul et",()->{String n=alias.getText();loop.execute(()->peers.accept(n));}),
+                        append(body,row(text(Ui.t("Yerel ad"),13,Cards.muted),alias));
+                        append(body,row(action(Ui.t("Kabul et"),()->{String n=alias.getText();loop.execute(()->peers.accept(n));}),
                             Gallery.button("Reddet",()->loop.execute(peers::cancel))));
-                    }else body.add(row(text("Onay bekleniyor",14,Color.WHITE),Gallery.button("Vazgeç",()->loop.execute(peers::cancel))));
+                    }else append(body,row(text(Ui.t("Onay bekleniyor"),14,Color.WHITE),Gallery.button("Vazgeç",()->loop.execute(peers::cancel))));
                 }
             }else if(v.friends().size()<3&&!v.unavailable()){
                 if(joining){
-                    body.add(row(text("Davet kodu",13,Color.WHITE),ticket));
-                    body.add(row(text("Yerel ad      ",13,Color.WHITE),alias));
-                    body.add(row(action("İstek gönder",()->{
+                    append(body,row(text(Ui.t("Davet kodu"),13,Color.WHITE),ticket));
+                    append(body,row(text(Ui.t("Yerel ad      "),13,Color.WHITE),alias));
+                    append(body,row(action(Ui.t("İstek gönder"),()->{
                         String t=ticket.getText().strip(),n=alias.getText();
                         if(t.isBlank()){ticket.requestFocusInWindow();return;}
                         loop.execute(()->peers.begin(t,n));
                     }),Gallery.button("Vazgeç",()->{joining=false;ticket.setText("");alias.setText("");draw();})));
                 }else{
-                    if(v.friends().isEmpty())body.add(row(text("Sayaç çalışırken durumunu kimlerin görebileceğini seç.",14,Color.WHITE)));
-                    body.add(row(action("Kodumu paylaş",()->loop.execute(()->peers.begin("",""))),
+                    if(v.friends().isEmpty())append(body,row(text(Ui.t("Sayaç çalışırken durumunu kimlerin görebileceğini seç."),14,Color.WHITE)));
+                    append(body,row(action(Ui.t("Kodumu paylaş"),()->loop.execute(()->peers.begin("",""))),
                         Gallery.button("Daveti al",()->{joining=true;draw();ticket.requestFocusInWindow();})));
                 }
             }
         }
         JPanel info=Gallery.plain(new GridLayout(0,1,0,4));
-        info.add(row(Gallery.button(details?"Ayrıntıları gizle":"Neler paylaşılır?",()->{details=!details;draw();}),
-            text(linked?"Adlar yalnızca bu cihazda.":"Davetler şifreli. Paylaşım başta kapalı.",12,Cards.muted)));
+        info.add(row(Gallery.button(details?Ui.t("Ayrıntıları gizle"):Ui.t("Neler paylaşılır?"),()->{details=!details;draw();}),
+            text(linked?Ui.t("Adlar yalnızca bu cihazda."):Ui.t("Davetler şifreli. Paylaşım başta kapalı."),12,Cards.muted)));
         if(details){
-            info.add(text("  Arkadaşın yalnızca çalışma veya mola durumunu görür.",13,Cards.muted));
-            info.add(text("  Şifreli iletileri taşıyan ntfy.sh IP ve ileti zamanlarını görebilir.",13,Cards.muted));
-            info.add(text("  Durum 5 dakika geçerlidir. Ücretsiz aktarımın kotası vardır.",13,Cards.muted));
+            info.add(text(Ui.t("  Arkadaşın yalnızca çalışma veya mola durumunu görür."),13,Cards.muted));
+            info.add(text(Ui.t("  Şifreli iletileri taşıyan ntfy.sh IP ve ileti zamanlarını görebilir."),13,Cards.muted));
+            info.add(text(Ui.t("  Durum 5 dakika geçerlidir. Ücretsiz aktarımın kotası vardır."),13,Cards.muted));
             info.add(row(Gallery.button("Koşullar",()->browse("terms")),Gallery.button("Gizlilik",()->browse("privacy"))));
         }
         content=scroll(body,info);box.add(content,BorderLayout.CENTER);
