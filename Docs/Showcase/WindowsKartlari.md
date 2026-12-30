@@ -97,3 +97,11 @@ Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 s
 **Hava durumu**’nda şehri ara ve doğru konumu seç. Tahmini getir. Varsa gelecek 12 saatin verilerini görebilirsin. Yenilemeyi sen başlatırsın. Tahmin kaynağı [Open-Meteo](https://open-meteo.com/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 **Euro kurları**’nda **Kurları getir**’i seç. 1 EUR’nun TRY, USD ve GBP karşılıklarını [Avrupa Merkez Bankasının referans tarihiyle](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) birlikte oku. Kur tarihi yenileme gününden farklı olabilir. Yenileme başarısızsa ekranda kalan değerler son başarılı ölçüme aittir.
+
+## AI limitleri
+
+<img src="assets/windows-kartlari/ai-limitleri.png" width="320" alt="Örnekte beş saatlik dönemin yüzde 68’i ve yedi günlük dönemin yüzde 42’si kalmış.">
+
+Codex için desteklenen imzalı uygulamada bağlantıyı aç. Kalan payı kontrol et. Dönem halkasını seçtiğinde varsa yenilenme zamanını görürsün. Yenileme sürerken geçerli ölçüm yoksa yüzde gösterilmez.
+
+Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Claude kullanımı, Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.

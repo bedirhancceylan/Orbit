@@ -85,7 +85,39 @@ public final class UsageTest {
         equal(1L, UsageCard.delay(true,false,3,60000,1));
         equal(0L, UsageCard.delay(true,false,1,60001,1));
         equal(0L, UsageCard.delay(true,false,1,0,1));
+        // R8-06. Empty windows come first. A passed reset can never supply a numeric claim.
+        var full=new Window(100,300,110);
+        var zero=new Window(0,10080,120);
+        var anotherZero=new Window(0,300,130);
+        equal(List.of(zero,full),UsageCard.priority(List.of(full,zero),100000));
+        equal(List.of(anotherZero,zero),UsageCard.priority(List.of(anotherZero,zero),100000));
+        equal("7 gün",UsageCard.period(zero));
+        equal("%100",UsageCard.percent(100));equal("%0",UsageCard.percent(0));equal("<%1",UsageCard.percent(.2));
+        equal("",UsageCard.reset(full,110000));
+        equal(true,!UsageCard.reset(zero,110000).isBlank());
+        equal("",UsageCard.reset(new Window(0,300,0),110000));
+        // W06. Reset an existing gauge without waiting for the next network refresh.
+        var due = new Window(75.7,300,101);
+        var schedule = List.of(due, new Window(5,10080,115), new Window(15,0,0));
+        equal(1, UsageCard.resetDelay(schedule,100999));
+        equal(false, UsageCard.expired(due,100999));
+        equal(true, UsageCard.expired(due,101000));
+        equal(14000, UsageCard.resetDelay(schedule,101000));
+        equal(-1, UsageCard.resetDelay(schedule,115000));
         SwingUtilities.invokeAndWait(() -> {
+            var before=(javax.swing.JLabel)UsageCard.meter(due,100999).getComponent(0);
+            var after=(javax.swing.JLabel)UsageCard.meter(due,101000).getComponent(0);
+            equal(true,before.getText().contains("%76"));equal(false,after.getText().contains("%"));
+            var gauge=Ink.quota(new javax.swing.JPanel(),"5 saat",due.remaining(),"",UsageCard.expired(due,101000),java.awt.Color.GREEN);
+            equal(false,gauge.getAccessibleContext().getAccessibleName().contains("%"));
+            // W10. Switching tabs changes only the provider setting and removes the old Codex actions.
+            var state=new Properties();
+            var live=UsageCard.create(state,()->{},false);
+            ToolsTest.find(live,javax.swing.JButton.class,"Claude").doClick(0);
+            equal("CLAUDE",state.getProperty("limitsProvider"));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")==null);
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kullanımı aç")!=null);
+            UsageCard.dispose(live);
             var settings = new Properties();
             for (boolean preview : List.of(true,false)) {
                 var card = UsageCard.create(settings, () -> { throw new AssertionError("Unexpected save"); }, preview);

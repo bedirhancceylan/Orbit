@@ -45,8 +45,8 @@ public final class UsageCard extends JPanel {
         final URI url;
         Provider(String title, String url) { this.title = title; this.url = URI.create(url); }
     }
-    private static final Color WHITE = new Color(246,248,255), MUTED = new Color(193,205,231);
-    private static final Color BLUE = new Color(107,197,255), GREEN = new Color(95,224,182);
+    private static final Color WHITE = CardStyle.FG, MUTED = CardStyle.SUB;
+    private static final Color BLUE = CardStyle.BLUE, GREEN = CardStyle.MINT;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.forLanguageTag("tr"))
             .withZone(ZoneId.systemDefault());
     private static final Session SESSION = new Session();
@@ -56,6 +56,10 @@ public final class UsageCard extends JPanel {
     private boolean closed;
     private Provider provider = Provider.CODEX;
     private boolean browserError;
+    // A reset may fall between two account reads. Redraw locally without starting another request.
+    private final Timer expiry = new Timer(0, e -> {
+        if (!closed && isShowing()) drawCard();
+    });
 
     public static JComponent create(Properties data, Runnable changed, boolean preview) {
         return new UsageCard(data, changed, preview);
@@ -63,6 +67,7 @@ public final class UsageCard extends JPanel {
     public static void dispose(JComponent view) {
         if (view instanceof UsageCard card) {
             card.closed = true;
+            card.expiry.stop();
             SESSION.visible(card, false);
         }
     }
@@ -72,6 +77,7 @@ public final class UsageCard extends JPanel {
         addPropertyChangeListener(Ink.flag,e->drawCard());
         this.changed = changed;
         this.preview = preview;
+        expiry.setRepeats(false);
         setPreferredSize(new Dimension(352,220));
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
@@ -82,13 +88,14 @@ public final class UsageCard extends JPanel {
                 if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) sync();
             });
         }
-        drawCard();
+        Ui.on(this,()->{if(!closed)drawCard();});drawCard();
     }
 
     private void sync() {
         boolean showing = !closed && !preview && isShowing();
         SESSION.visible(this, showing && provider == Provider.CODEX);
         if (showing) drawCard();
+        else expiry.stop();
     }
     private void select(Provider next) {
         if (preview || closed || next == provider) return;
@@ -97,6 +104,7 @@ public final class UsageCard extends JPanel {
         data.setProperty("limitsProvider", next.name());
         changed.run();
         sync();
+        if (!isShowing()) drawCard();
     }
     private static JPanel row(int rows, int columns) {
         var p = new JPanel(new GridLayout(rows, columns, 5, 4));
@@ -105,121 +113,115 @@ public final class UsageCard extends JPanel {
     }
     private static JLabel label(String text, int size, Color color) {
         var l = new JLabel(text);
-        l.setFont(new Font("Dialog", size >= 14 ? Font.BOLD : Font.PLAIN, size));
+        l.setFont(CardStyle.font(size >= 14 ? Font.BOLD : Font.PLAIN, size));
         l.setForeground(color);
         return l;
     }
     private JButton button(String title, boolean primary, Runnable runnable) {
-        var b = new JButton(title) {
-            @Override protected void paintComponent(Graphics graphics) {
-                Graphics2D g = (Graphics2D)graphics.create();
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                boolean hot = isFocusOwner() || getModel().isRollover();
-                g.setColor(primary ? new Color(89,100,230,hot ? 245 : 190) : new Color(150,184,255, hot ? 80 : 38));
-                g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
-                g.dispose();
-                super.paintComponent(graphics);
-            }
-        };
-        b.setOpaque(false);
-        b.setContentAreaFilled(false);
-        b.setBorder(BorderFactory.createEmptyBorder(7,3,7,3));
-        b.setFocusPainted(false);
+        var b = new CardStyle.Button(title);
+        b.setBackground(primary?new Color(0x5752bd):CardStyle.FIELD);
         b.setForeground(WHITE);
-        b.setFont(new Font("Dialog",Font.BOLD,12));
+        b.setBorder(BorderFactory.createEmptyBorder(6,3,6,3));
+        b.setFont(CardStyle.font(Font.BOLD,12));
         if (!preview) {
             b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             b.addActionListener(e -> { if (!closed) runnable.run(); });
         }
         return b;
     }
+    static int resetDelay(List<Window> windows, long now) {
+        long remaining = Long.MAX_VALUE;
+        for (Window w : windows) {
+            long reset = w.resetSeconds() * 1000;
+            if (reset > now) remaining = Math.min(remaining, reset - now);
+        }
+        return remaining > Integer.MAX_VALUE ? -1 : (int)remaining;
+    }
+    static boolean expired(Window w, long now) {
+        return w.resetSeconds() > 0 && w.resetSeconds() <= now / 1000;
+    }
+    static List<Window> priority(List<Window> source,long now){
+        return source.stream().sorted(java.util.Comparator.comparingInt(w->!expired(w,now)&&w.remaining()==0?0:1)).toList();
+    }
+    static String percent(double amount){
+        return amount>0&&amount<.5?"<"+Ui.percent(1):amount<100&&amount>=99.5?">"+Ui.percent(99):Ui.percent(Math.round(amount));
+    }
+    static String period(Window w){
+        return w.minutes()==10080?Ui.t("7 gün"):w.minutes()==0?Ui.t("Limit"):w.minutes()%60==0?w.minutes()/60+Ui.t(" saat"):w.minutes()+Ui.t(" dk");
+    }
+    static String reset(Window w,long now){
+        if(w.resetSeconds()==0||expired(w,now))return "";
+        var moment=Instant.ofEpochSecond(w.resetSeconds()).atZone(ZoneId.systemDefault());
+        return Ui.monthDay(moment)+" "+Ui.clock(moment);
+    }
     private void drawCard() {
         if (closed) return;
+        long now = System.currentTimeMillis();
+        expiry.stop();
+        if (!preview && isShowing() && !browserError && provider == Provider.CODEX && SESSION.job == null) {
+            int remaining = resetDelay(SESSION.windows, now);
+            if (remaining > 0) {
+                expiry.setInitialDelay(remaining);
+                expiry.restart();
+            }
+        }
         removeAll();
         JPanel tabs = row(1,4);
         for (var p : Provider.values()) tabs.add(button(p.title, provider == p, () -> select(p)));
-        add(tabs, BorderLayout.NORTH);
+        add(preview?label(Ui.t("Kalan kullanım"),16,WHITE):tabs, BorderLayout.NORTH);
         JPanel body = row(0,1);
         JPanel actions = row(1,0);
-        String heading = provider.title + " limitlerin";
-        String note = "Kullanım bilgilerini tarayıcıda görüntüle.";
-        String info = "Bu sağlayıcı için kart içinde canlı veri yok.";
-        if (browserError) {
-            heading = "Tarayıcı açılamadı";
-            note = "Varsayılan tarayıcını kontrol et.";
-            info = "";
-        } else if (provider == Provider.CODEX) {
-            boolean busy = !preview && SESSION.job != null;
-            boolean active = !preview && SESSION.exe != null;
-            if (busy) {
-                heading = "Codex’e bağlanıyor…";
-                note = "Gerekirse girişini tarayıcıda tamamla.";
-                info = "Orbit parola veya API anahtarı istemez.";
-                actions.add(button("İptal",false,() -> SESSION.stop("İşlem iptal edildi.")));
-            } else if (active) {
-                heading = "Kalan kullanım";
-                note = "Şu anda güncel veri yok.";
-                info = "Bu oturumu tarayıcıda da kontrol edebilirsin.";
-                actions.add(button("Yenile",true,() -> SESSION.begin(SESSION.exe,Action.REFRESH)));
-                actions.add(button("Çıkış",false,() -> {
-                    if (JOptionPane.showConfirmDialog(this, "Orbit’in Codex oturumu kapatılsın mı?",
-                            "AI Limitleri", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+        boolean account=provider==Provider.CODEX;
+        boolean busy=account&&!preview&&SESSION.job!=null;
+        boolean connected=account&&!preview&&SESSION.exe!=null;
+        List<Window> windows=preview?List.of(new Window(68,300,0),new Window(42,10080,0)):
+            !account||browserError||busy?List.of():priority(SESSION.windows,now);
+        if(account){
+            if(busy)actions.add(button("İptal",false,()->SESSION.stop("İşlem iptal edildi.")));
+            else if(connected){
+                actions.add(button("Yenile",true,()->SESSION.begin(SESSION.exe,Action.REFRESH)));
+                actions.add(button("Çıkış",false,()->{
+                    if(JOptionPane.showConfirmDialog(this,Ui.t("Orbit’in Codex oturumu kapatılsın mı?"),
+                            Ui.t("AI Limitleri"),JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)
                         SESSION.begin(SESSION.exe,Action.LOGOUT);
                 }));
-            } else {
-                note = "Kalan hakkını bu kartta gör.";
-                info = "Bağlanmak için Codex uygulamasını seç.";
-                if(!preview)actions.add(button("Bağlan",true,this::choose));
-            }
-            if (!preview && SESSION.message != null) {
-                note = SESSION.message;
-                info = "Web’de aç ile sağlayıcının paneline geçebilirsin.";
-            }
+            }else actions.add(button("Bağlan",true,this::choose));
         }
-        boolean gauges=Ink.active(this) && provider==Provider.CODEX && !browserError &&
-            (preview || SESSION.job==null && !SESSION.windows.isEmpty());
-        if(gauges) {
+        actions.add(button(account?Ui.t("Web’de aç"):Ui.t("Kullanımı aç"),!account,this::web));
+        if(windows.isEmpty()){
+            String heading=browserError?Ui.t("Tarayıcı açılamadı"):busy?(connected?Ui.t("Yenileniyor"):Ui.t("Codex’e bağlanıyor…")):
+                account&&connected?Ui.t("Kalan kullanım"):provider.title+Ui.t(" limitlerin");
+            body.add(label(heading,17,WHITE));
+            if(account&&!browserError){
+                if(SESSION.message!=null)body.add(label(Ui.t(SESSION.message),13,BLUE));
+                else if(!connected)body.add(label(busy?Ui.t("Girişi tarayıcıda tamamla."):Ui.t("OpenAI imzalı Codex uygulamasını seç."),13,MUTED));
+            }
+        }else if(Ink.active(this)){
             body=row(1,0);
-            var windows=preview?java.util.List.of(new Window(68,300,0),new Window(42,10080,0)):SESSION.windows;
             int i=0;
-            for(Window w:windows) {
-                String title=w.minutes()==10080?"7 gün":w.minutes()==0?"Limit":w.minutes()%60==0?w.minutes()/60+" saat":w.minutes()+" dk";
-                boolean expired=w.resetSeconds()>0 && w.resetSeconds()<=Instant.now().getEpochSecond();
-                String stamp=w.resetSeconds()==0?"":DATE.format(Instant.ofEpochSecond(w.resetSeconds()));
-                body.add(Ink.quota(this,title,w.remaining(),stamp,expired,new Color(i++==0?0x60f0d1:0x59b9ff)));
-            }
+            for(Window w:windows)body.add(Ink.quota(this,period(w),w.remaining(),reset(w,now),expired(w,now),
+                    new Color(i++==0?0x68efd1:0x72bcff)));
         }else{
-        body.add(label(heading,16,WHITE));
-        if(preview){
-            body.add(meter(new Window(68,300,0)));body.add(meter(new Window(42,10080,0)));
-        }else if (!browserError && provider == Provider.CODEX && SESSION.job == null && !SESSION.windows.isEmpty()) {
-            for (Window w : SESSION.windows) body.add(meter(w));
-            if (SESSION.windows.size() == 1) body.add(label("Görünürken dakikada bir yenilenir.",12,MUTED));
-        } else {
-            body.add(label(note,13,BLUE));
-            body.add(label(info,12,MUTED));
+            for(Window w:windows)body.add(meter(w,now));
         }
-        }
-        if(!preview)actions.add(button("Web’de aç", false, this::web));
         add(body,BorderLayout.CENTER);
         if(!preview)add(actions,BorderLayout.SOUTH);
         revalidate();
         repaint();
     }
-    private static JPanel meter(Window w) {
-        boolean expired = w.resetSeconds() > 0 && w.resetSeconds() <= Instant.now().getEpochSecond();
-        String period = w.minutes() == 10080 ? "Haftalık" : w.minutes() == 0 ? "Limit"
-                : w.minutes() % 60 == 0 ? w.minutes()/60 + " saat" : w.minutes() + " dk";
-        String reset = w.resetSeconds() == 0 ? "" : DATE.format(Instant.ofEpochSecond(w.resetSeconds()));
+    static JPanel meter(Window w, long now) {
+        boolean expired = expired(w, now);
+        String period = period(w);
+        String reset = reset(w,now);
         JPanel line = new JPanel(new BorderLayout());
         line.setOpaque(false);
-        line.add(label(period + "   " + (expired ? "Yenileniyor" : "%" + (int)w.remaining()),14,WHITE));
+        line.add(label(period + "   " + (expired ? Ui.t("Yenileniyor") : percent(w.remaining())),14,WHITE));
         line.add(label(reset,12,MUTED),BorderLayout.EAST);
         JComponent bar = new JComponent() {
             @Override protected void paintComponent(Graphics g) {
-                g.setColor(new Color(144,170,202,65));
+                g.setColor(CardStyle.TRACK);
                 g.fillRoundRect(0,0,getWidth(),5,5,5);
-                g.setColor(w.remaining() > 20 ? GREEN : BLUE);
+                g.setColor(w.remaining() > 20 ? GREEN : w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
                 if (!expired) g.fillRoundRect(0,0,(int)Math.round(getWidth()*w.remaining()/100),5,5,5);
             }
         };
@@ -229,7 +231,7 @@ public final class UsageCard extends JPanel {
     }
     private void choose() {
         var pick = new JFileChooser();
-        pick.setDialogTitle("OpenAI imzalı codex.exe seç");
+        pick.setDialogTitle(Ui.t("OpenAI imzalı codex.exe seç"));
         pick.setFileFilter(new FileNameExtensionFilter("Codex (.exe)", "exe"));
         if (pick.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && !closed)
             SESSION.begin(pick.getSelectedFile().toPath(), Action.CONNECT);
@@ -280,6 +282,7 @@ public final class UsageCard extends JPanel {
             next.stop();
             UsageClient client = new UsageClient();
             job = client;
+            if(action!=Action.REFRESH)windows=List.of();
             message = null;
             last = System.currentTimeMillis();
             timeout.setInitialDelay(action == Action.CONNECT ? 180000 : 20000);

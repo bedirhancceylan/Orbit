@@ -144,7 +144,7 @@ final class Ink {
         JButton face=new JButton(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
-                int w=getWidth(),h=getHeight(),r=Math.min(59,Math.min(w/2-1,(h-23)/2)),x=w/2,y=r+2;
+                int w=getWidth(),h=getHeight(),r=Math.min(53,Math.min(w/2-1,(h-(reset.isEmpty()?21:37))/2)),x=w/2,y=r+2;
                 Shape circle=new Ellipse2D.Double(x-r,y-r,2*r,2*r);
                 g.setColor(color.darker().darker().darker());g.fill(circle);
                 g.setColor(color);g.draw(circle);
@@ -160,17 +160,31 @@ final class Ink {
                         fluid.setPaint(new GradientPaint(0,(float)(y+r-level),layer==0?color.darker().darker():color.darker(),0,y+r,color.darker().darker().darker()));
                         fluid.fill(path);
                     }
-                    fluid.dispose();
+                    // A separate luminance veil under the digits keeps their
+                    // contrast independent from the height and hue of the liquid.
+                    fluid.setPaint(new LinearGradientPaint(x,y-r,x,y+r,
+                        new float[]{0,.30f,.40f,.62f,.75f,1},new Color[]{
+                            new Color(0,0,0,0),new Color(0,0,0,30),new Color(0,8,14,106),
+                            new Color(0,8,14,106),new Color(0,0,0,30),new Color(0,0,0,0)}));
+                    fluid.fill(circle);fluid.dispose();
                 }
                 boolean reveal=isSelected()&&!reset.isEmpty();
-                g.setColor(Color.WHITE);g.setFont(Tools.font(reveal?12:21));
-                String value=expired?"—":reveal?reset:Math.round(percent)+"%";
-                g.drawString(value,x-g.getFontMetrics().stringWidth(value)/2,y+6);
-                g.setColor(color);g.setFont(Tools.font(13));g.drawString(period,x-g.getFontMetrics().stringWidth(period)/2,h-4);g.dispose();
+                String value=expired?Ui.t("Yenileniyor"):reveal?reset:UsageCard.percent(percent);
+                int size=expired||reveal?13:22;
+                while(size>10&&g.getFontMetrics(Tools.font(size)).stringWidth(value)>r*2-5)size--;
+                g.setColor(Color.WHITE);g.setFont(Tools.font(size));
+                g.drawString(value,x-g.getFontMetrics().stringWidth(value)/2,y+size/3);
+                g.setColor(color);g.setFont(Tools.font(13));
+                g.drawString(period,x-g.getFontMetrics().stringWidth(period)/2,h-(reset.isEmpty()?4:20));
+                if(!reset.isEmpty()){
+                    g.setFont(Tools.font(12));g.setColor(CardStyle.SUB);
+                    g.drawString(reset,x-g.getFontMetrics().stringWidth(reset)/2,h-4);
+                }
+                g.dispose();
             }
         };
         face.setContentAreaFilled(false);face.setBorderPainted(false);face.setToolTipText(reset.isEmpty()?null:reset);
-        face.getAccessibleContext().setAccessibleName(period+" "+(expired?"Yenileniyor":Math.round(percent)+"%")+" "+reset);
+        face.getAccessibleContext().setAccessibleName(period+" "+(expired?Ui.t("Yenileniyor"):UsageCard.percent(percent))+" "+reset);
         face.addActionListener(e->face.setSelected(!face.isSelected()));
         return face;
     }
