@@ -62,7 +62,8 @@ struct SensorBatteries: View {
                             orbitText("Bu Mac", "This Mac") : battery.name
                         VStack(spacing: 4) {
                             ZStack {
-                                SystemDial(value: battery.level, color: p.mint, stroke: 4)
+                                let tint = ChargeTint(level: battery.level ?? 1, power: battery.charging ? 1 : 0, light: scheme == .light)
+                                SystemDial(value: battery.level, color: tint.line.color, stroke: 4)
                                     .id(battery.symbol + ":" + battery.name)
                                 Image(systemName: battery.symbol).font(.system(size: 19, weight: .medium))
                             }.frame(width: 54, height: 54)
@@ -89,14 +90,35 @@ struct SensorBatteries: View {
     }
 }
 
+extension ChargeTint.RGB {
+    var color: Color { Color(red: red, green: green, blue: blue) }
+}
+
+extension SystemReadings.Power {
+    /// An adapter answers the call, even before the charge begins to rise.
+    var powered: Bool { charging || plugged || adapterWatts != nil }
+    var mood: BatteryMood { hasBattery == false ? .calm : .of(level, powered: powered) }
+}
+
 /// Animate one charge boundary. Interpolating twenty independent widths
 /// would partially illuminate every crossed cell at the same time.
 struct BatteryCells: View, Animatable {
     var level: Double
+    /// 0 on battery, 1 on the adapter. The colour follows it.
+    var power: Double = 1
+    /// One light runs through the charged cells while this goes from 0 to 1.
+    var sweep: Double = 0
+    /// Brightens the charged cells when the charge is almost gone.
+    var breath: Double = 0
     let empty: Color
-    var animatableData: Double {
-        get { level }
-        set { level = newValue }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
+        get { .init(.init(level, power), .init(sweep, breath)) }
+        set {
+            level = newValue.first.first
+            power = newValue.first.second
+            sweep = newValue.second.first
+            breath = newValue.second.second
+        }
     }
 
     static func fraction(at index: Int, level: Double) -> Double {
@@ -104,16 +126,26 @@ struct BatteryCells: View, Animatable {
     }
 
     var body: some View {
-        HStack(spacing: 2.8) {
-            ForEach(0..<20, id: \.self) { index in
-                GeometryReader { proxy in
-                    let fraction = Self.fraction(at: index, level: level)
-                    ZStack(alignment: .leading) {
-                        empty
-                        LinearGradient(colors: [InkColor.hex(0xACFFDA), InkColor.hex(0x31BB83)],
-                                       startPoint: .top, endPoint: .bottom)
-                            .frame(width: proxy.size.width * fraction)
-                    }.clipShape(RoundedRectangle(cornerRadius: 3))
+        Canvas { context, size in
+            let gap = 2.8, width = (size.width - 19 * gap) / 20
+            let tint = ChargeTint(level: level, power: power)
+            let shine = Gradient(colors: [tint.top.color, tint.bottom.color])
+            for index in 0..<20 {
+                let box = CGRect(x: Double(index) * (width + gap), y: 0, width: width, height: size.height)
+                let cell = Path(roundedRect: box, cornerRadius: min(3, width / 3))
+                context.fill(cell, with: .color(empty))
+                let fraction = Self.fraction(at: index, level: level)
+                guard fraction > 0 else { continue }
+                var inner = context
+                inner.clip(to: cell)
+                let charged = Path(CGRect(x: box.minX, y: 0, width: width * fraction, height: size.height))
+                inner.fill(charged, with: .linearGradient(shine, startPoint: .zero, endPoint: .init(x: 0, y: size.height)))
+                if breath > 0.01 { inner.fill(charged, with: .color(.white.opacity(0.42 * breath))) }
+                if sweep > 0, sweep < 1 {
+                    // The light starts before the first cell and leaves after the last charged one.
+                    let distance = Double(index) - (-4 + sweep * (level * 20 + 8))
+                    let light = 0.8 * exp(-distance * distance / 5)
+                    if light > 0.01 { inner.fill(charged, with: .color(.white.opacity(light))) }
                 }
             }
         }.accessibilityHidden(true)
@@ -123,16 +155,45 @@ struct BatteryCells: View, Animatable {
 struct SensorBattery: View {
     let source: SystemReadings.Power
     let ink: Bool
+    /// False for examples and hidden cards. They never move by themselves.
+    var live = false
     @State private var detail = false
+    @State private var sweep = 0.0
+    @State private var breath = 0.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
+    private var mood: BatteryMood { source.mood }
+    private var tint: ChargeTint { .init(level: source.level ?? 1, power: source.powered ? 1 : 0, light: scheme == .light) }
     private var status: some View {
         HStack(spacing: 6) {
             if source.charging && ink { Image(systemName: "bolt.fill") }
-            Text(source.statusLabel)
+            Text(ink ? source.statusLabel : mood.call ?? source.statusLabel)
         }.font(.system(size: ink ? 14 : 16, weight: .semibold))
-            .foregroundStyle(p.mint).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(tint.line.color).lineLimit(1).minimumScaleFactor(0.72)
+    }
+
+    private struct Rhythm: Equatable { let live, charging: Bool, mood: BatteryMood }
+    /// Short movements with long pauses. A battery that is almost empty must
+    /// not pay for a drawing that never rests.
+    private func keep(_ rhythm: Rhythm) async {
+        sweep = 0
+        withAnimation(.easeOut(duration: 0.2)) { breath = 0 }
+        guard rhythm.live, !reduced, rhythm.charging || rhythm.mood >= .urgent else { return }
+        let slow = ProcessInfo.processInfo.isLowPowerModeEnabled ? 2.0 : 1
+        while !Task.isCancelled {
+            if rhythm.charging {
+                sweep = 0
+                withAnimation(.easeInOut(duration: 1.7)) { sweep = 1 }
+                try? await Task.sleep(for: .seconds(5 * slow))
+            } else {
+                let beat = rhythm.mood == .closing ? 0.55 : 0.75
+                withAnimation(.easeInOut(duration: beat)) { breath = 1 }
+                try? await Task.sleep(for: .seconds(beat))
+                withAnimation(.easeInOut(duration: beat)) { breath = 0 }
+                try? await Task.sleep(for: .seconds(beat + (rhythm.mood == .closing ? 0.9 : 3.5) * slow))
+            }
+        }
     }
     var body: some View {
         Button { detail.toggle() } label: {
@@ -158,27 +219,87 @@ struct SensorBattery: View {
                 }.padding(17).frame(width: 252)
             }
             .disabled(source.level == nil && source.cycles == nil)
+            .task(id: Rhythm(live: live, charging: source.charging && (source.level ?? 1) < 1, mood: mood)) {
+                await keep(.init(live: live, charging: source.charging && (source.level ?? 1) < 1, mood: mood))
+            }
+            .onChange(of: mood) { old, new in
+                guard live, new > old, let call = new.call else { return }
+                AccessibilityNotification.Announcement(call).post()
+            }
     }
+    private var cells: BatteryCells {
+        .init(level: source.level ?? 0, power: source.powered ? 1 : 0, sweep: sweep, breath: breath, empty: p.plate)
+    }
+    private func percent(_ level: Double, _ size: CGFloat) -> some View {
+        Text(SystemText.percent(level)).font(.system(size: size, weight: .bold)).monospacedDigit()
+            .foregroundStyle(mood >= .urgent ? AnyShapeStyle(tint.line.color) : AnyShapeStyle(p.text))
+            .contentTransition(reduced ? .identity : .numericText())
+    }
+    /// White on red reads from across the room, in both colour schemes.
+    private var alarm: Color { InkColor.hex(0xC9281E) }
+
+    private func strip(_ level: Double) -> some View {
+        VStack(spacing: 14) {
+            HStack {
+                percent(level, 41)
+                Spacer(minLength: 6)
+                VStack(alignment: .trailing, spacing: 3) {
+                    if mood == .urgent, let call = mood.call {
+                        Label(call, systemImage: "bolt.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(alarm.mix(with: .white, by: 0.14 * breath), in: Capsule())
+                            .scaleEffect(1 + 0.035 * breath, anchor: .trailing)
+                    } else { status }
+                    if let time = source.remainingLabel { Text(time).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub) }
+                }
+            }
+            cells.frame(height: 66)
+        }
+    }
+
+    /// Below five percent the message is the card.
+    private func farewell(_ level: Double, _ call: String) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                percent(level, 34)
+                cells.frame(height: 26)
+            }
+            HStack(spacing: 12) {
+                Image(systemName: "powerplug.fill").font(.system(size: 21, weight: .semibold))
+                    .frame(width: 42, height: 42).background(.white.opacity(0.16 + 0.16 * breath), in: Circle())
+                    .rotationEffect(.degrees(-6 * breath))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(call).font(.system(size: 17, weight: .bold)).minimumScaleFactor(0.7)
+                    Text([orbitText("Şimdi adaptöre tak", "Plug it in now"), source.remainingLabel].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 13, weight: .medium)).opacity(0.92)
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white).padding(.horizontal, 13).frame(height: 70)
+            .background(alarm.mix(with: .white, by: 0.12 * breath), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+    }
+
     private var face: some View {
         Group {
             if let level = source.level {
                 if ink {
-                    VStack(spacing: 14) {
-                        HStack {
-                            Text(SystemText.percent(level)).font(.system(size: 41, weight: .bold)).monospacedDigit()
-                            Spacer(minLength: 6)
-                            status
+                    ZStack {
+                        if mood == .closing, let call = mood.call {
+                            farewell(level, call).transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        } else {
+                            strip(level).transition(.opacity)
                         }
-                        BatteryCells(level: level, empty: p.plate)
-                            .frame(height: 66)
-                            .animation(reduced ? nil : .easeOut(duration: 0.2), value: level)
                     }.padding(.horizontal, 19)
+                        .animation(reduced ? nil : .easeOut(duration: 0.35), value: level)
+                        .animation(reduced ? nil : .easeInOut(duration: 0.6), value: source.powered)
+                        .animation(reduced ? nil : .spring(duration: 0.5, bounce: 0.18), value: mood)
                 } else {
                     HStack(spacing: 22) {
                         battery(level).frame(width: 96, height: 124)
                         VStack(alignment: .leading, spacing: 8) {
                             Text(orbitText("Bu Mac", "This Mac")).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.sub)
-                            Text(SystemText.percent(level)).font(.system(size: 45, weight: .bold)).monospacedDigit()
+                            percent(level, 45)
                             status
                             if let time = source.remainingLabel {
                                 Text(time)
@@ -194,7 +315,14 @@ struct SensorBattery: View {
         }.foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.72)
             .frame(width: ink ? WidgetSize.width : WidgetSize.wide.content.width,
                    height: ink ? WidgetSize.wide.height : WidgetSize.wide.content.height)
-            .background(ink ? p.background : Color.clear)
+            .background {
+                if ink {
+                    p.background
+                    // A warm edge, brighter with every breath.
+                    RadialGradient(colors: [.clear, InkColor.hex(0xE23A2E).opacity(mood == .closing ? 0.22 + 0.26 * breath : mood == .urgent ? 0.05 + 0.12 * breath : 0)],
+                                   center: .center, startRadius: 70, endRadius: 190)
+                }
+            }
     }
 
     private func battery(_ level: Double) -> some View {
@@ -208,7 +336,7 @@ struct SensorBattery: View {
             body.fill(InkColor.hex(0x13253A)).frame(width: 63, height: 107)
             ZStack(alignment: .bottom) {
                 Color.clear
-                LinearGradient(colors: [InkColor.hex(0xBFFFD2), InkColor.hex(0x14A58A)],
+                LinearGradient(colors: [tint.top.color, tint.bottom.color],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 98 * level)
                     .overlay(alignment: .top) { Color.white.opacity(0.47).frame(height: min(4, 98 * level)) }

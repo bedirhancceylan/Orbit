@@ -113,9 +113,10 @@ struct SensorTool: View {
 struct SensorInk: View {
     let battery: Bool
     let data: MeterReadings
+    var live = false
     var body: some View {
         Group {
-            if battery { SensorBattery(source: data.powerSource ?? .init(), ink: true) }
+            if battery { SensorBattery(source: data.powerSource ?? .init(), ink: true, live: live) }
             else { SensorCPU(data: data, ink: true) }
         }
         .environment(\.colorScheme, .dark)

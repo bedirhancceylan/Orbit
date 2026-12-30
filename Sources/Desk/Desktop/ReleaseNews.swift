@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Pil azaldıkça sarıya ve kırmızıya dönüyor, %10’da ve %5’in altında açıkça uyarıyor | The battery turns yellow and red as it empties, with clear warnings at 10% and below 5%
     Günün akışında hayvanlar nehre yürüyerek geliyor, su içiyor ve uzaklaşıyor | Animals walk to the river in Day Progress, drink and leave again
     Müzik kartı şarkı geçişinde ve kısa kesintide hata göstermiyor, eksik kapakları alabiliyor | Music cards survive song changes and short interruptions, and can load missing covers
     Yeni sürüm bildirimi yenilikleri kartın içinde gösteriyor | The update notice shows what is new right in the card

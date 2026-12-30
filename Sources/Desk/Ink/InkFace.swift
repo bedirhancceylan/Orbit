@@ -214,7 +214,7 @@ private struct InkMeter:View {
             if design == .network {
                 NetworkTrafficFace(frame:session.snapshot?.traffic ?? .warming, style:.ink, interactive:true)
             } else if let data=session.snapshot {
-                SensorInk(battery:design == .battery,data:data)
+                SensorInk(battery:design == .battery,data:data,live:visible)
             } else {
                 ZStack {
                     InkColor.hex(0x090B10)

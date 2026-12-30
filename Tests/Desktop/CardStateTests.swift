@@ -246,6 +246,36 @@ final class CardStateTests: XCTestCase {
         ])
     }
 
+    @MainActor func testBatteryStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func power(_ level: Double, charging: Bool = false, plugged: Bool = false, minutes: Int? = nil) -> SystemReadings.Power {
+            var power = SystemReadings.Power()
+            power.level = level
+            power.charging = charging
+            power.plugged = plugged || charging
+            power.onBattery = !power.plugged
+            power.minutes = minutes
+            power.hasBattery = true
+            return power
+        }
+        func ink(_ source: SystemReadings.Power) -> AnyView { AnyView(SensorBattery(source: source, ink: true).environment(\.colorScheme, .dark)) }
+        func details(_ source: SystemReadings.Power, _ scheme: ColorScheme) -> AnyView {
+            AnyView(SensorBattery(source: source, ink: false).frame(width: 320, height: 168)
+                .background(SystemPalette(scheme).background).environment(\.colorScheme, scheme))
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("battery-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, [
+                ("Half", ink(power(0.5, minutes: 260))), ("35%", ink(power(0.35, minutes: 170))), ("28%", ink(power(0.28, minutes: 130))), ("20%", ink(power(0.2, minutes: 95))),
+                ("16%", ink(power(0.16, minutes: 74))), ("11%", ink(power(0.11, minutes: 48))), ("10%", ink(power(0.1, minutes: 41))), ("7%, no estimate", ink(power(0.07))),
+                ("4%", ink(power(0.04, minutes: 9))), ("1%, no estimate", ink(power(0.01))), ("4%, charging", ink(power(0.04, charging: true, minutes: 96))), ("Full", ink(power(1, plugged: true))),
+                ("Details 16%", details(power(0.16, minutes: 74), .dark)), ("Details 9%", details(power(0.09, minutes: 31), .dark)),
+                ("Details 3%, light", details(power(0.03, minutes: 7), .light)), ("Details 25%, light", details(power(0.25, minutes: 110), .light))
+            ])
+        }
+    }
+
     @MainActor func testTemperatureStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
