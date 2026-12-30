@@ -72,6 +72,10 @@ record Glyph(String name,int size) implements Icon {
             case "Ayarlar" -> {g.drawOval(5,5,14,14);g.drawOval(9,9,6,6);for(int i=0;i<8;i++){g.drawLine(12,2,12,5);g.rotate(Math.PI/4,12,12);}}
             case "Küçült" -> g.drawLine(4,12,20,12);
             case "Büyüt" -> g.drawRoundRect(5,5,14,14,2,2);
+            case "Bağlantı" -> {
+                g.rotate(-Math.PI/4,12,12);
+                g.drawRoundRect(1,8,13,8,8,8);g.drawRoundRect(10,8,13,8,8,8);
+            }
             case "Dosya" -> {g.draw(line(6,2,14,2,20,8,20,22,6,22,6,2));g.draw(line(14,2,14,8,20,8));g.drawLine(10,12,16,12);g.drawLine(10,16,14,16);}
             case "Klasör" -> {g.draw(line(2,19,2,5,10,5,13,8,22,8,22,19,2,19));g.drawLine(2,11,22,11);}
             default -> {for(int i=0;i<3;i++)g.fillOval(3+7*i,10,4,4);}

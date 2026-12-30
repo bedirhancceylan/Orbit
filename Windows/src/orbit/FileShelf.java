@@ -22,7 +22,7 @@ final class FileShelf {
     FileShelf(Card card){
         this.card=card;
         if(card.preview){
-            String[] names={"Araştırma notları.pdf","Sunum.pptx","Kapak.png","Proje dosyaları"};
+            String[] names={Ui.t("Araştırma notları.pdf"),Ui.t("Sunum.pptx"),Ui.t("Kapak.png"),Ui.t("Proje dosyaları")};
             for(int i=0;i<names.length;i++)card.data.setProperty("item."+i,names[i]);
             card.data.setProperty("item.size",Integer.toString(names.length));
         }
@@ -31,12 +31,16 @@ final class FileShelf {
         var search=button("Ara",()->{});search.setIcon(new Glyph("Ara",14));
         search.addActionListener(e->{
             if(filter.isVisible())filter.setText("");
-            filter.setVisible(!filter.isVisible());search.setText(filter.isVisible()?"Kapat":"Ara");
+            filter.setVisible(!filter.isVisible());search.setText(filter.isVisible()?Ui.t("Kapat"):Ui.t("Ara"));
             if(filter.isVisible())filter.requestFocusInWindow();
             card.revalidate();card.repaint();
         });
-        filter.setVisible(false);filter.getAccessibleContext().setAccessibleName("Rafta ara");
+        filter.setVisible(false);filter.getAccessibleContext().setAccessibleName(Ui.t("Rafta ara"));
         filter.registerKeyboardAction(e->search.doClick(0),KeyStroke.getKeyStroke("ESCAPE"),JComponent.WHEN_FOCUSED);
+        Ui.on(card,()->{
+            filter.getAccessibleContext().setAccessibleName(Ui.t("Rafta ara"));
+            search.setText(filter.isVisible()?Ui.t("Kapat"):Ui.t("Ara"));refresh();
+        });
         listen(filter,this::refresh);
         head.add(row(heading,row(search,button("+ Ekle",()->{
             if(card.preview)return;
@@ -58,7 +62,7 @@ final class FileShelf {
                 try{
                     Object input=transfer.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
                     if(input instanceof List<?> files)return append(files);
-                }catch(Exception ex){status.setText("Eklenemedi. Dosyayı seçerek ekle.");}
+                }catch(Exception ex){status.setText(Ui.t("Eklenemedi. Dosyayı seçerek ekle."));}
                 return false;
             }
         });
@@ -76,7 +80,7 @@ final class FileShelf {
     boolean append(List<?> input){
         if(card.preview||card.closed()||input.isEmpty())return false;
         int n=count();
-        if(input.size()>MAX){status.setText("Tek seferde en fazla 500 öğe eklenebilir.");return false;}
+        if(input.size()>MAX){status.setText(Ui.t("Tek seferde en fazla 500 öğe eklenebilir."));return false;}
         Set<String> seen=new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for(int i=0;i<n;i++)seen.add(get(i));
         List<String> added=new ArrayList<>();
@@ -86,12 +90,12 @@ final class FileShelf {
                 String path=local(file);
                 if(seen.add(path))added.add(path);
             }
-        }catch(IllegalArgumentException ex){status.setText("Yerel bir dosya veya klasör seç.");return false;}
-        if(n+added.size()>MAX){status.setText("Rafta en fazla 500 öğe olabilir.");return false;}
-        if(added.isEmpty()){status.setText("Bu öğeler zaten rafta.");return false;}
+        }catch(IllegalArgumentException ex){status.setText(Ui.t("Yerel bir dosya veya klasör seç."));return false;}
+        if(n+added.size()>MAX){status.setText(Ui.t("Rafta en fazla 500 öğe olabilir."));return false;}
+        if(added.isEmpty()){status.setText(Ui.t("Bu öğeler zaten rafta."));return false;}
         for(String path:added)card.data.setProperty("item."+n++,path);
         card.put("item.size",Integer.toString(n));
-        removed=null;filter.setText("");refresh();status.setText(added.size()+" öğe eklendi.");return true;
+        removed=null;filter.setText("");refresh();status.setText(added.size()+Ui.t(" öğe eklendi."));return true;
     }
     void remove(int i){
         int n=count();
@@ -111,9 +115,9 @@ final class FileShelf {
         File file=new File(path);
         if(!reveal){
             JTextArea label=new JTextArea(path,3,30);label.setEditable(false);label.setLineWrap(true);
-            if(JOptionPane.showConfirmDialog(card,new JScrollPane(label),"Bu konum açılsın mı?",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+            if(JOptionPane.showConfirmDialog(card,new JScrollPane(label),Ui.t("Bu konum açılsın mı?"),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
         }
-        status.setText("Açılıyor…");
+        status.setText(Ui.t("Açılıyor…"));
         card.async(()->{
             local(file);
             Desktop desk=Desktop.getDesktop();
@@ -121,7 +125,16 @@ final class FileShelf {
             else if(desk.isSupported(Desktop.Action.BROWSE_FILE_DIR))desk.browseFileDirectory(file);
             else desk.open(file.getParentFile()==null?file:file.getParentFile());
             return true;
-        },ok->status.setText("Dosya veya klasör sürükle."),()->status.setText("Konum bulunamadı veya erişilemiyor."));
+        },ok->status.setText(Ui.t("Dosya veya klasör sürükle.")),()->status.setText(Ui.t("Konum bulunamadı veya erişilemiyor.")));
+    }
+    static String fitName(FontMetrics metrics,String name,int width){
+        int dot=name.lastIndexOf('.');
+        if(dot<1||dot==name.length()-1||metrics.stringWidth(name)<=width)
+            return CardStyle.fit(metrics,name,width);
+        String ext=name.substring(dot);
+        int available=width-metrics.stringWidth(ext);
+        if(available<metrics.stringWidth("…"))return CardStyle.fit(metrics,name,width);
+        return CardStyle.fit(metrics,name.substring(0,dot),available)+ext;
     }
     private void refresh(){
         rows.removeAll();
@@ -132,12 +145,14 @@ final class FileShelf {
             if(name.isBlank())name=path;
             if(!needle.isEmpty()&&!Gallery.normalized(name).contains(needle))continue;
             var open=button("",()->launch(path,false));
-            open.putClientProperty("html.disable",true);open.setText(name);open.setHorizontalAlignment(SwingConstants.LEADING);
+            open.putClientProperty("html.disable",true);open.setText(fitName(open.getFontMetrics(open.getFont()),name,157));
+            open.setToolTipText(" "+path);open.getAccessibleContext().setAccessibleName(name);
+            open.setHorizontalAlignment(SwingConstants.LEADING);
             open.setIconTextGap(9);open.setIcon(new Glyph("Dosya",16));
             var show=button("",()->launch(path,true));show.setIcon(new Glyph("Klasör",16));show.setForeground(blue);
-            show.setToolTipText("Klasörde göster");show.getAccessibleContext().setAccessibleName("Klasörde göster");
+            show.setToolTipText(Ui.t("Klasörde göster"));show.getAccessibleContext().setAccessibleName(Ui.t("Klasörde göster"));
             var remove=button("",()->remove(index));remove.setIcon(new Glyph("Kaldır",16));remove.setForeground(faint);
-            remove.setToolTipText("Raftan kaldır");remove.getAccessibleContext().setAccessibleName("Raftan kaldır");
+            remove.setToolTipText(Ui.t("Raftan kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Raftan kaldır"));
             var strip=row(open,grid(1,2,show,remove));
             open.setPreferredSize(new Dimension(180,37));open.setMinimumSize(new Dimension(0,37));
             strip.setMaximumSize(new Dimension(Integer.MAX_VALUE,37));strip.setAlignmentX(0);rows.add(strip);
@@ -146,11 +161,11 @@ final class FileShelf {
         if(matches==0){
             rows.add(Box.createVerticalStrut(55));var icon=new JLabel(new Glyph(count==0?"Klasör":"Ara",32));icon.setForeground(blue);
             icon.setAlignmentX(0);rows.add(icon);rows.add(Box.createVerticalStrut(12));
-            JLabel hint=text(count==0?"Dosya veya klasör bırak":"Eşleşen öğe yok",16,white);hint.setAlignmentX(0);rows.add(hint);
+            JLabel hint=text(count==0?Ui.t("Dosya veya klasör bırak"):Ui.t("Eşleşen öğe yok"),16,white);hint.setAlignmentX(0);rows.add(hint);
         }
-        heading.setText("Dosya rafı"+(count==0?"":"   ·   "+count));
+        heading.setText(Ui.t("Dosya rafı")+(count==0?"":"   ·   "+count));
         undo.setVisible(removed!=null);
-        status.setText(removed!=null?"Raftan kaldırıldı.":count==0?"Asıl dosyalar yerinde kalır.":"Dosya veya klasör sürükle.");
+        status.setText(removed!=null?Ui.t("Raftan kaldırıldı."):count==0?Ui.t("Asıl dosyalar yerinde kalır."):Ui.t("Dosya veya klasör sürükle."));
         rows.revalidate();rows.repaint();
     }
 }

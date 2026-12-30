@@ -47,3 +47,11 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 <img src="assets/windows-kartlari/aylik-harcama.png" width="320" alt="Aralık ayının ulaşım, kahve ve kitap giderleri toplam 445 TL.">
 
 TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin üzerine 240 TL kitap eklediğinde bu ayki toplam **445 TL** olur. Bir kaydı yanlışlıkla kaldırdıysan **Geri al**’ı seç.
+
+## Dosya rafı
+
+<img src="assets/windows-kartlari/dosya-rafi.png" width="320" alt="Taslak.pdf, Deney.csv ve Kıyı.jpg satırlarında klasörde gösterme ve raftan kaldırma simgeleri bulunuyor.">
+
+Dosya Gezgini’nden bir dosya veya klasörü karta bırak. **Ara** alanına “Deney” yazıp **Klasörde göster**’i seç. **Raftan kaldır** yalnızca listedeki yolu kaldırır. Dosya klasöründe kalır.
+
+Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar seç.
