@@ -9,7 +9,7 @@ Katalogdan bir widget seç, masaüstüne yerleştir ve kartın üzerindeki kontr
 - [PDF Paketi](Showcase/cards/pdf-paketi.md) ilk 16 uygun yerel görsel veya korumasız PDF’yi işler. Sınır dosya başına 24 MiB, toplamda 96 MiB ve çıktı için 120 sayfadır. Görselin ilk karesi en fazla 48 MP olabilir ve uzun kenar 2.400 piksele kadar işlenir. Yalnızca yeni bir PDF kaydedilir. Kaynak PDF’lerin görünen sayfaları aktarılır, form alanları ve ekler taşınmaz.
 - [Palet](Showcase/cards/palet.md) seçtiğin görselden beş renk çıkarır. Bir rengin HEX değerini kopyalayabilirsin.
 
-[Metin Merceği](Showcase/cards/metin-mercegi.md) ayrı bir karttır. Tek bir yerel görseli veya kopyalamaya izin veren bir PDF’yi bırak. Apple Vision görselleri ve taranmış sayfaları Mac’te okur. Metin katmanı olan bir PDF’de doğrudan sayfa metni kullanılır. Dosya en fazla 64 MiB, sayfa başına UTF-8 metni en fazla 512 KiB olabilir. Seçtiğin metin yalnız **Kopyala**’ya bastığında panoya gider.
+[Metin Merceği](Showcase/cards/metin-mercegi.md) ayrı bir karttır. Tek bir yerel görseli veya kopyalamaya izin veren bir PDF’yi bırak. Apple Vision görselleri ve taranmış sayfaları Mac’te okur. Metin katmanı olan bir PDF’de doğrudan sayfa metni kullanılır. Dosya en fazla 64 MiB, sayfa başına UTF-8 metni en fazla 512 KiB olabilir. Seçtiğin metni **⌘C** ile kopyala. PDF’de **Sayfayla kopyala** seçili metnin altına fiziksel sayfa numarasını ekler. Karttaki **Kopyala** geçerli sayfanın tüm metnini alır.
 
 ## Çalışma alanı
 
