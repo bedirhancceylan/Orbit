@@ -5,6 +5,7 @@ import SwiftUI
 struct TapeDrawing: View {
     let frame: TapeFrame
     var flowing=false
+    var rush=0.0
     @Environment(\.colorScheme) private var scheme
 
     private func route(_ geometry: TapeGeometry) -> Path {
@@ -22,6 +23,8 @@ struct TapeDrawing: View {
         return path
     }
 
+    /// A reel of a tape machine. The pack lies between two flanges with three
+    /// windows, so its thickness and its turning are both visible.
     private func reel(_ g: TapeGeometry.Reel, angle: Double, in ctx: GraphicsContext) {
         var c=ctx
         c.translateBy(x:g.center.x,y:g.center.y)
@@ -30,42 +33,80 @@ struct TapeDrawing: View {
         }
         let light=scheme == .light
         let rim=TapeGeometry.rim,hub=TapeGeometry.hub
-        // A fine stationary flange makes a nearly empty pack legible on
-        // both glass and opaque backgrounds. It never rotates with the hub.
-        c.fill(disk(rim+1.2),with:.radialGradient(
-            .init(colors:[.rgb(0x602c2b).opacity(0.42),.rgb(0xbb5245).opacity(light ? 0.12:0.14)]),
+        var ground=c
+        ground.addFilter(.shadow(color:.black.opacity(light ? 0.22:0.55),radius:3,y:1.5))
+        ground.fill(disk(rim+0.6),with:.radialGradient(
+            .init(colors:[.rgb(light ? 0xe9d3cb:0x3a2326),.rgb(light ? 0xd8b9b0:0x1c1318)]),
             center:.zero,startRadius:hub,endRadius:rim))
-        c.stroke(disk(rim+0.85),with:.color(.rgb(light ? 0x872a2d:0xff9786).opacity(0.26)),lineWidth:0.65)
         if g.radius>hub {
             let pack=disk(g.radius)
             let colors:[Color]=light ? [.rgb(0x7a2225),.rgb(0xc3362e),.rgb(0xee5e4c)] :
-                [.rgb(0x922829),.rgb(0xe84f47),.rgb(0xff9273)]
+                [.rgb(0x8c2527),.rgb(0xdf4a43),.rgb(0xff8c6d)]
             c.fill(pack,with:.radialGradient(.init(colors:colors),center:.zero,
                                              startRadius:hub-1,endRadius:rim))
             var rings=c
             rings.clip(to:pack)
-            for r in stride(from:hub+2.0,through:rim,by:2.45) {
-                rings.stroke(disk(r),with:.color(.rgb(0x4b0c16).opacity(0.45)),lineWidth:0.76)
-                rings.stroke(disk(r+0.63),with:.color(.rgb(0xffccac).opacity(0.35)),lineWidth:0.48)
+            for r in stride(from:hub+1.6,through:rim,by:1.9) {
+                rings.stroke(disk(r),with:.color(.rgb(0x4b0c16).opacity(0.38)),lineWidth:0.55)
             }
-            let glint=Color.rgb(0xffdbc6).opacity(0.30)
-            let shade=Color.rgb(0x6b1a20).opacity(0.27)
+            // The sheen belongs to the lamp and stays where it is.
+            let glint=Color.rgb(0xffe3d2).opacity(0.36)
+            let shade=Color.rgb(0x5b141b).opacity(0.30)
             c.fill(pack,with:.conicGradient(.init(colors:[glint,.clear,shade,.clear,glint,.clear,shade,.clear,glint]),
                                               center:.zero,angle:.degrees(-127)))
-            c.stroke(disk(g.radius),with:.color(.rgb(light ? 0xb83733:0xff9986)),lineWidth:1.1)
+            c.stroke(disk(g.radius),with:.color(.rgb(light ? 0xb83733:0xffa48f)),lineWidth:0.9)
         }
-        c.fill(disk(hub),with:.color(.rgb(0x181217)))
-        c.stroke(disk(hub-0.4),with:.color(.rgb(0xff9b88).opacity(0.68)),lineWidth:0.9)
-        c.fill(disk(6.6),with:.radialGradient(.init(colors:[.rgb(0x4c3635),.rgb(0x261a20)]),
-                                             center:CGPoint(x:-1,y:-1),startRadius:0,endRadius:7))
-        c.fill(disk(3),with:.color(.rgb(0x090a0b)))
-        c.stroke(disk(3.3),with:.color(.rgb(0xac7264)),lineWidth:0.7)
+        // Fast winding smears the spokes in the direction of the turn.
+        let smear=min(1,max(0,(rush-0.18)/0.6))
+        let copies=smear>0 ? 4:1
+        for copy in 0..<copies {
+            var flange=c
+            flange.opacity=copies==1 ? 1:0.62/Double(copy+1)
+            flange.rotate(by:.radians(angle+Double(copy)*0.13*smear))
+            for _ in 0..<3 {
+                spoke(hub:hub,rim:rim,light:light,in:flange)
+                flange.rotate(by:.degrees(120))
+            }
+        }
+        let metal=Gradient(colors:light ? [.rgb(0xfffaf7),.rgb(0xb79a93),.rgb(0xf6e6df),.rgb(0xa98780),.rgb(0xfffaf7)] :
+            [.rgb(0xffeee6),.rgb(0x8f6d68),.rgb(0xe9cfc5),.rgb(0x7a5754),.rgb(0xffeee6)])
+        c.stroke(disk(rim-0.4),with:.conicGradient(metal,center:.zero,angle:.degrees(-120)),lineWidth:2.2)
+        c.stroke(disk(rim+0.8),with:.color(.black.opacity(light ? 0.16:0.5)),lineWidth:0.5)
+        c.fill(disk(hub-1.5),with:.conicGradient(metal,center:.zero,angle:.degrees(-120)))
+        c.stroke(disk(hub-1.5),with:.color(.black.opacity(0.35)),lineWidth:0.6)
         c.rotate(by:.radians(angle))
-        for _ in 0..<8 {
-            let mark=Path(roundedRect:CGRect(x:-1.42,y:-12.35,width:2.84,height:4.9),cornerRadius:1.38)
-            c.fill(mark,with:.color(.rgb(0xffede2)))
-            c.rotate(by:.degrees(45))
+        c.fill(disk(6.2),with:.color(.rgb(0x20161a)))
+        for _ in 0..<3 {
+            // Three lugs lock the reel on its spindle.
+            c.fill(Path(roundedRect:CGRect(x:-1.5,y:-9.6,width:3,height:5.6),cornerRadius:1.4),with:.color(.rgb(0x20161a)))
+            c.rotate(by:.degrees(120))
         }
+        c.fill(disk(2.3),with:.color(.rgb(0xffd9c9)))
+    }
+
+    private func spoke(hub: Double, rim: Double, light: Bool, in c: GraphicsContext) {
+        var arm=Path()
+        arm.move(to:CGPoint(x:-7.4,y:-hub+2.5))
+        arm.addQuadCurve(to:CGPoint(x:-6.2,y:-rim+0.6),control:CGPoint(x:-2.6,y:-(hub+rim)/2))
+        arm.addLine(to:CGPoint(x:6.2,y:-rim+0.6))
+        arm.addQuadCurve(to:CGPoint(x:7.4,y:-hub+2.5),control:CGPoint(x:2.6,y:-(hub+rim)/2))
+        arm.closeSubpath()
+        c.fill(arm,with:.linearGradient(.init(colors:light ? [.rgb(0xf9ece7),.rgb(0xc4a59d)] : [.rgb(0xf4dcd2),.rgb(0x9a7670)]),
+                                         startPoint:CGPoint(x:-6,y:0),endPoint:CGPoint(x:6,y:0)))
+        c.stroke(arm,with:.color(.black.opacity(light ? 0.14:0.32)),lineWidth:0.5)
+    }
+
+    /// The tape bends around a roller that turns with it.
+    private func roller(_ center: CGPoint, in ctx: GraphicsContext) {
+        var c=ctx
+        c.translateBy(x:center.x,y:center.y)
+        let r=TapeGeometry.wheel-1.3
+        let disk=Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r))
+        c.fill(disk,with:.radialGradient(.init(colors:[.rgb(0xffeee6),.rgb(0x8f6d68)]),center:CGPoint(x:-1,y:-1),startRadius:0,endRadius:r+1))
+        c.stroke(disk,with:.color(.black.opacity(0.4)),lineWidth:0.5)
+        // Three turns per stretch of tape wrap cleanly in the catalog.
+        c.rotate(by:.radians(-frame.travel/106*6 * .pi))
+        c.fill(Path(ellipseIn:CGRect(x:-0.8,y:-r+0.7,width:1.6,height:1.6)),with:.color(.rgb(0x2a1a1c)))
     }
 
     var body: some View {
@@ -102,6 +143,8 @@ struct TapeDrawing: View {
                 c.fill(cursor(r+1.1),with:.color(.black.opacity(0.55)))
                 c.fill(cursor(r),with:.color(.white))
             }
+            roller(geometry.left.guide,in:c)
+            roller(geometry.right.guide,in:c)
             reel(geometry.left,angle:frame.leftAngle,in:c)
             reel(geometry.right,angle:frame.rightAngle,in:c)
         }

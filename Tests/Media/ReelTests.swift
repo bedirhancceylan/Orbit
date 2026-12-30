@@ -154,6 +154,8 @@ final class ReelTests: XCTestCase {
         XCTAssertNil(view.input(.press(0.1),identity:song.identity,at:zero))
         XCTAssertNotNil(view.input(.release(0.1),identity:song.identity,at:t(0.07)))
         view.step(at:t(0.2))
+        XCTAssertGreaterThan(try XCTUnwrap(view.frame.seconds),20,"A long jump winds through the tape")
+        view.step(at:t(0.48))
         XCTAssertEqual(view.frame.seconds,20)
         view.observe(song,pending:false,rejected:true,visible:true,reduced:false,at:t(0.5))
         XCTAssertEqual(view.frame.seconds,76)
@@ -236,10 +238,71 @@ final class ReelTests: XCTestCase {
             view.step(at:t(date+0.1))
             let progress=try XCTUnwrap(view.frame.seconds)
             XCTAssertTrue((min(start,goal)...max(start,goal)).contains(progress))
-            view.step(at:t(date+0.21))
-            XCTAssertEqual(try XCTUnwrap(view.frame.seconds),goal+0.21,accuracy:0.001)
+            view.step(at:t(date+0.96))
+            XCTAssertEqual(try XCTUnwrap(view.frame.seconds),goal+0.96,accuracy:0.001)
             XCTAssertNil(view.awaiting)
         }
+    }
+
+    func testReelsRunOutAfterAPauseWhileTheTapeKeepsItsPlace() throws {
+        var view=deck(sample(76,playing:true))
+        for i in 1...60 {view.step(at:t(Double(i)/60))}
+        let playing=view.frame,speed=view.rush
+        XCTAssertGreaterThan(speed,0)
+        view.observe(sample(77,at:1),pending:false,rejected:false,visible:true,reduced:false,at:t(1))
+        XCTAssertTrue(view.needsFrames)
+        var last=view.frame,turned=Double.infinity
+        for i in 1...26 {
+            view.step(at:t(1+Double(i)/60))
+            let step=last.leftAngle-view.frame.leftAngle
+            XCTAssertGreaterThan(step,0,"Never backwards")
+            XCTAssertLessThan(step,turned,"Always slower")
+            XCTAssertEqual(view.frame.seconds,77)
+            XCTAssertEqual(view.frame.geometry.left.radius,last.geometry.left.radius)
+            turned=step
+            last=view.frame
+        }
+        view.step(at:t(1.6))
+        view.step(at:t(1.7))
+        XCTAssertFalse(view.needsFrames)
+        XCTAssertEqual(view.rush,0)
+        XCTAssertLessThan(playing.leftAngle-view.frame.leftAngle,0.4)
+        // Starting again begins slowly and from the same place.
+        let stopped=view.frame
+        view.observe(sample(77,playing:true,at:3),pending:false,rejected:false,visible:true,reduced:false,at:t(3))
+        XCTAssertEqual(view.frame,stopped)
+        view.step(at:t(3+1/60.0))
+        let first=stopped.leftAngle-view.frame.leftAngle
+        for i in 2...40 {view.step(at:t(3+Double(i)/60))}
+        let before=view.frame
+        view.step(at:t(3+41/60.0))
+        XCTAssertGreaterThan((before.leftAngle-view.frame.leftAngle),first*20)
+    }
+
+    func testLongJumpsWindFastAndAFollowingReadDoesNotRestartThem() throws {
+        XCTAssertEqual(TapeTransport.winding(5),0.18)
+        XCTAssertLessThan(TapeTransport.winding(-60),TapeTransport.winding(120))
+        XCTAssertEqual(TapeTransport.winding(4000),0.95)
+        var view=deck(sample(20,playing:true))
+        view.step(at:t(0.5))
+        view.observe(sample(150,playing:true,at:0.5),pending:false,rejected:false,visible:true,reduced:false,at:t(0.5))
+        var previous=try XCTUnwrap(view.frame.seconds),fastest=0.0
+        for i in 1...60 {
+            let date=0.5+Double(i)/60
+            if i==20 {view.observe(sample(150+Double(i)/60,playing:true,at:date),pending:false,rejected:false,visible:true,reduced:false,at:t(date))}
+            else {view.step(at:t(date))}
+            let now=try XCTUnwrap(view.frame.seconds)
+            XCTAssertGreaterThan(now,previous)
+            fastest=max(fastest,view.rush)
+            previous=now
+        }
+        XCTAssertGreaterThan(fastest,0.9)
+        XCTAssertEqual(previous,151,accuracy:0.01)
+        let song=sample(20,playing:true)
+        var paused=deck(song)
+        paused.observe(sample(20),pending:false,rejected:false,visible:true,reduced:true,at:t(0.1))
+        XCTAssertFalse(paused.needsFrames,"Reduce Motion has no run-out")
+        XCTAssertEqual(paused.frame.leftAngle,0)
     }
 
     @MainActor func testRealControlCommitsOnceCancelsStaleReleaseAndUsesFiveSecondSteps() throws {

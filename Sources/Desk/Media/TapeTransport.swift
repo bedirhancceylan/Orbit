@@ -1,10 +1,10 @@
 import Foundation
 
-/// Coordinates are in the deck's 324 × 148 drawing space. Each flange is
-/// stationary. Only the pack outside its hub contributes to elapsed time.
+/// Coordinates are in the deck's 324 × 148 drawing space. The flange turns
+/// with its hub. Only the pack outside the hub contributes to elapsed time.
 struct TapeGeometry {
-    static let hub = 14.5
-    static let rim = 34.0
+    static let hub = 13.5
+    static let rim = 37.0
     static let wheel = 5.0
     static let rail = 91.0
     static let start = 18.0
@@ -63,10 +63,10 @@ struct TapeFrame: Equatable {
     static func sample(_ track: PersonalMusicTrack, turn: Double = 0) -> TapeFrame {
         guard let duration=track.duration, let seconds=track.elapsed else {return TapeFrame()}
         var result=TapeFrame(seconds:min(duration,seconds),duration:duration)
-        // Four and five spoke pitches per catalog clock cycle match the
+        // Four and five thirds of a turn per catalog clock cycle match the
         // 76/209 sample, wrapping cleanly at turn eight. No synthetic seek.
-        result.leftAngle = -turn * Double.pi/8
-        result.rightAngle = -turn * Double.pi/8 * 1.25
+        result.leftAngle = -turn * Double.pi/3
+        result.rightAngle = -turn * Double.pi/3 * 1.25
         result.travel = turn * 106/8
         return result
     }
@@ -86,7 +86,22 @@ struct TapeTransport {
         let span: Double
         let drift: Bool
     }
+    /// Reels have weight. The motor needs a moment to bring them up to speed,
+    /// and they run out softly after a pause while the tape keeps its place.
+    private struct Coast {
+        let start: Date
+        let speed: Double
+    }
+    static let spinUp=0.35, spinDown=0.45, tapeSpeed=27.0
+    /// A long jump winds visibly through the tape. A short step stays direct.
+    static func winding(_ seconds: Double) -> Double {
+        min(0.95,0.18+max(0,abs(seconds)-10)*0.006)
+    }
     private(set) var frame=TapeFrame()
+    /// How fast the reels turn, from standing still to fast winding.
+    private(set) var rush=0.0
+    private var coast: Coast?
+    private var launch: Date?
     private(set) var track: PersonalMusicTrack?
     private(set) var awaiting: Double?
     private(set) var visible=false
@@ -99,7 +114,7 @@ struct TapeTransport {
 
     var needsFrames: Bool {
         guard visible, !reduced, frame.position != nil else {return false}
-        if glide != nil {return true}
+        if glide != nil || coast != nil {return true}
         return held == nil && awaiting == nil && advancing
     }
     var needsSeconds: Bool {
@@ -135,7 +150,11 @@ struct TapeTransport {
             reset(seconds:current,duration:duration,at:date)
             return
         }
-        if reduceChanged { glide=nil }
+        if reduceChanged { glide=nil;coast=nil;launch=nil }
+        if let previous, previous.playing != next.playing, !reduced {
+            coast=next.playing ? nil:Coast(start:date,speed:Self.tapeSpeed*motor(last ?? date))
+            launch=next.playing ? date:nil
+        }
         if held != nil { step(at:date);return }
         if let goal=awaiting {
             // A player may acknowledge the command before its position
@@ -151,6 +170,12 @@ struct TapeTransport {
         }
         guard let value=frame.seconds else {return}
         let delta=current-value
+        if let glide, !glide.drift, !reduced, let previous, let share=previous.fraction(at:date),
+           abs(current-share*duration)<=0.6 {
+            // The reels are still winding to this very position.
+            step(at:date)
+            return
+        }
         if reduced || reduceChanged || (value > duration-2 && current < 2 && duration>5) {
             glide=nil
             paint(current,at:date,animate:false)
@@ -161,13 +186,14 @@ struct TapeTransport {
                 glide=nil
                 paint(current,at:date,animate:false)
             } else {
-                glide=Glide(start:date,origin:value,span:drift ? max(0.4,abs(delta)*2):0.19,drift:drift)
+                glide=Glide(start:date,origin:value,span:drift ? max(0.4,abs(delta)*2):Self.winding(delta),drift:drift)
             }
         } else {step(at:date)}
     }
 
     private mutating func reset(seconds: Double?, duration: Double?, at date: Date) {
         held=nil; inputTrack=nil; dragging=false; awaiting=nil; glide=nil
+        coast=nil; launch=nil; rush=0
         frame=TapeFrame(seconds:seconds,duration:duration)
         last=date
     }
@@ -218,7 +244,8 @@ struct TapeTransport {
         glide=nil
         if let start=frame.seconds,let end=held ?? awaiting ?? projected(date),
            abs(end-start)>0.002, !reduced {
-            glide=Glide(start:date,origin:start,span:0.18,drift:false)
+            coast=nil
+            glide=Glide(start:date,origin:start,span:Self.winding(end-start),drift:false)
         }
         step(at:date)
     }
@@ -240,25 +267,42 @@ struct TapeTransport {
             }
             if p>=1 {self.glide=nil}
         }
+        let elapsed=max(0,date.timeIntervalSince(last ?? date))
         paint(target,at:date)
+        guard let coast else {return}
+        let left=1-date.timeIntervalSince(coast.start)/Self.spinDown
+        guard left>0, held == nil, glide == nil else {self.coast=nil;return}
+        turn(coast.speed*left*left*elapsed,from:frame.geometry,to:frame.geometry,elapsed)
+    }
+
+    private func motor(_ date: Date) -> Double {
+        guard let launch else {return 1}
+        let p=min(1,max(0,date.timeIntervalSince(launch)/Self.spinUp))
+        return p*p*(3-2*p)
     }
 
     private mutating func paint(_ position: Double, at date: Date, animate: Bool=true) {
         defer {last=date}
         let prior=frame
         frame.seconds=position
+        rush=0
         guard !reduced, animate, let start=prior.seconds, position != start else {return}
-        let old=prior.geometry, next=frame.geometry
+        let dt=max(0,date.timeIntervalSince(last ?? date))
+        let slip=glide == nil && held == nil ? motor(date):1
+        turn((position-start)*Self.tapeSpeed*slip,from:prior.geometry,to:frame.geometry,dt)
+    }
+
+    private mutating func turn(_ length: Double, from old: TapeGeometry, to next: TapeGeometry, _ dt: Double) {
         // Integral of angular speed v/r for a radius whose square changes
         // linearly with tape length. Limit both rotations by the same factor
-        // before eight symmetric spokes could alias into reverse motion.
+        // before three symmetric spokes could alias into reverse motion.
         let left=(old.left.radius+next.left.radius)/2
         let right=(old.right.radius+next.right.radius)/2
-        let dt=max(0,date.timeIntervalSince(last ?? date))
         let maxDistance=min(0.30,dt*17)*min(left,right)
-        let distance=min(maxDistance,max(-maxDistance,(position-start)*27))
+        let distance=min(maxDistance,max(-maxDistance,length))
         frame.leftAngle -= distance/left
         frame.rightAngle -= distance/right
         frame.travel += distance
+        rush=dt>0 ? min(1,abs(distance)/dt/(17*TapeGeometry.hub)):0
     }
 }

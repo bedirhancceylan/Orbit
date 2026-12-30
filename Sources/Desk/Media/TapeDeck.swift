@@ -182,7 +182,7 @@ struct TapeDeck: View {
                             active:active,reduced:reduced)
         let flowing=example ? (sample?.needsFrames ?? (pulse>0)) : transport.needsFrames
         ZStack {
-            TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding))
+            TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding),rush:example ? 0:transport.rush)
             TapeReadout(track:track,frame:frame,rejected:!example && player.seekRejected,
                         cover:example ? nil:player.cover,example:example)
             if !example && track.target(fraction:0) != nil {

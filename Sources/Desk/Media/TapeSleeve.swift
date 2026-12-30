@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The deck flanges end at 83 and 241. Keep the tape rail clear at y = 91.
+/// The deck flanges end at 87 and 237. Keep the tape rail clear at y = 91.
 enum TapeLabelLayout {
     static let side: CGFloat = 44
     static let gap: CGFloat = 8
