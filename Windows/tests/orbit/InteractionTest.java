@@ -127,13 +127,13 @@ public final class InteractionTest {
         check(strip.getWidth()>160&&strip.sample(-200)==0&&strip.sample(999)==1,"bounded scrub");
         var event=new MouseEvent(strip,MouseEvent.MOUSE_PRESSED,0,0,strip.getWidth()-2,32,1,false,MouseEvent.BUTTON1);
         check(CardGestures.owns(event),"move disabled on chart");strip.dispatchEvent(event);
-        var credit=button(widget,"Kaynak ↗");
+        var credit=button(widget,"Open-Meteo ↗");
         check(strip.selected()==1&&credit.isVisible(),"local inspection and source");
         check(credit.getToolTipText().contains("Open-Meteo · CC BY 4.0")
             && credit.getToolTipText().equals(credit.getAccessibleContext().getAccessibleName()),"accessible source and license");
         Tools.dispose(widget);
         var preview=Tools.create("weather",new Properties(),()->{},true);
-        check(!button(preview,"Kaynak ↗").isVisible(),"no credit for synthetic data");Tools.dispose(preview);
+        check(!button(preview,"Open-Meteo ↗").isVisible(),"no credit for synthetic data");Tools.dispose(preview);
     }
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("orbit-actions-");

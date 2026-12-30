@@ -89,3 +89,11 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç saat dilimini karşılaştır. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
 
 Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 saat sayılır. Bitişte alarm çalmaz. **Zamanın ilerleyişi** ise gün, hafta, ay veya yılın ne kadarının geçtiğini gösterir.
+
+## Hava durumu ve Euro kurları
+
+<img src="assets/windows-kartlari/hava-durumu.png" width="286" alt="İstanbul için örnek sıcaklık 14 derece ve nem yüzde 62."> <img src="assets/windows-kartlari/euro-kurlari.png" width="286" alt="18 Aralık tarihli örnek tabloda 1 EUR için TRY, USD ve GBP karşılıkları var.">
+
+**Hava durumu**’nda şehri ara ve doğru konumu seç. Tahmini getir. Varsa gelecek 12 saatin verilerini görebilirsin. Yenilemeyi sen başlatırsın. Tahmin kaynağı [Open-Meteo](https://open-meteo.com/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+**Euro kurları**’nda **Kurları getir**’i seç. 1 EUR’nun TRY, USD ve GBP karşılıklarını [Avrupa Merkez Bankasının referans tarihiyle](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) birlikte oku. Kur tarihi yenileme gününden farklı olabilir. Yenileme başarısızsa ekranda kalan değerler son başarılı ölçüme aittir.

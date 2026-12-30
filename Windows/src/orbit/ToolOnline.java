@@ -78,14 +78,46 @@ final class ToolOnline {
                 int type=reader.next();if(type==XMLStreamConstants.DTD)throw new IOException();
                 if(type!=XMLStreamConstants.START_ELEMENT||!reader.getLocalName().equals("Cube"))continue;
                 String date=reader.getAttributeValue(null,"time"),currency=reader.getAttributeValue(null,"currency");
-                if(date!=null)out.put("date",LocalDate.parse(date).toString());
+                if(date!=null&&out.put("date",LocalDate.parse(date).toString())!=null)throw new IOException();
                 if(currency!=null && Set.of("TRY","USD","GBP").contains(currency)){
                     double v=Double.parseDouble(reader.getAttributeValue(null,"rate"));
-                    if(v<=0||!Double.isFinite(v))throw new IOException();out.put(currency,String.format(tr,"%.4f",v));
+                    if(v<=0||!Double.isFinite(v)||out.put(currency,String.format(tr,"%.4f",v))!=null)throw new IOException();
                 }
             }
         }finally{reader.close();}
         if(out.size()!=4)throw new IOException();return out;
+    }
+    static String rateDate(String value){
+        try{return LocalDate.parse(value).format(Ui.pattern(Ui.monthFirst()?"MM/dd/uuuu":"dd.MM.uuuu"));}
+        catch(DateTimeException invalid){return value;}
+    }
+    static String received(String timestamp){
+        try{
+            var local=Instant.ofEpochMilli(Long.parseLong(timestamp)).atZone(ZoneId.systemDefault());
+            return Ui.t("Alındı ")+Ui.pattern(Ui.monthFirst()?"MM/dd ":"dd.MM ").format(local)+Ui.clock(local);
+        }catch(IllegalArgumentException|DateTimeException invalid){return "";}
+    }
+    static String legacyReceipt(String value){
+        if(!value.startsWith("Alındı"))return value;
+        String raw=value.substring(6).strip();
+        try{
+            var date=LocalDateTime.parse(raw,ToolTime.date);
+            return Ui.t("Alındı ")+Ui.pattern(Ui.monthFirst()?"MM/dd ":"dd.MM ").format(date)+Ui.clock(date);
+        }catch(DateTimeException e){return Ui.t("Alındı ")+raw;}
+    }
+    static void saveRates(Card c,Map<String,String> data,long now){
+        c.data.putAll(data);c.data.setProperty("received",Long.toString(now));c.changed.run();
+    }
+    // These fields are legacy, locale-independent stored strings.
+    static String number(String value){
+        return value.replace(',',java.text.DecimalFormatSymbols.getInstance(Ui.format()).getDecimalSeparator());
+    }
+    static String humidity(String value){
+        String s=value.replace("Nem","").replace("%","").strip();
+        return s.matches("[0-9]+")?Ui.t("Nem")+"  "+Ui.percent(s):value;
+    }
+    static String wind(String value){
+        return value.replace("Rüzgâr",Ui.t("Rüzgâr")).replace("km/sa",Ui.t("km/sa"));
     }
     static void build(Card c){
         JLabel title=text("",15,white),caption=text("",12,faint);
@@ -93,56 +125,72 @@ final class ToolOnline {
         JPanel body=grid(1,1);
         boolean weather=c.kind.equals("weather");
         if(c.preview){
-            c.data.setProperty("date",weather?"08.00 · Örnek":"Örnek kurlar");
+            c.data.setProperty("date",weather?"08.00":"2026-12-29");
             if(weather){
                 c.data.setProperty("city","İstanbul");c.data.setProperty("temp","14°");
                 c.data.setProperty("humidity","Nem  %62");c.data.setProperty("wind","Rüzgâr  9 km/sa");
                 c.data.setProperty("hours",ForecastStrip.pack(ForecastStrip.examples()));
             }else{c.data.setProperty("TRY","44,20");c.data.setProperty("USD","1,08");c.data.setProperty("GBP","0,85");}
         }
-        JButton credit=button("Kaynak ↗",()->{
+        JLabel stamp=text("",12,faint);
+        JButton credit=button("Open-Meteo ↗",()->{
             if(c.preview)return;
             c.async(()->{Desktop.getDesktop().browse(URI.create("https://open-meteo.com/en/license"));return true;},
-                result->{},()->c.error("Tarayıcı açılamadı."));
+                result->{},()->c.error(Ui.t("Tarayıcı açılamadı.")));
         });
         credit.setBorder(BorderFactory.createEmptyBorder(2,4,2,4));credit.setFont(font(11));credit.setForeground(faint);
         String details="Open-Meteo · CC BY 4.0 · Değerler yuvarlandı. Kaynak ve lisans";
-        credit.setToolTipText(details);credit.getAccessibleContext().setAccessibleName(details);
-        c.top(row(title,weather?row(action,reload):action));c.add(body);c.foot(row(caption,credit));
+        Ui.tip(credit,details);
+        c.top(c.preview?title:row(title,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
         class Fetch{
+            ForecastStrip strip;
             void show(){
+                int point=strip==null?0:strip.selected();
                 body.removeAll();
                 boolean ready=!c.get("date","").isEmpty();
                 credit.setVisible(weather && ready && !c.preview);
-                caption.setText(ready?(weather?"":"ECB   ·   ")+c.get("date",""):"");
+                String receipt=received(c.get("received",""));
+                caption.setText(ready?(weather?(receipt.isBlank()?(c.preview?Ui.clock(LocalTime.of(8,0)):legacyReceipt(c.get("date",""))):receipt):(c.preview?"":"ECB · ")+rateDate(c.get("date",""))):"");
+                stamp.setText(receipt);
                 if(weather){
-                    title.setText(c.get("city","Hava durumu"));reload.setVisible(ready);action.setText("Şehir seç");
+                    String city=c.get("city",Ui.t("Hava durumu"));
+                    String shortName=city.split("[,·]",2)[0].strip();
+                    title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,139));
+                    title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
+                    reload.setVisible(ready);action.setText(Ui.t("Şehir seç"));
                     if(ready){
                         var hours=ForecastStrip.unpack(c.get("hours",""));
                         if(hours.size()>1){
                             var overview=panel(new BorderLayout(12,0));
                             var now=panel(new BorderLayout(0,0));
-                            now.add(text(c.get("temp",""),30,white));
-                            now.add(grid(2,1,text(c.get("humidity",""),12,blue),text(c.get("wind",""),12,faint)),BorderLayout.SOUTH);
-                            now.setPreferredSize(new Dimension(110,72));overview.add(now,BorderLayout.WEST);
-                            overview.add(new ForecastStrip(c,hours));body.add(overview);
-                        }else body.add(grid(1,2,center(c.get("temp",""),33,white),grid(2,1,text(c.get("humidity",""),13,blue),text(c.get("wind",""),13,faint))));
+                            now.add(text(number(c.get("temp","")),30,white));
+                            now.add(grid(2,1,text(humidity(c.get("humidity","")),12,blue),text(wind(c.get("wind","")),12,faint)),BorderLayout.SOUTH);
+                            now.setPreferredSize(new Dimension(133,72));overview.add(now,BorderLayout.WEST);
+                            strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
+                        }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,blue),text(wind(c.get("wind","")),13,faint))));
                     }else body.add(center("Tahmin için bir şehir seç",17,blue));
                 }else{
-                    title.setText("1 EUR karşılığı");action.setText(ready?"Kurları yenile":"Kurları getir");
+                    title.setText(Ui.t("1 EUR karşılığı"));action.setText(ready?Ui.t("Kurları yenile"):Ui.t("Kurları getir"));
+                    if(!ready){
+                        body.add(center("TRY  ·  USD  ·  GBP",18,blue));
+                        body.revalidate();body.repaint();return;
+                    }
                     JPanel cols=grid(1,3);
-                    for(String code:new String[]{"TRY","USD","GBP"})cols.add(grid(2,1,center(code,13,blue),center(c.get(code,"—"),18,white)));
+                    for(String code:new String[]{"TRY","USD","GBP"})cols.add(grid(2,1,center(code,13,blue),center(number(c.get(code,"—")),c.get(code,"").length()>8?15:18,white)));
                     body.add(cols);
                 }
                 body.revalidate();body.repaint();
             }
             void enabled(boolean on){action.setEnabled(on);reload.setEnabled(on);}
             <T> void run(Callable<T> work, Consumer<T> done){
-                if(c.preview)return;caption.setText("Bağlanıyor…");enabled(false);
+                if(c.preview||c.busy())return;caption.setText(Ui.t("Bağlanıyor…"));enabled(false);
                 c.async(work,data->{enabled(true);show();done.accept(data);},
                     ()->{enabled(true);show();
                         String date=c.get("date","").replace("Alındı  ","");
-                        caption.setText(date.isEmpty()?"Yenilenemedi. Tekrar dene.":"Çevrimdışı  ·  "+date);
+                        String receipt=received(c.get("received","")).replace(Ui.t("Alındı "),"");
+                        if(date.isEmpty())caption.setText(Ui.t("Yenilenemedi. Tekrar dene."));
+                        else if(weather)caption.setText(Ui.t("Yenilenemedi · ")+(receipt.isEmpty()?date:receipt));
+                        else caption.setText(Ui.t("Yenilenemedi · ")+rateDate(date));
                     });
             }
             void fetch(City city){
@@ -150,6 +198,7 @@ final class ToolOnline {
                         +"&current=temperature_2m,relative_humidity_2m,wind_speed_10m"
                         +"&hourly=temperature_2m,precipitation_probability&forecast_hours=12&timezone=auto")),data->{
                     c.data.setProperty("hours",ForecastStrip.pack(data.hours));
+                    c.data.setProperty("received",Long.toString(System.currentTimeMillis()));
                     c.data.setProperty("city",city.name);c.data.setProperty("lat",""+city.lat);c.data.setProperty("lon",""+city.lon);
                     c.data.setProperty("temp",String.format(tr,"%.1f°",data.temp));c.data.setProperty("humidity","Nem  %"+data.humidity);
                     c.data.setProperty("wind","Rüzgâr  "+data.wind+" km/sa");
@@ -158,22 +207,26 @@ final class ToolOnline {
                 });
             }
             void search(){
-                String query=c.ask("Şehir adı ve seçtiğin şehrin koordinatları Open-Meteo’ya gönderilir.","");
+                String query=c.ask(Ui.t("Şehir adı ve seçtiğin şehrin koordinatları Open-Meteo’ya gönderilir."),"");
                 if(query==null||query.isBlank())return;
-                if(query.strip().length()<2||query.length()>120){c.error("Şehir adını kontrol et.");return;}
-                run(()->cities(read("https://geocoding-api.open-meteo.com/v1/search?count=10&language=tr&name="+
+                if(query.strip().length()<2||query.length()>120){c.error(Ui.t("Şehir adını kontrol et."));return;}
+                run(()->cities(read("https://geocoding-api.open-meteo.com/v1/search?count=10&language="+(Ui.en()?"en":"tr")+"&name="+
                     URLEncoder.encode(query.strip(),StandardCharsets.UTF_8))),matches->{
-                    if(matches.isEmpty()){caption.setText("Şehir bulunamadı");return;}
-                    Object city=JOptionPane.showInputDialog(c,"Sonuçlar","Şehir seç",JOptionPane.PLAIN_MESSAGE,null,matches.toArray(),matches.get(0));
+                    if(matches.isEmpty()){caption.setText(Ui.t("Şehir bulunamadı"));return;}
+                    Object city=JOptionPane.showInputDialog(c,Ui.t("Sonuçlar"),Ui.t("Şehir seç"),JOptionPane.PLAIN_MESSAGE,null,matches.toArray(),matches.get(0));
                     if(city instanceof City match)fetch(match);
                 });
             }
         }
         Fetch f=new Fetch();f.show();
+        Ui.on(c,()->{
+            f.show();
+            if(!action.isEnabled())caption.setText(Ui.t("Bağlanıyor…"));
+        });
         action.addActionListener(e->{
             if(weather)f.search();
             else f.run(()->rates(read("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml")),data->{
-                c.data.putAll(data);c.changed.run();f.show();
+                saveRates(c,data,System.currentTimeMillis());f.show();
             });
         });
         reload.addActionListener(e->{

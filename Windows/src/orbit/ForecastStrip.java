@@ -15,7 +15,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
             if(time==null||!Double.isFinite(temperature)||Math.abs(temperature)>150||probability<0||probability>100)
                 throw new IllegalArgumentException();
         }
-        String label(){return time.format(ToolTime.shortTime);}
+        String label(){return Ui.clock(time);}
     }
     private final Tools.Card card;
     private final List<Hour> values;
@@ -43,7 +43,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         List<Hour> hours=new ArrayList<>();
         double[] temp={14,14.5,16,17,18,18,18.4,17,16,14.1,14,14.3};
         int[] rain={12,10,5,4,10,29,45,58,84,71,55,48};
-        for(int i=0;i<12;i++)hours.add(new Hour(LocalDateTime.of(2026,4,23,8+i,0),temp[i],rain[i]));
+        for(int i=0;i<12;i++)hours.add(new Hour(Poster.NOW.toLocalDate().atTime(8+i,0),temp[i],rain[i]));
         return List.copyOf(hours);
     }
     ForecastStrip(Tools.Card card,List<Hour> hours){
@@ -53,7 +53,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         max=values.stream().mapToDouble(Hour::temperature).max().orElseThrow();
         if(card.preview)return;
         setFocusable(true);setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        setToolTipText("Saatlik sıcaklık ve yağış olasılığı");
+        setToolTipText(Ui.t("Saatlik sıcaklık ve yağış olasılığı"));
         var pointer=new MouseAdapter(){
             private void point(MouseEvent e){select(sample(e.getX()));}
             public void mouseMoved(MouseEvent e){point(e);}
@@ -77,12 +77,12 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
     int selected(){return index;}
     @Override public String getToolTipText(MouseEvent e){
         Hour hour=values.get(sample(e.getX()));
-        return ToolTime.date.format(hour.time())+"   ·   "+Math.round(hour.temperature())+"°   ·   Yağış %"+hour.probability();
+        return Ui.input(false).format(hour.time())+"   ·   "+Math.round(hour.temperature())+"°   ·   "+Ui.t("Yağış")+" "+Ui.percent(hour.probability());
     }
-    private void select(int i){
+    void select(int i){
         index=Math.max(0,Math.min(values.size()-1,i));
         var hour=values.get(index);
-        getAccessibleContext().setAccessibleName(hour.label()+"   "+Math.round(hour.temperature)+"°   Yağış %"+hour.probability);
+        getAccessibleContext().setAccessibleName(hour.label()+"   "+Math.round(hour.temperature)+"°   "+Ui.t("Yağış")+" "+Ui.percent(hour.probability));
         repaint();
     }
     private double x(double i){return MARGIN+i*(getWidth()-2.*MARGIN)/(values.size()-1);}
@@ -90,13 +90,12 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
     @Override protected void paintComponent(Graphics context){
         Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
         int w=getWidth(),h=getHeight(),n=values.size();
-        long ms=Ink.demoTime(card);
-        double cursor=card.preview?(n-1)*(.5-.5*Math.cos(.95+ms/4300.)):index;
+        double cursor=card.preview?Math.round((n-1)*.45):index;
         int chosen=(int)Math.round(cursor);
         var hour=values.get(chosen);
-        g.setFont(Tools.font(12));g.setColor(Tools.white);
+        g.setFont(Tools.font(Ui.amPm()?11:12));g.setColor(Tools.white);
         g.drawString(hour.label()+"   "+Math.round(hour.temperature)+"°",3,13);
-        g.setColor(Tools.blue);String chance="Yağış %"+hour.probability;
+        g.setColor(Tools.blue);String chance=Ui.t("Yağış")+" "+Ui.percent(hour.probability);
         g.drawString(chance,w-g.getFontMetrics().stringWidth(chance)-2,13);
         for(int i=0;i<n;i++){
             double bar=2+14*values.get(i).probability/100.;
@@ -113,6 +112,10 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         double t=cursor-left,blend=t*t*(3-2*t);
         double x=x(left)+(x(right)-x(left))*(1.5*t-1.5*t*t+t*t*t),y=y(left)+(y(right)-y(left))*blend;
         g.setColor(new Color(171,255,230,49));g.fill(new Ellipse2D.Double(x-7,y-7,14,14));
+        if(Ink.demoTime(card)>0){
+            g.setColor(new Color(130,245,212,(int)(Math.min(480,Ink.demoTime(card))/3)));
+            g.setStroke(new BasicStroke(1.8f));g.draw(new Ellipse2D.Double(x-9,y-9,18,18));
+        }
         g.setColor(Tools.white);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));
         if(isFocusOwner()){g.setColor(Tools.blue);g.drawRoundRect(1,1,w-3,h-3,12,12);}
         g.dispose();
