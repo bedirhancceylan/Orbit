@@ -1,6 +1,6 @@
 # Orbit Mac güncellemeleri
 
-Orbit açıldığında ve altı saatte bir GitHub Releases kanalını denetler. Menüden elle de denetlenebilir. Yeni sürüm bildirimi yalnızca imzası doğrulanmış, kurulu sürümden daha yüksek build numaralı paketler için çıkar. Kullanıcı güncellemeyi seçtiğinde Orbit arşivi indirir, doğrular ve yeniden başlar. Tek başına bir main push işlemi yayın oluşturmaz.
+Orbit açıldığında ve saatte bir GitHub Releases kanalını denetler. Menüden elle de denetlenebilir. Yeni sürüm bildirimi yalnızca imzası doğrulanmış, kurulu sürümden daha yüksek build numaralı paketler için çıkar. Kullanıcı güncellemeyi seçtiğinde Orbit o anki en yeni sürümü bir kez daha sorar, arşivi indirir, doğrular ve yeniden başlar. Açılan yeni sürüm kataloğu gösterir ve kurulan sürümü derleme numarasıyla bildirir. Tek başına bir main push işlemi yayın oluşturmaz.
 
 ## GitHub ile teslim
 
@@ -37,8 +37,10 @@ Elle yayın yaparken bu iki dosyayı DMG ve Windows çiftiyle aynı kararlı yay
 
 ## Kurulum ve yerel denetim
 
-Kullanıcının sahibi olduğu standart Orbit.app, /Applications veya ~/Applications altında olmalı ve üst klasöre yazma erişimi bulunmalı. Yükleyici ayrıcalık yükseltmez. İsteklere hesap, widget, oturum veya cihaz kimliği eklenmez.
+Kullanıcının sahibi olduğu standart Orbit.app, /Applications veya ~/Applications altında olmalı ve üst klasöre yazma erişimi bulunmalı. Yükleyici ayrıcalık yükseltmez ve Mac parolası istemez. İsteklere hesap, widget, oturum veya cihaz kimliği eklenmez.
 
-Canlı ve kayıtlı sayaç durumları ayrı ayrı denetlenir. Açık veya duraklatılmış oturum, kaydedilmemiş değişiklik ya da başka kurulum varsa güncelleme ertelenir. Orbit yalnızca olağan çıkışı kabul ederse paketler atomik biçimde değiştirilir. Son kontrol veya yeniden başlatma başarısız olduğunda eski pakete geri dönülür. Geri dönüş tamamlanamazsa kurtarma klasörü korunur.
+Çalışan ve duraklatılmış sayaçlar bitiş zamanlarıyla kaydedildiği için güncellemeyi engellemez, yeni sürümde kaldığı yerden sürer. Kaydedilmemiş değişiklik, açık düzenleme, çalan alarm ya da başka kurulum varsa güncelleme nedeniyle birlikte ertelenir. Kişisel geliştirici güncellemesi arka planda çalıştığı için sayaçları beklemeye devam eder. Orbit yalnızca olağan çıkışı kabul ederse paketler atomik biçimde değiştirilir. Son kontrol veya yeniden başlatma başarısız olduğunda eski pakete geri dönülür. Geri dönüş tamamlanamazsa kurtarma klasörü korunur.
+
+Ad hoc imza her derlemede değişir. macOS bu yüzden eski derlemenin kaydettiği Anahtar Zinciri kaydını yeni derlemeye ancak Mac parolasıyla verir. Orbit açılışta bu pencereyi hiç açtırmaz. **Beni hatırla** seçimi Anahtar Zinciri yerine yerel profilde, bu Mac’e ve kullanıcıya bağlı bir işaretle tutulur. Özel sunucu oturumu okunamazsa kart yeniden giriş ister. `Orbit update rehearsal` iş akışı eski bir sürümü geçici bir Mac’te uygulamanın içinden günceller ve parola penceresi çıkıp çıkmadığını denetler.
 
 `Scripts/QA/PublicUpdate.sh` geçici anahtar ve sahte paketlerle çevrimdışı çalışır. Menü ve oturum testleri için `swift test --build-system native --filter 'PublicUpdateTests|DeveloperHandoffTests'` komutunu kullan.

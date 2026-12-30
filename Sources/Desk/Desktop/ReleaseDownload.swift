@@ -7,18 +7,22 @@ import Foundation
 final class ReleaseDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let asset: OrbitRelease.Asset
     private let result: CheckedContinuation<Data,Error>
+    private let progress: (@Sendable (Double) -> Void)?
+    private var percent = -1
     private var redirects = 0
     private var bytes = Data()
     private var problem: OrbitRelease.Problem?
 
-    private init(_ asset: OrbitRelease.Asset, _ result: CheckedContinuation<Data,Error>) {
+    private init(_ asset: OrbitRelease.Asset, _ result: CheckedContinuation<Data,Error>, _ progress: (@Sendable (Double) -> Void)?) {
         self.asset = asset
         self.result = result
+        self.progress = progress
     }
 
-    static func fetch(_ asset: OrbitRelease.Asset, configuration config:URLSessionConfiguration = .ephemeral) async throws -> Data {
+    static func fetch(_ asset: OrbitRelease.Asset, configuration config:URLSessionConfiguration = .ephemeral,
+                      progress: (@Sendable (Double) -> Void)? = nil) async throws -> Data {
         try await withCheckedThrowingContinuation { result in
-            let downloader = ReleaseDownload(asset, result)
+            let downloader = ReleaseDownload(asset, result, progress)
             config.httpCookieStorage = nil
             config.httpShouldSetCookies = false
             config.urlCache = nil
@@ -64,6 +68,11 @@ final class ReleaseDownload: NSObject, URLSessionDataDelegate, @unchecked Sendab
             return
         }
         bytes.append(data)
+        let done = 100 * bytes.count / max(1,asset.limit)
+        if let progress, done > percent {
+            percent = done
+            progress(min(1,Double(done) / 100))
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {

@@ -6,6 +6,9 @@ struct ReleaseOffer: Sendable {
     let manifest: Data
 
     var label: String { orbitText("Yeni sürüm mevcut","Update available") }
+    /// Several builds share a version, so the build is always part of it.
+    var number: String { Self.number(release.version,release.build) }
+    static func number(_ version:String,_ build:Int) -> String { "\(version) (\(build))" }
     var help: String {
         let build = String(release.build)
         return orbitText("Orbit " + release.version + " · Derleme " + build + "\nİndir, doğrula ve Orbit’i yeniden başlat.",
@@ -28,7 +31,7 @@ enum ReleaseMenuState {
         case .notPublished: return orbitText("Henüz yayın yok · Tekrar denetle","No release yet · Check again")
         case .outsideApplications: return orbitText("Orbit’i Uygulamalar’a taşı","Move Orbit to Applications")
         case .available(let offer):
-            return offer.label + " · " + offer.release.version
+            return offer.label + " · " + offer.number
         case .downloading: return orbitText("Güncelleme indiriliyor…","Downloading update…")
         case .installing: return orbitText("Orbit yeniden başlatılıyor…","Restarting Orbit…")
         }
@@ -51,21 +54,67 @@ enum ReleaseMenuState {
     }
 }
 
+/// Left behind by the version that starts an update and read once by the
+/// version that opens next, so that Orbit can say how it went.
+struct ReleaseReceipt: Equatable {
+    static let key = "Orbit.Release.Handoff"
+    let from: Int
+    let to: Int
+
+    func save(_ defaults:UserDefaults = .standard) { defaults.set([from,to],forKey:Self.key) }
+    static func clear(_ defaults:UserDefaults = .standard) { defaults.removeObject(forKey:key) }
+    static func take(_ defaults:UserDefaults = .standard) -> ReleaseReceipt? {
+        defer { clear(defaults) }
+        guard let pair = defaults.array(forKey:key) as? [Int], pair.count == 2, pair[0] > 0, pair[1] > pair[0] else { return nil }
+        return .init(from:pair[0],to:pair[1])
+    }
+    func succeeded(_ installed:Int) -> Bool { installed >= to }
+    func text(version:String,installed:Int) -> String {
+        let now = ReleaseOffer.number(version,installed)
+        return succeeded(installed) ? orbitText("Orbit güncellendi. Şu anki sürüm \(now).","Orbit is updated. You now have \(now).")
+            : orbitText("Güncelleme kurulamadı. Orbit \(now) ile açıldı, verilerin yerinde.","The update was not installed. Orbit opened as \(now) and your data is unchanged.")
+    }
+}
+
 extension Desktop {
+    /// An update ends with the catalog and one line that names the version.
+    @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
+        guard let receipt = ReleaseReceipt.take() else { return }
+        let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+        let text = receipt.text(version:version,installed:settings.build), succeeded = receipt.succeeded(settings.build)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.quitting else { return }
+            self.show()
+            if succeeded { self.confirmAction(text) } else { self.message = text }
+        }
+    }
+
+    /// What the catalog and the menu say while an update is on its way.
+    var releaseActivity: String? {
+        switch releaseState {
+        case .downloading:
+            guard let releaseProgress else { return ReleaseMenuState.downloading.title }
+            return orbitText("İndiriliyor · ","Downloading · ") + OrbitFormat.current.percent((releaseProgress * 100).rounded(.down))
+        case .installing: return ReleaseMenuState.installing.title
+        default: return nil
+        }
+    }
+
     @MainActor func startReleaseChecks() {
         let info = Bundle.main.infoDictionary ?? [:]
         guard info["CFBundleIdentifier"] as? String == OrbitRelease.identifier,
               info["OrbitDeveloperHandoff"] == nil, info["OrbitDeveloperCommit"] == nil,
               !OrbitRelease.developerManaged(in:.applicationSupportDirectory) else { return }
         releaseState = releaseSettings == nil ? .unavailable : .ready
-        guard releaseSettings != nil else { return }
+        guard let settings = releaseSettings else { return }
+        announceRelease(settings)
         checkRelease(manual:false)
         let poll: @MainActor @Sendable () -> Void = { [weak self] in self?.checkRelease(manual:false) }
-        let timer = Timer(timeInterval:6*3600, repeats:true) { _ in
+        let timer = Timer(timeInterval:3600, repeats:true) { _ in
             MainActor.assumeIsolated { poll() }
         }
         timer.tolerance = 300
-        timer.fireDate = Date.now.addingTimeInterval(6*3600)
+        timer.fireDate = Date.now.addingTimeInterval(3600)
         RunLoop.main.add(timer, forMode:.common)
         releaseTimer = timer
     }
@@ -117,7 +166,10 @@ extension Desktop {
     @MainActor private func showCheckResult(_ result: ReleaseMenuState) {
         guard case .available(let offer) = result else {
             switch result {
-            case .current: releaseNotice(orbitText("Orbit güncel.","Orbit is up to date."))
+            case .current:
+                let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+                let number = ReleaseOffer.number(version,releaseSettings?.build ?? 0)
+                releaseNotice(orbitText("Orbit güncel. Sürüm \(number).","Orbit is up to date. Version \(number)."))
             case .notPublished: releaseNotice(orbitText("Henüz bir sürüm yayınlanmadı.","No release has been published yet."))
             default: releaseNotice(result.title)
             }
@@ -126,8 +178,8 @@ extension Desktop {
         closeHub()
         let alert = NSAlert()
         alert.messageText = result.title
-        alert.informativeText = orbitText("Orbit güncellemeyi GitHub’dan indirip doğruladıktan sonra yeniden başlayacak.",
-                                          "Orbit will download the update from GitHub, verify it and restart.")
+        alert.informativeText = orbitText("Orbit güncellemeyi indirip doğruladıktan sonra yeniden başlayacak. Kartların ve sayaçların kaldığı yerden devam eder.",
+                                          "Orbit will download and verify the update, then restart. Your cards and counters continue where they are.")
         alert.addButton(withTitle:orbitText("Güncelle ve yeniden başlat","Update and Restart"))
         alert.addButton(withTitle:orbitText("Daha sonra","Later")).keyEquivalent = "\u{1b}"
         if alert.runModal() == .alertFirstButtonReturn { installRelease(offer) }
@@ -159,19 +211,32 @@ extension Desktop {
         }
     }
 
-    @MainActor private var readyForRelease: Bool {
-        NSApp.modalWindow == nil && editing == nil && !retryingSave && saveIssue == nil &&
-            !discardOnQuit && prepareForDeveloperUpdate() && saveIssue == nil
+    /// Counters keep their end time and their history in the layout, so they
+    /// never hold back an update. Only work that a restart would lose does.
+    @MainActor var releaseObstacle: String? {
+        let unsaved = orbitText("Son değişiklikler kaydedilemedi. Önce kayıt sorununu çöz.","Your last changes are not saved. Solve that first.")
+        guard !retryingSave, saveIssue == nil, !discardOnQuit, writable, hasStarted else { return unsaved }
+        guard NSApp.modalWindow == nil, editing == nil else {
+            return orbitText("Açık düzenlemeyi kaydet veya kapat.","Save or close the open editor.")
+        }
+        guard !items.contains(where: { $0.timer.ringing }) else { return orbitText("Çalan alarmı kapat.","Turn off the alarm.") }
+        guard !isDesktopIdle, !arranging, placement == nil, !panels.values.contains(where: { $0.hasDrag || $0.partOfDrag }) else {
+            return orbitText("Masaüstü düzenlemesini bitir.","Finish arranging the desktop.")
+        }
+        flush()
+        return failure == nil && saveIssue == nil ? nil : unsaved
     }
 
     @MainActor func allowReleaseHandoff() -> Bool {
-        releaseState?.installing != true || readyForRelease
+        releaseState?.installing != true || releaseObstacle == nil
     }
 
     @MainActor private func deferRelease(_ offer:ReleaseOffer) {
+        ReleaseReceipt.clear()
+        releaseProgress = nil
+        let reason = releaseObstacle ?? orbitText("Orbit kapanamadı. Birazdan yeniden dene.","Orbit could not close. Try again in a moment.")
         releaseState = .available(offer)
-        releaseNotice(orbitText("Oturumun korunuyor. Çalışan veya duraklatılmış sayaçları bitirip açık düzenlemeleri kaydettikten sonra güncellemeyi yeniden seç.",
-                                "Your session is safe. Finish running or paused timers and save open edits, then choose the update again."))
+        releaseNotice(orbitText("Güncelleme bekliyor. ","The update is waiting. ") + reason)
     }
 
     @MainActor private func installRelease(_ offer:ReleaseOffer) {
@@ -186,17 +251,25 @@ extension Desktop {
                                     "This folder is read-only. Move Orbit to your user's Applications folder."))
             return
         }
-        guard readyForRelease else { deferRelease(offer); return }
+        guard releaseObstacle == nil else { deferRelease(offer); return }
         // A slow poll must not overwrite download or handoff state.
         releaseCheckID = nil
+        releaseProgress = nil
         releaseState = .downloading
+        let report: @Sendable (Double) -> Void = { [weak self] share in
+            Task { @MainActor in
+                guard let self, case .downloading = self.releaseState else { return }
+                self.releaseProgress = max(share,self.releaseProgress ?? 0)
+            }
+        }
         Task { @MainActor [weak self] in
             do {
-                let folder = try await Self.stageRelease(offer,pin:settings.pin,build:settings.build)
+                let newest = await Self.newest(offer,pin:settings.pin,build:settings.build)
+                let folder = try await Self.stageRelease(newest,pin:settings.pin,build:settings.build,progress:report)
                 var handedOff = false
                 defer { if !handedOff { try? FileManager.default.removeItem(at:folder) } }
                 guard let self, !self.quitting else { return }
-                guard self.releaseSettings != nil, self.readyForRelease else { self.deferRelease(offer); return }
+                guard self.releaseSettings != nil, self.releaseObstacle == nil else { self.deferRelease(newest); return }
                 let task = Process()
                 task.executableURL = app.appendingPathComponent("Contents/Helpers/OrbitRelease")
                 task.currentDirectoryURL = folder
@@ -207,18 +280,23 @@ extension Desktop {
                     let deferred = task.terminationReason == .exit && task.terminationStatus == 75
                     Task { @MainActor in
                         guard let self, !self.quitting else { return }
-                        if deferred { self.deferRelease(offer) }
+                        if deferred { self.deferRelease(newest) }
                         else {
+                            ReleaseReceipt.clear()
                             self.releaseState = .invalid
                             self.releaseNotice(ReleaseMenuState.invalid.title)
                         }
                     }
                 }
+                self.releaseProgress = nil
                 self.releaseState = .installing
+                ReleaseReceipt(from:settings.build,to:newest.release.build).save()
                 try task.run()
                 handedOff = true
             } catch {
                 guard let self, !self.quitting else { return }
+                ReleaseReceipt.clear()
+                self.releaseProgress = nil
                 let state:ReleaseMenuState = error is URLError ? .offline:.invalid
                 self.releaseState = state
                 self.releaseNotice(state.title)
@@ -226,9 +304,19 @@ extension Desktop {
         }
     }
 
-    private nonisolated static func stageRelease(_ offer:ReleaseOffer, pin:String, build:Int) async throws -> URL {
+    /// The offer on screen can be hours old. Install what is newest now, so
+    /// the next launch does not start with another update.
+    nonisolated static func newest(_ offer:ReleaseOffer, pin:String, build:Int,
+                                   fetch:@Sendable () async throws -> Data = { try await ReleaseDownload.fetch(.latest) }) async -> ReleaseOffer {
+        guard let manifest = try? await fetch(), let release = try? OrbitRelease.checked(manifest,pin:pin,installed:build),
+              release.build > offer.release.build else { return offer }
+        return ReleaseOffer(release:release,manifest:manifest)
+    }
+
+    private nonisolated static func stageRelease(_ offer:ReleaseOffer, pin:String, build:Int,
+                                                 progress:@escaping @Sendable (Double) -> Void) async throws -> URL {
         let next = try OrbitRelease.checked(offer.manifest, pin:pin, installed:build)
-        let bytes = try await ReleaseDownload.fetch(.package(next))
+        let bytes = try await ReleaseDownload.fetch(.package(next),progress:progress)
         try next.verify(bytes)
         let folder = URL.cachesDirectory.appendingPathComponent("local.kiyi.desktop.Release."+UUID().uuidString, isDirectory:true)
         try FileManager.default.createDirectory(at:folder, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])

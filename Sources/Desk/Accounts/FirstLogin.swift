@@ -2,6 +2,7 @@ import SwiftUI
 import CommonCrypto
 import CryptoKit
 import LocalAuthentication
+import IOKit
 
 /// Per-macOS-user admission for new layouts. A pre-existing layout remains usable
 /// offline. The authenticated friends server is the sole authority for sharing.
@@ -12,6 +13,8 @@ struct MacProfile:Codable,Equatable {
     var salt=Data()
     var verifier=Data()
     var remembered:Data?
+    /// Set by "Remember me". Valid on this Mac for this macOS user only.
+    var device:Data?
     var host:URL?
     var friendID:String?
     static let localKey=URL(string:"orbit-local://account/session")!
@@ -58,9 +61,26 @@ struct MacProfile:Codable,Equatable {
         guard host==nil,verifier.count==32,let proposed=try? Self.derive(pass,salt:salt) else{return false}
         return zip(proposed,verifier).reduce(UInt8(0)){$0 | ($1.0 ^ $1.1)} == 0
     }
-    func accepts(_ session:String)->Bool {
-        guard let remembered,!session.isEmpty else{return false}
-        return Data(SHA256.hash(data:Data(session.utf8))) == remembered
+    /// The mark is no secret and opens nothing outside Orbit, so it lives in
+    /// the profile. A Keychain item belongs to one exact build. After every
+    /// update macOS would ask for the Mac password to hand it over.
+    static func mark(_ verifier:Data,machine:String?=MacProfile.machine,user:uid_t=getuid())->Data? {
+        guard verifier.count==32,let machine,!machine.isEmpty else{return nil}
+        let text="orbit.remember.1\n\(user)\n\(machine)"
+        return Data(HMAC<SHA256>.authenticationCode(for:Data(text.utf8),using:SymmetricKey(data:verifier)))
+    }
+    static var machine:String? {
+        let service=IOServiceGetMatchingService(kIOMainPortDefault,IOServiceMatching("IOPlatformExpertDevice"))
+        guard service != 0 else{return nil}
+        defer{IOObjectRelease(service)}
+        return IORegistryEntryCreateCFProperty(service,kIOPlatformUUIDKey as CFString,kCFAllocatorDefault,0)?.takeRetainedValue() as? String
+    }
+    /// Earlier versions kept the other half of `remembered` in Keychain. Their
+    /// choice still counts, and the next save replaces it with the mark.
+    func opensWithoutPassword(machine:String?=MacProfile.machine,user:uid_t=getuid())->Bool {
+        guard host==nil,verifier.count==32 else{return false}
+        if let device {return device==Self.mark(verifier,machine:machine,user:user)}
+        return remembered?.count==32
     }
     func allowsDeviceUnlock(hasUser:Bool,authenticated:Bool,offline:Bool,busy:Bool)->Bool {
         host != nil && !hasUser && !busy && (offline || !authenticated)
@@ -94,8 +114,14 @@ extension Desktop {
             OrbitAdmission.noteProtection(in:profileURL.deletingLastPathComponent())
         } else {profile=nil}
         if let profile {
-            if profile.host==nil,profile.remembered != nil,
-               let value=OrbitSessionVault.fetch(MacProfile.localKey),profile.accepts(value) {return false}
+            if profile.opensWithoutPassword() {
+                if profile.device==nil,let mark=MacProfile.mark(profile.verifier) {
+                    var renewed=profile
+                    renewed.device=mark
+                    try? renewed.save(profileURL)
+                }
+                return false
+            }
             if let host=profile.host,host==social.origin {
                 social.resume()
             }
@@ -358,10 +384,7 @@ struct FirstLogin:View {
                     return prior
                 }.value
                 value.remembered=nil
-                if input.remember {
-                    let nonce=try MacProfile.random(32).base64EncodedString()
-                    if OrbitSessionVault.put(nonce,for:MacProfile.localKey) {value.remembered=Data(SHA256.hash(data:Data(nonce.utf8)))}
-                } else {OrbitSessionVault.remove(MacProfile.localKey)}
+                value.device=input.remember ? MacProfile.mark(value.verifier):nil
                 input.discardPasswords()
                 save(value)
             } catch MacProfile.Issue.invalid {issue=LocalAdmission.identity}

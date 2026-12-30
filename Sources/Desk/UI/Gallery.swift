@@ -164,11 +164,15 @@ struct Library:View {
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected:[])
     }
     func toolbar(_ mini:Bool, width:CGFloat, offer:ReleaseOffer?)->some View {
-        let split = mini && width < 724 && offer != nil
+        let activity = desk.releaseActivity
+        let split = mini && width < 724 && (offer != nil || activity != nil)
         return VStack(spacing:0) {
-            toolbarRow(mini,offer:split ? nil:offer)
-            if split, let offer {
-                updateAction(offer)
+            toolbarRow(mini,offer:split ? nil:offer,activity:split ? nil:activity)
+            if split {
+                Group {
+                    if let activity { updateProgress(activity) }
+                    else if let offer { updateAction(offer) }
+                }
                     .frame(maxWidth:.infinity,alignment:.trailing)
                     .padding(.horizontal,15).padding(.bottom,8)
             }
@@ -192,7 +196,28 @@ struct Library:View {
         .accessibilityHint(offer.help)
     }
 
-    private func toolbarRow(_ mini:Bool,offer:ReleaseOffer?)->some View {
+    /// Takes the place of the button, so a click always has a visible answer.
+    private func updateProgress(_ text:String)->some View {
+        HStack(spacing:7) {
+            ProgressView().controlSize(.small)
+            Text(text).font(ShellStyle.action).monospacedDigit().lineLimit(1)
+        }
+        .padding(.horizontal,11).frame(height:32)
+        .background {
+            GeometryReader { area in
+                ZStack(alignment:.leading) {
+                    style.accent.opacity(0.10)
+                    style.accent.opacity(0.22).frame(width:area.size.width*(desk.releaseProgress ?? 0))
+                        .animation(.easeOut(duration:0.25),value:desk.releaseProgress)
+                }
+            }.clipShape(RoundedRectangle(cornerRadius:10,style:.continuous))
+        }
+        .fixedSize()
+        .accessibilityElement(children:.ignore).accessibilityLabel(text)
+        .accessibilityIdentifier("Orbit.Catalog.Updating")
+    }
+
+    private func toolbarRow(_ mini:Bool,offer:ReleaseOffer?,activity:String?)->some View {
         HStack(spacing:12){
             if mini {
                 Menu {
@@ -217,7 +242,8 @@ struct Library:View {
              .background(style.input,in:RoundedRectangle(cornerRadius:11))
              .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(searching ? style.accent:style.edge))
             Spacer(minLength:0)
-            if let offer { updateAction(offer) }
+            if let activity { updateProgress(activity) }
+            else if let offer { updateAction(offer) }
             OrbitProfileMenu(desk:desk)
             Menu {
                 Button(orbitText("Masaüstünü düzenle","Edit desktop")){desk.toggleEditing()}

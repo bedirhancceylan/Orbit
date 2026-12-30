@@ -52,6 +52,9 @@ private struct Developer {
         journal=root.appendingPathComponent("installation-transaction.json")
     }
     func requireIdle() throws {
+        // A person chose this update in Orbit. The app itself has checked its
+        // open edits, and counters continue from the layout it saves on exit.
+        if requested {return}
         let task=Process()
         task.executableURL=checker
         #if ORBIT_UPDATE_TESTS && ORBIT_RELEASE_UPDATE
@@ -127,6 +130,9 @@ private func launch() throws {
             if !current.isTerminated {return}
         }
     }
+    // A system question can hold the first launch until somebody answers it.
+    // The app is open. Going back to the old one would only undo the update.
+    if try running() != nil {return}
     throw Failure("Orbit’in açıldığı doğrulanamadı.")
 }
 

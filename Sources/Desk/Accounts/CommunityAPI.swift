@@ -128,6 +128,7 @@ struct CommunityIssue:LocalizedError {
         case "duplicate":return orbitText("Bu istek zaten var veya arkadaş sınırına ulaşıldı.","Request exists or friend limit reached.")
         case "use_login":return orbitText("Bu adres kayıtlı. İlk kayıt yöntemini kullan.","Email already registered. Use your original sign-in method.")
         case "limit","busy":return orbitText("Çok fazla deneme. Biraz sonra tekrar dene.","Too many attempts. Please try again later.")
+        case "locked":return orbitText("Yeni sürüm kayıtlı oturumu açamadı. Bir kez daha giriş yap.","The new version can’t open the saved session. Sign in once more.")
         case "vault":return orbitText("Keychain oturumu kaydedemedi. Yeniden açınca tekrar giriş yap.","Keychain unavailable. Sign in again on next launch.")
         case "disabled":return orbitText("Paylaşım durdu. Yeniden açabilirsin.","Sharing stopped. Turn it on again if needed.")
         default:return orbitText("Orbit sunucusuna bağlanılamadı. Adresi veya bağlantını kontrol et.","Cannot connect to the Orbit service. Check your connection and server address.")
@@ -184,25 +185,44 @@ final class CommunityAPI {
         return ["state":state.rawValue,"seconds":max(0,min(90000,seconds)),"enable":enable]
     }
 }
+/// macOS ties an item to the exact build that saved it and asks for the Mac
+/// password when another build reads it. Orbit never opens that window by
+/// itself. An item it can not read quietly counts as signed out.
 enum OrbitSessionVault {
+    enum Answer:Equatable {case found(String),locked,missing}
+    private static let gate=NSLock()
+    private static func quietly<T>(_ work:()->T)->T {
+        gate.lock();defer{gate.unlock()}
+        var before=DarwinBoolean(true)
+        SecKeychainGetUserInteractionAllowed(&before)
+        SecKeychainSetUserInteractionAllowed(false)
+        defer{SecKeychainSetUserInteractionAllowed(before.boolValue)}
+        return work()
+    }
     private static func key(_ origin:URL)->[String:Any] {
         [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"local.kiyi.desktop.OrbitSession",
          kSecAttrAccount as String:origin.absoluteString,kSecAttrSynchronizable as String:false]
     }
-    static func fetch(_ origin:URL)->String? {
+    static func fetch(_ origin:URL)->Answer {
         var q=key(origin);q[kSecReturnData as String]=true
         var value:CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary,&value)==errSecSuccess,let bytes=value as? Data else{return nil}
-        return String(data:bytes,encoding:.utf8)
+        let status=quietly{SecItemCopyMatching(q as CFDictionary,&value)}
+        if status==errSecItemNotFound {return .missing}
+        guard status==errSecSuccess,let bytes=value as? Data,let text=String(data:bytes,encoding:.utf8),!text.isEmpty else{return .locked}
+        return .found(text)
     }
     static func put(_ token:String,for origin:URL)->Bool {
         var q=key(origin)
         let attributes=[kSecValueData as String:Data(token.utf8),kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly] as [String:Any]
-        if SecItemUpdate(q as CFDictionary,attributes as CFDictionary)==errSecSuccess{return true}
-        q.merge(attributes){_,new in new}
-        return SecItemAdd(q as CFDictionary,nil)==errSecSuccess
+        return quietly {
+            if SecItemUpdate(q as CFDictionary,attributes as CFDictionary)==errSecSuccess{return true}
+            // An item of an older build can not be changed, only replaced.
+            SecItemDelete(q as CFDictionary)
+            q.merge(attributes){_,new in new}
+            return SecItemAdd(q as CFDictionary,nil)==errSecSuccess
+        }
     }
-    static func remove(_ origin:URL) {SecItemDelete(key(origin) as CFDictionary)}
+    static func remove(_ origin:URL) {_=quietly{SecItemDelete(key(origin) as CFDictionary)}}
 }
 
 @MainActor final class GoogleWindow:NSObject,ASWebAuthenticationPresentationContextProviding {

@@ -6,7 +6,7 @@
 
 **Yerel inceleme sürümü.** Apple Silicon ve Intel için macOS 15+ hedeflenir. Yerel uygulama ad hoc imzalıdır. DMG için Developer ID imzası ve Apple notarization işlemi yapılmaz. Başka bir Mac’e indirildiğinde Gatekeeper açılışı engelleyebilir. Genel dağıtım için [Apple’ın paketleme kılavuzu](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) ve [notarization adımları](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) izlenmelidir.
 
-Güncelleme desteği bulunan bir GitHub sürümünde Orbit menüsünden **Güncellemeleri denetle…** seçeneğini kullanabilirsin.
+Güncelleme desteği bulunan bir GitHub sürümünde Orbit menüsünden **Güncellemeleri denetle…** seçeneğini kullanabilirsin. Katalogdaki **Yeni sürüm mevcut** düğmesi aynı işi yapar. Orbit en yeni sürümü indirir, doğrular, yeniden başlar ve kurulan sürümü derleme numarasıyla bildirir. Mac parolan istenmez. Çalışan veya duraklatılmış sayaçlar kaldığı yerden sürer.
 
 ## İlk açılış ve kayıtlar
 

@@ -304,6 +304,7 @@ struct OrbitSettings:View {
         guard desk.saveIssue==nil,(try? MacProfile.read(desk.profileURL))==local else {signOutError=true;return}
         var locked=local
         locked.remembered=nil
+        locked.device=nil
         do {
             try locked.save(desk.profileURL)
             OrbitSessionVault.remove(MacProfile.localKey)

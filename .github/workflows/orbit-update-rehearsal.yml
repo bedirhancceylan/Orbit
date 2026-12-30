@@ -4,7 +4,7 @@ name: Orbit update rehearsal
 on:
   push:
     branches: [main]
-    paths: ['.github/update/**', '.github/workflows/orbit-update-rehearsal.yml']
+    paths: ['.github/update/**', '.github/workflows/orbit-update-rehearsal.yml', 'Sources/Desk/Accounts/CommunityAPI.swift']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +12,16 @@ concurrency:
   group: orbit-update-rehearsal
   cancel-in-progress: true
 jobs:
+  vault:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read a saved session with another build
+        run: bash .github/update/vault.sh
   update:
     if: github.repository == 'bedirhancceylan/Orbit'
     strategy:

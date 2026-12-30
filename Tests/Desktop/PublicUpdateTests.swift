@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Engine
 import XCTest
 @testable import Desk
@@ -11,10 +12,10 @@ final class PublicUpdateTests: XCTestCase {
         let sample = try JSONDecoder().decode(OrbitRelease.self, from:Data(json.utf8))
         let state = ReleaseMenuState.available(ReleaseOffer(release:sample,manifest:Data()))
         OrbitLanguage.snapshot = OrbitFormat(choice:.turkish)
-        XCTAssertEqual(state.title,"Yeni sürüm mevcut · 4.4.1")
+        XCTAssertEqual(state.title,"Yeni sürüm mevcut · 4.4.1 (16)")
         XCTAssertTrue(state.isOffer)
         OrbitLanguage.snapshot = OrbitFormat(choice:.english)
-        XCTAssertEqual(state.title,"Update available · 4.4.1")
+        XCTAssertEqual(state.title,"Update available · 4.4.1 (16)")
         XCTAssertFalse(state.busy)
         XCTAssertTrue(ReleaseMenuState.checking.busy)
         XCTAssertTrue(ReleaseMenuState.downloading.busy)
@@ -36,11 +37,21 @@ final class PublicUpdateTests: XCTestCase {
         desk.releaseState = .installing
         XCTAssertTrue(desk.allowReleaseHandoff())
         let baseline = try Data(contentsOf:file.url)
-        timer.timer.start(minutes:25,at:Date())
-        XCTAssertFalse(desk.allowReleaseHandoff())
-        timer.timer.toggle(at:Date())
-        XCTAssertFalse(desk.allowReleaseHandoff())
-        XCTAssertEqual(try Data(contentsOf:file.url),baseline)
+        // A running or paused counter is saved with its end time and goes on.
+        let start = Date(), end = start + 1500
+        timer.timer.start(minutes:25,at:start)
+        XCTAssertTrue(desk.allowReleaseHandoff())
+        XCTAssertNotEqual(try Data(contentsOf:file.url),baseline)
+        let saved = try XCTUnwrap(try LayoutFile(url:file.url).read().first)
+        XCTAssertEqual(saved.timer.runID,timer.timer.runID)
+        XCTAssertEqual(saved.timer.remaining(at:end - 60),60,accuracy:0.5)
+        timer.timer.toggle(at:start + 300)
+        XCTAssertTrue(desk.allowReleaseHandoff())
+        XCTAssertEqual(try LayoutFile(url:file.url).read().first?.timer.remaining(at:end) ?? 0,1200,accuracy:0.5)
+        timer.timer.start(minutes:1,at:start - 120)
+        timer.timer.update(at:start)
+        XCTAssertTrue(timer.timer.ringing)
+        XCTAssertFalse(desk.allowReleaseHandoff(),"A ringing alarm would go silent")
         timer.timer.reset()
         desk.editing = desk.draft(.clock)
         XCTAssertFalse(desk.allowReleaseHandoff())
@@ -52,6 +63,64 @@ final class PublicUpdateTests: XCTestCase {
         XCTAssertNotEqual(try LayoutFile(url:file.url).read().first?.label, "draft")
         desk.releaseState = .ready
         XCTAssertTrue(desk.allowReleaseHandoff())
+    }
+}
+
+extension PublicUpdateTests {
+    private func manifest(_ build:Int,_ key:Curve25519.Signing.PrivateKey) throws -> Data {
+        let json = #"{"schema":1,"product":"local.kiyi.desktop","build":"#+String(build)+#","version":"4.4.0","archive":"Orbit-macOS.zip","byteCount":9,"sha256":""#+String(repeating:"a",count:64)+#""}"#
+        let payload = Data(json.utf8)
+        return try JSONEncoder().encode(["payload":payload,"signature":try key.signature(for:payload)])
+    }
+
+    func testAClickInstallsTheNewestReleaseAndNotTheOneOnScreen() async throws {
+        let key = Curve25519.Signing.PrivateKey(), pin = key.publicKey.rawRepresentation.base64EncodedString()
+        func offer(_ build:Int) throws -> ReleaseOffer {
+            let bytes = try manifest(build,key)
+            return ReleaseOffer(release:try OrbitRelease.checked(bytes,pin:pin,installed:100),manifest:bytes)
+        }
+        let shown = try offer(109), latest = try manifest(115,key), older = try manifest(105,key)
+        let forged = try manifest(120,Curve25519.Signing.PrivateKey())
+        var build = await Desktop.newest(shown,pin:pin,build:100,fetch:{latest}).release.build
+        XCTAssertEqual(build,115)
+        build = await Desktop.newest(shown,pin:pin,build:100,fetch:{older}).release.build
+        XCTAssertEqual(build,109)
+        build = await Desktop.newest(shown,pin:pin,build:100,fetch:{forged}).release.build
+        XCTAssertEqual(build,109,"Only the pinned key can name a newer release")
+        build = await Desktop.newest(shown,pin:pin,build:100,fetch:{throw URLError(.notConnectedToInternet)}).release.build
+        XCTAssertEqual(build,109)
+    }
+
+    func testTheNextLaunchSaysOnceHowTheUpdateWent() throws {
+        let name = "Orbit.Receipt." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { defaults.removePersistentDomain(forName:name) }
+        XCTAssertNil(ReleaseReceipt.take(defaults))
+        ReleaseReceipt(from:109,to:115).save(defaults)
+        let receipt = try XCTUnwrap(ReleaseReceipt.take(defaults))
+        XCTAssertNil(ReleaseReceipt.take(defaults))
+        XCTAssertTrue(receipt.succeeded(115))
+        XCTAssertTrue(receipt.succeeded(116))
+        XCTAssertFalse(receipt.succeeded(109))
+        XCTAssertTrue(receipt.text(version:"4.4.0",installed:115).contains("4.4.0 (115)"))
+        XCTAssertNotEqual(receipt.text(version:"4.4.0",installed:109),receipt.text(version:"4.4.0",installed:115))
+        for broken in [[115,109],[0,5],[7]] {
+            defaults.set(broken,forKey:ReleaseReceipt.key)
+            XCTAssertNil(ReleaseReceipt.take(defaults))
+        }
+    }
+
+    @MainActor func testTheCatalogNamesTheRunningDownload() {
+        let desk = Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        XCTAssertNil(desk.releaseActivity)
+        desk.releaseState = .downloading
+        XCTAssertNotNil(desk.releaseActivity)
+        desk.releaseProgress = 0.426
+        XCTAssertTrue(desk.releaseActivity?.contains("42") == true)
+        desk.releaseState = .installing
+        XCTAssertEqual(desk.releaseActivity,ReleaseMenuState.installing.title)
+        desk.releaseState = .current
+        XCTAssertNil(desk.releaseActivity)
     }
 }
 
@@ -76,6 +145,13 @@ private class ReleaseResponse: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+private final class LockedShares: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [Double] = []
+    var values: [Double] { lock.withLock { list } }
+    @Sendable func add(_ share:Double) { lock.withLock { list.append(share) } }
+}
+
 private final class NoPublishedBuild: ReleaseResponse, @unchecked Sendable {
     override var status: Int { 404 }
 }
@@ -93,6 +169,11 @@ extension PublicUpdateTests {
         }
         let data = try await load(ReleaseResponse.self)
         XCTAssertEqual(data,Data("abcdef".utf8))
+        let seen = LockedShares(), config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReleaseResponse.self]
+        _ = try await ReleaseDownload.fetch(.latest,configuration:config,progress:seen.add)
+        XCTAssertFalse(seen.values.isEmpty)
+        XCTAssertTrue(seen.values.allSatisfy{(0...1).contains($0)})
         do {
             _ = try await load(NoPublishedBuild.self)
             XCTFail("404 must not be interpreted as a manifest")

@@ -24,7 +24,9 @@ Düzenin ve çalışma geçmişin kullandığın bilgisayarda kalır. Mac ve Win
 
 ## Güncelleme · macOS ve Windows
 
-Önce Orbit’ten çık ve çalışma verilerini yedekle. Mac’te yeni DMG’yi aç, Orbit’i **Applications** klasörüne sürükle ve Finder sorarsa **Değiştir**’i seç. Windows’ta yeni ZIP’i ayrı bir uygulama klasörüne ayıkla. Kayıtlarının bulunduğu `%LOCALAPPDATA%\Orbit` klasörünü silme.
+Mac’te en kolay yol katalogdaki **Yeni sürüm mevcut** düğmesidir. Orbit güncellemeyi indirir, doğrular ve kendini yeniden açar. Mac parolan istenmez.
+
+Elle kurmak istersen önce Orbit’ten çık ve çalışma verilerini yedekle. Mac’te yeni DMG’yi aç, Orbit’i **Applications** klasörüne sürükle ve Finder sorarsa **Değiştir**’i seç. Windows’ta yeni ZIP’i ayrı bir uygulama klasörüne ayıkla. Kayıtlarının bulunduğu `%LOCALAPPDATA%\Orbit` klasörünü silme.
 
 [Mac’te güncelleme](../Distribution.md) · [Windows’ta kayıtlar](../../Windows/README.md)
 

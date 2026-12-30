@@ -47,7 +47,7 @@ for test in running paused rollback corrupt current developer locked upgrade; do
         rc=0
         phase=ready
         case "$test" in
-            running|paused) phase="$test"; rc=75 ;;
+            running|paused) phase="$test"; expected=16 ;;
             locked) rc=75 ;;
             rollback) export ORBIT_TEST_SWAP=fail; rc=1 ;;
             corrupt) printf x >>Orbit-macOS.zip; rc=1 ;;
@@ -76,7 +76,7 @@ PYTHON
         fi
         [[ "$result" == "$rc" ]] || { cat log; echo "FAIL $test ($result)"; exit 1; }
         [[ "$(plutil -extract CFBundleVersion raw fixture/Orbit.app/Contents/Info.plist)" == "$expected" ]]
-        [[ "$test" == upgrade || "$(stat -f %i fixture/Orbit.app)" == "$before" ]]
+        [[ "$expected" == 16 && "$test" != current || "$(stat -f %i fixture/Orbit.app)" == "$before" ]]
         if [[ "$test" == rollback ]]; then grep -q 'Önceki Orbit kurulumu doğrulandı' log; fi
         cmp original.json layout.json
         codesign --verify --deep --strict fixture/Orbit.app

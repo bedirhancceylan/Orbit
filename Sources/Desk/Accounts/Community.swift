@@ -147,10 +147,14 @@ extension Desktop {
         origin=nil;api=nil;challenge=nil;notice=nil;methods=nil;methodsFailure=nil
     }
     func resume() {
-        guard let origin,defaults.string(forKey:Self.restoreKey)==origin.absoluteString,
-              let value=OrbitSessionVault.fetch(origin),!value.isEmpty else{return}
-        token=value
-        watch()
+        guard let origin,defaults.string(forKey:Self.restoreKey)==origin.absoluteString else{return}
+        switch OrbitSessionVault.fetch(origin) {
+        case .found(let value):
+            token=value
+            watch()
+        case .locked:notice=CommunityIssue("locked").localizedDescription
+        case .missing:break
+        }
     }
     func closeAccountSheet(){
         google.cancel()
