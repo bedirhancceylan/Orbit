@@ -32,6 +32,25 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 29 kartın ayrıntısında artık örnek bir sonuç görebilirsin. Örneğin, **CSV gelir özeti** için önce bir dosya seçmen gerekmez. Kartı eklediğinde kendi verinle başlarsın. **Ayna** için kamera kapalı kalır, **Pano geçmişi** için izlemeyi sen başlatırsın.
 
+## Aynı kartın farklı görünümlerini bul
+
+**Sayaç** yazdığında **Hazır süreli sayaç** ve **Kadranlı sayaç** birlikte görünür. **Sayaç kadran** yazarak ikinci kartı öne alabilirsin. İki tasarımı ayrı ayrı favorilerine ekleyebilirsin. Dili değiştirdiğinde favorilerin ve yerleşimin korunur.
+
+| Hazır süreli sayaç | Kadranlı sayaç |
+| :---: | :---: |
+| <img src="assets/cards/preset-timer-tr.png" width="320" alt="Hazır süreleri gösteren 1, 3, 5, 10 ve 25 dakika seçenekleri"> | <img src="assets/cards/dial-timer-tr.png" width="320" alt="Kalan süre ve kadran"> |
+
+| Eski arama | Kartları ayıran sözcükler |
+| --- | --- |
+| Ağ etkinliği | **bayt** (MB/s), **bit** (Mbps), **ortalama** (ağ özeti) |
+| Bugünün Üçü | **liste**, **kitaplar** |
+| AI kullanım sınırları | **çubuklu**, **halkalı** |
+| Sistem özeti | **işlemci halkası**, **son dakika** |
+| Day Progress | **manzara**, **gösterge** |
+| CPU & Memory | **uygulama**, **çekirdekler** |
+
+Daha önce kullandığın Türkçe veya İngilizce adla aramaya devam edebilirsin. Örneğin **Network Activity** ile üç görünümü de bulur, **Mbps** ile bit cinsinden hızı gösteren kartı seçersin.
+
 ## 12 kategoriyi incele
 
 116 farklı kart var. Aynı kartı birkaç kategoride bulabilirsin. Örneğin [Boşluğum](cards/boslugum.md) hem Ders hem de Saat ve sayaç altında yer alır. Aşağıdaki bağlantılar her kategoriden bir ekran görüntüsü açar.
@@ -51,6 +70,10 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 **Compare two views of a repository.** Under **Development**, open the previews for **GitHub Repository** and **Open Pull Requests**. The first shows stars, forks and an issue. The second shows an open pull request and a draft. These examples work offline. Choose **Add to desktop** to set up your own repository.
 
 <img src="assets/cards/preview-github-en.png" width="280" alt="Repository overview with stars, forks and an issue"> <img src="assets/cards/preview-pulls-en.png" width="280" alt="Week view is open and Time zone is a draft">
+
+**Find a familiar design.** Search for **Timer** to see both timer styles. Type **timer dial** to bring **Dial Timer** to the top. **Network Activity** finds three designs. Search for **MB/s** for bytes, **Mbps** for bits or **average** for the summary. Each design keeps its own favorite status when you switch languages.
+
+<img src="assets/cards/preset-timer-en.png" width="305" alt="Preset Timer with five durations"> <img src="assets/cards/dial-timer-en.png" width="305" alt="Dial Timer showing the time remaining">
 
 </details>
 

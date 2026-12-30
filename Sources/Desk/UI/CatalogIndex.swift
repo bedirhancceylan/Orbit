@@ -91,7 +91,7 @@ extension PanelID {
         ($0,Self.normalized([$0.names.0,$0.names.1,$0.kind.name,$0.kind.english,$0.alias,Self.previousNames[$0.rawValue] ?? ""].joined(separator:" ")))
     })
     var searchKey:String {Self.keys[self] ?? ""}
-    func matches(_ query:String)->Bool {query.isEmpty || searchKey.contains(Self.normalized(query))}
+    func matches(_ query:String)->Bool {CatalogQuery(query).matches(.panel(self))}
 }
 extension Tile {
     var sample:Bool {isPreview}

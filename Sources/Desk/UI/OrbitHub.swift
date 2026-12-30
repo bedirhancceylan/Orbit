@@ -18,11 +18,12 @@ extension Desktop {
     }
     func lookup(_ query:String,group:OrbitTab)->[PanelID] {
         let needle=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))
+        let search=CatalogQuery(query)
         let list=group.kinds
         guard !needle.isEmpty else{return group == .favorites ? list.filter{board.favorites.contains($0)} : list}
         return list.filter{ id in
             guard group != .favorites || board.favorites.contains(id) else{return false}
-            if id.searchKey.contains(needle) {return true}
+            if search.matches(.panel(id)) {return true}
             return id == .three && items.contains { $0.panel == .three && $0.subjectKey.contains(needle) }
         }
     }

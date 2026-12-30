@@ -101,7 +101,7 @@ private struct CatalogCell:View {
             CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:draft) {
                 CatalogIllustration(entry:entry,key:entry.dragKey,edge:edge,selected:selected || focused)
             }.focused($focused)
-                .accessibilityLabel(entry.name+orbitText(", önizleme",", preview"))
+                .accessibilityLabel(entry.actionLabel(orbitText("önizleme","preview")))
                 .accessibilityAddTraits(selected ? .isSelected:[])
             HStack(spacing:5) {
                 CatalogButton(desk:desk,key:entry.dragKey+".title",source:draft) {
@@ -187,7 +187,7 @@ struct CatalogActions:View {
         Button {entry.toggleFavorite(in:desk)} label:{
             Image(systemName:favorite ? "star.fill":"star").font(.system(size:15,weight:.medium))
                 .foregroundStyle(favorite ? style.gold:style.muted).frame(width:32,height:32).contentShape(Rectangle())
-        }.animation(reduce ? nil:.easeOut(duration:0.12),value:favorite).disabled(!desk.writable).help(star).accessibilityLabel(entry.name+", "+star)
+        }.animation(reduce ? nil:.easeOut(duration:0.12),value:favorite).disabled(!desk.writable).help(star).accessibilityLabel(entry.actionLabel(star))
             .accessibilityAddTraits(favorite ? .isSelected:[])
         Button {
             let draft=entry.draft(in:desk,group:group)
@@ -197,7 +197,7 @@ struct CatalogActions:View {
             Image(systemName:accepted==nil ? "plus":"checkmark").contentTransition(.opacity).font(.system(size:14,weight:.bold)).foregroundStyle(style.onAccent)
                 .frame(width:31,height:31).background(style.accent,in:Circle()).contentShape(Circle())
         }.help(add).disabled(!desk.writable || desk.arranging || desk.placement != nil)
-            .accessibilityLabel(entry.name+", "+add)
+            .accessibilityLabel(entry.actionLabel(add))
             .animation(reduce ? nil:.easeOut(duration:0.16),value:accepted)
             .task(id:accepted) {
                 guard accepted != nil else{return}

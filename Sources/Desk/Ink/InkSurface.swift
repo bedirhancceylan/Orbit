@@ -5,24 +5,25 @@ enum InkDesign: String, CaseIterable, Identifiable {
     static let work:[Self]=[.tasks,.study,.upcoming,.today]
     var id: Self {self}
     static let size=CGSize(width:320,height:168)
-    var name:String {
+    var name:String {orbitText(names.0,names.1)}
+    var names:(String,String) {
         switch self {
-        case .overlap:return orbitText("Ortak Saat","Shared Hours")
-        case .lens:return orbitText("Metin Merceği","Text Lens")
-        case .gap:return orbitText("Boşluğum","Focus Window")
-        case .shelf:return orbitText("Dosya İskelesi","File Dock")
-        case .tasks:return orbitText("Bugünün Üçü","Today’s Three")
-        case .upcoming:return orbitText("Sıradaki ve teslimler","Upcoming & Deadlines")
-        case .today:return orbitText("Bugünkü çalışma","Study Today")
-        case .timer:return orbitText("Sayaç","Timer")
-        case .battery:return orbitText("Pil","Battery")
-        case .rain:return orbitText("Yağış tahmini","Rain Forecast")
-        case .music:return orbitText("Müzik","Music Player")
-        case .study:return orbitText("Ders Odak","Study Focus")
-        case .cpu:return orbitText("CPU ve bellek","CPU & Memory")
-        case .shuttle:return orbitText("Kampüs servisi","Campus Shuttle")
-        case .limits:return orbitText("AI kullanım sınırları","AI Usage Limits")
-        case .network:return orbitText("Ağ etkinliği","Network Activity")
+        case .overlap:return ("Ortak Saat","Shared Hours")
+        case .lens:return ("Metin Merceği","Text Lens")
+        case .gap:return ("Boşluğum","Focus Window")
+        case .shelf:return ("Dosya İskelesi","File Dock")
+        case .tasks:return ("Bugünün Üçü · kitaplar","Today’s Three · Books")
+        case .upcoming:return ("Sıradaki ve teslimler","Upcoming & Deadlines")
+        case .today:return ("Bugünkü çalışma","Study Today")
+        case .timer:return ("Kadranlı sayaç","Dial Timer")
+        case .battery:return ("Pil","Battery")
+        case .rain:return ("Yağış tahmini","Rain Forecast")
+        case .music:return ("Müzik","Music Player")
+        case .study:return ("Ders Odak","Study Focus")
+        case .cpu:return ("CPU ve bellek","CPU & Memory · Cores")
+        case .shuttle:return ("Kampüs servisi","Campus Shuttle")
+        case .limits:return ("AI sınırları · halkalar","AI Limits · Rings")
+        case .network:return ("Ağ trafiği · bit","Network Traffic · Bits")
         }
     }
 

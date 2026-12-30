@@ -36,13 +36,13 @@ struct CatalogPreview:View {
                 .accessibilityLabel(orbitText("Kapat","Close")).help(orbitText("Kapat","Close"))
             VStack(spacing:3) {
                 Text(orbitText("Önizleme","Preview")).font(.system(size:12,weight:.medium)).foregroundStyle(style.muted)
-                Text(tile.modeTitle).font(ShellStyle.section).multilineTextAlignment(.center)
+                Text(entry.name).font(ShellStyle.section).multilineTextAlignment(.center)
                     .lineLimit(2).fixedSize(horizontal:false,vertical:true)
             }.frame(maxWidth:.infinity)
             Button {entry.toggleFavorite(in:desk)} label:{
                 Image(systemName:star ? "star.fill":"star").font(.system(size:17))
                     .foregroundStyle(star ? style.gold:style.text)
-            }.help(starLabel).accessibilityLabel(starLabel).disabled(desk.isReadOnly)
+            }.help(starLabel).accessibilityLabel(entry.actionLabel(starLabel)).disabled(desk.isReadOnly)
         }.buttonStyle(ShellButton(.icon))
     }
 
@@ -83,6 +83,7 @@ struct CatalogPreview:View {
                     .frame(maxWidth:.infinity,minHeight:38)
             }
             .buttonStyle(ShellButton(.primary))
+            .accessibilityLabel(entry.actionLabel(orbitText("Masaüstüne ekle","Add to desktop")))
             .disabled(!desk.writable || desk.arranging || desk.placement != nil)
             .frame(maxWidth:352)
         }

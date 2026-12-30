@@ -68,17 +68,17 @@ final class CatalogTests:XCTestCase {
     @MainActor func testPanelTitlesAndSearchInBothLanguages() {
         let expected:[PanelID:(String,String)]=[
             .air:("Hava kalitesi","Air Quality"),.countdown:("Hedefe kalan süre","Date Countdown"),
-            .clock:("Analog ve dijital saat","Dual Clock"),.files:("Dosya alanı","File Tray"),.timer:("Sayaç","Timer"),
-            .day:("Günün akışı","Day Progress"),.system:("Sistem özeti","System Summary"),
+            .clock:("Analog ve dijital saat","Dual Clock"),.files:("Dosya alanı","File Tray"),.timer:("Hazır süreli sayaç","Preset Timer"),
+            .day:("Günün akışı","Day Progress · Landscape"),.system:("Sistem özeti","System Summary"),
             .currency:("Çapraz kurlar","Exchange Rates"),.cpu:("İşlemci geçmişi","CPU History"),
             .audio:("Ses çıkışı","Audio Output"),.stock:("Hisse fiyatı","Stock Price"),
             .music:("Şimdi çalıyor","Now Playing"),.weather:("Saatlik hava","Hourly Weather"),
-            .batteries:("Piller","Batteries"),.network:("Ağ etkinliği","Network Activity"),.desk:("Çalışma masası","Desk"),
+            .batteries:("Piller","Batteries"),.network:("Ağ trafiği · bayt","Network Traffic · Bytes"),.desk:("Çalışma masası","Desk"),
             .radar:("Yağış radarı","Rain Radar"),.storage:("Depolama","Storage"),
-            .activity:("İşlemci ve bellek","CPU & Memory"),.calendar:("Aylık takvim","Monthly Calendar"),
+            .activity:("İşlemci ve bellek","CPU & Memory · Apps"),.calendar:("Aylık takvim","Monthly Calendar"),
             .clipboard:("Son iki kopya","Recent Clipboard"),.devices:("Bağlı aygıtlar","Connected Devices"),.caffeine:("Uyanık tut","Keep Awake"),
-            .three:("Bugünün Üçü","Today’s Three"),.shuttle:("Kampüsten çıkış","Leave for Campus Shuttle"),
-            .friends:("Çalışıyorum","Study Status"),.limits:("AI kullanım sınırları","AI Usage Limits")
+            .three:("Bugünün Üçü · liste","Today’s Three · List"),.shuttle:("Kampüsten çıkış","Leave for Campus Shuttle"),
+            .friends:("Çalışıyorum","Study Status"),.limits:("AI sınırları · çubuklar","AI Limits · Bars")
         ]
         let saved=OrbitLanguage.english,desk=model()
         defer {OrbitLanguage.english=saved}

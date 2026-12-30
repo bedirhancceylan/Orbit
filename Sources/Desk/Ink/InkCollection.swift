@@ -29,7 +29,7 @@ extension InkDesign {
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
             .network:"Ağ etkinliği Network Activity",.limits:"AI kullanım sınırları AI Usage Limits AI Limitleri AI Limits",
             .shuttle:"Kampüs servisi Campus Shuttle",.cpu:"CPU ve Bellek CPU & Memory"]
-        return PanelID.normalized("Ink 01 "+(terms[self] ?? name)+" "+name+" "+rawValue)
+        return PanelID.normalized("Ink 01 "+(terms[self] ?? name)+" "+names.0+" "+names.1+" "+rawValue)
     }
     static func resolve(_ panel:PanelID?,_ options:[String:String])->Self? {
         guard options[key]=="1",let panel else{return nil}

@@ -1,4 +1,5 @@
 import SwiftUI
+import Engine
 
 /// Synthetic P05, P25–28. No desktop, timer, account or schedule is constructed.
 struct CatalogStudyArt:View {
@@ -25,25 +26,31 @@ struct CatalogStudyArt:View {
         }
     }
     private var timer:some View {
-        HStack(spacing:16) {
-            ZStack {
-                Circle().stroke(sky.opacity(0.18),lineWidth:9)
-                Circle().trim(from:0,to:0.63).stroke(AngularGradient(colors:[mint,sky,lilac],center:.center),
-                                                    style:StrokeStyle(lineWidth:9,lineCap:.round))
-                    .rotationEffect(.degrees(-90))
-                ForEach(0..<40,id:\.self){ n in
-                    Capsule().fill(.white.opacity(n%5==0 ? 0.74:0.29)).frame(width:1.5,height:n%5==0 ? 7:3)
-                        .offset(y:-44).rotationEffect(.degrees(Double(n)*9))
+        VStack(spacing:9) {
+            HStack(spacing:14) {
+                ZStack {
+                    Circle().stroke(sky.opacity(0.19),lineWidth:6)
+                    Circle().trim(from:0,to:0.63).stroke(mint,style:StrokeStyle(lineWidth:6,lineCap:.round))
+                        .rotationEffect(.degrees(-90))
+                    Circle().stroke(sky.opacity(0.35+0.65*Double(pulse)),lineWidth:1.6)
+                        .frame(width:10+4*pulse,height:10+4*pulse).offset(y:-32).rotationEffect(.degrees(226.8))
+                    Image(systemName:"pause.fill").font(.system(size:20,weight:.bold)).foregroundStyle(mint)
+                }.frame(width:64,height:64)
+                VStack(alignment:.leading,spacing:0) {
+                    line(orbitText("Kalan süre","Time left"),14,dim,.medium)
+                    line("15:45",44).tracking(-1)
+                }.frame(width:159,alignment:.leading)
+            }.frame(height:81)
+            HStack(spacing:6) {
+                ForEach(Countdown.presets,id:\.self) { value in
+                    let selected=value==25
+                    Text(format.minutes(value)).font(.system(size:12,weight:.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.82)
+                        .foregroundStyle(selected ? mint:dim)
+                        .frame(width:50,height:29)
+                        .background((selected ? mint:dim).opacity(selected ? 0.16:0.08),in:Capsule())
                 }
-                Circle().stroke(sky.opacity(0.4+0.6*Double(pulse)),lineWidth:1.7)
-                    .frame(width:15+4*pulse,height:15+4*pulse).offset(y:-62).rotationEffect(.degrees(226.8))
-                Image(systemName:"pause.fill").font(.system(size:29,weight:.bold)).foregroundStyle(mint)
-            }.frame(width:124,height:124)
-            VStack(alignment:.leading,spacing:5) {
-                line(format.minutes(25),16,sky)
-                line("15:45",46).tracking(-1)
-                line(orbitText("Kalan süre","Time left"),15,dim,.medium)
-            }.frame(width:131,alignment:.leading)
+            }
         }
     }
     private var tasks:some View {

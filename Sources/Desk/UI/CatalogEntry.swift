@@ -28,6 +28,7 @@ enum CatalogEntry: Hashable, Identifiable {
     var name: String {
         switch self {case .ink(let design):return design.name;case .panel(let panel):return panel.name; case .tool(let kind):return kind.localizedToolName}
     }
+    func actionLabel(_ action:String)->String {name+", "+action}
     var size: CGSize {
         switch self {
         case .ink:return InkDesign.size
@@ -224,11 +225,11 @@ extension Desktop {
         return entries.recommended+entries.otherDesigns
     }
     func catalog(_ query:String,group:OrbitTab)->[CatalogEntry] {
-        let key=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))
+        let search=CatalogQuery(query)
         let panels=lookup(query,group:group).map(CatalogEntry.panel)
         let tools=group.tools.filter {
             (group != .favorites || board.toolFavorites?.contains($0)==true) &&
-            (key.isEmpty || $0.toolSearchKey.contains(key))
+            search.matches(.tool($0))
         }.map(CatalogEntry.tool)
         let result:[CatalogEntry]
         switch group {
@@ -240,28 +241,15 @@ extension Desktop {
         }
         let ink=group.inkDesigns.filter { design in
             (group != .favorites || board.inkFavorites?.contains(design.rawValue)==true) &&
-            (key.isEmpty || design.searchKey.contains(key))
+            search.matches(.ink(design))
         }.map(CatalogEntry.ink)
-        guard !key.isEmpty else{return result+ink}
-        // A literal name outranks a related keyword, e.g. Pomodoro vs Timer.
-        var exact=[CatalogEntry](), related=[CatalogEntry]()
-        for entry in ink+result {
-            if PanelID.normalized(entry.name)==key ||
-                (entry.matchesTool && (PanelID.normalized(entry.kind.english)==key || PanelID.normalized(entry.kind.name)==key)) {
-                exact.append(entry)
-            } else { related.append(entry) }
-        }
-        return exact + related
+        return search.isEmpty ? result+ink:search.ranked(ink+result)
     }
-}
-
-private extension CatalogEntry {
-    var matchesTool:Bool {if case .tool = self {return true};return false}
 }
 
 extension Tile {
     func catalogMatches(_ normalized:String)->Bool {
-        normalized.isEmpty || inkDesign?.searchKey.contains(normalized)==true || (panel?.searchKey ?? kind.toolSearchKey).contains(normalized) ||
+        normalized.isEmpty || CatalogQuery(normalized).matches(CatalogEntry(self)) ||
         PanelID.normalized(modeTitle).contains(normalized)
     }
 }
