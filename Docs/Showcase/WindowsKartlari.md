@@ -119,3 +119,11 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cl
 **Sistem özeti** ile işlemci, bellek ve ölçülen sürücüyü karşılaştır. **CPU ve bellek** kartında son 12 işlemci ölçümünü soldan sağa oku. En yeni ölçüm sağdadır.
 
 **Bellek** kartı kullanılan RAM miktarını toplamla karşılaştırır. **Boş alan** kartındaki yüzde ise ölçülen sürücünün boş kısmını gösterir. Ölçüm alınamadığında görünen çizgi, değerin sıfır olduğu anlamına gelmez.
+
+## Hareket ve kısa molalar
+
+<img src="assets/windows-kartlari/nefes.png" width="286" alt="Nefes kartında dört saniye alıp altı saniye verme turu hazır."> <img src="assets/windows-kartlari/donen-kup.png" width="286" alt="Dönen küpün sol üstünde hareketi duraklatma simgesi görünüyor.">
+
+**Yıldızlar** veya **Dönen küp** kartına sağ tıklayıp **Hareketi durdur** ya da **Hareketi sürdür**’ü seç. Hareketi azalt ayarı da geçerlidir. **Ay evresi** kartında günler arasında gezip yaklaşık aydınlık oranına bakabilirsin.
+
+**Su takibi**’nde günlük hedefini 1–40 bardak arasında seç. Bardak ekle veya yanlış girişi geri al. **Nefes** kartında **Başlat** ile dört saniye alma, altı saniye verme turuna geç. **Bitir** ile durdur.

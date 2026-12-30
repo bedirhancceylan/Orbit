@@ -488,7 +488,9 @@ final class WindowsDesktop implements AWTEventListener {
             }
             show(t);owner.changed();if(hiddenCards)reflow();
         });
-        JMenu styles=new JMenu("Görünüm");popup.add(styles);
+        String motion=ToolVisual.motionLabel(t.view);
+        if(motion!=null)entry.accept(motion,ToolVisual.motion(t.view)::toggle);
+        JMenu styles=new JMenu(Ui.t("Görünüm"));popup.add(styles);
         if(Ink.supports(t.data.kind))styles.add("Ink 01").addActionListener(ev->{
             t.data.content.setProperty(Ink.flag,"1");
             Ink.apply(t.view,true);t.surface.repaint();owner.changed();

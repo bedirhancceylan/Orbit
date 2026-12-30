@@ -240,7 +240,11 @@ public final class Orbit implements Gallery.Host {
         status(on?"Yerleştirmede Explorer simgeleri korunuyor.":"Yerleştirmede yalnızca kartlar korunuyor.");
     }
     @Override public void reduceMotion(boolean on) {
-        board.reduceMotion=on;Ink.reduced=on;NearbyCard.bind(nearby);gallery.refresh();changed();
+        board.reduceMotion=on;Ink.reduced=on||Ui.reduced();
+        for(var tile:desktop.tiles.values()){
+            var motion=ToolVisual.motion(tile.view());if(motion!=null)motion.sync();
+        }
+        NearbyCard.bind(nearby);gallery.refresh();changed();
     }
     @Override public void autoShift(boolean on){
         board.autoShift=on;changed();

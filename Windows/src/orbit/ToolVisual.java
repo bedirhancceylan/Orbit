@@ -194,20 +194,24 @@ final class ToolVisual {
         Pour pour=new Pour();
         Runnable update=()->{
             n[0]=c.preview?5:c.get("day","").equals(LocalDate.now().toString())?Math.max(0,c.number("cups",0)):0;
-            target[0]=Math.max(1,Math.min(40,c.number("goal",8)));title.setText("Bugün  ·  "+n[0]+" / "+target[0]+" bardak");c.repaint();
+            target[0]=Math.max(1,Math.min(40,c.number("goal",8)));title.setText(Ui.t("Bugün  ·  ")+n[0]+" / "+target[0]+Ui.t(" bardak"));c.repaint();
         };
+        Ui.on(c,update);
         c.top(row(title,button("Hedef",()->{
-            String value=c.ask("Günlük bardak hedefi (1–40)",""+target[0]);if(value==null)return;
+            String value=c.ask(Ui.t("Günlük bardak hedefi (1–40)"),""+target[0]);if(value==null)return;
             try{int i=Integer.parseInt(value);if(i<1||i>40)throw new NumberFormatException();c.put("goal",""+i);update.run();}
-            catch(NumberFormatException ex){c.error("1 ile 40 arasında tam sayı gir.");}
+            catch(NumberFormatException ex){c.error(Ui.t("1 ile 40 arasında tam sayı gir."));}
         })));
         c.add(art((g,w,h)->{
             int cols=Math.min(12,target[0]),rows=(target[0]+cols-1)/cols;
             double cw=w/(double)cols,ch=h/(double)rows,level=pour.displayed();
             double phase=c.preview?Ink.demoTime(c)/630.:(level-n[0])*3;
             for(int i=0;i<target[0];i++){
-                double x=i%cols*cw+3,y=i/cols*ch+2,a=cw-6,b=ch-4,r=Math.min(14,b*.45);
-                Shape glass=new RoundRectangle2D.Double(x,y,a,b,r,r);
+                double b=ch-4,a=Math.min(cw-7,Math.max(11,b*.68)),x=i%cols*cw+(cw-a)/2,y=i/cols*ch+2;
+                Path2D glass=new Path2D.Double();
+                glass.moveTo(x,y);glass.lineTo(x+a,y);glass.lineTo(x+a*.87,y+b-2);
+                glass.quadTo(x+a*.86,y+b,x+a*.78,y+b);glass.lineTo(x+a*.22,y+b);
+                glass.quadTo(x+a*.14,y+b,x+a*.13,y+b-2);glass.closePath();
                 g.setColor(new Color(120,180,239,22));g.fill(glass);
                 double amount=Math.max(0,Math.min(1,level-i));
                 if(amount>0){
@@ -222,7 +226,7 @@ final class ToolVisual {
                     }
                     liquid.dispose();
                 }
-                g.setColor(new Color(159,227,255,93));g.draw(glass);
+                g.setColor(new Color(159,227,255,150));g.draw(glass);
             }
         }));
         JPanel actions=grid(1,2);
@@ -230,16 +234,18 @@ final class ToolVisual {
             if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now().toString());
             c.data.setProperty("cups",""+Math.min(999,Math.max(0,n[0]+step)));c.changed.run();update.run();pour.begin(previous);
         }));
+        CardStyle.accent((JButton)actions.getComponent(1),blue);
         c.foot(actions);update.run();c.tick(30000,update);
     }
     static double moonPhase(Instant instant){
         double cycles=(instant.getEpochSecond()-947182440.0)/86400/29.530588853;
         return cycles-Math.floor(cycles);
     }
+    static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
     private static void moon(Card c){
         int[] offset={0};
         c.add(art((g,w,h)->{
-            double phase=moonPhase(Instant.now().plusSeconds(offset[0]*86400L));
+            double phase=moonPhase(moonDay(c.preview?Poster.NOW:ZonedDateTime.now(),offset[0]));
             double k=Math.cos(phase*2*Math.PI);int x=58,y=h/2,r=47;
             g.setColor(new Color(34,39,68));g.fillOval(x-r,y-r,2*r,2*r);g.setColor(new Color(251,239,200));
             Path2D light=new Path2D.Double();
@@ -256,58 +262,151 @@ final class ToolVisual {
             light.closePath();
             g.setPaint(new RadialGradientPaint(x-15,y-19,84,new float[]{0,1},new Color[]{new Color(0xfff5dc),new Color(0xd7b79a)}));
             g.fill(light);
-            label(g,"%"+Math.round((1-k)*50)+" aydınlık",218,33,20,white);
-            label(g,(phase<.5?"Büyüyen":"Küçülen")+" Ay · Yaklaşık",218,61,13,faint);
-            label(g,ToolTime.day.format(LocalDate.now().plusDays(offset[0])),218,85,13,blue);
+            var texture=(Graphics2D)g.create();texture.clip(light);
+            texture.setColor(new Color(135,109,72,31));
+            for(int i=1;i<37;i++){
+                double crater=2.5+6*Math.pow(Math.sin(i*4.7),4);
+                texture.fill(new Ellipse2D.Double(x+Math.cos(i*19.3)*i*1.2-crater/2,
+                    y+Math.sin(i*19.3)*i*1.2-crater/2,crater,crater));
+            }
+            texture.dispose();
+            label(g,Ui.percent(Math.round((1-k)*50))+Ui.t(" aydınlık"),218,33,20,white);
+            label(g,(phase<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
+            String date=Ui.date((c.preview?Poster.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
+            int textSize=13;while(textSize>10&&g.getFontMetrics(font(textSize)).stringWidth(date)>202)textSize--;
+            label(g,date,218,85,textSize,blue);
         }));
         c.foot(grid(1,3,button("‹ Dün",()->{offset[0]--;c.repaint();}),button("Bugün",()->{offset[0]=0;c.repaint();}),
             button("Yarın ›",()->{offset[0]++;c.repaint();})));c.tick(60000,c::repaint);
     }
+    private static final String MOTION="orbit.motion";
+    static final class Motion {
+        private final Card card;
+        private final javax.swing.Timer timer;
+        private final JLabel title;
+        private final JButton toggle;
+        private final boolean breath;
+        boolean requested,advancing;
+        private double held;
+        private long started;
+        Motion(Card c,boolean isBreath){
+            card=c;breath=isBreath;requested=!breath;timer=c.frames(breath);
+            title=text("",14,faint);toggle=button("",this::toggle);
+            card.foot(row(title,toggle));
+            if(breath)CardStyle.accent(toggle,green);
+            card.putClientProperty(MOTION,this);Ui.on(card,this::sync);
+            sync();
+        }
+        double time(){
+            if(card.preview)return 1.4+Ink.demoTime(card)/1000.;
+            return held+(advancing?(System.nanoTime()-started)/1e9:0);
+        }
+        void toggle(){
+            if(card.preview||card.closed()||!breath&&Ink.reduced)return;
+            requested=!requested;sync();
+        }
+        void sync(){
+            boolean run=requested&&(breath||!Ink.reduced)&&!card.preview;
+            if(run!=advancing){
+                held=breath&&!run?0:time();
+                started=System.nanoTime();advancing=run;
+                card.running(timer,run);
+            }else if(!run)card.running(timer,false);
+            toggle.setText(requested?(breath?Ui.t("Bitir"):Ui.t("Duraklat")):Ui.t("Başlat"));
+            toggle.setVisible(breath||!Ink.reduced);
+            title.setText(breath?Ui.t("Nefes"):Ink.reduced?Ui.t("Hareket azaltıldı"):Tools.name(card.kind));
+            card.revalidate();card.repaint();
+        }
+    }
+    static Motion motion(JComponent card){
+        return card.getClientProperty(MOTION) instanceof Motion m ? m:null;
+    }
+    static String motionLabel(JComponent card){
+        Motion m=motion(card);
+        return m==null||m.breath||Ink.reduced?null:m.requested?Ui.t("Hareketi durdur"):Ui.t("Hareketi sürdür");
+    }
+    static int breathSeconds(double elapsed){
+        double position=elapsed%10;
+        return (int)Math.ceil((position<4?4:10)-position);
+    }
+    static String breathPhase(double elapsed){return elapsed%10<4?Ui.t("Al"):Ui.t("Ver");}
+    static void breathing(Graphics2D g,int w,int h,double time,boolean active){
+        double p=time%10;
+        double expansion=!active||Ink.reduced?1:.5-.5*Math.cos(Math.PI*(p<4?p/4:(10-p)/6));
+        int x=w/4,y=h/2;
+        double radius=Math.min(55,h*.44)*(.70+.30*expansion);
+        var outline=new Ellipse2D.Double(x-radius,y-radius,2*radius,2*radius);
+        g.setPaint(new RadialGradientPaint(x,y,(float)radius,new float[]{0,.67f,1},
+            new Color[]{new Color(14,42,49,15),new Color(29,116,134,52),new Color(88,212,211,109)}));
+        g.fill(outline);
+        g.setPaint(new GradientPaint(x-32,y+48,new Color(0x457dd4),x+32,y-48,new Color(0x8cf2c2)));
+        g.setStroke(new BasicStroke(8f));g.draw(outline);
+        g.setStroke(new BasicStroke(1.2f));g.setColor(new Color(222,255,251,130));
+        g.draw(new Ellipse2D.Double(x-radius+4,y-radius+4,2*radius-8,2*radius-8));
+        if(active)label(g,Integer.toString(breathSeconds(time)),x,y,32,white);
+        for(int i=0;i<2;i++){
+            boolean selected=!active||i==(p<4?0:1);
+            int baseline=y+(i==0?-13:33),left=w/2+6;
+            g.setColor(selected?(i==0?green:blue):faint);g.setFont(font(28));
+            g.drawString((i==0?"4":"6")+(Ui.en()?" s":" sn"),left,baseline);
+            g.setColor(selected?white:faint);g.setFont(font(16));g.drawString(Ui.t(i==0?"Al":"Ver"),left+79,baseline-1);
+        }
+    }
+    // Perspective projection of all eight vertices, with the eye at z=-6.
+    // sqrt(3)/sqrt(36-3) is the maximum projected radius before scaling.
+    static void project(int w,int h,double a,double b,double[] x,double[] y){
+        double size=Math.min(w,h)*1.42;
+        for(int i=0;i<8;i++){
+            int u=(i&1)*2-1,v=(i&2)-1,z=(i&4)/2-1;
+            double right=Math.cos(a)*u-Math.sin(a)*z,back=Math.sin(a)*u+Math.cos(a)*z;
+            double f=size/(6+Math.sin(b)*v+Math.cos(b)*back);
+            x[i]=w*.5+right*f;y[i]=h*.5+(Math.cos(b)*v-Math.sin(b)*back)*f;
+        }
+    }
+    static void cube(Graphics2D g,int w,int h,double time){
+        double a=time*.75,b=time*.43;
+        double[] x=new double[8],y=new double[8];
+        project(w,h,a,b,x,y);
+        double[] nz={Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)};
+        for(int pass=0;pass<2;pass++){
+            g.setStroke(new BasicStroke(pass==0?1.3f:2.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,violet));
+            for(int vertex=0;vertex<8;vertex++)for(int axis=0;axis<3;axis++){
+                int bit=1<<axis;if((vertex&bit)!=0)continue;
+                boolean front=false;
+                for(int j=0;j<3;j++)if(j!=axis){
+                    double facing=nz[j]*((vertex&(1<<j))==0?-1:1);
+                    if(facing< -1./6)front=true;
+                }
+                if(front==(pass==1))g.draw(new Line2D.Double(x[vertex],y[vertex],x[vertex+bit],y[vertex+bit]));
+            }
+        }
+    }
+    static void stars(Graphics2D g,int w,int h,double time,double highlight){
+        g.setPaint(new RadialGradientPaint(w*.45f,h*.6f,Math.max(1,w*.49f),new float[]{0,1},
+            new Color[]{new Color(89,81,176,78),new Color(17,22,34,0)}));
+        g.fillRect(0,0,w,h);
+        for(int layer=0;layer<2;layer++)for(int i=1;i<=(layer==0?218:98);i++){
+            double z=1-((i*.618+layer*.46+time*(layer==0?.026:.085))%1);
+            double size=(layer==0?.7:1.2)+(layer==0?.9:2.6)*(1-z);
+            double x=w*.5+w*.52*Math.sin(i*4.46+layer*1.32)/(z*2.46);
+            double y=h*.5+h*.52*Math.cos(i*8.91+layer*2.73)/(z*2.46);
+            if(x<0||x>w||y<0||y>h)continue;
+            Color hue=i%3==0?blue:i%5==0?violet:white;
+            double fade=Math.min(1,(1-z)*7)*Math.min(1,z*20);
+            int alpha=(int)((layer==0?103+115*highlight:232)*fade);
+            g.setColor(new Color(hue.getRed(),hue.getGreen(),hue.getBlue(),alpha));
+            g.fill(new Ellipse2D.Double(x-size/2,y-size/2,size,size));
+        }
+    }
     private static void animate(Card c){
         boolean breath=c.kind.equals("breathe"),cube=c.kind.equals("cube");
-        boolean[] active={!breath&&!c.preview};long[] started={System.nanoTime()};double[] base={c.preview?1.4:0};
-        javax.swing.Timer animation=c.frames(breath);c.running(animation,active[0]);
-        JButton go=button(active[0]?"Duraklat":"Başlat",()->{});
-        go.addActionListener(e->{
-            if(active[0])base[0]=breath?0:base[0]+(System.nanoTime()-started[0])/1e9;
-            started[0]=System.nanoTime();active[0]=!active[0];c.running(animation,active[0]);go.setText(active[0]?(breath?"Bitir":"Duraklat"):"Başlat");c.repaint();
-        });
-        c.foot(row(text(breath?"4 sn al  ·  6 sn ver":Tools.name(c.kind),14,faint),go));
+        Motion motion=new Motion(c,breath);
         c.add(art((g,w,h)->{
-            double t=base[0]+(active[0]?(System.nanoTime()-started[0])/1e9:Ink.demoTime(c)/1000.);
-            if(Ink.reduced&&!breath)t=1.4;
-            if(breath){
-                double p=t%10;
-                double amount=.5-.5*Math.cos(Math.PI*(p<4?p/4:(10-p)/6));
-                double r=Ink.reduced?39:26+25*amount;
-                for(int i=0;i<6;i++){
-                    double angle=i*Math.PI/3+(Ink.reduced?0:t/4);
-                    double x=w*.5+Math.cos(angle)*r*.43,y=h*.5+Math.sin(angle)*r*.43;
-                    var petal=new Ellipse2D.Double(x-r*2/3,y-r*2/3,r*4/3,r*4/3);
-                    g.setPaint(new GradientPaint((float)(x-r),(float)y,new Color(55,222,199,116),(float)(x+r),(float)y,new Color(88,179,255,50)));
-                    g.fill(petal);g.setColor(new Color(182,255,251,84));g.draw(petal);
-                }
-                label(g,!active[0]&&Ink.demoTime(c)==0?"Nefes":p<4?"Al":"Ver",w/2,h/2,16,white);
-                if(active[0])label(g,""+(int)Math.ceil((p<4?4:10)-p),w-40,h/2,31,blue);
-            }else if(cube){
-                double a=t*.75,b=t*.43;double[] X=new double[8],Y=new double[8];
-                for(int i=0;i<8;i++){
-                    int x=(i&1)*2-1,y=(i&2)-1,z=(i&4)/2-1;
-                    double u=Math.cos(a)*x-Math.sin(a)*z,v=Math.sin(a)*x+Math.cos(a)*z;
-                    double f=164/(6+Math.sin(b)*y+Math.cos(b)*v);
-                    X[i]=w*.5+u*f;Y[i]=h*.5+(Math.cos(b)*y-Math.sin(b)*v)*f;
-                }
-                g.setStroke(new BasicStroke(2));g.setPaint(new GradientPaint(w/2-50,0,green,w/2+50,h,violet));
-                for(int i=0;i<8;i++)for(int step:new int[]{1,2,4})if((i&step)==0)
-                    g.draw(new Line2D.Double(X[i],Y[i],X[i+step],Y[i+step]));
-            }else{
-                for(int i=1;i<=145;i++){
-                    double z=1-((i*.618+t*.135)%1),r=.7+2.7*(1-z);
-                    double x=w*.5+w*.46*Math.sin(i*4.46)/(z*3),y=h*.5+h*.48*Math.cos(i*8.91)/(z*3);
-                    if(x<0||x>w||y<0||y>h)continue;
-                    g.setColor(i%3==0?blue:i%5==0?violet:white);g.fill(new Ellipse2D.Double(x,y,r,r));
-                }
-            }
+            double time=motion.time();
+            if(breath)breathing(g,w,h,time,motion.requested || c.preview && !Ink.reduced && Ink.demoTime(c)>0);
+            else if(cube)cube(g,w,h,time);
+            else stars(g,w,h,time,0);
         }));
     }
 }
