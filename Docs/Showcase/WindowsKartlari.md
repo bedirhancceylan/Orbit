@@ -33,3 +33,11 @@ Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden ç
 “Sunumu bitir” yazıp **Enter**’a bas. Görevin yanındaki **Odaklan**’ı seç, 25 veya 50 dakika belirle ve **Başlat**’a tıkla. 25 dakikalık turu 10 dakika sonra duraklatırsan **Sürdür**’e bastığında 15 dakika kalır.
 
 Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön. Görev sen satıra tıklayana kadar açık kalır. Süre kaydedilemezse kartı açık tutup **Tekrar dene**’yi seç. Yeniden açılışta bekleyen süre görev adı olmadan **Odak** altında görünebilir.
+
+## Hesap makinesi ve birim çevirici
+
+<img src="assets/windows-kartlari/hesap.png" width="286" alt="200 üzerine yüzde 10 eklendiğinde sonuç 220 oluyor."> <img src="assets/windows-kartlari/sicaklik.png" width="286" alt="Birim çevirici 0 °C için 32 °F gösteriyor.">
+
+**Hesap makinesi**’ne `200 + 10%` yazıp **Enter**’a bas. Sonuç 220 olur. Hata görürsen ifadeyi düzeltip yeniden dene. En fazla 160 karakter girebilirsin.
+
+**Birim çevirici**’de sıcaklığı seç. 0 °C’nin 32 °F olduğunu kontrol et. Ters yönde çevirmek için önce yönü değiştir, ardından 32 gir.

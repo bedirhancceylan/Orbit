@@ -328,41 +328,45 @@ final class ToolWork {
     }
     static String decimal(double value){
         if(!Double.isFinite(value))throw new IllegalArgumentException();
-        BigDecimal n=BigDecimal.valueOf(value).round(new MathContext(12)).stripTrailingZeros();
-        return (Math.abs(n.scale())>14?n.toString():n.toPlainString()).replace('.',',');
+        return Expressions.display(BigDecimal.valueOf(value),Ui.format());
     }
-    static double evaluate(String raw){
-        if(raw.length()>160)throw new IllegalArgumentException();
-        String s=raw.replace(" ","").replace(',','.').replace('×','*').replace('÷','/').replace('−','-');
-        class Parser{
-            int i;
-            boolean take(char x){if(i<s.length()&&s.charAt(i)==x){i++;return true;}return false;}
-            double add(){double a=mul();while(true)if(take('+'))a+=mul();else if(take('-'))a-=mul();else return a;}
-            double mul(){double a=unary();while(true)if(take('*'))a*=unary();else if(take('/'))a/=unary();else return a;}
-            double unary(){
-                if(take('-'))return -unary();if(take('+'))return unary();
-                double a;
-                if(take('(')){a=add();if(!take(')'))throw new IllegalArgumentException();}
-                else{int n=i;while(i<s.length()&&"0123456789.".indexOf(s.charAt(i))>=0)i++;
-                    if(take('e')||take('E')){if(!take('+'))take('-');while(i<s.length()&&Character.isDigit(s.charAt(i)))i++;}
-                    a=Double.parseDouble(s.substring(n,i));}
-                while(take('%'))a/=100;
-                return a;
-            }
-        }
-        Parser p=new Parser();double result=p.add();if(p.i!=s.length()||!Double.isFinite(result))throw new IllegalArgumentException();
-        return result;
-    }
+    static double evaluate(String raw){return Expressions.evaluate(raw,tr).doubleValue();}
     private static void calculator(Card c){
-        JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(21));field.setHorizontalAlignment(SwingConstants.RIGHT);
+        JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(22));field.setHorizontalAlignment(SwingConstants.RIGHT);
         JLabel result=text("Hesap makinesi",14,faint);
-        JButton eq=button("=",()->{try{field.setText(decimal(evaluate(field.getText())));result.setText("Sonuç");}
-            catch(IllegalArgumentException e){result.setText("İşlemi kontrol et");}});
-        field.addActionListener(e->eq.doClick());c.top(result);c.foot(field);
-        JPanel keys=grid(5,4);for(String key:"C ( ) ÷ 7 8 9 × 4 5 6 − 1 2 3 + % 0 , =".split(" ")){
-            if(key.equals("=")){eq.setForeground(green);keys.add(eq);continue;}
-            JButton keyBtn=button(key,()->{if(key.equals("C"))field.setText("");else field.replaceSelection(key);});
-            keyBtn.setFont(font(18));if(!Character.isDigit(key.charAt(0)))keyBtn.setForeground(blue);keys.add(keyBtn);
+        Locale[] editing={Ui.format()};
+        Runnable preview=()->{
+            String raw=field.getText();
+            if(raw.isBlank()){editing[0]=Ui.format();result.setText(Ui.t("Hesap makinesi"));result.setForeground(faint);return;}
+            try{
+                result.setText("= "+Expressions.display(Expressions.evaluate(raw,editing[0]),Ui.format()));
+                result.setForeground(green);
+            }catch(IllegalArgumentException ex){result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+        };
+        JButton eq=button("=",()->{
+            try{
+                BigDecimal value=Expressions.evaluate(field.getText(),editing[0]);
+                editing[0]=Ui.format();
+                field.setText(Expressions.display(value,editing[0]));result.setText(Ui.t("Sonuç"));
+            }catch(IllegalArgumentException e){result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+        });
+        JPanel top=panel(new BorderLayout(0,6));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
+        field.addActionListener(e->eq.doClick(0));
+        Ui.on(c,preview);listen(field,preview);preview.run();
+        JPanel keys=grid(5,4);
+        for(String key:"C ( ) ÷ 7 8 9 × 4 5 6 − 1 2 3 + % 0 , =".split(" ")){
+            if(key.equals("=")){eq.setBackground(green);eq.setForeground(CardStyle.ON);keys.add(eq);continue;}
+            JButton keyBtn=button(key,()->{
+                if(key.equals("C"))field.setText("");
+                else field.replaceSelection(key.equals(",")?
+                    String.valueOf(java.text.DecimalFormatSymbols.getInstance(editing[0]).getDecimalSeparator()):key);
+                field.requestFocusInWindow();
+            });
+            if(key.equals(",")){
+                Runnable decimal=()->keyBtn.setText(String.valueOf(java.text.DecimalFormatSymbols.getInstance(editing[0]).getDecimalSeparator()));
+                decimal.run();Ui.on(c,decimal);listen(field,()->SwingUtilities.invokeLater(decimal));
+            }
+            keyBtn.setFont(font(18));keys.add(keyBtn);
         }
         c.add(keys);
     }
@@ -372,19 +376,40 @@ final class ToolWork {
         double offset=unit==3?32:0;return reverse?(v-offset)/factors[unit]:v*factors[unit]+offset;
     }
     private static void units(Card c){
-        int[] unit={Math.floorMod(c.number("unit",0),pairs.length)};boolean[] reverse={false};
-        JLabel out=text("",17,green),source=text("",13,faint);JTextField in=input("1","Sayı");
+        Locale[] editing={Ui.format()};
+        int[] unit={c.preview?3:Math.floorMod(c.number("unit",0),pairs.length)};boolean[] reverse={false};
+        JLabel out=text("",17,green),source=text("",13,faint);JTextField in=input(c.preview?"100":"1","Sayı");
         Runnable update=()->{
-            String[] names=pairs[unit[0]].split(" / ");source.setText(names[reverse[0]?1:0]);
-            try{out.setText(decimal(convert(Double.parseDouble(in.getText().replace(',','.')),unit[0],reverse[0]))+" "+names[reverse[0]?0:1]);}
-            catch(IllegalArgumentException ex){out.setText("Sayı gir");}
+            if(in.getText().isBlank())editing[0]=Ui.format();
+            String[] names=Ui.t(pairs[unit[0]]).split(" / ");source.setText(names[reverse[0]?1:0]);
+            try{
+                double converted=convert(Expressions.number(in.getText(),editing[0]).doubleValue(),unit[0],reverse[0]);
+                String suffix=" "+names[reverse[0]?0:1];
+                String full=decimal(converted)+suffix,shown=full;
+                out.setToolTipText(full);out.getAccessibleContext().setAccessibleName(full);
+                int size=18;
+                while(size>13&&out.getFontMetrics(font(size)).stringWidth(shown)>128)size--;
+                for(int digits=10;digits>=3&&out.getFontMetrics(font(size)).stringWidth(shown)>128;digits--){
+                    var value=BigDecimal.valueOf(converted).round(new MathContext(digits));
+                    shown="≈ "+Expressions.display(value,Ui.format())+suffix;
+                }
+                out.setFont(font(size));out.setText(shown);
+            }catch(IllegalArgumentException ex){out.setText(Ui.t("Sayı gir"));out.setToolTipText(null);out.getAccessibleContext().setAccessibleName(Ui.t("Sayı gir"));}
         };
         c.head("Birim çevirici",button("Birim seç",()->{
             if(c.preview)return;
-            String option=(String)JOptionPane.showInputDialog(c,"Birimler","Dönüşüm",JOptionPane.PLAIN_MESSAGE,null,pairs,pairs[unit[0]]);
-            if(option!=null){unit[0]=Arrays.asList(pairs).indexOf(option);c.put("unit",""+unit[0]);update.run();}
+            String[] names=Arrays.stream(pairs).map(Ui::t).toArray(String[]::new);
+            String option=(String)JOptionPane.showInputDialog(c,Ui.t("Birimler"),Ui.t("Dönüşüm"),JOptionPane.PLAIN_MESSAGE,null,names,names[unit[0]]);
+            if(option!=null){unit[0]=Arrays.asList(names).indexOf(option);c.put("unit",""+unit[0]);update.run();}
         }));
-        c.add(grid(2,1,row(in,source),row(out,button("⇄",()->{reverse[0]=!reverse[0];update.run();}))));
-        listen(in,update);update.run();
+        in.setHorizontalAlignment(SwingConstants.RIGHT);in.setFont(font(18));
+        var swap=button("⇄",()->{reverse[0]=!reverse[0];update.run();});
+        swap.setFont(font(20));Ui.accessible(swap,"Yönü değiştir");
+        swap.setPreferredSize(new Dimension(42,36));
+        var pair=panel(new BorderLayout(7,0));pair.add(swap,BorderLayout.CENTER);
+        var from=row(in,source);from.setPreferredSize(new Dimension(130,42));pair.add(from,BorderLayout.WEST);
+        out.setHorizontalAlignment(SwingConstants.CENTER);out.setPreferredSize(new Dimension(130,42));
+        pair.add(out,BorderLayout.EAST);var line=panel(new GridBagLayout());line.add(pair);c.add(line);
+        Ui.on(c,update);listen(in,update);update.run();
     }
 }
