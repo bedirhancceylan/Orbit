@@ -41,3 +41,9 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 **Hesap makinesi**’ne `200 + 10%` yazıp **Enter**’a bas. Sonuç 220 olur. Hata görürsen ifadeyi düzeltip yeniden dene. En fazla 160 karakter girebilirsin.
 
 **Birim çevirici**’de sıcaklığı seç. 0 °C’nin 32 °F olduğunu kontrol et. Ters yönde çevirmek için önce yönü değiştir, ardından 32 gir.
+
+## Aylık harcama
+
+<img src="assets/windows-kartlari/aylik-harcama.png" width="320" alt="Aralık ayının ulaşım, kahve ve kitap giderleri toplam 445 TL.">
+
+TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin üzerine 240 TL kitap eklediğinde bu ayki toplam **445 TL** olur. Bir kaydı yanlışlıkla kaldırdıysan **Geri al**’ı seç.

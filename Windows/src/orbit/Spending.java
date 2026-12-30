@@ -1,0 +1,140 @@
+package orbit;
+
+import java.awt.*;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.function.Supplier;
+import javax.swing.*;
+import static orbit.Tools.*;
+
+/** The legacy "m.yyyy-MM.n" record stays byte-for-byte intact. Only a new
+ * row gets a local token, so identical purchases remain distinct on undo. */
+final class Spending {
+    private final Card card;
+    private final Supplier<YearMonth> clock;
+    private final JPanel rows=panel(null);
+    private final JLabel month=text("",14,faint),total=text("",23,green),status=text("",12,faint);
+    final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
+    final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
+    private YearMonth selected;
+    private String lastId;
+    private boolean confirmMonth;
+    private Locale editing=Ui.format();
+    Spending(Card card,Supplier<YearMonth> clock){
+        this.card=card;this.clock=clock;selected=clock.get();
+        rows.setLayout(new BoxLayout(rows,BoxLayout.Y_AXIS));
+        var head=panel(new BorderLayout(0,6));
+        head.add(row(month,total),BorderLayout.NORTH);
+        var inputs=panel(new BorderLayout(0,5));
+        amount.setFont(font(18));
+        inputs.add(row(amount,save),BorderLayout.NORTH);inputs.add(note);
+        head.add(inputs);card.top(head);card.add(scroll(rows));card.foot(row(status,undo));
+        save.setBackground(green);save.setForeground(CardStyle.ON);
+        amount.addActionListener(e->add());note.addActionListener(e->add());
+        if(card.preview){
+            String[] examples={"120 "+Ui.t("Ulaşım"),"85 "+Ui.t("Kahve"),"240 "+Ui.t("Kitap")};
+            for(int i=0;i<examples.length;i++)card.data.setProperty(prefix()+i,examples[i]);
+            card.data.setProperty(prefix()+"size","3");
+        }
+        listen(amount,()->{if(amount.getText().isBlank())editing=Ui.format();});
+        Ui.on(card,()->{if(amount.getText().isBlank())editing=Ui.format();refresh();});
+        refresh();card.tick(15000,this::roll);
+    }
+    private String prefix(){return "m."+selected+".";}
+    private int count(){return Math.max(0,Math.min(500,card.number(prefix()+"size",0)));}
+    private String key(int i){return prefix()+i;}
+    private String token(int i){return key(i)+".id";}
+    private void setStatus(String text,Color color){status.setForeground(color);status.setText(text);}
+    private void roll(){
+        if(clock.get().equals(selected))return;
+        selected=clock.get();lastId=null;
+        confirmMonth=!amount.getText().isBlank()||!note.getText().isBlank();
+        refresh();
+    }
+    void add(){
+        if(card.preview||card.closed()||amount.getText().isBlank()&&note.getText().isBlank())return;
+        roll();
+        if(confirmMonth){
+            confirmMonth=false;
+            setStatus(Ui.t("Yeni ayı kontrol et ve tekrar ekle"),CardStyle.GOLD);
+            return;
+        }
+        int n=count();
+        if(n>=500){setStatus(Ui.t("Bu ay 500 kayıt var"),coral);return;}
+        BigDecimal value;
+        try{
+            value=Expressions.number(amount.getText(),editing);
+            if(value.signum()<=0||value.compareTo(new BigDecimal("100000000"))>0||value.scale()>2)
+                throw new IllegalArgumentException();
+        }catch(IllegalArgumentException e){
+            setStatus(Ui.t("Geçerli bir tutar gir"),coral);amount.requestFocusInWindow();return;
+        }
+        String description=note.getText().strip();
+        if(description.length()>2048){setStatus(Ui.t("Açıklama çok uzun"),coral);note.requestFocusInWindow();return;}
+        card.data.setProperty(key(n),value.toPlainString()+" "+description);
+        lastId=UUID.randomUUID().toString();
+        card.data.setProperty(token(n),lastId);
+        amount.setText("");note.setText("");editing=Ui.format();
+        card.put(prefix()+"size",""+(n+1));refresh();amount.requestFocusInWindow();
+    }
+    private void undo(){
+        roll();
+        if(lastId==null)return;
+        for(int i=0;i<count();i++)if(lastId.equals(card.get(token(i),""))){remove(i);return;}
+    }
+    private void remove(int i){
+        if(card.preview||card.closed())return;
+        int n=count();
+        if(i<0||i>=n)return;
+        if(Objects.equals(lastId,card.get(token(i),"")))lastId=null;
+        for(int j=i;j<n-1;j++){
+            card.data.setProperty(key(j),card.get(key(j+1),""));
+            if(card.data.containsKey(token(j+1)))card.data.setProperty(token(j),card.get(token(j+1),""));
+            else card.data.remove(token(j));
+        }
+        card.data.remove(key(n-1));card.data.remove(token(n-1));
+        card.put(prefix()+"size",""+(n-1));refresh();
+    }
+    private static String currency(BigDecimal value){
+        var format=NumberFormat.getNumberInstance(Ui.format());
+        format.setMinimumFractionDigits(value.stripTrailingZeros().scale()>0?2:0);
+        return format.format(value)+" ₺";
+    }
+    private void refresh(){
+        month.setText(selected.format(Ui.pattern("LLLL uuuu")));
+        rows.removeAll();
+        BigDecimal sum=BigDecimal.ZERO;boolean readable=true;
+        YearMonth displayed=selected;
+        for(int index=count()-1;index>=0;index--){
+            final int i=index;
+            String item=card.get(key(i),"");
+            String[] fields=item.split(" ",2);
+            JLabel label=text("",14,white);label.setText(fields.length>1?fields[1]:"");
+            JLabel price=text("",15,white);
+            try{
+                BigDecimal value=new BigDecimal(fields[0]);
+                if(value.signum()<0||value.scale()<0||value.scale()>2||value.precision()>18)
+                    throw new IllegalArgumentException();
+                sum=sum.add(value);price.setText(currency(value));
+            }catch(IllegalArgumentException e){label.setText(Ui.t("Kayıt okunamadı"));readable=false;}
+            JButton remove=button("×",()->{
+                roll();
+                if(displayed.equals(selected)&&item.equals(card.get(key(i),"")))remove(i);
+            });
+            remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));remove.setToolTipText(Ui.t("Listeden kaldır"));
+            remove.setForeground(coral);
+            var line=row(row(label,price),remove);
+            line.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
+            line.setAlignmentX(0);rows.add(line);rows.add(Box.createVerticalStrut(5));
+        }
+        undo.setVisible(lastId!=null);
+        total.setText(readable?currency(sum):"—");
+        if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
+        else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
+        else setStatus(count()==0?Ui.t("Bu aya bir harcama ekle"):count()+Ui.t(" kayıt"),faint);
+        rows.revalidate();rows.repaint();card.revalidate();card.repaint();
+    }
+}

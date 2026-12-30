@@ -21,7 +21,8 @@ final class ToolWork {
         switch(c.kind){
             case "files"->new FileShelf(c);
             case "tasks"->new TaskList(c,System::currentTimeMillis);
-            case "reading","apps","budget"->list(c);
+            case "reading","apps"->list(c);
+            case "budget"->new Spending(c,YearMonth::now);
             case "note","words"->note(c);
             case "compare"->compare(c);
             case "color"->color(c);
