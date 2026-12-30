@@ -8,12 +8,25 @@ struct ForecastDay {
     let high: Int
 }
 
+struct ForecastCityTime {
+    let instant:Date
+    let zone:TimeZone
+    let day:String
+
+    func label(year:Bool=false,format:OrbitFormat = .current)->String {
+        let date=format.date(instant,zone:zone,template:year ? "d MMM yyyy":"d MMM")
+        return date+" · "+format.time(instant,zone:zone)
+    }
+}
+
 struct ForecastHour {
     let name: String
     let icon: Int
     let degrees: Int
     var feels: Int?
     var night = false
+    var cityTime:ForecastCityTime?
+    var dayRange:ClosedRange<Int>?
 }
 
 struct WeatherReading {
@@ -22,6 +35,27 @@ struct WeatherReading {
     let times: [String], temperatures: [Double], rise: String, set: String, sun: Double?
     // Interval start in the forecast location, paired with the following hour’s total.
     var hourlyRain: [(hour:String, mm:Double?)] = []
+
+    var measured:ForecastCityTime? {hours.first?.cityTime}
+
+    func range(at index:Int)->ClosedRange<Int>? {
+        guard hours.indices.contains(index) else{return nil}
+        // Undated, single-day examples have no provider timestamps.
+        if measured == nil && minimum<=maximum {return minimum...maximum}
+        return hours[index].dayRange
+    }
+
+    func hourLabel(at index:Int,stale:Bool=false,format:OrbitFormat = .current)->String {
+        guard hours.indices.contains(index) else{return "–"}
+        let hour=hours[index]
+        if let city=hour.cityTime,city.day != measured?.day || (index == 0 && stale) {return city.label(format:format)}
+        return ForecastLabels.clock(hour.name,format:format)
+    }
+
+    func rain(at index:Int)->Double? {
+        guard hours.indices.contains(index),hourlyRain.indices.contains(index) else{return nil}
+        return hourlyRain[index].mm
+    }
 }
 
 struct AtmosphereReading {
@@ -215,12 +249,26 @@ struct ForecastWebProvider: ForecastProviding {
         let apparent = hours["apparent_temperature"] as? [Any]
         let daylight = hours["is_day"] as? [Any]
         let names = (index..<(index+11)).map { $0 == index ? "Now" : String(times[$0].dropFirst(11).prefix(2)) }
+        // Open-Meteo's hourly and daily keys already refer to the requested
+        // city's calendar. Match the dates, never a fixed 24-hour offset.
+        let city=DateFormatter()
+        city.locale=day.locale
+        city.calendar=Calendar(identifier:.gregorian)
+        city.timeZone=(root["timezone"] as? String).flatMap { TimeZone(identifier:$0) }
+            ?? (root["utc_offset_seconds"] as? Int).flatMap { TimeZone(secondsFromGMT:$0) }
+            ?? .gmt // Preserve the supplied wall time when no zone was sent.
+        city.dateFormat="yyyy-MM-dd'T'HH:mm"
         let temperatures = try (0..<5).map { i -> ForecastHour in
             guard let t = number(period[i]) else { throw SourceProblem.missing }
             let perceived = apparent?.count == times.count ? number(apparent?[index+i]) : nil
             let dayFlag = i == 0 ? number(now["is_day"]) : (daylight?.count == times.count ? number(daylight?[index+i]) : nil)
+            let stamp=i == 0 ? local:times[index+i]
+            guard let date=city.date(from:stamp),city.string(from:date)==stamp else {throw OrbitNetworkError.malformed}
+            let key=String(stamp.prefix(10))
+            let bounds=dates.firstIndex(of:key).map { Int(lows[$0].rounded())...Int(highs[$0].rounded()) }
             return .init(name:names[i],icon:i == 0 ? code : icons[index+i],degrees:i == 0 ? current : t,
-                         feels:i == 0 ? feels : perceived,night:dayFlag == 0)
+                         feels:i == 0 ? feels : perceived,night:dayFlag == 0,
+                         cityTime:.init(instant:date,zone:city.timeZone,day:key),dayRange:bounds)
         }
         // Each hourly precipitation value covers the preceding hour.
         day.dateFormat = "yyyy-MM-dd'T'HH:mm"

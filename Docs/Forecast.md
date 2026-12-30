@@ -1,5 +1,7 @@
 # Hava ve radar
 
+**Gece yarısından sonra.** Şehirde saat 23.00 iken ertesi günün 01.00 sütununu seç. Sıcaklık aralığı ertesi güne, yağış değeri seçtiğin saate aittir. O günün aralığı gelmediyse kart önceki günün değerlerini taşımaz. Verinin güncellenme saatini ve kaynağı kartın altında görebilirsin.
+
 ## Konum seçimi ve veri bağlantısı
 
 1. **Bağlantılar → Hava ve radar → Şehir ara** menüsünü aç. Şehir, ilçe veya posta kodunu yazıp **Ara** düğmesine ya da Return tuşuna bas. Hazır şehirler yazdıkça bu Mac’te süzülür ve arama yapmadan seçilebilir.
