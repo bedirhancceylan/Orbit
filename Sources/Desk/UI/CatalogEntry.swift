@@ -201,14 +201,16 @@ extension OrbitTab {
         default:return primaryTools
         }
     }
-    var inkDesigns:[InkDesign] {InkDesign.allCases.filter{ k in
+    var inkDesigns:[InkDesign] {
         switch self {
-        case .all,.favorites:return true
-        case .desktop:return false
-        case .study:return InkDesign.work.contains(k) || k == .gap
-        default:return kinds.contains(k.panel)
+        case .all,.favorites:return InkDesign.allCases
+        case .desktop:return []
+        case .study:return InkDesign.allCases.filter{InkDesign.work.contains($0) || $0 == .gap}
+        default:
+            let panels=kinds
+            return InkDesign.allCases.filter{panels.contains($0.panel)}
         }
-    }}
+    }
     var catalogCount:Int {kinds.count + tools.count + inkDesigns.count}
 }
 
@@ -222,11 +224,11 @@ extension Desktop {
                                       .panel(.radar),.panel(.air),.tool(.reminders),.tool(.map)]
             return first.filter(entries.contains)+entries.filter{!first.contains($0)}
         }
-        return entries.recommended+entries.otherDesigns
+        return entries.categoryOrder
     }
     func catalog(_ query:String,group:OrbitTab)->[CatalogEntry] {
         let search=CatalogQuery(query)
-        let panels=lookup(query,group:group).map(CatalogEntry.panel)
+        let panels=lookup(query,group:group,prepared:search).map(CatalogEntry.panel)
         let tools=group.tools.filter {
             (group != .favorites || board.toolFavorites?.contains($0)==true) &&
             search.matches(.tool($0))
@@ -248,8 +250,8 @@ extension Desktop {
 }
 
 extension Tile {
-    func catalogMatches(_ normalized:String)->Bool {
-        normalized.isEmpty || CatalogQuery(normalized).matches(CatalogEntry(self)) ||
-        PanelID.normalized(modeTitle).contains(normalized)
+    func catalogMatches(_ search:CatalogQuery)->Bool {
+        search.normalized.isEmpty || search.matches(CatalogEntry(self)) ||
+        PanelID.normalized(modeTitle).contains(search.normalized)
     }
 }

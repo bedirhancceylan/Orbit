@@ -42,8 +42,8 @@ struct Library:View {
         return ink ? orbitText("Seçki","Collection"):desk.tab.info.0
     }
     private var placedResults:[Tile] {
-        let key=PanelID.normalized(query)
-        return desk.items.inProfileOrder(desk.current).filter {$0.catalogMatches(key)}
+        let search=CatalogQuery(query,placed:true)
+        return desk.items.inProfileOrder(desk.current).filter {$0.catalogMatches(search)}
     }
     private var choices:[CatalogEntry] {
         if ink {return section.cards.map(CatalogEntry.ink)}
@@ -389,9 +389,10 @@ extension Array where Element==CatalogEntry {
         }
         return result
     }
-    var otherDesigns:[CatalogEntry] {
-        let primary=Set(recommended)
-        return filter{!primary.contains($0)}
+    var categoryOrder:[CatalogEntry] {
+        let first=recommended
+        let primary=Set(first)
+        return first+filter{!primary.contains($0)}
     }
 }
 

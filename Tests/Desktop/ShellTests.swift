@@ -88,11 +88,12 @@ final class ShellTests:XCTestCase {
         for (text,entry) in terms {
             let list=desk.catalog(text,group:.all)
             XCTAssertTrue(list.contains(entry),text)
-            XCTAssertTrue(entry.draft(in:desk).catalogMatches(PanelID.normalized(text)),text)
+            XCTAssertTrue(entry.draft(in:desk).catalogMatches(CatalogQuery(text,placed:true)),text)
         }
         for group in OrbitTab.allCases where ![.desktop,.all,.favorites].contains(group) {
             let all=desk.catalog("",group:group)
-            let visible=all.recommended+all.otherDesigns
+            let visible=all.categoryOrder
+            XCTAssertTrue(visible.starts(with:all.recommended))
             XCTAssertEqual(Set(visible),Set(all))
             XCTAssertEqual(visible.count,all.count)
         }

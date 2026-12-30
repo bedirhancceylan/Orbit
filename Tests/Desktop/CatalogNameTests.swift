@@ -26,6 +26,20 @@ final class CatalogNameTests:XCTestCase {
         }
     }
 
+    @MainActor func testPlacedSearchPreservesCombiningMarksAndCustomTitleMatching() {
+        let desk=model()
+        let tiles=desk.catalog("",group:.all).map{$0.draft(in:desk)}
+        for term in ["yağı\u{0307}ş"," I  \u{0307}","İSTANBUL","ağ","MB/s","’","","ODAK"] {
+            let key=PanelID.normalized(term)
+            let prepared=CatalogQuery(term,placed:true)
+            let previous=tiles.filter { tile in
+                key.isEmpty || CatalogQuery(key).matches(CatalogEntry(tile)) ||
+                    PanelID.normalized(tile.modeTitle).contains(key)
+            }
+            XCTAssertEqual(tiles.filter{$0.catalogMatches(prepared)}.map(\.id),previous.map(\.id),term)
+        }
+    }
+
     @MainActor func testSharedNamesStayTogetherAndUnitsAreWords() {
         let desk=model(),saved=OrbitLanguage.english
         defer { OrbitLanguage.english=saved }
@@ -54,7 +68,7 @@ final class CatalogNameTests:XCTestCase {
             }
             for (query,entry) in examples {
                 XCTAssertEqual(desk.catalog(query,group:.all).first,entry,query)
-                XCTAssertTrue(entry.draft(in:desk).catalogMatches(PanelID.normalized(query)),query)
+                XCTAssertTrue(entry.draft(in:desk).catalogMatches(CatalogQuery(query,placed:true)),query)
             }
             for unit in ["bit","bit/s","Mbps"] {
                 XCTAssertEqual(desk.catalog(unit,group:.all),[.ink(.network)],unit)

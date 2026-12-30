@@ -51,7 +51,7 @@ final class CatalogTests:XCTestCase {
             XCTAssertEqual(draft.kind,kind)
             XCTAssertEqual(draft.size,entry.size)
             XCTAssertNotEqual(entry.draft(in:desk).id,draft.id)
-            XCTAssertTrue(draft.catalogMatches(PanelID.normalized(kind.english)))
+            XCTAssertTrue(draft.catalogMatches(CatalogQuery(kind.english,placed:true)))
         }
         XCTAssertTrue(desk.items.isEmpty)
         XCTAssertNil(desk.placement)

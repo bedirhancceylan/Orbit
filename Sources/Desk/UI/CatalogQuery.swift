@@ -3,18 +3,26 @@ import Foundation
 /// Catalog search is bilingual even when the display language changes.
 /// The index contains only public, static titles and vocabulary.
 struct CatalogQuery {
+    let normalized:String
     private let text:String
     private let tokens:[String]
     private static let units:Set<String>=["bit","bits","bit/s","bayt","bayt/s","bytes","mb/s","mbps"]
 
-    init(_ input:String) {
-        text=Self.fold(input)
+    init(_ input:String, placed:Bool=false) {
+        normalized=PanelID.normalized(input)
+        // Placed cards historically search the normalized key. Combining marks
+        // can change a dotless i on the second fold, but not the custom title.
+        text=placed ? Self.fold(normalized) : Self.foldNormalized(normalized)
         tokens=text.split(separator:" ").map(String.init)
     }
     var isEmpty:Bool {text.isEmpty}
 
     private static func fold(_ value:String)->String {
-        let raw=PanelID.normalized(value)
+        foldNormalized(PanelID.normalized(value))
+    }
+
+    private static func foldNormalized(_ value:String)->String {
+        let raw=value
             .replacingOccurrences(of:"’",with:"")
             .replacingOccurrences(of:"'",with:"")
         return raw.split { !$0.isLetter && !$0.isNumber && $0 != "/" }.joined(separator:" ")

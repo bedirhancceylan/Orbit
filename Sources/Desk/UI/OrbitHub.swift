@@ -16,9 +16,9 @@ extension Desktop {
         }
         return t
     }
-    func lookup(_ query:String,group:OrbitTab)->[PanelID] {
+    func lookup(_ query:String,group:OrbitTab,prepared:CatalogQuery?=nil)->[PanelID] {
         let needle=PanelID.normalized(query.trimmingCharacters(in:.whitespacesAndNewlines))
-        let search=CatalogQuery(query)
+        let search=prepared ?? CatalogQuery(query)
         let list=group.kinds
         guard !needle.isEmpty else{return group == .favorites ? list.filter{board.favorites.contains($0)} : list}
         return list.filter{ id in
@@ -103,7 +103,7 @@ struct OrbitHub:View {
         let inProfiles=desk.board.pinned.isEmpty ? Set<UUID>() : Set(desk.board.profiles.flatMap{$0.placements.map(\.id)})
         let overflow=desk.items.filter{desk.board.pinned.contains($0.id) && !inProfiles.contains($0.id)}
         let list=desk.activeTimers+group.filter{desk.board.pinned.contains($0.id)}+desk.visibleItems+overflow
-        let key=PanelID.normalized(search)
+        let key=CatalogQuery(search,placed:true)
         return list.filter { t in used.insert(t.id).inserted && t.catalogMatches(key) }
     }
     var body:some View {
