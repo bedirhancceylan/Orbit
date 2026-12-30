@@ -55,9 +55,11 @@ echo '== registered'; pluginkit -m -A -D -v -p com.apple.widgetkit-extension | g
 osascript -e 'tell application "Finder" to activate'; sleep 1
 size="$(osascript -e 'tell application "Finder" to get bounds of window of desktop')"; echo "desktop $size"
 hand right 900 420; sleep 2; shot 02-menu; ax Finder dump | grep -i 'menuitem' | head -40 | tee "$out/02-menu.txt"
-ax Finder press 'Edit Widgets' || ax WindowManager press 'Edit Widgets' || ax Dock press 'Edit Widgets' || { hand type 'Edit W'; hand key 36; }
+# The menu opens at the pointer. "Edit Widgets…" is its fourth line.
+hand click 979 512
 for i in 1 2 4 8; do sleep $i; shot "03-gallery-$i"; done
-hand list > "$out/03-gallery.txt"; ax NotificationCenter dump > "$out/03-gallery-ax.txt" 2>&1
+hand list > "$out/03-gallery.txt"; ps -axo comm | grep -iE 'notif|widget|chrono|windowmanager|wallpaper' | sort | uniq -c | tee "$out/03-processes.txt"
+ax NotificationCenter dump > "$out/03-gallery-ax.txt" 2>&1
 hand type 'Orbit'; sleep 4; shot 04-search; ax NotificationCenter dump > "$out/04-search-ax.txt" 2>&1
 grep -i 'orbit' "$out/04-search-ax.txt" | head -20
 ax NotificationCenter press 'Orbit' ; sleep 3; shot 05-chosen; ax NotificationCenter dump > "$out/05-chosen-ax.txt" 2>&1
