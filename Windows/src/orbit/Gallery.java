@@ -426,7 +426,9 @@ final class Gallery extends JPanel {
                 }
                 int col=0;
                 for(int j=1;j<cols;j++)if(heights[j]<heights[col])col=j;
-                int height=(int)Math.round((double)slot*footprint(covers.get(i).key))+39;
+                // Larger system fonts leave less room. The cover then scales
+                // the whole card down instead of cutting it off.
+                int height=Math.min((int)Math.round(slot*footprint(covers.get(i).key)),view<=0?400:Math.max(119,view-69))+39;
                 if(place)tile.setBounds(margin+col*(slot+gap),heights[col],slot,height);
                 heights[col]+=height+18;
             }

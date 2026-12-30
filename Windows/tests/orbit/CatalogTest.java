@@ -44,7 +44,9 @@ public final class CatalogTest {
             JPanel tile=(JPanel)app.grid.getComponent(i);JComponent poster=(JComponent)tile.getComponent(0);
             check(poster.getWidth()>224&&poster.getHeight()>118,"card minimum");
             var card=Cards.size(shown.get(i).key());
-            check(Math.abs(poster.getHeight()-poster.getWidth()*(double)card.height/card.width)<1.1,"gallery ratio of the card");
+            double full=poster.getWidth()*(double)card.height/card.width;
+            int room=app.catalog.getViewport().getExtentSize().height-69;
+            check(Math.abs(poster.getHeight()-Math.min(full,Math.max(119,room)))<1.1,"gallery ratio of the card");
             check(poster.getAccessibleContext().getAccessibleChildrenCount()==0,"preview is one object");
             var label=ToolsTest.find(tile,JLabel.class,null);
             check(label!=null&&label.getWidth()>=label.getFontMetrics(label.getFont()).stringWidth(label.getText()),
@@ -97,8 +99,9 @@ public final class CatalogTest {
     }
     private static void narrow(Board board){
         var app=new Orbit(board);var panel=app.content();var menu=app.gallery;
-        panel.setSize(840,525);
-        for(String section:menu.filters.keySet()){
+        // Shorter windows stand in for the taller controls of other systems.
+        for(int height:new int[]{525,505,480})for(String section:menu.filters.keySet()){
+            panel.setSize(840,height);
             menu.active=section;menu.refresh();checkLayout(menu,panel);
             if(!menu.displayed().isEmpty()){
                 var first=menu.grid.getComponent(0).getBounds();
