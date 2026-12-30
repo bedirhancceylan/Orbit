@@ -11,7 +11,9 @@ final class CardSheetTests:XCTestCase {
     @MainActor static func image<V:View>(_ view:V,_ size:CGSize,scale:CGFloat=1,settle:TimeInterval=0.05) throws->NSBitmapImageRep {
         _=NSApplication.shared
         let host=NSHostingView(rootView:view.frame(width:size.width,height:size.height)
-            .environment(\.displayScale,scale).environment(\.colorScheme,.dark))
+            .environment(\.displayScale,scale).environment(\.colorScheme,.dark)
+            // The window stays off screen, where an entrance fade can stop halfway.
+            .transaction {$0.disablesAnimations=true})
         host.sizingOptions=[]
         host.frame=CGRect(origin:.zero,size:size)
         let window=NSWindow(contentRect:host.frame,styleMask:.borderless,backing:.buffered,defer:false)

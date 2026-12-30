@@ -391,7 +391,8 @@ struct WorkFiles:View {
         return HStack(spacing:6) {
             Button {open(path)} label:{
                 HStack(spacing:7) {
-                    Image(nsImage:icon(path)).resizable().interpolation(.high).frame(width:32,height:32)
+                    // An example names files that do not exist. Its icons come from the type.
+                    FileIcon(path:path,byType:tile.showsExample && !apps,app:apps).frame(width:32,height:32)
                     VStack(alignment:.leading,spacing:2) {
                         Text(apps ? url.deletingPathExtension().lastPathComponent:url.lastPathComponent)
                             .workType(15,recent ? WorkInk.mint:WorkInk.white,.semibold)
@@ -424,13 +425,6 @@ struct WorkFiles:View {
         }
         .padding(.horizontal,6).padding(.vertical,7)
         .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
-    }
-    // An example names files that do not exist. Its icons come from the type.
-    private func icon(_ path:String)->NSImage {
-        if tile.showsExample,!apps {
-            return NSWorkspace.shared.icon(for:UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data)
-        }
-        return NSWorkspace.shared.icon(forFile:path)
     }
     private func choose() {
         if folder {
