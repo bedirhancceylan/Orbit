@@ -1,5 +1,13 @@
 # Masaüstü yerleşimi
 
+## Kartları hizala
+
+**macOS**’ta kartı sürüklerken kenarı yakındaki bir kartın kenarına gelince kart o çizgiye oturur ve ince bir turkuaz çizgi görünür. Yan yana ve alt alta duran kartların arasında 12 nokta boşluk kalır. İki kart arasında başka bir boşluk bıraktıysan üçüncü kart aynı boşluğu önerir ve sarı ölçü çizgisi çıkar. Ekranın kenarları da menü çubuğu ve Dock hariç aynı boşluğu kullanır.
+
+Her kart aynı genişlikte olduğu için sütunlar kendiliğinden düz durur. Kare kart, iki yatay kartın üst veya alt kenarıyla hizalanır. **⌘** basılıyken kart serbest taşınır. Hizalamayı tümden kapatmak için **Ayarlar → Yerleşim → Taşırken kartları birbirine hizala** seçeneğini kullan.
+
+**English** · While you drag a card on the Mac, it settles on the edge of a nearby card, on an equal distance, or 12 points from the edge of the screen. Hold **⌘** to move it freely. Turn alignment off in **Settings → Placement**.
+
 ## Tek kart
 
 Katalogdan kartın önizlemesini veya adını sürükle. **Konum seç** ile yerleştirirken kesik çizgili önizleme kartın bırakılacağı konumu gösterir. İmleç dolu bir alanın üzerindeyse önizleme yana kayabilir. Tıkla veya Return tuşuna bas. Esc ve sağ tık yerleştirmeyi iptal eder.

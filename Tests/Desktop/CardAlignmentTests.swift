@@ -1,0 +1,98 @@
+import XCTest
+@testable import Desk
+
+/// Geometry only. No window is moved.
+final class CardAlignmentTests: XCTestCase {
+    private let area = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+    private let wide = CGSize(width: 320, height: 168), square = CGSize(width: 320, height: 320)
+    private func card(_ x: CGFloat, _ y: CGFloat, _ size: CGSize? = nil) -> CGRect { .init(origin: .init(x: x, y: y), size: size ?? wide) }
+    private func align(_ frame: CGRect, _ cards: [CGRect]) -> CardAlignment.Result { CardAlignment(cards: cards, area: area).align(frame) }
+
+    func testACardTakesTheEdgeAndTheUsualDistanceOfItsNeighbour() {
+        let fixed = card(400, 500)
+        // Below it, a few points off to the side.
+        let below = align(card(406, 500 - 12 - 168 - 7), [fixed])
+        XCTAssertEqual(below.origin, CGPoint(x: 400, y: 320))
+        XCTAssertEqual(below.guides.map(\.kind).sorted { "\($0)" < "\($1)" }, [.distance, .edge])
+        // Beside it, on the same line.
+        let beside = align(card(400 + 320 + 12 + 5, 494), [fixed])
+        XCTAssertEqual(beside.origin, CGPoint(x: 732, y: 500))
+        let left = align(card(400 - 320 - 12 - 8, 507), [fixed])
+        XCTAssertEqual(left.origin, CGPoint(x: 68, y: 500))
+    }
+
+    func testAnythingFartherAwayStaysExactlyWhereItIs() {
+        let fixed = card(400, 500)
+        for origin in [CGPoint(x: 410, y: 200), .init(x: 390, y: 200), .init(x: 900, y: 700)] {
+            let result = align(CGRect(origin: origin, size: wide), [fixed])
+            XCTAssertEqual(result.origin, origin)
+            XCTAssertTrue(result.guides.isEmpty)
+        }
+        XCTAssertEqual(align(card(300, 300), []).origin, CGPoint(x: 300, y: 300))
+        XCTAssertEqual(CardAlignment(cards: [fixed], area: .zero).align(card(403, 500)).origin, CGPoint(x: 403, y: 500))
+    }
+
+    func testASquareCardMeetsTheTopOrTheBottomOfWideOnes() {
+        let top = card(100, 700), bottom = card(100, 700 - 12 - 168)
+        let upper = align(card(100 + 320 + 14, 700 + 168 - 320 + 6, square), [top, bottom])
+        XCTAssertEqual(upper.origin, CGPoint(x: 432, y: 548))
+        let lower = align(card(100 + 320 + 14, bottom.minY - 5, square), [top, bottom])
+        XCTAssertEqual(lower.origin, CGPoint(x: 432, y: bottom.minY))
+    }
+
+    func testAThirdCardKeepsTheDistanceOfTheOtherTwo() {
+        let first = card(100, 400), second = card(100 + 320 + 30, 400)
+        let third = align(card(second.maxX + 30 + 6, 403), [first, second])
+        XCTAssertEqual(third.origin, CGPoint(x: second.maxX + 30, y: 400))
+        XCTAssertTrue(third.guides.contains { $0.kind == .distance && $0.to.x - $0.from.x == 30 })
+        // The usual distance is still there when it is closer.
+        XCTAssertEqual(align(card(second.maxX + 14, 403), [first, second]).origin.x, second.maxX + 12)
+    }
+
+    func testTheEdgeOfTheScreenKeepsTheSameDistance() {
+        XCTAssertEqual(align(card(7, 500), []).origin, CGPoint(x: 12, y: 500))
+        XCTAssertEqual(align(card(1600 - 320 - 5, 1000 - 168 - 20), []).origin, CGPoint(x: 1268, y: 820))
+        let shifted = CardAlignment(cards: [], area: CGRect(x: -1600, y: 40, width: 1600, height: 900)).align(card(-1593, 45))
+        XCTAssertEqual(shifted.origin, CGPoint(x: -1588, y: 52))
+    }
+
+    func testAligningTwiceChangesNothing() {
+        struct Fixed: RandomNumberGenerator {
+            var state: UInt64 = 42
+            mutating func next() -> UInt64 {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return state
+            }
+        }
+        var generator = Fixed()
+        for _ in 0..<2000 {
+            let cards = (0..<5).map { _ in card(CGFloat(Int.random(in: 0...1280, using: &generator)), CGFloat(Int.random(in: 0...680, using: &generator)), Bool.random(using: &generator) ? wide : square) }
+            let start = card(CGFloat(Int.random(in: 0...1280, using: &generator)), CGFloat(Int.random(in: 0...680, using: &generator)))
+            let once = align(start, cards)
+            XCTAssertLessThanOrEqual(abs(once.origin.x - start.minX), CardAlignment.reach)
+            XCTAssertLessThanOrEqual(abs(once.origin.y - start.minY), CardAlignment.reach)
+            let twice = align(CGRect(origin: once.origin, size: wide), cards)
+            XCTAssertLessThanOrEqual(hypot(twice.origin.x - once.origin.x, twice.origin.y - once.origin.y), 0.001, "\(start) \(cards)")
+        }
+    }
+
+    func testAlignmentNeverPushesACardOntoAnother() throws {
+        let display = PlacementDisplay(frame: area, usable: area, density: 2)
+        let cards = [card(400, 500), card(732, 500), card(400, 320), card(20, 20, square)]
+        var map = PlacementMap(size: wide, obstacles: cards, displays: [display])
+        let grab = CGPoint(x: 160, y: 84)
+        for x in stride(from: CGFloat(170), to: 1440, by: 37) {
+            for y in stride(from: CGFloat(90), to: 910, by: 29) {
+                let (origin, _, _) = map.destination(cursor: .init(x: x, y: y), grab: grab, beside: cards, free: false)
+                let frame = CGRect(origin: try XCTUnwrap(origin), size: wide)
+                XCTAssertTrue(area.contains(frame))
+                XCTAssertFalse(cards.contains { !$0.insetBy(dx: -5.9, dy: -5.9).intersection(frame).isEmpty }, "\(frame)")
+            }
+        }
+        let loose = map.destination(cursor: .init(x: 400 + 320 + 6 + 160, y: 320 + 84 + 4), grab: grab, beside: cards, free: true)
+        XCTAssertEqual(loose.origin, CGPoint(x: 726, y: 324))
+        XCTAssertTrue(loose.guides.isEmpty)
+        let close = map.destination(cursor: .init(x: 400 + 320 + 6 + 160, y: 320 + 84 + 4), grab: grab, beside: cards, free: false)
+        XCTAssertEqual(close.origin, CGPoint(x: 732, y: 320))
+    }
+}

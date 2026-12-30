@@ -13,6 +13,7 @@ struct PlacementMap {
     private let displays:[PlacementDisplay]
     private var active = -1
     private var solver:FreePlacement?
+    var usable:CGRect? {displays.indices.contains(active) ? displays[active].usable:nil}
 
     init(size:CGSize,obstacles:[CGRect],displays:[PlacementDisplay],members:[CGRect]=[]) {
         self.members=members

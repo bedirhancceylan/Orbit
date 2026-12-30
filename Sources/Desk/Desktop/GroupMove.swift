@@ -34,6 +34,8 @@ extension Desktop {
     private var map:PlacementMap!
     private var destination:CGPoint?
     private var latest:CGPoint?
+    private var neighbors=[CGRect]()
+    private let overlay=AlignmentOverlay()
 
     init(source:DeskPanel,grab:CGPoint) {
         self.source=source
@@ -54,11 +56,13 @@ extension Desktop {
     }
     func refresh(reproject:Bool=false) {
         var boxes=[CGRect]()
+        neighbors=[]
         if let desk=source.desk {
             let moving=Set(members.map{$0.panel.tile.id})
             boxes=desk.iconProtection.rects
             for (id,p) in desk.panels where !moving.contains(id) && p.canFit {
                 boxes.append(contentsOf:p.footprints)
+                neighbors.append(p.frame)
             }
         }
         let local=members.count==1 ? [] : members.map{$0.frame.offsetBy(dx:-group.minX,dy:-group.minY)}
@@ -67,7 +71,9 @@ extension Desktop {
     }
     func update(_ cursor:CGPoint) {
         latest=cursor
-        let next=map.destination(cursor:cursor,grab:offset)
+        let free=NSEvent.modifierFlags.contains(.command) || source.desk?.alignsCards != true
+        let (next,guides,area)=map.destination(cursor:cursor,grab:offset,beside:neighbors,free:free)
+        overlay.show(next==nil ? []:guides,in:area)
         if next==destination {return}
         destination=next
         let origin=next ?? group.origin
@@ -77,6 +83,7 @@ extension Desktop {
         }
     }
     func finish(commit:Bool) {
+        overlay.close()
         let desk=source.desk
         for member in members {member.panel.partOfDrag=false;member.panel.dragLevel(member.level)}
         let owned=desk?.panels[source.tile.id]===source

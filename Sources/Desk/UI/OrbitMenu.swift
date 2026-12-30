@@ -283,6 +283,13 @@ struct OrbitSettings:View {
     }
     private var placement:some View {
         ShellGroup(title:orbitText("Yerleşim","Placement")) {
+            Toggle(orbitText("Taşırken kartları birbirine hizala","Align cards with each other while moving"),
+                   isOn:Binding(get:{desk.alignsCards},set:desk.setAlignsCards))
+                .toggleStyle(.switch)
+            Text(orbitText("Kart, yakındaki bir kenara veya eşit boşluğa gelince oraya oturur. ⌘ basılıyken serbest taşınır.",
+                           "A card settles on a nearby edge or an equal distance. Hold ⌘ to move it freely."))
+                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            Divider()
             IconProtectionControls(model:desk.iconProtection,desk:desk)
             Divider()
             Toggle(orbitText("Dosyalar taşındığında kartları otomatik kaydır","Move cards automatically when files move"),

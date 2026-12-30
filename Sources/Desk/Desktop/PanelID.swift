@@ -107,6 +107,8 @@ struct Preferences: Codable, Equatable {
     var reserveColumns:Bool?
     // Absent in existing v1/v2 archives. Only an explicit true enables motion.
     var autoMoveWidgets:Bool?
+    // Absent means on. A moving card takes the lines of the cards around it.
+    var alignCards:Bool?
 }
 
 extension NSScreen {

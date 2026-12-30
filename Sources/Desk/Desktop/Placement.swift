@@ -90,6 +90,8 @@ final class PlacementPanel:NSPanel {
     private var displays:[PlacementDisplay]
     private let obstacles:()->[CGRect]
     private let blocked:()->Void
+    private let cards:()->[CGRect]
+    private let overlay=AlignmentOverlay()
     private var map:PlacementMap
     private var receiver:PlacementReceiver?
     private let cardSize:CGSize
@@ -99,8 +101,8 @@ final class PlacementPanel:NSPanel {
     private(set) var isCatalogDrag=false
     private var started=false
 
-    init(source:Tile,obstacles:@escaping()->[CGRect]={[]},blocked:@escaping()->Void={},finish:@escaping(CGPoint?)->Void) {
-        self.obstacles=obstacles;self.blocked=blocked
+    init(source:Tile,obstacles:@escaping()->[CGRect]={[]},cards:@escaping()->[CGRect]={[]},blocked:@escaping()->Void={},finish:@escaping(CGPoint?)->Void) {
+        self.obstacles=obstacles;self.blocked=blocked;self.cards=cards
         cardSize=CGSize(width:source.scaled.width.rounded(),height:source.scaled.height.rounded())
         displays=NSScreen.screens.map(PlacementDisplay.init)
         map=PlacementMap(size:cardSize,obstacles:obstacles(),displays:displays)
@@ -194,7 +196,9 @@ final class PlacementPanel:NSPanel {
         guard finish != nil, point != lastPoint else{return}
         lastPoint=point
         let grab=CGPoint(x:cardSize.width/2,y:cardSize.height/2)
-        let next=map.destination(cursor:point,grab:grab)
+        let free=NSEvent.modifierFlags.contains(.command)
+        let (next,guides,area)=map.destination(cursor:point,grab:grab,beside:free ? []:cards(),free:free)
+        overlay.show(next==nil ? []:guides,in:area)
         if target != next || next==nil {
             target=next
             let origin=next ?? CGPoint(x:point.x-grab.x,y:point.y-grab.y)
@@ -227,6 +231,7 @@ final class PlacementPanel:NSPanel {
     func end(at point:CGPoint?) {
         guard let completion=finish else{return}
         finish=nil
+        overlay.close()
         link?.invalidate();link=nil;pendingDrag=nil
         receiver?.orderOut(nil);receiver?.close();receiver=nil
         orderOut(nil);contentView=nil;close()
@@ -262,6 +267,7 @@ extension Desktop {
         selectWidgets([])
         iconProtection.refresh()
         let preview=PlacementPanel(source:tile,obstacles:{[weak self] in self?.occupied(excluding:tile) ?? []},
+                                   cards:{[weak self] in self?.alignmentCards(excluding:tile) ?? []},
                                    blocked:{[weak self] in self?.noRoom()}) { [weak self, weak catalog] point in
             guard let self else{return}
             self.placement=nil
@@ -292,6 +298,7 @@ extension Desktop {
         selectWidgets([])
         iconProtection.refresh()
         let preview=PlacementPanel(source:tile,obstacles:{[weak self] in self?.occupied(excluding:tile) ?? []},
+                                   cards:{[weak self] in self?.alignmentCards(excluding:tile) ?? []},
                                    blocked:{[weak self] in self?.noRoom()}) { [weak self,weak catalog] point in
             guard let self else{return}
             self.placement=nil
@@ -323,6 +330,11 @@ extension Desktop {
         catalog.alphaValue=0
         preview.start(dragAt:point)
         return true
+    }
+
+    func alignmentCards(excluding tile:Tile)->[CGRect] {
+        guard alignsCards else{return []}
+        return panels.filter{$0.key != tile.id && $0.value.canFit}.map(\.value.frame)
     }
 
     func interruptPlacement() {

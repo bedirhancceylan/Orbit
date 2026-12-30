@@ -10,6 +10,7 @@ enum ReleaseNews {
     Yeni sürüm bildirimi yenilikleri kartın içinde gösteriyor | The update notice shows what is new right in the card
     Bugünkü çalışmada saatler, haftanın toplamı ve günlük hedef | Hours, week totals and a daily goal in Study Today
     Kaset makaraları gerçek bir teyp gibi hızlanıyor, uzun atlamada sarıyor | Tape reels speed up like a real deck and wind through long jumps
+    Taşırken kartlar birbirinin kenarına ve eşit boşluğa oturuyor | Cards settle on shared edges and equal distances while you move them
     Bütün kartlar iki ortak boyda, yan yana tam hizalanıyor | Every card has one of two sizes and lines up with the next
     Yapay zekâ limitleri canlı bir sıvıyla doluyor, ayrıntılar imlecin altında | AI limits fill with a living liquid, with details under the pointer
     Ağ trafiğinde 60 saniye, bağlantı türü ve Gbps | Sixty seconds, the connection type and Gbps in Network Traffic
