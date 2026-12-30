@@ -214,40 +214,43 @@ struct WorkCompare: View {
 }
 
 /// A temporary assertion, never a change to the user's energy preferences.
-private final class WorkAssertion: ObservableObject {
-    private var token = IOPMAssertionID(0)
-    @Published var active = false
-    @Published var end: Date?
-    @Published var failed = false
-    private var timeout: Timer?
+final class WorkAssertion: ObservableObject {
+    static let choices = [15,30,60,120,300,0]
+    @Published var minutes = 30
+    @Published var display = false
+    @Published private(set) var active = false
+    @Published private(set) var end: Date?
+    @Published private(set) var failed = false
+    private let lease: IdleSleepLease
 
-    func start(minutes:Int,display:Bool) {
-        stop()
-        let type = (display ? kIOPMAssertionTypeNoDisplaySleep : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString
-        let result = IOPMAssertionCreateWithName(type,IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                 "Masaüstü zamanlayıcısı" as CFString,&token)
-        failed = result != kIOReturnSuccess
-        active = !failed
-        if active && minutes > 0 {
-            let duration = TimeInterval(minutes * 60)
-            end = Date().addingTimeInterval(duration)
-            timeout = Timer.scheduledTimer(withTimeInterval:duration,repeats:false) { [weak self] _ in self?.stop() }
+    init(lease: IdleSleepLease = IdleSleepLease()) { self.lease = lease }
+
+    func start() {
+        guard !active, Self.choices.contains(minutes) else { return }
+        let seconds = TimeInterval(minutes * 60)
+        guard lease.request(seconds:seconds,display:display,didEnd:{ [weak self] in self?.stop() }) else {
+            failed = true
+            return
         }
+        failed = false
+        end = minutes == 0 ? nil : Date().addingTimeInterval(seconds)
+        active = true
     }
+
     func stop() {
-        timeout?.invalidate()
-        timeout = nil
-        if active { IOPMAssertionRelease(token) }
+        lease.stop()
         active = false
         end = nil
     }
-    deinit {
-        timeout?.invalidate()
-        if active { IOPMAssertionRelease(token) }
-    }
+
+    deinit { lease.stop() }
 }
 
 struct WorkAwake: View {
+    @StateObject private var assertion: WorkAssertion
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+    private var colors: SleepControlColors { SleepControlColors(scheme) }
     static let screen = NSImage(data:Data(#"""
 <svg xmlns="http://www.w3.org/2000/svg" width="91" height="80" viewBox="0 0 182 160" fill="none" role="img" aria-label="Display">
  <defs>
@@ -274,30 +277,114 @@ struct WorkAwake: View {
  <path d="M55 140h68" stroke="#C7DBFA" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
 """#.utf8))
-    @StateObject private var assertion = WorkAssertion()
-    @State private var minutes = 30
-    @State private var display = false
+
+    init(assertion: @autoclosure @escaping () -> WorkAssertion = WorkAssertion()) {
+        _assertion = StateObject(wrappedValue:assertion())
+    }
+
+    private func label(_ minutes:Int) -> String {
+        minutes == 0 ? orbitText("Durdurana kadar","Until stopped") : OrbitFormat.current.minutes(minutes)
+    }
+
     var body: some View {
-        VStack(spacing:10) {
-            HStack {
-                WorkHeading("Uyanık tut","cup.and.saucer.fill")
-                Spacer()
-                if let end = assertion.end {
-                    Text(end,style:.timer).monospacedDigit().foregroundStyle(.tint)
-                } else if assertion.active { Text("Süresiz") }
+        HStack(spacing:11) {
+            Group {
+                if let image = Self.screen { Image(nsImage:image).resizable() }
+                else { Image(systemName:"display").resizable().scaledToFit() }
+            }.frame(width:91,height:80).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:7) {
+                Text(orbitText("Uyku seçenekleri","Sleep Controls"))
+                    .font(.system(size:17,weight:.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.82)
+                HStack(spacing:8) {
+                    duration
+                    Spacer(minLength:0)
+                    if assertion.active && assertion.minutes == 0 {
+                        Image(systemName:"infinity").font(.system(size:17,weight:.semibold))
+                            .foregroundStyle(colors.accent)
+                            .accessibilityLabel(orbitText("Durdurana kadar","Until stopped"))
+                    } else if let end = assertion.end {
+                        Text(end,style:.timer).font(.system(size:17,weight:.semibold))
+                            .monospacedDigit().foregroundStyle(colors.accent)
+                            .lineLimit(1).fixedSize()
+                    }
+                }
+                Toggle(isOn:$assertion.display) {
+                    Text(orbitText("Ekran da açık kalsın","Keep display on"))
+                        .font(.system(size:13,weight:.medium))
+                        .foregroundStyle(assertion.active ? colors.detail : colors.ink)
+                        .lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                }
+                .toggleStyle(ScreenSwitch(colors:colors))
+                .disabled(assertion.active)
+                HStack(spacing:5) {
+                    if assertion.failed {
+                        Text(orbitText("Başlatılamadı","Couldn’t start"))
+                            .font(.system(size:12,weight:.medium)).foregroundStyle(colors.error)
+                            .lineLimit(2).fixedSize(horizontal:false,vertical:true)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                    SleepControlAction(active:assertion.active,retry:assertion.failed) {
+                        guard enabled else { return }
+                        if assertion.active { assertion.stop() } else { assertion.start() }
+                    }.frame(maxWidth:assertion.failed ? 108 : .infinity)
+                }.padding(.top,10)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            .foregroundStyle(colors.ink)
+            .onDisappear { assertion.stop() }
+    }
+
+    private struct ScreenSwitch: ToggleStyle {
+        let colors: SleepControlColors
+        @Environment(\.isEnabled) private var enabled
+
+        func makeBody(configuration: Configuration) -> some View {
+            let label = HStack(spacing:3) {
+                configuration.label.multilineTextAlignment(.leading)
+                Spacer(minLength:0)
+                Capsule()
+                    .fill(configuration.isOn ? colors.accent : Color.rgb(colors.dark ? 0x41454e : 0x858b96))
+                    .frame(width:32,height:19)
+                    .overlay(alignment:configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(configuration.isOn ? colors.selected : .white)
+                            .frame(width:15,height:15).padding(2)
+                    }
+            }.contentShape(Rectangle())
+            Group {
+                if enabled {
+                    Button { configuration.isOn.toggle() } label: { label }.buttonStyle(.plain)
+                } else {
+                    label
+                }
             }
-            HStack {
-                Picker("Süre",selection:$minutes) {
-                    ForEach([15,30,60,120,300,0],id:\.self) { m in Text(m == 0 ? "Süresiz" : "\(m) dk").tag(m) }
-                }.labelsHidden().fixedSize()
-                Toggle("Ekran da açık kalsın",isOn:$display)
-            }.disabled(assertion.active)
-            HStack {
-                Button(assertion.active ? "Durdur" : "Başlat") {
-                    if assertion.active { assertion.stop() } else { assertion.start(minutes:minutes,display:display) }
-                }.buttonStyle(.borderedProminent)
-                Text(assertion.failed ? "İzin verilmedi" : "Yalnızca boşta uyumayı önler.").font(.caption).foregroundStyle(.secondary)
+            .accessibilityRepresentation {
+                Toggle(isOn:configuration.$isOn) { configuration.label }.toggleStyle(.switch)
             }
-        }.onDisappear { assertion.stop() }
+        }
+    }
+
+
+    @ViewBuilder private var duration: some View {
+        let title = orbitText("Süre","Duration")
+        let locked = assertion.active || !enabled
+        let choice = HStack(spacing:8) {
+            Text(label(assertion.minutes)).lineLimit(1).font(.system(size:13,weight:.semibold)).monospacedDigit()
+            Image(systemName:"chevron.down").font(.system(size:10,weight:.bold)).accessibilityHidden(true)
+        }.foregroundStyle(assertion.active ? colors.detail : colors.ink)
+            .padding(.horizontal,9).frame(height:27)
+            .background(colors.plate,in:RoundedRectangle(cornerRadius:8,style:.continuous))
+        if locked {
+            choice.accessibilityElement(children:.combine).accessibilityLabel(title)
+                .accessibilityValue(label(assertion.minutes))
+        } else {
+            Menu {
+                Picker(title,selection:$assertion.minutes) {
+                    ForEach(WorkAssertion.choices,id:\.self) { value in Text(label(value)).tag(value) }
+                }.labelsHidden()
+            } label: { choice }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel(title).accessibilityValue(label(assertion.minutes)).help(title)
+        }
     }
 }

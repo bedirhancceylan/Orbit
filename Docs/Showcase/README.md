@@ -25,6 +25,12 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 [Dosya İskelesi](cards/dosya-iskelesi.md) üzerindeki görselleri ve korumasız PDF’leri yeni bir PDF olarak kaydet. Palet’te beş renkten birini seçip HEX değerini kopyala.
 
+### [Uyanık tut ve Uyku seçenekleri](Uyanik.md) · macOS
+
+[<img src="assets/screens/uyanik.png" width="252" alt="Uyanık tut kartında 22 dakika 30 saniye kalmış, bitiş saati 15:30">](Uyanik.md)
+
+Uzun bir indirme için süre ayır. Mac’in boşta uykuya geçmesini geçici olarak önle. Gerektiğinde süreyi uzat veya durdur.
+
 ## [Yakınlar](cards/yakinlar.md) · macOS ve Windows
 
 Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. Kodunu yalnızca arkadaşına gönder. İkiniz de onayladıktan sonra o kişiyle durum paylaşımını aç. Sayaç başladığında arkadaşın **Çalışıyor** durumunu görür. Ders adın ve süren sende kalır.

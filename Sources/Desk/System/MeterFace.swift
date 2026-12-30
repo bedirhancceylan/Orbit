@@ -26,8 +26,8 @@ struct MeterSettings: View {
             return orbitText("CPU veya belleğe göre sırala. Bir satıra tıklayarak o anki ölçümü incele.",
                              "Sort by CPU or memory. Click a row to inspect that sample.")
         case .caffeine:
-            return orbitText("Kartın üst düğmesinden süreyi seç. Başlatıp onayladığında Mac boşta uyumaz. Ekran uyuyabilir.",
-                             "Choose a duration with the upper button. Start and confirm to prevent idle sleep. The display can sleep.")
+            return orbitText("Süreyi seç ve Başlat’a bas. Onayladığında Mac boşta uyumaz. Ekran yine uyuyabilir. Kartı kapatırsan oturum durur.",
+                             "Choose a duration and press Start. Confirm to prevent idle sleep. The display may still sleep. Closing the card stops this session.")
         case .storage:
             return orbitText("Çubuklar ve sayılar boş alanı gösterir. Bir diski seçip Finder’da aç.",
                              "Bars and labels show free space. Select a drive to open it in Finder.")
