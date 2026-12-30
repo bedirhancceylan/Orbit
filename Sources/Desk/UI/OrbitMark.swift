@@ -10,17 +10,12 @@ enum OrbitMark {
             defer { c.restoreGState() }
             c.translateBy(x: 10, y: 9)
             c.scaleBy(x: 0.0245, y: 0.0245)
-            c.rotate(by: 0.69)
+            c.rotate(by: 0.54)
             c.setFillColor(CGColor(gray: 0, alpha: 1))
-            c.saveGState()
-            c.addRect(CGRect(x: -490, y: -490, width: 980, height: 980))
-            c.addPath(oval(305, 0, 141, 141))
-            c.clip(using: .evenOdd)
-            c.addPath(oval(0, 0, 363, 254))
-            c.addPath(oval(6, 0, 229, 126))
+            let shapes = silhouette(small: true)
+            c.addPath(shapes.band)
             c.fillPath(using: .evenOdd)
-            c.restoreGState()
-            c.addPath(oval(305, 0, 82, 82))
+            c.addPath(shapes.sun)
             c.fillPath()
             return true
         }
@@ -31,6 +26,28 @@ enum OrbitMark {
 
     private static func oval(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGPath {
         CGPath(ellipseIn: CGRect(x: x - a, y: y - b, width: a * 2, height: b * 2), transform: nil)
+    }
+
+    // One continuous loop interrupted by the sun. The counter is offset to
+    // leave more weight on the leading edge, even in the menu bar template.
+    private static func silhouette(small: Bool) -> (band: CGPath, sun: CGPath) {
+        let band = CGMutablePath()
+        band.move(to: CGPoint(x: 267, y: 128))
+        band.addCurve(to: CGPoint(x: -342, y: -18),
+                      control1: CGPoint(x: 80, y: 399), control2: CGPoint(x: -342, y: 284))
+        band.addCurve(to: CGPoint(x: 278, y: -121),
+                      control1: CGPoint(x: -342, y: -339), control2: CGPoint(x: 99, y: -387))
+        band.addCurve(to: CGPoint(x: 108, y: -38),
+                      control1: CGPoint(x: 211, y: -116), control2: CGPoint(x: 156, y: -88))
+        band.addCurve(to: CGPoint(x: -185, y: -20),
+                      control1: CGPoint(x: 13, y: -179), control2: CGPoint(x: -185, y: -151))
+        band.addCurve(to: CGPoint(x: 105, y: 47),
+                      control1: CGPoint(x: -185, y: 121), control2: CGPoint(x: 1, y: 162))
+        band.addCurve(to: CGPoint(x: 267, y: 128),
+                      control1: CGPoint(x: 147, y: 92), control2: CGPoint(x: 202, y: 126))
+        band.closeSubpath()
+        let radius: CGFloat = small ? 100 : 94
+        return (band, oval(261, 5, radius, radius))
     }
 
     static func draw(_ c: CGContext, small: Bool = false) {
@@ -80,49 +97,40 @@ enum OrbitMark {
         plate.closeSubpath()
         c.addPath(plate)
         c.clip()
-        blend([color(0x24283d), color(0x0b0d19), color(0x181634)], 478, 930, 570, 132)
-        spot([color(0x3635ed, 0.33), color(0x111122, 0)], 320, 238, 425)
-        spot([color(0x3efcdf, 0.14), color(0x111122, 0)], 774, 771, 330)
+        blend([color(0x292431), color(0x14131B), color(0x211721)], 485, 960, 510, 80)
+        spot([color(0xff5500, 0.18), color(0xff5300, 0)], 306, 275, 415)
+        spot([color(0xffb432, 0.15), color(0xffb432, 0)], 754, 720, 285)
         c.saveGState()
         c.addPath(plate)
-        c.setLineWidth(small ? 17 : 9)
+        c.setLineWidth(small ? 16 : 8)
         c.replacePathWithStrokedPath()
         c.clip()
-        blend([color(0xffffff, 0.46), color(0xffffff, 0.08), color(0xadc6ff, 0.28)], 512, 905, 512, 100)
+        blend([color(0xffffff, 0.42), color(0xffdbb9, 0.04), color(0xffad80, 0.23)], 512, 905, 512, 100)
         c.restoreGState()
-        c.translateBy(x: 512, y: 512)
-        let scale: CGFloat = small ? 1.08 : 1
-        c.scaleBy(x: scale, y: scale)
-        c.rotate(by: 0.69)
-        // The dot and open ring remain separate when rendered at 16 px.
-        let ring = CGMutablePath()
-        ring.addPath(oval(0, 0, 363, 254))
-        ring.addPath(oval(small ? 0 : 14, 0, small ? 201 : 219, small ? 97 : 123))
-        c.saveGState()
-        c.addRect(CGRect(x: -512, y: -512, width: 1024, height: 1024))
-        c.addPath(oval(305, 0, small ? 143 : 127, small ? 143 : 127))
-        c.clip(using: .evenOdd)
-        mask(ring) {
-            blend([color(0xb15cff), color(0x525aff), color(0x1faaff), color(0x6bffdb)], -235, -232, 145, 249)
-            spot([color(0x1c1c87, 0.65), color(0x5542dc, 0)], -256, 51, 278)
-            if !small {
-                let fold = CGMutablePath()
-                fold.move(to: CGPoint(x: -363, y: 0))
-                fold.addCurve(
-                    to: CGPoint(x: -55, y: 113), control1: CGPoint(x: -333, y: 111),
-                    control2: CGPoint(x: -206, y: 144))
-                fold.addLine(to: CGPoint(x: 246, y: 0))
-                fold.addLine(to: CGPoint(x: 452, y: -20))
-                fold.addLine(to: CGPoint(x: 452, y: 304))
-                fold.addLine(to: CGPoint(x: -420, y: 310))
-                fold.closeSubpath()
-                mask(fold) { blend([color(0xd4fff9), color(0x3ae3da), color(0x5594ff)], 160, 196, -340, 46) }
-            }
 
+        c.translateBy(x: 512, y: 512)
+        let scale: CGFloat = small ? 1.06 : 1
+        c.scaleBy(x: scale, y: scale)
+        c.rotate(by: 0.54)
+        let shapes = silhouette(small: small)
+        mask(shapes.band) {
+            blend([color(0xff4900), color(0xff8b0b), color(0xffdc31), color(0xffef86)], -130, -252, 100, 247)
+            spot([color(0xc12c00, 0.83), color(0xef3800, 0)], -206, -1, 232)
+            let fold = CGMutablePath()
+            fold.move(to: CGPoint(x: -342, y: -18))
+            fold.addCurve(to: CGPoint(x: -55, y: 118),
+                          control1: CGPoint(x: -322, y: 110), control2: CGPoint(x: -127, y: 132))
+            fold.addLine(to: CGPoint(x: 111, y: 0))
+            fold.addLine(to: CGPoint(x: 369, y: 0))
+            fold.addLine(to: CGPoint(x: 369, y: 340))
+            fold.addLine(to: CGPoint(x: -370, y: 340))
+            fold.closeSubpath()
+            mask(fold) {
+                blend([color(0xff6908), color(0xffbc0a), color(0xffeb52)], -328, 18, 118, 243)
+            }
         }
-        c.restoreGState()
-        mask(oval(305, 0, small ? 92 : 80, small ? 92 : 80)) {
-            spot([color(0xf5ffb8), color(0xc5ff55), color(0x89f45e)], 293, 40, 121)
+        mask(shapes.sun) {
+            spot([color(0xffffac), color(0xffdf24), color(0xff9d08)], 251, 56, 136)
         }
     }
 }

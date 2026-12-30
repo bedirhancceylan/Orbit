@@ -1,7 +1,8 @@
-<p align="center"><img src="Docs/Showcase/assets/next/orbit-amber.webp" width="100%" alt="Orbit · macOS ve Windows için masaüstü widget’ları"></p>
+<p align="center"><img src="Docs/Showcase/assets/next/orbit-ekosistem.webp" width="100%" alt="Orbit · Masaüstü Widget Ekosistemi"></p>
 
-<p align="center"><strong>Takvimindeki boşluğu bul, odak turunu başlat, müziğini yönet.</strong><br>
-Orbit’le süreyi değiştir, belgeden metin kopyala veya sıradaki servisi gör. Hepsi masaüstünde.</p>
+<h1 align="center">Orbit · Masaüstü Widget Ekosistemi</h1>
+
+<p align="center">Takvimindeki boşluğu bul, odak turunu başlat ve müziğini masaüstünden yönet.</p>
 
 <p align="center">
   <a href="https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg"><strong>macOS için indir ↓</strong></a>
