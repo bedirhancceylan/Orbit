@@ -26,21 +26,59 @@ extension Tile {
     }
 }
 
+/// Disambiguate across the whole card, including files on other pages.
+/// Use only path components in memory. No file lookup or change to the stored paths.
+struct PersonalFileCaption: Equatable {
+    let name: String
+    let folder: String?
+    var spoken: String { folder.map { name + " · " + $0 } ?? name }
+
+    static func captions(for paths: [String]) -> [Self] {
+        let names = paths.map { ($0 as NSString).lastPathComponent }
+        var result = names.map { Self(name: $0, folder: nil) }
+        let groups = Dictionary(grouping: names.indices) { names[$0] }
+        for matches in groups.values where matches.count > 1 {
+            let folders = Dictionary(grouping: matches) { index in
+                let parent = (paths[index] as NSString).deletingLastPathComponent
+                return (parent as NSString).lastPathComponent
+            }
+            for (folder, indices) in folders {
+                // Same leaf folder in different trees: number siblings instead of exposing ancestors.
+                for (position, index) in indices.enumerated() {
+                    let context = indices.count == 1 ? folder : folder + " · " + String(position + 1)
+                    result[index] = Self(name: names[index], folder: context)
+                }
+            }
+        }
+        return result
+    }
+}
+
 struct PersonalFileOptions: View {
     @ObservedObject var tile: Tile
     var body: some View {
+        let paths = tile.personalPaths
+        let captions = PersonalFileCaption.captions(for: paths)
         VStack(alignment: .leading, spacing: 6) {
             Button(orbitText("Dosya ekle…", "Add files…")) { tile.choosePersonal() }
             Text(orbitText("Dosyaları karta sürükleyebilirsin. Karttan kaldırdığın dosya klasöründe kalır.",
                            "Drag files to the card. Removing one leaves the file in its folder."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            ForEach(tile.personalPaths, id: \.self) { path in
-                let name = (path as NSString).lastPathComponent
+            ForEach(Array(paths.enumerated()), id: \.element) { index, path in
+                let caption = captions[index]
                 HStack {
-                    Text(verbatim: name).lineLimit(1).truncationMode(.middle).help(path)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: caption.name)
+                        if let folder = caption.folder {
+                            Text(verbatim: folder).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    .lineLimit(1).truncationMode(.middle).help(path)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: caption.spoken))
                     Spacer()
                     Button(orbitText("Kaldır", "Remove")) { tile.personalPaths.removeAll { $0 == path } }
-                        .accessibilityLabel(orbitText("Karttan kaldır", "Remove from card") + " · " + name)
+                        .accessibilityLabel(orbitText("Karttan kaldır", "Remove from card") + " · " + caption.spoken)
                 }
             }
         }
@@ -56,6 +94,12 @@ struct PersonalFilePage {
         count = max(1, (items + 2) / 3)
         index = min(max(0, selected), count - 1)
         range = index * 3 ..< min(index * 3 + 3, items)
+    }
+
+    // Drops append. An earlier page or a full row must never suggest replacement.
+    func layout(receiving: Bool, reduced: Bool) -> (width: CGFloat, slot: Bool) {
+        let slot = receiving && !reduced && index == count - 1 && (1...2).contains(range.count)
+        return (222 / CGFloat(max(1, range.count + (slot ? 1 : 0))), slot)
     }
 
     func next(_ offset: Int) -> Int {
@@ -122,17 +166,21 @@ struct PersonalFiles: View {
         }.frame(height: 26)
     }
 
-    private func file(_ path: String, width: CGFloat) -> some View {
-        let name = (path as NSString).lastPathComponent
+    private func file(_ path: String, caption: PersonalFileCaption, width: CGFloat) -> some View {
         return Button { open(path) } label: {
-            VStack(spacing: 2) {
-                UtilityArtwork(kind: .document(name), side: 48)
-                Text(verbatim: name).font(.system(size: 11.8, weight: .medium))
-                    .lineLimit(1).truncationMode(.middle)
-            }.frame(width: width, height: 67)
+            VStack(spacing: caption.folder == nil ? 2 : 1) {
+                UtilityArtwork(kind: .document(caption.name), side: caption.folder == nil ? 48 : 34)
+                Text(verbatim: caption.name).font(.system(size: 12, weight: .medium))
+                if let folder = caption.folder {
+                    Text(verbatim: folder).font(.system(size: 12)).opacity(0.86)
+                }
+            }
+            .lineLimit(1).truncationMode(.middle)
+            .padding(.horizontal, 2)
+            .frame(width: width, height: 67)
         }
-        .help(tile.isPreview ? name : path)
-        .accessibilityLabel(name)
+        .help(tile.isPreview ? caption.spoken : path)
+        .accessibilityLabel(Text(verbatim: caption.spoken))
         .accessibilityHint(orbitText("Dosyayı açar", "Opens the file"))
     }
 
@@ -157,13 +205,26 @@ struct PersonalFiles: View {
 
     private func content(_ paths: [String]) -> some View {
         let files = PersonalFilePage(items: paths.count, selected: page)
+        let captions = PersonalFileCaption.captions(for: paths)
+        let layout = files.layout(receiving: receiving, reduced: reduced)
         return VStack(spacing: 4) {
             header(files, count: paths.count)
             if paths.isEmpty { empty }
             else {
                 HStack(spacing: 0) {
                     ForEach(files.range, id: \.self) { index in
-                        file(paths[index], width: 222 / CGFloat(files.range.count))
+                        file(paths[index], caption: captions[index], width: layout.width)
+                    }
+                    if layout.slot {
+                        Image(systemName: "arrow.down")
+                            .frame(width: layout.width - 8, height: 61)
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 11)
+                                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                            }
+                            .frame(width: layout.width, height: 67)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                            .transition(.opacity)
                     }
                 }.id(files.index).transition(.opacity)
             }
@@ -315,7 +376,10 @@ struct PersonalClipboard: View {
 
     private func copy(_ index: Int, line: String) {
         guard active, session.active, session.entries.indices.contains(index), session.entries[index] == line else { return }
-        workCopy(line)
+        guard workCopyConfirmed(line) else {
+            copiedIndex = nil
+            return
+        }
         session.copied()
         copiedIndex = index
     }

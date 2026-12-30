@@ -33,6 +33,8 @@ Desteklenen bir sahnenin animasyonunu durdurmak için karta sağ tıkla ve **Har
 
 Sık açtığın belgeleri klasik **Dosyalar** kartında tutabilirsin. [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md) ise başka bir uygulamaya taşıyacağın dosyaları toplamaya, önizlemeye, PDF Paketi oluşturmaya ve Palet çıkarmaya yarar. [Girdi ve sayfa sınırlarını](Work.md) işlemden önce kontrol et.
 
+Aynı adı taşıyan iki belge eklersen dosya adının yanında bulunduğu klasörü görürsün. Örneğin iki **Rapor.pdf** dosyasını **Ders** ve **Proje** klasörlerinden ayırt edebilirsin. Klasör adı da aynıysa kart bir sıra numarası ekler.
+
 Bir görselin veya kopyalamaya izin veren bir PDF’nin yazısını almak için [Metin Merceği](Showcase/cards/metin-mercegi.md) kartını kullan. Dosya cihazda işlenir. Sayfayı değiştirmek panoya yazmaz.
 
 ## Döviz ve hisseler
