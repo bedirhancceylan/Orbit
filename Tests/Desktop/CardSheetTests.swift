@@ -70,7 +70,7 @@ final class CardSheetTests:XCTestCase {
                     let draft=entry.draft(in:desk)
                     let size=CGSize(width:CatalogArtwork.width,height:CatalogArtwork.height(draft.size))
                     draft.scale=Double(CatalogArtwork.scale(draft.size))
-                    func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,Difference) {
+                    @MainActor func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,Difference) {
                         let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),
                                                size,settle:settle)
                         let card=try Self.image(ScaledFace(tile:draft,shadow:false).environment(\.catalogSampleTime,moment)
