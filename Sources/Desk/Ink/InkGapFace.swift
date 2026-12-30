@@ -179,10 +179,10 @@ struct InkGapFace:View {
     @FocusState private var handleFocus:Bool
     @State private var keyboardFocus=false
     @State private var input=""
-    @State private var typing=false
+    @State var typing=false
     @State private var changed=false
     @State private var decision:GapEndRequest?
-    @State private var inspecting=false
+    @State var inspecting=false
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
     @FocusState private var primaryFocus:Bool

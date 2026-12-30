@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -73,6 +75,70 @@ final class GapWindowTests:XCTestCase {
         @discardableResult func start(_ minutes:Int=25) -> Bool {desk.startGap(tile,minutes:minutes,at:now)}
         func advance(_ seconds:TimeInterval) {time.elapsed+=seconds}
         func update() {desk.focus.update(tile,at:now)}
+    }
+
+    /// The hours own their strip. No title, control or overlay may cover it.
+    @MainActor func testHoursStayVisibleInEveryStateAndLanguage() throws {
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        func other(_ s:Scenario,_ kind:Kind,_ options:[String:String]=[:]) {
+            let card=Tile(Record(kind:kind))
+            card.options=options
+            card.options["anchor"]=String(s.now.timeIntervalSince1970-960)
+            s.register(card)
+        }
+        struct State {
+            let name:String
+            var hour=14.0,typing=false,inspecting=false
+            var prepare:(Scenario)->Void={_ in}
+        }
+        let states:[State]=[
+            .init(name:"idle"),
+            .init(name:"event ahead",prepare:{$0.busy(55)}),
+            .init(name:"busy now",prepare:{$0.busy(-5)}),
+            .init(name:"entering a duration",typing:true),
+            .init(name:"details",inspecting:true,prepare:{$0.busy(55)}),
+            .init(name:"running",prepare:{$0.start();$0.advance(300);$0.update()}),
+            .init(name:"running details",inspecting:true,prepare:{$0.start();$0.advance(300);$0.update()}),
+            .init(name:"paused",prepare:{$0.start();$0.advance(300);$0.update();_=$0.desk.pauseGap($0.tile)}),
+            .init(name:"ended early",prepare:{ s in
+                s.start();s.advance(600);s.update()
+                if let request=s.desk.beginEndingGap(s.tile) {_=s.desk.confirmEndGap(s.tile,request:request)}
+            }),
+            .init(name:"pomodoro elsewhere",prepare:{other($0,.pomodoro,["focus":"48","rest":"5"])}),
+            .init(name:"stopwatch elsewhere",prepare:{other($0,.stopwatch)}),
+            .init(name:"across midnight",hour:23.6),
+            .init(name:"running across midnight",hour:23.6,prepare:{$0.start();$0.advance(300);$0.update()})
+        ]
+        let size=CGSize(width:320,height:168),colors=GapPalette(dark:true)
+        for english in [false,true] {
+            OrbitLanguage.snapshot=OrbitFormat(choice:english ? .english:.turkish,region:Locale(identifier:english ? "en_US":"tr_TR"))
+            for state in states {
+                let s=Scenario(CampusClock.date(2026,12,28,0)+state.hour*3600)
+                state.prepare(s)
+                let mirrored=s.tile.timer.phase == .ready || s.tile.timer.paused ? s.desk.gapBlocker(s.tile,at:s.now):nil
+                XCTAssertEqual(mirrored != nil,state.name.hasSuffix("elsewhere"),state.name)
+                let plan=s.plan,origin=mirrored.map{CounterTimeline($0,now:s.now).origin} ?? plan.origin
+                let face=InkGapFace(tile:s.tile,desk:s.desk,plan:plan,now:s.now,minutes:25,reference:s.now,visible:false,
+                                    refresh:{},typing:state.typing,inspecting:state.inspecting)
+                let hours=ZStack {
+                    colors.card
+                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:96)
+                }
+                let card=try CardSheetTests.image(face,size,scale:2),alone=try CardSheetTests.image(hours,size,scale:2)
+                let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData)
+                var ink=0,visible=0
+                for y in 176..<208 {
+                    for x in 0..<card.pixelsWide where b[y*alone.bytesPerRow+x*4]>110 {
+                        ink+=1
+                        if abs(Int(a[y*card.bytesPerRow+x*4])-Int(b[y*alone.bytesPerRow+x*4]))<48 {visible+=1}
+                    }
+                }
+                let name=state.name+(english ? " en":" tr")
+                XCTAssertGreaterThan(ink,400,name)
+                XCTAssertGreaterThan(Double(visible)/Double(max(1,ink)),0.97,name)
+            }
+        }
     }
 
     @MainActor func testNovaFindsRunningCopyAcrossProfilesStacksAndUnplacedCards() throws {
