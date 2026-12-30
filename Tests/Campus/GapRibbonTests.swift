@@ -100,4 +100,18 @@ final class GapRibbonTests:XCTestCase {
             XCTAssertNil(GapBusyDraft.minute(text))
         }
     }
+
+    func testPresetLengthMovesTheEndToTheRightDay() throws {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=TimeZone(secondsFromGMT:0)!
+        for (minute,first,second) in [(23*60+10,60,15),(22*60+45,30,60)] {
+            let base=Date(timeIntervalSince1970:Double(minute*60))
+            var draft=GapBusyDraft(at:base,format:OrbitFormat(choice:.english),calendar:calendar)
+            for length in [first,second,30] {
+                draft.setLength(length)
+                XCTAssertEqual(draft.interval?.duration,Double(length*60))
+                XCTAssertEqual(draft.length,length)
+            }
+        }
+    }
 }

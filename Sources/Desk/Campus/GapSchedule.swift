@@ -238,6 +238,8 @@ struct GapBusyDraft {
     mutating func setLength(_ minutes:Int) {
         guard let start=instant(true) else {return}
         let end=start+Double(minutes*60)
+        // The preset owns the end, including the day it falls on.
+        nextDay = !calendar.isDate(start,inSameDayAs:end)
         ends=format.time(end,zone:calendar.timeZone)
         endFold=choices(false).firstIndex(of:end) ?? 0
         length=minutes
