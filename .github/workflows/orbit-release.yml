@@ -37,7 +37,8 @@ jobs:
   mac:
     needs: windows
     if: github.repository == 'bedirhancceylan/Orbit' && github.ref == 'refs/heads/main' && vars.ORBIT_RELEASE_ENABLED == 'true'
-    runs-on: macos-26
+    # Use a separate hosted Mac pool on retry. Both build the same universal app.
+    runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 50
     environment: orbit-release
     outputs:
