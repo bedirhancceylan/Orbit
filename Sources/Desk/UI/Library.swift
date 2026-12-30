@@ -15,11 +15,12 @@ struct Frost: NSViewRepresentable {
 struct LegacyFace: View {
     @ObservedObject var tile: Tile
     var demo = false
+    @Environment(\.catalogSampleTime) private var catalogSampleTime
     @ViewBuilder var inside: some View {
         switch tile.kind {
         case .timer: Dial(tile: tile)
         case .clock, .simpleClock, .calendar, .flip, .word, .world, .stopwatch, .pomodoro, .countdown, .year, .day, .breaks, .breathe, .water, .map, .moon, .sun, .stars:
-            ClockTile(tile: tile)
+            ClockTile(tile: tile, instant: tile.isPreview && tile.kind == .simpleClock ? catalogSampleTime : nil)
         case .note, .quote, .photos, .apps, .shortcut, .home, .git, .reading, .clipboard, .dropZone, .folder, .trash, .calculator, .convert, .password, .toolbox, .dropTools, .terminal, .compare, .reminders, .music:
             WorkTile(tile: tile)
         case .battery, .energy, .system, .temperature, .devices, .cameraMic, .network, .disks, .ports, .timeMachine, .activity, .appTime, .speedTest, .audio, .servers:

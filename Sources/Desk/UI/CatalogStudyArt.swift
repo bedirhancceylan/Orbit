@@ -17,40 +17,12 @@ struct CatalogStudyArt:View {
     }
     @ViewBuilder var body:some View {
         switch entry {
-        case .panel(.timer):timer
+        case .panel(.timer):CatalogPanelSummary(entry:entry)
         case .panel(.three):tasks
         case .panel(.shuttle):shuttle
         case .panel(.friends):friends
         case .panel(.limits):limits
         default:EmptyView()
-        }
-    }
-    private var timer:some View {
-        VStack(spacing:9) {
-            HStack(spacing:14) {
-                ZStack {
-                    Circle().stroke(sky.opacity(0.19),lineWidth:6)
-                    Circle().trim(from:0,to:0.63).stroke(mint,style:StrokeStyle(lineWidth:6,lineCap:.round))
-                        .rotationEffect(.degrees(-90))
-                    Circle().stroke(sky.opacity(0.35+0.65*Double(pulse)),lineWidth:1.6)
-                        .frame(width:10+4*pulse,height:10+4*pulse).offset(y:-32).rotationEffect(.degrees(226.8))
-                    Image(systemName:"pause.fill").font(.system(size:20,weight:.bold)).foregroundStyle(mint)
-                }.frame(width:64,height:64)
-                VStack(alignment:.leading,spacing:0) {
-                    line(orbitText("Kalan süre","Time left"),14,dim,.medium)
-                    line("15:45",44).tracking(-1)
-                }.frame(width:159,alignment:.leading)
-            }.frame(height:81)
-            HStack(spacing:6) {
-                ForEach(Countdown.presets,id:\.self) { value in
-                    let selected=value==25
-                    Text(format.minutes(value)).font(.system(size:12,weight:.semibold))
-                        .lineLimit(1).minimumScaleFactor(0.82)
-                        .foregroundStyle(selected ? mint:dim)
-                        .frame(width:50,height:29)
-                        .background((selected ? mint:dim).opacity(selected ? 0.16:0.08),in:Capsule())
-                }
-            }
         }
     }
     private var tasks:some View {
@@ -124,17 +96,25 @@ struct CatalogStudyArt:View {
         }.frame(width:270)
     }
     private var shuttle:some View {
-        ZStack(alignment:.topLeading) {
+        let plan=CampusPlan.example
+        let trip=plan.window(at:CampusPlan.exampleMoment)
+        let zone=CampusClock.istanbul.timeZone
+        return ZStack(alignment:.topLeading) {
             RadialGradient(colors:[Color.rgb(0x1480ac).opacity(0.17),.clear],center:.init(x:0.79,y:0.46),startRadius:0,endRadius:79)
             CampusCoach().frame(width:139,height:108).offset(x:161,y:20)
-            line(orbitText("Kampüs → Kadıköy","Campus → Kadıköy"),16,sky).offset(x:22,y:20)
-            line(stamp(14,15),format.twelveHour ? 31:43).frame(width:148,height:49,alignment:.leading).offset(x:20,y:42)
-            line(orbitText("15 dk sonra çık","Leave in 15 min"),16,mint).offset(x:22,y:91)
-            HStack {
-                line(orbitText("Kalkış","Departure"),13,dim,.medium)
-                Spacer()
-                line(stamp(14,30),15)
-            }.frame(width:276).offset(x:22,y:134)
+            if let route=plan.current,let leave=trip.leave,let departure=trip.departures.first {
+                line(route.direction,16,sky).offset(x:22,y:20)
+                line(trip.headline,18,mint).frame(width:132,alignment:.leading).offset(x:22,y:48)
+                HStack(alignment:.firstTextBaseline,spacing:7) {
+                    line(orbitText("Çıkış","Leave"),13,dim,.medium)
+                    line(format.time(leave,zone:zone),format.twelveHour ? 21:26)
+                }.frame(width:145,alignment:.leading).offset(x:22,y:78)
+                HStack {
+                    line(orbitText("Kalkış","Departure"),13,dim,.medium)
+                    Spacer()
+                    line(format.time(departure,zone:zone),15)
+                }.frame(width:276).offset(x:22,y:134)
+            }
             Canvas { context,_ in
                 var path=Path()
                 path.move(to:.init(x:4,y:6));path.addLine(to:.init(x:276,y:6))

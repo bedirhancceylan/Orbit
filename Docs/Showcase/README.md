@@ -31,6 +31,12 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 Uzun bir indirme için süre ayır. Mac’in boşta uykuya geçmesini geçici olarak önle. Gerektiğinde süreyi uzat veya durdur.
 
+### [Kart ekle · 96 örnek görünüm](KatalogOrnekleri.md) · macOS
+
+[<img src="assets/screens/katalog-ornek-m079-tr.webp" width="320" alt="2,50 avro örnek kurla 2,85 ABD doları ediyor.">](KatalogOrnekleri.md)
+
+*Türkçe ve İngilizce · [Kartları örnek verilerle karşılaştır](KatalogOrnekleri.md)*
+
 ## [Yakınlar](cards/yakinlar.md) · macOS ve Windows
 
 Mac’te **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. Kodunu yalnızca arkadaşına gönder. İkiniz de onayladıktan sonra o kişiyle durum paylaşımını aç. Sayaç başladığında arkadaşın **Çalışıyor** durumunu görür. Ders adın ve süren sende kalır.
