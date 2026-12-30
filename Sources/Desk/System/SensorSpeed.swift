@@ -155,6 +155,9 @@ struct SensorSpeedFace: View {
                     Capsule().fill(p.sub).frame(width: index % 5 == 0 ? 2.6 : 1.3, height: index % 5 == 0 ? 10 : 5)
                         .offset(y: -38).rotationEffect(.degrees(-135 + 6.75 * Double(index)))
                 }
+                Circle().fill(p.aqua.opacity(active ? 0.18 : 0)).frame(width: 48, height: 48)
+                    .overlay(Circle().strokeBorder(p.aqua, lineWidth: active ? 1.5 : 0))
+                    .readingChange(active)
                 Image(systemName: active ? "ellipsis" : "arrow.up.arrow.down")
                     .font(.system(size: 21, weight: .bold)).foregroundStyle(p.aqua)
                 Capsule().fill(p.line).frame(width: 40, height: 4).offset(y: 30)

@@ -148,8 +148,8 @@ struct MarketCard<Content:View>:View {
     private var accent: Color { session.currency ? .rgb(0xffda81) : .rgb(0x76f1cf) }
     private var artworkPhase: Double { reduced || !visible ? 0 : phase }
     private func gleam() {
-        guard visible, !reduced, tile.isPreview || session.hasData else { return }
-        withAnimation(.easeInOut(duration: 0.86)) { phase = phase == 0 ? 1 : 0 }
+        guard visible, !reduced, !tile.isPreview, !session.currency, session.hasData else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { phase = phase == 0 ? 1 : 0 }
     }
     var body:some View {
         ZStack {
@@ -216,10 +216,15 @@ struct MarketCard<Content:View>:View {
         }
         .onChange(of:visible,initial:true) { _, next in
             if !tile.isPreview { session.observe(client,visible:next) }
-            if next { gleam() }
         }
-        .onChange(of:tile.options["pDownload"]) { _, _ in gleam() }
-        .onChange(of:tile.options["pBase"]) { _, _ in gleam() }
+        .onChange(of:tile.options["pQuote"]) { old, new in
+            // Re-fetching an unchanged quote must not look like a trade.
+            guard let old, let new,
+                  let a = try? JSONDecoder().decode(PersonalStock.self, from: Data(old.utf8)),
+                  let b = try? JSONDecoder().decode(PersonalStock.self, from: Data(new.utf8)),
+                  a.code == b.code, a.unit == b.unit, a.price != b.price || a.samples != b.samples else { return }
+            gleam()
+        }
         .onDisappear {
             visible = false
             if !tile.isPreview { session.observe(client,visible:false) }

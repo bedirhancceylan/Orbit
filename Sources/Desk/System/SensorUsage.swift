@@ -200,7 +200,8 @@ struct SensorUsageFace: View {
                     HStack {
                         Text(tracking ? now : paused).font(.system(size: 16, weight: .bold))
                         Spacer()
-                        Text(SystemText.duration(day.total)).font(.system(size: 18, weight: .bold)).foregroundStyle(p.mint)
+                        Text(SystemText.duration(day.total)).font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(p.mint).monospacedDigit()
                     }
                     let rows = day.top
                     let colors = [p.aqua, p.lilac, p.warm]
@@ -211,6 +212,7 @@ struct SensorUsageFace: View {
                             SystemProgramIcon(name: row.key, side: 20)
                             Text(row.key).frame(width: 73, alignment: .leading).truncationMode(.middle)
                             SystemBar(value: row.value / max(1, rows.first?.value ?? 1), color: colors[index], height: 8)
+                                .id(row.key)
                             Text(SystemText.duration(row.value)).monospacedDigit().frame(width: 88, alignment: .trailing)
                         }.font(.system(size: 12, weight: .medium)).frame(height: 21)
                     }

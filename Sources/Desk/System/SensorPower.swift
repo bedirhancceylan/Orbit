@@ -62,6 +62,7 @@ struct SensorBatteries: View {
                         VStack(spacing: 4) {
                             ZStack {
                                 SystemDial(value: battery.level, color: p.mint, stroke: 4)
+                                    .id(battery.symbol + ":" + battery.name)
                                 Image(systemName: battery.symbol).font(.system(size: 19, weight: .medium))
                             }.frame(width: 54, height: 54)
                                 .overlay(alignment: .bottomTrailing) {
@@ -84,6 +85,37 @@ struct SensorBatteries: View {
                 .accessibilityHint(count > 1 ? orbitText("Sonraki aygıtlar", "Next devices") : "")
                 .onChange(of: count) { _, n in page = min(page, max(0, n-1)) }
         }
+    }
+}
+
+/// Animate one charge boundary. Interpolating twenty independent widths
+/// would partially illuminate every crossed cell at the same time.
+struct BatteryCells: View, Animatable {
+    var level: Double
+    let empty: Color
+    var animatableData: Double {
+        get { level }
+        set { level = newValue }
+    }
+
+    static func fraction(at index: Int, level: Double) -> Double {
+        min(1, max(0, level * 20 - Double(index)))
+    }
+
+    var body: some View {
+        HStack(spacing: 2.8) {
+            ForEach(0..<20, id: \.self) { index in
+                GeometryReader { proxy in
+                    let fraction = Self.fraction(at: index, level: level)
+                    ZStack(alignment: .leading) {
+                        empty
+                        LinearGradient(colors: [InkColor.hex(0xACFFDA), InkColor.hex(0x31BB83)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(width: proxy.size.width * fraction)
+                    }.clipShape(RoundedRectangle(cornerRadius: 3))
+                }
+            }
+        }.accessibilityHidden(true)
     }
 }
 
@@ -136,19 +168,9 @@ struct SensorBattery: View {
                             Spacer(minLength: 6)
                             status
                         }
-                        HStack(spacing: 2.8) {
-                            ForEach(0..<20, id: \.self) { i in
-                                GeometryReader { proxy in
-                                    let fraction = min(1, max(0, level * 20 - Double(i)))
-                                    ZStack(alignment: .leading) {
-                                        p.plate
-                                        LinearGradient(colors: [InkColor.hex(0xACFFDA), InkColor.hex(0x31BB83)],
-                                                       startPoint: .top, endPoint: .bottom)
-                                            .frame(width: proxy.size.width * fraction)
-                                    }.clipShape(RoundedRectangle(cornerRadius: 3))
-                                }
-                            }
-                        }.frame(height: 66).animation(reduced ? nil : .easeOut(duration: 0.2), value: level)
+                        BatteryCells(level: level, empty: p.plate)
+                            .frame(height: 66)
+                            .animation(reduced ? nil : .easeOut(duration: 0.2), value: level)
                     }.padding(.horizontal, 19)
                 } else {
                     HStack(spacing: 22) {
@@ -190,6 +212,7 @@ struct SensorBattery: View {
                     .overlay(alignment: .top) { Color.white.opacity(0.47).frame(height: min(4, 98 * level)) }
                     .clipShape(core)
             }.frame(width: 54, height: 98).clipShape(core)
+                .readingChange(level)
             if source.charging {
                 Image(systemName: "bolt.fill").font(.system(size: 31, weight: .medium)).foregroundStyle(.white)
             } else if level == 1 {

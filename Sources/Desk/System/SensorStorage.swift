@@ -148,7 +148,8 @@ struct SensorStorage: View {
                     Text(disk.freeLabel).monospacedDigit().foregroundStyle(tint).layoutPriority(1)
                 }.font(.system(size: compact ? 12 : 13, weight: .semibold))
                 if let fraction = disk.freeFraction {
-                    SystemBar(value: fraction, color: tint, height: 6, instant: true)
+                    SystemBar(value: fraction, color: tint, height: 6)
+                        .id(disk.volumeID ?? disk.name)
                 }
             }.contentShape(Rectangle())
         }.disabled(MountedVolume(disk) == nil)
@@ -314,13 +315,21 @@ struct SensorDevices: View {
                     Image(systemName: symbol(row)).font(.system(size: 18, weight: .medium))
                         .foregroundStyle(palette[index % 4]).frame(width: 31, height: 31)
                         .background(p.plate, in: RoundedRectangle(cornerRadius: 9))
-                    Text(name).font(.system(size: 14, weight: .medium)).truncationMode(.middle)
-                    Spacer(minLength: 3)
-                    if row.fresh {
-                        Text(orbitText("Yeni", "New")).font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(p.mint).layoutPriority(1)
-                    } else if let value = row.localizedValue {
-                        Text(value).font(.system(size: compact ? 11 : 12, weight: .medium)).foregroundStyle(p.sub).layoutPriority(1)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9)
+                                .strokeBorder(p.mint, lineWidth: row.fresh ? 1.5 : 0)
+                                .readingChange(row.fresh)
+                        }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(name).font(.system(size: 14, weight: .medium)).truncationMode(.middle)
+                        if row.fresh {
+                            Text(orbitText("Yeni", "New")).font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(p.mint)
+                        }
+                    }
+                    Spacer(minLength: 2)
+                    if let value = row.localizedValue {
+                        Text(value).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).layoutPriority(1)
                     }
                 }.help([name, row.localizedValue].compactMap { $0 }.joined(separator: " · "))
             }

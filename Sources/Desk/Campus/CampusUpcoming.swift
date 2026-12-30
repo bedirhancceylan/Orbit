@@ -76,6 +76,7 @@ struct UpcomingFace: View {
                     VStack(alignment:.leading,spacing:3) {
                         HStack(alignment:.firstTextBaseline,spacing:5) {
                             Text(first.timeLeft(at:now))
+                                .readingChange(first.timeLeft(at:now), numbers: true)
                                 .font(.system(size:first.pastDue(at:now) ? 15:30,weight:.semibold,design:.rounded)).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.72)
                             Spacer(minLength:0)

@@ -46,6 +46,7 @@ struct SensorSystem: View {
                                     .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
                             }
                             SystemHistory(timeline: data.observations, key: primary.name, tint: p.resource(primary.name))
+                                .id(primary.name)
                         } else {
                             HStack(spacing: 8) {
                                 ForEach(metrics, id: \.name) { metric in
@@ -216,17 +217,30 @@ struct SensorCPU: View {
                 }.padding(.horizontal, 19)
             } else if value.cpu != nil {
                 Button(action: toggle) {
-                    VStack(spacing: 7) {
-                        if let stamp = held?.measuredAt { resume(stamp) }
-                        else {
-                            HStack {
+                    VStack(spacing: 4) {
+                        HStack(spacing: 6) {
+                            if let stamp = held?.measuredAt {
+                                Text(OrbitFormat.current.time(stamp))
+                                    .font(.system(size: 14, weight: .bold)).monospacedDigit()
+                                Text(SystemText.resume).font(.system(size: 12, weight: .bold))
+                                    .padding(.horizontal, 9).frame(height: 26)
+                                    .foregroundStyle(p.onMint).background(p.mint, in: Capsule())
+                            } else {
                                 Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
-                                Spacer()
-                                headline(value, size: 21).foregroundStyle(p.aqua)
                             }
+                            Spacer(minLength: 0)
+                            headline(value, size: 22).foregroundStyle(p.aqua)
                         }
                         SystemHistory(timeline: value.observations, key: "CPU", tint: p.aqua)
-                    }.padding(.horizontal, 14).padding(.vertical, 12).contentShape(Rectangle())
+                        HStack {
+                            let span = value.observations.measured("CPU")
+                            Text(SystemText.duration(Double(span)))
+                            Spacer()
+                            let peak = value.observations.points.compactMap { $0.values["CPU"] }.max()
+                            Text(orbitText("Tepe", "Peak") + " " + SystemText.percent(peak))
+                        }.font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(p.sub)
+                    }.padding(.horizontal, 15).padding(.vertical, 11)
+                        .lineLimit(1).minimumScaleFactor(0.85).contentShape(Rectangle())
                 }.accessibilityHint(action)
             } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
         }.foregroundStyle(p.text).buttonStyle(.plain)
@@ -290,6 +304,9 @@ struct SensorActivity: View {
     let compact: Bool
     @State var memory = false
     @State var selected: ProcessSample?
+    @State private var pointed = false
+    @State private var anchored: [ProcessSample]?
+    @FocusState private var focused: Int?
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
     var body: some View {
@@ -300,7 +317,8 @@ struct SensorActivity: View {
                     HStack {
                         Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
                         Spacer()
-                        Text(SystemText.percent(data.cpu)).foregroundStyle(p.aqua).font(.system(size: 17, weight: .bold))
+                        Text(SystemText.percent(data.cpu)).foregroundStyle(p.aqua)
+                            .font(.system(size: 18, weight: .bold)).monospacedDigit()
                         Button {
                             if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
                                 NSWorkspace.shared.open(app)
@@ -328,27 +346,47 @@ struct SensorActivity: View {
                 if !compact, !data.cores.isEmpty {
                     SensorCores(cores: data.cores).frame(height: 25)
                 }
-                let rows = memory ? data.topMemory : data.top
-                if rows.isEmpty { Text(orbitText("İşlemler gösterilemiyor", "Processes unavailable")).font(.system(size: 13)).foregroundStyle(p.sub) }
-                ForEach(rows.indices, id: \.self) { i in
-                    let item = rows[i]
-                    let sample = ProcessSample(program: item, memory: memory, time: data.measuredAt ?? .distantPast)
-                    Button {
-                        if data.measuredAt != nil { selected = sample }
-                    } label: {
-                        HStack(spacing: 9) {
-                            SystemProgramIcon(name: item.name, side: 22)
-                            Text(item.name).truncationMode(.tail)
-                            Spacer(minLength: 5)
-                            Text(sample.value).monospacedDigit().layoutPriority(1)
-                        }.font(.system(size: 14, weight: .medium)).frame(height: 22)
-                            .contentShape(Rectangle())
-                    }
-                }
+                processRows
                 Spacer(minLength: 0)
             }
         }.buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.82)
             .padding(compact ? 15 : 2).foregroundStyle(p.text)
+    }
+
+    /// Hover and keyboard focus must keep the sample that was offered.
+    /// Rows are snapshots. A change in rank must never retarget a click.
+    private var processRows: some View {
+        let current = (memory ? data.topMemory : data.top).map {
+            ProcessSample(program: $0, memory: memory, time: data.measuredAt ?? .distantPast)
+        }
+        let rows = (!current.isEmpty && anchored?.first?.memory == memory) ? anchored ?? current : current
+        return VStack(spacing: compact ? 4 : 2) {
+            if rows.isEmpty {
+                Text(orbitText("İşlemler gösterilemiyor", "Processes unavailable"))
+                    .font(.system(size: 13)).foregroundStyle(p.sub)
+            }
+            ForEach(rows.indices, id: \.self) { i in
+                let sample = rows[i]
+                Button {
+                    if sample.time != .distantPast { selected = sample }
+                } label: {
+                    HStack(spacing: 9) {
+                        SystemProgramIcon(name: sample.program.name, side: 22)
+                        Text(sample.program.name).truncationMode(.tail)
+                        Spacer(minLength: 5)
+                        Text(sample.value).monospacedDigit().layoutPriority(1)
+                    }.font(.system(size: 14, weight: .medium)).frame(height: 24)
+                        .contentShape(Rectangle())
+                }.focused($focused, equals: i)
+            }
+        }
+        .onHover { pointed = $0 }
+        .onChange(of: pointed || focused != nil) { _, holding in
+            anchored = holding && !current.isEmpty ? current : nil
+        }
+        .onChange(of: memory) { _, _ in anchored = nil }
+        .onChange(of: current.isEmpty) { _, empty in if empty { anchored = nil } }
+        .onDisappear { anchored = nil; pointed = false }
     }
 
     private func detail(_ sample: ProcessSample) -> some View {

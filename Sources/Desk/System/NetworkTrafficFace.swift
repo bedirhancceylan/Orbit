@@ -74,9 +74,10 @@ struct NetworkTrafficFace: View {
                 }
             }
             if frame.hasHistory {
-                NetworkHistory(frame: frame, colors: colors, compact: compact, edge: frame.now)
+                let cursor = frame.historyEdge
+                NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: cursor, edge: frame.now)
                     .frame(height: style.graphHeight)
-                    .animation(interactive && !reduced && frame.status == .active ? .easeOut(duration: 0.16) : nil,
+                    .animation(interactive && !reduced && cursor.previous != nil ? .easeOut(duration: 0.18) : nil,
                                value: frame.now)
                     .accessibilityHidden(true)
             } else if frame.status == .disconnected || frame.status == .unavailable {
@@ -169,6 +170,7 @@ private struct NetworkHistory: View, Animatable {
     let frame: NetworkTrafficFrame
     let colors: NetworkColors
     let compact: Bool
+    let cursor: ReadingEdge
     var edge: TimeInterval
     var animatableData: Double {
         get { edge }
@@ -192,8 +194,13 @@ private struct NetworkHistory: View, Animatable {
             for run in frame.runs {
                 let idle = run.allSatisfy { $0.peak == 0 }
                 for incoming in [true, false] where incoming || !idle {
-                    let points = run.map {
-                        frame.point($0, incoming: incoming, edge: edge, plot: plot)
+                    let time = cursor.time(at: edge)
+                    var points = run.map {
+                        frame.point($0, incoming: incoming, edge: time, plot: plot)
+                    }
+                    if time < frame.now, run.last?.end == frame.now, points.count > 1 {
+                        let i = points.count - 1
+                        points[i].y = cursor.reveal(points[i].y, from: points[i - 1].y, at: time)
                     }
                     guard let first = points.first, let last = points.last else { continue }
                     let color = idle ? colors.secondary.opacity(0.7) : (incoming ? colors.down : colors.up)
@@ -227,6 +234,14 @@ private struct NetworkHistory: View, Animatable {
 }
 
 extension NetworkTrafficFrame {
+    var historyEdge: ReadingEdge {
+        let previous = samples.dropLast().last
+        guard let last, last.end == now, let previous, last.follows(previous), hasActivity else {
+            return .init(now: now, previous: nil)
+        }
+        return .init(now: now, previous: previous.end)
+    }
+
     /// Separate subpaths preserve gaps for both stroke and gradient. Treat
     /// coincident zeroes as one neutral line even if a peak is still visible.
     var runs: [[Reading]] {

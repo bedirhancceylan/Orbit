@@ -2,6 +2,8 @@
 
 Bu widget’lar katalog önizlemesinde veri toplamıyor. Masaüstüne yerleşen paneller kendi örnekleme döngülerini başlatıyor. Pencere başka bir uygulamanın arkasındayken de örnekleme sürebilir. Kartın kaldırılması döngüyü sonlandırır. Panel kilidi yalnızca konumu korur.
 
+**Ölçümleri takip et.** Ağ kartında yeni ölçüm geldiğinde çizginin son bölümü yerine oturur. Bağlantı kesilmişse grafikte boşluk kalır. Pil kartında doluluk son ölçümü gösterir. Hareketi Azalt açıkken de aynı değerleri okuyabilirsin.
+
 ## Bu Mac’ten okunan bilgiler
 
 | Kart | Nasıl çalışır | Kapsam |

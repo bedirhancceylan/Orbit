@@ -430,10 +430,22 @@ extension SensorTests {
         }
         let sample = try XCTUnwrap(Speed.parse(#"{"dl_throughput":1,"ul_throughput":0,"base_rtt":true}"#))
         XCTAssertNil(sample.latency)
-        XCTAssertEqual(Speed.formatted(sample.down), orbitText("<0,1", "<0.1"))
-        XCTAssertEqual(Speed.formatted(sample.up), "0")
-        XCTAssertEqual(Speed.formatted(0.1), orbitText("0,1", "0.1"))
-        XCTAssertEqual(Speed.formatted(82.4), orbitText("82,4", "82.4"))
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        // System follows the region even when the display language is different.
+        let cases: [(OrbitLanguageChoice, String, String, String)] = [
+            (.system, "en", "tr_TR", ","),
+            (.system, "tr", "en_US", "."),
+            (.english, "en", "tr_TR", "."),
+            (.turkish, "tr", "en_US", ",")
+        ]
+        for (choice, language, region, separator) in cases {
+            OrbitLanguage.snapshot = OrbitFormat(choice: choice, languages: [language], region: Locale(identifier: region))
+            XCTAssertEqual(Speed.formatted(sample.down), "<0" + separator + "1")
+            XCTAssertEqual(Speed.formatted(sample.up), "0")
+            XCTAssertEqual(Speed.formatted(0.1), "0" + separator + "1")
+            XCTAssertEqual(Speed.formatted(82.4), "82" + separator + "4")
+        }
     }
 
     @MainActor func testStoppedAppUsageClearsAtMidnightWithoutAnotherReading() async throws {

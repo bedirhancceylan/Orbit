@@ -16,7 +16,8 @@ struct PersonalTimeFace: View {
     var body: some View {
         let city = date.zoneLabel
         HStack(spacing: 13) {
-            PersonalDial(parts: date.clock)
+            PersonalTick(date: date, reduced: reduced)
+                .id(date.calendar.timeZone.secondsFromGMT(for: date.date))
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
@@ -24,8 +25,6 @@ struct PersonalTimeFace: View {
                     .lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(Color.rgb(0x97e8fa))
                 Text(displayClock).font(.system(size: 32, weight: .bold, design: .rounded))
                     .lineLimit(1).monospacedDigit().minimumScaleFactor(0.78)
-                    .contentTransition(reduced ? .identity : .numericText())
-                    .animation(reduced ? nil : .easeOut(duration: 0.18), value: date.clock.minute)
                 Text(city == nil ? date.shortDate : date.format.date(date.date, zone: date.calendar.timeZone, template: "EEE d MMM"))
                     .font(.system(size: 13.5, weight: .medium)).opacity(0.85)
                     .lineLimit(1).minimumScaleFactor(0.78)
@@ -37,15 +36,42 @@ struct PersonalTimeFace: View {
     }
 }
 
-private struct PersonalDial: View {
+/// The periodic clock already suspends when hidden. Only smooth adjacent
+/// seconds. On wake, clock corrections or a UTC offset change, snap to now.
+struct PersonalTick: View {
+    let date: PersonalDateModel
+    let reduced: Bool
+    @State private var previous: TimeInterval?
+    static func advances(from old: TimeInterval?, to new: TimeInterval) -> Bool {
+        guard let old, old.isFinite, new.isFinite else { return false }
+        return new - old == 1
+    }
+
+    var body: some View {
+        let now = floor(date.date.timeIntervalSinceReferenceDate)
+        PersonalDial(parts: date.clock, target: now, edge: now)
+            .animation(!reduced && Self.advances(from: previous, to: now) ? .easeOut(duration: 0.18) : nil,
+                       value: now)
+            .onChange(of: now, initial: true) { _, new in previous = new }
+    }
+}
+
+private struct PersonalDial: View, Animatable {
     let parts: DateComponents
+    let target: TimeInterval
+    var edge: TimeInterval
+    var animatableData: Double {
+        get { edge }
+        set { edge = newValue }
+    }
 
     var body: some View {
         Canvas { context, size in
             let c = size.width/2
             let center = CGPoint(x: c,y: c)
-            let seconds = Double(parts.second ?? 0)
-            let minutes = Double(parts.minute ?? 0) + seconds/60
+            let mark = Double(parts.second ?? 0) + min(0, max(-1, edge - target))
+            let seconds = mark < 0 ? mark + 60 : mark
+            let minutes = Double(parts.minute ?? 0) + mark/60
             let hours = Double(parts.hour ?? 0)*5 + minutes/12
             let mint = Color.rgb(0x83ebf8)
             let amber = Color.rgb(0xffb768)

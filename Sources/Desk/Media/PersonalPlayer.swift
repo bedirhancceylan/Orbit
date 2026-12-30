@@ -95,7 +95,7 @@ struct PersonalPlayer: View {
                 Text(tile.musicSource?.rawValue ?? orbitText("Bağlan","Connect"))
                 Image(systemName:"chevron.down").font(.system(size:8,weight:.bold))
             }.font(.system(size:tile.musicSource == nil ? 13 : 11.5,weight:.semibold))
-                .padding(.horizontal,9).frame(height:tile.musicSource == nil ? 29 : 23)
+                .padding(.horizontal,9).frame(height:tile.musicSource == nil ? 29 : 28)
                 .background(tile.musicSource == nil ? Color.rgb(0x91f5d2) : Color.black.opacity(0.78),in:Capsule())
                 .foregroundStyle(tile.musicSource == nil ? Color.black : Color.white)
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -161,7 +161,7 @@ struct PersonalPlayer: View {
                     .font(.system(size:11.5)).opacity(0.8).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                 Button { player.send(.info) } label: {
                     Text(orbitText("Yeniden dene","Retry")).font(.system(size:11.5,weight:.semibold))
-                        .padding(.horizontal,10).frame(height:23).background(.white.opacity(0.13),in:Capsule())
+                        .padding(.horizontal,10).frame(height:28).background(.white.opacity(0.13),in:Capsule())
                 }.buttonStyle(.plain).disabled(player.pending)
             } else if tile.musicSource == nil {
                 Text("Music · Spotify").font(.system(size:12,weight:.medium)).opacity(0.86)

@@ -63,12 +63,14 @@ struct ForecastRadar: View {
                     .shadow(color:.black.opacity(0.9),radius:1,y:1)
             }.frame(width:live ? 124 : 134,alignment:.leading)
                 .offset(x:live ? 118 : 112,y:live ? 118 : 158)
+            let step = min(28,218 / CGFloat(max(1,model.captions.count)))
             HStack(spacing:0) {
                 ForEach(model.captions.indices,id:\.self) { i in
                     ForecastSelection(preview:!live) { selected = i } label: {
-                        Capsule().fill(item == i ? Color.rgb(0x1884F2) : .white.opacity(0.31))
-                            .frame(width:item == i ? 13 : 6,height:item == i ? 8 : 6)
-                            .frame(width:item == i ? 16 : 10,height:20)
+                        Capsule().fill(item == i ? Color.rgb(0x8DE3FF) : .white.opacity(0.62))
+                            .frame(width:min(step-1,item == i ? 13 : 5),height:item == i ? 8 : 5)
+                            .readingChange(item == i)
+                            .frame(width:step,height:26)
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                         .accessibilityLabel("Radar · " + label(i))
@@ -76,7 +78,7 @@ struct ForecastRadar: View {
                         .help(label(i))
                 }
             }.padding(.horizontal,7).background(.black.opacity(0.56),in:Capsule())
-                .frame(width:232).offset(x:10,y:194)
+                .frame(width:232).offset(x:10,y:190)
             Group {
                 if live {Link("RainViewer · Apple Maps",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
             }

@@ -70,6 +70,63 @@ enum SystemText {
     }
 }
 
+/// A single discrete change on a reading or its selected marker.
+/// No appearance timer or implicit animation on the surrounding panel.
+private struct ReadingChange<Value: Equatable>: ViewModifier {
+    let value: Value
+    let numbers: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduced || !numbers ? .identity : .numericText())
+            .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+    }
+}
+
+extension View {
+    func readingChange<Value: Equatable>(_ value: Value, numbers: Bool = false) -> some View {
+        modifier(ReadingChange(value: value, numbers: numbers))
+    }
+}
+
+/// Advance the viewport through just the latest connected segment. A gap,
+/// resumption or missing sample has no path to reveal and settles immediately.
+/// This affects geometry only. No intermediate reading is stored or announced.
+struct ReadingEdge {
+    let now: TimeInterval
+    let previous: TimeInterval?
+
+    init(now: TimeInterval, previous: TimeInterval?) {
+        self.now = now
+        if let previous, previous.isFinite, now.isFinite, previous < now {
+            self.previous = previous
+        } else {
+            self.previous = nil
+        }
+    }
+
+    func time(at edge: TimeInterval) -> TimeInterval {
+        guard let previous, edge.isFinite else { return now }
+        return min(now, max(previous, edge))
+    }
+
+    func reveal(_ target: CGFloat, from start: CGFloat?, at edge: TimeInterval) -> CGFloat {
+        guard let previous, let start, edge < now else { return target }
+        let t = (time(at: edge) - previous) / (now - previous)
+        return start + (target - start) * t
+    }
+}
+
+extension SensorTimeline {
+    func edge(for key: String) -> ReadingEdge {
+        guard let last = points.last else { return .init(now: 0, previous: nil) }
+        let previous = points.dropLast().last
+        let connected = last.span > 0 && previous?.values[key] != nil && last.values[key] != nil
+        return .init(now: last.time, previous: connected ? previous?.time : nil)
+    }
+}
+
 struct SystemBar: View {
     let value: Double?
     let color: Color
@@ -81,8 +138,8 @@ struct SystemBar: View {
         GeometryReader { size in
             ZStack(alignment: .leading) {
                 Capsule().fill(SystemPalette(scheme).plate)
-                if let value, value.isFinite, value > 0 {
-                    Capsule().fill(color).frame(width: size.size.width * min(1, value))
+                if let value, value.isFinite {
+                    Capsule().fill(color).frame(width: size.size.width * min(1, max(0, value)))
                 }
             }.clipShape(Capsule())
         }
@@ -101,8 +158,8 @@ struct SystemDial: View {
     var body: some View {
         ZStack {
             Circle().strokeBorder(SystemPalette(scheme).plate, lineWidth: stroke)
-            if let value, value.isFinite, value > 0 {
-                Circle().inset(by: stroke / 2).trim(from: 0, to: min(1, value))
+            if let value, value.isFinite {
+                Circle().inset(by: stroke / 2).trim(from: 0, to: min(1, max(0, value)))
                     .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
@@ -165,8 +222,10 @@ struct SystemPages: View {
             HStack(spacing: 0) {
                 ForEach(a..<b, id: \.self) { index in
                     Button { page = index } label: {
-                        Circle().fill(SystemPalette(scheme).text.opacity(page == index ? 1 : 0.5))
-                            .frame(width: 6, height: 6).frame(width: 18, height: 18).contentShape(Rectangle())
+                        Capsule().fill(SystemPalette(scheme).text.opacity(page == index ? 1 : 0.6))
+                            .frame(width: page == index ? 14 : 6, height: 6)
+                            .readingChange(page == index)
+                            .frame(width: 18, height: 18).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                         .accessibilityLabel(orbitText("Sayfa \(index+1) / \(count)", "Page \(index+1) of \(count)"))
                         .accessibilityAddTraits(page == index ? [.isSelected] : [])
@@ -182,10 +241,33 @@ struct SystemHistory: View {
     let tint: Color
     var scale = 1.0
     var centered = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        let edge = timeline.edge(for: key)
+        SystemTrace(timeline: timeline, key: key, tint: tint, scale: scale, centered: centered,
+                    edge: edge, time: edge.now)
+            .animation(reduced || edge.previous == nil ? nil : .easeOut(duration: 0.18), value: edge.now)
+    }
+}
+
+private struct SystemTrace: View, Animatable {
+    let timeline: SensorTimeline
+    let key: String
+    let tint: Color
+    let scale: Double
+    let centered: Bool
+    let edge: ReadingEdge
+    var time: TimeInterval
     @Environment(\.colorScheme) private var scheme
+    var animatableData: Double {
+        get { time }
+        set { time = newValue }
+    }
     var body: some View {
         Canvas { ctx, size in
-            guard let now = timeline.points.last?.time else { return }
+            guard !timeline.points.isEmpty, timeline.window > 0, scale > 0 else { return }
+            let now = edge.time(at: time)
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
             let zero = centered ? rect.midY : rect.maxY
             var baseline = Path()
@@ -193,11 +275,15 @@ struct SystemHistory: View {
             baseline.addLine(to: .init(x: rect.maxX, y: zero))
             ctx.stroke(baseline, with: .color(SystemPalette(scheme).line), lineWidth: 1)
             for run in timeline.runs(key) {
-                let points = run.compactMap { point -> CGPoint? in
+                var points = run.compactMap { point -> CGPoint? in
                     guard let value = point.values[key] else { return nil }
-                    let x = rect.maxX - rect.width * (now - point.time) / timeline.window
+                    let x = rect.maxX - rect.width * max(0, now - point.time) / timeline.window
                     let ratio = min(1, max(centered ? -1 : 0, value / scale))
                     return CGPoint(x: x, y: zero - rect.height * ratio / (centered ? 2 : 1))
+                }
+                if now < edge.now, run.last?.time == edge.now, points.count > 1 {
+                    let i = points.count - 1
+                    points[i].y = edge.reveal(points[i].y, from: points[i - 1].y, at: now)
                 }
                 guard let first = points.first, let end = points.last else { continue }
                 var path = Path()

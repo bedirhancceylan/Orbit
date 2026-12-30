@@ -42,10 +42,10 @@ struct DeskPowerFace:View {
                             if let power=battery?.level {
                                 Image(systemName:battery?.charging == true ? "bolt.fill":plugged ? "powerplug.fill":"battery.75percent")
                                     .foregroundStyle(battery?.charging == true ? Metrics.green:.white)
-                                Text(MeterReadings.percent(power)+"%")
+                                Text(SystemText.percent(power))
                             } else if plugged {Image(systemName:"powerplug.fill")}
-                        }.font(.system(size:11.5,weight:.semibold,design:.rounded)).monospacedDigit()
-                        .padding(.horizontal,12).frame(height:22).background(.black.opacity(0.34),in:Capsule()).padding(.bottom,9)
+                        }.font(.system(size:12,weight:.semibold,design:.rounded)).monospacedDigit()
+                        .padding(.horizontal,12).frame(height:22).background(.black.opacity(0.76),in:Capsule()).padding(.bottom,9)
                     }
                 }
             }
@@ -61,7 +61,9 @@ struct DeskPowerFace:View {
             }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) { _ in unlocked = false }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidBecomeActiveNotification)) { _ in unlocked = true }
-            .onChange(of:visible,initial:true){_,new in session.request(client,kind:.batteries,enabled:new,preview:false)}
+            .onChange(of: visible && awake && unlocked, initial: true) { _, active in
+                session.request(client, kind:.batteries, enabled:active, preview:false)
+            }
             .onDisappear {session.request(client,kind:.batteries,enabled:false,preview:false)}
         }
     }

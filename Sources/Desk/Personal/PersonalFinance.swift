@@ -283,6 +283,8 @@ struct PersonalCurrency:View {
                         Text(verbatim: value)
                             .font(.system(size: 18.5, weight: .medium, design: .rounded))
                             .monospacedDigit().minimumScaleFactor(0.64)
+                            .readingChange(value, numbers: true)
+                            .id(base + ":" + quote.0)
                     }
                     .frame(width: 144, height: row)
                     .overlay(alignment: .bottom) {

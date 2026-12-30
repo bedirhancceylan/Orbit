@@ -374,6 +374,7 @@ struct MeterCoffee: View {
                 if active {
                     GaugeRing(value:wake.fraction,color:colors.accent,width:2.5,track:colors.ink.opacity(0.10))
                         .frame(width:91,height:91)
+                        .readingChange(wake.fraction)
                 }
                 if let image=Self.cup {
                     Image(nsImage:image).resizable().frame(width:72,height:72)
@@ -426,6 +427,7 @@ struct MeterCoffee: View {
             } label: {
                 HStack(spacing:6) {
                     Text(minuteText(minutes)).font(.system(size:14,weight:.semibold)).monospacedDigit()
+                        .readingChange(minutes, numbers: true)
                         .foregroundStyle(colors.ink)
                     chevron
                 }.padding(.horizontal,9).frame(height:24)

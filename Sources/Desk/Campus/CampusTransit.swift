@@ -21,6 +21,16 @@ extension CampusPlan.Window {
     }
 }
 
+extension CampusPlan.Window {
+    /// This is time to leave in the next hour, never a bus position.
+    func departureProgress(at now: Date) -> Double? {
+        guard let leave, [.waiting, .tomorrow, .go, .reduced].contains(state) else { return nil }
+        let remaining = leave.timeIntervalSince(now)
+        guard remaining.isFinite, remaining < 3600 else { return nil }
+        return 1 - max(0, remaining) / 3600
+    }
+}
+
 struct ShuttleFace:View {
     @ObservedObject var tile:Tile
     var body:some View {
@@ -31,6 +41,18 @@ struct ShuttleFace:View {
         .frame(width:252,height:118)
         .task { if !tile.isPreview { tile.campus.validateAlert(tile) } }
     }
+    private func departureMarker(_ progress: Double, urgent: Bool) -> some View {
+        let color = urgent ? Metrics.amber : Metrics.cyan
+        return GeometryReader { proxy in
+            let width = max(0, proxy.size.width - 8)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.24)).frame(height: 2)
+                Capsule().fill(color).frame(width: width * progress + 4, height: 2)
+                Circle().fill(color).frame(width: 8, height: 8).offset(x: width * progress)
+            }.readingChange(progress)
+        }.frame(height: 8).padding(.top, 3).accessibilityHidden(true)
+    }
+
     private func face(_ model:CampusPlan,at now:Date) -> some View {
         let trip = model.window(at:now)
         let route = model.current
@@ -65,6 +87,10 @@ struct ShuttleFace:View {
                     .font(.system(size:trip.headline.count>16 ? 23.5:27,weight:.semibold,design:.rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
                     .foregroundStyle(urgent ? Metrics.amber:Color.white)
+                if let progress = trip.departureProgress(at: now) {
+                    departureMarker(progress, urgent: urgent)
+                        .id(trip.leave)
+                }
                 Spacer()
                 if available {
                     HStack(spacing:10) {

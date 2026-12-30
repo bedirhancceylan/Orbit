@@ -124,23 +124,17 @@ struct FinanceTrace: View, Animatable {
                 ruled.stroke(hatching, with: .linearGradient(
                     Gradient(colors: [bright.opacity(0.32), bright.opacity(0)]),
                     startPoint: .zero, endPoint: CGPoint(x: 0, y: box.maxY)), lineWidth: 0.6)
-                // A short, non-looping reflection follows the true price trace.
-                let x = CGFloat(phase) * (size.width + 44) - 22
-                let light = Gradient(colors: [bright.opacity(0), .white.opacity(0.95), bright.opacity(0)])
-                let shine = GraphicsContext.Shading.linearGradient(light,
-                    startPoint: CGPoint(x: x - 19, y: 0), endPoint: CGPoint(x: x + 19, y: 0))
                 let cap: CGLineCap = continuous ? .round : .butt
                 let stroke = StrokeStyle(lineWidth: 2.05, lineCap: cap, lineJoin: .round)
                 context.stroke(line, with: .color(dark.opacity(0.13)),
                                style: StrokeStyle(lineWidth: 5, lineCap: cap, lineJoin: .round))
                 context.stroke(line, with: .linearGradient(Gradient(colors: [dark, bright, bright]),
                     startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), style: stroke)
-                if pulse > 0.001 { context.stroke(line, with: shine, style: stroke) }
             }
             func disc(_ radius: CGFloat) -> Path {
                 Path(ellipseIn: CGRect(x: end.x-radius, y: end.y-radius, width: radius*2, height: radius*2))
             }
-            context.fill(disc(6.3 + CGFloat(pulse) * 1.4), with: .color(bright.opacity(0.18)))
+            context.fill(disc(6.3 + CGFloat(pulse) * 1.6), with: .color(bright.opacity(0.18 + pulse * 0.18)))
             context.fill(disc(3.3), with: .color(bright))
             context.fill(disc(1.5), with: .color(.white.opacity(0.9)))
         }.accessibilityHidden(true)
