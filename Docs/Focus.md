@@ -47,6 +47,12 @@ Saat 14.00’te Fizik, 14.10’da Matematik çalışmaya başladın. 14.15’te 
 
 Boşluğum’da 0,4 saniye çalışıp turu bitirirsen geçmişte **<1 sn** görürsün. Kayıtta 0,4 saniye korunur. Ayrı zamanlarda 0,6 ve 0,7 saniye çalıştıysan toplam 1,3 saniyedir ve ekranda **1 sn** görünür. Hiç çalışma süresi geçmediyse yeni kayıt oluşmaz.
 
+### Duraklatırken konuyu değiştirmek
+
+Fizik çalışırken 10. dakikada duraklatıp konuya Kimya yazdın. **Oturumlar** ayrıntısında 10 dakika Fizik görünür. Kimya, devam ettiğinde başlayacak konudur. Bu sırada ayrıntıyı okuyabilir, sonraki konuyu karttan değiştirebilirsin.
+
+Üç dakika daha çalışırsan aynı turda 10 dakika Fizik ve 3 dakika Kimya kaydedilir. Devam etmeden turu bitirirsen geçmişte yalnızca 10 dakika Fizik kalır.
+
 ## Çalışıyorum kartı
 
 Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.

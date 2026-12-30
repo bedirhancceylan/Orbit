@@ -254,6 +254,7 @@ private struct FocusSessionRow:View {
     @FocusState private var typing:Bool
 
     private var active:Bool {store.active(row.id)}
+    private var pending:Bool {store.hasPendingTopic(row)}
     private var status:String {
         if active {return orbitText("Devam ediyor","In progress")}
         if row.completed {return orbitText("Tamamlandı","Completed")}
@@ -265,7 +266,7 @@ private struct FocusSessionRow:View {
         return value<=store.allowedSeconds(row.id)
     }
     private var canSave:Bool {
-        validTime && !StudyTopic.clean(topic).isEmpty && (duration != initialTime || topic != row.label)
+        !pending && validTime && !StudyTopic.clean(topic).isEmpty && (duration != initialTime || topic != row.recordedTopic)
     }
     var body:some View {
         VStack(spacing:11) {
@@ -289,7 +290,7 @@ private struct FocusSessionRow:View {
                     Text(StudyTime.text(row.seconds,exact:true)).monospacedDigit().font(.system(size:14,weight:.semibold,design:.rounded))
                         .accessibilityLabel(StudyTime.spoken(row.seconds,exact:true))
                 }
-                if row.hasTopicHistory {
+                if row.hasTopicHistory || pending {
                     Button {detail=row} label:{
                         Image(systemName:"chevron.right").frame(width:26,height:26)
                             .background(accent.opacity(0.1),in:Circle()).foregroundStyle(accent)
@@ -299,7 +300,7 @@ private struct FocusSessionRow:View {
                     Button {
                         if editing {editing=false}
                         else {
-                            topic=row.label
+                            topic=row.recordedTopic
                             initialTime=StudyTime.input(row.seconds)
                             duration=initialTime
                             editing=true
@@ -314,7 +315,7 @@ private struct FocusSessionRow:View {
                         .accessibilityLabel(editing ? orbitText("İptal","Cancel"):orbitText("Oturumu düzenle","Edit session"))
                 }
             }
-            if editing && canEdit && !active && !row.hasTopicHistory {
+            if editing && canEdit && !active && !pending && !row.hasTopicHistory {
                 Divider()
                 Text(row.dayRange(zone:store.archive.calendar.timeZone)+" · "+orbitText("Turun tamamı","Full session"))
                     .font(.caption).foregroundStyle(.secondary)
@@ -343,6 +344,7 @@ private struct FocusSessionRow:View {
             .background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:12))
             .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(editing ? accent.opacity(0.5):Color.primary.opacity(0.06)).allowsHitTesting(false))
             .onChange(of:active) {_,running in if running {editing=false}}
+            .onChange(of:pending) {_,waiting in if waiting {editing=false}}
             .sheet(item:$detail) {snapshot in
                 FocusIntervalEditor(row:snapshot,store:store,canEdit:canEdit,accent:accent)
             }
@@ -361,7 +363,7 @@ private extension FocusEntry {
     var historyTitle:String {historyLabel(spoken:false)}
     func historyLabel(spoken:Bool)->String {
         let count=historyTopicCount
-        guard count>1 else{return StudyTopic.name(spans.isEmpty ? label:topic(at:0))}
+        guard count>1 else{return recordedTopic}
         return orbitText("\(count) konu","\(count) topics")+" · "+(spoken ? StudyTime.spoken(seconds):StudyTime.text(seconds))
     }
     func dayRange(zone:TimeZone)->String {
@@ -419,7 +421,7 @@ private struct FocusIntervalEditor:View {
         VStack(alignment:.leading,spacing:14) {
             HStack {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded))
+                    Text(row.historyTitle).font(.system(size:20,weight:.semibold,design:.rounded)).lineLimit(1).help(row.historyTitle)
                         .accessibilityLabel(row.historyLabel(spoken:true))
                     Text(row.dayRange(zone:zone)).foregroundStyle(.secondary)
                 }
@@ -447,12 +449,21 @@ private struct FocusIntervalEditor:View {
                             }.disabled(row.seconds<=1)
                         }
                     }
+                } else if row.hasQueuedTopic {
+                    let saved=row.recordedTopic,next=StudyTopic.name(row.label)
+                    Text(store.active(row.id) ? saved+" → "+next :
+                        orbitText("Kayıtlı süre \(saved) konusuna ait. Devam ettiğinde \(next) başlayacak.",
+                                  "The recorded time belongs to \(saved). \(next) will start when you resume."))
+                        .fixedSize(horizontal:false,vertical:true).foregroundStyle(.secondary)
                 } else {
                     Text(orbitText("Bu turda birden fazla konu var.","This session has multiple topics.")).foregroundStyle(.secondary)
                 }
             }
         }
-        .padding(20).frame(width:446,height:454)
+        .padding(20).frame(width:446,height:row.hasQueuedTopic ? 240:454)
+        .onChange(of:store.archive.sessions[row.id]) {_,updated in
+            if row.hasQueuedTopic && updated != row {dismiss()}
+        }
         .animation(reduce ? nil:.easeInOut(duration:0.16),value:selected)
         .onExitCommand {if selected != nil || shortening {cancel()} else {dismiss()}}
     }
@@ -462,25 +473,27 @@ private struct FocusIntervalEditor:View {
             LazyVStack(spacing:6) {
                 ForEach(row.spans.indices,id:\.self) {i in
                     let name=StudyTopic.name(row.topic(at:i))
-                    Button {
-                        topic=name;selected=i;typing=true
-                    } label:{
-                        HStack(spacing:10) {
-                            RoundedRectangle(cornerRadius:2).fill(accent.opacity(selected==i ? 1:0.28)).frame(width:4,height:32)
-                            VStack(alignment:.leading,spacing:3) {
-                                Text(name).fontWeight(.semibold).lineLimit(1).help(name)
-                                Text(stamp(i)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(length(row.spans[i].seconds)).monospacedDigit()
-                                .accessibilityLabel(StudyTime.spoken(row.spans[i].seconds,exact:true))
-                            if editable && !shortening {
-                                Image(systemName:selected==i ? "pencil.circle.fill":"pencil").foregroundStyle(accent)
-                            }
+                    let content=HStack(spacing:10) {
+                        RoundedRectangle(cornerRadius:2).fill(accent.opacity(selected==i ? 1:0.28)).frame(width:4,height:32)
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(name).fontWeight(.semibold).lineLimit(1).help(name)
+                            Text(stamp(i)).font(.caption).foregroundStyle(.secondary)
                         }
-                        .padding(10).background(selected==i ? accent.opacity(0.12):Color.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:11))
-                        .contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(!editable || shortening || failed)
+                        Spacer()
+                        Text(length(row.spans[i].seconds)).monospacedDigit()
+                            .accessibilityLabel(StudyTime.spoken(row.spans[i].seconds,exact:true))
+                        if editable && !shortening {
+                            Image(systemName:selected==i ? "pencil.circle.fill":"pencil").foregroundStyle(accent)
+                        }
+                    }
+                    .padding(10).background(selected==i ? accent.opacity(0.12):Color.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:11))
+                    .contentShape(Rectangle())
+                    if editable && !shortening && !failed {
+                        Button {topic=name;selected=i;typing=true} label:{content}
+                            .buttonStyle(.plain)
+                    } else {
+                        content.accessibilityElement(children:.combine)
+                    }
                 }
             }
         }

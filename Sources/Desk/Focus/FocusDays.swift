@@ -85,10 +85,7 @@ extension FocusStore {
             newest[key]=(time,name)
         }
         for row in archive.sessions.values {
-            include(row.label,at:row.spans.last?.end ?? row.started)
-            for (index,topic) in row.spanTopics ?? [:] where row.spans.indices.contains(index) {
-                include(topic,at:row.spans[index].end)
-            }
+            for i in row.spans.indices {include(row.topic(at:i),at:row.spans[i].end)}
         }
         let names=newest.values.sorted {$0.0==$1.0 ? $0.1<$1.1 : $0.0>$1.0}.map(\.1)
         recentNames=names

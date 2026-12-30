@@ -40,6 +40,11 @@ extension FocusEntry {
         return Set(spans.indices.map{StudyTopic.key(StudyTopic.name(topic(at:$0)))}).count
     }
     var hasTopicHistory:Bool {historyTopicCount>1}
+    var recordedTopic:String {StudyTopic.name(spans.isEmpty ? label:topic(at:0))}
+    var hasQueuedTopic:Bool {
+        !completed && !spans.isEmpty && spanTopics?.count==spans.count && !hasTopicHistory &&
+            StudyTopic.key(recordedTopic) != StudyTopic.key(StudyTopic.name(label))
+    }
 
     fileprivate func withHistory(_ kept:[StudySpan],renaming index:Int?=nil,to name:String="")->Self {
         // Capture labels before changing the fallback. The last surviving
@@ -111,7 +116,7 @@ struct FocusArchive: Codable, Equatable {
     var completedCount: Int { sessions.values.lazy.filter(\.completed).count }
     @discardableResult mutating func complete(_ entry: FocusEntry) -> Bool {
         guard entry.seconds > 0, sessions[entry.id]?.completed != true else { return false }
-        var finished = entry
+        var finished = entry.hasQueuedTopic ? entry.withHistory(entry.spans):entry
         finished.completed = true
         sessions[entry.id] = finished
         return true
@@ -555,7 +560,10 @@ final class FocusStore: ObservableObject {
             let elapsed = max(0,reading().awake - anchor.baseline.awake)
             record(anchor,elapsed:min(elapsed,anchor.left),done:false)
         }
-        if let id = tile.timer.runID, archive.sessions[id]?.seconds == 0 { archive.sessions[id] = nil }
+        if let id=tile.timer.runID,let row=archive.sessions[id] {
+            if row.seconds==0 {archive.sessions[id]=nil}
+            else if row.hasQueuedTopic {archive.sessions[id]=row.withHistory(row.spans)}
+        }
         previousTap[tile.id] = nil
         refreshLight()
     }
@@ -583,6 +591,13 @@ final class FocusStore: ObservableObject {
         return Int(min(Double(limit),available))
     }
 
+    func hasPendingTopic(_ row:FocusEntry)->Bool {
+        guard row.hasQueuedTopic else{return false}
+        if active(row.id) {return true}
+        guard let tile=suspended[row.id]?.tile else{return false}
+        return tile.timer.runID==row.id && tile.timer.paused
+    }
+
     func historyEditable(_ row:FocusEntry)->Bool {
         guard !active(row.id),row.hasTopicHistory,archive.sessions[row.id]==row else{return false}
         if let tile=suspended[row.id]?.tile,tile.timer.runID==row.id,tile.timer.paused {return false}
@@ -606,20 +621,32 @@ final class FocusStore: ObservableObject {
     }
     @discardableResult func rename(_ id:UUID,to text:String)->Bool {
         let name=StudyTopic.clean(text)
-        guard !name.isEmpty,!active(id),archive.sessions[id]?.hasTopicHistory==false else{return false}
+        guard !name.isEmpty,!active(id),var row=archive.sessions[id],
+              !row.hasTopicHistory,!hasPendingTopic(row) else{return false}
         if let tile=suspended[id]?.tile,tile.timer.runID==id,tile.timer.paused {
             tile.label=name
             tile.options["studyLabel"]=name
         }
-        archive.sessions[id]?.label=name
+        // All recorded spans belong to the same normalized topic, even if
+        // switching case or whitespace previously froze some spellings.
+        row.label=name
+        row.spanTopics=nil
+        archive.sessions[id]=row
         onChange?()
         return true
     }
     @discardableResult func correct(_ id:UUID,label:String,seconds:Int) -> Bool {
         let label=StudyTopic.clean(label)
-        guard !active(id), archive.sessions[id]?.hasTopicHistory==false, !label.isEmpty,
+        guard !active(id),let row=archive.sessions[id],!row.hasTopicHistory,!label.isEmpty,
               seconds > 0, seconds <= allowedSeconds(id) else { return false }
         var edited=archive
+        if hasPendingTopic(row) {
+            // Legacy interrupted-session recovery can shorten a paused
+            // interval with the same queued label. Never reassign any work.
+            guard label==row.label,Double(seconds)<=row.seconds else{return false}
+        } else {
+            edited.sessions[id]?.spanTopics=nil
+        }
         edited.correct(id,label:label,seconds:seconds)
         let instant=now()
         guard edited.sessions[id]?.spans.allSatisfy({$0.end<=instant})==true else {return false}
