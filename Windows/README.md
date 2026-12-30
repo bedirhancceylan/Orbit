@@ -19,9 +19,11 @@ Paketler yönetici erişimiyle kurulum yapmaz. Kaynağına güvenmediğin arşiv
 
 ## Seçki
 
-Ders odağı, Zamanlayıcı, Müzik, CPU ve bellek, Görevler ve AI Limitleri Seçki’de yer alır. **Tümü** görünümü kartları yedi başlıkta toplar. Pencere genişledikçe sütun sayısı artar. Önizlemeye klavyeyle odaklanıp Enter ile masaüstüne ekleyebilirsin. Örnek veri sadece önizlemededir. Müzik denetimleri Windows medya oturumunun desteklediği işlemlere bağlıdır. CPU çubukları son ölçümleri gösterir. Görevler kartındaki listeyi bu bilgisayarda düzenleyebilirsin. Mac’teki dört kartlık çalışma düzeni Windows’ta bulunmaz.
+Ders odağı, Zamanlayıcı, Müzik, CPU ve bellek, Görevler ve AI Limitleri Seçki’de yer alır. **Tümü** görünümü kartları yedi başlıkta toplar. Pencere genişledikçe sütun sayısı artar. Kart önizlemesine odaklanıp **Enter** tuşuna basarak ayrıntıyı aç. Masaüstüne eklemek için **+** düğmesini seç. Eklediğin karta **Karta git** ile dön. Örnek veri sadece önizlemededir. Müzik denetimleri Windows medya oturumunun desteklediği işlemlere bağlıdır. CPU çubukları son ölçümleri gösterir. Görevler kartındaki listeyi bu bilgisayarda düzenleyebilirsin. Mac’teki dört kartlık çalışma düzeni Windows’ta bulunmaz.
 
 Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema seç. Kayıtlı kartın kimliği, konumu ve kilidi korunur. **Ayarlar → Hareketi azalt** hareketli önizlemeyi, plak dönüşünü ve dekoratif hareketleri durdurur. Sayaçlar ve alarmlar çalışmaya devam eder. Aylık bütçe, Yıldızlar, Ay evresi ve Dönen küp kartları Tümü, arama ve Favoriler üzerinden erişilebilir.
+
+**Keyboard navigation** · Focus a card preview and press **Enter** to open its details. Select **+** to add it to the desktop. Choose **Show card** to return to a card you already added.
 
 ## Masaüstü
 
