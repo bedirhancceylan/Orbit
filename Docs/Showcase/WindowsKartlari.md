@@ -111,3 +111,11 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cl
 <img src="assets/windows-kartlari/muzik.png" width="320" alt="Örnek müzik kartında üç dakikalık parçanın bir dakika bir saniyesi geçmiş.">
 
 **Bağlan**’ı seç. **Oynatıcı bekleniyor** yazıyorsa Windows’ta desteklenen bir oynatıcıda parça başlat. Oynatıcı izin veriyorsa ilerleme çubuğunu istediğin noktaya sürükleyip bırak. Sürüklemeyi iptal etmek için **Esc**’ye bas.
+
+## İşlemci, bellek ve boş alan
+
+<img src="assets/windows-kartlari/cpu-bellek.png" width="286" alt="İşlemci yükü yüzde 38. Toplam 16 GiB belleğin 9,8 GiB’ı kullanılıyor."> <img src="assets/windows-kartlari/bos-alan.png" width="286" alt="Örnek C sürücüsünde yüzde 28, yani 143,2 GiB boş alan var.">
+
+**Sistem özeti** ile işlemci, bellek ve ölçülen sürücüyü karşılaştır. **CPU ve bellek** kartında son 12 işlemci ölçümünü soldan sağa oku. En yeni ölçüm sağdadır.
+
+**Bellek** kartı kullanılan RAM miktarını toplamla karşılaştırır. **Boş alan** kartındaki yüzde ise ölçülen sürücünün boş kısmını gösterir. Ölçüm alınamadığında görünen çizgi, değerin sıfır olduğu anlamına gelmez.

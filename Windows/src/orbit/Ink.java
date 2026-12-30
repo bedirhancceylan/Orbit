@@ -110,7 +110,7 @@ final class Ink {
     static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples){
         Color violet=new Color(0xc3a1ff);
         g.setFont(Tools.font(15));g.setColor(violet);g.drawString("CPU",10,23);
-        g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Math.round(state[0]*100)+"%",8,68);
+        g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Ui.percent(Math.round(state[0]*100)),8,68);
         int x=w-172;
         for(int i=0;i<12;i++){
             double n=samples[samples.length-12+i];
@@ -121,7 +121,7 @@ final class Ink {
             g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
         }
         g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
-        g.drawString(state[1]<0?"RAM   —":String.format("RAM    %.1f / %.1f GB",state[3],state[4]),10,h-31);
+        g.drawString(state[1]<0?"RAM   —":"RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
         for(int i=0;i<38;i++){
             g.setColor(i<Math.round(state[1]*38)?violet:new Color(0x32283c));
             g.fillRoundRect(10+i*(w-20)/38,h-21,6,12,3,3);

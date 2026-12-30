@@ -2,7 +2,8 @@ package orbit;
 
 import java.awt.*;
 import java.awt.geom.*;
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.*;
 import java.lang.management.ManagementFactory;
 import java.time.*;
 import java.util.Arrays;
@@ -20,67 +21,159 @@ final class ToolVisual {
     }
     private static void bar(Graphics2D g,int y,int w,double pct,Color tint){
         g.setColor(new Color(255,255,255,33));g.fillRoundRect(0,y,w,9,9,9);
-        if(pct<0)return;
-        g.setColor(tint);g.fillRoundRect(0,y,(int)(Math.min(pct,1)*w),9,9,9);
+        if(!(pct>0&&pct<=1))return;
+        g.setColor(tint);g.fillRoundRect(0,y,(int)Math.round(pct*w),9,9,9);
     }
-    static double[] sample(String kind){
+    // One unavailable counter must not blank the other two. A negative value is unknown, zero is a valid sample.
+    record Capacity(long total,long free){
+        boolean valid(){return total>0 && free>=0 && free<=total;}
+        double used(){return (total-free)/(double)total;}
+    }
+    interface Metrics{
+        double cpu();
+        Capacity memory();
+        Capacity disk();
+    }
+    private static final class Drive {
+        private static Path root(){
+            try{return Path.of(System.getProperty("java.home")).toAbsolutePath().getRoot();}
+            catch(RuntimeException unavailable){return null;}
+        }
+        static final Path root=root();
+        static String label(){return driveTitle(root==null?"":root.toString());}
+    }
+    // A strict drive letter is the only part of a filesystem name suitable for display.
+    static String driveTitle(String root){
+        return root.matches("[A-Za-z]:[/\\\\]?")?"Disk "+Character.toUpperCase(root.charAt(0))+":":"Disk";
+    }
+    static double diskShare(double free,double total,boolean overview){
+        if(!(total>0&&free>=0&&free<=total)||!Double.isFinite(total))return -1;
+        return overview?(total-free)/total:free/total;
+    }
+    static String diskHeading(String drive,boolean overview){
+        if(overview)return Ui.t("Disk kullanımı")+(drive.equals("Disk")?"":" · "+drive.substring(5));
+        if(Ui.en())drive=drive.replaceFirst("^Disk","Drive");
+        return Ui.t("Boş alan · ")+drive;
+    }
+    static String driveStatus(double ratio,double free,boolean attempted){
+        if(ratio<0)return attempted?Ui.t("Disk okunamadı"):Ui.t("Ölçüm bekleniyor");
+        return String.format(Ui.format(),Ui.t("%.1f GiB boş"),free);
+    }
+    private static final Metrics local=new Metrics(){
+        private com.sun.management.OperatingSystemMXBean os(){
+            return (com.sun.management.OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
+        }
+        public double cpu(){return os().getCpuLoad();}
+        public Capacity memory(){
+            var bean=os();
+            return new Capacity(bean.getTotalMemorySize(),bean.getFreeMemorySize());
+        }
+        public Capacity disk(){
+            if(Drive.root==null)return new Capacity(-1,-1);
+            try{
+                var store=Files.getFileStore(Drive.root);
+                return new Capacity(store.getTotalSpace(),store.getUnallocatedSpace());
+            }catch(IOException unavailable){return new Capacity(-1,-1);}
+        }
+    };
+    static double[] sample(String kind){return sample(kind,local);}
+    static double[] sample(String kind,Metrics source){
         double[] out={-1,-1,-1,-1,-1,-1,-1};
-        if(!kind.equals("disks")&&ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean bean){
-            if(!kind.equals("ram"))out[0]=bean.getCpuLoad();
-            if(!kind.equals("cpu")){
-                long total=bean.getTotalMemorySize(),free=bean.getFreeMemorySize();
-                if(total>0&&free>=0){out[1]=1-(double)free/total;out[3]=(total-free)/1073741824.0;out[4]=total/1073741824.0;}
+        if(!kind.equals("disks")&&!kind.equals("ram"))try{
+            double n=source.cpu();
+            if(n>=0&&n<=1)out[0]=n;
+        }catch(RuntimeException|LinkageError unavailable){/* unsupported counter */}
+        if(!kind.equals("disks")&&!kind.equals("cpu"))try{
+            Capacity m=source.memory();
+            if(m.valid()){
+                out[1]=m.used();out[3]=(m.total-m.free)/1073741824.0;out[4]=m.total/1073741824.0;
             }
-        }
-        if(kind.equals("disks")||kind.equals("system")){
-            File drive=new File(System.getProperty("java.home")).toPath().toAbsolutePath().getRoot().toFile();
-            long total=drive.getTotalSpace(),free=drive.getFreeSpace();
-            if(total>0){out[2]=1-(double)free/total;out[5]=free/1073741824.0;out[6]=total/1073741824.0;}
-        }
+        }catch(RuntimeException|LinkageError unavailable){/* unsupported memory source */}
+        if(kind.equals("disks")||kind.equals("system"))try{
+            Capacity d=source.disk();
+            if(d.valid()){
+                out[2]=d.used();out[5]=d.free/1073741824.0;out[6]=d.total/1073741824.0;
+            }
+        }catch(RuntimeException unavailable){/* unavailable drive */}
         return out;
     }
-    private static String percent(double ratio){return ratio>=0?"%"+Math.round(ratio*100):"—";}
+    static void append(double[] history,double next){
+        System.arraycopy(history,1,history,0,history.length-1);
+        history[history.length-1]=next;
+    }
+    static String capacityText(double used,double total){return String.format(Ui.format(),"%.1f / %.1f GiB",used,total);}
+    private static String percent(double ratio){return ratio>=0?Ui.percent(Math.round(ratio*100)):"—";}
+    static double[] history(boolean preview,double newest){
+        double[] samples=new double[40];Arrays.fill(samples,-1);
+        if(preview){
+            int[] history={18,25,22,33,39,48,48,32,26,17,12,14,18,26,33,21,
+                24,31,45,46,41,46,58,62,56,39,35,45,29,22,27};
+            for(int value:history)append(samples,value/100.);
+            append(samples,newest);
+        }
+        return samples;
+    }
     private static void monitor(Card c){
         boolean all=c.kind.equals("system");
         int index=switch(c.kind){case "ram"->1;case "disks"->2;default->0;};
-        String[] names={"İşlemci","Bellek","Orbit’in bulunduğu disk"};Color[] tones={blue,green,violet};
-        double[][] state={c.preview?new double[]{0.38,0.61,0.72,9.8,16,143.2,512}:new double[]{-1,-1,-1,-1,-1,-1,-1}};
-        double[] samples=new double[40];Arrays.fill(samples,-1);
-        if(c.preview)for(int i=0;i<40;i++)samples[i]=0.4+0.22*Math.sin(i*0.4)+0.08*Math.sin(i*1.7);
-        c.add(art((g,w,h)->{
-            double[] data=state[0];g.setFont(font(14));
+        String drive=c.preview?"Disk C:":(all||index==2)?Drive.label():"Disk";
+        Color[] tones={blue,violet,green};
+        boolean[] measured={c.preview};
+        double[][] state={c.preview?new double[]{0.38,9.8/16,0.75,9.8,16,128,512}:new double[]{-1,-1,-1,-1,-1,-1,-1}};
+        double[] samples=history(c.preview,state[0][0]);
+        var chart=art((g,w,h)->{
+            double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
             if(c.preview && index==0 && !all && Ink.demoTime(c)>0){
                 double t=Ink.demoTime(c)/1200.;
                 for(int i=0;i<samples.length;i++)samples[i]=.4+.22*Math.sin((i+t)*.4)+.08*Math.sin((i+t)*1.7);
                 data[0]=samples[samples.length-1];
             }
             if(Ink.active(c) && c.kind.equals("cpu")){Ink.monitor(g,w,h,data,samples);return;}
+            String[] names={all?Ui.t("İşlemci"):Ui.t("İşlemci yükü"),Ui.t("Bellek"),diskHeading(drive,all)};
             if(all){
                 for(int i=0;i<3;i++){
-                    int y=i*(h/3);g.setColor(white);g.drawString(names[i],0,y+18);
-                    g.setColor(tones[i]);g.drawString(percent(data[i]),w-45,y+18);bar(g,y+29,w,data[i],tones[i]);
+                    int y=i*(h/3);g.setColor(white);
+                    double share=i==2?diskShare(data[5],data[6],true):data[i];
+                    g.drawString(i==2&&measured[0]&&share<0?Ui.t("Disk okunamadı"):names[i],0,y+18);
+                    g.setColor(tones[i]);String value=percent(share);
+                    g.drawString(value,w-g.getFontMetrics().stringWidth(value),y+18);bar(g,y+29,w,share,tones[i]);
                 }
             }else{
-                g.setColor(faint);g.drawString(names[index],0,18);g.setColor(tones[index]);g.setFont(font(24));
-                g.drawString(percent(data[index]),w-80,22);
+                g.setColor(white);g.setFont(font(16));g.drawString(names[index],0,21);g.setColor(tones[index]);g.setFont(font(27));
+                double share=index==2?diskShare(data[5],data[6],false):data[index];
+                String current=percent(share);
+                g.drawString(current,w-g.getFontMetrics().stringWidth(current),25);
                 if(index==0){
                     for(int i=0;i<samples.length;i++){
-                        double bh=Math.max(3,samples[i]*(h-45));g.setColor(samples[i]<0?new Color(255,255,255,48):samples[i]>.85?coral:blue);
-                        g.fill(new RoundRectangle2D.Double(i*(w/40.),h-bh-4,5,bh,5,5));
+                        if(samples[i]<0)continue;
+                        double bh=Math.max(2,samples[i]*(h-45));
+                        Color tone=i==samples.length-1?green:samples[i]>.85?coral:blue;
+                        g.setPaint(new GradientPaint(0,h-4,tone.darker(),0,(float)(h-bh-4),tone));
+                        g.fill(new RoundRectangle2D.Double(i*(w/40.),h-bh-4,5.5,bh,5,5));
                     }
                 }else{
-                    double used=index==1?data[3]:data[6]-data[5];
-                    label(g,data[index]<0?"Ölçüm bekleniyor":String.format(tr,"%.1f / %.1f GiB",used,data[2*index+2]),w/2,64,25,white);
-                    label(g,"Kullanılan / Toplam",w/2,97,13,faint);
-                    bar(g,h-21,w,data[index],tones[index]);
+                    String value=index==2?driveStatus(share,data[5],measured[0]):
+                        share<0?Ui.t("Ölçüm bekleniyor"):capacityText(data[3],data[4]);
+                    int size=28;
+                    while(size>14&&g.getFontMetrics(font(size)).stringWidth(value)>w-4)size--;
+                    label(g,value,w/2,64,size,white);
+                    if(share>=0)label(g,index==2?String.format(Ui.format(),Ui.t("Toplam %.1f GiB"),data[6]):Ui.t("Kullanılan / Toplam"),w/2,97,13,faint);
+                    bar(g,h-21,w,share,tones[index]);
                 }
             }
-        }));
-        c.tick(index==2?10000:all?2500:1500,()->{
-            String source=Ink.active(c) && c.kind.equals("cpu")?"ink":c.kind;
-            c.async(()->sample(source),data->{
-            state[0]=data;System.arraycopy(samples,1,samples,0,samples.length-1);samples[samples.length-1]=data[0];c.repaint();
-        },()->{Arrays.fill(state[0],-1);Arrays.fill(samples,-1);c.repaint();});});
+        });
+        c.add(chart);
+        MetricHub.shared.watch(c,new MetricHub.Target(){
+            public void measured(double[] data){
+                measured[0]=true;state[0]=data;append(samples,data[0]);
+                if(all||index==2)chart.setToolTipText(data[2]>=0&&drive.equals("Disk")?Ui.t("Tek sürücü ölçüldü"):null);
+                c.repaint();
+            }
+            public void reset(){
+                measured[0]=false;chart.setToolTipText(null);
+                state[0]=new double[]{-1,-1,-1,-1,-1,-1,-1};Arrays.fill(samples,-1);c.repaint();
+            }
+        });
     }
     private static void water(Card c){
         JLabel title=text("",16,white);int[] n={0},target={0};

@@ -50,6 +50,7 @@ final class Nearby {
         sampled=-1;
         TimeCards.privacy(protect);
         MediaCard.privacy(protect);
+        MetricHub.shared.privacy(blocked||asleep);
         changed();
     }
     private void installEvents(){
