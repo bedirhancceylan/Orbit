@@ -213,10 +213,17 @@ final class TaskFocus {
     void cancel(){
         if(stage==Stage.CONFIRM){stage=Stage.PAUSED;save();}
         else if(stage==Stage.DRAFT){stage=Stage.LIST;row=-1;redraw.run();}
-        else if(stage==Stage.DONE){
-            if(card.data.keySet().removeIf(k->k.toString().startsWith(KEY))&&!card.closed())card.changed.run();
-            clock=null;id="";row=-1;recovered=0;stage=Stage.LIST;redraw.run();
-        }
+        else if(stage==Stage.DONE)clear();
+    }
+    boolean unverified(){return stage==Stage.UNVERIFIED;}
+    // Only an explicit request drops an unverifiable snapshot. The shared
+    // history file, including any row of this session, is left untouched.
+    void discard(){
+        if(stage==Stage.UNVERIFIED&&!card.closed()&&!concealed)clear();
+    }
+    private void clear(){
+        if(card.data.keySet().removeIf(k->k.toString().startsWith(KEY))&&!card.closed())card.changed.run();
+        clock=null;restored=null;id="";row=-1;recovered=0;stage=Stage.LIST;redraw.run();
     }
     boolean finish(){
         if(stage==Stage.UNVERIFIED)return false;

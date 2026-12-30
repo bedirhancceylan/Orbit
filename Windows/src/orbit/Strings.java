@@ -414,6 +414,11 @@ final class Strings {
         labels.put("Görev adı geri alınamadı.","The task name couldn’t be restored.");
         labels.put("%s Odak olarak kaydedildi.","%s saved under Focus.");
         labels.put("Kayıt doğrulanamadı.","Couldn’t verify the entry.");
+        labels.put("Turu bırak","Discard…");
+        labels.put("Kartı kaldır","Remove card");
+        labels.put("Turu sil","Delete session");
+        labels.put("Yarım kalan tur silinsin mi? Geçmişin korunur.","Delete unfinished session? History stays.");
+        labels.put("Bu karttaki doğrulanamayan tur silinecek. Kayıtlı geçmişin korunur.","The unverified session on this card will be deleted. Your saved history stays.");
         labels.put("Süre kaydedilemedi. Tekrar dene.","Can’t save time. Retry.");
         labels.put("Süre, etiket ve alarm sesi","Duration, label and alarm");
         labels.put("Sıfırla","Reset");

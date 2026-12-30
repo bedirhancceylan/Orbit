@@ -150,6 +150,16 @@ public final class TaskReviewTest {
             check(label(card,Ui.en()?"Couldn’t verify the entry.":"Kayıt doğrulanamadı."),"unverifiable "+route);
             check(find(card,JButton.class,Ui.t("Tekrar dene"))==null&&find(card,JButton.class,Ui.t("Bitti"))==null,"no loop");
             check(!t.finish()&&untouched.equals(data)&&Files.readString(file).equals(initial),"preserve both files");
+            // Leaving a session that can never be verified is explicit and reversible until confirmed.
+            click(card,"Turu bırak");Cards.layout(card);
+            check(untouched.equals(data)&&label(card,Ui.t("Yarım kalan tur silinsin mi? Geçmişin korunur.")),"ask before discarding");
+            click(card,"Vazgeç");Cards.layout(card);
+            check(t.unverified()&&untouched.equals(data),"declined discard");
+            click(card,"Turu bırak");click(card,"Turu sil");
+            check(t.stage()==TaskFocus.Stage.LIST&&!t.occupied()
+                &&data.stringPropertyNames().stream().noneMatch(k->k.startsWith(TaskFocus.KEY)),"card usable again "+route);
+            check(Files.readString(file).equals(initial),"discard leaves history alone");
+            t.draft(0);check(t.start("Yeni",60000),"new session after discard");advance(t,1);
         }else{
             if(route.equals("restore"))check(label(card,Ui.en()?"3 min saved under Focus.":"3 dk Odak olarak kaydedildi."),"verified generic topic");
             if(!same||!restart)check(t.stage()==TaskFocus.Stage.CONFIRM,"still needs confirmation");

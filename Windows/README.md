@@ -70,7 +70,7 @@ Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri kor
 
 Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv`, Çalışma ritmi hedefi `focus-goal.txt` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
 
-Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
+Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Görevler kartı **Kayıt doğrulanamadı.** diyorsa **Turu bırak** ile yarım kalan turu silip kartı yeniden kullanabilirsin. Kaydedilmiş geçmiş değişmez. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
 
 ### Yeni sürüm mevcut
 
