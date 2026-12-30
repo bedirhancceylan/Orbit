@@ -127,7 +127,7 @@ struct WorkLinks:View {
             }
             HStack(spacing:6) {
                 TextField(reading ? "https://…":orbitText("Kestirmenin tam adı","Exact shortcut name"),text:$draft)
-                    .textFieldStyle(.roundedBorder).disableAutocorrection(true).widgetInput()
+                    .textFieldStyle(.roundedBorder).disableAutocorrection(true).widgetInput().textEntry()
                     .onSubmit {append(draft)}
                 WorkButton(orbitText("Ekle","Add"),WorkInk.ice,symbol:"plus"){append(draft)}
                     .disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)

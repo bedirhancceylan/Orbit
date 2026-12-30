@@ -561,7 +561,6 @@ struct SourceTile: View {
             }
         }
         .allowsHitTesting(!tile.isPreview)
-        .focusDisabled(tile.isPreview)
         .task(id: automatic) {
             guard !tile.isPreview else{return}
             while automatic && !Task.isCancelled {

@@ -61,7 +61,7 @@ struct WorkCalculator:View {
                 TextField(orbitText("İşlem","Expression"),text:Binding(get:{input},set:change))
                     .textFieldStyle(.plain).multilineTextAlignment(.trailing)
                     .font(.system(size:18,weight:.medium)).monospacedDigit()
-                    .foregroundStyle(WorkInk.gray).widgetInput().onSubmit {calculate()}
+                    .foregroundStyle(WorkInk.gray).widgetInput().textEntry().onSubmit {calculate()}
                 if let error {Text(error.title).workType(16,WorkInk.ember,.medium)}
                 else if let confirmed {
                     Text(WorkMath.render(confirmed)).workType(28,WorkInk.mint,.semibold)

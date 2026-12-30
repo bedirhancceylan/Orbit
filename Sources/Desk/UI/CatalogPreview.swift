@@ -96,4 +96,5 @@ struct CatalogPreviewLayout {
 
 extension EnvironmentValues {
     @Entry var catalogSampleTime: Date? = nil
+    @Entry var cardExample = false
 }

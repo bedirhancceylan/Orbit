@@ -143,7 +143,7 @@ struct WorkConverter:View {
             }
             block(from,source:true) {
                 TextField(orbitText("Değer","Value"),text:number).textFieldStyle(.plain)
-                    .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput()
+                    .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput().textEntry()
                     .onSubmit {if let canonical {base=canonical;editing=nil}}
             }
             HStack(spacing:14) {

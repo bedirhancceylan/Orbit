@@ -127,7 +127,7 @@ struct WorkNote:View {
             }))
             .scrollContentBackground(.hidden)
             .focused($editing)
-            .widgetInput()
+            .widgetInput().textEntry()
             .font(font)
             .foregroundStyle(ink)
             .tint(.rgb(0x3f3c53))

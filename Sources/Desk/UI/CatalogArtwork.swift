@@ -26,13 +26,19 @@ extension Tile {
 }
 
 extension View {
-    /// A preview takes no clicks and no keyboard focus. An example keeps its
-    /// enabled look, because the card it stands for is not dimmed either.
+    /// A preview takes no clicks. An example keeps its enabled look, because
+    /// the card it stands for is not dimmed either.
     func inert(_ tile:Tile)->some View {
         disabled(tile.isPreview && !tile.showsExample)
             .allowsHitTesting(!tile.isPreview)
-            .focusDisabled(tile.isPreview)
     }
+    /// Keeps the keyboard out of the text of an example.
+    func textEntry()->some View {modifier(ExampleText())}
+}
+
+private struct ExampleText:ViewModifier {
+    @Environment(\.cardExample) private var example
+    func body(content:Content)->some View {content.disabled(example)}
 }
 
 /// The one view behind the catalog, the detail view and the design tests. It
