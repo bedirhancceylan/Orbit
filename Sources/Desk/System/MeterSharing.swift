@@ -166,7 +166,7 @@ private actor MeterWorker {
     }
 
     func refreshDevices() {
-        guard clients.values.contains(where: { $0.query == .devices || $0.query == .ports || $0.query == .audio }),
+        guard clients.values.contains(where: { $0.query == .devices || $0.query == .ports || $0.query == .audio || $0.query == .power }),
               latest != nil else { return }
         let now = ContinuousClock.now
         if let lastRefresh, lastRefresh.duration(to: now) < .milliseconds(800) { return }

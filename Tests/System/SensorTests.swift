@@ -532,3 +532,40 @@ extension SensorTests {
         usage.observe(id, visible: false)
     }
 }
+
+extension SensorTests {
+    func testPackTemperatureIsReadOnlyIfTheLegacySensorIsAbsent() {
+        var source=SystemReadings.Power()
+        source.applyBattery(["Temperature":3200]) { XCTFail("unnecessary pack lookup");return [] }
+        XCTAssertEqual(source.celsius,32)
+        source.applyBattery(["Temperature":false]) { [["BatteryData":["Temperature":3189,"VirtualTemperature":3250]]] }
+        XCTAssertEqual(source.celsius,31.89)
+        XCTAssertEqual(source.heat?.source,.pack)
+        source.applyBattery(["Temperature":Double.infinity]) {
+            [["BatteryData":["Temperature":3001]],["BatteryData":["Temperature":3220]],["BatteryData":["Temperature":99000]]]
+        }
+        XCTAssertEqual(source.heat?.values,[30.01,32.20])
+        XCTAssertEqual(source.celsius,32.2)
+        source.applyBattery([:]) { [["BatteryData":["VirtualTemperature":3240]]] }
+        XCTAssertEqual(source.heat?.source,.virtual)
+        XCTAssertEqual(source.celsius,32.4)
+        source.applyBattery([:]) { [["BatteryData":["Temperature":"3189"]]] }
+        XCTAssertNil(source.celsius)
+        source.hasBattery=false
+        source.applyBattery(["Temperature":3400]) { XCTFail("No internal battery");return [] }
+        XCTAssertNil(source.celsius)
+    }
+
+    func testTemperatureHistoryDoesNotBridgeMissingOrDifferentSources() {
+        var timeline=SensorTimeline()
+        var source=SystemReadings.Power()
+        for (index,input) in [3200,0,3300,0,0,3200].enumerated() {
+            source.applyBattery(input == 0 ? [:]:["Temperature":input]) {
+                index == 1 ? [["BatteryData":["Temperature":3190]]] : []
+            }
+            timeline.append(source.celsius.map{[source.temperatureKey:$0]} ?? [:],at:Double(index))
+        }
+        XCTAssertEqual(timeline.runs("temperature").map(\.count),[1,1,1])
+        XCTAssertEqual(timeline.runs("temperature.pack").map(\.count),[1])
+    }
+}

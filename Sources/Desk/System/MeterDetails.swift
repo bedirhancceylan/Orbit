@@ -90,7 +90,7 @@ struct SensorTool: View {
             case .battery: SensorBattery(source: data.powerSource ?? .init(), ink: false)
             case .devices: SensorInputs(data: data)
             case .energy: SensorEnergy(source: data.powerSource ?? .init(), timeline: data.observations)
-            case .temperature: SensorTemperature(data: data)
+            case .temperature: SensorTemperature(data: data, refresh: refresh)
             case .cameraMic: SensorPrivacyFace(privacy: data.privacy ?? .init())
             case .disks: SensorStorage(data: data, compact: false)
             case .ports: SensorDevices(data: data, compact: false, refresh: refresh)

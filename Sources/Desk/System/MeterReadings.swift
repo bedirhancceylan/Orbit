@@ -318,7 +318,7 @@ struct MeterSource {
             result.inputsUnavailable = input == nil
             result.powerSource = source
             result.peripherals = accessories
-            var telemetry = source.celsius.map { ["temperature": $0] } ?? [:]
+            var telemetry = source.celsius.map { [source.temperatureKey: $0] } ?? [:]
             telemetry["watts"] = source.netWatts
             observations.append(telemetry, at: Date.timeIntervalSinceReferenceDate, window: 300, maximumGap: 8)
             result.observations = observations

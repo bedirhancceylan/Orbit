@@ -12,7 +12,7 @@ Bu widget’lar katalog önizlemesinde veri toplamıyor. Masaüstüne yerleşen 
 | İşlemci yükü | Çekirdek başına çubuklar ve en yoğun üç işlem | CPU veya RAM düğmesiyle sırala. `ps` işlem başına CPU oranını verir, birden çok çekirdek kullanan bir işlem %100’ü aşabilir. RAM değeri RSS’tir. Komut satırı argümanları toplanmaz. |
 | Pil | IOKit güç kaynağı verileri | Dahili pilin yüzdesi ve sistem sağladığında kalan süre, adaptör gücü, döngü sayısı görünür. |
 | Pil gücü | AppleSmartBattery akım ve gerilim değerlerini çarpar | Pile giren veya çıkan net güç ve son 721 örnek (yaklaşık bir saat) görünür. Bu değer Mac’in toplam tüketimini veya elektrik maliyetini göstermez. |
-| Pil sıcaklığı | Pil sensörü ile macOS ısıl durumunu yan yana gösterir | Model pil sensörünü paylaşmayabilir. İşlemci sıcaklığı ve fan RPM ölçümü yoktur. |
+| [Pil sıcaklığı](Showcase/PilSicakligi.md) | Pil sensörünü, ölçüm geçmişini ve macOS ısıl durumunu gösterir | Model pil sensörünü paylaşmayabilir. İşlemci sıcaklığı ve fan RPM ölçümü yoktur. |
 | Giriş aygıtları | HID kayıtlarından USB ve Bluetooth cihazları | Desteklenen cihazlarda şarj yüzdesi görünür. Eşleştirme, bağlantı kesme ve tüm kulaklık modellerinin algılanması desteklenmez. |
 | USB ve ekranlar | IOUSBHostDevice, Core Graphics, IOKit adaptör bilgileri | Bildirilen USB bağlantı sınıfı, harici ekran çözünürlüğü ve adaptör kapasitesi görünür. Port başına tüketim ve boş port tespiti yoktur. |
 | Kamera ve mikrofon | Core Media IO çalışma bayrağı ve Core Audio ses girişini kullanan işlemler | İki saniyede bir kontrol edilir. Etkinliğin kart tarafından gözlendiği süre gösterilir. Sanal ses girişleri de sayılabilir. Kamera sahibini tanımlamaz. Kayıt almaz ve kullanım geçmişi yazmaz. |

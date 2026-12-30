@@ -356,57 +356,92 @@ struct SensorEnergy: View {
 
 struct SensorTemperature: View {
     let data: MeterReadings
-    @State var expanded = false
+    var refresh: (() -> Void)?
+    @State private var expanded = false
     @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let p = SystemPalette(scheme)
-        let state = data.powerSource?.thermalLabel
-        let missing = orbitText("Sıcaklık alınamadı", "Temperature unavailable")
-        let title = orbitText("Pil sıcaklığı", "Battery temperature")
-        let subtitle = orbitText("Sistemin ısıl durumu", "System thermal state")
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(title).font(.system(size: 16, weight: .bold))
-                Spacer(minLength: 4)
-                if let state {
-                    Button { expanded.toggle() } label: {
-                        HStack(spacing: 5) {
-                            if !expanded { Text(orbitText("Sistem", "System") + " · " + state) }
-                            Image(systemName: expanded ? "xmark" : "chevron.right")
-                                .font(.system(size: expanded ? 11 : 9, weight: .bold))
-                                .frame(width: expanded ? 24 : 9, height: 24)
-                                .background(expanded ? p.plate : .clear, in: Circle())
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                        .accessibilityLabel(expanded ? orbitText("Kapat", "Close") : subtitle + ", " + state)
-                }
-            }.lineLimit(1).minimumScaleFactor(0.78)
-            if let value = data.powerSource?.celsius {
-                Text(SystemText.one(value) + " °C").font(.system(size: 32, weight: .bold))
-                    .monospacedDigit().foregroundStyle(p.warm)
-                if !expanded || state == nil {
-                    let temperatures = data.observations.points.compactMap { $0.values["temperature"] }
-                    let peak = max(60, ceil((temperatures.max() ?? value) / 10) * 10)
-                    let centered = (temperatures.min() ?? value) < 0
-                    SystemHistory(timeline: data.observations, key: "temperature", tint: p.warm, scale: peak, centered: centered)
-                }
-            } else {
-                HStack(spacing: 10) {
-                    Text("—").font(.system(size: 30, weight: .bold))
-                    Text(missing).font(.system(size: 14, weight: .medium)).foregroundStyle(p.sub)
-                }
-            }
-            if let state, expanded {
-                Divider()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var p: SystemPalette { .init(scheme) }
+    private var source: SystemReadings.Power { data.powerSource ?? .init() }
+    private var title: String {
+        if source.heat?.source == .virtual { return orbitText("Tahmini pil sıcaklığı", "Estimated battery temp.") }
+        if (source.heat?.values.count ?? 0) > 1 { return orbitText("En sıcak sensör", "Warmest sensor") }
+        return orbitText("Pil sıcaklığı", "Battery temperature")
+    }
+    private var status: String {
+        guard let state = source.thermalLabel else { return orbitText("Ayrıntılar", "Details") }
+        return orbitText("Sistem · ", "System · ") + state
+    }
+    private func temperature(_ value: Double) -> String { SystemText.one(value) + " °C" }
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 16, weight: .bold)).layoutPriority(1)
+            Spacer(minLength: 0)
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 5) {
+                    if !expanded { Text(status) }
+                    Image(systemName: expanded ? "xmark" : "chevron.right").font(.system(size: 10, weight: .bold))
+                }.frame(minWidth: 24, minHeight: 24).contentShape(Rectangle())
+            }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
+                .accessibilityLabel(expanded ? orbitText("Kapat", "Close") : status)
+        }.lineLimit(1).minimumScaleFactor(0.76)
+    }
+    private var details: some View {
+        VStack(spacing: 5) {
+            if let state = source.thermalLabel {
                 HStack {
-                    Text(subtitle).font(.system(size: 14, weight: .semibold)).foregroundStyle(p.sub)
-                    Spacer(minLength: 4)
-                    Text(state).font(.system(size: 20, weight: .bold))
-                }.lineLimit(1).minimumScaleFactor(0.8)
+                    Text(orbitText("Sistemin ısıl durumu", "System thermal state")).foregroundStyle(p.sub)
+                    Spacer()
+                    Text(state)
+                }
             }
-            if expanded || data.powerSource?.celsius == nil { Spacer(minLength: 0) }
-        }.padding(3).foregroundStyle(p.text).frame(maxWidth: .infinity, alignment: .leading)
-            .onChange(of: state) { _, reading in if reading == nil { expanded = false } }
+            if let values = source.heat?.values, let low = values.min(), let high = values.max(), values.count > 1 {
+                HStack {
+                    Text(orbitText("\(values.count) sensör", "\(values.count) sensors")).foregroundStyle(p.sub)
+                    Spacer()
+                    Text(SystemText.one(low) + "–" + temperature(high))
+                }
+            }
+            if source.celsius != nil, let last = data.observations.points.last, last.values[source.temperatureKey] != nil {
+                HStack {
+                    Text(orbitText("Son ölçüm", "Last reading")).foregroundStyle(p.sub)
+                    Spacer()
+                    Text(OrbitFormat.current.time(Date(timeIntervalSinceReferenceDate:last.time), seconds:true))
+                }
+            }
+        }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+    }
+    private func chart(_ value: Double) -> some View {
+        let key = source.temperatureKey
+        let samples = data.observations.points.compactMap { $0.values[key] }
+        let peak = max(10, ceil((samples.max() ?? value) / 5) * 5 + 5)
+        return SystemHistory(timeline:data.observations, key:key, tint:p.warm,
+                             scale:peak, centered:(samples.min() ?? value) < 0)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            header
+            if let value = source.celsius {
+                Text(temperature(value)).font(.system(size: expanded ? 26 : 35, weight: .bold, design:.rounded))
+                    .monospacedDigit().foregroundStyle(p.warm).readingChange(value, numbers:true)
+                if !expanded { chart(value) }
+            } else {
+                let absent = source.hasBattery == false
+                HStack(spacing: 8) {
+                    Image(systemName: absent ? "bolt.slash" : "thermometer.medium").foregroundStyle(p.warm)
+                    Text(absent ? orbitText("Dahili pil yok", "No built-in battery")
+                                : orbitText("Pil sıcaklığı okunamadı", "Can’t read battery temperature"))
+                        .font(.system(size: 14, weight: .medium)).lineLimit(2).minimumScaleFactor(0.82)
+                    if !absent, let refresh {
+                        Button(action:refresh) {
+                            Image(systemName:"arrow.clockwise").frame(width:30,height:30).background(p.plate,in:Circle())
+                        }.buttonStyle(.plain).accessibilityLabel(orbitText("Yeniden dene","Retry"))
+                            .help(orbitText("Yeniden dene","Retry"))
+                    }
+                }
+            }
+            if expanded { details }
+            if expanded || source.celsius == nil { Spacer(minLength:0) }
+        }.padding(3).foregroundStyle(p.text).frame(maxWidth:.infinity,alignment:.leading)
+            .animation(reduced ? nil : .easeInOut(duration:0.18),value:expanded)
     }
 }
