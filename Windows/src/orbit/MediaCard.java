@@ -419,7 +419,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             Shape old=g.getClip();
             boolean ink=Ink.active(this);
             Snapshot shown=current;
-            if(catalogPreview)shown=new Snapshot("Sunlit","Mira West",(61000+(ink?0:Ink.demoTime(this)))%180000,180000,true,true,true,true,false,true,null,1);
+            if(catalogPreview)shown=new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,false,true,null,1);
             if(ink) {
                 double position=shown==null?0:shown.position;
                 if(!catalogPreview && shown!=null && shown.playing)position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);

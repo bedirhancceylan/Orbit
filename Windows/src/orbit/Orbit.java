@@ -37,7 +37,7 @@ public final class Orbit implements Gallery.Host {
                 if(!gallery.query.getText().isEmpty()||gallery.query.hasFocus())return;
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);g.setColor(Cards.muted);
                 g.setFont(gallery.query.getFont().deriveFont(12f));
-                g.drawString("Widget ara     Ctrl + F",1,(gallery.query.getHeight()+9)/2);g.dispose();
+                g.drawString(Ui.t(gallery.active.equals("Masaüstünde")?"Ekli kartlarda ara":"Widget ara")+"     Ctrl + F",1,(gallery.query.getHeight()+9)/2);g.dispose();
             }
         });
     }
@@ -109,7 +109,11 @@ public final class Orbit implements Gallery.Host {
             public void windowIconified(WindowEvent event){if(tray!=null)hideCatalog();gallery.syncMotion();}
             public void windowDeiconified(WindowEvent event){gallery.syncMotion();}
         });
-        writer=new Writer(board,()->status("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et."));
+        frame.addWindowFocusListener(new WindowAdapter(){
+            public void windowGainedFocus(WindowEvent event){gallery.foreground(true);}
+            public void windowLostFocus(WindowEvent event){gallery.foreground(false);}
+        });
+        writer=new Writer(board,()->status(Ui.t("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et.")));
         desktop=new WindowsDesktop(this);
         tray=installTray();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::shortcut);
@@ -142,8 +146,7 @@ public final class Orbit implements Gallery.Host {
         for(int i=0;i<3;i++){
             JButton b=Gallery.glyph(names[i],hints[i],i==1?this::maximize:this::hideCatalog);
             b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
-            b.setBackground(title.getBackground());b.setForeground(Cards.muted);b.setToolTipText(hints[i]);
-            b.getAccessibleContext().setAccessibleName(hints[i]);buttons.add(b);
+            b.setBackground(title.getBackground());b.setForeground(Cards.muted);buttons.add(b);
         }
         title.add(buttons,BorderLayout.EAST);pane.add(title,BorderLayout.NORTH);
         MouseAdapter drag=new MouseAdapter(){
@@ -220,12 +223,13 @@ public final class Orbit implements Gallery.Host {
         if(tray!=null)frame.setVisible(false);
         else frame.setExtendedState(Frame.ICONIFIED);
     }
+    @Override public void showCard(UUID id){desktop.showCard(id);}
     @Override public void addCard(String kind,Point where){desktop.add(kind,where);}
     @Override public void ghost(String kind,Point where,BufferedImage image){desktop.ghost(kind,where,image);}
     @Override public void cancel(){desktop.cancel();}
     @Override public void favorite(String kind){
         if(!board.stars.add(kind))board.stars.remove(kind);
-        gallery.refresh();changed();
+        gallery.refresh();if(board.stars.contains(kind))gallery.starred(kind);changed();
     }
     @Override public void arrange(){desktop.arrange();}
     @Override public void undo(){desktop.cancel();desktop.undo();}
@@ -237,7 +241,13 @@ public final class Orbit implements Gallery.Host {
     @Override public void icons(boolean on){
         board.protectIcons=on;changed();
         desktop.placementSettingsChanged();
-        status(on?"Yerleştirmede Explorer simgeleri korunuyor.":"Yerleştirmede yalnızca kartlar korunuyor.");
+        status(on?Ui.t("Yerleştirmede Explorer simgeleri korunuyor."):Ui.t("Yerleştirmede yalnızca kartlar korunuyor."));
+    }
+    @Override public void language(Ui.Mode mode){
+        if(board.language==mode&&mode!=Ui.Mode.SYSTEM)return;
+        board.language=mode;
+        Ui.activate(mode);
+        if(writer!=null)writer.schedule(board.snapshot());
     }
     @Override public void reduceMotion(boolean on) {
         board.reduceMotion=on;Ink.reduced=on||Ui.reduced();

@@ -36,14 +36,21 @@ public final class StudioTest {
                 }
             }finally{Cards.dispose(key,(JComponent)card.getComponent(0));}
         }
-        for(String kind:List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.limits","breathe","weather","timer","stopwatch","music","stars","cube","water","nearby")){
-            var card=Cards.sample(kind);var sample=(JComponent)card.getComponent(0);
+        for(String kind:Ink.catalog){
+            var card=Poster.surface(kind);var sample=(JComponent)card.getComponent(0);
             try{
-                var still=render(card,1);
-                sample.putClientProperty("ink.demo",14758L);var next=render(card,1);
+                var still=render(card,1);Poster.motion(sample,kind,.9);var next=render(card,1);
+                var g=next.createGraphics();Poster.accent(g,kind,.9);g.dispose();
                 int moved=0;
                 for(int y=0;y<next.getHeight();y++)for(int x=0;x<next.getWidth();x++)if(next.getRGB(x,y)!=still.getRGB(x,y))moved++;
                 check(moved>24,"frozen preview "+kind);
+                Ink.reduced=true;
+                try{
+                    Poster.motion(sample,kind,.9);var reduced=render(card,1);
+                    var plain=reduced.createGraphics();Poster.accent(plain,kind,.9);plain.dispose();
+                    for(int y=0;y<185;y++)for(int x=0;x<352;x++)
+                        if(still.getRGB(x,y)!=reduced.getRGB(x,y))throw new AssertionError("reduced "+kind);
+                }finally{Ink.reduced=false;}
             }finally{Cards.dispose(kind,sample);}
         }
     }
@@ -90,6 +97,6 @@ public final class StudioTest {
         try(Board b=new Board(root)){
             SwingUtilities.invokeAndWait(()->{cards();gallery(b);});icons();
         }finally{Files.deleteIfExists(root.resolve("orbit.lock"));Files.delete(root);}
-        System.out.println("Studio · 47 faces × 4 scales, 14 animated previews, 5 widths, 9 ICO entries passed");
+        System.out.println("Studio · 47 faces × 4 scales, 47 animated previews, 5 widths, 9 ICO entries passed");
     }
 }

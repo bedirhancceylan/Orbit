@@ -139,3 +139,11 @@ Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cl
 Zamanlayıcı ve kronometre de çalışma durumunu tetikleyebilir. Konu, dosya ve günlük toplam gönderilmez. Aktarım dış bir hizmet kullanır. Bağlantı kesilirse önceki durum kısa süre daha görünebilir.
 
 **Kartı gizlemek paylaşımı durdurmaz.** Eşleşmeyi koruyarak bir kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç.
+
+## Galeride kart bulma
+
+<img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması analog, dijital ve kartlı saat gibi seçenekleri gösteriyor.">
+
+**Ayarlar → Dil** ile arayüz dilini seç. Galeride **Seçki** altı siyah kart görünümünü bir araya getirir. **Tümü** bölümünde 41 kart türü ve altı Seçki görünümüyle toplam **47 seçenek** vardır.
+
+Aramaya “saat” yaz. **Dünya saati**’ni bulup **+** ile masaüstüne ekle. Sonra **Masaüstünde**’yi aç. Eklediğin görünümün yanındaki **Karta git** ile karta dön.

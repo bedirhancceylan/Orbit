@@ -123,11 +123,6 @@ final class ToolVisual {
         double[] samples=history(c.preview,state[0][0]);
         var chart=art((g,w,h)->{
             double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
-            if(c.preview && index==0 && !all && Ink.demoTime(c)>0){
-                double t=Ink.demoTime(c)/1200.;
-                for(int i=0;i<samples.length;i++)samples[i]=.4+.22*Math.sin((i+t)*.4)+.08*Math.sin((i+t)*1.7);
-                data[0]=samples[samples.length-1];
-            }
             if(Ink.active(c) && c.kind.equals("cpu")){Ink.monitor(g,w,h,data,samples);return;}
             String[] names={all?Ui.t("İşlemci"):Ui.t("İşlemci yükü"),Ui.t("Bellek"),diskHeading(drive,all)};
             if(all){
@@ -404,7 +399,7 @@ final class ToolVisual {
         Motion motion=new Motion(c,breath);
         c.add(art((g,w,h)->{
             double time=motion.time();
-            if(breath)breathing(g,w,h,time,motion.requested || c.preview && !Ink.reduced && Ink.demoTime(c)>0);
+            if(breath)breathing(g,w,h,time,motion.requested);
             else if(cube)cube(g,w,h,time);
             else stars(g,w,h,time,0);
         }));

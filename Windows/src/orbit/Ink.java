@@ -21,7 +21,6 @@ final class Ink {
     static final String flag="orbit.ink";
     static final List<String> picks=List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.tasks","ink.limits");
     static final List<String> catalog=Stream.concat(picks.stream(),Cards.list.stream()).toList();
-    static final Set<String> secondary=Set.of("budget","stars","moon","cube");
     static final Color black=new Color(0x090b10),orange=new Color(0xff983f),lime=new Color(0xc4fa7c);
     static boolean pick(String key){return picks.contains(key);}
     static boolean supports(String kind){return pick("ink."+kind);}

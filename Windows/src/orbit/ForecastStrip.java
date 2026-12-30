@@ -113,7 +113,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         double x=x(left)+(x(right)-x(left))*(1.5*t-1.5*t*t+t*t*t),y=y(left)+(y(right)-y(left))*blend;
         g.setColor(new Color(171,255,230,49));g.fill(new Ellipse2D.Double(x-7,y-7,14,14));
         if(Ink.demoTime(card)>0){
-            g.setColor(new Color(130,245,212,(int)(Math.min(480,Ink.demoTime(card))/3)));
+            g.setColor(new Color(130,245,212,(int)(Ink.demoTime(card)/3)));
             g.setStroke(new BasicStroke(1.8f));g.draw(new Ellipse2D.Double(x-9,y-9,18,18));
         }
         g.setColor(Tools.white);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));

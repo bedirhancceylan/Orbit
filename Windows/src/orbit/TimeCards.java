@@ -51,7 +51,7 @@ public final class TimeCards {
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;
         shielded=hidden;
-        TaskFocus.protect(hidden);
+        TaskFocus.protect(hidden);Gallery.privacy();
         long now=System.currentTimeMillis();
         for(var m:live)m.observe(now,hidden);
         RhythmCard.changed();
@@ -245,7 +245,7 @@ public final class TimeCards {
                 g.scale(getWidth()/(small?176.0:352.0),getHeight()/176.0);
                 long now=System.currentTimeMillis();
                 long value=m.value(now);
-                if(preview)value=m.watch?Ink.demoTime(this):Math.max(0,value-Ink.demoTime(this)%m.length());
+                if(preview)value=m.watch?186_510L:m.focus?715000L:202000L;
                 String time=TimeModel.clock(value,m.watch);
                 Color accent=alarm.active()?CardStyle.ROSE:m.watch?BLUE:m.focus?(m.studying()?MINT:CardStyle.CYAN):CardStyle.GOLD;
                 double fraction=m.watch ? (value%60000)/60000.0:(double)value/m.length();

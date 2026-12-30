@@ -235,7 +235,17 @@ final class WindowsDesktop implements AWTEventListener {
                 t.window.setVisible(false);selection.remove(t);t.surface.selected=false;
             }
         }
-        if(hiddenCards)owner.status("Ekran dolu. Yer açılınca kartlar tekrar gösterilecek.");
+        if(hiddenCards)owner.status(Ui.t("Ekran dolu. Yer açılınca kartlar tekrar gösterilecek."));
+    }
+    void showCard(UUID id){
+        for(Tile tile:tiles.values())if(tile.data.id.equals(id)){
+            if(tile==revealed)endReveal();
+            if(!tile.window.isVisible()){
+                owner.status(Ui.t("Kart için masaüstünde yer aç."));return;
+            }
+            owner.hideCatalog();tile.window.toFront();tile.window.requestFocus();tile.view.requestFocusInWindow();
+            return;
+        }
     }
     void show(Tile t){
         Rectangle frame=t.data.frame();
@@ -325,7 +335,7 @@ final class WindowsDesktop implements AWTEventListener {
         stability.gestureEnded(System.nanoTime());
         var item=Ink.item(kind,available);
         owner.board.items.add(item);Tile t=install(item);show(t);
-        owner.changed();owner.gallery.refresh();
+        owner.changed();owner.gallery.refresh();owner.gallery.added(kind);
         if(where!=null)owner.hideCatalog();
         else {t.window.toFront();owner.status(Cards.name(kind)+Ui.t(" eklendi. Ayarlar için karta sağ tıkla."));}
     }

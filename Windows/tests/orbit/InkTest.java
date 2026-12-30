@@ -20,11 +20,13 @@ public final class InkTest {
         check(gallery.grid.getComponentCount()==6,"first view");
         check(gallery.results("Seçki","").equals(Ink.picks),"selection order");
         check(Cards.list.size()==41 && new HashSet<>(Ink.catalog).size()==47,"legacy identities");
+        check(gallery.results("Seçki","study focus").containsAll(List.of("pomodoro","ink.pomodoro")),"translated search");
+        check(gallery.results("Seçki","study rhythm").contains("rhythm"),"study rhythm search");
         check(gallery.results("Ders","").contains("rhythm"),"weekly study in Ders");
         check(gallery.results("Tümü","").contains("rhythm"),"weekly study in full catalogue");
-        for(String key:Ink.secondary) {
+        for(String key:List.of("budget","stars","moon","cube")) {
             String group=Cards.category(key);
-            check(!gallery.results(group,"").contains(key),"secondary "+key);
+            check(gallery.results(group,"").contains(key),"formerly secondary "+key);
             check(gallery.results("Tümü","").contains(key),"full "+key);
             check(gallery.results("Seçki",Gallery.normalized(Cards.name(key))).contains(key),"search "+key);
             board.stars.add(key);
@@ -80,6 +82,6 @@ public final class InkTest {
             try(var files=Files.list(root)){for(var file:files.toList())Files.delete(file);}
             Files.delete(root);
         }
-        System.out.println("Ink · 6 live faces, 40 originals, 1 peer tile, 4 secondary, visibility, separate stars, two reloads passed");
+        System.out.println("Ink · 6 live faces, 39 originals, 1 peer tile, 1 weekly study tile, 4 previously secondary now visible, visibility, separate stars, two reloads passed");
     }
 }

@@ -75,7 +75,7 @@ final class ToolTime {
                         }
                         line(g,(Ui.amPm()?Ui.pattern("a").format(now)+"  ·  ":"")+Ui.date(now),w,h-17,15,faint);
                     }else if(c.kind.equals("word")){
-                        wordFace(g,w,now,Math.min(480,Ink.demoTime(c))/480.);
+                        wordFace(g,w,now,Ink.demoTime(c)/480.);
                     }else{
                         line(g,Ui.date(now),w,22,16,CardStyle.CYAN);
                         String digits=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss").format(now);
@@ -83,7 +83,7 @@ final class ToolTime {
                             var fm=g.getFontMetrics(font(wordSize(g,digits,w-2,56)));
                             int start=digits.lastIndexOf(':')+1;
                             int x=(w-fm.stringWidth(digits))/2+fm.stringWidth(digits.substring(0,start));
-                            g.setColor(new Color(78,166,204,(int)(Math.min(480,Ink.demoTime(c))/5)));
+                            g.setColor(new Color(78,166,204,(int)(Ink.demoTime(c)/5)));
                             g.fillRoundRect(x-3,43,fm.stringWidth(digits.substring(start,start+2))+6,68,16,16);
                         }
                         line(g,digits,w,77,56,white);
