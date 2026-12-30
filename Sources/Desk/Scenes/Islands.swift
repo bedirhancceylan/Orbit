@@ -280,6 +280,7 @@ private struct IslandPower: View {
 }
 
 struct IslandTile: View {
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject var tile: Tile
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var visible = false
@@ -392,16 +393,7 @@ struct IslandTile: View {
                             loading = false
                         }
                     }.disabled(loading || tile.sourcePlace == nil)
-                }.disabled(tile.isPreview)
-        .background { if !tile.isPreview { MeterVisibility(visible:$visible) } }
-        .onAppear { if !tile.isPreview { tile.motionAvailable = SceneMotion.supports3D } }
-        .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.screensDidSleepNotification)) { _ in awake = false }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.screensDidWakeNotification)) { _ in awake = true }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) { _ in unlocked = false }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidBecomeActiveNotification)) { _ in unlocked = true }
+                }
                     .onChange(of: tile.sourcePlace) { _,_ in clearWeather() }
                     .onDisappear { clearWeather() }
                 if loading { ProgressView().controlSize(.small) }
@@ -409,7 +401,9 @@ struct IslandTile: View {
                 else if let weather { Label(weather.headline + " · CC BY 4.0", systemImage: weather.symbol).font(.callout) }
                 else { Text(orbitText("İsteğe bağlı hava · CC BY 4.0", "Optional weather · CC BY 4.0")).font(.caption) }
             }
-        }.disabled(tile.isPreview)
+        }
+        .foregroundStyle(SceneTextColors(scheme:scheme).title)
+        .disabled(tile.isPreview)
         .background { if !tile.isPreview { MeterVisibility(visible:$visible) } }
         .onAppear { if !tile.isPreview { tile.motionAvailable = SceneMotion.supports3D } }
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in

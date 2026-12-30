@@ -781,11 +781,22 @@ extension CatalogPersonalArt {
 
 /// Square detail artwork for sample tiles. No live player, sensor, weather
 /// lookup or SceneKit view is mounted while comparing catalog entries.
+// LegacyFace supplies the card's finish, independently of the system theme.
+struct SceneTextColors {
+    let scheme: ColorScheme
+
+    var title: Color { scheme == .light ? .rgb(0x151920) : .white }
+    var secondary: Color { scheme == .light ? .rgb(0x455267) : .rgb(0xbcc7d7) }
+    var mint: Color { scheme == .light ? .rgb(0x066c58) : .rgb(0x81f4d2) }
+    var amber: Color { scheme == .light ? .rgb(0x884300) : .rgb(0xffbb6e) }
+}
+
 struct StudioScenePoster: View {
     let kind: Kind
     let title: String
-    private var mint:Color { .rgb(0x81f4d2) }
-    private var secondary: Color { .rgb(0xbcc7d7) }
+    @Environment(\.colorScheme) private var scheme
+    private var colors: SceneTextColors { SceneTextColors(scheme:scheme) }
+    private var mint: Color { colors.mint }
 
     var body: some View {
         let player=kind == .music || kind == .concert
@@ -821,7 +832,7 @@ struct StudioScenePoster: View {
                 HStack(spacing:12) {
                     Text("14:36").font(.system(size:40,weight:.semibold,design:.rounded))
                     Text("/ "+OrbitFormat.current.minutes(25)).font(.system(size:20,weight:.medium))
-                        .foregroundStyle(Color.rgb(0xffbb6e))
+                        .foregroundStyle(colors.amber)
                 }.monospacedDigit().frame(height:68)
             case .mac:
                 HStack(spacing:8) {
@@ -836,7 +847,7 @@ struct StudioScenePoster: View {
                 HStack(spacing:18){
                     VStack(alignment:.leading,spacing:3) {
                         Text("Sunlit").font(.system(size:22,weight:.semibold))
-                        Text("Mira West").font(.system(size:15,weight:.medium)).foregroundStyle(secondary)
+                        Text("Mira West").font(.system(size:15,weight:.medium)).foregroundStyle(colors.secondary)
                     }
                     Spacer(minLength:6)
                     Image(systemName:"backward.end.fill")
@@ -845,7 +856,7 @@ struct StudioScenePoster: View {
                 }.font(.system(size:19,weight:.semibold)).frame(width:278,height:73)
             default: EmptyView()
             }
-        }.foregroundStyle(.white).frame(width:324,height:324)
+        }.foregroundStyle(colors.title).frame(width:324,height:324)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
