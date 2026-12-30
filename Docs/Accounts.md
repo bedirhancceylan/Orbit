@@ -14,8 +14,24 @@ Mevcut hesap doğrulaması ve Mac kimliğiyle çevrimdışı açma koşulları k
 
 İlk sürümlerden kalan hesapsız düzenler aynı macOS kullanıcısıyla açılır. Bu sürümden önce hesabı ve tüm koruma izleri silinmiş bir düzeni eski bir hesapsız düzenden ayırt etmek mümkün değildir.
 
-- **Bu Mac’te parolalı bir yerel hesap oluşturmak için** adını, soyadını, e-posta adresini ve en az 15 karakterlik parolanı gir. **Hesap oluştur ve başla** düğmesine bas. Bu işlem e-posta göndermez ve adres sahipliğini doğrulamaz. **Bu Mac’te oturumumu açık tut** seçimi için macOS Keychain kullanılır. Parolanı unutursan **Parolamı unuttum** üzerinden Mac’in kimlik doğrulamasını tamamla.
-- **Bir Orbit sunucusuna katılmak için** ilk ekrandan **Özel sunucu hesabım var** seçeneğine gir. Sunucu sahibi bir HTTPS adresi ve davet kodu verdiyse aşağıdaki adımları uygula. Mevcut hesapta **Giriş yap** ile devam et.
+### Bu Mac’te hesap oluştur
+
+1. **Hesapla devam et** seçeneğini aç. Adını, soyadını ve e-posta adresini gir. Yerel hesap için e-posta gönderilmez ve adres sahipliği doğrulanmaz.
+2. Parolanı iki alana da yaz. Parola en az 15 karakter olmalı ve 512 baytı geçmemeli. Alanlar eşleşmezse **Parola tekrarı** alanını düzelt. **Geri** ile karşılama ekranına dönersen iki parola alanı da temizlenir.
+3. **Bu Mac’te oturumumu açık tut** seçimini kontrol et. Bu seçenek macOS Keychain kullanır. Seçimi kaldırırsan Orbit’i bir sonraki açışında yeniden giriş yapman gerekir.
+4. **Hesap oluştur ve başla** düğmesine bas. Hesabın ve çalışmaların bu Mac’te saklanır.
+
+### Yerel parolayı yenile
+
+**Bu Mac’e giriş → Parolamı unuttum** yolunu izle. Yeni parolanı iki kez girip **Parolayı yenile** düğmesine bas. Mac’in kimlik doğrulamasını tamamlayana kadar eski parolan geçerli kalır. **Girişe dön** ile yeni parolayı kaydetmeden geri dönebilirsin.
+
+<img src="Showcase/assets/screens/yerel-parola.webp" width="425" alt="Yerel parolayı yenile ekranında Mac doğrulaması açıklaması, yeni parola alanları ve Girişe dön düğmesi">
+
+*macOS · Örnek hesapla çizilmiş parola yenileme formu.*
+
+### Özel sunucu hesabı
+
+- **Bir Orbit sunucusuna katılmak için** **Hesapla devam et → Özel sunucu hesabım var** yolunu izle. Sunucu sahibi bir HTTPS adresi ve davet kodu verdiyse aşağıdaki adımları uygula. Mevcut hesapta **Giriş yap** ile devam et.
 - **Daha önce yerel hesap açtıysan** **Yakınlar ve hesap… → Özel sunucu ve hesap** yolunu kullan. Yerel hesabın otomatik olarak sunucuya taşınmaz. Ayrı bir parola kullan.
 
 İlk girişte sunucuyu seçersen bu düzeni o sunucu ve hesapla açabilirsin. Sunucuya erişilemiyorsa veya oturumun yoksa **Mac kimliğini doğrula ve çevrimdışı aç** ile yalnızca bu cihazdaki düzene girebilirsin. Bu işlem sunucuda oturum açmaz ve paylaşımı etkinleştirmez. Sunucuya erişimin sürekli olmayacaksa önce yerel hesap oluşturup arkadaş sunucusuna ayarlardan bağlan. Bir arkadaş sunucusuna yalnızca sahibine güveniyorsan giriş yap. Sunucuya ilettiğin hesap bilgilerini sunucu yöneticisi işler.

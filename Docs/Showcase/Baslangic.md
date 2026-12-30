@@ -6,7 +6,13 @@
 
 Orbit’i ilk kez boş bir profilde açıyorsan **Bu Mac’te başla** ile çevrimdışı devam et. Parolalı bir yerel hesap oluşturmak veya sunucu davetini kullanmak için **Hesapla devam et** seçeneğini aç. Önceden korumaya aldığın bir düzen varsa kendi giriş bilgilerinle açılır.
 
-[İlk açılış ve hesaplar](../Accounts.md)
+**Bu Mac’te hesap oluştur** ekranında yerel hesabın ve çalışmaların nerede saklanacağını görebilirsin. Parolalar eşleşmiyorsa **Parola tekrarı** alanını düzelt. Sunucu davetin varsa formun altından **Özel sunucu hesabım var** seçeneğine geç.
+
+<img src="assets/screens/yerel-hesap.webp" width="425" alt="Bu Mac’te hesap oluştur formunda eşleşmeyen iki parola ve düzeltilecek Parola tekrarı alanı">
+
+*macOS · Örnek hesapla çizilmiş kayıt formu.*
+
+[İlk açılış ve hesaplar](../Accounts.md) · [Yerel parolayı yenile](../Accounts.md#yerel-parolayı-yenile)
 
 ## Seçki · macOS ve Windows
 
