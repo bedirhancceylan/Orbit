@@ -70,6 +70,12 @@ Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir ke
 
 Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle.
 
+### [Dosya araçları](DosyaAraclari.md) · macOS
+
+[<img src="assets/screens/dosya-araclari.png" width="320" alt="Örnek manzara görseli 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor.">](DosyaAraclari.md)
+
+Bir görseli küçültüp yeni dosya olarak kaydet veya bir PDF’den yalnızca seçtiğin sayfanın görselini çıkar.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek

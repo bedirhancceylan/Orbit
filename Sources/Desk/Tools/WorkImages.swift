@@ -4,21 +4,30 @@ import Vision
 import CoreImage
 import ImageIO
 
-private enum WorkImageError: String, LocalizedError {
-    case cannotRead = "Dosya açılamadı. Desteklenen bir görsel ya da kilitsiz PDF seç."
-    case cannotConvert = "Dönüşüm yapılamadı. Boyutu veya biçimi değiştir."
-    case qr = "QR üretilemedi. Daha kısa bir metin dene."
-    case tooLarge = "Dosya çok büyük. Daha küçük bir dosya seç."
-    var errorDescription: String? { rawValue }
+private enum WorkImageError:LocalizedError {
+    case cannotRead,cannotConvert,qr,tooLarge
+    var errorDescription:String? {
+        switch self {
+        case .cannotRead:return orbitText("Bir görsel ya da kilitsiz PDF seç.","Choose an image or unlocked PDF.")
+        case .cannotConvert:return orbitText("Dönüştürülemedi. Boyutu veya biçimi değiştir.","Couldn’t convert. Change the size or format.")
+        case .qr:return orbitText("QR kodu için daha kısa bir metin dene.","Try a shorter text for the QR code.")
+        case .tooLarge:return orbitText("Tam boy sınırı 48 MP. Yeniden boyutlandır.","Full-size limit is 48 MP. Resize the image.")
+        }
+    }
 }
 
-private enum WorkImageAction: String, CaseIterable {
-    case convert = "Görsel dönüştür"
-    case resize = "Yeniden boyutlandır"
-    case pdf = "PDF sayfası"
-    case text = "Metni tanı"
-    case readQR = "QR oku"
-    case writeQR = "QR oluştur"
+private enum WorkImageAction:CaseIterable {
+    case convert,resize,pdf,text,readQR,writeQR
+    var title:String {
+        switch self {
+        case .convert:return orbitText("Görsel dönüştür","Convert image")
+        case .resize:return orbitText("Yeniden boyutlandır","Resize")
+        case .pdf:return orbitText("PDF sayfası","PDF page")
+        case .text:return orbitText("Metni tanı","Recognize text")
+        case .readQR:return orbitText("QR oku","Read QR")
+        case .writeQR:return orbitText("QR oluştur","Create QR")
+        }
+    }
 }
 
 enum WorkImageEngine {
@@ -42,12 +51,11 @@ enum WorkImageEngine {
     }
 
     static func thumbnail(_ url:URL, side:Int?) throws -> CGImage {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL,nil),
+        guard let source = CGImageSourceCreateWithURL(url as CFURL,[kCGImageSourceShouldCache:false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0 else { throw WorkImageError.cannotRead }
-        let maximum = max(width,height)
-        if side == nil && Double(width) * Double(height) > 48e6 { throw WorkImageError.tooLarge }
+        let maximum=try safeSize(width:width,height:height,side:side)
         let options: [CFString:Any] = [kCGImageSourceCreateThumbnailWithTransform:true,
                                        kCGImageSourceCreateThumbnailFromImageAlways:true,
                                        kCGImageSourceThumbnailMaxPixelSize:min(maximum,side ?? maximum)]
@@ -56,13 +64,13 @@ enum WorkImageEngine {
     }
 
     static func renderPDF(_ url:URL,page:Int) throws -> (CGImage,Int) {
-        guard let pdf = CGPDFDocument(url as CFURL),pdf.isUnlocked,let sheet = pdf.page(at:page) else {
+        guard page>0,let pdf = CGPDFDocument(url as CFURL),pdf.isUnlocked,page<=pdf.numberOfPages,let sheet = pdf.page(at:page) else {
             throw WorkImageError.cannotRead
         }
         let rect = sheet.getBoxRect(.cropBox)
         let rotated = sheet.rotationAngle % 180 != 0
         let maxSide = max(rect.width,rect.height)
-        guard maxSide.isFinite,maxSide > 0 else { throw WorkImageError.cannotConvert }
+        guard rect.width.isFinite,rect.height.isFinite,rect.width>0,rect.height>0,maxSide.isFinite,maxSide > 0 else { throw WorkImageError.cannotConvert }
         let scale = min(2,4096/maxSide)
         let bounds = CGRect(x:0,y:0,width:(rotated ? rect.height : rect.width) * scale,
                             height:(rotated ? rect.width : rect.height) * scale).integral
@@ -96,137 +104,253 @@ enum WorkImageEngine {
     }
 }
 
-struct WorkImages: View {
-    @State private var mode = WorkImageAction.resize
-    @State private var format = "png"
-    @State private var length = 1200
-    @State private var page = 1
-    @State private var pages = 1
-    @State private var source: URL?
-    @State private var image: Data?
-    @State private var text = ""
-    @State private var qrInput = ""
-    @State private var message = ""
-    @State private var busy = false
-    @State private var targeted = false
-    var fileType: UTType { mode == .writeQR ? .png : UTType(filenameExtension:format) ?? .png }
-    var reading: Bool { mode == .readQR || mode == .text }
-    var body: some View {
-        VStack(spacing:8) {
-            HStack {
-                WorkHeading("Dosya","wand.and.stars")
-                Spacer()
-                Picker("",selection:$mode) {
-                    ForEach(WorkImageAction.allCases,id:\.self) { action in Text(action.rawValue).tag(action) }
-                }.labelsHidden().fixedSize()
+extension WorkImageEngine {
+    static func safeSize(width:Int,height:Int,side:Int?)throws->Int {
+        guard width>0,height>0 else{throw WorkImageError.cannotRead}
+        if let side {
+            guard side>0,side<=4096 else{throw WorkImageError.tooLarge}
+            return min(max(width,height),side)
+        }
+        guard width<=48_000_000/height else{throw WorkImageError.tooLarge}
+        return max(width,height)
+    }
+    static func pixels(_ source:URL)throws->String {
+        guard let input=CGImageSourceCreateWithURL(source as CFURL,[kCGImageSourceShouldCache:false] as CFDictionary),
+              let data=CGImageSourceCopyPropertiesAtIndex(input,0,nil) as? [CFString:Any],
+              let width=data[kCGImagePropertyPixelWidth] as? Int,let height=data[kCGImagePropertyPixelHeight] as? Int
+        else{throw WorkImageError.cannotRead}
+        let rotated=(5...8).contains(data[kCGImagePropertyOrientation] as? Int ?? 1)
+        return rotated ? "\(height) × \(width)":"\(width) × \(height)"
+    }
+    static func save(_ data:Data,to destination:URL,source:URL?)throws {
+        guard destination.isFileURL,source?.standardizedFileURL != destination.standardizedFileURL else{throw WorkImageError.cannotConvert}
+        try data.write(to:destination,options:.withoutOverwriting)
+    }
+}
+
+private struct WorkImageResult {
+    var input:CGImage?
+    var inputSize=""
+    var data:Data?
+    var thumbnail:CGImage?
+    var pixels=""
+    var text=""
+    var pages=1
+
+    static func execute(source:URL?,mode:WorkImageAction,side:Int,selected:Int,code:String,type:UTType)throws->Self {
+        var result=Self()
+        let data:Data
+        if mode == .writeQR {data=try WorkImageEngine.generate(code)}
+        else {
+            guard let source,source.isFileURL,
+                  try source.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile==true else{throw WorkImageError.cannotRead}
+            if mode == .pdf {
+                let (image,count)=try WorkImageEngine.renderPDF(source,page:selected)
+                data=try WorkImageEngine.encode(image,type:type)
+                result.pages=count
+            } else {
+                if mode == .readQR || mode == .text {
+                    let image=try WorkImageEngine.thumbnail(source,side:4096)
+                    result.text=try WorkImageEngine.scan(image,qr:mode == .readQR)
+                    return result
+                }
+                let cg=try WorkImageEngine.thumbnail(source,side:mode == .resize ? side:nil)
+                data=try WorkImageEngine.encode(cg,type:type)
+                result.inputSize=try WorkImageEngine.pixels(source)
+                result.input=try WorkImageEngine.thumbnail(source,side:384)
+            }
+        }
+        guard let output=CGImageSourceCreateWithData(data as CFData,nil),
+              let info=CGImageSourceCopyPropertiesAtIndex(output,0,nil) as? [CFString:Any],
+              let width=info[kCGImagePropertyPixelWidth] as? Int,let height=info[kCGImagePropertyPixelHeight] as? Int,
+              let preview=CGImageSourceCreateThumbnailAtIndex(output,0,
+                [kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceCreateThumbnailFromImageAlways:true,
+                 kCGImageSourceThumbnailMaxPixelSize:640] as CFDictionary) else{throw WorkImageError.cannotConvert}
+        result.thumbnail=preview
+        result.data=data
+        result.pixels="\(width) × \(height)"
+        return result
+    }
+}
+
+struct WorkImagePair:View {
+    let source:CGImage
+    let inputSize:String
+    let destination:CGImage
+    let outputSize:String
+    var body:some View {
+        HStack(spacing:9) {
+            thumb(source,inputSize,WorkInk.gray)
+            Image(systemName:"arrow.right").foregroundStyle(WorkInk.ice)
+            thumb(destination,outputSize,WorkInk.ice)
+        }
+    }
+    private func thumb(_ image:CGImage,_ pixels:String,_ tint:Color)->some View {
+        VStack(spacing:5) {
+            Image(decorative:image,scale:1).resizable().interpolation(.high).scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius:7)).frame(maxWidth:.infinity,maxHeight:.infinity)
+            Text(pixels).workType(13,tint)
+        }
+    }
+}
+
+struct WorkImages:View {
+    @State private var mode=WorkImageAction.resize
+    @State private var format="png"
+    @State private var length=1200
+    @State private var page=1
+    @State private var pages=1
+    @State private var source:URL?
+    @State private var result:WorkImageResult?
+    @State private var qrInput=""
+    @State private var problem:WorkImageError?
+    @State private var saved:Bool?
+    @State private var job:UUID?
+    @State private var targeted=false
+    private var fileType:UTType {mode == .writeQR ? .png:UTType(filenameExtension:format) ?? .png}
+    private var reading:Bool {mode == .readQR || mode == .text}
+    var body:some View {
+        VStack(alignment:.leading,spacing:9) {
+            HStack(spacing:6) {
+                Text(orbitText("Dosya araçları","File tools")).workType(16,WorkInk.white,.bold)
+                Spacer(minLength:1)
+                Picker(orbitText("İşlem","Action"),selection:$mode){
+                    ForEach(WorkImageAction.allCases,id:\.self){action in Text(action.title).tag(action)}
+                }.labelsHidden().fixedSize().widgetInput()
             }
             if mode == .writeQR {
                 HStack {
-                    TextField("Metin veya adres",text:$qrInput).onSubmit { execute() }.widgetInput()
-                    Button("Oluştur") { execute() }.disabled(qrInput.isEmpty)
+                    TextField(orbitText("Metin veya adres","Text or address"),text:$qrInput)
+                        .textFieldStyle(.roundedBorder).onSubmit{process()}.widgetInput()
+                    WorkButton(orbitText("Oluştur","Create"),WorkInk.ice){process()}.disabled(qrInput.isEmpty)
                 }
-            } else {
-                HStack {
-                    Button("Dosya seç") {
-                        if let url = workChoose(mode == .pdf ? [.pdf] : [.image]).first { load(url) }
-                    }
-                    Spacer()
-                    if mode == .resize {
-                        Picker("Kenar",selection:$length) {
-                            ForEach([800,1200,1600,2400,3200],id:\.self) { Text("\($0) px").tag($0) }
-                        }.labelsHidden().fixedSize()
-                    }
-                    if !reading {
-                        Picker("Biçim",selection:$format) {
-                            ForEach(["png","jpg","heic"],id:\.self) { Text($0.uppercased()) }
-                        }.labelsHidden().fixedSize()
-                    }
-                }
+            } else {controls}
+            if mode == .pdf,pages>1 {
+                Stepper(orbitText("Sayfa","Page")+" \(page) / \(pages)",value:$page,in:1...pages).widgetInput()
             }
-            if mode == .pdf && pages > 1 {
-                Stepper("Sayfa \(page) / \(pages)",value:$page,in:1...pages)
-            }
-            if busy {
+            if job != nil {
                 ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else if let image,let nsImage = NSImage(data:image) {
-                Image(nsImage:nsImage).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else if !text.isEmpty {
-                ScrollView {
-                    Text(text).textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
-                }
-            } else if mode == .writeQR {
-                WorkGuide("qrcode","Kodu çevrimdışı olarak PNG biçiminde oluştur.")
-            } else {
-                WorkGuide("arrow.down.doc","Buraya bir \(mode == .pdf ? "PDF" : "görsel") bırak. Kaynak dosya değiştirilmez.")
+            } else if let result {preview(result)}
+            else {
+                Spacer()
+                Image(systemName:mode == .writeQR ? "qrcode":"arrow.down.doc")
+                    .font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.ice)
+                Text(prompt).font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .fixedSize(horizontal:false,vertical:true)
+                Spacer()
             }
-            if !message.isEmpty { Text(message).lineLimit(2).font(.caption).foregroundStyle(.secondary) }
-            if !text.isEmpty { Button("Metni kopyala") { workCopy(text) } }
-            if image != nil { Button("Farklı kaydet…") { save() }.buttonStyle(.borderedProminent) }
+            if let message=problem?.errorDescription {
+                Text(message).workType(13,WorkInk.ember)
+            } else if let saved {
+                Text(saved ? orbitText("Kaydedildi.","Saved."):orbitText("Yeni, yazılabilir bir ad seç.","Choose a new, writable name."))
+                    .workType(13,saved ? WorkInk.mint:WorkInk.ember)
+            }
+            if let text=result?.text,!text.isEmpty {
+                WorkButton(orbitText("Metni kopyala","Copy text"),symbol:"doc.on.doc"){workCopy(text)}
+            }
+            if result?.data != nil {
+                WorkButton(orbitText("Yeni kaydet…","Save as new…"),WorkInk.ice,symbol:"square.and.arrow.down"){save()}
+            }
         }
-        .disabled(busy)
-        .overlay(RoundedRectangle(cornerRadius:14).stroke(Color.accentColor.opacity(targeted ? 1 : 0)))
-        .onDrop(of:[.fileURL],isTargeted:$targeted) { providers in
-            guard !busy, mode != .writeQR, let provider = providers.first else { return false }
-            _ = provider.loadObject(ofClass:URL.self) { url,_ in
-                guard let url, url.isFileURL else { return }
-                DispatchQueue.main.async { load(url) }
+        .disabled(job != nil)
+        .overlay(RoundedRectangle(cornerRadius:14).stroke(WorkInk.ice.opacity(targeted && mode != .writeQR ? 1:0),lineWidth:2)
+            .allowsHitTesting(false))
+        .onDrop(of:[.fileURL],isTargeted:$targeted){providers in
+            guard job==nil,mode != .writeQR,let provider=providers.first else{return false}
+            let expected=mode
+            _=provider.loadObject(ofClass:URL.self){url,_ in
+                guard let url,url.isFileURL else{return}
+                DispatchQueue.main.async {if mode==expected {load(url)}}
             }
             return true
         }
-        .onChange(of:mode) { _,_ in reset(); source = nil; pages = 1; page = 1 }
-        .onChange(of:format) { _,_ in execute() }
-        .onChange(of:length) { _,_ in execute() }
-        .onChange(of:page) { _,_ in execute() }
-        .onChange(of:qrInput) { _,_ in reset() }
-    }
-
-    func reset() { message = ""; text = ""; image = nil }
-    func load(_ url:URL) {
-        guard !busy else { return }
-        source = url
-        page = 1
-        pages = 1
-        execute()
-    }
-    func execute() {
-        guard !busy else { return }
-        reset()
-        let url = source, action = mode, side = length, selected = page, code = qrInput, target = fileType
-        guard action == .writeQR || url != nil else { return }
-        busy = true
-        Task {
-            defer { busy = false }
+        .onChange(of:mode){_,_ in clear();source=nil;pages=1;page=1}
+        .onChange(of:format){_,_ in process()}
+        .onChange(of:length){_,_ in process()}
+        .onChange(of:page){_,_ in if mode == .pdf {process()}}
+        .onChange(of:qrInput){_,_ in clear()}
+        .onDisappear{clear()}
+        .workHideSensitive{clear();qrInput="";source=nil;pages=1;page=1}
+        .task(id:job){
+            guard let id=job else{return}
+            let input=source,action=mode,side=length,index=page,code=qrInput,type=fileType
             do {
-                let result = try await Task.detached(priority:.userInitiated) { () throws -> (Data?,String,Int) in
-                    if action == .writeQR { return (try WorkImageEngine.generate(code),"",1) }
-                    guard let url else { throw WorkImageError.cannotRead }
-                    if action == .pdf {
-                        let (image,count) = try WorkImageEngine.renderPDF(url,page:selected)
-                        return (try WorkImageEngine.encode(image,type:target),"",count)
-                    }
-                    let cg = try WorkImageEngine.thumbnail(url,side:action == .resize ? side : (action == .convert ? nil : 4096))
-                    if action == .text || action == .readQR {
-                        return (nil,try WorkImageEngine.scan(cg,qr:action == .readQR),1)
-                    }
-                    return (try WorkImageEngine.encode(cg,type:target),"",1)
+                let value=try await Task.detached(priority:.userInitiated){
+                    try WorkImageResult.execute(source:input,mode:action,side:side,selected:index,code:code,type:type)
                 }.value
-                image = result.0
-                text = result.1
-                pages = result.2
-                if reading && text.isEmpty { message = "Okunabilir veri bulunamadı." }
-            } catch { message = error.localizedDescription }
+                guard !Task.isCancelled,job==id else{return}
+                result=value
+                pages=value.pages
+            } catch {
+                guard !Task.isCancelled,job==id else{return}
+                problem=error as? WorkImageError ?? .cannotConvert
+            }
+            job=nil
         }
     }
-
-    func save() {
-        guard let image else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [fileType]
-        panel.nameFieldStringValue = "Orbit-\(mode == .pdf ? "s\(page)" : "gorsel").\(fileType.preferredFilenameExtension ?? "png")"
-        guard panel.runModal() == .OK,let url = panel.url else { return }
-        do {
-            try image.write(to:url,options:.withoutOverwriting)
-            message = "Kaydedildi."
-        } catch { message = "Yeni, yazılabilir bir dosya adı seç. Var olan dosya korunur." }
+    private var controls:some View {
+        HStack(spacing:6) {
+            WorkButton(orbitText("Dosya seç","Choose file"),symbol:"folder") {
+                if let url=workChoose(mode == .pdf ? [.pdf]:[.image]).first {load(url)}
+            }
+            Spacer(minLength:0)
+            if mode == .resize {
+                Picker(orbitText("Kenar","Edge"),selection:$length) {
+                    ForEach([800,1200,1600,2400,3200],id:\.self){Text(String($0)+" px").tag($0)}
+                }.labelsHidden().fixedSize().widgetInput()
+            }
+            if !reading {
+                Picker(orbitText("Biçim","Format"),selection:$format) {
+                    ForEach(["png","jpg","heic"],id:\.self){Text($0.uppercased()).tag($0)}
+                }.labelsHidden().fixedSize().widgetInput()
+            }
+        }
+    }
+    private var prompt:String {
+        if mode == .writeQR {return orbitText("Kodu çevrimdışı PNG olarak oluştur.","Create an offline PNG code.")}
+        return mode == .pdf ? orbitText("PDF bırak veya seç.","Drop or choose a PDF."):
+            orbitText("Görsel bırak veya seç.","Drop or choose an image.")
+    }
+    @ViewBuilder private func preview(_ value:WorkImageResult)->some View {
+        if let thumb=value.thumbnail {
+            if let input=value.input {
+                WorkImagePair(source:input,inputSize:value.inputSize,destination:thumb,outputSize:value.pixels)
+            } else {
+                Image(decorative:thumb,scale:1).resizable().interpolation(mode == .writeQR ? .none:.high)
+                    .scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity)
+                Text(value.pixels+" px").workType(13,WorkInk.gray)
+            }
+        } else if !value.text.isEmpty {
+            ScrollView {
+                Text(value.text).textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
+            }.widgetInput(scrollOnly:true)
+        } else {
+            Text(orbitText("Okunabilir veri bulunamadı.","No readable content found."))
+                .workType(15,WorkInk.gray).frame(maxWidth:.infinity,maxHeight:.infinity)
+        }
+    }
+    private func clear(){result=nil;problem=nil;saved=nil;job=nil}
+    private func load(_ url:URL){
+        guard job==nil else{return}
+        source=url
+        page=1
+        pages=1
+        process()
+    }
+    private func process(){
+        guard job==nil else{return}
+        clear()
+        guard mode == .writeQR ? !qrInput.isEmpty:source != nil else{return}
+        job=UUID()
+    }
+    private func save() {
+        guard let image=result?.data else{return}
+        let panel=NSSavePanel()
+        panel.allowedContentTypes=[fileType]
+        let name=mode == .pdf ? orbitText("sayfa","page")+"-\(page)":orbitText("görsel","image")
+        panel.nameFieldStringValue="Orbit-"+name+"."+(fileType.preferredFilenameExtension ?? "png")
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        do {try WorkImageEngine.save(image,to:url,source:source);saved=true}
+        catch {saved=false}
     }
 }
