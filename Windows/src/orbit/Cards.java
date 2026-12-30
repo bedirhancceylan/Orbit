@@ -55,6 +55,8 @@ final class Cards {
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g=(Graphics2D)graphics.create();quality(g);
             if(Ink.active(getComponent(0)))g.setColor(Ink.black);
+            else if(style==0&&getComponent(0) instanceof Tools.Card tool&&tool.kind.equals("rhythm"))
+                g.setPaint(new GradientPaint(0,0,new Color(0x22262e),getWidth()*.55f,getHeight()*.55f,new Color(0x10141b)));
             else g.setPaint(new GradientPaint(0,0,top[style],getWidth(),getHeight(),bottom[style]));
             g.fill(outline(0));g.dispose();
         }

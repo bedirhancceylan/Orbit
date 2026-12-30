@@ -189,7 +189,7 @@ final class Gallery extends JPanel {
             case "Tümü"->true;
             case "Favoriler"->board.stars.contains(k);
             case "Masaüstünde"->board.items.stream().anyMatch(t->Ink.id(t).equals(k));
-            case "Ders"->List.of("nearby","pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(Ink.base(k));
+            case "Ders"->List.of("rhythm","nearby","pomodoro","timer","stopwatch","tasks","note","reading","calendar","calculator","countdown").contains(Ink.base(k));
             default->Cards.category(k).equals(section);
         };
     }
@@ -202,7 +202,7 @@ final class Gallery extends JPanel {
     }
     private static final List<String> groups=List.of("Günlük ve sağlık","Çalışma alanı","Saat ve sayaç","Sistem","Araçlar ve finans","Geliştirme","Keyif ve görsel");
     private static String group(String k){
-        if(k.equals("nearby")||k.equals("tasks"))return "Çalışma alanı";
+        if(k.equals("nearby")||k.equals("tasks")||k.equals("rhythm"))return "Çalışma alanı";
         if(k.equals("photo"))return "Günlük ve sağlık";
         return switch(Cards.category(k)){
             case "Günlük","Sağlık" -> "Günlük ve sağlık";

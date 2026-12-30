@@ -17,3 +17,11 @@ Ders kartında **Odak** ve **Focus** aynı çalışma aşamasını gösterir. İ
 **Ders odağı** kartında konunu seç. 25 dakika çalışma ve 5 dakika mola için **25/5**’i kullan. Ara vermen gerekirse turu duraklat. Molayı ayrıca başlat. Duraklama ve mola çalışma sürene eklenmez. Etkin kartı kaldırırken kayıt onayını kontrol et.
 
 Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **Kronometre**’yi kullan. Normal zamanlayıcı tek başına ders geçmişi oluşturmaz.
+
+## Çalışma ritmi
+
+<img src="assets/windows-kartlari/calisma-ritmi.png" width="320" alt="Yedi günlük grafikte 29 Aralık için 35 dakika, cumartesi için sıfır ve çarşamba için çizgi görünüyor.">
+
+Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
+
+**0** o gün çalışma süresi olmadığını, **—** o güne ait kayıt bulunmadığını gösterir. İstersen günlük hedef belirle.

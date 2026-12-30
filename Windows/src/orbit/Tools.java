@@ -34,6 +34,7 @@ public final class Tools {
         group("Geliştirme","compare","*Metin karşılaştır","codec","*Metin kodlama","epoch","Unix zamanı","checksum","SHA-256 özeti");
         group("3B ve görsel","stars","Yıldızlar","moon","Ay evresi","cube","Dönen küp");
         group("Keyif","photo","*Fotoğraf");
+        group("Ders","rhythm","Çalışma ritmi");
     }
     private static Info info(String kind) {
         Info info=entries.get(kind);
@@ -51,6 +52,7 @@ public final class Tools {
             case "clock","digital","flip","word","world","calendar","countdown","progress" -> ToolTime.build(c);
             case "water","breathe","stars","moon","cube","system","cpu","ram","disks" -> ToolVisual.build(c);
             case "weather","rates" -> ToolOnline.build(c);
+            case "rhythm" -> new RhythmCard(c);
             default -> ToolWork.build(c);
         }
         return c;

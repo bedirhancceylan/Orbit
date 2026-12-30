@@ -1,6 +1,6 @@
 # Orbit • Windows
 
-Windows sürümünde 40 kart türü ve 6 ek Ink görünümüyle toplam 46 seçenek var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
+Windows sürümünde 41 kart türü ve 6 ek Ink görünümüyle toplam 47 seçenek var. Uygulama Java 17 hedefiyle derlenir. Aşağıdaki iki paket aynı kaynakları kullanır. Windows’ta grafik masaüstü oturumu gerekir.
 
 ## Nasıl açarım?
 
@@ -38,6 +38,8 @@ Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema s
 
 ## Kartlar
 
+**Çalışma ritmi.** Ders bölümünden ekle. Bugün dahil son yedi yerel takvim gününü gösterir. Bir güne basarak konu ve çalışma aralıklarını incele. Aynı anda süren dersler net süreye bir kez girer. İlk kayıt öncesi günlerde çizgi, doğrulanmış boş günlerde sıfır görünür. Mola, normal zamanlayıcı ve uygulamanın kapalı olduğu aralıklar sayılmaz. **Hedef belirle** ile 1–1.440 tam dakika girip **Kaydet** seç. Hedefi değiştirmek veya silmek çalışma kayıtlarını değiştirmez. Hedef ve konular Yakınlar’a gönderilmez.
+
 **Zaman ve çalışma.** Zamanlayıcıda veya Ders odağında süreye tıkla. Klavyeyle Enter da aynı düzenleyiciyi açar. Karttan ayrılmadan toplam süreyi, konuyu veya etiketi ve alarmı değiştir. **+1** ile bir dakika ekleyip **Uygula** seç. Etkin tur devam eder, duraklatılmış tur bekler. Geçen süre korunur. Yeni toplam süre geçmiş süreden uzun olmalı. Odak turunda kısa ve uzun molaları ayrı ayarlayabilirsin. **Vazgeç** veya Esc değişiklikleri atar.
 
  `90`, `90:00` ve `1:30:00` aynı 90 dakikayı verir. En kısa süre 1 saniye, en uzun 24 saattir. Sağ tıkla kare veya geniş görünüm seç. Cam, Yumuşak, Dijital, Çan ve Sessiz seçenekleri bulunur. Çalma süresini bir kez, 10 saniye, 30 saniye veya durdurana kadar olarak ayarlayabilirsin. Ders odağında konuyu kaydet ve **Günlük** ile geçmişini incele. Uyurken veya uygulama kapalıyken ses çıkmaz. Zamanında çalışmayan alarm, Zamanlayıcı için en çok 60 saniye, Ders odağı için 5 saniye gecikmeyle çalışabilir. Uzun kesintiden sonra gözetimsiz çalışma turları eklenmez.
@@ -60,7 +62,7 @@ Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema s
 
 ## Kayıtlar ve güncelleme
 
-Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
+Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv`, Çalışma ritmi hedefi `focus-goal.txt` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
 
 Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Güncellemeden önce bildirim alanından Orbit’ten çık ve çalışma klasörünü yedekle. Yeni paketi ayrı bir uygulama klasörüne ayıklayıp aç. Veri klasörünü silme. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
 

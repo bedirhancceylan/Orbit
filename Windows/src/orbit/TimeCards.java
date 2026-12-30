@@ -24,8 +24,10 @@ public final class TimeCards {
     private TimeCards() {}
 
     private static boolean shielded;
+    private static Rhythm.Goal goal=new Rhythm.Goal(null);
     public static void initialize(Path appDataDirectory) {
         history=new TimeHistory(appDataDirectory);
+        goal=new Rhythm.Goal(appDataDirectory);
         shielded=false;
     }
     static TimeHistory history(){return history;}
@@ -43,12 +45,15 @@ public final class TimeCards {
         if(c.m.running()){c.m.toggle(System.currentTimeMillis());c.changed.run();c.refresh();}
         return c.m.history.flush();
     }
+    static Rhythm.Goal goal(){return goal;}
+    static Rhythm.Week week(){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded);}
     static void privacy(boolean hidden){
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;
         shielded=hidden;
         long now=System.currentTimeMillis();
         for(var m:live)m.observe(now,hidden);
+        RhythmCard.changed();
     }
     static void checkpoint(){
         long now=System.currentTimeMillis();
