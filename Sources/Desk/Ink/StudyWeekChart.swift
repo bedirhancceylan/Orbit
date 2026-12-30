@@ -1,0 +1,330 @@
+import SwiftUI
+
+/// Both series use the same origin. Preserve the current week's headroom when
+/// the tallest bar is cleared so resetting Wednesday cannot stretch Tuesday.
+struct StudyWeekScale: Equatable {
+    let monday: Date
+    let seconds: Double
+
+    init(page: StudyPage, previous: StudyWeekScale? = nil) {
+        monday = page.days[0].day
+        let peak = page.maximum
+        if let previous, previous.monday == monday, previous.seconds >= peak {
+            seconds = previous.seconds
+        } else {
+            let step: Double = peak < 600 ? 60 : peak < 3600 ? 300 : peak < 14400 ? 900 : 3600
+            seconds = ceil(peak * 1.06 / step) * step
+        }
+    }
+}
+
+struct StudyWeekLevel: Equatable {
+    var study: Double
+    var total: Double
+
+    init(_ day: StudyColumn, scale: StudyWeekScale) {
+        study = day.future ? 0 : min(1, max(0, day.study / scale.seconds))
+        total = day.future ? 0 : min(1, max(study, (day.total ?? day.study) / scale.seconds))
+    }
+}
+
+enum StudyWeekMotion {
+    static let slide = 0.18
+    static let change = 0.22
+    static let turn = 0.26
+
+    static func curve(_ duration: Double, reduced: Bool) -> Animation? {
+        reduced ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: duration)
+    }
+}
+
+@MainActor
+struct StudyWeekChart: View {
+    let page: StudyPage
+    let selection: Date
+    let select: (Date) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var prior: StudyWeekScale?
+    @State private var hovered: Int?
+    @FocusState private var focused: Int?
+
+    static func index(_ date: Date, in page: StudyPage) -> Int {
+        let day = page.calendar.startOfDay(for: date)
+        return page.days.firstIndex(where: { $0.day == day }) ?? 0
+    }
+
+    static func weekday(_ index: Int, english: Bool) -> String {
+        (english ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                 : ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"])[index]
+    }
+
+    static func spoken(_ day: StudyColumn, today: Date) -> String {
+        var parts = [String]()
+        if day.day == today { parts.append(orbitText("Bugün", "Today")) }
+        if day.future {
+            parts.append(orbitText("Henüz başlamadı", "Upcoming"))
+        } else {
+            parts.append(orbitText("Net ders ", "Study time ") + StudyTime.spoken(day.study))
+            if let total = day.total {
+                parts.append(orbitText("Tüm sayaçlar ", "All timers ") + StudyTime.spoken(total))
+            } else {
+                parts.append(orbitText("Tüm sayaçlar, eksik geçmiş", "All timers, incomplete history"))
+            }
+            if day.reset { parts.append(orbitText("Bu gün kartta sıfırlandı", "Reset on this card")) }
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    @MainActor struct DayReading {
+        let identifier: String
+        let date: String
+        let value: String
+        let selected: Bool
+
+        init(index: Int, page: StudyPage, selectedIndex: Int) {
+            let item = page.days[index]
+            identifier = "study.week.day.\(index)"
+            date = OrbitFormat.current.date(item.day, zone: page.calendar.timeZone, template: "EEEE d MMMM y")
+            value = StudyWeekChart.spoken(item, today: page.today)
+            selected = index == selectedIndex
+        }
+    }
+
+    private func choose(_ index: Int) {
+        guard page.days.indices.contains(index) else { return }
+        focused = index
+        select(page.days[index].day)
+    }
+
+    var body: some View {
+        let scale = StudyWeekScale(page: page, previous: prior)
+        let selected = Self.index(selection, in: page)
+        let direction: CGFloat = scale.monday < (prior?.monday ?? scale.monday) ? -1 : 1
+        let language = OrbitFormat.current
+        ZStack {
+            StudyWeekPlot(page: page, scale: scale, selected: selected, english: language.english,
+                          reduced: reduced, increasedContrast: contrast == .increased)
+                .id(scale.monday)
+                .transition(.asymmetric(
+                    insertion: .offset(x: direction * 32).combined(with: .opacity),
+                    removal: .opacity
+                ))
+                .animation(StudyWeekMotion.curve(StudyWeekMotion.turn, reduced: reduced), value: scale.monday)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+
+            HStack(spacing: 0) {
+                ForEach(page.days.indices, id: \.self) { index in
+                    let reading = DayReading(index: index, page: page, selectedIndex: selected)
+                    Button { choose(index) } label: {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.white.opacity(hovered == index && selected != index ? 0.075 : 0))
+                            .overlay(alignment: .top) {
+                                if focused == index {
+                                    Capsule().fill(.white).frame(width: 12, height: 2).padding(.top, 6)
+                                }
+                            }
+                            .padding(.horizontal, 1)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(true, interactions: .edit)
+                    .focusEffectDisabled()
+                    .focused($focused, equals: index)
+                    .onHover { over in
+                        if over { hovered = index } else if hovered == index { hovered = nil }
+                    }
+                    .accessibilityLabel(Text(verbatim: reading.date))
+                    .accessibilityValue(Text(verbatim: reading.value))
+                    .accessibilityAddTraits(reading.selected ? .isSelected : [])
+                    .accessibilityIdentifier(reading.identifier)
+                    .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { event in
+                        switch event.key {
+                        case .home: choose(0)
+                        case .end: choose(6)
+                        case .leftArrow:
+                            guard index > 0 else { return .ignored }
+                            choose(index - 1)
+                        default:
+                            guard index < 6 else { return .ignored }
+                            choose(index + 1)
+                        }
+                        return .handled
+                    }
+                }
+            }
+        }
+        .frame(width: 284, height: 140)
+        .clipped()
+        // Keep the native drag-exclusion marker behind the SwiftUI surface;
+        // ImageRenderer cannot draw an NSViewRepresentable over the graph.
+        .background(Color.rgb(0x090A0D))
+        .widgetInput()
+        .environment(\.layoutDirection, .leftToRight)
+        .onChange(of: scale, initial: true) { _, current in prior = current }
+        // AppKit initially offers the first editable view. Enter the week
+        // on the selected day, while preserving Tab navigation inside it.
+        .onChange(of: focused) { old, next in
+            if old == nil, next != nil, next != selected { focused = selected }
+        }
+        .onChange(of: selection) { _, _ in
+            if focused != nil { focused = selected }
+        }
+        .transaction { transaction in
+            if reduced {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
+    }
+}
+
+private struct StudyWeekPlot: View {
+    let page: StudyPage
+    let scale: StudyWeekScale
+    let selected: Int
+    let english: Bool
+    let reduced: Bool
+    let increasedContrast: Bool
+
+    private let step = 284.0 / 7
+    private let ice = Color.rgb(0x96DAFF)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            let outline = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            outline.fill(LinearGradient(colors: [ice.opacity(0.07), ice.opacity(0.19)],
+                                        startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    outline.strokeBorder(LinearGradient(colors: [ice, ice.opacity(0.55), ice],
+                                                         startPoint: .top, endPoint: .bottom),
+                                         lineWidth: increasedContrast ? 2 : 1.25)
+                }
+                .frame(width: step - 4, height: 138)
+                .offset(x: step * Double(selected) + 2, y: 1)
+                .animation(StudyWeekMotion.curve(StudyWeekMotion.slide, reduced: reduced), value: selected)
+
+            Canvas { context, size in
+                for y: CGFloat in [12, 39, 66, 93] {
+                    var guide = Path()
+                    guide.move(to: CGPoint(x: 5, y: y))
+                    guide.addLine(to: CGPoint(x: size.width - 5, y: y))
+                    let solid = y == 93
+                    context.stroke(guide, with: .color(.white.opacity(solid ? 0.21 : 0.14)),
+                                   style: StrokeStyle(lineWidth: solid ? 0.75 : 1, lineCap: .round,
+                                                      dash: solid ? [] : [1, 4]))
+                }
+            }
+            HStack(spacing: 0) {
+                ForEach(page.days.indices, id: \.self) { index in
+                    let day = page.days[index]
+                    let active = selected == index
+                    let today = page.today == day.day
+                    let level = StudyWeekLevel(day, scale: scale)
+                    let color = active ? Color.white : today ? ice : Color.rgb(0xD6DCE8)
+                    ZStack {
+                        StudyWeekBar(level: level, future: day.future, missing: day.total == nil,
+                                     contrast: increasedContrast)
+                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: level)
+
+                        Text(verbatim: StudyWeekChart.weekday(index, english: english))
+                            .font(.system(size: 11, weight: active ? .bold : .medium))
+                            .foregroundStyle(active || today ? color : Color.rgb(0xA7AFBF))
+                            .position(x: step / 2, y: 105)
+                        Text(verbatim: String(page.calendar.component(.day, from: day.day)))
+                            .font(.system(size: 14, weight: active ? .bold : .semibold, design: .rounded))
+                            .monospacedDigit().foregroundStyle(color)
+                            .position(x: step / 2, y: 121)
+                        if today {
+                            Circle().fill(ice).frame(width: 4, height: 4)
+                                .shadow(color: ice, radius: 2).position(x: step / 2, y: 132)
+                        }
+                    }
+                    .frame(width: step, height: 140)
+                }
+            }
+        }
+        .frame(width: 284, height: 140)
+    }
+}
+
+/// Interpolate both endpoints together. SwiftUI retargets from the visible
+/// heights, including an undo that arrives before the collapse has finished.
+private struct StudyWeekBar: View, Animatable {
+    var level: StudyWeekLevel
+    let future: Bool
+    let missing: Bool
+    let contrast: Bool
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(level.study, level.total) }
+        set { level.study = newValue.first; level.total = newValue.second }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let x = size.width / 2
+            let y: CGFloat = 93
+            // A positive duration smaller than one point still gets a luminous tip.
+            let height = level.total > 0 ? max(1, level.total * 81) : 0
+            let net = level.total > 0 ? height * (level.study / level.total) : 0
+            let top = y - height
+            let split = y - net
+            if future {
+                context.stroke(Path(ellipseIn: CGRect(x: x - 2, y: y - 9, width: 4, height: 4)),
+                               with: .color(Color.rgb(0x707889)), lineWidth: 1)
+                return
+            }
+            if missing {
+                let dash = CGRect(x: x - 4, y: top - 7, width: 8, height: 1.5)
+                context.fill(Path(roundedRect: dash, cornerRadius: 1), with: .color(.white))
+            }
+            guard height > 0 else {
+                if !missing {
+                    context.fill(Path(roundedRect: CGRect(x: x - 8, y: y - 2.5, width: 16, height: 2.5),
+                                      cornerRadius: 1.25), with: .color(Color.rgb(0x737F93)))
+                }
+                return
+            }
+            let left = x - 11
+            let rect = CGRect(x: left, y: top, width: 22, height: height)
+            let hull = Path(roundedRect: rect, cornerRadius: min(7, height / 2), style: .continuous)
+            let extra = height > net
+            let glow = Color.rgb(extra ? 0xD8C7FF : 0xA2E4FF)
+            var light = context
+            light.addFilter(.shadow(color: glow.opacity(0.32 * min(1, height / 10)), radius: 4))
+            light.fill(Path(roundedRect: CGRect(x: x - 6, y: top, width: 12, height: min(2, height)),
+                            cornerRadius: 1), with: .color(glow))
+            context.clip(to: hull)
+            if net > 0 {
+                let blue = Gradient(colors: [Color.rgb(0x98E2FF), Color.rgb(0x43B5FF), Color.rgb(0x297FF5)])
+                context.fill(Path(CGRect(x: left, y: split, width: 22, height: net)),
+                             with: .linearGradient(blue, startPoint: CGPoint(x: x, y: split),
+                                                   endPoint: CGPoint(x: x, y: y)))
+            }
+            if extra {
+                var cap = context
+                cap.clip(to: Path(CGRect(x: left, y: top, width: 22, height: height - net)))
+                cap.fill(Path(rect), with: .linearGradient(
+                    Gradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0xAB94F5)]),
+                    startPoint: CGPoint(x: x, y: top), endPoint: CGPoint(x: x, y: split)))
+                var stripes = Path()
+                for d in stride(from: split + 22, through: top, by: -5) {
+                    stripes.move(to: CGPoint(x: left, y: d))
+                    stripes.addLine(to: CGPoint(x: left + 22, y: d - 22))
+                }
+                cap.stroke(stripes, with: .color(Color.rgb(0x5D42A3).opacity(contrast ? 1 : 0.72)),
+                           lineWidth: contrast ? 2 : 1.5)
+                if net > 0 {
+                    cap.fill(Path(CGRect(x: left, y: split - 1, width: 22, height: 1)),
+                             with: .color(Color.rgb(0x151B3B)))
+                }
+            }
+            context.stroke(hull, with: .color(.white.opacity(0.27)), lineWidth: 1)
+            context.fill(Path(CGRect(x: left, y: top, width: 22, height: 1.5)),
+                         with: .color(glow.opacity(0.95)))
+        }
+    }
+}

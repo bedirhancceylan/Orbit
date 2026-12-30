@@ -7,7 +7,8 @@ private final class StudyHistoryPanel:NSPanel {
 }
 
 extension Desktop {
-    func showFocusHistory() {
+    @MainActor func showFocusHistory() {showFocusHistory(on:nil)}
+    @MainActor func showFocusHistory(on day:Date?) {
         guard !quitting else{return}
         if placement != nil {interruptPlacement()}
         closeHub()
@@ -18,7 +19,10 @@ extension Desktop {
             panel.isReleasedWhenClosed=false
             panel.hidesOnDeactivate=false
             panel.delegate=self
-            let host=NSHostingView(rootView:FocusHistory(store:focus,canEdit:writable,languageChanged:{ [weak panel] in
+            let host=NSHostingView(rootView:FocusHistory(store:focus,canEdit:writable,undoDay:{[weak self] date in
+                guard let self else{return}
+                self.changeStudyDay(date,undo:true,expected:self.focus.archive.ledger?.cutoffs[date]?.last)
+            },languageChanged:{ [weak panel] in
                 panel?.title=orbitText("Orbit · Çalışma geçmişi","Orbit · Study history")
             }))
             host.sizingOptions=[]
@@ -26,6 +30,7 @@ extension Desktop {
             panel.center()
             historyWindow=panel
         }
+        if let day {focus.historyDate=day}
         NSApp.activate(ignoringOtherApps:true)
         if historyWindow?.isMiniaturized==true {historyWindow?.deminiaturize(nil)}
         historyWindow?.makeKeyAndOrderFront(nil)
@@ -55,6 +60,7 @@ struct FocusHistory:View {
     static let size=CGSize(width:510,height:550)
     @ObservedObject var store:FocusStore
     var canEdit=true
+    var undoDay:((Date)->Void)?=nil
     var languageChanged:(()->Void)?
     @State private var selection:Date?
     @State private var showingCalendar=false
@@ -71,13 +77,20 @@ struct FocusHistory:View {
     var body:some View {
         TimelineView(.periodic(from:.now,by:store.light == .work ? 1:60)) { _ in
             let today=calendar.startOfDay(for:store.now())
-            let date=min(today,selection ?? today)
+            let date=min(today,selection ?? store.historyDate ?? today)
             let page=store.week(containing:date)
             let totals=store.day(date)
             let rows=store.entries(on:date)
             VStack(spacing:16) {
                 navigation(date,today)
                 overview(page,date,totals,rows.count)
+                if store.archive.ledger?.cutoffs[date]?.last != nil {
+                    HStack {
+                        Text(orbitText("Bu gün kartta sıfırlandı","Reset on this card"))
+                        Spacer()
+                        if let undoDay {Button(orbitText("Geri al","Undo")){undoDay(date)}.disabled(!canEdit)}
+                    }.font(.caption)
+                }
                 HStack {
                     Picker("",selection:$sessions) {
                         Text(orbitText("Konular","Topics")).tag(false)
@@ -105,6 +118,8 @@ struct FocusHistory:View {
         .environment(\.timeZone,calendar.timeZone)
         .environment(\.calendar,calendar)
         .environment(\.locale,OrbitFormat.current.locale)
+        .onReceive(store.$historyDate) {day in if let day {selection=day}}
+        .onDisappear {store.historyDate=nil}
         .onChange(of:OrbitFormat.current) {_,_ in languageChanged?()}
         .frame(width:Self.size.width,height:Self.size.height)
         .background(Color.rgb(dark ? 0x161722 : 0xf6f7fc))

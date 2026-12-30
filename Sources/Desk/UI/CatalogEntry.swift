@@ -31,7 +31,7 @@ enum CatalogEntry: Hashable, Identifiable {
     func actionLabel(_ action:String)->String {name+", "+action}
     var size: CGSize {
         switch self {
-        case .ink:return InkDesign.size
+        case .ink(let design):return design.cardSize
         case .panel(let panel):return panel.size
         case .tool(let kind):return kind.toolSize
         }

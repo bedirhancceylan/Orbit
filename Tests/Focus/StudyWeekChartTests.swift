@@ -1,0 +1,171 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import Desk
+
+final class StudyWeekChartTests: XCTestCase {
+    private let zone = "Europe/Istanbul"
+
+    private func day(_ index: Int) -> Date {
+        let calendar = FocusArchive(timeZone: zone).calendar
+        let monday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28))!
+        return calendar.date(byAdding: .day, value: index, to: monday)!
+    }
+
+    private func archive() -> FocusArchive {
+        var archive = FocusArchive(timeZone: zone)
+        var ledger = StudyLedger(since: day(0))
+        for index in 0..<7 {
+            let start = day(index) + 8 * 3600
+            let seconds = index == 2 ? 5400 : Double(60 * (index + 1))
+            let id = UUID()
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: "", started: start,
+                spans: [.init(start: start, end: start + seconds)], completed: true)
+            if index == 2 {
+                ledger.other[day(index)] = [.init(start: start + 3600, end: start + 7200)]
+            }
+        }
+        archive.ledger = ledger
+        return archive
+    }
+
+    @MainActor func testSevenLocalDaysAndStableScaleAcrossNewYear() {
+        let data = archive()
+        let page = StudyPage(day(2), at: day(7), archive: data, live: [])
+        let scale = StudyWeekScale(page: page)
+        XCTAssertEqual(page.days.map(\.day), (0..<7).map(day))
+        XCTAssertEqual(page.days.map { page.calendar.component(.day, from: $0.day) }, [28, 29, 30, 31, 1, 2, 3])
+        for i in 0..<7 {
+            XCTAssertEqual(StudyWeekChart.index(day(i) + 1, in: page), i)
+            let other = StudyPage(day(i), at: day(7), archive: data, live: [])
+            XCTAssertEqual(StudyWeekScale(page: other), scale)
+        }
+        let wednesday = StudyWeekLevel(page.days[2], scale: scale)
+        XCTAssertEqual(wednesday.study * scale.seconds, 5400, accuracy: 0.001)
+        XCTAssertEqual((wednesday.total - wednesday.study) * scale.seconds, 1800, accuracy: 0.001)
+        XCTAssertEqual(wednesday.total * scale.seconds, 7200, accuracy: 0.001)
+    }
+
+    func testTallestBarCanResetAndUndoWithoutMovingItsNeighbors() {
+        var data = archive()
+        let before = StudyPage(day(2), at: day(7), archive: data, live: [])
+        let scale = StudyWeekScale(page: before)
+        data.ledger?.cutoffs[day(2)] = [day(3)]
+        let after = StudyPage(day(2), at: day(7), archive: data, live: [])
+        let held = StudyWeekScale(page: after, previous: scale)
+        XCTAssertEqual(held, scale)
+        for i in 0..<7 {
+            let level = StudyWeekLevel(after.days[i], scale: held)
+            if i == 2 {
+                XCTAssertEqual(level.study, 0)
+                XCTAssertEqual(level.total, 0)
+            } else {
+                XCTAssertEqual(level, StudyWeekLevel(before.days[i], scale: scale))
+            }
+        }
+        data.ledger?.cutoffs[day(2)] = nil
+        let undo = StudyPage(day(2), at: day(7), archive: data, live: [])
+        XCTAssertEqual(undo.days, before.days)
+        XCTAssertEqual(StudyWeekScale(page: undo, previous: held), scale)
+        let other = StudyPage(day(-1), at: day(7), archive: data, live: [])
+        XCTAssertLessThan(StudyWeekScale(page: other, previous: held).seconds, held.seconds)
+    }
+
+    @MainActor func testLiveExtraOnlyExtendsTodayAndKeepsSelection() {
+        let data = archive()
+        let now = day(6) + 12 * 3600
+        let page = StudyPage(day(0), at: now, archive: data, live: [])
+        let next = StudyPage(day(0), at: now + 7, archive: data, live: [.init(start: now, end: now + 7)])
+        let scale = StudyWeekScale(page: page)
+        XCTAssertEqual(StudyWeekChart.index(day(0), in: next), 0)
+        XCTAssertEqual(StudyWeekScale(page: next, previous: scale), scale)
+        XCTAssertEqual(next.days.prefix(6), page.days.prefix(6))
+        let first = StudyWeekLevel(page.days[6], scale: scale)
+        let last = StudyWeekLevel(next.days[6], scale: scale)
+        XCTAssertEqual(last.study, first.study)
+        XCTAssertEqual((last.total - first.total) * scale.seconds, 7, accuracy: 0.001)
+    }
+
+    @MainActor func testIncompleteEmptyFutureAndResetReadDifferently() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        let page = StudyPage(day(2), at: day(5), archive: archive(), live: [])
+        let scale = StudyWeekScale(page: page)
+        let partial = StudyColumn(day: day(0), study: 90, total: nil, future: false, reset: false)
+        let zero = StudyColumn(day: day(1), study: 0, total: 0, future: false, reset: false)
+        let reset = StudyColumn(day: day(2), study: 0, total: 0, future: false, reset: true)
+        let extra = StudyColumn(day: day(3), study: 0, total: 0.5, future: false, reset: false)
+        let known = StudyWeekLevel(partial, scale: scale)
+        XCTAssertEqual(known.study, known.total)
+        XCTAssertGreaterThan(known.study, 0)
+        XCTAssertEqual(StudyWeekLevel(extra, scale: scale).study, 0)
+        XCTAssertGreaterThan(StudyWeekLevel(extra, scale: scale).total, 0)
+        XCTAssertEqual(StudyWeekLevel(page.days[6], scale: scale).total, 0)
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            func value(_ item: StudyColumn) -> String { StudyWeekChart.spoken(item, today: page.today) }
+            XCTAssertTrue(value(partial).contains(english ? "incomplete history" : "eksik geçmiş"))
+            XCTAssertTrue(value(zero).contains(english ? "All timers 0 sec" : "Tüm sayaçlar 0 sn"))
+            XCTAssertTrue(value(reset).contains(english ? "Reset on this card" : "kartta sıfırlandı"))
+            XCTAssertTrue(value(extra).contains(english ? "Less than one second" : "Bir saniyeden az"))
+            XCTAssertEqual(value(page.days[6]), english ? "Upcoming" : "Henüz başlamadı")
+        }
+    }
+
+    func testMotionDurationsAndReducedMotion() {
+        XCTAssertEqual(StudyWeekMotion.slide, 0.18)
+        XCTAssertEqual(StudyWeekMotion.change, 0.22)
+        for duration in [StudyWeekMotion.slide, StudyWeekMotion.change, StudyWeekMotion.turn] {
+            XCTAssertNil(StudyWeekMotion.curve(duration, reduced: true))
+            XCTAssertNotNil(StudyWeekMotion.curve(duration, reduced: false))
+        }
+    }
+
+    // Ask our own SwiftUI host directly. No AX client, system changes or permission prompts.
+    @MainActor func testSevenAccessibleDayButtonsAndActionsInBothLanguages() throws {
+        _ = NSApplication.shared
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        let page = StudyPage(day(2), at: day(7) - 1, archive: archive(), live: [])
+        for english in [false, true] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish,
+                                                  region: Locale(identifier: english ? "en_US" : "tr_TR"))
+            var picks = [Date]()
+            let chart = StudyWeekChart(page: page, selection: day(2)) { picks.append($0) }
+            let host = NSHostingView(rootView: chart.environment(\.accessibilityEnabled, true))
+            let rect = CGRect(x: 0, y: 0, width: 284, height: 140)
+            let panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            defer { panel.close() }
+            host.sizingOptions = []
+            host.frame = rect
+            panel.contentView = host
+            host.layoutSubtreeIfNeeded()
+            _ = host.accessibilityHitTest(panel.convertPoint(toScreen: NSPoint(x: 20, y: 70)))
+            let buttons = try XCTUnwrap(host.accessibilityChildren()?.map { $0 as AnyObject })
+            XCTAssertEqual(buttons.count, 7)
+            let weekdays = english
+                ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                : ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+            for (i, button) in buttons.prefix(7).enumerated() {
+                XCTAssertEqual(button.accessibilityRole?(), NSAccessibility.Role.button)
+                XCTAssertEqual(button.accessibilityIdentifier?(), "study.week.day.\(i)")
+                let date = try XCTUnwrap(button.accessibilityLabel?())
+                XCTAssertTrue(date.contains(weekdays[i]))
+                XCTAssertTrue(date.contains(i < 4 ? "2026" : "2027"))
+                XCTAssertEqual(button.isAccessibilitySelected?(), i == 2)
+                let value: String = try XCTUnwrap(button.accessibilityValue?())
+                XCTAssertEqual(value.contains(english ? "Today" : "Bugün"), i == 6)
+                XCTAssertTrue(value.contains(english ? "Study time" : "Net ders"))
+                XCTAssertTrue(value.contains(english ? "All timers" : "Tüm sayaçlar"))
+                if i == 2 {
+                    XCTAssertEqual(value, english ? "Study time 1 h 30 min, All timers 2 h"
+                                                  : "Net ders 1 sa 30 dk, Tüm sayaçlar 2 saat")
+                }
+                XCTAssertTrue(button.accessibilityPerformPress?() == true)
+            }
+            XCTAssertEqual(picks, (0..<7).map(day))
+        }
+    }
+}

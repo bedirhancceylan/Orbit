@@ -23,7 +23,7 @@ struct CatalogPreview:View {
         switch tile.inkDesign {
         case .upcoming:return orbitText("Sıradaki dersini veya teslimini gör.","Check your next class or deadline.")
         case .study:return orbitText("Çalıştığın süreyi konuya göre gör.","See your study time by topic.")
-        case .today:return orbitText("Bugünkü çalışma süreni incele.","Review today’s study time.")
+        case .today:return orbitText("Haftadan bir gün seç ve sürelerini gör.","Pick a day to review your week.")
         case .gap:return orbitText("14.00–14.30, ders 14.32","2:00–2:30 PM, class at 2:32 PM")
         case .shelf:return orbitText("Kartı ekledikten sonra dosyalarını bırak.","Add the card, then drop your files onto it.")
         default:return nil
@@ -47,7 +47,7 @@ struct CatalogPreview:View {
     }
 
     var body:some View {
-        let summary=tile.isPreview ? CatalogSummaryGroup(entry):nil
+        let summary=tile.isPreview && entry != .ink(.today) ? CatalogSummaryGroup(entry):nil
         let layout=CatalogPreviewLayout(card:summary == nil ? tile.size : CatalogArtwork.size,
                                         available:available,hasCaption:caption != nil)
         VStack(spacing:15) {
@@ -72,7 +72,7 @@ struct CatalogPreview:View {
                 } else {
                     Group {
                         if tile.inkDesign != nil {
-                            // Ink is the same 320 × 168 design in both presentations.
+                            // Use the same card size in the grid and the detail view.
                             // Never create another timer, menu or permission surface.
                             CatalogArtwork(entry:entry)
                         } else if tile.isPreview, CatalogDetailSample.supports(entry) {

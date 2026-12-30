@@ -286,9 +286,11 @@ struct InkToday:View {
         let moving=store.light == .work || social.currentCounter?.state == .study
         InkReadings(minimumInterval:moving ? 1:60,paused:!visible){_ in
             let now=store.now()
-            let day=InkDay(at:now,calendar:store.archive.calendar,study:store.entries(on:now).flatMap(\.spans),all:social.counterDay ?? [])
-            InkSurface(state:desk.failure != nil ? .empty(.today,orbitText("Kayıt okunamadı","History unavailable"),action:nil):.today(day)){_ in
-                desk.showFocusHistory()
+            if desk.failure != nil && desk.saveIssue?.canRetry != true {
+                Text(orbitText("Kayıt okunamadı","History unavailable"))
+                    .frame(width:320,height:320).background(Color.rgb(0x090a0d))
+            } else {
+                StudyWeekCard(now:now,archive:store.report(),live:social.counterDay ?? [],desk:desk)
             }
         }
     }

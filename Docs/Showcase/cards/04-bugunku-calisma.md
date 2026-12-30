@@ -1,14 +1,23 @@
 # Bugünkü çalışma
 
-[Ink 01](../README.md) · **macOS**
+[Ink 01](../README.md#kartlar) · **macOS** · 320 × 320 pt
 
-![macOS · Net ders ve Tüm sayaçlar için ayrı süreler ve günlük grafik](../assets/cards/04-bugunku-calisma.png)
+<img width="320" src="../assets/cards/04-bugunku-calisma.png" alt="30 Aralık Çarşamba seçili. Net ders 1 sa 30 dk, tüm sayaçlar 2 saat.">
+<img width="320" src="../assets/cards/04-bugunku-calisma.webp" alt="Yalnızca çarşambanın sütunu sıfırlanıyor. Geri al ile aynı yüksekliğe dönüyor.">
 
-*Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
+*SwiftUI kartı, örnek veriler · [Sabit görsel](../assets/cards/04-bugunku-calisma.png) · [Hareketli örnek](../assets/cards/04-bugunku-calisma.webp) · [Önizleme kapsamı](../../Validation.md)*
 
-**Net ders** ile çalışma aralıklarını, **Tüm sayaçlar** ile gün içinde sayaçların çalıştığı toplam süreyi gör. Örneğin 30 dakikalık Timer’ın son 10 dakikasında Ders Odak çalıştırdıysan ve Timer’ı ayrıca ders olarak kaydetmediysen toplam 30 dakika, net ders 10 dakikadır. Çakışan süre bir kez sayılır. Konulara ve oturumlara bakmak için karta tıkla.
+Pazartesiden pazara bir gün seç. Gün adına, tarihe veya sütuna tıklayabilir, sol ve sağ oklarla gün değiştirebilirsin. Çerçeve seçtiğin günü, ışıklı nokta bugünü gösterir. **Bugün** ile güncel haftaya dön.
 
-Grafikte bir günü seçerek o günün konu dağılımına bak. Gece yarısını geçen çalışma, geçmişin saat diliminde iki güne ayrılır. Dil değiştiğinde tarih ve saatlerin yazımı güncellenir. Kayıtlı konular ve süreler korunur.
+30 Aralık’ta mavi bölüm **1 sa 30 dk net dersi**, taralı bölüm diğer sayaçların eklediği **30 dakikayı** gösteriyor. **Tüm sayaçlar** toplamı 2 saat. Çakışan süreler bir kez sayılır. **Eksik geçmiş** görürsen bilinen ders süresi görünür, bilinmeyen toplam çizgiyle gösterilir.
+
+**Geçmiş** ile o günün konularını ve oturumlarını incele. **Günü sıfırla** seçeneğini onayladığında yalnızca seçtiğin günün kart toplamları sıfırlanır. Oturumların geçmişte kalır. **Geri al** sonradan eklenen süreleri de korur.
+
+### Study Today
+
+[Still image](../assets/cards/04-bugunku-calisma-en.png) · [Reset and undo](../assets/cards/04-bugunku-calisma-en.webp)
+
+Pick a day from Monday to Sunday. Blue shows study time. The striped section adds only the extra time from other timers. On Wednesday, 90 minutes of study and 30 additional minutes make 2 hours in all. **Reset day** affects only that day’s card totals. Your sessions stay in **History**. **Undo** keeps any time added since the reset.
 
 [Süreler nasıl hesaplanır?](../../Focus.md) · [Günlük çalışma](../Baslangic.md#gecmis)
 

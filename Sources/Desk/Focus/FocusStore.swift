@@ -97,12 +97,14 @@ struct FocusArchive: Codable, Equatable {
     // Retain the original v2 field for lossless round trips with older builds.
     var pots: [Int] = []
     var timeZone = TimeZone.current.identifier
+    var ledger:StudyLedger?=nil
     var calendar: Calendar {
         var cal = Calendar(identifier:.gregorian)
         cal.timeZone = TimeZone(identifier:timeZone) ?? .current
         return cal
     }
     var validForStorage: Bool {
+        guard ledger?.valid(in:calendar) != false else{return false}
         guard sessions.allSatisfy({ id, s in
             id == s.id && s.started.timeIntervalSinceReferenceDate.isFinite &&
             s.spans.allSatisfy(\.valid) && s.spanTopics?.keys.allSatisfy(s.spans.indices.contains) != false &&
@@ -182,6 +184,7 @@ final class FocusStore: ObservableObject {
     @Published var archive = FocusArchive() {
         didSet { summaryBase=nil;weekPage=nil;recentNames=nil }
     }
+    @Published var historyDate:Date?
     @Published private(set) var light = StudyLight.idle
     var onChange: (() -> Void)?
     var reading: () -> ClockReading = ClockReading.current

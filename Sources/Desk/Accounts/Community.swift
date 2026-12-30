@@ -50,6 +50,7 @@ extension Desktop {
     var friends:[StudyPeer]{peers.filter{$0.relation == .friend}}
     var incoming:Int{peers.filter{$0.relation == .received}.count}
     private var dailyCounters=PresenceDay()
+    private var counterBounds:DateInterval?
     private var nextCounterTransition=Date.distantPast
     private var lastCounterSample=Date.distantPast
     private var resumeAfterSample=false
@@ -66,8 +67,19 @@ extension Desktop {
         // phase boundaries the desktop alarm ticker has no social work.
         if periodic,!restoring,!circle.needsSample,date>=lastCounterSample,date<nextCounterTransition {return}
         let sample=PresenceSample(tiles,at:date)
+        if restoring || counterBounds.map({date < $0.start || date >= $0.end}) != false {
+            let cal=focus.archive.calendar
+            if let bounds=cal.dateInterval(of:.day,for:date) {
+                let previous=restoring ? (stored ?? []):dailyCounters.throughMidnight(bounds.start)
+                let valid=restoring ? PresenceDay.valid(previous,calendar:cal):true
+                var ledger=focus.archive.ledger ?? StudyLedger(since:bounds.start)
+                if valid,!previous.isEmpty {ledger.close(previous,before:bounds.start,calendar:cal)}
+                if focus.archive.ledger != ledger {focus.archive.ledger=ledger}
+                counterBounds=bounds
+            }
+        }
         lastCounterSample=date
-        nextCounterTransition=sample.nextTransition
+        nextCounterTransition=min(sample.nextTransition,counterBounds?.end ?? .distantFuture)
         dailyCounters.observe(sample,at:date,calendar:focus.archive.calendar,restoring:restoring,stored:stored)
         let old=localState
         if currentCounter != sample.activity {

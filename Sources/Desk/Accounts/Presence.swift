@@ -90,6 +90,14 @@ struct PresenceDay {
         return true
     }
 
+    func throughMidnight(_ midnight:Date)->[StudySpan] {
+        var spans=finished
+        if let began,let deadline,began<min(midnight,deadline) {
+            spans.append(.init(start:began,end:min(midnight,deadline)))
+        }
+        return spans
+    }
+
     mutating func invalidate() {cached=nil}
     mutating func suspend(at date:Date) {
         finish(at:date)

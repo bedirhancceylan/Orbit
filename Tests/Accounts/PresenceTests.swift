@@ -213,7 +213,7 @@ final class PresenceTests:XCTestCase {
 
     @MainActor func testLocalMidnightAndPreviewExclusion() throws {
         let clock=PresenceClock(start:Date(timeIntervalSince1970:86400*20000-10))
-        let (_,model)=try make(clock)
+        let (focus,model)=try make(clock)
         let real=Tile(PanelID.timer.record()), preview=Tile(PanelID.timer.record(),preview:true)
         preview.timer.start(minutes:1,at:clock.now)
         model.updateCounters([preview],at:clock.now)
@@ -225,6 +225,10 @@ final class PresenceTests:XCTestCase {
         clock.offset=22
         model.updateCounters([preview,real],at:clock.now)
         XCTAssertEqual(model.localSeconds,12)
+        let yesterday=focus.archive.calendar.startOfDay(for:clock.start)
+        XCTAssertEqual(focus.archive.ledger?.other[yesterday],[StudySpan(start:clock.start,end:clock.start+10)])
+        let archived=StudyPage(yesterday,at:clock.now,archive:focus.report(),live:model.counterDay ?? [])
+        XCTAssertEqual(archived.days.first{$0.day==yesterday}?.total,10)
         XCTAssertEqual(model.counterDay,[StudySpan(start:clock.start+10,end:clock.now)])
         model.updateCounters([preview],at:clock.now)
         XCTAssertEqual(model.localState,.idle)

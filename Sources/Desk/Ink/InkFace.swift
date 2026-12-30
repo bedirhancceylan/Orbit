@@ -61,6 +61,8 @@ struct InkFace:View {
         Group {
             if design == .timer || design == .study {
                 InkTimer(tile:tile,visible:visible,reduced:reduced)
+            } else if tile.isPreview && design == .today {
+                StudyWeekCard.sample
             } else if tile.isPreview {
                 if case let .rain(hours,values,_)=design.sample {
                     InkSurface(state:.rain(hours,values,selected:selected)){if case .hour(let i)=$0 {selected=i}}
@@ -90,7 +92,7 @@ struct InkFace:View {
                     if let desk=tile.desktop {InkToday(desk:desk,store:desk.focus,social:desk.social,visible:visible)}
                 }
             }
-        }.frame(width:320,height:168)
+        }.frame(width:design.cardSize.width,height:design.cardSize.height)
             .disabled(tile.desktop?.writable == false)
             .background(MeterVisibility(visible:$visible))
             .clipShape(RoundedRectangle(cornerRadius:tile.cardRadius,style:.continuous))

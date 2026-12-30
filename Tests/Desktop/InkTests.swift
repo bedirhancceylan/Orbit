@@ -196,7 +196,8 @@ final class InkTests:XCTestCase {
                 let entry=try XCTUnwrap(desk.catalog(kind.name,group:.favorites).first(where:{$0 == .ink(kind)}))
                 let added=Tile(entry.draft(in:desk,group:.favorites).record)
                 XCTAssertEqual(added.inkDesign,kind)
-                XCTAssertEqual(added.size,InkDesign.size)
+                XCTAssertEqual(added.size,kind == .today ? CGSize(width:320,height:320):InkDesign.size)
+                XCTAssertEqual(added.size,entry.size)
                 XCTAssertFalse(rows.contains{$0.id==added.id})
             }
             try file.commit(archive)

@@ -5,6 +5,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
     static let work:[Self]=[.tasks,.study,.upcoming,.today]
     var id: Self {self}
     static let size=CGSize(width:320,height:168)
+    var cardSize:CGSize {self == .today ? CGSize(width:320,height:320):Self.size}
     var name:String {orbitText(names.0,names.1)}
     var names:(String,String) {
         switch self {

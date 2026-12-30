@@ -50,7 +50,10 @@ struct CatalogArtwork:View {
         }
     }
     var body:some View {
-        art.frame(width:320,height:168)
+        Group {
+            if entry == .ink(.today) {StudyWeekCard.sample}
+            else {art}
+        }.frame(width:320,height:entry == .ink(.today) ? 320:168)
             .environment(\.inkShowcaseActive,false)
             .environment(\.colorScheme,.dark)
             .foregroundStyle(.white)
