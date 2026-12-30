@@ -70,6 +70,7 @@ struct LimitRingData {
     var actionTitle: String?
     var retry: String?
     var measured: Date?
+    var busy = false
 
     func current(at date: Date) -> Bool {
         guard actionTitle == nil else { return false }
@@ -87,6 +88,7 @@ struct PairedLimits: View {
     var browserFailure: LimitProvider?
     var time: Double = 0.65
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var hovered: LimitProvider?
 
     private func weekly(_ provider: LimitProvider) -> LimitWindowDisplay? {
         guard provider.live, let entry = data[provider], entry.current(at: date) else { return nil }
@@ -104,7 +106,7 @@ struct PairedLimits: View {
         LimitProvider.ringOrder(providers).map { provider in
             let value = weekly(provider)
             return QuotaRing(provider: provider, fraction: value.flatMap { LimitGauge.fraction($0) }, slot: 0,
-                             name: "weekly", reset: value?.reset)
+                             name: "weekly", reset: value?.reset, busy: data[provider]?.busy == true)
         }
     }
 
@@ -159,13 +161,20 @@ struct PairedLimits: View {
         QuotaButton { select(provider) } label: {
             ZStack {
                 if provider.live { QuotaLegibility(heading: true).position(x: 66, y: 66) }
-                Text(caption).font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(soft).frame(width: 78).position(x: 66, y: 35)
+                if hovered != provider || value?.remaining == nil {
+                    Text(caption).font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(soft).frame(width: 78).position(x: 66, y: 35)
+                }
                 if let action = action(provider) {
                     Image(systemName: symbol(provider, action)).font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(tint).position(x: 66, y: 63)
                     Text(action).font(.system(size: 12, weight: .semibold))
                         .frame(width: 88).position(x: 66, y: 86)
+                } else if hovered == provider, let value, value.remaining != nil, !value.refreshing {
+                    QuotaDetail(remaining: value.remaining, renewal: value.renewal, session: session(provider),
+                                age: entry?.measured.map { LimitClock.age($0, at: date) })
+                        .background { QuotaLegibility(detail: true) }
+                        .position(x: 66, y: 66).transition(.opacity)
                 } else if value?.refreshing == true {
                     Text(orbitText("Yenileniyor", "Refreshing")).font(.system(size: 14, weight: .semibold))
                         .frame(width: 94).position(x: 66, y: 68)
@@ -188,6 +197,12 @@ struct PairedLimits: View {
             }
             .frame(width: 132, height: 160)
             .monospacedDigit().contentShape(Rectangle())
+        }
+        .onHover { inside in
+            guard live else { return }
+            withAnimation(reduced ? nil : .easeOut(duration: 0.16)) {
+                if inside { hovered = provider } else if hovered == provider { hovered = nil }
+            }
         }
         .disabled(entry?.retry != nil)
         .accessibilityLabel(Text(verbatim: label(provider)))

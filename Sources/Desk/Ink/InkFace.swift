@@ -335,7 +335,7 @@ extension LimitReading {
     static let ringsPerPage=2
     var ringPages:Int {max(1,(windows.count+(unmeasured == nil ? 0:1)+Self.ringsPerPage-1)/Self.ringsPerPage)}
 
-    func ink(at date:Date,provider:LimitProvider = .codex,page:Int=0)->InkState {
+    func ink(at date:Date,provider:LimitProvider = .codex,page:Int=0,busy:Bool=false)->InkState {
         guard !isStale(at:date),!windows.isEmpty else {
             return .empty(.limits,orbitText("Güncel ölçüm yok","No current measurement"),action:orbitText("Yenile","Refresh"))
         }
@@ -343,7 +343,7 @@ extension LimitReading {
         return .limits(rows.dropFirst(start).prefix(Self.ringsPerPage).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
                      countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
-                     cycleEnd:$0.reset,provider:provider)
+                     cycleEnd:$0.reset,provider:provider,busy:busy)
         })
     }
 }
@@ -380,7 +380,7 @@ private struct InkLimits:View {
             }
             return .empty(.limits,failure.message(for:provider),action:orbitText("Tekrar dene","Retry"))
         }
-        if session.connected,let data=session.reading {return data.ink(at:date,provider:provider,page:page)}
+        if session.connected,let data=session.reading {return data.ink(at:date,provider:provider,page:page,busy:session.busy)}
         let idle=provider == .claude ? orbitText("Claude kullanımını görüntüle","View Claude usage"):orbitText("Codex kullanımını görüntüle","View Codex usage")
         let text=session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):
             session.busy ? orbitText("Bağlanıyor…","Connecting…"):idle
@@ -401,7 +401,7 @@ private struct InkLimits:View {
         // A slow retry must not cover a reading that is still valid.
         let notice=provider == .claude && weekly != nil ? nil:retry
         return LimitRingData(weekly:weekly,session:data?.session(at:date),
-                             actionTitle:retry == nil ? primaryAction(provider):nil,retry:notice,measured:data?.date)
+                             actionTitle:retry == nil ? primaryAction(provider):nil,retry:notice,measured:data?.date,busy:session.busy && data != nil)
     }
     private func select(_ provider:LimitProvider) {
         let session=session(provider)

@@ -32,6 +32,35 @@ final class CardStateTests: XCTestCase {
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("states-\(name).png"))
     }
 
+    @MainActor func testLimitStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let now = Date(timeIntervalSince1970: 1_798_609_140)
+        func ring(_ week: Double, _ session: Double, busy: Bool = false) -> LimitRingData {
+            let reading = LimitReading(windows: [.init(minutes: 300, remaining: session, reset: now + 9000),
+                                                 .init(minutes: 10080, remaining: week, reset: now + 260_000)], date: now - 20)
+            return .init(weekly: reading.weekly(at: now), session: reading.session(at: now), measured: now - 20, busy: busy)
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            func pair(_ chat: LimitRingData, _ claude: LimitRingData, time: Double = 0.65) -> AnyView {
+                AnyView(PairedLimits(providers: [.codex, .claude], data: [.codex: chat, .claude: claude], live: false, select: { _ in }, date: now, time: time))
+            }
+            let week = ring(42, 68).weekly
+            let detail = AnyView(ZStack {
+                InkColor.black
+                QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
+                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: "5 h 68%", age: LimitClock.age(now - 20, at: now))
+                    .background { QuotaLegibility(detail: true) }
+            })
+            try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Both", pair(ring(68, 41), ring(42, 88))), ("Later", pair(ring(68, 41), ring(42, 88), time: 7.3)),
+                ("Later still", pair(ring(68, 41), ring(42, 88), time: 21.9)), ("Nearly empty, full", pair(ring(4, 0), ring(100, 100))),
+                ("Asking again", pair(ring(68, 41, busy: true), ring(42, 88))), ("Pointer on a ring", detail)
+            ])
+        }
+    }
+
     @MainActor func testNetworkStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

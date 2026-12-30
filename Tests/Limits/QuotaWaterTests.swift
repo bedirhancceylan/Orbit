@@ -55,29 +55,48 @@ final class QuotaWaterTests: XCTestCase {
     }
 
     func testFlowMovesWithoutChangingTheMeanOrExceedingTheWell() {
-        XCTAssertEqual(QuotaWave.front, 2.4)
-        XCTAssertEqual(QuotaWave.rear, 3.8)
-        XCTAssertEqual(QuotaWave.duration, 0.22)
+        let codex = QuotaWave.layers(.codex), claude = QuotaWave.layers(.claude)
+        XCTAssertEqual(codex.count, 3)
+        XCTAssertTrue(Set(codex.map { abs($0.period) }).isDisjoint(with: claude.map { abs($0.period) }), "Two wells must not move as copies")
+        for layer in codex + claude {
+            let turns = QuotaWave.loop / abs(layer.period)
+            XCTAssertEqual(turns, turns.rounded(), accuracy: 0.000001, "A layer would jump at the end of the loop")
+        }
         for level in [0, 0.0001, 0.42, 0.68, 0.9999, 1] {
             let baseline = QuotaWave.baseline(level)
-            for rear in [false, true] {
-                let amplitude = QuotaWave.amplitude(level) * (rear ? 0.81 : 1)
+            for layer in codex + claude {
+                for wanted in [-40.0, 0, 40] {
+                    let tilt = QuotaWave.tilt(wanted, level: level), phase = QuotaWave.phase(3.1, layer: layer, right: true)
+                    let ends = (0...64).map { QuotaWave.height(Double($0) / 64, level: level, layer: layer, phase: phase, tilt: tilt) }
+                    XCTAssertTrue(ends.allSatisfy { (-0.000001...104.000001).contains($0) }, "\(level) \(wanted)")
+                }
                 func points(_ t: Double) -> [Double] {
-                    let phase = QuotaWave.phase(t, rear: rear, right: false)
-                    return (0..<64).map { i in
-                        let angle = Double(i) * 2 * .pi / 64 + phase
-                        return baseline + amplitude * QuotaWave.sample(angle)
-                    }
+                    let phase = QuotaWave.phase(t, layer: layer, right: false)
+                    return (0..<64).map { QuotaWave.height(Double($0) / 64, level: level, layer: layer, phase: phase, tilt: 0) }
                 }
                 for time in [0.0, 0.07, 0.5, 2.37, 45.59, 45.6] {
                     let heights = points(time)
                     XCTAssertTrue(heights.allSatisfy { (0...104).contains($0) })
                     XCTAssertEqual(heights.reduce(0, +) / 64, baseline, accuracy: 0.000001)
                 }
-                XCTAssertEqual(points(0), points(QuotaWave.loop))
+                XCTAssertTrue(zip(points(0), points(QuotaWave.loop)).allSatisfy { abs($0 - $1) < 0.000001 })
                 XCTAssertEqual(points(0) == points(0.5), level == 0 || level == 1)
             }
         }
+    }
+
+    func testARequestKeepsTheLevelAndOnlyAddsALight() {
+        let calm = QuotaRing(provider: .claude, fraction: 1, slot: 0, name: "weekly", reset: nil)
+        let busy = QuotaRing(provider: .claude, fraction: 1, slot: 0, name: "weekly", reset: nil, busy: true)
+        XCTAssertEqual(busy.level, 1)
+        XCTAssertEqual(busy.period, calm.period)
+        XCTAssertFalse(QuotaWater(rings: [calm], y: 66, time: 0, live: true).running)
+        XCTAssertTrue(QuotaWater(rings: [busy], y: 66, time: 0, live: true).running)
+        XCTAssertFalse(QuotaWater(rings: [busy], y: 66, time: 0, live: false).running, "Reduce Motion stays still")
+        XCTAssertFalse(QuotaRing(provider: .cursor, fraction: nil, slot: 0, name: "", reset: nil, busy: true).busy)
+        XCTAssertTrue(QuotaDetail.used(42)?.contains("58") == true)
+        XCTAssertNil(QuotaDetail.used(nil))
+        XCTAssertNil(QuotaDetail.used(.nan))
     }
 
     func testSameWindowInterpolatesButANewPeriodOrGapReplacesTheSurface() {
@@ -95,14 +114,19 @@ final class QuotaWaterTests: XCTestCase {
         }
         let first = try XCTUnwrap(QuotaLevelChange(from: rings(0.42), to: rings(0.78), previous: nil, at: 1))
         XCTAssertEqual(first.value(0, target: 0.78, at: 1), 0.42, accuracy: 0.000001)
-        let middle = first.value(0, target: 0.78, at: 1.11)
+        let middle = first.value(0, target: 0.78, at: 1.2)
         XCTAssertGreaterThan(middle, 0.42)
         XCTAssertLessThan(middle, 0.78)
-        XCTAssertEqual(first.value(0, target: 0.78, at: 1.22), 0.78)
-        let next = try XCTUnwrap(QuotaLevelChange(from: rings(0.78), to: rings(0), previous: first, at: 1.11))
-        XCTAssertEqual(next.value(0, target: 0, at: 1.11), middle, accuracy: 0.000001)
-        XCTAssertEqual(next.value(0, target: 0, at: 1.34), 0)
-        XCTAssertTrue(next.finished(at: 1.34))
+        XCTAssertEqual(first.value(0, target: 0.78, at: 1 + QuotaWave.duration), 0.78)
+        XCTAssertEqual(first.tilt(0, target: 0.78, at: 1), 0)
+        XCTAssertNotEqual(first.tilt(0, target: 0.78, at: 1.2), 0)
+        XCTAssertLessThan(abs(first.tilt(0, target: 0.78, at: 3.2)), 0.2, "The surface comes to rest")
+        XCTAssertEqual(first.tilt(0, target: 0.78, at: 1 + QuotaWave.rest), 0)
+        XCTAssertFalse(first.finished(at: 1 + QuotaWave.duration))
+        let next = try XCTUnwrap(QuotaLevelChange(from: rings(0.78), to: rings(0), previous: first, at: 1.2))
+        XCTAssertEqual(next.value(0, target: 0, at: 1.2), middle, accuracy: 0.000001)
+        XCTAssertEqual(next.value(0, target: 0, at: 1.2 + QuotaWave.duration), 0)
+        XCTAssertTrue(next.finished(at: 1.2 + QuotaWave.rest))
         XCTAssertNil(QuotaLevelChange(from: rings(nil), to: rings(0.42), previous: nil, at: 2))
         XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(nil), previous: first, at: 2))
         XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(0.42), previous: nil, at: 2))

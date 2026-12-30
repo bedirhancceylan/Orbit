@@ -69,6 +69,7 @@ struct InkQuota {
     var age:String?=nil
     var cycleEnd:Date?=nil
     var provider:LimitProvider = .codex
+    var busy=false
 }
 
 enum InkState {
@@ -123,6 +124,7 @@ struct InkSurface: View {
     @Environment(\.inkShowcaseActive) private var active
     @Environment(\.inkLiveTransitions) private var transitions
     @State private var revealed=Set<Int>()
+    @State private var hoveredQuota:Int?
     private var showRecordLayer:Bool {
         if case .music=state {return transitions}
         return false
@@ -356,18 +358,13 @@ struct InkSurface: View {
         let window=value.window ?? i
         let percentage=LimitWindowDisplay.percentage(value.remaining)
         let pending=value.refreshing
-        let showingReset = !pending && revealed.contains(window) && value.renewal != nil
+        let showingReset = !pending && (revealed.contains(window) || hoveredQuota==window) && value.renewal != nil
         let content=VStack(spacing:8) {
                 Group {
                     if pending {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
-                    } else if showingReset,let reset=value.renewal {
-                        VStack(spacing:4) {
-                            Text(orbitText("Yenileme","Reset")).font(.system(size:12))
-                            if let age=value.age {Text(age).font(.system(size:11)).monospacedDigit().opacity(0.82)}
-                            Text(reset.replacingOccurrences(of:" · ",with:"\n"))
-                                .font(.system(size:16,weight:.semibold)).lineLimit(2).multilineTextAlignment(.center)
-                        }
+                    } else if showingReset {
+                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,session:nil,age:value.age).transition(.opacity)
                     } else {
                         VStack(spacing:5) {
                             Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
@@ -387,8 +384,13 @@ struct InkSurface: View {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
             else {
                 QuotaButton {
-                    if !revealed.insert(window).inserted {revealed.remove(window)}
+                    if !revealed.insert(window).inserted {revealed.remove(window);hoveredQuota=nil}
                 } label:{content}
+                .onHover {inside in
+                    withAnimation(.easeOut(duration:0.16)) {
+                        if inside {hoveredQuota=window} else if hoveredQuota==window {hoveredQuota=nil}
+                    }
+                }
             }
         }.accessibilityLabel([value.label,pending ? nil:percentage,value.renewal].compactMap{$0}.joined(separator:", "))
     }
