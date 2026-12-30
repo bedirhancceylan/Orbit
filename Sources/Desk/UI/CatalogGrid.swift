@@ -140,7 +140,6 @@ private struct SavedGalleryCell:View {
     let edge:CGFloat
     let selected:Bool
     @FocusState private var focused:Bool
-    @Environment(\.colorScheme) private var scheme
     var body:some View {
         let key="placed."+tile.id.uuidString
         let entry=CatalogEntry(tile)

@@ -55,14 +55,6 @@ extension PanelID {
         default:return ""
         }
     }
-    var sizes:String {
-        switch self {
-        case .limits,.air,.friends:return "3 × 2"
-        case .countdown:return "1 × 2"
-        case .weather:return "4 × 3"
-        default:return size.height==252 ? "2 × 2":"2 × 1"
-        }
-    }
     static func normalized(_ s:String)->String {
         s.replacingOccurrences(of:"ı",with:"i").folding(options:[.diacriticInsensitive,.caseInsensitive],locale:Locale(identifier:"en_US_POSIX")).lowercased()
     }

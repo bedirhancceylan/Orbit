@@ -13,7 +13,6 @@ struct ShellStyle {
     var accent:Color {.rgb(dark ? 0x91f5d2:0x096b58)}
     var onAccent:Color {.rgb(dark ? 0x0d211c:0xffffff)}
     var cyan:Color {.rgb(dark ? 0x65e7e1:0x006d72)}
-    var violet:Color {.rgb(dark ? 0xc0a8ff:0x6b42b9)}
     var gold:Color {.rgb(dark ? 0xffc872:0x915000)}
     var warning:Color {.rgb(dark ? 0xffb565:0x904107)}
     var danger:Color {.rgb(dark ? 0xff958d:0xb62b24)}

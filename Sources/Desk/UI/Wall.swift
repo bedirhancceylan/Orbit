@@ -87,14 +87,3 @@ struct GlassRim: View {
         }
     }
 }
-
-struct CoastMark: View {
-    var body: some View {
-        ZStack {
-            Tide()
-            Circle().trim(from: 0.02,to: 0.88).stroke(.white, style: StrokeStyle(lineWidth: 2.1, lineCap: .round)).rotationEffect(.degrees(-70)).padding(6)
-            Image(systemName: "sun.max.fill").font(.system(size: 11)).foregroundStyle(.white)
-        }.frame(width: 33,height: 33).clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.31)))
-    }
-}

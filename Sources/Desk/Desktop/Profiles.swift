@@ -223,22 +223,6 @@ extension Desktop {
         editing=nil
         confirmAction(selected.modeTitle+orbitText(" masaüstüne eklendi."," added to desktop."))
     }
-    func startFocus(label:String,minutes:Int){
-        guard (1...1440).contains(minutes) else{return}
-        if let occupied=items.first(where:{$0.isStudyMode && ($0.timer.running || $0.timer.paused || $0.timer.ringing)}) {
-            show(occupied)
-            message=orbitText("Mevcut odak turunu bitir veya sıfırla.","Finish or reset the current focus first.")
-            return
-        }
-        let timer=visibleItems.first(where:{$0.isStudyMode}) ?? Tile(PanelID.timer.record(style:defaultStyle,scale:defaultScale))
-        if item(timer.id)==nil {
-            timer.setStudyMode(true)
-            if let origin=freeSpot(timer) {timer.origin=origin;install(timer)}
-            else {track(timer,restoring:false);board.pinned.insert(timer.id)}
-        }
-        focus.start(tile:timer,label:StudyTopic.clean(label).isEmpty ? timer.label:label,minutes:minutes)
-        tick(); save()
-    }
     func addStackMenu(_ menu:NSMenu,_ t:Tile) {
         if let group=stack(for:t.id){
             let sub=menu.child(orbitText("Yığın","Stack"))

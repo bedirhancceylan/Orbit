@@ -28,10 +28,6 @@ extension Tile {
         if isPreview && campusAgenda.saved.isEmpty { return orbitText("Örnek","Sample") }
         return orbitText("Yerel","Local")
     }
-    var campusUpdateText:String {
-        let date = panel == .shuttle ? campusPlan.current?.checked : campus.updated ?? campusAgenda.imported.values.max()
-        return date.map { CampusClock.format($0,"dd.MM.yyyy") } ?? "—"
-    }
 }
 
 enum CampusAccess {

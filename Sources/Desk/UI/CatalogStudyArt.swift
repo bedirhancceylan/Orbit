@@ -5,8 +5,8 @@ import Engine
 struct CatalogStudyArt:View {
     let entry:CatalogEntry
     @Environment(\.catalogPulse) private var pulse
-    private let mint=Color.rgb(0x76efcf),sky=Color.rgb(0x87dafa),gold=Color.rgb(0xffcb79)
-    private let dim=Color.rgb(0xb3beca),lilac=Color.rgb(0xc6b0ff)
+    private let mint=Color.rgb(0x76efcf),sky=Color.rgb(0x87dafa)
+    private let dim=Color.rgb(0xb3beca)
     private var format:OrbitFormat {.current}
     private func stamp(_ h:Int,_ m:Int)->String {
         format.time(Date(timeIntervalSince1970:Double(h*3600+m*60)),zone:TimeZone(secondsFromGMT:0)!)

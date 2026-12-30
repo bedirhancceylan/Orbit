@@ -15,7 +15,7 @@ struct CatalogUtilitySummary: View {
     }
 
     private let ink = Color.rgb(0x0A0C10), soft = Color.rgb(0xBBC2CF)
-    private let mint = Color.rgb(0x7CF2C4), gold = Color.rgb(0xFFD779)
+    private let mint = Color.rgb(0x7CF2C4)
     private let aqua = Color.rgb(0x65E7E1), lilac = Color.rgb(0xC0A8FF)
     private let coral = Color.rgb(0xFF8865), warm = Color.rgb(0xFFBC75)
     private var format: OrbitFormat { .current }

@@ -594,7 +594,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     private var discardOnQuit=false
     var quitting=false
     var recoveredCount=0
-    var backupInfo:String?
     var escapeMonitor:Any?
     var isReadOnly:Bool {!writable}
     @Published var items: [Tile] = []

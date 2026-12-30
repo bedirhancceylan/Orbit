@@ -110,6 +110,4 @@ enum Kind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var groupIndex: Int { Self.categories.firstIndex(of: category) ?? 0 }
-    var accent: Color { [Color.indigo, .orange, .purple, .teal, .blue, .pink, .mint, .cyan, .purple][groupIndex] }
 }

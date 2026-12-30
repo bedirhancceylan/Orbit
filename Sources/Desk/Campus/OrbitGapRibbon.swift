@@ -3,13 +3,11 @@ import SwiftUI
 /// Presentation only. All offsets are elapsed seconds from one absolute
 /// reference instant. The host owns timing, visibility, interaction and speech.
 struct OrbitGapRibbon: View {
-    enum State: Sendable { case ready, playing, paused, complete, blocked }
+    enum State: Sendable { case ready, playing, paused, complete }
 
     static let offsets: [TimeInterval] = [0, 1800, 3600, 5400, 7200]
     nonisolated static let period: TimeInterval = 3.44
     static let size = CGSize(width: 292, height: 44)
-    static let inset: CGFloat = 6
-    static let width: CGFloat = 280
 
     var state: State
     var selection: Range<TimeInterval>?

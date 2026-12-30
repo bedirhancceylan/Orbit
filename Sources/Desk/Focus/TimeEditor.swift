@@ -132,21 +132,6 @@ struct AlarmPicker: View {
     }
 }
 
-struct RingLengthPicker: View {
-    @ObservedObject var tile: Tile
-    var body: some View {
-        let title = orbitText("Çalma","Play for")
-        HStack(spacing:6) {
-            Text(title)
-            Spacer(minLength:4)
-            Picker(title,selection:$tile.timer.length) {
-                ForEach(RingLength.allCases,id:\.self) { Text($0.menuLabel).tag($0) }
-            }.labelsHidden().frame(width:142)
-            Color.clear.frame(width:20,height:1)
-        }.disabled(tile.timer.tone == .silent || tile.timer.ringing)
-    }
-}
-
 struct TimeSettingsPanel<Content:View>: View {
     @Environment(\.colorScheme) private var scheme
     @ViewBuilder let content: Content
