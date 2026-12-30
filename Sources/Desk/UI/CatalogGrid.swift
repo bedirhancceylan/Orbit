@@ -84,6 +84,7 @@ private struct CatalogLitArt:View {
     let light:CatalogLight
     var body:some View {
         CatalogArtwork(entry:entry).environment(\.catalogPulse,light.pulse)
+            .environment(\.catalogTurn,light.turn)
     }
 }
 

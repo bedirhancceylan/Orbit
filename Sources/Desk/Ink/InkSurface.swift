@@ -45,7 +45,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .rain:
             let samples=ForecastExamples.weather.hourlyRain
             return .rain(samples.map(\.hour),samples.map(\.mm),selected:4)
-        case .music:return .music("Sunlit","Mira West",playing:true,position:0.34,canSeek:false)
+        case .music:return MusicPresentation.inkSample
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
         case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)

@@ -52,7 +52,9 @@ struct CatalogArtwork:View {
     var body:some View {
         Group {
             if entry == .ink(.today) {StudyWeekCard.sample}
-            else {art}
+            else if let music=MusicPresentation(entry) {
+                MusicCardSample(presentation:music).id(entry)
+            } else {art}
         }.frame(width:320,height:entry == .ink(.today) ? 320:168)
             .environment(\.inkShowcaseActive,false)
             .environment(\.colorScheme,.dark)
@@ -62,5 +64,27 @@ struct CatalogArtwork:View {
             .compositingGroup()
             .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
             .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// The same layout as the placed player, with no session or permission requests.
+private struct MusicCardSample:View {
+    let presentation:MusicPresentation
+    @StateObject private var tile:Tile
+    init(presentation:MusicPresentation) {
+        self.presentation=presentation
+        _tile=StateObject(wrappedValue:Tile(presentation == .record
+            ? PanelID.music.record() : Record(kind:.music),preview:true))
+    }
+    var body:some View {
+        if presentation == .ink {
+            InkMotion(state:MusicPresentation.inkSample,visible:false,preview:true)
+        } else {
+            let size=tile.size
+            Card(tile:tile,shadow:false)
+                .frame(width:size.width,height:size.height)
+                .scaleEffect(min(320/size.width,168/size.height))
+                .frame(width:320,height:168)
+        }
     }
 }

@@ -428,13 +428,7 @@ struct WorkMusic: View {
     init(tile: Tile? = nil) {
         _local = StateObject(wrappedValue:tile ?? Tile(Record(kind:.music)))
     }
-    @Environment(\.isEnabled) private var enabled
-
     var body: some View {
-        if local.isPreview || !enabled {
-            StudioScenePoster(kind:.music,title:local.title)
-        } else {
-            StagePlayer(tile:local,player:local.musicSession,legacy:true)
-        }
+        PersonalPlayer(tile:local)
     }
 }

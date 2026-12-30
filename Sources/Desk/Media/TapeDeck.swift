@@ -1,0 +1,214 @@
+import AppKit
+import SwiftUI
+
+/// Own the pointer sequence through DeskPanel's native slider routing.
+/// The ribbon and thumb are rendered together in TapeDrawing.
+final class TapeKnob: DeskSlider {
+    var song: PlaybackIdentity? {
+        didSet { if oldValue != song {pressed=nil} }
+    }
+    private var pressed: PlaybackIdentity?
+    var send: ((TapeTransport.Input,PlaybackIdentity)->Void)?
+    override var acceptsFirstResponder: Bool {isEnabled}
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {true}
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard window?.firstResponder === self else {return}
+        NSColor.keyboardFocusIndicatorColor.setStroke()
+        let rim=NSBezierPath(roundedRect:bounds.insetBy(dx:1.5,dy:1.5),xRadius:8,yRadius:8)
+        rim.lineWidth=2
+        rim.stroke()
+    }
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay=true
+        return super.becomeFirstResponder()
+    }
+    override func resignFirstResponder() -> Bool {
+        needsDisplay=true
+        cancelPress()
+        return super.resignFirstResponder()
+    }
+    private func fraction(_ event:NSEvent) -> Double {
+        PlaybackKnob.fraction(x:convert(event.locationInWindow,from:nil).x,width:bounds.width)
+    }
+    override func mouseDown(with event: NSEvent) {
+        guard let song,isEnabled else {return}
+        window?.makeFirstResponder(self)
+        pressed=song
+        send?(.press(fraction(event)),song)
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let pressed,pressed==song,isEnabled else {return}
+        send?(.drag(fraction(event)),pressed)
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard let pressed else {return}
+        self.pressed=nil
+        guard song==pressed else {return}
+        send?(isEnabled ? .release(fraction(event)):.cancel,pressed)
+    }
+    private func cancelPress() {
+        guard let pressed else {return}
+        self.pressed=nil
+        send?(.cancel,pressed)
+    }
+    override func cancelOperation(_ sender: Any?) {cancelPress()}
+    override func scrollWheel(with event:NSEvent) {nextResponder?.scrollWheel(with:event)}
+    private func skip(_ seconds: Double) -> Bool {
+        guard let song, let duration=song.duration,duration>0,isEnabled,pressed==nil else {return false}
+        send?(.skip(seconds),song)
+        return true
+    }
+    override func accessibilityPerformIncrement() -> Bool {skip(5)}
+    override func accessibilityPerformDecrement() -> Bool {skip(-5)}
+    override func keyDown(with event:NSEvent) {
+        switch event.keyCode {
+        case 123,125:_=skip(-5)
+        case 124,126:_=skip(5)
+        case 53:cancelPress()
+        default:super.keyDown(with:event)
+        }
+    }
+}
+
+private struct TapeControl: NSViewRepresentable {
+    let track: PersonalMusicTrack
+    let frame: TapeFrame
+    let enabled: Bool
+    let input: (TapeTransport.Input,PlaybackIdentity)->Void
+
+    func makeNSView(context: Context) -> TapeKnob {
+        let view=TapeKnob(frame:.zero)
+        view.focusRingType = .none
+        view.minValue=0
+        view.maxValue=1
+        return view
+    }
+    func updateNSView(_ view:TapeKnob,context:Context) {
+        view.send=input
+        view.song=track.identity
+        view.isEnabled=enabled
+        view.doubleValue=frame.position ?? 0
+        view.setAccessibilityLabel(orbitText("Parça konumu","Playback position"))
+        let elapsed=PlaybackPosition.clock(frame.seconds ?? 0)
+        let duration=PlaybackPosition.clock(frame.duration ?? 0)
+        view.setAccessibilityValueDescription(elapsed+" / "+duration)
+        view.toolTip=orbitText("Tıkla veya sürükle · ← / → 5 saniye","Click or drag · ← / → 5 seconds")
+    }
+    static func dismantleNSView(_ view:TapeKnob,coordinator:()) {
+        view.send=nil
+        view.song=nil
+    }
+}
+
+/// Follows the panel's own display. There is no active link while dragging,
+/// paused, asleep, offscreen, in Reduce Motion, or waiting for a response.
+private struct TapeClock: NSViewRepresentable {
+    let tick: (Date)->Void
+
+    final class Host: NSView {
+        private var link: CADisplayLink?
+        var tick: ((Date)->Void)?
+        private final class WeakTarget: NSObject {
+            weak var host: Host?
+            @MainActor @objc func step(_ display: CADisplayLink) {
+                guard let host, host.window != nil, let tick=host.tick else {
+                    display.invalidate()
+                    return
+                }
+                tick(.now)
+            }
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else {return}
+            let target=WeakTarget()
+            target.host=self
+            let display=displayLink(target:target,selector:#selector(WeakTarget.step))
+            let fps: Float = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30:60
+            display.preferredFrameRateRange=CAFrameRateRange(minimum:24,maximum:fps,preferred:fps)
+            link=display
+            display.add(to:.main,forMode:.common)
+        }
+        func stop() {link?.invalidate();link=nil}
+    }
+    func makeNSView(context:Context) -> Host {
+        let view=Host(frame:.zero)
+        view.tick=tick
+        return view
+    }
+    func updateNSView(_ view:Host,context:Context) {view.tick=tick}
+    static func dismantleNSView(_ view:Host,coordinator:()) {
+        view.stop()
+        view.tick=nil
+    }
+}
+
+extension EnvironmentValues {
+    // Local showcase playback uses the catalog render path. This override
+    // is never consulted for connected or disconnected desktop controls.
+    @Entry var tapeSample: TapeTransport? = nil
+}
+
+struct TapeDeck: View {
+    let track: PersonalMusicTrack
+    @ObservedObject var player: PersonalMusicSession
+    let example: Bool
+    let active: Bool
+    let motionPaused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.catalogTurn) private var turn
+    @Environment(\.catalogPulse) private var pulse
+    @Environment(\.tapeSample) private var sample
+    @State private var transport=TapeTransport()
+    private struct Reading: Equatable {
+        var track: PersonalMusicTrack
+        var pending, rejected, active, reduced: Bool
+    }
+
+    private func input(_ event:TapeTransport.Input, _ identity:PlaybackIdentity) {
+        guard active, !example, player.track?.identity == identity else {return}
+        if let seek=transport.input(event,identity:identity,at:.now) {
+            player.seek(seek.fraction,identity:seek.identity)
+        }
+    }
+    var body: some View {
+        let reduced=reduce || motionPaused
+        let same=transport.track?.identity == track.identity
+        let frame=example ? (sample?.frame ?? TapeFrame.sample(track,turn:reduced ? 0:turn))
+                          : (same ? transport.frame:TapeFrame.sample(track))
+        let reading=Reading(track:track,pending:player.pending,rejected:player.seekRejected,
+                            active:active,reduced:reduced)
+        let flowing=example ? (sample?.needsFrames ?? (pulse>0)) : transport.needsFrames
+        ZStack {
+            TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding))
+            TapeReadout(track:track,frame:frame,rejected:!example && player.seekRejected)
+            if !example && track.target(fraction:0) != nil {
+                TapeControl(track:track,frame:frame,enabled:active && !player.pending && transport.awaiting == nil,input:input)
+                    .frame(width:TapeGeometry.end-TapeGeometry.start+10,height:23)
+                    .position(x:162,y:TapeGeometry.rail)
+            }
+        }
+        .frame(width:324,height:148)
+        .background {
+            if active && !example && transport.needsFrames {
+                TapeClock {date in transport.step(at:date)}
+                    .frame(width:1,height:1).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .onChange(of:reading,initial:true) { _, next in
+            if !example {
+                transport.observe(next.track,pending:next.pending,rejected:next.rejected,
+                                  visible:next.active,reduced:next.reduced,at:.now)
+            }
+        }
+        .task(id:transport.needsSeconds) {
+            guard !example else {return}
+            while transport.needsSeconds && !Task.isCancelled {
+                do {try await Task.sleep(for:.seconds(1))} catch {return}
+                transport.step(at:.now)
+            }
+        }
+    }
+}

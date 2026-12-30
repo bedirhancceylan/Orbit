@@ -7,6 +7,7 @@ struct PlaybackSlider: NSViewRepresentable {
     let value: Double
     let enabled: Bool
     @Binding var preview: Double?
+    var tape=false
     let commit: (Double, PlaybackIdentity) -> Void
 
     func makeNSView(context: Context) -> PlaybackKnob {
@@ -20,6 +21,7 @@ struct PlaybackSlider: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: PlaybackKnob, context: Context) {
+        view.tape=tape
         view.isEnabled = enabled
         view.identity = track.identity
         view.valuePreview = $preview
@@ -30,6 +32,7 @@ struct PlaybackSlider: NSViewRepresentable {
 }
 
 final class PlaybackKnob: DeskSlider {
+    var tape=false
     var identity: PlaybackIdentity? {
         didSet { if identity != oldValue { pressed = nil } }
     }
@@ -46,9 +49,11 @@ final class PlaybackKnob: DeskSlider {
         let bar = CGRect(x: 5, y: bounds.midY - 2, width: w, height: 4)
         NSColor.white.withAlphaComponent(0.28).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
-        NSColor.white.withAlphaComponent(isEnabled ? 0.97 : 0.6).setFill()
+        let accent=tape ? NSColor(red:1,green:128/255,blue:114/255,alpha:1):NSColor(red:1,green:175/255,blue:145/255,alpha:1)
+        accent.withAlphaComponent(isEnabled ? 1:0.6).setFill()
         NSBezierPath(roundedRect: CGRect(x: 5, y: bar.minY, width: max(0, x-5), height: 4),
                      xRadius: 2, yRadius: 2).fill()
+        NSColor.white.withAlphaComponent(isEnabled ? 1:0.6).setFill()
         NSBezierPath(ovalIn: CGRect(x: x-radius, y: bounds.midY-radius, width: 2*radius, height: 2*radius)).fill()
     }
 
@@ -97,6 +102,7 @@ final class PlaybackKnob: DeskSlider {
 struct PlaybackPosition: View {
     let track: PersonalMusicTrack
     @ObservedObject var player: PersonalMusicSession
+    var example=false
     @State private var preview: Double?
 
     static func clock(_ value: Double) -> String {
@@ -108,10 +114,14 @@ struct PlaybackPosition: View {
     @ViewBuilder private func position(at date: Date) -> some View {
         if let fraction = track.fraction(at: date), let duration = track.duration {
             VStack(spacing: -1) {
-                PlaybackSlider(track: track, value: fraction, enabled: !player.pending,
+                if example {
+                    CatalogTrackPosition(value:fraction).frame(height:18)
+                } else {
+                    PlaybackSlider(track: track, value: fraction, enabled: !player.pending,
                                preview: $preview) { value, identity in
                     player.seek(value, identity: identity)
-                }.frame(height: 18).padding(.horizontal,-5)
+                    }.frame(height: 18).padding(.horizontal,-5)
+                }
                 HStack(spacing: 2) {
                     if player.seekRejected {
                         Text(PersonalMusicIssue.seekRejected.title)
@@ -133,7 +143,7 @@ struct PlaybackPosition: View {
     }
     var body: some View {
         Group {
-            if track.playing && track.duration != nil && track.elapsed != nil {
+            if !example && track.playing && track.duration != nil && track.elapsed != nil {
                 TimelineView(.periodic(from: .now, by: 1)) { context in position(at: context.date) }
             } else { position(at: .now) }
         }

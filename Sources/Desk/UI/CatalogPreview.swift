@@ -47,7 +47,7 @@ struct CatalogPreview:View {
     }
 
     var body:some View {
-        let summary=tile.isPreview && entry != .ink(.today) ? CatalogSummaryGroup(entry):nil
+        let summary=tile.isPreview && entry != .ink(.today) && MusicPresentation(entry) == nil ? CatalogSummaryGroup(entry):nil
         let layout=CatalogPreviewLayout(card:summary == nil ? tile.size : CatalogArtwork.size,
                                         available:available,hasCaption:caption != nil)
         VStack(spacing:15) {
@@ -63,7 +63,7 @@ struct CatalogPreview:View {
                         .compositingGroup()
                         .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
                         .allowsHitTesting(false)
-                } else if tile.isPreview, let edge=CatalogDetailSample.compactEdge(entry,scale:layout.scale) {
+                } else if tile.isPreview, MusicPresentation(entry) == nil, let edge=CatalogDetailSample.compactEdge(entry,scale:layout.scale) {
                     // Typeset at the displayed size. Only sub-minimum windows need downscaling.
                     let side=max(216,edge)
                     CatalogDetailSample(entry:entry,kind:tile.kind,size:CGSize(width:side,height:side),
@@ -75,7 +75,7 @@ struct CatalogPreview:View {
                             // Use the same card size in the grid and the detail view.
                             // Never create another timer, menu or permission surface.
                             CatalogArtwork(entry:entry)
-                        } else if tile.isPreview, CatalogDetailSample.supports(entry) {
+                        } else if tile.isPreview, MusicPresentation(entry) == nil, CatalogDetailSample.supports(entry) {
                             CatalogDetailSample(entry:entry,kind:tile.kind,size:tile.size,radius:tile.cardRadius)
                         } else {
                             Card(tile:tile,shadow:false)

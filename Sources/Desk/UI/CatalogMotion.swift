@@ -3,6 +3,7 @@ import QuartzCore
 
 extension EnvironmentValues {
     @Entry var catalogPulse:CGFloat=0
+    @Entry var catalogTurn:Double=0
     @Entry var catalogConductor:CatalogConductor?=nil
 }
 
@@ -76,6 +77,15 @@ struct CatalogTour {
 /// Only the independently observed layers that are playing receive new values.
 @Observable final class CatalogLight {
     var pulse:CGFloat=0
+    private(set) var turn=0.0
+    private var last=0.0
+    func advance(to value:CGFloat) {
+        // Integrate forward travel. Stopping halfway through the tour must
+        // leave a reel in place instead of rewinding with the pulse.
+        if value>0 {turn=(turn+abs(Double(value)-last)*0.5).truncatingRemainder(dividingBy:8)}
+        last=Double(value)
+        pulse=value
+    }
 }
 @MainActor final class CatalogConductor {
     private var tour=CatalogTour()
@@ -109,12 +119,12 @@ struct CatalogTour {
     func show(_ key:String,_ light:CatalogLight,_ visible:Bool) {
         if visible {
             if lights[key] === light {return}
-            lights[key]?.pulse=0
+            lights[key]?.advance(to:0)
             lights[key]=light
         } else {
             guard lights[key] === light else{return}
             lights[key]=nil
-            light.pulse=0
+            light.advance(to:0)
         }
         tour.show(key,visible)
         if !tour.scrolling {wake()}
@@ -127,9 +137,9 @@ struct CatalogTour {
     private func tick()->Double? {
         let instant=now
         let delay=tour.advance(at:instant)
-        for id in prior where tour.running[id]==nil {lights[id]?.pulse=0}
+        for id in prior where tour.running[id]==nil {lights[id]?.advance(to:0)}
         prior=Set(tour.running.keys)
-        for id in prior {lights[id]?.pulse=tour.pulse(id,at:instant)}
+        for id in prior {lights[id]?.advance(to:tour.pulse(id,at:instant))}
         return delay
     }
     private func stopDisplay() {

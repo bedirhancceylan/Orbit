@@ -37,7 +37,7 @@ struct PersonalPlayerSettings:View {
                                        "Check Orbit’s access to \(source.rawValue) in System Settings → Privacy & Security → Automation."))
                             .font(.caption).fixedSize(horizontal:false,vertical:true)
                     }
-                    if source == .spotify {
+                    if source == .spotify && tile.panel == .music {
                         Toggle(orbitText("Spotify kapaklarını internetten al","Load artwork from Spotify online"),
                                isOn: Binding(get: { player.spotifyCovers },set: player.setSpotifyCovers))
                             .toggleStyle(.switch).controlSize(.small)
@@ -67,66 +67,91 @@ struct PersonalPlayer: View {
     init(tile: Tile) { self.tile = tile; player = tile.musicSession }
 
     private func button(_ symbol: String, _ title: String, _ command: PersonalMusicCommand) -> some View {
-        Button { player.send(command) } label: {
-            Image(systemName: symbol).font(.system(size: command == .play ? 17 : 14, weight: .semibold))
-                .frame(width: 36, height: 30).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(title).help(title)
+        let icon=Image(systemName:symbol).font(.system(size:command == .play ? 17:14,weight:.semibold))
+            .frame(width:36,height:30).contentShape(Rectangle())
+        return Group {
+            if example {icon}
+            else {
+                Button {player.send(command)} label:{icon}
+                    .buttonStyle(.plain).accessibilityLabel(title).help(title)
+            }
+        }
+    }
+
+    private func sourceLabel(_ source:PersonalMusicSource?)->some View {
+        HStack(spacing:4) {
+            Text(source?.rawValue ?? orbitText("Bağlan","Connect"))
+            Image(systemName:"chevron.down").font(.system(size:8,weight:.bold))
+        }.font(.system(size:source == nil ? 13 : 11.5,weight:.semibold))
+            .padding(.horizontal,9).frame(height:source == nil ? 29 : 28)
+            .background(source == nil ? Color.rgb(0x91f5d2) : Color.black.opacity(0.78),in:Capsule())
+            .foregroundStyle(source == nil ? Color.black : Color.white)
     }
 
     private var sourceMenu: some View {
         Menu {
             Text(orbitText("Açık oynatıcıya bağlan · Otomasyon","Connect to an open player · Automation"))
             Button("Apple Music") { player.connect(.apple) }
-            Button(orbitText("Spotify ve çevrimiçi kapaklar","Spotify with online covers")) {
-                player.connect(.spotify, covers:true)
+            if tile.panel == .music {
+                Button(orbitText("Spotify ve çevrimiçi kapaklar","Spotify with online covers")) {
+                    player.connect(.spotify, covers:true)
+                }
+                Button(orbitText("Spotify · yalnızca yerel","Spotify · local only")) {player.connect(.spotify,covers:false)}
+            } else {
+                Button("Spotify"){player.connect(.spotify,covers:false)}
             }
-            Button(orbitText("Spotify · yalnızca yerel","Spotify · local only")) { player.connect(.spotify, covers:false) }
             if tile.musicSource != nil {
                 Divider()
-                if tile.musicSource == .spotify {
+                if tile.panel == .music && tile.musicSource == .spotify {
                     Toggle(orbitText("Kapakları i.scdn.co’dan al","Load covers from i.scdn.co"),
                            isOn: Binding(get:{ player.spotifyCovers },set:player.setSpotifyCovers))
                 }
                 Button(orbitText("Yenile","Refresh")) { player.send(.info) }.disabled(player.pending)
+                if player.issue == .denied {
+                    Button(orbitText("Otomasyon ayarlarını aç","Open Automation settings")) {
+                        if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
                 Button(orbitText("Bağlantıyı kes","Disconnect")) { player.disconnect() }
             }
         } label: {
-            HStack(spacing:4) {
-                Text(tile.musicSource?.rawValue ?? orbitText("Bağlan","Connect"))
-                Image(systemName:"chevron.down").font(.system(size:8,weight:.bold))
-            }.font(.system(size:tile.musicSource == nil ? 13 : 11.5,weight:.semibold))
-                .padding(.horizontal,9).frame(height:tile.musicSource == nil ? 29 : 28)
-                .background(tile.musicSource == nil ? Color.rgb(0x91f5d2) : Color.black.opacity(0.78),in:Capsule())
-                .foregroundStyle(tile.musicSource == nil ? Color.black : Color.white)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            sourceLabel(tile.musicSource)
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             .help(orbitText("Oynatıcı seç. macOS Otomasyon izni isteyebilir.","Select a player. macOS may ask for Automation permission."))
     }
 
-    @ViewBuilder private var artwork: some View {
-        let wantsCover = tile.musicSource == .spotify && !player.spotifyCovers && player.track != nil
+    @State private var awake=true
+    @State private var unlocked=true
+    private var example:Bool {tile.isPreview}
+    private var active:Bool {visible && awake && unlocked && !example}
+    private var track:PersonalMusicTrack? {
+        if example {return MusicPresentation.sample}
+        guard let track=player.track,player.issue==nil,tile.musicSource==track.identity.source else{return nil}
+        return track
+    }
+    private var moving:Bool {active && track?.playing==true && !tile.motionPaused}
+    private var artwork:some View {
         ZStack(alignment:.bottom) {
-            if let image = player.cover, !tile.isPreview {
-                Image(decorative:image,scale:2).resizable().aspectRatio(contentMode:.fill)
-                    .frame(width:102,height:102).clipped()
-            } else {
-                ZStack {
-                    PlayerSleeve()
-                    if wantsCover {
-                        Button { player.setSpotifyCovers(true) } label: {
-                            VStack(spacing:4) {
-                                Image(systemName:"photo.badge.arrow.down").font(.system(size:20))
-                                Text(orbitText("Kapakları al","Get covers")).font(.system(size:11,weight:.semibold))
-                                Text("i.scdn.co").font(.system(size:9)).opacity(0.8)
-                            }.frame(width:96,height:64).contentShape(Rectangle())
-                        }.buttonStyle(.plain).background(.black.opacity(0.82),in:RoundedRectangle(cornerRadius:10)).offset(y:-13)
-                            .help(orbitText("Kapakları Spotify’dan internet üzerinden al","Get cover art online from Spotify"))
-                    }
-                }.frame(width:102,height:102)
+            PlaybackWheel(reel:false,moving:moving,cover:example ? nil:player.cover)
+                .frame(width:100,height:100)
+            if example || tile.musicSource != nil {
+                if example {
+                    sourceLabel(.apple)
+                } else { sourceMenu }
             }
-            if tile.musicSource != nil { sourceMenu.padding(.bottom,5) }
-        }.frame(width:102,height:102)
-            .clipShape(RoundedRectangle(cornerRadius:14,style:.continuous))
-            .overlay { RoundedRectangle(cornerRadius:14,style:.continuous).strokeBorder(.white.opacity(0.2),lineWidth:0.8).allowsHitTesting(false) }
+        }.frame(width:103,height:102)
+    }
+
+    private func transport(_ track:PersonalMusicTrack) -> some View {
+        HStack(spacing:0) {
+            button("backward.fill",orbitText("Önceki","Previous"),.back)
+            Spacer(minLength:0)
+            button(track.playing ? "pause.fill" : "play.fill",track.playing ? orbitText("Duraklat","Pause") : orbitText("Oynat","Play"),.play)
+            Spacer(minLength:0)
+            button("forward.fill",orbitText("Sonraki","Next"),.next)
+        }.disabled(player.pending)
     }
 
     @ViewBuilder private func controls(_ track: PersonalMusicTrack, _ source: PersonalMusicSource) -> some View {
@@ -139,15 +164,9 @@ struct PersonalPlayer: View {
                 .opacity(0.78).frame(maxWidth:.infinity,alignment:.leading)
                 .help([artist,track.identity.album].filter { !$0.isEmpty }.joined(separator:" · "))
             Spacer(minLength:0)
-            PlaybackPosition(track:track,player:player)
+            PlaybackPosition(track:track,player:player,example:example)
             Spacer(minLength:0)
-            HStack(spacing:0) {
-                button("backward.fill",orbitText("Önceki","Previous"),.back)
-                Spacer(minLength:0)
-                button(track.playing ? "pause.fill" : "play.fill",track.playing ? orbitText("Duraklat","Pause") : orbitText("Oynat","Play"),.play)
-                Spacer(minLength:0)
-                button("forward.fill",orbitText("Sonraki","Next"),.next)
-            }.disabled(player.pending)
+            transport(track)
         }
     }
     private var connect: some View {
@@ -170,29 +189,166 @@ struct PersonalPlayer: View {
         }.frame(maxWidth:.infinity,alignment:.leading)
     }
 
-    var body: some View {
+    private var record:some View {
         HStack(spacing:10) {
             artwork
             Group {
-                if tile.isPreview {
-                    VStack(alignment:.leading,spacing:4) {
-                        Text("Sunlit").font(.system(size:20,weight:.bold))
-                        Text("Mira West").font(.system(size:13,weight:.medium)).foregroundStyle(.white.opacity(0.78))
-                        ZStack(alignment:.leading) {
-                            Capsule().fill(.white.opacity(0.2))
-                            Capsule().fill(Color.rgb(0xffad84)).frame(width:110*76/209)
-                        }.frame(width:110,height:4).padding(.top,7)
-                        HStack { Text("1:16"); Spacer(); Text("3:29") }
-                            .font(.system(size:11,weight:.medium)).monospacedDigit().frame(width:110)
-                    }.frame(maxWidth:.infinity,alignment:.leading).allowsHitTesting(false)
-                } else if let track = player.track, let source = tile.musicSource {
-                    controls(track,source)
-                } else { connect }
+                if let track {controls(track,track.identity.source)}
+                else {connect}
             }.frame(width:121,height:101)
-        }.foregroundStyle(.white).frame(width:252,height:118)
-            .background { if !tile.isPreview { MeterVisibility(visible:$visible) } }
-            .onChange(of:visible,initial:true) { _, next in player.display(client,visible:next) }
-            .onChange(of:tile.musicSource) { _,_ in player.display(client,visible:visible) }
-            .onDisappear { player.display(client,visible:false) }
+        }.frame(width:252,height:118)
+    }
+
+    @Environment(\.tapeSample) private var tapeSample
+    private var cassette:some View {
+        ZStack {
+            if let track {
+                TapeDeck(track:track,player:player,example:example,active:active,motionPaused:tile.motionPaused)
+                transport(example ? tapeSample?.track ?? track : track).frame(width:130).position(x:162,y:121)
+                if example {
+                    sourceLabel(.apple).position(x:42,y:121)
+                } else {sourceMenu.position(x:42,y:121)}
+            } else {
+                TapeDrawing(frame:TapeFrame())
+                if let issue=player.issue {
+                    Text(issue.title).font(.system(size:14,weight:.semibold))
+                        .multilineTextAlignment(.center).frame(width:142).lineLimit(3).position(x:162,y:40)
+                    Button(orbitText("Yeniden dene","Retry")){player.send(.info)}
+                        .disabled(player.pending).position(x:244,y:121)
+                } else {
+                    VStack(spacing:5) {
+                        Text(tile.musicSource==nil ? orbitText("Oynatıcı seç","Choose player"):orbitText("Bağlanıyor…","Connecting…"))
+                            .font(.system(size:17,weight:.semibold)).lineLimit(2)
+                        Text("Music · Spotify").font(.system(size:13)).opacity(0.8)
+                    }.frame(width:146).position(x:162,y:43)
+                }
+                sourceMenu.position(x:player.issue==nil ? 162:79,y:121)
+            }
+        }.frame(width:324,height:148)
+    }
+    var body:some View {
+        Group {
+            if MusicPresentation(CatalogEntry(tile)) == .cassette {cassette}
+            else {record}
+        }.foregroundStyle(tile.finish == .pearl && tile.panel == nil ? Color.black:Color.white)
+            .background {
+                if !example {
+                    let workspace=NSWorkspace.shared.notificationCenter
+                    MeterVisibility(visible:$visible)
+                        .onReceive(workspace.publisher(for:NSWorkspace.sessionDidResignActiveNotification)){_ in unlocked=false}
+                        .onReceive(workspace.publisher(for:NSWorkspace.sessionDidBecomeActiveNotification)){_ in unlocked=true}
+                        .onReceive(workspace.publisher(for:NSWorkspace.screensDidSleepNotification)){_ in awake=false}
+                        .onReceive(workspace.publisher(for:NSWorkspace.screensDidWakeNotification)){_ in awake=true}
+                }
+            }
+            .onChange(of:active,initial:true) { _, next in if !example {player.display(client,visible:next)} }
+            .onChange(of:tile.musicSource) { _,_ in if !example {player.display(client,visible:active)} }
+            .onDisappear { if !example {player.display(client,visible:false)} }
+    }
+}
+
+/// A catalogue is allowed to supply values, never a player or a feed.
+enum MusicPresentation:Equatable {
+    case record, cassette, ink
+    init?(_ entry:CatalogEntry) {
+        switch entry {
+        case .panel(.music):self = .record
+        case .tool(.music):self = .cassette
+        case .ink(.music):self = .ink
+        default:return nil
+        }
+    }
+
+    static var inkSample:InkState {
+        .music(sample.title,sample.artist,playing:sample.playing,position:sample.fraction(at:sample.sampled),canSeek:false)
+    }
+    static let sample=PersonalMusicTrack(source:.apple,title:"Sunlit",artist:"Mira West",playing:true,
+                                         elapsed:76,duration:209,sampled:.distantFuture)
+}
+
+/// A stopped turntable keeps its orientation. Only the spinning layer samples
+/// the display clock, and only while it is visible and playing.
+private struct PlaybackWheel:View {
+    let reel:Bool
+    var right=false
+    let moving:Bool
+    var cover:CGImage?=nil
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.catalogTurn) private var turn
+    @State private var phase:Double=0
+    @State private var start:Date?
+    private var active:Bool {moving && !reduced}
+    private func degrees(_ time:Date) -> Double {
+        (phase+(start.map{max(0,time.timeIntervalSince($0))} ?? 0)*(reel ? 57:31)).truncatingRemainder(dividingBy:360)
+    }
+
+    var body:some View {
+        TimelineView(.animation(minimumInterval:1/30,paused:!active)) { clock in
+            let angle=degrees(clock.date)+(reel ? turn*45:0)
+            ZStack {
+                Canvas { c,size in
+                    let r=min(size.width,size.height)*0.5
+                    c.translateBy(x:r,y:r)
+                    c.scaleBy(x:r/65,y:r/65)
+                    func disk(_ radius:CGFloat)->Path { Path(ellipseIn:CGRect(x:-radius,y:-radius,width:radius*2,height:radius*2)) }
+                    if reel {
+                        let tint=Color.rgb(right ? 0xff7369:0xbc4b50)
+                        c.fill(disk(63),with:.radialGradient(.init(colors:[tint.opacity(0.36),tint]),
+                            center:.zero,startRadius:10,endRadius:65))
+                        for n in 0..<8 {
+                            c.stroke(disk(32+CGFloat(n)*4),with:.color(.black.opacity(0.23)),lineWidth:1.1)
+                        }
+                        c.fill(disk(30),with:.color(.rgb(0x150d12)))
+                        c.rotate(by:.degrees(angle))
+                        for _ in 0..<8 {
+                            c.fill(Path(roundedRect:.init(x:-2.3,y:-23,width:4.6,height:9.5),cornerRadius:2.3),
+                                   with:.color(right ? .white:.rgb(0xffa098)))
+                            c.rotate(by:.degrees(45))
+                        }
+                    } else {
+                        let highlights:[Color]=[.rgb(0x191b27),.rgb(0x66647e),.rgb(0x1b1b28),.rgb(0x0b0c11),.rgb(0x49495a),.rgb(0x191b27)]
+                        c.fill(disk(64),with:.conicGradient(.init(colors:highlights),center:.zero,angle:.degrees(-23)))
+                        for j in 0..<27 {
+                            c.stroke(disk(24+CGFloat(j)*1.49),with:.color(.white.opacity(j%6==0 ? 0.22:0.1)),lineWidth:0.57)
+                        }
+                        c.stroke(disk(64),with:.color(.white.opacity(0.24)),lineWidth:1)
+                        c.rotate(by:.degrees(angle))
+                        c.fill(disk(23),with:.linearGradient(.init(colors:[.rgb(0xffd787),.rgb(0xff8466),.rgb(0xb05cff)]),
+                            startPoint:CGPoint(x:-16,y:-14),endPoint:CGPoint(x:16,y:20)))
+                        for row in 0...3 {
+                            let y=CGFloat(row)*3.4+4
+                            c.fill(Path(roundedRect:.init(x:-13+CGFloat(row)*2,y:y,width:26-CGFloat(row)*4,height:1.5),cornerRadius:0.75),
+                                   with:.color(.white.opacity(0.82)))
+                        }
+                        c.fill(disk(4),with:.color(Color.rgb(0x101219)))
+                    }
+                }
+                if let cover {
+                    Image(decorative:cover,scale:2).resizable().scaledToFill()
+                        .frame(width:52,height:52).clipShape(Circle()).rotationEffect(.degrees(angle))
+                }
+            }
+        }
+        .onChange(of:active,initial:true){_,next in
+            let now=Date.now
+            phase=degrees(now)
+            start=next ? now:nil
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct CatalogTrackPosition:View {
+    let value:Double
+    var accent:Color = .rgb(0xffaf91)
+    var body:some View {
+        GeometryReader { proxy in
+            let width=proxy.size.width
+            ZStack(alignment:.leading) {
+                Capsule().fill(.white.opacity(0.28)).frame(width:width,height:4)
+                Capsule().fill(accent).frame(width:width*value,height:4)
+                Circle().fill(Color.white).frame(width:7,height:7).offset(x:width*value-3.5)
+            }.frame(width:width,height:proxy.size.height)
+        }.accessibilityHidden(true)
     }
 }

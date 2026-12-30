@@ -25,7 +25,7 @@ Galeri ve karşılaştırma sahneleri sabit bir örnek kullanır. Masaüstünde 
 
 ## Müziğini sahneden yönet
 
-**Müzik denetimi** kartında açık Music veya Spotify uygulamasını seç. Parça ve sanatçı bilgilerini görebilir, kapak indirmeden oynatmayı yönetebilirsin. **Müzik sahnesi**’nde oynat, duraklat veya önceki ya da sonraki parçaya geç. Sahne ses analizi yapmaz.
+**[Müzik denetimi](Showcase/MuzikDenetimi.md)** kartında açık Music veya Spotify uygulamasını seç. Beyaz noktayı sürükleyerek parçada ileri veya geri sar. Zaman çizgisi odaktayken ok tuşlarıyla beşer saniye ilerleyebilir ya da geri dönebilirsin. Parça ve sanatçı bilgilerini görebilir, kapak indirmeden oynatmayı yönetebilirsin. **Müzik sahnesi**’nde oynat, duraklat veya önceki ya da sonraki parçaya geç. Sahne ses analizi yapmaz.
 
 Desteklenen bir sahnenin animasyonunu durdurmak için karta sağ tıkla ve **Hareketi durdur**’u seç. Müzik çalmaya devam eder.
 

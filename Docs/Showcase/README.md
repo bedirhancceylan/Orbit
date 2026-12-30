@@ -6,6 +6,8 @@
 
 ## Masaüstünden başla
 
+[Müzik denetimi](MuzikDenetimi.md) · [Ağ trafiği](cards/12-ag-etkinligi.md)
+
 Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir ayarı düzeltmek için kartın kendi menüsünü aç.
 
 ### Seçki → Yeni · macOS
