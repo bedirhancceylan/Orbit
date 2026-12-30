@@ -8,6 +8,8 @@
 
 Bugün öncelik vereceğin üç işi seç. Dördüncü işi eklediğinde **Hangisinin yerine?** sorusundan değiştirmek istediğin satırı seç. Listeden çıkan görev **Diğer görevler** bölümünde kalır.
 
+Makinede kayıtlı ve çalışmaya hazır bir görevde oynatma simgesi görünür. Kalem simgesi bulunan satırda **Düzenle** ile görevi açabilirsin. Başlamış bir işe geri dönmek için ok simgesini seç.
+
 ### Teslimi takip et
 
 [Sıradaki ve Teslimler](03-siradaki-ve-teslimler.md) kartından oluşturduğun görevin teslim zamanını bu listede görebilirsin. Görevi tamamladığında görünen **Orbit’te tamamlandı** ifadesi yalnızca yerel kaydı belirtir.

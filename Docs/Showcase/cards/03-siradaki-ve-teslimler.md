@@ -8,6 +8,8 @@
 
 Dersini, sınavını veya ödev teslimini ekle. Saat 14.00’te, 14.30’daki derse yarım saat kaldığını görürsün. Teslim saati belli değilse **Saat yok** seç. Orbit tarihi gösterir. Kayıtları elle girebilir, yerel bir ICS dosyasından alabilir veya izin vererek seçtiğin takvimi okuyabilirsin.
 
+Tek kayıt varsa **Ayrıntıları aç** ile kartın ayarlarına gidersin. İki veya daha fazla kayıt varsa **Sonraki kayıt** ile aralarında gezinebilirsin.
+
 ### Ödevi yerel görev olarak takip et
 
 ![Bugün teslim edilecek Fizik proje raporu, saat belirtilmedi bilgisi ve Görev oluştur düğmesi](../assets/cards/03-teslim-saati.png)

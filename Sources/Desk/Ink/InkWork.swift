@@ -10,6 +10,16 @@ struct InkTask {
     var canResume=false
     var hasResumePoint=false
     var local=true
+
+    var canFocus:Bool {!done && available && local}
+    func rowControl(at index:Int)->(action:InkAction,symbol:String,title:String) {
+        guard canFocus else {
+            return (.configure,done ? "checkmark":"pencil",orbitText("Düzenle","Edit"))
+        }
+        return progress != nil
+            ? (.startTask(index,nil),"arrow.up.right",orbitText("Tura dön","Return to session"))
+            : (.startTask(index,nil),"play.fill",orbitText("Bu işle çalış","Focus on this"))
+    }
 }
 
 struct InkEvent {
@@ -22,6 +32,11 @@ struct InkEvent {
     var denied=false
     var partial=false
     var assignment:CampusEvent?
+
+    var nextIndex:Int? {count>1 ? page%count:nil}
+    var navigationHint:String {
+        nextIndex == nil ? orbitText("Ayrıntıları aç","Open details"):orbitText("Sonraki kayıt","Next event")
+    }
 }
 
 extension CampusAgenda {
@@ -236,12 +251,12 @@ struct InkUpcoming:View {
             let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:index,bad:session.badAgenda,partial:session.partialCalendar)
             if visible,case .upcoming(let data)=state,let assignment=data.assignment {
                 InkAssignmentView(tile:tile,event:data,assignment:assignment) {
-                    if data.count>1 {index=data.page%data.count}
+                    if let next=data.nextIndex {index=next}
                     else {tile.desktop?.show(tile)}
                 }
             } else {
                 InkSurface(state:state){event in
-                    if case .next=event,case .upcoming(let data)=state,data.count>1 {index=data.page%data.count}
+                    if case .next=event,case .upcoming(let data)=state,let next=data.nextIndex {index=next}
                     else {tile.desktop?.show(tile)}
                 }
             }

@@ -69,9 +69,10 @@ struct InkTaskList:View {
     }
     private func row(_ task:InkTask,_ i:Int)->some View {
         let color=[C.hex(0xc3b1ff),C.hex(0xffac70),C.hex(0xabcfd3)][i]
-        let title=task.progress != nil ? orbitText("Tura dön","Return to session"):orbitText("Bu işle çalış","Focus on this")
+        let control=task.rowControl(at:i)
+        let editOnly = !task.done && !task.canFocus
         return HStack(spacing:3){
-            Button {action(task.done || !task.available || !task.local ? .configure:.startTask(i,nil))} label:{
+            Button {action(control.action)} label:{
                 HStack(spacing:9){
                     book(color,task.done,task.progress)
                     VStack(alignment:.leading,spacing:1){
@@ -79,14 +80,16 @@ struct InkTaskList:View {
                         Text(task.done ? orbitText("Tamamlandı","Completed"):task.course).font(.system(size:12)).foregroundStyle(C.gray)
                     }.lineLimit(1).minimumScaleFactor(0.78)
                     Spacer(minLength:0)
-                    Image(systemName:task.done ? "checkmark":task.progress != nil ? "arrow.up.right":"play.fill")
+                    Image(systemName:control.symbol)
                         .font(.system(size:12,weight:.semibold)).foregroundStyle(color)
                         .frame(width:27,height:27).background(color.opacity(task.done ? 0:0.17),in:Circle())
                 }.frame(height:44).contentShape(Rectangle())
-            }.accessibilityHint(task.done || !task.available || !task.local ? orbitText("Düzenle","Edit"):title)
+            }
+            .accessibilityLabel([task.title,task.course,control.title].filter{!$0.isEmpty}.joined(separator:", "),isEnabled:editOnly)
+            .accessibilityHint(control.title,isEnabled:!editOnly)
             if task.hasResumePoint {StudyResumeMarker {action(.resumeTask(i))}}
             Menu {
-                if !task.done && task.available && task.local {
+                if task.canFocus {
                     Button(orbitText("Bu işle çalış","Focus on this")){action(.startTask(i,nil))}
                 }
                 if task.canResume {Button(StudyResumeEditor.title){action(.resumeTask(i))}}
@@ -119,7 +122,7 @@ struct InkAssignmentView:View {
                     }
                 }.lineLimit(1).minimumScaleFactor(0.82).frame(maxWidth:.infinity,alignment:.leading)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityHint(event.navigationHint)
             Spacer(minLength:0)
             HStack {
                 CampusTaskButton(tile:tile,event:assignment)
@@ -189,7 +192,7 @@ struct InkEventView:View {
                         }.font(.system(size:15,weight:.medium))
                     }.frame(width:278,height:130)
                 }.lineLimit(1).minimumScaleFactor(0.66).contentShape(Rectangle())
-            }.accessibilityHint(orbitText("Sonraki kayıt","Next event"))
+            }.accessibilityHint(event.navigationHint)
             Button {action(.configure)} label:{
                 Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"plus.circle")
                     .foregroundStyle(event.denied || event.partial ? gold:C.gray).frame(width:36,height:36).contentShape(Rectangle())
