@@ -210,7 +210,6 @@ final class Strings {
         labels.put("Fotoğraf okunamadı","Can’t load photo");
         labels.put("Gece camı","Night glass");
         labels.put("Geliştirme","Developer");
-        labels.put("Geniş · 2 × 1","Wide · 2 × 1");
         labels.put("Geri al","Undo");
         labels.put("Geri alınacak taşıma yok.","No move to undo.");
         labels.put("Geri sayım","Countdown");
@@ -266,7 +265,6 @@ final class Strings {
         labels.put("Kapak.png","Cover.png");
         labels.put("Kapalı","Off");
         labels.put("Kapat","Close");
-        labels.put("Kare · 1 × 1","Square · 1 × 1");
         labels.put("Kart için masaüstünde yer aç.","Make room for this card on the desktop.");
         labels.put("Karta git","Show card");
         labels.put("Kartlar","Cards");
@@ -471,6 +469,7 @@ final class Strings {
         labels.put("Toplam %.1f GiB","Total %.1f GiB");
         labels.put("Toplam süre","Total time");
         labels.put("Toplu seç","Multi-select");
+        labels.put("Kart işlemleri","Card actions");
         labels.put("Tur","Lap");
         labels.put("Tur kaydet","Record lap");
         labels.put("Tur süreleri","Lap times");

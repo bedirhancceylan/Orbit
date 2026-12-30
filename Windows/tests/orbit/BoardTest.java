@@ -23,7 +23,7 @@ public final class BoardTest {
             blocked(home);
             var t=new Board.Item("timer",new Point(-280,60));
             t.compact=true;t.locked=true;t.surface=2;t.content.setProperty("time.label","Çalışma & <Odak>\n90 dakika");
-            check(t.frame().width==176&&t.frame().height==176,"Compact timer dimensions");
+            check(t.frame().getSize().equals(WidgetSize.WIDE.size()),"A retired small timer opens at the shared size");
             var note=new Board.Item("note",new Point(201,90));
             var future=new Board.Item("unrecognized",new Point(555,90));future.content.setProperty("future.value","kept");
             board.items.addAll(List.of(t,note,future));board.protectIcons=false;board.stars.add("timer");

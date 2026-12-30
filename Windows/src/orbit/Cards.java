@@ -15,7 +15,7 @@ final class Cards {
     static String name(String k){return Ink.pick(k)?Ink.label(k):Ui.t(originalName(k));}
     static String originalName(String k){if(Ink.pick(k))return Ink.originalTitle(k)+"   ·   Ink 01";return switch(k){case "nearby"->"Yakınlar";case "music"->"Müzik";case "timer"->"Zamanlayıcı";case "pomodoro"->"Ders odağı";case "stopwatch"->"Kronometre";case "limits"->"AI limitleri";default->Tools.originalName(k);};}
     static String category(String k){k=Ink.base(k);return k.equals("nearby")?"Ders":k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
-    static Dimension size(String k){k=Ink.base(k);return (time.contains(k)||k.equals("music")||k.equals("nearby"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
+    static Dimension size(String k){k=Ink.base(k);return time.contains(k)||k.equals("music")||k.equals("nearby")||k.equals("limits")?WidgetSize.WIDE.size():Tools.size(k);}
     static JComponent create(String k,Properties data,Runnable changed,boolean preview) {
         boolean ink=Ink.pick(k) || Ink.marked(data);
         String kind=Ink.base(k);

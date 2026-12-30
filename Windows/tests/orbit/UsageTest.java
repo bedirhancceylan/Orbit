@@ -121,10 +121,18 @@ public final class UsageTest {
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")==null);
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kullanımı aç")!=null);
             UsageCard.dispose(live);
+            int[] clicked=new int[2];
+            var first=new javax.swing.JButton("Yenile");first.addActionListener(e->clicked[0]++);
+            var second=new javax.swing.JButton("Web’de aç");second.addActionListener(e->clicked[1]++);
+            var commands=UsageCard.menu(List.of(first,second));
+            equal(2,commands.getComponentCount());
+            equal("Web’de aç",((javax.swing.JMenuItem)commands.getComponent(1)).getText());
+            ((javax.swing.JMenuItem)commands.getComponent(1)).doClick(0);
+            equal(0,clicked[0]);equal(1,clicked[1]);
             var settings = new Properties();
             for (boolean preview : List.of(true,false)) {
                 var card = UsageCard.create(settings, () -> { throw new AssertionError("Unexpected save"); }, preview);
-                equal(new Dimension(352,220),card.getPreferredSize());
+                equal(WidgetSize.WIDE.size(),card.getPreferredSize());
                 equal(false, card.isOpaque());
                 card.setSize(card.getPreferredSize());
                 card.doLayout();

@@ -14,12 +14,12 @@ import javax.swing.Timer;
 /** Native-size cards. No disk, network or polling work is scheduled for previews. */
 public final class Tools {
     private Tools() {}
-    private record Info(String name,String category,int height) {}
+    private record Info(String name,String category,WidgetSize size) {}
     private static final Map<String,Info> entries = new LinkedHashMap<>();
     private static void group(String category,String... pairs) {
         for(int i=0;i<pairs.length;i+=2){
             String id=pairs[i], title=pairs[i+1];
-            entries.put(id,new Info(title.replace("*",""),category,title.startsWith("*")?352:176));
+            entries.put(id,new Info(title.replace("*",""),category,title.startsWith("*")?WidgetSize.SQUARE:WidgetSize.WIDE));
         }
     }
     static {
@@ -45,7 +45,7 @@ public final class Tools {
     static String originalName(String kind){return info(kind).name;}
     public static String name(String kind){return Ui.t(originalName(kind));}
     public static String category(String kind){return info(kind).category;}
-    public static Dimension size(String kind){return new Dimension(352,info(kind).height);}
+    public static Dimension size(String kind){return info(kind).size.size();}
     public static JComponent create(String kind,Properties data,Runnable changed,boolean preview){
         Card c=new Card(kind,preview?new Properties():data,changed,preview);
         switch(kind){

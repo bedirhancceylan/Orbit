@@ -479,7 +479,7 @@ final class ToolWork {
                 field.setText(Expressions.display(value,editing[0]));ResultMotion.of(result).start();
             }catch(IllegalArgumentException e){result.setToolTipText(null);result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
         });
-        JPanel top=panel(new BorderLayout(0,6));result.setPreferredSize(new Dimension(310,31));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
+        JPanel top=panel(new BorderLayout(0,6));result.setPreferredSize(new Dimension(280,31));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
         field.addActionListener(e->eq.doClick(0));
         Ui.on(c,preview);listen(field,preview);preview.run();
         JPanel keys=grid(5,4);
@@ -517,8 +517,8 @@ final class ToolWork {
                 String full=decimal(converted)+suffix,shown=full;
                 out.setToolTipText(full);out.getAccessibleContext().setAccessibleName(full);
                 int size=18;
-                while(size>13&&out.getFontMetrics(font(size)).stringWidth(shown)>128)size--;
-                for(int digits=10;digits>=3&&out.getFontMetrics(font(size)).stringWidth(shown)>128;digits--){
+                while(size>13&&out.getFontMetrics(font(size)).stringWidth(shown)>110)size--;
+                for(int digits=10;digits>=3&&out.getFontMetrics(font(size)).stringWidth(shown)>110;digits--){
                     var value=BigDecimal.valueOf(converted).round(new MathContext(digits));
                     shown="≈ "+Expressions.display(value,Ui.format())+suffix;
                 }
@@ -536,8 +536,8 @@ final class ToolWork {
         swap.setFont(font(20));Ui.accessible(swap,"Yönü değiştir");
         swap.setPreferredSize(new Dimension(42,36));
         var pair=panel(new BorderLayout(7,0));pair.add(swap,BorderLayout.CENTER);
-        var from=row(in,source);from.setPreferredSize(new Dimension(126,42));pair.add(from,BorderLayout.WEST);
-        out.setHorizontalAlignment(SwingConstants.CENTER);out.setPreferredSize(new Dimension(130,42));
+        var from=row(in,source);from.setPreferredSize(new Dimension(108,42));pair.add(from,BorderLayout.WEST);
+        out.setHorizontalAlignment(SwingConstants.CENTER);out.setPreferredSize(new Dimension(112,42));
         pair.add(out,BorderLayout.EAST);var line=panel(new GridBagLayout());line.add(pair);c.add(line);
         Ui.on(c,update);listen(in,update);update.run();
     }

@@ -107,7 +107,6 @@ public final class TimeCards {
                 if(preview||disposed||editor!=null||shielded)return new int[0];
                 if(alarm.active())return new int[]{TOGGLE};
                 if(m.watch)return new int[]{TOGGLE,LAP,LAPS,RESET};
-                if(compact())return new int[]{TOGGLE,EDIT,RESET};
                 return m.focus?new int[]{TOGGLE,EDIT,RESET,HISTORY,SKIP,PRESET,PRESET+1}:
                     new int[]{TOGGLE,EDIT,RESET,PRESET,PRESET+1,PRESET+2,PRESET+3,PRESET+4};
             }
@@ -130,7 +129,7 @@ public final class TimeCards {
         Card(TimeModel model,Runnable changed,boolean preview) {
             m=model;this.changed=changed;this.preview=preview;
             setOpaque(false);
-            setPreferredSize(new Dimension(352,176));
+            setPreferredSize(WidgetSize.WIDE.size());
             setLayout(new BorderLayout());
             ticker=new Timer(50,e->pulse(System.currentTimeMillis()));
             ticker.setCoalesce(true);
@@ -208,41 +207,36 @@ public final class TimeCards {
             setCursor(Cursor.getPredefinedCursor(hit<0 ? Cursor.DEFAULT_CURSOR:Cursor.HAND_CURSOR));
             repaint();
         }
-        boolean compact() {return !m.watch && !m.focus && getWidth()<getHeight()*1.5;}
+        /** Every coordinate below belongs to a wide card at its natural size. */
+        private Point local(int x,int y){
+            return new Point(x*WidgetSize.WIDTH/Math.max(1,getWidth()),y*WidgetSize.WIDE.height/Math.max(1,getHeight()));
+        }
         @Override public boolean tracksPress(Point point){
             if(editor!=null||preview||disposed)return false;
-            int x=point.x*(compact()?176:352)/Math.max(1,getWidth());
-            int y=point.y*176/Math.max(1,getHeight());
-            if(y<9||y>165||x<10||x>(compact()?166:342))return false;
-            if(compact())return x>=135||y>=45&&y<=131;
-            if(Ink.active(this)&&!m.watch)return y>=110||x<=190&&y>=18;
-            return y>=117||x<=104&&y<102||x>=296||!m.watch&&y>=25&&y<=79;
+            Point at=local(point.x,point.y);int x=at.x,y=at.y;
+            if(y<9||y>159||x<10||x>310)return false;
+            if(Ink.active(this)&&!m.watch)return y>=104||x<=176&&y>=18;
+            return y>=111||x<=102&&y<98||x>=268||!m.watch&&y>=23&&y<=76;
         }
         int hit(MouseEvent e) {
             if(editor!=null)return -1;
             if (alarm.active()) return TOGGLE;
-            int x=e.getX()*(compact()?176:352)/Math.max(1,getWidth());
-            int y=e.getY()*176/Math.max(1,getHeight());
-            if (compact()) {
-                if (x>131 && y<46) return EDIT;
-                if (x>131 && y>130) return RESET;
-                return y>=47 && y<=91 ? EDIT:TOGGLE;
-            }
+            Point at=local(e.getX(),e.getY());int x=at.x,y=at.y;
             if (Ink.active(this) && !m.watch) {
-                if(y<110)return EDIT;
-                if(x<110)return TOGGLE;
-                if(x<150)return RESET;
-                if(x<185)return EDIT;
-                if(m.focus)return x<220?PRESET:x<254?PRESET+1:x<307?HISTORY:SKIP;
-                return PRESET+Math.min(4,(x-185)/32);
+                if(y<104)return EDIT;
+                if(x<104)return TOGGLE;
+                if(x<138)return RESET;
+                if(x<171)return EDIT;
+                if(m.focus)return x<201?PRESET:x<230?PRESET+1:x<281?HISTORY:SKIP;
+                return PRESET+Math.min(4,(x-171)/28);
             }
-            if (y>=117) {
-                if (m.watch) return x<123 ? LAP:x<229 ? LAPS:RESET;
-                if (m.focus) return x<91 ? PRESET:x<169 ? PRESET+1:x<274 ? HISTORY:SKIP;
-                return PRESET+Math.max(0,Math.min(4,(x-16)/65));
+            if (y>=111) {
+                if (m.watch) return x<109 ? LAP:x<205 ? LAPS:RESET;
+                if (m.focus) return x<83 ? PRESET:x<153 ? PRESET+1:x<249 ? HISTORY:SKIP;
+                return PRESET+Math.max(0,Math.min(4,(x-13)/59));
             }
-            if (x<110) return TOGGLE;
-            if (x>=296) return y<56 && !m.watch ? EDIT:RESET;
+            if (x<104) return TOGGLE;
+            if (x>=268) return y<54 && !m.watch ? EDIT:RESET;
             return m.watch ? TOGGLE:EDIT;
         }
         @Override public String getToolTipText(MouseEvent e) {
@@ -305,11 +299,10 @@ public final class TimeCards {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                boolean small=compact();
-                g.scale(getWidth()/(small?176.0:352.0),getHeight()/176.0);
+                g.scale(getWidth()/(double)WidgetSize.WIDTH,getHeight()/(double)WidgetSize.WIDE.height);
                 if(isFocusOwner()){
                     g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));
-                    g.drawRoundRect(5,5,small?165:341,165,small?44:60,small?44:60);
+                    g.drawRoundRect(5,5,309,157,60,60);
                 }
                 long now=System.currentTimeMillis();
                 long value=m.value(now);
@@ -317,12 +310,11 @@ public final class TimeCards {
                 String time=TimeModel.clock(value,m.watch);
                 Color accent=alarm.active()?CardStyle.ROSE:m.watch?BLUE:m.focus?(m.studying()?MINT:CardStyle.CYAN):CardStyle.GOLD;
                 double fraction=m.watch ? (value%60000)/60000.0:(double)value/m.length();
-                if (!small && !m.watch && Ink.active(this)) {
+                if (!m.watch && Ink.active(this)) {
                     ink(g,time,value,fraction);return;
                 }
-                int diameter=small?132:82;
-                int x=small?22:18,y=small?22:18;
-                g.setStroke(new BasicStroke(small?5f:4.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                int diameter=80,x=18,y=16;
+                g.setStroke(new BasicStroke(4.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
                 g.setColor(CardStyle.TRACK);g.drawOval(x,y,diameter,diameter);
                 g.setPaint(new GradientPaint(x,y,accent.brighter(),x+diameter,y+diameter,accent));
                 g.draw(new Arc2D.Double(x,y,diameter,diameter,90,-360*fraction,Arc2D.OPEN));
@@ -330,17 +322,8 @@ public final class TimeCards {
                 g.setColor(accent);
                 g.fill(new Ellipse2D.Double(x+diameter*(1+Math.sin(angle))/2-3.5,
                     y+diameter*(1-Math.cos(angle))/2-3.5,7,7));
-                if (small) {
-                    text(g,time,33,82,110,28,true,WHITE);
-                    play(g,88,111,true);
-                    icon(g,154,22,true);
-                    icon(g,154,154,false);
-                    if (alarm.active()) text(g,Ui.t("Sustur"),52,48,72,12,true,accent);
-                    else if(alarm.unavailable())text(g,Ui.t("Ses aygıtı yok"),34,53,108,12,true,CardStyle.ROSE);
-                    return;
-                }
-                play(g,59,59,false);
-                text(g,time,117,63,181,39,false,WHITE);
+                play(g,58,56);
+                text(g,time,112,60,160,39,false,WHITE);
                 String label;
                 if (alarm.active()) label=Ui.t("Alarmı sustur");
                 else if (alarm.unavailable()) label=Ui.t("Ses aygıtı kullanılamıyor");
@@ -349,32 +332,32 @@ public final class TimeCards {
                 else label=m.done()?Ui.t("Süre doldu"):m.active()&&!m.running()?Ui.t("Duraklatıldı"):TimeModel.editable(m.length())+(m.length()%60000==0?Ui.t(" dk"):Ui.t(" süre"));
                 if(m.watch&&!m.laps().isEmpty()){
                     long last=m.laps().get(m.laps().size()-1);
-                    text(g,Ui.t("Tur")+" "+m.laps().size()+"   "+TimeModel.clock(last,true),118,23,192,13,false,accent);
+                    text(g,Ui.t("Tur")+" "+m.laps().size()+"   "+TimeModel.clock(last,true),113,23,160,13,false,accent);
                 }
                 if(!m.watch&&!m.focus&&!alarm.active()&&!alarm.unavailable()&&!m.done())
                     label+="  ·  "+Ui.t(TimeChime.NAMES[option("sound",TimeChime.NAMES.length)]);
                 if (!m.watch) {
                     String title=m.displayTopic();
                     if (title.isEmpty()) title=Ui.t("Zamanlayıcı");
-                    text(g,title,118,25,182,13,false,MUTED);
-                    icon(g,321,29,true);icon(g,321,85,false);
-                } else icon(g,318,57,false);
-                text(g,label,118,88,180,14,false,alarm.active()?accent:MUTED);
+                    text(g,title,113,24,160,13,false,MUTED);
+                    icon(g,290,29,true);icon(g,290,81,false);
+                } else icon(g,290,55,false);
+                text(g,label,113,83,160,14,false,alarm.active()?accent:MUTED);
                 if (m.focus) {
                     for(int i=0;i<4;i++) {
                         double share=i<m.phase()/2?1:i>m.phase()/2?0:m.studying()?1-fraction:1;
-                        g.setColor(CardStyle.TRACK);g.fillRoundRect(119+i*40,99,35,5,5,5);
-                        g.setColor(accent);if(share>0)g.fill(new RoundRectangle2D.Double(119+i*40,99,35*share,5,5,5));
+                        g.setColor(CardStyle.TRACK);g.fillRoundRect(114+i*38,94,33,5,5,5);
+                        g.setColor(accent);if(share>0)g.fill(new RoundRectangle2D.Double(114+i*38,94,33*share,5,5,5));
                     }
-                    pill(g,15,73,"25/5",PRESET,m.duration(0)==1500000 && m.duration(1)==300000);
-                    pill(g,92,73,"50/10",PRESET+1,m.duration(0)==3000000 && m.duration(1)==600000);
-                    pill(g,169,101,Ui.t("Günlük"),HISTORY,false);pill(g,274,64,Ui.t("Atla"),SKIP,false);
+                    pill(g,15,66,"25/5",PRESET,m.duration(0)==1500000 && m.duration(1)==300000);
+                    pill(g,85,66,"50/10",PRESET+1,m.duration(0)==3000000 && m.duration(1)==600000);
+                    pill(g,155,92,Ui.t("Günlük"),HISTORY,false);pill(g,251,55,Ui.t("Atla"),SKIP,false);
                 } else if (m.watch) {
-                    pill(g,15,102,Ui.t("Tur"),LAP,m.running());
-                    pill(g,123,102,Ui.t("Turlar · ")+m.laps().size(),LAPS,false);
-                    pill(g,231,106,Ui.t("Sıfırla"),RESET,false);
+                    pill(g,15,92,Ui.t("Tur"),LAP,m.running());
+                    pill(g,111,92,Ui.t("Turlar · ")+m.laps().size(),LAPS,false);
+                    pill(g,207,99,Ui.t("Sıfırla"),RESET,false);
                 } else {
-                    for (int i=0;i<5;i++) pill(g,15+i*65,61,Integer.toString(PRESETS[i]),PRESET+i,m.length()==PRESETS[i]*60000L);
+                    for (int i=0;i<5;i++) pill(g,15+i*59,55,Integer.toString(PRESETS[i]),PRESET+i,m.length()==PRESETS[i]*60000L);
                 }
             } finally {g.dispose();}
         }
@@ -385,15 +368,15 @@ public final class TimeCards {
             if(!m.running() && m.active())label=Ui.t("Duraklatıldı");
             if(m.done())label=Ui.t("Süre doldu");
             if(alarm.unavailable())label=Ui.t("Ses aygıtı yok");
-            text(g,label,22,29,162,16,false,tint);
-            text(g,time,19,78,174,48,false,WHITE);
+            text(g,label,22,29,150,16,false,tint);
+            text(g,time,19,75,162,47,false,WHITE);
             String context=m.focus?Ui.t(m.stage())+" · "+(m.phase()/2+1)+"/4":Ui.t(TimeChime.NAMES[option("sound",TimeChime.NAMES.length)]);
             if(m.running()&&!m.watch)context+="  ·  "+Ui.clock(Instant.ofEpochMilli(m.deadline()).atZone(ZoneId.systemDefault()));
-            text(g,context,22,101,169,13,false,MUTED);
+            text(g,context,22,97,156,13,false,MUTED);
             if(m.focus){
                 var leaves=(Graphics2D)g.create();
                 double scale=1+Ink.demoTime(this)/18000.;
-                leaves.translate(258,65);leaves.scale(scale,scale);
+                leaves.translate(243,63);leaves.scale(scale,scale);
                 if(m.studying())Ink.flower(leaves,0,0,1-fraction);
                 else{
                     leaves.setStroke(new BasicStroke(4,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
@@ -402,19 +385,19 @@ public final class TimeCards {
                 }
                 leaves.dispose();
             }
-            else Ink.dial(g,258,64,fraction);
-            g.setColor(pressed==TOGGLE?tint.darker():tint);g.fillRoundRect(17,119,92,36,36,36);
-            text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Devam et"):Ui.t("Başlat"),20,142,86,14,true,Ink.black);
-            icon(g,130,137,false);icon(g,166,137,true);
+            else Ink.dial(g,243,62,fraction);
+            g.setColor(pressed==TOGGLE?tint.darker():tint);g.fillRoundRect(17,113,86,36,36,36);
+            text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Devam et"):Ui.t("Başlat"),20,136,80,14,true,Ink.black);
+            icon(g,121,131,false);icon(g,155,131,true);
             if(m.focus) {
-                text(g,"25",186,142,33,14,true,m.duration(0)==1500000?tint:WHITE);
-                text(g,"50",221,142,32,14,true,m.duration(0)==3000000?tint:WHITE);
-                text(g,Ui.t("Geçmiş"),254,142,52,12,true,WHITE);
-                text(g,Ui.t("Atla"),307,142,33,12,true,WHITE);
-            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],185+i*32,142,32,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
+                text(g,"25",172,136,29,14,true,m.duration(0)==1500000?tint:WHITE);
+                text(g,"50",201,136,29,14,true,m.duration(0)==3000000?tint:WHITE);
+                text(g,Ui.t("Geçmiş"),230,136,50,12,true,WHITE);
+                text(g,Ui.t("Atla"),281,136,32,12,true,WHITE);
+            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],171+i*28,136,28,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
         }
-        void play(Graphics2D g,int x,int y,boolean small) {
-            if (small || hover==TOGGLE||pressed==TOGGLE) {
+        void play(Graphics2D g,int x,int y) {
+            if (hover==TOGGLE||pressed==TOGGLE) {
                 g.setColor(new Color(255,255,255,pressed==TOGGLE?95:hover==TOGGLE?50:25));
                 g.fillOval(x-17,y-17,34,34);
             }
@@ -423,7 +406,7 @@ public final class TimeCards {
             else if (m.running() || preview) {
                 g.fillRoundRect(x-8,y-10,6,20,4,4);g.fillRoundRect(x+2,y-10,6,20,4,4);
             } else {
-                int size=small?7:11;
+                int size=11;
                 g.fillPolygon(new int[]{x-size+3,x-size+3,x+size+3},new int[]{y-size-1,y+size+1,y},3);
             }
         }
@@ -444,8 +427,8 @@ public final class TimeCards {
         void pill(Graphics2D g,int x,int w,String title,int cmd,boolean selected) {
             Color tint=m.watch?BLUE:m.focus?MINT:CardStyle.GOLD;
             g.setColor(pressed==cmd?(selected?tint.darker():CardStyle.TRACK):selected?tint:hover==cmd?CardStyle.TRACK:CardStyle.FIELD);
-            g.fillRoundRect(x,121,w,36,18,18);
-            text(g,title,x+4,144,w-8,13,true,selected?CardStyle.ON:WHITE);
+            g.fillRoundRect(x,115,w,36,18,18);
+            text(g,title,x+3,138,w-6,13,true,selected?CardStyle.ON:WHITE);
         }
         static void text(Graphics2D g,String s,int x,int baseline,int w,int size,boolean center,Color color) {
             Font f=CardStyle.font(Font.BOLD,size);
@@ -457,7 +440,7 @@ public final class TimeCards {
         }
 
         void settings(){
-            editor=new TimeEditor(m,compact(),option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length),
+            editor=new TimeEditor(m,option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length),
                 ()->{
                     long now=System.currentTimeMillis();pulse(now);
                     if(editor==null || !editor.commit(now))return;

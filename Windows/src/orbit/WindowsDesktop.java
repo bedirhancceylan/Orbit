@@ -499,12 +499,6 @@ final class WindowsDesktop implements AWTEventListener {
             DesktopLayout.setLocked(t.data,!t.data.locked,lastScreens);select(Set.of());owner.changed();
             if(!t.data.locked)placementSettingsChanged();
         });
-        if(t.data.kind.equals("timer")&&!TimeCards.editing(t.view))entry.accept(t.data.compact?Ui.t("Geniş · 2 × 1"):Ui.t("Kare · 1 × 1"),()->{
-            if(!DesktopLayout.resizeTimer(t.data,installedItems(),screens(),icons)){
-                Toolkit.getDefaultToolkit().beep();return;
-            }
-            show(t);owner.changed();if(hiddenCards)reflow();
-        });
         String motion=ToolVisual.motionLabel(t.view);
         if(motion!=null)entry.accept(motion,ToolVisual.motion(t.view)::toggle);
         JMenu styles=new JMenu(Ui.t("Görünüm"));popup.add(styles);

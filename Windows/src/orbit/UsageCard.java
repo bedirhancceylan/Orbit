@@ -26,6 +26,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -94,7 +95,7 @@ public final class UsageCard extends JPanel {
         this.changed = changed;
         this.preview = preview;
         expiry.setRepeats(false);
-        setPreferredSize(new Dimension(352,220));
+        setPreferredSize(WidgetSize.WIDE.size());
         setOpaque(false);
         setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
         if (!preview) {
@@ -200,9 +201,8 @@ public final class UsageCard extends JPanel {
         removeAll();
         JPanel tabs = row(1,4);
         for (var p : Provider.values()) tabs.add(button(p.title, provider == p, () -> select(p)));
-        add(preview?label(Ui.t("Kalan kullanım"),16,WHITE):tabs, BorderLayout.NORTH);
         JPanel body = row(0,1);
-        JPanel actions = row(1,0);
+        var actions = new ArrayList<JButton>();
         boolean account=session!=null,claude=provider==Provider.CLAUDE;
         boolean busy=account&&!preview&&session.job!=null;
         boolean connected=account&&!preview&&session.exe!=null;
@@ -258,9 +258,25 @@ public final class UsageCard extends JPanel {
         if(!preview&&isShowing()&&!ticks.isEmpty())clock.start();
         if(!busy||!connected)previous=List.copyOf(windows);
         add(body,BorderLayout.CENTER);
-        if(!preview)add(actions,BorderLayout.SOUTH);
+        if(preview)add(label(Ui.t("Kalan kullanım"),16,WHITE),BorderLayout.NORTH);
+        else if(windows.isEmpty()){
+            JPanel foot=row(1,0);actions.forEach(foot::add);
+            add(tabs,BorderLayout.NORTH);add(foot,BorderLayout.SOUTH);
+        }else{
+            // The readings get the whole card. Its commands wait behind one button.
+            JButton[] more=new JButton[1];
+            more[0]=button("⋯",false,()->menu(actions).show(more[0],0,more[0].getHeight()+4));
+            more[0].setPreferredSize(new Dimension(30,28));Ui.accessible(more[0],"Kart işlemleri");
+            var head=new JPanel(new BorderLayout(5,0));head.setOpaque(false);
+            head.add(tabs);head.add(more[0],BorderLayout.EAST);add(head,BorderLayout.NORTH);
+        }
         revalidate();
         repaint();
+    }
+    static JPopupMenu menu(List<JButton> actions){
+        var menu=new JPopupMenu();
+        for(var action:actions)menu.add(action.getText()).addActionListener(e->action.doClick(0));
+        return menu;
     }
     static JPanel meter(Window w,long now){return meter(w,now,w::remaining,null);}
     private static JPanel meter(Window w,long now,java.util.function.DoubleSupplier fill,Color tint){

@@ -27,7 +27,7 @@ public final class GestureTest {
     private static void widgets(){
         Properties data=new Properties();
         JComponent timer=TimeCards.create("timer",data,()->{},false);
-        timer.setSize(352,176);
+        timer.setSize(320,168);
         JButton button=new JButton("Action");button.setSize(160,110);
         JButton outside=new JButton("Catalog");outside.setSize(160,110);
         int[] selected={0},actions={0};
@@ -57,7 +57,7 @@ public final class GestureTest {
         TimeCards.dispose(timer);
     }
     private static void controls(){
-        JPanel card=new JPanel(null);card.setSize(352,176);
+        JPanel card=new JPanel(null);card.setSize(320,168);
         JSlider slider=new JSlider();slider.setBounds(25,40,180,40);card.add(slider);
         JScrollBar scrollbar=new JScrollBar();scrollbar.setBounds(305,0,20,175);card.add(scrollbar);
         scrollbar.doLayout();

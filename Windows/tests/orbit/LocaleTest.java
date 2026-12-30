@@ -101,7 +101,7 @@ public final class LocaleTest {
         var expenses=new Spending(budgetCard,()->YearMonth.of(2026,12));expenses.amount.setText("3,2");
         var model=new TimeModel("pomodoro",new Properties(),new TimeHistory(null));model.toggle(1000);
         var deadline=model.deadline();
-        var editor=new TimeEditor(model,false,0,0,()->{},()->{});
+        var editor=new TimeEditor(model,0,0,()->{},()->{});
         var duration=find(editor,JTextField.class,null);duration.setText("12:");duration.select(1,3);
         var tasks=new Tools.Card("tasks",new Properties(),()->{},false);
         tasks.data.setProperty("item.0","0Odak");tasks.data.setProperty("item.size","1");

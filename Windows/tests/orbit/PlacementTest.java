@@ -190,7 +190,7 @@ public final class PlacementTest {
         var edge=timer(2010,1180);
         var smaller=List.of(new Rectangle(0,0,1920,1040));
         DesktopLayout.fitScreens(List.of(edge),smaller);
-        equal(new Point(1568,864),edge.frame().getLocation());
+        equal(new Point(1600,872),edge.frame().getLocation());
         equal(new Point(2010,1180),edge.preferredFrame().getLocation());
         DesktopLayout.fitScreens(List.of(edge),SCREEN);
         equal(edge.preferredFrame(),edge.frame());
@@ -327,7 +327,7 @@ public final class PlacementTest {
         equal(3,taken.size());
         var proposed=new Point(0,150);
         var nearest=new FreePlacement(SCREEN.get(0),detached.size(),taken,List.of()).nearest(proposed);
-        equal(new Point(0,138),nearest);
+        equal(new Point(0,146),nearest);
         var fallback=timer(-950,150);
         DesktopLayout.fitScreens(List.of(detached,fallback),SCREEN);
         equal(nearest,fallback.frame().getLocation());
@@ -344,39 +344,12 @@ public final class PlacementTest {
         second.avoidIcon(new Point(0,396));
         DesktopLayout.fitScreens(List.of(first,second),List.of(new Rectangle(0,0,1600,496)));
         equal(second.preferredFrame(),second.frame());
-        equal(new Point(0,138),first.frame().getLocation());
+        equal(new Point(0,146),first.frame().getLocation());
     }
 
-    private static void resizing(){
-        var a=timer(740,200);
-        a.compact=true;
-        var b=timer(950,200);
-        var screens=List.of(new Rectangle(700,180,1700,1220));
-        var items=List.of(a,b);
-        var icon=new Rectangle(750,205,60,175);
-        DesktopLayout.adjustIcons(items,screens,List.of(icon),true);
-        equal(new Point(740,396),a.frame().getLocation());
-        var before=frames(items);
-        check(!DesktopLayout.resizeTimer(a,items,screens,List.of()),"Widening would collide after relaunch");
-        equal(before,frames(items));
-        check(a.compact,"Rejected expansion changed saved size");
-        b.avoidIcon(new Point(1300,200));
-        check(!DesktopLayout.resizeTimer(a,items,screens,List.of()),"Widening ignored peer's preferred frame");
-        b.place(new Point(1500,200));
-        check(DesktopLayout.resizeTimer(a,items,screens,List.of()),"Safe expansion rejected");
-        equal(352,a.frame().width);
-        equal(new Point(740,200),a.preferredFrame().getLocation());
-        check(DesktopLayout.resizeTimer(a,items,screens,List.of()),"Shrinking rejected");
-        equal(176,a.frame().width);
-        a.place(new Point(-500,200));
-        a.fitScreen(new Point(740,200));
-        a.avoidIcon(new Point(740,396));
-        b.place(new Point(950,200));
-        check(!DesktopLayout.resizeTimer(a,items,screens,List.of()),"Widening ignored monitor fallback");
-    }
 
     public static void main(String[] args)throws Exception{
-        stability();monitors();moves();reservations();resizing();
+        stability();monitors();moves();reservations();
         Path root=Files.createTempDirectory("orbit-layout-");
         try{
             defaultLayout(root.resolve("legacy"));

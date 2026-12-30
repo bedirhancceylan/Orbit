@@ -20,14 +20,13 @@ final class TimeEditor extends JPanel {
     private final Color accent;
     private int stage,page,sound,repeat;
     private boolean auto;
-    private final boolean narrow;
     private boolean closed;
     private final Timer estimate=new Timer(1000,e->{if(page==0&&!closed)guide();});
 
-    TimeEditor(TimeModel model,boolean narrow,int sound,int repeat,Runnable save,Runnable cancel){
+    TimeEditor(TimeModel model,int sound,int repeat,Runnable save,Runnable cancel){
         super(new BorderLayout(6,5));
-        this.clock=model;this.narrow=narrow;this.sound=sound;this.repeat=repeat;this.save=save;this.cancel=cancel;
-        setOpaque(false);setBorder(BorderFactory.createEmptyBorder(13,narrow?13:17,13,narrow?13:17));
+        this.clock=model;this.sound=sound;this.repeat=repeat;this.save=save;this.cancel=cancel;
+        setOpaque(false);setBorder(BorderFactory.createEmptyBorder(13,17,13,17));
         this.accent=model.focus?Ink.lime:Ink.orange;auto=Boolean.parseBoolean(model.data.getProperty("time.auto","true"));
         JPanel menu=Tools.grid(1,3);
         String[] titles={"Süre",model.focus?"Konu":"Etiket","Ses"};
@@ -40,7 +39,7 @@ final class TimeEditor extends JPanel {
         for(int i=0;i<durations.length;i++){
             JTextField field=Tools.input(TimeModel.clock(model.duration(i),false),"Süre");
             field.setName("duration"+i);
-            field.setFont(Tools.font(narrow?13:19));field.setHorizontalAlignment(SwingConstants.CENTER);
+            field.setFont(Tools.font(19));field.setHorizontalAlignment(SwingConstants.CENTER);
             field.setBorder(BorderFactory.createEmptyBorder(2,3,2,3));
             int step=i;Ui.tip(field,model.focus?stageName(step):"Süre");
             field.addActionListener(e->save.run());durations[i]=field;
@@ -70,7 +69,7 @@ final class TimeEditor extends JPanel {
     private JButton control(String title,Runnable action){
         JButton b=Tools.button(title,()->{if(!closed)action.run();});
         b.setBorder(BorderFactory.createEmptyBorder(5,2,5,2));
-        b.setFont(Tools.font(narrow?11:12).deriveFont(Font.BOLD));return b;
+        b.setFont(Tools.font(12).deriveFont(Font.BOLD));return b;
     }
     private static String stageName(int stage){return switch(stage){case 0->"Odak";case 1->"Mola";default->"Uzun mola";};}
     private void showPage(int next){
@@ -94,16 +93,16 @@ final class TimeEditor extends JPanel {
             body.add(stages,BorderLayout.NORTH);
         }
         var value=durations[stage];
-        var adjust=Tools.panel(new BorderLayout(narrow?3:6,0));
+        var adjust=Tools.panel(new BorderLayout(6,0));
         for(int dir:new int[]{-1,1}){
-            var buttons=Tools.grid(1,narrow?1:2);
-            for(int step:narrow?new int[]{dir}:dir<0?new int[]{-5,-1}:new int[]{1,5}){
+            var buttons=Tools.grid(1,2);
+            for(int step:dir<0?new int[]{-5,-1}:new int[]{1,5}){
                 JButton button=control((step>0?"+":"−")+Math.abs(step),()->{
                     try{long ms=TimeModel.parse(value.getText())+step*60_000L;
                         value.setText(TimeModel.clock(Math.max(1000,Math.min(ms,86400000)),false));guide();
                     }catch(IllegalArgumentException ex){error(Ui.t("1 sn – 24 sa"));}
                 });
-                button.setPreferredSize(new Dimension(narrow?28:42,28));
+                button.setPreferredSize(new Dimension(42,28));
                 Runnable description=()->button.setToolTipText(Ui.en()?(step>0?"Add ":"Subtract ")+Math.abs(step)+(Math.abs(step)==1?" minute":" minutes"):
                         Math.abs(step)+" dakika "+(step>0?"ekle":"çıkar"));
                     description.run();Ui.on(button,description);buttons.add(button);
@@ -124,7 +123,7 @@ final class TimeEditor extends JPanel {
     }
     private void message(String value,Color tint){
         hint.setForeground(tint);
-        int size=12,space=narrow?148:312;
+        int size=12,space=280;
         while(size>10&&hint.getFontMetrics(Tools.font(size)).stringWidth(value)>space)size--;
         hint.setFont(Tools.font(size));hint.setText(value);
         hint.getAccessibleContext().setAccessibleName(value);
@@ -179,8 +178,7 @@ final class TimeEditor extends JPanel {
         var duration=options(TimeChime.DURATIONS,repeat,n->repeat=n,Ui.t("Çalma süresi"));
         var listen=control("Dinle",()->sample.play(sound,0));
         listen.setEnabled(sound<TimeChime.NAMES.length-1);
-        if(narrow)body.add(Tools.grid(3,1,voice,duration,listen));
-        else body.add(Tools.grid(2,1,Tools.grid(1,2,voice,duration),listen));
+        body.add(Tools.grid(2,1,Tools.grid(1,2,voice,duration),listen));
     }
     void preset(int minutes){
         durations[0].setText(TimeModel.clock(minutes*60_000L,false));

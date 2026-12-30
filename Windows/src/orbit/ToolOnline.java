@@ -166,7 +166,7 @@ final class ToolOnline {
                             var now=panel(new BorderLayout(0,0));
                             now.add(text(number(c.get("temp","")),30,white));
                             now.add(grid(2,1,text(humidity(c.get("humidity","")),12,blue),text(wind(c.get("wind","")),12,faint)),BorderLayout.SOUTH);
-                            now.setPreferredSize(new Dimension(133,72));overview.add(now,BorderLayout.WEST);
+                            now.setPreferredSize(new Dimension(106,72));overview.add(now,BorderLayout.WEST);
                             strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
                         }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,blue),text(wind(c.get("wind","")),13,faint))));
                     }else body.add(center("Tahmin için bir şehir seç",17,blue));

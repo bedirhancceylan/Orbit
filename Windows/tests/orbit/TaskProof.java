@@ -36,7 +36,7 @@ public final class TaskProof {
                             if(n==5)list.focus.review();
                             if(n==6)TimeCards.privacy(true);
                         }
-                        var surface=new Cards.Surface(card,0);surface.setSize(352,352);Cards.layout(surface);
+                        var surface=new Cards.Surface(card,0);surface.setSize(320,320);Cards.layout(surface);
                         var g=(Graphics2D)graphics.create(15+368*(n%2),15+368*(n/2),352,352);
                         surface.printAll(g);g.dispose();card.dispose();TimeCards.privacy(false);
                     }

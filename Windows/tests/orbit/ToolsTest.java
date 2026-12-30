@@ -32,7 +32,7 @@ public final class ToolsTest {
             AtomicInteger changes=new AtomicInteger();
             JComponent card=Tools.create(kind,p,changes::incrementAndGet,preview);
             Dimension size=Tools.size(kind);check(!Tools.name(kind).isBlank()&&!Tools.category(kind).isBlank(),"Metadata");
-            check(size.width==352&&(size.height==176||size.height==352)&&card.getPreferredSize().equals(size),kind+" size");
+            check((size.equals(WidgetSize.WIDE.size())||size.equals(WidgetSize.SQUARE.size()))&&card.getPreferredSize().equals(size),kind+" size");
             card.setSize(size);layout(card);
             BufferedImage image=new BufferedImage(size.width,size.height,BufferedImage.TYPE_INT_ARGB);
             Graphics2D context=image.createGraphics();card.printAll(context);context.dispose();

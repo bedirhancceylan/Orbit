@@ -11,7 +11,7 @@ import static orbit.RhythmTest.*;
 public final class RhythmEditorTest {
     private record Form(Tools.Card host,RhythmCard card){
         static Form open(Rhythm.Goal goal,Rhythm.Week report){
-            var widget=new Tools.Card("rhythm",new Properties(),()->{},false);widget.setSize(352,176);
+            var widget=new Tools.Card("rhythm",new Properties(),()->{},false);widget.setSize(320,168);
             var view=new RhythmCard(widget,goal,()->report);
             Cards.layout(widget);return new Form(widget,view);
         }

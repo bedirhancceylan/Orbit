@@ -52,12 +52,12 @@ public final class InteractionTest {
     static void editors(){
         for(String key:List.of("timer","ink.timer","pomodoro","ink.pomodoro")){
             boolean focus=key.contains("pomodoro");
-            for(int width:focus?new int[]{352}:new int[]{176,352}){
+            {
                 Properties state=new Properties();
                 int[] saves={0};
-                JComponent view=Cards.create(key,state,()->saves[0]++,false);view.setSize(width,176);
-                int x=width==176?88:153;click(view,x,60);
-                check(TimeCards.editing(view),"inline "+key+width);
+                JComponent view=Cards.create(key,state,()->saves[0]++,false);view.setSize(Cards.size(key));
+                int x=140;click(view,x,60);
+                check(TimeCards.editing(view),"inline "+key);
                 check(field(view).getWidth()>49,"field width");
                 button(view,"+1").doClick(0);button(view,"Ses").doClick(0);Cards.layout(view);
                 check(button(view,"Dinle").getHeight()>16,"sound fits");
@@ -68,7 +68,7 @@ public final class InteractionTest {
                 field(view).setText("27:30");button(view,focus?"Konu":"Etiket").doClick(0);
                 field(view).setText("Örnek");button(view,"Uygula").doClick(0);
                 check(!TimeCards.editing(view)&&"1650000".equals(state.getProperty("time.duration0"))&&"Örnek".equals(state.getProperty("time.label"))&&saves[0]==1,"save once");
-                click(view,width==176?88:56,width==176?111:Ink.pick(key)?134:60);
+                click(view,56,Ink.pick(key)?128:56);
                 check("running".equals(state.getProperty("time.state")),"start");
                 String started=state.getProperty("time.start");
                 click(view,x,60);button(view,"+1").doClick(0);button(view,"Uygula").doClick(0);

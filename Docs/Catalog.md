@@ -50,35 +50,35 @@ Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Des
 
 | ID | Kart ve işlev anahtarı | İlk görünüm ve veri kaynağı | Etkileşim ve sınır |
 | --- | --- | --- | --- |
-| 01 | Air Quality · `air` · 3 × 2 | Konum seçimiyle CAMS ve Open-Meteo. | Saatte bir hava kalitesi ve kirleticiler. UV ve polen kapsamı değişir. |
-| 02 | Countdown · `countdown` · 1 × 2 | Yerel saat, ilk hedef gelecek yılbaşı. | Başlık ve hedef tarih değişebilir. Bir gün 24 saat sayılır. Hedefte sıfırda kalır, alarm çalmaz. |
-| 03 | Clock · `clock` · 2 × 1 | Yerel saat veya seçilen saat dilimi. | Analog ibreler ve sayısal saat birlikte ilerler. 12 veya 24 saat biçimi seçilebilir. |
-| 04 | Files · `dropZone` · 2 × 1 | Boş raf ve seçilen dosyalar. | Dosya seç veya sürükle. Üç kayıtlık sayfalar. Kaldırma yalnızca bağlantıyı siler. |
-| 05 | Timer · `timer` · 1 × 1 veya 2 × 1 | Yerel, başlangıçta 5 dakika. | 1 × 1 ve 2 × 1, bağımsız sayaçlar, etiket, elle süre girişi, duraklatma, sıfırlama ve bitiş alarmı. Uyku ve kapalı uygulama sınırları aşağıda. |
-| 06 | Day Progress · `day` · 2 × 2 | Yerel veya seçilen saat diliminde gün uzunluğu. | Yüzde ve kalan süre yaz saatine uyar. Profil konumuyla güneş yayı yerel olarak hesaplanır. Konum yoksa saat yayı gösterilir. |
-| 07 | System · `system` · 2 × 1 | İki saniyede bir yerel ölçüm. | Mach sayaçları, donanım sunarsa GPU, yaklaşık RAM ve başlangıç diski. |
-| 08 | Currency · `currencies` · 2 × 1 | ECB günlük referans kurları. | TRY, EUR, USD, GBP, CHF. Üç çapraz kur. Tek sefer veya altı saatte bir kontrol. |
-| 09 | CPU History · `activity` · 2 × 1 | Mach işlemci sayaçları. | Saniyede bir çekirdek ortalaması. En fazla 60 örnek bellekte kalır. |
-| 10 | Audio Device · `audio` · 2 × 1 | Varsayılan Core Audio çıkışı. | Düzey değişikliği ayrı onay ve sürgü etkileşimi gerektirir. Desteklemeyen çıkışta kontrol kapalıdır. |
-| 11 | Stock · `stocks` · 2 × 1 | Sembol seçimiyle Yahoo Finance. | Son fiyat, değişim ve grafik. Tek sefer veya 15 dakikada bir sorgu. Hizmet erişimi değişebilir. |
-| 12 | Now Playing · `music` · 2 × 1 | Music veya Spotify masaüstü uygulaması. | [Parça denetimi](Personal.md) için Otomasyon izni gerekir. Süre çubuğuna tıklayabilir veya sürükleyebilirsin. Müzik’ten gelen kapak yerel olarak gösterilir. Spotify kapakları ayrı onayla çevrimiçi alınır. |
-| 13 | Weather · `weather` · 4 × 3¹ | Konum seçimiyle Open-Meteo. | 15 dakikada bir güncellenir. Saat seçimi, haftalık tahmin, yağış ve gün ışığı. |
-| 14 | Batteries · `battery` · 2 × 1 | 30 saniyede bir yerel pil verisi. | Mac ve yüzde bildiren HID aygıtları. Birden fazla sayfa desteklenir. |
-| 15 | Network Activity · `network` · 2 × 1 | Yerel arayüzlerdeki bayt sayaçları. | Alma ve gönderme hızı. Karta tıklayarak son 30 saniyenin ortalamasını ve en yüksek hızını incele. Harici sunucuya bağlanmaz. |
-| 16 | Desk · `mac` · 2 × 2 | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
-| 17 | Rain Radar · `radar` · 2 × 2 | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
-| 18 | Storage · `disks` · 2 × 1 | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
-| 19 | CPU & Memory · `activity` · 2 × 2 | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek dağılımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
-| 20 | Calendar · `calendar` · 2 × 2 | Yerel Gregoryen takvim, pazartesi başlangıcı. | Gün ve ay seçimi, bugüne dönüş. **Sıradaki ve Teslimler** modunda el ile kayıt, yerel ICS dosyası ve izinli EventKit okuma var. |
-| 21 | Clipboard · `clipboard` · 2 × 1 | Başlangıçta kapalı. | Onaydan sonra kopyalanan son iki metin bellekte tutulur. Durdurunca silinir. Hassas içerik filtresi her metni tanıyamaz. |
-| 22 | Devices · `ports` · 2 × 2 | Bu Mac’te güç, USB, ekran ve bağlı birimler. | 10 saniyede bir veya elle yenileme. Dörtten fazla kayıt için sayfalama. Fiziksel boş port sayısı tahmin edilmez. |
-| 23 | Caffeine · `toolbox` · 2 × 1 | Başlatma bekler. | Onayla IOKit üzerinden 1–720 dakika boşta sistem uykusunu önler. Ekran uyuyabilir. Yeniden başlatıldığında kilit alınmaz. |
-| 25 | Bugünün Üçü · `reminders` · 2 × 2 | Boş yerel görev listesi. İsteğe bağlı Anımsatıcılar. | Üç etkin görev sınırı, sıra, tamamla, geri al, geçmiş ve Ders Odak. Harici yazma izin gerektirir. [Kullanım](Study.md) |
-| 26 | Kampüsten Çıkış · `clock` · 2 × 1 | Güzergâh seçilmesini bekler. Yerel tarife ve özel günler. | Yürüme süresi ve güvenlik payı, ters yön, süre kontrolü, isteğe bağlı tek bildirim. [Geçerlilik ve kapsam](Campus.md) |
-| 27 | Çalışıyorum · `clock` · 3 × 2 | Çalışan sayaçların durumu ve [günlük süre](Focus.md). | Mevcut sayaçları izler. Yeni sayaç oluşturmaz. Kişisel çalışma özeti yerel hesapla da kullanılabilir. [Yakınlar](Showcase/cards/yakinlar.md) hesap gerektirmez. [Özel sunucu](Accounts.md) ayrıca bağlanabilir. |
-| 28 | [AI Limitleri](Limits.md) · `aiLimits` · 3 × 2 | **Geliştirme** kategorisinden veya arama sonuçlarından eklenir. | İmzalı Codex aracı kuruluysa **ChatGPT ile giriş yap** seçeneğini kullan. Kart görünürken hesabın bildirdiği kalan yüzdeleri ve yenilenme saatlerini dakikada bir günceller. Claude için **Claude Code ile giriş yap** seçeneğini kullan. Limitler iki dakikada bir okunur. Cursor ve GitHub Copilot için kullanım sayfası tarayıcıda açılır. |
+| 01 | Air Quality · `air` · Kare | Konum seçimiyle CAMS ve Open-Meteo. | Saatte bir hava kalitesi ve kirleticiler. UV ve polen kapsamı değişir. |
+| 02 | Countdown · `countdown` · Yatay | Yerel saat, ilk hedef gelecek yılbaşı. | Başlık ve hedef tarih değişebilir. Bir gün 24 saat sayılır. Hedefte sıfırda kalır, alarm çalmaz. |
+| 03 | Clock · `clock` · Yatay | Yerel saat veya seçilen saat dilimi. | Analog ibreler ve sayısal saat birlikte ilerler. 12 veya 24 saat biçimi seçilebilir. |
+| 04 | Files · `dropZone` · Yatay | Boş raf ve seçilen dosyalar. | Dosya seç veya sürükle. Üç kayıtlık sayfalar. Kaldırma yalnızca bağlantıyı siler. |
+| 05 | Timer · `timer` · Yatay | Yerel, başlangıçta 5 dakika. | Bağımsız sayaçlar, etiket, elle süre girişi, duraklatma, sıfırlama ve bitiş alarmı. Uyku ve kapalı uygulama sınırları aşağıda. |
+| 06 | Day Progress · `day` · Kare | Yerel veya seçilen saat diliminde gün uzunluğu. | Yüzde ve kalan süre yaz saatine uyar. Profil konumuyla güneş yayı yerel olarak hesaplanır. Konum yoksa saat yayı gösterilir. |
+| 07 | System · `system` · Yatay | İki saniyede bir yerel ölçüm. | Mach sayaçları, donanım sunarsa GPU, yaklaşık RAM ve başlangıç diski. |
+| 08 | Currency · `currencies` · Yatay | ECB günlük referans kurları. | TRY, EUR, USD, GBP, CHF. Üç çapraz kur. Tek sefer veya altı saatte bir kontrol. |
+| 09 | CPU History · `activity` · Yatay | Mach işlemci sayaçları. | Saniyede bir çekirdek ortalaması. En fazla 60 örnek bellekte kalır. |
+| 10 | Audio Device · `audio` · Yatay | Varsayılan Core Audio çıkışı. | Düzey değişikliği ayrı onay ve sürgü etkileşimi gerektirir. Desteklemeyen çıkışta kontrol kapalıdır. |
+| 11 | Stock · `stocks` · Yatay | Sembol seçimiyle Yahoo Finance. | Son fiyat, değişim ve grafik. Tek sefer veya 15 dakikada bir sorgu. Hizmet erişimi değişebilir. |
+| 12 | Now Playing · `music` · Yatay | Music veya Spotify masaüstü uygulaması. | [Parça denetimi](Personal.md) için Otomasyon izni gerekir. Süre çubuğuna tıklayabilir veya sürükleyebilirsin. Müzik’ten gelen kapak yerel olarak gösterilir. Spotify kapakları ayrı onayla çevrimiçi alınır. |
+| 13 | Weather · `weather` · Kare | Konum seçimiyle Open-Meteo. | 15 dakikada bir güncellenir. Saat seçimi, haftalık tahmin, yağış ve gün ışığı. |
+| 14 | Batteries · `battery` · Yatay | 30 saniyede bir yerel pil verisi. | Mac ve yüzde bildiren HID aygıtları. Birden fazla sayfa desteklenir. |
+| 15 | Network Activity · `network` · Yatay | Yerel arayüzlerdeki bayt sayaçları. | Alma ve gönderme hızı. Karta tıklayarak son 30 saniyenin ortalamasını ve en yüksek hızını incele. Harici sunucuya bağlanmaz. |
+| 16 | Desk · `mac` · Kare | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
+| 17 | Rain Radar · `radar` · Kare | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
+| 18 | Storage · `disks` · Yatay | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
+| 19 | CPU & Memory · `activity` · Kare | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek dağılımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
+| 20 | Calendar · `calendar` · Kare | Yerel Gregoryen takvim, pazartesi başlangıcı. | Gün ve ay seçimi, bugüne dönüş. **Sıradaki ve Teslimler** modunda el ile kayıt, yerel ICS dosyası ve izinli EventKit okuma var. |
+| 21 | Clipboard · `clipboard` · Yatay | Başlangıçta kapalı. | Onaydan sonra kopyalanan son iki metin bellekte tutulur. Durdurunca silinir. Hassas içerik filtresi her metni tanıyamaz. |
+| 22 | Devices · `ports` · Kare | Bu Mac’te güç, USB, ekran ve bağlı birimler. | 10 saniyede bir veya elle yenileme. Dörtten fazla kayıt için sayfalama. Fiziksel boş port sayısı tahmin edilmez. |
+| 23 | Caffeine · `toolbox` · Yatay | Başlatma bekler. | Onayla IOKit üzerinden 1–720 dakika boşta sistem uykusunu önler. Ekran uyuyabilir. Yeniden başlatıldığında kilit alınmaz. |
+| 25 | Bugünün Üçü · `reminders` · Kare | Boş yerel görev listesi. İsteğe bağlı Anımsatıcılar. | Üç etkin görev sınırı, sıra, tamamla, geri al, geçmiş ve Ders Odak. Harici yazma izin gerektirir. [Kullanım](Study.md) |
+| 26 | Kampüsten Çıkış · `clock` · Yatay | Güzergâh seçilmesini bekler. Yerel tarife ve özel günler. | Yürüme süresi ve güvenlik payı, ters yön, süre kontrolü, isteğe bağlı tek bildirim. [Geçerlilik ve kapsam](Campus.md) |
+| 27 | Çalışıyorum · `clock` · Kare | Çalışan sayaçların durumu ve [günlük süre](Focus.md). | Mevcut sayaçları izler. Yeni sayaç oluşturmaz. Kişisel çalışma özeti yerel hesapla da kullanılabilir. [Yakınlar](Showcase/cards/yakinlar.md) hesap gerektirmez. [Özel sunucu](Accounts.md) ayrıca bağlanabilir. |
+| 28 | [AI Limitleri](Limits.md) · `aiLimits` · Kare | **Geliştirme** kategorisinden veya arama sonuçlarından eklenir. | İmzalı Codex aracı kuruluysa **ChatGPT ile giriş yap** seçeneğini kullan. Kart görünürken hesabın bildirdiği kalan yüzdeleri ve yenilenme saatlerini dakikada bir günceller. Claude için **Claude Code ile giriş yap** seçeneğini kullan. Limitler iki dakikada bir okunur. Cursor ve GitHub Copilot için kullanım sayfası tarayıcıda açılır. |
 
-¹ Weather’ın özel referans alanı 486 × 361 pt. Diğer alanlar 118 pt birim ve 16 pt aralıktan oluşur. Ders Odak 2 × 1 boyutundadır.
+Bütün kartlar 320 pt genişliktedir. Yatay kartlar 168 pt, kare kartlar 320 pt yüksekliktedir. Ders Odak yatay boyuttadır.
 
 **Ek modlar** kart ayarlarından veya sağ tık menüsünden açılır. Timer’da [Ders Odak](Focus.md) ile çalışma ve mola sürelerini, Calendar’da [Sıradaki ve Teslimler](Campus.md) ile yaklaşan ders ve teslim tarihlerini takip edebilirsin.
 

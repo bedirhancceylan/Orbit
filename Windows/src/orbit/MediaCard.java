@@ -230,8 +230,8 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         else if(!busy&&current!=null&&cmd>0&&cmd<4&&current.enabled(cmd))request(Integer.toString(cmd));
     }
     private int command(int x,int y){
-        if(worker==null)return x>=138&&x<=337&&y>=89&&y<=145?5:0;
-        if(x>=305&&y<=42)return 6;
+        if(worker==null)return x>=138&&x<=310&&y>=85&&y<=139?5:0;
+        if(x>=278&&y<=42)return 6;
         return current==null?0:action(x,y);
     }
     private final class MediaAccess extends AccessibleJComponent implements javax.accessibility.AccessibleAction{
@@ -285,7 +285,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     }
     MediaCard(boolean preview,java.util.function.Supplier<Channel> connect) {
         catalogPreview=preview;connector=connect;
-        setOpaque(false);setPreferredSize(new Dimension(352,176));
+        setOpaque(false);setPreferredSize(WidgetSize.WIDE.size());
         ticker=new Timer(500,e->{
             if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
             boolean rolling=current!=null && current.playing();
@@ -374,15 +374,18 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 && earlier.generation()==updated.generation() && earlier.title().equals(updated.title()) && earlier.artist().equals(updated.artist());
     }
     static int action(int x,int y) {
-        if (x<146 || x>335) return 0;
-        if (y>=74 && y<=103) return 4;
-        if (y<108 || y>153) return 0;
-        return x<212 ? 1:x<271 ? 2:3;
+        if (x<LEFT-5 || x>LEFT+SPAN+7) return 0;
+        if (y>=70 && y<=99) return 4;
+        if (y<104 || y>149) return 0;
+        int middle=LEFT+SPAN/2;
+        return x<middle-26 ? 1:x<=middle+26 ? 2:3;
     }
-    static int fraction(int x) {return (int)Math.round(Math.max(0,Math.min(1,(x-151)/177.0))*1_000_000);}
+    /** The column of the title, the timeline and the buttons. */
+    static final int LEFT=150,SPAN=152;
+    static int fraction(int x) {return (int)Math.round(Math.max(0,Math.min(1,(x-LEFT)/(double)SPAN))*1_000_000);}
     @Override public String getToolTipText(MouseEvent e) {
         if (worker==null) return Ui.t("Windows medya oturumuna bağlan");
-        if (e.getX()>=305 && e.getY()<=42) return Ui.t("Bağlantıyı kes");
+        if (e.getX()>=278 && e.getY()<=42) return Ui.t("Bağlantıyı kes");
         int a=action(e.getX(),e.getY());
         if (a==0 || current==null) return Ui.t("Windows medya oturumu");
         if (!current.enabled(a)) return Ui.t("Oynatıcı bu işlemi desteklemiyor");
@@ -451,7 +454,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if(isFocusOwner()){
-                g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,341,165,60,60);
+                g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,309,157,60,60);
             }
             Shape old=g.getClip();
             boolean ink=Ink.active(this);
@@ -463,80 +466,81 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                     position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
                     if(shown.length>0)position=Math.min(shown.length,position);
                 }
-                Ink.vinyl(g,shown==null?null:shown.art,Ink.reduced&&!catalogPreview?0:(position+(catalogPreview&&!Ink.reduced?Ink.demoTime(this):0))*Math.PI/7200);
+                var record=(Graphics2D)g.create();record.translate(0,-4);
+                Ink.vinyl(record,shown==null?null:shown.art,Ink.reduced&&!catalogPreview?0:(position+(catalogPreview&&!Ink.reduced?Ink.demoTime(this):0))*Math.PI/7200);record.dispose();
             } else {
-            g.clip(new RoundRectangle2D.Double(15,26,122,122,26,26));
+            g.clip(new RoundRectangle2D.Double(15,23,122,122,26,26));
             if (current!=null && current.art!=null) {
                 int w=current.art.getWidth(),h=current.art.getHeight(),n=Math.min(w,h);
-                g.drawImage(current.art,15,26,137,148,(w-n)/2,(h-n)/2,(w+n)/2,(h+n)/2,null);
+                g.drawImage(current.art,15,23,137,145,(w-n)/2,(h-n)/2,(w+n)/2,(h+n)/2,null);
             } else if(catalogPreview){
-                var cover=(Graphics2D)g.create(15,26,122,122);
+                var cover=(Graphics2D)g.create(15,23,122,122);
                 ToolWork.landscape(cover,122,122);cover.dispose();
             } else {
-                g.setPaint(new GradientPaint(16,27,new Color(62,66,156),115,149,new Color(159,76,174)));
-                g.fillRect(15,26,122,122);
+                g.setPaint(new GradientPaint(16,24,new Color(62,66,156),115,146,new Color(159,76,174)));
+                g.fillRect(15,23,122,122);
                 g.setColor(new Color(255,255,255,206));
                 for(int i=0;i<7;i++) {
                     int h=new int[]{20,47,33,70,48,28,14}[i];
-                    g.fillRoundRect(37+12*i,87-h/2,6,h,6,6);
+                    g.fillRoundRect(37+12*i,84-h/2,6,h,6,6);
                 }
             }
             g.setClip(old);
             }
-            if (worker!=null) label(g,"×",313,31,20,19,SOFT);
+            if (worker!=null) label(g,"×",286,31,20,19,SOFT);
             if (shown==null) {
-                label(g,Ui.t("Müzik"),151,48,153,20,WHITE);
-                label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),151,75,194,14,SOFT);
+                label(g,Ui.t("Müzik"),LEFT,46,130,20,WHITE);
+                label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),LEFT,71,SPAN+10,14,SOFT);
                 if (worker==null) {
-                    g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(149,96,174,37,28,28);
-                    label(g,failed?Ui.t("Tekrar dene"):Ui.t("Bağlan"),failed?191:209,120,116,15,CardStyle.ON);
-                } else label(g,Ui.t("Oynatıcıda medya başlat."),151,119,193,12,SOFT);
+                    g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(LEFT-2,91,SPAN,37,28,28);
+                    label(g,failed?Ui.t("Tekrar dene"):Ui.t("Bağlan"),failed?181:198,115,110,15,CardStyle.ON);
+                } else label(g,Ui.t("Oynatıcıda medya başlat."),LEFT,114,SPAN+10,12,SOFT);
                 return;
             }
             Snapshot s=shown;
             if(catalogPreview)g.translate(0,17);
-            label(g,s.title.isBlank()?Ui.t("Windows medya"):s.title,151,42,156,17,WHITE);
-            label(g,s.artist,151,65,181,13,SOFT);
+            label(g,s.title.isBlank()?Ui.t("Windows medya"):s.title,LEFT,40,130,17,WHITE);
+            label(g,s.artist,LEFT,62,SPAN,13,SOFT);
             long elapsed=s.playing&&!catalogPreview?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
             long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):Math.min(s.length,s.position+elapsed);
-            double progress=s.length==0?0:177.0*pos/s.length;
-            int height=scrubbing?7:5,top=scrubbing?82:83;
+            double progress=s.length==0?0:(double)SPAN*pos/s.length;
+            int height=scrubbing?7:5,top=scrubbing?78:79;
             if(s.length>0){
             if(ink){
-                for(int j=0;j<44;j++){
+                for(int j=0;j<SPAN/4;j++){
                     int a=(int)(3+13*Math.abs(Math.sin(1.53*j)*Math.cos(.17*j)));
                     g.setColor(j*4<progress?new Color(0xff715d):new Color(0x55565a));
-                    g.fillRoundRect(151+4*j,85-a/2,3,a,3,3);
+                    g.fillRoundRect(LEFT+4*j,81-a/2,3,a,3,3);
                 }
             }else{
-            g.setColor(new Color(255,255,255,66));g.fillRoundRect(151,top,177,height,height,height);
-            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fill(new RoundRectangle2D.Double(151,top,progress,height,height,height));
+            g.setColor(new Color(255,255,255,66));g.fillRoundRect(LEFT,top,SPAN,height,height,height);
+            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fill(new RoundRectangle2D.Double(LEFT,top,progress,height,height,height));
             }
             int radius=scrubbing?6:4;
             g.setColor(scrubbing?new Color(0x89d5ff):WHITE);
-            if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(151+progress-radius,85-radius,radius*2+1,radius*2+1));
-                label(g,mmss(pos),151,105,90,12,SOFT);
+            if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(LEFT+progress-radius,81-radius,radius*2+1,radius*2+1));
+                label(g,mmss(pos),LEFT,101,70,12,SOFT);
                 String remaining="−"+mmss(Math.max(0,s.length-pos));
-                int start=328-g.getFontMetrics(CardStyle.font(Font.PLAIN,12)).stringWidth(remaining);
-                label(g,remaining,start,105,100,12,SOFT);
+                int start=LEFT+SPAN-g.getFontMetrics(CardStyle.font(Font.PLAIN,12)).stringWidth(remaining);
+                label(g,remaining,start,101,80,12,SOFT);
             }
             if(catalogPreview)return;
             for (int a=1;a<=3;a++) {
-                int x=240+(a-2)*60;
-                if(pressed==a&&s.enabled(a)){g.setColor(CardStyle.TRACK);g.fillOval(x-23,107,46,46);}
+                int x=LEFT+SPAN/2+(a-2)*52;
+                if(pressed==a&&s.enabled(a)){g.setColor(CardStyle.TRACK);g.fillOval(x-23,103,46,46);}
                 g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
                 if(a==2 && s.enabled(a) && !busy){
-                    g.setColor(ink?new Color(0xff715d):CardStyle.FG);g.fillOval(x-20,110,40,40);g.setColor(Ink.black);
+                    g.setColor(ink?new Color(0xff715d):CardStyle.FG);g.fillOval(x-20,106,40,40);g.setColor(Ink.black);
                 }
                 if (a==2 && s.playing) {
-                    g.fillRoundRect(x-9,119,6,22,4,4);g.fillRoundRect(x+3,119,6,22,4,4);
+                    g.fillRoundRect(x-9,115,6,22,4,4);g.fillRoundRect(x+3,115,6,22,4,4);
                 } else {
                     int d=a==1?-1:1;
-                    g.fillPolygon(new int[]{x-7*d,x-7*d,x+9*d},new int[]{120,140,130},3);
-                    if (a!=2) g.fillRoundRect(x+10*d-2,120,4,20,3,3);
+                    g.fillPolygon(new int[]{x-7*d,x-7*d,x+9*d},new int[]{116,136,126},3);
+                    if (a!=2) g.fillRoundRect(x+10*d-2,116,4,20,3,3);
                 }
             }
-            if (!s.accepted) label(g,Ui.t("Komut uygulanamadı"),151,162,185,12,new Color(255,199,126));
+            if (!s.accepted) label(g,Ui.t("Komut uygulanamadı"),LEFT,159,SPAN,12,new Color(255,199,126));
         } finally {g.dispose();}
     }
 }

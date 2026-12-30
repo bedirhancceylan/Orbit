@@ -30,7 +30,7 @@ public final class MediaTest {
             public void close(){}
         };
         SwingUtilities.invokeAndWait(()->{
-            MediaCard card=new MediaCard(false,()->channel);media[0]=card;card.setSize(352,176);
+            MediaCard card=new MediaCard(false,()->channel);media[0]=card;card.setSize(320,168);
             card.dispatchEvent(event(card,MOUSE_CLICKED,220,116));
         });
         MediaCard card=media[0];
@@ -48,9 +48,9 @@ public final class MediaTest {
                 check(!CardGestures.owns(event(card,MOUSE_PRESSED,55,70)));
                 card.dispatchEvent(event(card,MOUSE_PRESSED,152,85));
                 for(int i=160;i<300;i++)card.dispatchEvent(event(card,MOUSE_DRAGGED,i,120));
-                BufferedImage image=new BufferedImage(352,176,BufferedImage.TYPE_INT_ARGB);
+                BufferedImage image=new BufferedImage(320,168,BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics();card.paint(g);g.dispose();
-                check((image.getRGB(298,85)&0xffffff)==0x89d5ff);
+                check((image.getRGB(298,81)&0xffffff)==0x89d5ff);
                 check(commands.isEmpty());
                 check(card.cancelScrub());
                 card.dispatchEvent(event(card,MOUSE_RELEASED,290,85));
@@ -102,7 +102,7 @@ public final class MediaTest {
         check(!disabled.enabled(4) && !disabled.accepted() && disabled.position()==0 && disabled.art()==null);
         check(MediaCard.action(180,130)==1 && MediaCard.action(240,130)==2 && MediaCard.action(300,130)==3);
         check(MediaCard.action(152,83)==4 && MediaCard.action(201,46)==0);
-        check(MediaCard.fraction(147)==0 && MediaCard.fraction(330)==1000000 && Math.abs(MediaCard.fraction(240)-500000)<3000);
+        check(MediaCard.fraction(147)==0 && MediaCard.fraction(330)==1000000 && Math.abs(MediaCard.fraction(226)-500000)<3000);
         check(MediaCard.mmss(91500).equals("1:31"));
         check(MediaCard.readLine(new ByteArrayInputStream("idle\r\n".getBytes(StandardCharsets.US_ASCII))).equals("idle"));
         for (String invalid:new String[]{"","error","ok|",meta.replace("1200","NaN"),meta.replace("1|1","0|2")}) {
@@ -114,8 +114,8 @@ public final class MediaTest {
             for(boolean preview:new boolean[]{true,false}) {
                 Properties data=new Properties();
                 JComponent card=MediaCard.create(data,()->{throw new AssertionError();},preview);
-                card.setSize(352,176);
-                var image=new BufferedImage(352,176,BufferedImage.TYPE_INT_ARGB);
+                card.setSize(320,168);
+                var image=new BufferedImage(320,168,BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics();
                 card.paint(g);g.dispose();
                 check(data.isEmpty() && image.getRGB(100,100)!=0);

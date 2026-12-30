@@ -208,7 +208,7 @@ final class ToolTime {
                 for(int i=0;i<42;i++){
                     LocalDate d=first.plusDays(i-shift);
                     JButton b=button(""+d.getDayOfMonth(),()->{picked[0]=d;run();});
-                    b.setBorder(null);b.setPreferredSize(new Dimension(31,31));
+                    b.setBorder(null);b.setPreferredSize(new Dimension(29,28));
                     b.setBackground(new Color(0,0,0,0));
                     b.setForeground(d.getMonth()==first.getMonth()?white:new Color(0x9199a7));
                     b.getAccessibleContext().setAccessibleName(Ui.date(d));

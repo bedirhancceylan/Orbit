@@ -97,21 +97,20 @@ public final class TimeTest {
             int[] saves={0};
             Properties data=new Properties();
             JComponent demo=TimeCards.create(kind,data,()->saves[0]++,true);
-            demo.setSize(352,176);
+            demo.setSize(320,168);
             click(demo,60,60);
             check(data.isEmpty() && saves[0]==0,"inert preview "+kind);
             TimeCards.dispose(demo);
             JComponent card=TimeCards.create(kind,data,()->saves[0]++,false);
-            card.setSize(352,176);
-            BufferedImage image=new BufferedImage(352,176,BufferedImage.TYPE_INT_ARGB);
+            card.setSize(320,168);
+            BufferedImage image=new BufferedImage(320,168,BufferedImage.TYPE_INT_ARGB);
             Graphics2D g=image.createGraphics();
             card.paint(g);
             if (kind.equals("timer")) {
                 click(card,303,140);
                 check("1500000".equals(data.getProperty("time.duration0")),"25 minute preset");
-                card.setSize(176,176);card.paint(g);
-                click(card,88,111);
-            } else click(card,60,60);
+            }
+            click(card,60,60);
             g.dispose();
             check("running".equals(data.getProperty("time.state")),"play "+kind);
             TimeCards.dispose(card);

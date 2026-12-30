@@ -29,7 +29,7 @@ public final class TimerGateTest {
                 list=null;
                 card=Cards.create(kind,data,()->writes++,false);
             }
-            card.setSize(352,176);
+            card.setSize(320,168);
             TimerGate.route(card,()->opens++);
         }
         boolean running(){

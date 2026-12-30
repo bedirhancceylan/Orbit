@@ -133,7 +133,7 @@ public final class RhythmTest {
         JButton b=(JButton)find(c,n);check(b!=null&&b.isEnabled(),"button "+n);b.doClick(0);Cards.layout(c);
     }
     static BufferedImage draw(JComponent c,double scale){
-        var image=new BufferedImage((int)(352*scale),(int)(176*scale),BufferedImage.TYPE_INT_ARGB);
+        var image=new BufferedImage((int)(WidgetSize.WIDTH*scale),(int)(WidgetSize.WIDE.height*scale),BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=image.createGraphics();
         try{Cards.quality(g);g.scale(scale,scale);c.printAll(g);}finally{g.dispose();}
         return image;
@@ -147,12 +147,12 @@ public final class RhythmTest {
             var host=new Tools.Card("rhythm",new Properties(),()->{throw new AssertionError("unexpected shared write");},false);
             holder.set(host);
             var view=new RhythmCard(host,goal,state::get);
-            var shell=new Cards.Surface(host,0);shell.setSize(352,176);Cards.layout(shell);
+            var shell=new Cards.Surface(host,0);shell.setSize(320,168);Cards.layout(shell);
             check(((JLabel)find(host,"net")).getText().equals("35 dk"),"35 over 30");
             for(double scale:new double[]{1,1.25,1.5,2}){
                 BufferedImage image=draw(shell,scale);
                 check(image.getRGB(0,0)==0,"transparent corners");
-                check((image.getRGB((int)(314*scale),(int)(86*scale))&0xffffff)==0x91f5d2,"today bar extends above goal");
+                check((image.getRGB((int)(284*scale),(int)(82*scale))&0xffffff)==0x91f5d2,"today bar extends above goal");
             }
             click(shell,"day0");check(((JLabel)find(host,"net")).getText().equals("Kayıt yok"),"unknown day");
             click(shell,"back");click(shell,"day3");check(((JLabel)find(host,"net")).getText().equals("0 dk"),"confirmed zero");

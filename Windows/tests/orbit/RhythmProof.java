@@ -20,7 +20,7 @@ public final class RhythmProof {
             var host=new Tools.Card("rhythm",new Properties(),()->{throw new AssertionError();},false);
             int index=i;
             new RhythmCard(host,i<4?goal:longGoal,()->index<4?data:special[index==7?1:index-4]);
-            var shell=new Cards.Surface(host,0);shell.setSize(352,176);Cards.layout(shell);
+            var shell=new Cards.Surface(host,0);shell.setSize(320,168);Cards.layout(shell);
             if(i<=2){
                 click(shell,"edit");
                 if(i>0)((JTextField)find(host,"minutes")).setText(i==1?"1441":"31");

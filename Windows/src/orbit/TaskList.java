@@ -260,7 +260,7 @@ final class TaskList {
             }else if(stage==TaskFocus.Stage.CONFIRM){
                 String prompt=Ui.t("%s çalıştın. Turu bitir?").formatted(workedTime());
                 footer.add(text(prompt,14,faint),BorderLayout.NORTH);
-                footer.add(grid(1,2,button("Duraklatılmış bırak",this::escape),button("Bitir",focus::finish)));
+                footer.add(row(button("Duraklatılmış bırak",this::escape),button("Bitir",focus::finish)));
             }else if(stage==TaskFocus.Stage.FAILED){
                 boolean restored=focus.waiting()>0;
                 String reason=restored?Ui.t("%s kaydedilmeyi bekliyor.").formatted(span(focus.waiting())):Ui.t("Süre kaydedilemedi.");

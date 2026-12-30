@@ -135,12 +135,12 @@ public final class LiveResultTest {
         return sum;
     }
     private static void contrast(){
-        var surface=new Cards.Surface(Tools.panel(new BorderLayout()),0);surface.setSize(352,176);
+        var surface=new Cards.Surface(Tools.panel(new BorderLayout()),0);surface.setSize(320,168);
         double minimum=Double.MAX_VALUE;
         for(int style=0;style<3;style++)for(var background:List.of(Color.WHITE,Color.BLACK)){
-            surface.style=style;var img=new BufferedImage(352,176,BufferedImage.TYPE_INT_RGB);
-            var g=img.createGraphics();g.setColor(background);g.fillRect(0,0,352,176);surface.printAll(g);g.dispose();
-            for(int x:new int[]{30,176,322})for(int y:new int[]{20,88,156}){
+            surface.style=style;var img=new BufferedImage(320,168,BufferedImage.TYPE_INT_RGB);
+            var g=img.createGraphics();g.setColor(background);g.fillRect(0,0,320,168);surface.printAll(g);g.dispose();
+            for(int x:new int[]{30,160,290})for(int y:new int[]{20,84,148}){
                 double base=luminance(new Color(img.getRGB(x,y)));
                 for(var ink:List.of(CardStyle.SUB,CardStyle.BLUE,CardStyle.FG,CardStyle.MINT,CardStyle.GOLD,CardStyle.ROSE,CardStyle.VIOLET)){
                     minimum=Math.min(minimum,(luminance(ink)+.05)/(base+.05));

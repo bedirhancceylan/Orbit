@@ -43,20 +43,6 @@ final class DesktopLayout {
         item.locked=locked;
     }
 
-    static boolean resizeTimer(Board.Item item,Collection<Board.Item> items,List<Rectangle> screens,
-                               List<Rectangle> icons){
-        if(item.compact){
-            List<Rectangle> neighbours=neighbours(items,item);
-            Rectangle visible=new Rectangle(item.frame().getLocation(),Cards.size("timer"));
-            if(!fits(visible,screens)||!clear(visible,icons))return false;
-            for(Rectangle seat:reserved(item)){
-                if(!clear(new Rectangle(seat.getLocation(),visible.getSize()),neighbours))return false;
-            }
-        }
-        item.compact=!item.compact;
-        return true;
-    }
-
     private static void reserveTemporary(Board.Item item,Collection<Rectangle> blocked){
         Rectangle home=item.preferredFrame();
         Rectangle base=item.screenFrame(),visible=item.frame();

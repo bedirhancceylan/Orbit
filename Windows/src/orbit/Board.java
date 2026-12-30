@@ -21,7 +21,7 @@ final class Board implements AutoCloseable {
         final Properties content=new Properties();
         Item(String kind,Point at){this(UUID.randomUUID(),kind,at);}
         Item(UUID id,String kind,Point point){this.id=id;this.kind=kind;place(point);}
-        Dimension size(){return compact && kind.equals("timer")?new Dimension(176,176):Cards.size(kind);}
+        Dimension size(){return Cards.size(kind);}
         Rectangle preferredFrame(){return new Rectangle(preferred,size());}
         Rectangle screenFrame(){return new Rectangle(screenFix==null?preferred:screenFix,size());}
         Rectangle frame(){return iconFix==null?screenFrame():new Rectangle(iconFix,size());}

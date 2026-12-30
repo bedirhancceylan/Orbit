@@ -6,7 +6,7 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 
 ## Ders Odak
 
-1. Timer ayarlarından **Ders Odak** modunu seç. Masaüstündeki 2 × 1 kartın rakamlarına veya **Özel** düğmesine tıkla.
+1. Timer ayarlarından **Ders Odak** modunu seç. Masaüstündeki kartın rakamlarına veya **Özel** düğmesine tıkla.
 2. Konunu yaz. Saat simgesinden en son kullanılan 20 farklı konuya ulaşabilirsin. Süreleri doğrudan gir veya odak / mola seçimlerinden birini kullan. 25/5, 50/10 ve 90/15 dakika çiftleri hazırdır. `26:20` girişi 26 dakika 20 saniyedir.
 3. **Odaklan** ile başlat. Duraklama sırasında **Devam et** aynı turu sürdürür. Sıfırladığında o ana kadar çalıştığın süre geçmişte kalır. Mola ve sonraki tur elle başlar. Widget görünmese de sayaç çalışmaya devam eder.
 

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import javax.swing.*;
 
-/** R1-07. One native 352 × 176 panel. The plot, daily rows and goal editor never open the catalogue. */
+/** R1-07. One native wide panel. The plot, daily rows and goal editor never open the catalogue. */
 final class RhythmCard extends JPanel {
     private static final Color FG=new Color(0xf7f9fc),SUB=new Color(0xbbc2cf),FILL=new Color(0x2a333e),
         ACCENT=new Color(0x91f5d2),ON=new Color(0x0d211c),BAR=new Color(0x65e7e1),END=new Color(0x29a19c),
@@ -156,7 +156,7 @@ final class RhythmCard extends JPanel {
             if("net".equals(component.getName())){
                 label.setText(duration(today));width=label.getPreferredSize().width+2;
                 label.setBounds(17,39,width,39);
-            }else if("caption".equals(component.getName()))label.setBounds(27+width,53,308-width,22);
+            }else if("caption".equals(component.getName()))label.setBounds(27+width,53,RIGHT-27-width,22);
             else if("scale".equals(component.getName()))label.setText(scaleCaption());
         }
     }
@@ -164,7 +164,7 @@ final class RhythmCard extends JPanel {
         JLabel value=text(duration(day),31,true,FG);int width=value.getPreferredSize().width+2;
         int y=mode==Mode.DETAIL?42:39;
         put(value,"net",17,y,width,39);
-        if(day.known())put(text(caption,13,false,SUB),"caption",27+width,y+14,308-width,22);
+        if(day.known())put(text(caption,13,false,SUB),"caption",27+width,y+14,RIGHT-27-width,22);
     }
     private JButton action(String label,String key,int x,int y,int w,Runnable perform){
         JButton b=new JButton(label){
@@ -204,13 +204,15 @@ final class RhythmCard extends JPanel {
         g.setColor(new Color(0x10141b));g.draw(new Line2D.Double(from,y+1,to,y+1));
         g.setColor(GOAL);g.draw(new Line2D.Double(from,y,to,y));
     }
+    /** The right edge of the content and the width of one day. */
+    private static final int RIGHT=304,COLUMN=41;
     private void summary(){
-        put(text("Çalışma ritmi",15,true,FG),"title",17,11,176,28);
+        put(text("Çalışma ritmi",15,true,FG),"title",17,11,150,28);
         boolean locked=week.status()==Rhythm.Status.LOCKED;
         if(!locked&&!host.preview){
             String label=goalError?Ui.t("Hedefi düzelt"):currentGoal==0?Ui.t("Hedef belirle"):currentGoal+Ui.t(" dk");
             int w=getFontMetrics(face(12,true)).stringWidth(label)+(currentGoal==0?22:46);
-            JButton change=action(label,"edit",335-w,12,w,()->{mode=Mode.EDIT;rebuild();focus("minutes");});
+            JButton change=action(label,"edit",RIGHT-w,12,w,()->{mode=Mode.EDIT;rebuild();focus("minutes");});
             change.getAccessibleContext().setAccessibleName(currentGoal==0?label:Ui.t("Hedef belirle · ")+label);
         }
         if(week.status()!=Rhythm.Status.READY){
@@ -219,12 +221,12 @@ final class RhythmCard extends JPanel {
             state.setHorizontalAlignment(SwingConstants.CENTER);
             state.setIcon(new Mark(locked?"lock":warning?"warning":"calendar"));state.setIconTextGap(12);
             if(locked)state.getAccessibleContext().setAccessibleName(Ui.t("Kilitli"));
-            put(state,"status",17,43,318,104);return;
+            put(state,"status",17,43,RIGHT-17,96);return;
         }
         headline(week.today(),Ui.t("Bugün"));
         if(currentGoal==0&&!host.preview){
             var limit=text(scaleCaption(),12,false,SUB);limit.setHorizontalAlignment(SwingConstants.RIGHT);
-            put(limit,"scale",164,53,169,22);
+            put(limit,"scale",134,53,RIGHT-134,22);
         }
         long top=top();
         Rhythm.Day picked=chosen();
@@ -234,7 +236,7 @@ final class RhythmCard extends JPanel {
             column.addActionListener(e->{
                 if(!host.preview&&!host.closed()){selected=day.date();mode=Mode.DETAIL;rebuild();focus("back");}
             });
-            put(column,"day"+i,15+46*i,81,46,87);
+            put(column,"day"+i,17+COLUMN*i,77,COLUMN,87);
         }
     }
     private final class Column extends JButton implements CardGestures.DragRegion {
@@ -262,25 +264,26 @@ final class RhythmCard extends JPanel {
         @Override public boolean tracksDrag(Point where){return true;}
         @Override protected void paintComponent(Graphics original){
             Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
-            if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,44,87,12,12);}
-            g.setColor(LINE);g.fillRect(0,63,46,1);
+            if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,COLUMN-2,87,12,12);}
+            g.setColor(LINE);g.fillRect(0,63,COLUMN,1);
             if(day.net()>0){
                 double h=63.*ResultMotion.between(previous,(double)day.net()/max,level.fraction()),y=63-h;
                 g.setPaint(today?ACCENT:new GradientPaint(0,(float)y,BAR,0,63,END));
                 double r=Math.min(5,h);
                 Path2D bar=new Path2D.Double();
-                bar.moveTo(13.5,63);bar.lineTo(13.5,y+r);bar.quadTo(13.5,y,13.5+r,y);
-                bar.lineTo(32.5-r,y);bar.quadTo(32.5,y,32.5,y+r);bar.lineTo(32.5,63);bar.closePath();
+                double left=COLUMN/2.-9.5,right=COLUMN/2.+9.5;
+                bar.moveTo(left,63);bar.lineTo(left,y+r);bar.quadTo(left,y,left+r,y);
+                bar.lineTo(right-r,y);bar.quadTo(right,y,right,y+r);bar.lineTo(right,63);bar.closePath();
                 g.fill(bar);
             }else{
                 String value=day.known()?"0":"—";g.setColor(SUB);g.setFont(face(13,false));
-                g.drawString(value,23-g.getFontMetrics().stringWidth(value)/2,55);
+                g.drawString(value,COLUMN/2-g.getFontMetrics().stringWidth(value)/2,55);
             }
             String label=Ui.weekdays()[Math.floorMod(day.date().getDayOfWeek().getValue()-Ui.first().getValue(),7)];
-            if(picked){g.setColor(ACCENT);g.fillRoundRect(8,68,30,19,12,12);}
+            if(picked){g.setColor(ACCENT);g.fillRoundRect(COLUMN/2-15,68,30,19,12,12);}
             g.setColor(picked?ON:today?ACCENT:SUB);g.setFont(face(12,true));
-            g.drawString(label,23-g.getFontMetrics().stringWidth(label)/2,82);
-            if(isFocusOwner()){g.setColor(ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,44,85,12,12);}
+            g.drawString(label,COLUMN/2-g.getFontMetrics().stringWidth(label)/2,82);
+            if(isFocusOwner()){g.setColor(ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,COLUMN-2,85,12,12);}
             g.dispose();
         }
     }
@@ -289,7 +292,7 @@ final class RhythmCard extends JPanel {
         if(mode!=Mode.SUMMARY||currentGoal<=0||goalError||week.status()!=Rhythm.Status.READY)return;
         long top=top();
         Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
-        dashes(g,20,332,144-63.*currentGoal*60000/top);g.dispose();
+        dashes(g,20,RIGHT-3,140-63.*currentGoal*60000/top);g.dispose();
     }
     private void header(String label){
         boolean editing=mode==Mode.EDIT;
@@ -298,7 +301,7 @@ final class RhythmCard extends JPanel {
             mode=Mode.SUMMARY;rebuild();focus(editing?"edit":"day"+index);
         });
         JLabel heading=text(label,15,true,FG);
-        heading.setHorizontalAlignment(SwingConstants.RIGHT);put(heading,"heading",76,12,259,28);
+        heading.setHorizontalAlignment(SwingConstants.RIGHT);put(heading,"heading",76,12,RIGHT-76,28);
     }
     private void detail(){
         var day=chosen();header(full(day));headline(day,Ui.t("Net süre"));
@@ -313,8 +316,8 @@ final class RhythmCard extends JPanel {
         }
         int y=85;
         if(!notes.isEmpty()){
-            JLabel note=put(text(String.join(" · ",notes),12,false,BAR),"adjustment",17,78,318,18);
-            if(note.getPreferredSize().width>318)note.setFont(face(11,false));
+            JLabel note=put(text(String.join(" · ",notes),12,false,BAR),"adjustment",17,78,RIGHT-17,18);
+            if(note.getPreferredSize().width>RIGHT-17)note.setFont(face(11,false));
             if(day.overlap()>0)note.getAccessibleContext().setAccessibleDescription(Ui.t("Aynı anda geçen süre bir kez sayıldı."));
             y=97;
         }
@@ -329,13 +332,13 @@ final class RhythmCard extends JPanel {
             int tw=Math.max(102,times.getPreferredSize().width+3);
             times.setPreferredSize(new Dimension(tw,height-1));subject.setPreferredSize(new Dimension(84,height-1));
             JPanel row=Tools.row(subject,Tools.row(times,minutes));
-            row.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));row.setPreferredSize(new Dimension(268,height));
+            row.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));row.setPreferredSize(new Dimension(240,height));
             row.setBorder(BorderFactory.createMatteBorder(1,0,0,0,LINE));list.add(row);
         }
         list.add(Box.createVerticalGlue());
         rows=Tools.scroll(list);rows.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         rows.getVerticalScrollBar().setUnitIncrement(height);
-        put(rows,"rows",17,y,318,161-y);
+        put(rows,"rows",17,y,RIGHT-17,155-y);
     }
     private final class Editor {
         final Rhythm.Goal.Snapshot before=goal.snapshot();
@@ -348,12 +351,12 @@ final class RhythmCard extends JPanel {
             input=Tools.input(before.minutes()==0?"":""+before.minutes(),"");
             input.getAccessibleContext().setAccessibleName(Ui.t("Hedef, dakika"));
             input.setHorizontalAlignment(SwingConstants.CENTER);input.setFont(face(29,true));input.setBackground(FILL);
-            put(input,"minutes",96,50,126,53);
-            put(text("dk",21,false,SUB),"unit",230,50,59,53);
-            hint=put(text("",12,false,SUB),"hint",17,117,161,31);hint.setLabelFor(input);
-            clear=action(Ui.t("Sil"),"delete",175,118,50,()->persist(0));
+            put(input,"minutes",82,48,126,51);
+            put(text("dk",21,false,SUB),"unit",216,48,59,51);
+            hint=put(text("",12,false,SUB),"hint",17,113,136,31);hint.setLabelFor(input);
+            clear=action(Ui.t("Sil"),"delete",153,114,46,()->persist(0));
             clear.getAccessibleContext().setAccessibleName(Ui.t("Hedefi sil"));
-            apply=action(Ui.t("Kaydet"),"save",226,118,109,this::submit);
+            apply=action(Ui.t("Kaydet"),"save",200,114,RIGHT-200,this::submit);
             Tools.listen(input,()->{touched=true;failed=false;removing=false;validateInput();});
             input.addActionListener(e->{
                 if(conflict()){validateInput();input.requestFocusInWindow();return;}

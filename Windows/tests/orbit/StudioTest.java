@@ -49,6 +49,7 @@ public final class StudioTest {
                 // The catalogue, the drag image and the desktop show one card.
                 check(same(still,Cards.preview(kind)),"second drawing "+kind);
                 check(card.getSize().equals(Cards.size(kind)),"footprint "+kind);
+                check(card.getWidth()==WidgetSize.WIDTH&&Arrays.stream(WidgetSize.values()).anyMatch(size->size.height==card.getHeight()),"one of two sizes "+kind);
                 var pixels=ByteBuffer.wrap(new byte[still.getWidth()*still.getHeight()*4]);
                 for(int c:still.getRGB(0,0,still.getWidth(),still.getHeight(),null,0,still.getWidth()))pixels.putInt(c);
                 check(faces.add(ByteBuffer.wrap(pixels.array())),"borrowed design "+kind);

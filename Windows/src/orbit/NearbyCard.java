@@ -30,13 +30,13 @@ final class NearbyCard extends JPanel {
             final int row=i;
             var marker=new JComponent(){
                 @Override public boolean isShowing(){return NearbyCard.this.isShowing();}
-                @Override public void repaint(){if(row<list.size())NearbyCard.this.repaint(17,90+(2*row-list.size()+1)*18,315,40);}
+                @Override public void repaint(){if(row<list.size())NearbyCard.this.repaint(17,86+(2*row-list.size()+1)*18,290,40);}
             };
             changes[i]=ResultMotion.of(marker);
         }
         setLayout(null);setOpaque(false);
         open=Gallery.button("Yönet",()->{if(!preview&&current!=null)current.open();});
-        open.setBounds(228,14,104,32);open.setForeground(mint);if(!preview)add(open);
+        open.setBounds(200,14,104,32);open.setForeground(mint);if(!preview)add(open);
         addHierarchyListener(e->{if((e.getChangeFlags()&java.awt.event.HierarchyEvent.SHOWING_CHANGED)!=0)sync();});
         Ui.on(this,this::sync);sync();
     }
@@ -78,8 +78,8 @@ final class NearbyCard extends JPanel {
         }
         for(int i=0;i<list.size();i++){
             var p=list.get(i);double t=preview||i>=changes.length?0:changes[i].rest();
-            int y=110+(2*i-list.size()+1)*18;
-            if(i>0){g.setColor(new Color(0x303640));g.drawLine(20,y-18,330,y-18);}
+            int y=106+(2*i-list.size()+1)*18;
+            if(i>0){g.setColor(new Color(0x303640));g.drawLine(20,y-18,300,y-18);}
             Color shade=p.state()==WORK?mint:p.state()==BREAK?amber:Cards.muted;
             g.setStroke(new BasicStroke((float)(2+t),BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(shade);
             if(t>0)g.draw(new Ellipse2D.Double(24-3*t,y-11-3*t,22+6*t,22+6*t));
@@ -91,10 +91,10 @@ final class NearbyCard extends JPanel {
             }else g.drawLine(29,y,41,y);
             g.setColor(Color.WHITE);g.setFont(new Font("Dialog",Font.BOLD,15));
             String alias=p.name();int n=alias.length();
-            while(n>0&&g.getFontMetrics().stringWidth(alias.substring(0,n)+(n<alias.length()?"…":""))>137)n=alias.offsetByCodePoints(n,-1);
+            while(n>0&&g.getFontMetrics().stringWidth(alias.substring(0,n)+(n<alias.length()?"…":""))>112)n=alias.offsetByCodePoints(n,-1);
             g.drawString(alias.substring(0,n)+(n<alias.length()?"…":""),58,y+5);
             g.setColor(shade);g.setFont(new Font("Dialog",Font.PLAIN,13));
-            String status=state(p.state());g.drawString(status,329-g.getFontMetrics().stringWidth(status),y+5);
+            String status=state(p.state());g.drawString(status,300-g.getFontMetrics().stringWidth(status),y+5);
         }
         g.dispose();
     }
