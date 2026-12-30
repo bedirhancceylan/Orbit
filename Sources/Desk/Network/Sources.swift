@@ -474,7 +474,11 @@ struct SourceTile: View {
         let hint = Feed.hint(tile.kind)
         let displayed = tile.isPreview ? SourceExamples.reading(tile.kind) : reading
         let field = Binding(get: { tile.options["query"] ?? hint.example }, set: { val in
-            tile.options["query"] = String(val.prefix(54)); clear()
+            let query=String(val.prefix(54))
+            // macOS commits the field again when focus moves to a credit.
+            // Leaving an unchanged league must not clear the displayed score.
+            if tile.kind == .football && query == (tile.options["query"] ?? hint.example) {return}
+            tile.options["query"] = query; clear()
         })
         VStack(spacing: 10) {
             HStack {
@@ -537,7 +541,9 @@ struct SourceTile: View {
                 }
                 Spacer()
             }
-            if !tile.isPreview {
+            if let credit=SourceCredit(tile.kind,preview:tile.isPreview) {
+                SourceAttribution(credit:credit,hasResult:reading != nil,close:clear)
+            } else if !tile.isPreview {
                 HStack {
                     Text(attribution(hint.name)).font(.caption).foregroundStyle(.secondary)
                     Spacer()
