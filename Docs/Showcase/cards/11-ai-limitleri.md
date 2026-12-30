@@ -10,6 +10,8 @@
 
 Codex hesabını bağladığında hesabının bildirdiği kalan kullanım yüzdelerini ve yenilenme zamanlarını görebilirsin. Mac’te yenilenme bilgisi olan bir orana tıklayarak tarihini aç. Bağlantı için imzası doğrulanabilen bir Codex kurulumu gerekir. Claude, Cursor ve GitHub Copilot için ilgili kullanım sayfası tarayıcıda açılır.
 
+**macOS** · Her çubuk ilgili dönemde kalan payı gösterir. Örneğin %42 kaldığında çubuğun yarısından azı doludur. Dönem yenilenirken yeni ölçüm gelene kadar önceki oran gösterilmez.
+
 ## Mac’te dönemleri ayrı oku
 
 Her halka farklı bir süreyi gösterir. Örnekte haftalık hak tükendiği için solda **%0** görünüyor. Beş saatlik dönemdeki **%75,5** kalan hak yalnızca o döneme ait. Ne zaman yenileneceğini görmek için ilgili halkaya tıkla.

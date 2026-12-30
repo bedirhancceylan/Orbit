@@ -30,16 +30,24 @@ private extension OrbitPeerCircle.Person {
 private struct OrbitPeerGlyph: View {
     let person: OrbitPeerCircle.Person
     var scheme: ColorScheme = .dark
+    var side: CGFloat = 30
     private var tint: Color { person.tint(in: scheme) }
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
+        let known = person.status?.active == true
         ZStack {
-            Circle().stroke(tint.opacity(0.18), lineWidth: 1.5)
-            Circle().trim(from: 0.07, to: person.status == nil ? 0.19 : 0.76)
-                .stroke(tint, style: .init(lineWidth: 1.7, lineCap: .round)).rotationEffect(.degrees(-55))
-            Image(systemName: person.symbol).font(.system(size: 12, weight: .semibold))
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion && person.status == .study)
-        }.foregroundStyle(tint).frame(width: 30, height: 30).accessibilityHidden(true)
+            Circle().fill(tint.opacity(known ? 0.14 : 0.07))
+            Circle().strokeBorder(tint.opacity(known ? 0.84 : 0.6),
+                                 style: .init(lineWidth: 1.5, lineCap: .round, dash: known ? [] : [2, 4]))
+            Image(systemName: person.symbol)
+                .font(.system(size: side * 0.41, weight: .semibold))
+                .contentTransition(.identity)
+        }
+        .foregroundStyle(tint).frame(width: side, height: side)
+        // No pulse on retries, heartbeats or loss of a confirmed state.
+        .animation(reduced || !known ? nil : .easeOut(duration: 0.18), value: person.status)
+        .accessibilityHidden(true)
     }
 }
 
@@ -48,16 +56,27 @@ struct OrbitPeerStrip: View {
     let open: () -> Void
     var body: some View {
         Button(action: open) {
-            HStack(spacing: 8) {
-                ForEach(circle.people) { person in
-                    VStack(spacing: 4) {
-                        OrbitPeerGlyph(person: person)
-                        Text(person.alias).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        Text(person.text).font(.system(size: 11, weight: .medium)).foregroundStyle(person.tint)
-                    }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
-                }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            OrbitPeerStatusRow(people: circle.people)
         }.buttonStyle(.plain).help(orbitText("Arkadaşlarını yönet", "Manage friends"))
+    }
+}
+
+struct OrbitPeerStatusRow: View {
+    let people: [OrbitPeerCircle.Person]
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(people) { person in
+                VStack(spacing: 5) {
+                    OrbitPeerGlyph(person: person, side: 37)
+                    Text(person.alias).font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1).truncationMode(.middle).help(person.alias)
+                    Text(person.text).font(.system(size: 12, weight: .medium))
+                        .lineLimit(1).foregroundStyle(person.tint)
+                }
+                .frame(minWidth: 0, maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
     }
 }
 

@@ -64,14 +64,14 @@ private struct ActiveLimitsFace:View {
                 Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.system(size:17,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 if native && session.connected {
-                    Button {session.perform(.refresh)} label:{Image(systemName:"arrow.clockwise").frame(width:24,height:24)}
+                    Button {session.perform(.refresh)} label:{Image(systemName:"arrow.clockwise").frame(width:28,height:28).contentShape(Rectangle())}
                         .disabled(session.busy).help(orbitText("Yenile","Refresh"))
                         .accessibilityLabel(orbitText("Yenile","Refresh"))
-                    Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:24,height:24)}
+                    Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:28,height:28).contentShape(Rectangle())}
                         .disabled(session.busy).help(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
                         .accessibilityLabel(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
                 }
-                Button {dashboard()} label:{Image(systemName:"arrow.up.right.square").frame(width:24,height:24)}
+                Button {dashboard()} label:{Image(systemName:"arrow.up.right.square").frame(width:28,height:28).contentShape(Rectangle())}
                     .help(orbitText("Kullanım sayfasını aç","Open usage page"))
                         .accessibilityLabel(orbitText("Kullanım sayfasını aç","Open usage page"))
             }.font(.system(size:15,weight:.medium))
@@ -83,24 +83,28 @@ private struct ActiveLimitsFace:View {
                     } label:{
                         Text(option == .copilot ? "Copilot":option.name)
                             .font(.system(size:12,weight:.semibold,design:.rounded))
-                            .foregroundStyle(option == provider ? .white : .white.opacity(0.74))
-                            .frame(maxWidth:.infinity).frame(height:27).contentShape(Rectangle())
-                            .background(option == provider ? option.tint.opacity(0.27):Color.clear,in:Capsule())
+                            .foregroundStyle(option == provider ? Color.rgb(0x0A0C10) : Color.white.opacity(0.83))
+                            .frame(maxWidth:.infinity).frame(height:28).contentShape(Rectangle())
+                            .background(option == provider ? option.tint:Color.clear,in:Capsule())
                     }.accessibilityAddTraits(option == provider ? .isSelected:[])
                 }
-            }.padding(3).background(.black.opacity(0.16),in:Capsule()).disabled(native && session.busy)
+            }.padding(3).background(.white.opacity(0.08),in:Capsule()).disabled(native && session.busy)
             if native,let reading=session.reading,session.connected,warning?.involvesKeychain != true {
                 TimelineView(.explicit(reading.displayDates())) { context in
                     VStack(spacing:11) {
                         HStack(spacing:9) {
                             ForEach(reading.presentation(at:context.date)) { window in
-                                gauge(window)
+                                LimitGauge(window:window, tint:provider.tint,
+                                           current:warning == nil && !reading.isStale(at:context.date))
+                                    .id(window.label)
                             }
                         }
                         HStack(spacing:6) {
                             if session.busy {ProgressView().controlSize(.mini)}
                             if let warning {
-                                Text(warning.message).foregroundStyle(.orange).lineLimit(2)
+                                Text(warning.message).foregroundStyle(.orange).lineLimit(2).help(warning.message)
+                                Spacer(minLength:2)
+                                Text(OrbitFormat.current.time(reading.date)).monospacedDigit().fixedSize()
                             } else {
                                 Circle().fill(reading.isStale(at:context.date) ? Color.orange : Metrics.mint).frame(width:6,height:6)
                                 Text(reading.isStale(at:context.date) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
@@ -108,7 +112,7 @@ private struct ActiveLimitsFace:View {
                                 Spacer()
                                 Text("Codex").fontWeight(.semibold)
                             }
-                        }.font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.8))
+                        }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.83))
                     }
                 }
             } else {
@@ -144,9 +148,8 @@ private struct ActiveLimitsFace:View {
         return VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
                 ZStack {
-                    Circle().stroke(provider.tint.opacity(0.22),lineWidth:5)
-                    Circle().trim(from:0.08,to:0.67).stroke(AngularGradient(colors:[.white,provider.tint,provider.tint.opacity(0.32)],center:.center),
-                                                            style:StrokeStyle(lineWidth:5,lineCap:.round)).rotationEffect(.degrees(128))
+                    Circle().fill(provider.tint.opacity(0.12))
+                    Circle().strokeBorder(provider.tint.opacity(0.6),lineWidth:1.5)
                     if waiting {ProgressView().controlSize(.small)}
                     else {Image(systemName:isWeb ? "safari":keychain ? "key.fill":"person.crop.circle.badge.checkmark").font(.system(size:26)).foregroundStyle(keychain ? Metrics.amber:provider.tint)}
                 }.frame(width:60,height:60).accessibilityHidden(true)
@@ -166,7 +169,7 @@ private struct ActiveLimitsFace:View {
                         Image(systemName:waiting ? "xmark":isWeb ? "arrow.up.right":"lock.fill")
                         Text(title)
                     }.font(.system(size:12,weight:.bold)).frame(maxWidth:.infinity).frame(height:35)
-                        .background(LinearGradient(colors:[.rgb(0x4276e9),.rgb(0x7053d8)],startPoint:.leading,endPoint:.trailing),in:Capsule())
+                        .foregroundStyle(Color.rgb(0x0A0C10)).background(provider.tint,in:Capsule())
                 }
                 if !isWeb && !waiting {
                     Button {dashboard()} label:{
@@ -180,28 +183,51 @@ private struct ActiveLimitsFace:View {
             }
         }
     }
-    private func gauge(_ w:LimitWindowDisplay)->some View {
-        let color=(w.remaining ?? 100)<15 ? Metrics.amber:w.id==0 ? provider.tint:Metrics.mint
-        return VStack(alignment:.leading,spacing:7) {
-            Text(w.label).font(.system(size:12,weight:.semibold)).foregroundStyle(.white.opacity(0.85))
-            HStack(alignment:.firstTextBaseline,spacing:5) {
-                Text(w.percentage)
-                    .font(.system(size:26,weight:.bold,design:.rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.67)
-                if w.remaining != nil {Text(orbitText("kaldı","left")).font(.caption)}
+}
+
+struct LimitGauge: View {
+    let window: LimitWindowDisplay
+    let tint: Color
+    let current: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    static func fraction(_ window: LimitWindowDisplay) -> Double? {
+        guard !window.refreshing, let number = window.remaining,
+              number.isFinite, (0...100).contains(number) else { return nil }
+        return number / 100
+    }
+
+    var body: some View {
+        let fraction = Self.fraction(window)
+        let color = (fraction ?? 1) < 0.15 ? Metrics.amber : window.id == 0 ? tint : Metrics.mint
+        VStack(alignment: .leading, spacing: 6) {
+            Text(window.label).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(fraction == nil ? "—" : window.percentage)
+                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.58)
+                if fraction != nil { Text(orbitText("kaldı","left")).font(.system(size: 12, weight: .medium)) }
             }
             GeometryReader { geo in
-                Capsule().fill(.white.opacity(0.13)).overlay(alignment:.leading) {
-                    Capsule().fill(color).frame(width:geo.size.width * (w.remaining ?? 0)/100)
+                if let fraction {
+                    Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) {
+                        Capsule().fill(color).frame(width: geo.size.width * fraction)
+                            .animation(reduced || !current ? nil : .easeOut(duration: 0.18), value: fraction)
+                    }
+                } else {
+                    Capsule().strokeBorder(.white.opacity(0.5), style: .init(lineWidth: 1, dash: [3, 3]))
                 }
-            }.frame(height:5)
+            }.frame(height: 8).accessibilityHidden(true)
             Group {
-                if let renewal=w.renewal {
-                    Label(renewal,systemImage:"arrow.clockwise")
-                } else {Text(orbitText("Zaman belirtilmedi","No reset time"))}
-            }.font(.system(size:11,weight:.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.78))
-        }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
-            .background(.white.opacity(0.085),in:RoundedRectangle(cornerRadius:15))
-            .accessibilityElement(children:.combine)
+                if let renewal = window.renewal {
+                    Label(renewal, systemImage:"arrow.clockwise")
+                } else { Text(orbitText("Zaman belirtilmedi","No reset time")) }
+            }.font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(.white.opacity(0.82))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(11)
+            .background(.white.opacity(0.075), in:RoundedRectangle(cornerRadius: 15))
+            .accessibilityElement(children: .combine)
     }
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 private extension FriendState {
     var tint:Color {
-        switch self {case .study:return Metrics.mint;case .rest:return Metrics.amber;case .away:return .secondary;case .idle:return Metrics.cyan}
+        switch self {case .study:return Metrics.mint;case .rest:return Metrics.amber;case .away:return .rgb(0xBBC2CF);case .idle:return Metrics.cyan}
     }
 }
 private struct PeerAvatar:View {
@@ -10,8 +10,12 @@ private struct PeerAvatar:View {
     var state:FriendState
     var body:some View {
         Text(String(name.prefix(1)).uppercased()).font(.system(size:16,weight:.bold,design:.rounded)).foregroundStyle(.white)
-            .frame(width:33,height:33).background(LinearGradient(colors:[.rgb(0x9485fb),.rgb(0x5568d7)],startPoint:.topLeading,endPoint:.bottomTrailing),in:Circle())
-            .overlay(alignment:.bottomTrailing){Circle().fill(state.tint).stroke(.black.opacity(0.52),lineWidth:1.5).frame(width:11,height:11)}
+            .frame(width:33,height:33).background(.white.opacity(0.12),in:Circle())
+            .overlay(alignment:.bottomTrailing){
+                Circle().fill(state.tint).stroke(.black.opacity(0.7),lineWidth:1.5).frame(width:11,height:11)
+                    .readingChange(state)
+            }
+            .accessibilityHidden(true)
     }
 }
 struct FriendsFace:View {
@@ -29,6 +33,20 @@ struct FriendsFace:View {
         }
     }
 }
+/// Keep the private-server list in first-seen order without retaining names
+/// or statuses. Deleted and unconfirmed friends vanish on the same update.
+enum CircleOrder {
+    static func rows(_ people: [StudyPeer], after previous: [String]) -> [StudyPeer] {
+        var active = [String: StudyPeer]()
+        for person in people where person.relation == .friend { active[person.id] = person }
+        var result = previous.compactMap { active.removeValue(forKey: $0) }
+        for person in people {
+            if let next = active.removeValue(forKey: person.id) { result.append(next) }
+        }
+        return result
+    }
+}
+
 struct CircleDashboard:View {
     @ObservedObject var model:Community
     @ObservedObject var circle:OrbitPeerCircle
@@ -36,9 +54,11 @@ struct CircleDashboard:View {
     @State private var peerOrigin=PeerOrigin.summary
     @FocusState private var focused:PeerOrigin?
     @State private var showingPeers=false
+    @State private var previousOrder: [String] = []
     @ObservedObject var focus:FocusStore
     var desk:Desktop
     private var state:FriendState{model.localState}
+    private var inviting: Bool { circle.people.isEmpty && model.origin == nil }
     private var status:String {
         if model.offline {return orbitText("Bağlantı yok","Offline")}
         return model.sharing ? orbitText("Paylaşılıyor","Sharing"):orbitText("Özel","Private")
@@ -46,12 +66,23 @@ struct CircleDashboard:View {
     var body:some View {
         VStack(spacing:12){
             HStack {
-                Label(orbitText("Çalışıyorum","Study Status"),systemImage:model.origin==nil ? "book.fill":"person.2.fill").font(.system(size:16,weight:.semibold))
+                VStack(alignment:.leading,spacing:2) {
+                    Label(orbitText("Çalışıyorum","Study Status"),systemImage:model.origin==nil ? "book.fill":"person.2.fill")
+                        .font(.system(size:16,weight:.semibold))
+                    if inviting {
+                        Text(circle.permissionSummary).font(.system(size:12,weight:.medium))
+                            .foregroundStyle(Color.rgb(0xBBC2CF))
+                    }
+                }
                 Spacer()
                 Button {peerOrigin = .summary;showingPeers=true} label:{
-                    Label(circle.permissionSummary,systemImage:circle.people.isEmpty ? "person.badge.plus":"person.2.fill")
-                        .font(.caption.bold()).lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal,9).frame(height:28)
-                        .background(.white.opacity(0.13),in:Capsule())
+                    Label(inviting ? orbitText("Arkadaş ekle","Add friend") : circle.permissionSummary,
+                          systemImage:circle.people.isEmpty ? "person.badge.plus" :
+                            circle.allowed == 0 ? "lock.fill" : "person.2.fill")
+                        .font(.system(size:12,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                        .padding(.horizontal,10).frame(height:28)
+                        .foregroundStyle(circle.allowed == 0 ? Color.white : Metrics.mint)
+                        .background(circle.allowed == 0 ? Color.white.opacity(0.12) : Metrics.mint.opacity(0.14),in:Capsule())
                 }.help(orbitText("Arkadaşlarını yönet","Manage friends"))
                  .focused($focused,equals:.summary)
                  .onChange(of:showingPeers) {wasOpen,open in
@@ -71,10 +102,12 @@ struct CircleDashboard:View {
             HStack {
                 Button {desk.showFocusHistory()} label:{
                   VStack(alignment:.leading,spacing:0){
-                    Label(orbitText("Bugün · Tüm sayaçlar","Today · All timers"),systemImage:"chart.bar.xaxis").font(.caption).opacity(0.7)
+                    Label(orbitText("Bugün · Tüm sayaçlar","Today · All timers"),systemImage:"chart.bar.xaxis")
+                        .font(.system(size:12,weight:.medium)).foregroundStyle(Color.rgb(0xBBC2CF))
                     TimelineView(.periodic(from:.now,by:state == .study ? 1:60)){ _ in
                         Text(FriendState.duration(model.localSeconds)).monospacedDigit()
-                            .font(.system(size:26,weight:.bold,design:.rounded))
+                            .font(.system(size:30,weight:.bold,design:.rounded))
+                            .lineLimit(1).minimumScaleFactor(0.76)
                     }
                   }.contentShape(Rectangle())
                 }.buttonStyle(.plain).help(orbitText("Günlük çalışma","Study history"))
@@ -110,7 +143,7 @@ struct CircleDashboard:View {
             } else {
                 ScrollView {
                     LazyVStack(spacing:10){
-                        ForEach(model.friends){p in
+                        ForEach(CircleOrder.rows(model.friends, after: previousOrder)){p in
                             HStack(spacing:10){
                                 PeerAvatar(name:p.name,state:p.state)
                                 Text(p.name).fontWeight(.semibold).lineLimit(1).help(p.name)
@@ -123,6 +156,10 @@ struct CircleDashboard:View {
                 }.scrollIndicators(.hidden)
             }
         }.padding(18).foregroundStyle(.white).buttonStyle(.plain)
+            .onChange(of: model.friends.map(\.id), initial: true) { _, _ in
+                previousOrder = CircleOrder.rows(model.friends, after: previousOrder).map(\.id)
+            }
+            .onDisappear { previousOrder.removeAll() }
     }
     private var localSummary:some View {
         Button {desk.showFocusHistory()} label:{

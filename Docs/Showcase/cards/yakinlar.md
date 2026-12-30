@@ -17,6 +17,8 @@ Bir arkadaşınla çalışmaya başladığını paylaşmak için her seferinde m
 
 Mac’te aktarım ayrıntılarını **Neler paylaşılır?** bölümünden okuyabilirsin.
 
+**macOS** · Bir arkadaşın dersten molaya geçtiğinde renkli durum noktası değişir. Böylece listeyi yeniden taramadan aynı satırı izleyebilirsin. Bağlantı koptuğunda önceki duruma bakarak arkadaşının hâlâ çalıştığını varsayma.
+
 ## Birbirinizi ekleyin
 
 Mac’te **Çalışıyorum** kartının sağ üstündeki **Paylaşım kapalı** düğmesine tıkla. Paylaşım açıksa burada kaç kişiye izin verdiğini görürsün. Daha önce eşleştiysen yeni biri için **Arkadaş ekle**’yi seç. **Esc** ile kartına dönebilirsin.
