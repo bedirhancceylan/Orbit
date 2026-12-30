@@ -10,6 +10,12 @@
 
 “Devre analizi” gibi bir konu yaz, 25 veya 50 dakika seç ve **Başlat**’a bas. Çiçek çalıştığın süreyle birlikte açılır. Duraklatıp aynı turdan devam edebilirsin. Mac’te kısa bir ara için **5 dk mola** seçeneğini kullan. Windows’ta çalışma ve mola arasındaki otomatik geçişi ayarlardan seçebilirsin.
 
+### Mac’te aynı turda konu değiştirme
+
+İlk 10 dakika Fizik çalıştıktan sonra turu duraklat. Konuyu Matematik olarak değiştirip Return’a bas. İki dakika sonra devam et ve kalan 15 dakikayı tamamla. **Günlük çalışma** ekranında Fizik için 10, Matematik için 15 dakika görürsün. Duraklama süreye eklenmez.
+
+![Tek turda 15 dakika Matematik ve 10 dakika Fizik, toplam 25 dakika](../assets/cards/02-konu-gecisi.png)
+
 [Mac’te Ders Odak](../../Focus.md) · [Windows’ta sayaçlar](../../../Windows/README.md) · [Ders Odak ayarları](../assets/screens/ders-odak.webp)
 
 ---

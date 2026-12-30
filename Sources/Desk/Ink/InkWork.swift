@@ -77,8 +77,10 @@ struct InkDay {
         return (lower,lower+length)
     }
     static var sample:InkDay {
-        let day=Calendar.current.startOfDay(for:.now)+9*3600
-        return InkDay(at:day+18000,calendar:.current,
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone = .gmt
+        let day=Date(timeIntervalSince1970:9*3600)
+        return InkDay(at:day+18000,calendar:calendar,
             study:[.init(start:day,end:day+2100),.init(start:day+4500,end:day+6000),
                    .init(start:day+8400,end:day+10500)],all:[.init(start:day+12000,end:day+13800)])
     }

@@ -18,7 +18,9 @@ extension Desktop {
             panel.isReleasedWhenClosed=false
             panel.hidesOnDeactivate=false
             panel.delegate=self
-            let host=NSHostingView(rootView:FocusHistory(store:focus,canEdit:writable))
+            let host=NSHostingView(rootView:FocusHistory(store:focus,canEdit:writable,languageChanged:{ [weak panel] in
+                panel?.title=orbitText("Orbit · Çalışma geçmişi","Orbit · Study history")
+            }))
             host.sizingOptions=[]
             panel.contentView=host
             panel.center()
@@ -34,7 +36,7 @@ private enum StudyTime {
     static func text(_ seconds:Double,exact:Bool=false) -> String {
         let s=max(0,Int(seconds.rounded(.down))), m=s/60%60, h=s/3600
         if exact {return String(format:"%d:%02d:%02d",h,m,s%60)}
-        if h>0 {return "\(h) "+orbitText("sa","hr")+(m>0 ? " \(m) "+orbitText("dk","min"):"")}
+        if h>0 {return OrbitFormat.current.duration(minutes:s/60)}
         if m>0 {return "\(m) "+orbitText("dk","min")+(s%60>0 ? " \(s%60) "+orbitText("sn","sec"):"")}
         return "\(s) "+orbitText("sn","sec")
     }
@@ -44,14 +46,18 @@ struct FocusHistory:View {
     static let size=CGSize(width:510,height:550)
     @ObservedObject var store:FocusStore
     var canEdit=true
+    var languageChanged:(()->Void)?
     @State private var selection:Date?
     @State private var showingCalendar=false
     @State private var sessions=false
     @Environment(\.colorScheme) private var scheme
     private var dark:Bool {scheme == .dark}
     private var accent:Color {Color.rgb(dark ? 0x9b9aff:0x514adc)}
-    private var calendar:Calendar {store.archive.calendar}
-    private var locale:Locale {Locale(identifier:OrbitLanguage.english ? "en_US":"tr_TR")}
+    private var calendar:Calendar {
+        var calendar=store.archive.calendar
+        calendar.firstWeekday=OrbitFormat.current.firstWeekday
+        return calendar
+    }
 
     var body:some View {
         TimelineView(.periodic(from:.now,by:store.light == .work ? 1:60)) { _ in
@@ -89,7 +95,8 @@ struct FocusHistory:View {
         }
         .environment(\.timeZone,calendar.timeZone)
         .environment(\.calendar,calendar)
-        .environment(\.locale,locale)
+        .environment(\.locale,OrbitFormat.current.locale)
+        .onChange(of:OrbitFormat.current) {_,_ in languageChanged?()}
         .frame(width:Self.size.width,height:Self.size.height)
         .background(Color.rgb(dark ? 0x161722 : 0xf6f7fc))
     }
@@ -103,7 +110,7 @@ struct FocusHistory:View {
             Button {showingCalendar.toggle()} label:{
                 HStack(spacing:8){
                     Image(systemName:"calendar").foregroundStyle(accent)
-                    Text(date,format:.dateTime.day().month(.wide).year().weekday(.wide))
+                    Text(OrbitFormat.current.date(date,zone:calendar.timeZone,template:"EEEE d MMMM yyyy"))
                         .lineLimit(1).minimumScaleFactor(0.78)
                     Image(systemName:"chevron.down").font(.caption).foregroundStyle(.secondary)
                 }.font(.system(size:17,weight:.semibold,design:.rounded))
@@ -157,7 +164,7 @@ struct FocusHistory:View {
                                     .opacity(selected ? 1:0.58)
                                     .frame(height:value>0 ? max(4,50*value/maximum):0)
                             }.frame(width:13)
-                            Text(day,format:.dateTime.weekday(.abbreviated).day())
+                            Text(OrbitFormat.current.date(day,zone:calendar.timeZone,template:"EEE d"))
                                 .font(.system(size:11,weight:selected ? .bold:.medium))
                                 .foregroundStyle(selected ? accent:Color.secondary)
                                 .lineLimit(1).minimumScaleFactor(0.8)
@@ -263,7 +270,8 @@ private struct FocusSessionRow:View {
                 VStack(alignment:.leading,spacing:3) {
                     Text(StudyTopic.name(row.label)).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.label)
                     HStack(spacing:5) {
-                        Text(row.started,format:.dateTime.day().month().hour().minute())
+                        Text(OrbitFormat.current.date(row.started,zone:store.archive.calendar.timeZone,template:"d MMM")
+                             + " " + OrbitFormat.current.time(row.started,zone:store.archive.calendar.timeZone))
                         Text("·")
                         Text(status)
                     }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
