@@ -76,7 +76,7 @@ Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasınd
 
 ### Yeni sürüm mevcut
 
-Orbit açıldığında ve ardından altı saatte bir yeni sürüm arar. **Ayarlar → Güncellemeleri denetle** yolundan veya bildirim alanındaki Orbit simgesine sağ tıklayarak da denetleyebilirsin. Başlıkta **Yeni sürüm mevcut** göründüğünde sürüm numarasına bak ve **Güncelle ve yeniden aç** seçeneğini kullan. **Daha sonra** mevcut kurulumunu açık bırakır.
+Orbit açıldığında ve ardından saatte bir yeni sürüm arar. Güncellemeyi seçtiğinde o anki en yeni sürümü kurar. **Ayarlar → Güncellemeleri denetle** yolundan veya bildirim alanındaki Orbit simgesine sağ tıklayarak da denetleyebilirsin. Başlıkta **Yeni sürüm mevcut** göründüğünde sürüm numarasına bak ve **Güncelle ve yeniden aç** seçeneğini kullan. **Daha sonra** mevcut kurulumunu açık bırakır.
 
 Bir sayaç çalışıyorsa veya duraklatılmışsa önce turunu bitir. Açık düzenlemeleri kaydet. Orbit kaydı doğrulayamazsa ya da kurulum klasörüne yazamazsa güncelleme bekler. Yeni uygulama son denetimden geçemezse Orbit önceki sürümü geri yüklemeyi dener. Açık bir oturumu zorla sonlandırmaz. Sorun çıkarsa uygulamanın yanındaki `.orbit-update-` ile başlayan kurtarma klasörünü ve `%LOCALAPPDATA%\Orbit` verilerini koru.
 

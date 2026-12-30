@@ -17,6 +17,17 @@ final class ReleaseMenu {
     private boolean checking,installing,stopped;
     private Offer offer;
     record Offer(ReleaseInfo release,byte[] envelope){}
+    interface Feed{byte[] read() throws Exception;}
+    /** The offer on screen can be hours old. Install what is newest now, so
+     * the next start does not begin with another update. */
+    static Offer newest(Offer shown,ReleaseInfo.Stamp installed,Feed feed){
+        try{
+            byte[] bytes=feed.read();
+            ReleaseInfo release=ReleaseInfo.verified(bytes,installed);
+            if(release.newerThan(installed)&&release.build()>shown.release.build())return new Offer(release,bytes);
+        }catch(Exception unavailable){/* the verified offer still installs */}
+        return shown;
+    }
 
     static UpdateLayout configuration(){
         if(!UpdateLayout.windows())return null;
@@ -57,7 +68,7 @@ final class ReleaseMenu {
     void start(){
         if(layout==null)return;
         UpdateInstaller.started();
-        periodic=new Timer(6*60*60*1000,e->check(false));
+        periodic=new Timer(60*60*1000,e->check(false));
         periodic.setInitialDelay(4000);
         periodic.start();
     }
@@ -120,7 +131,7 @@ final class ReleaseMenu {
         if(!app.updateIdle()){busy();return;}
         installing=true;refresh();
         CompletableFuture.supplyAsync(()->{
-            try{return UpdateInstaller.prepare(layout,UpdateGuard.home(),selected.envelope);}
+            try{return UpdateInstaller.prepare(layout,UpdateGuard.home(),newest(selected,layout.stamp(),ReleaseChannel::latest).envelope);}
             catch(Exception ex){throw new CompletionException(ex);}
         }).whenCompleteAsync((prepared,error)->{
             if(stopped){if(prepared!=null)prepared.cancel();return;}

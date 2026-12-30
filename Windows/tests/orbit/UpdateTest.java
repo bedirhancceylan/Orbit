@@ -84,6 +84,13 @@ public final class UpdateTest {
             check(!ReleaseChannel.allowed(URI.create(blocked),release));
         }
         refuse(()->ReleaseChannel.boundedCopy(new ByteArrayInputStream(bytes("four")),new ByteArrayOutputStream(),3));
+        // A click installs the newest signed release, not the one on screen.
+        var shown=new ReleaseMenu.Offer(release,envelope);
+        byte[] later=sign(info.replace("\"build\":22","\"build\":27"));
+        check(ReleaseMenu.newest(shown,installed,()->later).release().build()==27);
+        check(ReleaseMenu.newest(shown,installed,()->envelope)==shown);
+        check(ReleaseMenu.newest(shown,installed,()->bytes("{}"))==shown);
+        check(ReleaseMenu.newest(shown,installed,()->{throw new IOException("offline");})==shown);
         refuse(()->verified(new byte[MAX_JSON+1],installed));
         refuse(()->verified(envelope,new Stamp(21,"4",b64(new byte[32]))));
         refuse(()->Stamp.make("21","4",installed.pin().replace("=","")));
