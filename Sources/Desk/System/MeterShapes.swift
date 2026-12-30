@@ -81,33 +81,3 @@ struct Spark: View {
         .accessibilityHidden(true)
     }
 }
-
-enum MeterInk {
-    static let cyan = Metrics.cyan
-    static let lilac = Metrics.lilac
-    static let amber = Metrics.amber
-    static let mint = Metrics.mint
-    static let green = Metrics.green
-    static let blue = Color.rgb(0x5EA4F7)
-    static let violet = Color.rgb(0xAD6BDC)
-    static let channel = Color.white.opacity(0.102)
-    static let secondary = Color.white.opacity(0.71)
-    static let tertiary = Color.white.opacity(0.57)
-}
-
-struct MeterStack: View {
-    var fractions: [Double]
-    var colors: [Color]
-
-    var body: some View {
-        GeometryReader { g in
-            HStack(spacing: 0) {
-                ForEach(0..<min(fractions.count, colors.count), id: \.self) { i in
-                    colors[i].frame(width: g.size.width * min(1, max(0, fractions[i])))
-                }
-                Spacer(minLength: 0)
-            }
-        }.background(MeterInk.channel).clipShape(Capsule())
-            .allowsHitTesting(false)
-    }
-}

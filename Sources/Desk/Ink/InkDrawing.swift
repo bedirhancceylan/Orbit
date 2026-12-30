@@ -34,14 +34,18 @@ struct InkDrawing {
         .linearGradient(Gradient(colors:colors),startPoint:.init(x:0,y:a),endPoint:.init(x:0,y:b))
     }
     func polygon(_ pts:[(Double,Double)],_ shade:Fill) {
+        ctx.fill(Self.outline(pts),with:shade)
+    }
+    private static func outline(_ pts:[(Double,Double)])->Path {
         var p=Path()
         for (i,a) in pts.enumerated() {
             let point=CGPoint(x:a.0,y:a.1)
             if i==0 {p.move(to:point)} else {p.addLine(to:point)}
         }
-        p.closeSubpath();ctx.fill(p,with:shade)
+        p.closeSubpath();return p
     }
-    func random(_ i:Double)->Double {let v=sin(i*43.871+52.31)*8274.23; return v-floor(v)}
+    func random(_ i:Double)->Double {Self.noise(i)}
+    private static func noise(_ i:Double)->Double {let v=sin(i*43.871+52.31)*8274.23; return v-floor(v)}
     func dial(left: Double, fraction: Double,needle:Bool=true) {
         for i in 0..<60 {
             let a=Double(i)*tau/60-Double.pi/2, r=i%5==0 ? 50.0:56.0
@@ -124,23 +128,30 @@ struct InkDrawing {
             fill(.init(x:22+7.53*Double(i),y:142,width:5.3,height:9),1.5,.color(Double(i)<(37*memory).rounded() ? C.violet:C.hex(0x30283c)))
         }
     }
+    // Immutable vector paths in the design's local coordinates. Keep each
+    // tree as a separate fill so overlapping edges antialias as before.
+    private static let scenery:[(Path,Int)] = {
+        var paths=[(Path,Int)]()
+        for k in [0.0,1.0] {
+            var pts=[(Double,Double)]()
+            for x in stride(from:0.0,through:324,by:3) {
+                let wave=7*sin(x/34+k*3)+6*cos(x/21-k*4)
+                pts.append((x,99+13*k+wave+noise(x)*3))
+            }
+            paths.append((outline(pts+[(324,141),(0,141)]),k==0 ? 0x68442b:0x382519))
+        }
+        for j in 0..<54 {
+            let x=Double(j)*6.2,h=11+noise(x)*18+9*cos(x*0.03)
+            paths.append((outline([(x-8,136),(x,136-h),(x+8,136)]),0x171715))
+        }
+        return paths
+    }()
     func shuttle(progress:Double,vehicle:Bool=true) {
         let sun=Path(ellipseIn:CGRect(x:218,y:57,width:70,height:70))
         ctx.fill(Path(CGRect(x:120,y:0,width:200,height:150)),with:.radialGradient(Gradient(colors:[C.orange.opacity(0.32),.clear]),center:.init(x:253,y:92),startRadius:5,endRadius:100))
         ctx.fill(sun,with:gradient(57,127,[C.hex(0xffed98),C.hex(0xffac3d),C.hex(0xff6241)]))
         for y in stride(from:80.0,to:131,by:7){line(217,y,289,y,C.hex(0x411e14).opacity(0.7),1+(y-80)*0.045)}
-        for k in [0.0,1.0] {
-            var pts=[(Double,Double)]()
-            for x in stride(from:0.0,through:324,by:3) {
-                let wave=7*sin(x/34+k*3)+6*cos(x/21-k*4)
-                pts.append((x,99+13*k+wave+random(x)*3))
-            }
-            polygon(pts+[(324,141),(0,141)],.color(C.hex(k==0 ? 0x68442b:0x382519)))
-        }
-        for j in 0..<54 {
-            let x=Double(j)*6.2,h=11+random(x)*18+9*cos(x*0.03)
-            polygon([(x-8,136),(x,136-h),(x+8,136)],.color(C.hex(0x171715)))
-        }
+        for (path,hex) in Self.scenery {ctx.fill(path,with:.color(C.hex(hex)))}
         fill(.init(x:0,y:135,width:320,height:33),0,.color(C.hex(0x1d1e20)))
         line(0,135,320,135,C.hex(0x989185),2)
         guard vehicle else{return}

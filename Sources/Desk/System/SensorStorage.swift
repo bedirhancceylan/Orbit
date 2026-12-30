@@ -239,11 +239,6 @@ struct SensorDevices: View {
     }
     @State private var group = DeviceGroup.all
     @State private var chooseGroup = false
-    private var rows: [MeterReadings.Device] {
-        compact ? data.devices : data.connections.filter(group.matches)
-    }
-    private var limit: Int { compact ? 4 : 3 }
-    private var count: Int { (rows.count + limit - 1) / limit }
     private func symbol(_ row: MeterReadings.Device) -> String {
         switch row.icon {
         case .display: return "display"
@@ -260,6 +255,9 @@ struct SensorDevices: View {
     }
 
     var body: some View {
+        let rows = compact ? data.devices : data.connections.filter(group.matches)
+        let limit = compact ? 4 : 3
+        let count = (rows.count + limit - 1) / limit
         let start = max(0, min(page, count - 1)) * limit
         let palette = [p.aqua, p.lilac, p.warm, p.mint]
         VStack(spacing: compact ? 11 : 6) {
@@ -311,6 +309,7 @@ struct SensorDevices: View {
             ForEach(start..<min(rows.count, start + limit), id: \.self) { index in
                 let row = rows[index]
                 let name = row.localizedName
+                let value = row.localizedValue
                 HStack(spacing: 11) {
                     Image(systemName: symbol(row)).font(.system(size: 18, weight: .medium))
                         .foregroundStyle(palette[index % 4]).frame(width: 31, height: 31)
@@ -328,10 +327,10 @@ struct SensorDevices: View {
                         }
                     }
                     Spacer(minLength: 2)
-                    if let value = row.localizedValue {
+                    if let value {
                         Text(value).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).layoutPriority(1)
                     }
-                }.help([name, row.localizedValue].compactMap { $0 }.joined(separator: " · "))
+                }.help([name, value].compactMap { $0 }.joined(separator: " · "))
             }
             Spacer(minLength: 0)
             if compact { SystemPages(count: count, page: $page) }

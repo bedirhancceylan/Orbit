@@ -38,30 +38,29 @@ struct NetworkTrafficFace: View {
         frame.status == .disconnected ? orbitText("Etkin ağ yok", "No active network") :
             orbitText("Ölçülemedi", "Reading unavailable")
     }
-    private var rates: NetworkRatePair { .init(frame.last, bits: style == .ink) }
-    private var label: String {
+    private func label(_ pair: NetworkRatePair) -> String {
         guard frame.last != nil else { return frame.status == .warming ? measuring : error }
-        let pair = rates
         return orbitText("Alınan", "Received") + " \(pair.down.number) \(pair.down.unit), " +
             orbitText("Gönderilen", "Sent") + " \(pair.up.number) \(pair.up.unit)"
     }
 
     var body: some View {
+        let pair = NetworkRatePair(frame.last, bits: style == .ink)
         if interactive && frame.hasHistory {
-            Button { showing.toggle() } label: { content.contentShape(Rectangle()) }
+            Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(label)
+                .accessibilityLabel(label(pair))
                 .accessibilityHint(orbitText("Son 30 saniyenin ayrıntılarını göster", "Show details for the last 30 seconds"))
                 .popover(isPresented: $showing) {
                     NetworkTrafficDetail(frame: frame, bits: style == .ink)
                 }
                 .onDisappear { showing = false }
         } else {
-            content.accessibilityElement(children: .ignore).accessibilityLabel(label)
+            content(pair).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
         }
     }
 
-    private var content: some View {
+    private func content(_ pair: NetworkRatePair) -> some View {
         VStack(spacing: style == .ink ? 3 : 8) {
             Group {
                 if frame.status == .warming {
@@ -75,7 +74,6 @@ struct NetworkTrafficFace: View {
                         Text(error).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.secondary)
                     }
                 } else {
-                    let pair = rates
                     HStack(spacing: compact ? 10 : 16) {
                         column(pair.down, incoming: true)
                         column(pair.up, incoming: false)
@@ -228,7 +226,22 @@ private struct NetworkHistory: View, Animatable {
     let colors: NetworkColors
     let compact: Bool
     let cursor: ReadingEdge
+    private let active: Bool
+    private let runs: [(points: [NetworkTrafficFrame.Reading], idle: Bool)]
     var motion: NetworkPlotMotion
+
+    init(frame: NetworkTrafficFrame, colors: NetworkColors, compact: Bool,
+         cursor: ReadingEdge, motion: NetworkPlotMotion) {
+        self.frame = frame
+        self.colors = colors
+        self.compact = compact
+        self.cursor = cursor
+        self.motion = motion
+        // Segments and their status belong to a reading, not the display clock.
+        active = frame.hasActivity
+        runs = frame.runs.map { ($0, $0.allSatisfy { $0.peak == 0 }) }
+    }
+
     var animatableData: NetworkPlotMotion.Vector {
         get { motion.vector }
         set { motion.vector = newValue }
@@ -238,7 +251,7 @@ private struct NetworkHistory: View, Animatable {
         Canvas { context, size in
             let plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
             let width: CGFloat = compact ? 1.75 : 2
-            if frame.hasActivity {
+            if active {
                 for i in 1...3 {
                     let x = plot.minX + plot.width * CGFloat(i) / 4
                     var line = Path()
@@ -248,8 +261,7 @@ private struct NetworkHistory: View, Animatable {
                                    style: .init(lineWidth: 1, dash: [1, 4]))
                 }
             }
-            for run in frame.runs {
-                let idle = run.allSatisfy { $0.peak == 0 }
+            for (run, idle) in runs {
                 for incoming in [true, false] where incoming || !idle {
                     let points = run.map {
                         motion.point($0, incoming: incoming, frame: frame, cursor: cursor, plot: plot)
@@ -298,17 +310,21 @@ extension NetworkTrafficFrame {
     /// coincident zeroes as one neutral line even if a peak is still visible.
     var runs: [[Reading]] {
         var segments: [[Reading]] = []
+        var quiet = true
         for sample in samples {
             if let previous = segments.last?.last, sample.follows(previous) {
                 let count = segments.count
-                let wasQuiet = segments[count - 1].allSatisfy { $0.peak == 0 }
-                if previous.peak == 0 && wasQuiet != (sample.peak == 0) && segments[count - 1].count > 1 {
+                let idle = sample.peak == 0
+                if previous.peak == 0 && quiet != idle && segments[count - 1].count > 1 {
                     segments.append([previous, sample])
+                    quiet = idle
                 } else {
                     segments[count - 1].append(sample)
+                    quiet = quiet && idle
                 }
             } else {
                 segments.append([sample])
+                quiet = sample.peak == 0
             }
         }
         return segments

@@ -252,13 +252,35 @@ struct SystemHistory: View {
 }
 
 private struct SystemTrace: View, Animatable {
-    let timeline: SensorTimeline
-    let key: String
+    private struct Sample {
+        let time: TimeInterval
+        let ratio: Double
+    }
+    private let runs: [[Sample]]?
+    private let window: TimeInterval
     let tint: Color
-    let scale: Double
     let centered: Bool
     let edge: ReadingEdge
     var time: TimeInterval
+
+    init(timeline: SensorTimeline, key: String, tint: Color, scale: Double, centered: Bool,
+         edge: ReadingEdge, time: TimeInterval) {
+        window = timeline.window
+        self.tint = tint
+        self.centered = centered
+        self.edge = edge
+        self.time = time
+        // Resolve the sensor key and normalize once per observation. An absent
+        // key still draws the baseline, unlike an empty or invalid timeline.
+        guard !timeline.points.isEmpty, window > 0, scale > 0 else { runs = nil; return }
+        runs = timeline.runs(key).map { run in
+            run.compactMap { point in
+                guard let value = point.values[key] else { return nil }
+                return Sample(time: point.time, ratio: min(1, max(centered ? -1 : 0, value / scale)))
+            }
+        }
+    }
+
     @Environment(\.colorScheme) private var scheme
     var animatableData: Double {
         get { time }
@@ -266,7 +288,7 @@ private struct SystemTrace: View, Animatable {
     }
     var body: some View {
         Canvas { ctx, size in
-            guard !timeline.points.isEmpty, timeline.window > 0, scale > 0 else { return }
+            guard let runs else { return }
             let now = edge.time(at: time)
             let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
             let zero = centered ? rect.midY : rect.maxY
@@ -274,12 +296,10 @@ private struct SystemTrace: View, Animatable {
             baseline.move(to: .init(x: rect.minX, y: zero))
             baseline.addLine(to: .init(x: rect.maxX, y: zero))
             ctx.stroke(baseline, with: .color(SystemPalette(scheme).line), lineWidth: 1)
-            for run in timeline.runs(key) {
-                var points = run.compactMap { point -> CGPoint? in
-                    guard let value = point.values[key] else { return nil }
-                    let x = rect.maxX - rect.width * max(0, now - point.time) / timeline.window
-                    let ratio = min(1, max(centered ? -1 : 0, value / scale))
-                    return CGPoint(x: x, y: zero - rect.height * ratio / (centered ? 2 : 1))
+            for run in runs {
+                var points = run.map { point in
+                    let x = rect.maxX - rect.width * max(0, now - point.time) / window
+                    return CGPoint(x: x, y: zero - rect.height * point.ratio / (centered ? 2 : 1))
                 }
                 if now < edge.now, run.last?.time == edge.now, points.count > 1 {
                     let i = points.count - 1

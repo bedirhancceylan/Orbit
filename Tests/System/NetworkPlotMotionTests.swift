@@ -62,4 +62,15 @@ final class NetworkPlotMotionTests: XCTestCase {
         XCTAssertEqual(plot.maxY - point.y, 0.06, accuracy: 0.000001)
         XCTAssertEqual(second.runs.map(\.count), [1, 1])
     }
+
+    func testQuietSectionsShareOneBoundaryWithTrafficAndNeverCrossAGap() {
+        let times: [Double] = [1,2,3,4,5,6,7,8,12,13,14,15,16]
+        let samples: [Frame.Reading] = times.map { time in
+            Frame.Reading(end: time, span: 1, down: time == 7 ? 8.0 : 0.0,
+                          up: (time == 4 || time == 14) ? 1.0 : 0.0)
+        }
+        let frame = Frame(samples: samples, now: 16, status: .quiet)
+        XCTAssertEqual(frame.runs.map { $0.map(\.end) },
+                       [[1,2,3], [3,4,5], [5,6], [6,7,8], [12,13], [13,14,15], [15,16]])
+    }
 }

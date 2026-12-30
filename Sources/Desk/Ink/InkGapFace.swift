@@ -152,7 +152,6 @@ struct InkGapFace:View {
         systemReduced
         #endif
     }
-    @Environment(\.colorScheme) private var scheme
     @State private var plans=false
     @State private var dragging:Double?
     @State private var dragStart:Double?

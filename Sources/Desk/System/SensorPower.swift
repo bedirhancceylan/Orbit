@@ -34,7 +34,7 @@ struct SensorBatteries: View {
     @State private var page = 0
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
-    private var rows: [MeterReadings.Battery] {
+    private var batteryRows: [MeterReadings.Battery] {
         var result = data.power
         if let mac = data.powerSource, mac.hasBattery == true, mac.level == nil {
             result.insert(.init(name: "This Mac", level: nil, symbol: "laptopcomputer", charging: mac.charging), at: 0)
@@ -44,8 +44,9 @@ struct SensorBatteries: View {
         }
         return result
     }
-    private var count: Int { (rows.count + 2) / 3 }
     var body: some View {
+        let rows = batteryRows
+        let count = (rows.count + 2) / 3
         if rows.isEmpty {
             Text(data.powerSource?.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable)
                 .font(.system(size: 13, weight: .medium))
