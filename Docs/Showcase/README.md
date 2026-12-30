@@ -88,6 +88,12 @@ Açık anımsatıcılarını tarihe veya önceliğe göre sırala. Bir işi tama
 
 Kısa notlarını ayrı sekmelere yaz. Masanda görmek istediğin cümlelerin ne zaman değişeceğini seç.
 
+### [Metin farkı, Pano geçmişi ve Parola üret](MetinFarki.md) · macOS
+
+[<img src="assets/screens/metin-farki.png" width="320" alt="Metin farkı örneğinde sekizinci satırdaki let size değeri 12’den 16’ya değişiyor.">](MetinFarki.md)
+
+Bir satırdaki değişikliği bul. Gerektiğinde kopyaladığın metne geri dön. Özel bilgileri kopyalamadan önce pano izlemeyi durdur.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek

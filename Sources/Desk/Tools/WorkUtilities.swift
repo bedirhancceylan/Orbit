@@ -1,122 +1,172 @@
 import SwiftUI
 import IOKit.pwr_mgt
 
-/// A private, per-view history; deliberately separate from Tile.options.
-struct WorkClipboard: View {
-    @State private var active = false
-    @State private var items = [String]()
-    @State private var version = 0
-    @State private var message = ""
-    var body: some View {
-        VStack {
+/// Memory only. Stop and lock never modify the system pasteboard.
+struct WorkClipboardHistory {
+    private(set) var active=false
+    private(set) var items=[String]()
+    private(set) var version=0
+    mutating func start(at version:Int){active=true;self.version=version}
+    mutating func clear(at version:Int){items=[];self.version=version}
+    mutating func stop(){self=Self()}
+    mutating func receive(_ text:String?,at version:Int,blocked:Bool)->Bool {
+        guard active,version != self.version else{return false}
+        self.version=version
+        guard !blocked,let text,!text.isEmpty,text.utf8.count<=65536 else{return false}
+        items.removeAll{$0==text}
+        items.insert(text,at:0)
+        items=Array(items.prefix(20))
+        return true
+    }
+}
+
+struct WorkClipboard:View {
+    @State private var history=WorkClipboardHistory()
+    @State private var feedback:Bool?
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
             HStack {
-                WorkHeading("Pano","doc.on.clipboard")
+                Text(orbitText("Pano geçmişi","Clipboard history")).workType(18,WorkInk.white,.bold)
                 Spacer()
-                if active {
-                    Button("Temizle") { items = []; message = "" }
-                    Button("Durdur") { stop() }
+                if history.active {
+                    WorkButton(orbitText("Temizle","Clear"),symbol:"trash",iconOnly:true){
+                        history.clear(at:NSPasteboard.general.changeCount)
+                        feedback=nil
+                    }
+                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){stop()}
                 }
             }
-            if !active {
-                WorkGuide("hand.raised","Yalnızca etkinleştirdikten sonra kopyalanan son 20 metni bellekte tutar. Hassas metinler de görünebilir.")
-                Button("İzlemeyi başlat") {
-                    version = NSPasteboard.general.changeCount
-                    active = true
-                }.buttonStyle(.borderedProminent)
-            } else if items.isEmpty {
-                WorkGuide("doc.on.doc","Bir metin kopyala. İzlemeyi durdurunca geçmiş silinir.")
+            if !history.active {
+                Spacer()
+                Image(systemName:"doc.on.clipboard").font(.system(size:34)).foregroundStyle(WorkInk.violet)
+                Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
+                               "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
+                    .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .fixedSize(horizontal:false,vertical:true)
+                Spacer()
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill") {
+                    history.start(at:NSPasteboard.general.changeCount)
+                }
+            } else if history.items.isEmpty {
+                Spacer()
+                Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
+                Text(orbitText("Durdurunca geçmiş silinir.","Stopping clears the history.")).workType(14,WorkInk.gray)
+                Spacer()
             } else {
                 ScrollView {
-                    LazyVStack {
-                        ForEach(items, id:\.self) { item in
+                    LazyVStack(alignment:.leading,spacing:7) {
+                        ForEach(history.items,id:\.self){item in
                             Button {
+                                guard history.active,history.items.contains(item) else{return}
                                 workCopy(item)
-                                version = NSPasteboard.general.changeCount
-                                message = "Kopyalandı"
-                            } label: {
+                                history.start(at:NSPasteboard.general.changeCount)
+                                feedback=true
+                            } label:{
                                 HStack {
-                                    Text(item).lineLimit(2).multilineTextAlignment(.leading)
-                                    Spacer()
-                                    Image(systemName:"doc.on.doc").foregroundStyle(.tint)
-                                }.padding(9).workCard().contentShape(Rectangle())
-                            }.buttonStyle(.plain)
+                                    VStack(alignment:.leading,spacing:4) {
+                                        Text(String(item.prefix(170))).font(.system(size:15,weight:.medium))
+                                            .foregroundStyle(WorkInk.white).lineLimit(2).multilineTextAlignment(.leading)
+                                        Text(String(item.count)+orbitText(" karakter",item.count==1 ? " character":" characters"))
+                                            .workType(12,WorkInk.gray)
+                                    }
+                                    Spacer(minLength:8)
+                                    Image(systemName:"doc.on.doc").foregroundStyle(WorkInk.violet)
+                                }
+                                .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
+                                .contentShape(Rectangle())
+                            }.buttonStyle(ClockPressure()).privacySensitive()
                         }
+                    }.padding(.trailing,4)
+                }.widgetInput(scrollOnly:true)
+            }
+            if history.active {
+                HStack {
+                    Text("\(history.items.count) / 20").workType(13,WorkInk.gray)
+                    Spacer()
+                    if let feedback {
+                        Text(feedback ? orbitText("Kopyalandı","Copied"):orbitText("Bu öğe atlandı.","Item skipped."))
+                            .workType(13,WorkInk.gray)
                     }
                 }
             }
-            if !message.isEmpty { Text(message).font(.caption) }
         }
-        .onDisappear { stop() }
-        .task(id:active) {
-            guard active else { return }
+        .onDisappear {stop()}
+        .workHideSensitive{stop()}
+        .task(id:history.active){
+            guard history.active else{return}
             while !Task.isCancelled {
-                do { try await Task.sleep(for:.seconds(1)) } catch { return }
-                let board = NSPasteboard.general
-                guard active, board.changeCount != version else { continue }
-                version = board.changeCount
-                let blocked = ["org.nspasteboard.ConcealedType","org.nspasteboard.TransientType",
-                               "org.nspasteboard.AutoGeneratedType","com.agilebits.onepassword"]
-                guard !(board.types ?? []).contains(where:{ blocked.contains($0.rawValue) }),
-                      let text = board.string(forType:.string), !text.isEmpty, text.utf8.count <= 65_536 else {
-                    message = "Bu pano öğesi atlandı."
-                    continue
-                }
-                items.removeAll { $0 == text }
-                items.insert(text,at:0)
-                items = Array(items.prefix(20))
-                message = ""
+                do {try await Task.sleep(for:.seconds(1))} catch{return}
+                let board=NSPasteboard.general
+                let version=board.changeCount
+                guard history.active,!Task.isCancelled,version != history.version else{continue}
+                let blocked=WorkPrivatePasteboard.shouldSkip(board)
+                let text=blocked ? nil:board.string(forType:.string)
+                guard board.changeCount==version else{continue}
+                feedback=history.receive(text,at:version,blocked:blocked) ? nil:false
             }
         }
     }
-    func stop() { active = false; items = []; message = "" }
+    private func stop(){history.stop();feedback=nil}
 }
 
-struct WorkSecret: View {
-    @State private var secret = ""
-    @State private var length = 20
-    @State private var symbols = true
-    @State private var shown = false
-    @State private var copied = false
-
-    var body: some View {
-        VStack(spacing: 8) {
+struct WorkSecret:View {
+    @State private var secret=""
+    @State private var length=20
+    @State private var symbols=true
+    @State private var shown=false
+    @State private var copied=false
+    var body:some View {
+        VStack(spacing:9) {
             HStack {
-                WorkHeading("Parola","key")
+                Text(orbitText("Parola","Password")).workType(17,WorkInk.white,.bold)
                 Spacer()
-                Toggle("Sembol",isOn:$symbols)
+                Toggle(orbitText("Sembol","Symbols"),isOn:$symbols).fixedSize().widgetInput()
                 Stepper("\(length)",value:$length,in:8...32).monospacedDigit().fixedSize()
+                    .accessibilityLabel(orbitText("Uzunluk","Length")).widgetInput()
             }
             HStack {
-                Text(secret.isEmpty ? "Üretilmedi" : shown ? secret : String(repeating:"•",count:secret.count))
-                    .lineLimit(1).minimumScaleFactor(0.5).font(.system(size:17,design:.monospaced))
-                Spacer()
-                Button("Göster/gizle",systemImage:shown ? "eye.slash" : "eye") { shown.toggle() }
-                    .labelStyle(.iconOnly).disabled(secret.isEmpty)
-            }.padding(8).workCard()
+                Text(secret.isEmpty ? orbitText("Üretilmedi","Not generated"):shown ? secret:String(repeating:"•",count:secret.count))
+                    .lineLimit(1).minimumScaleFactor(0.63).font(.system(size:18,weight:.medium,design:.monospaced))
+                    .foregroundStyle(secret.isEmpty ? WorkInk.gray:WorkInk.gold).privacySensitive()
+                Spacer(minLength:3)
+                WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
+                           symbol:shown ? "eye.slash":"eye",iconOnly:true){shown.toggle()}.disabled(secret.isEmpty)
+            }.padding(.horizontal,9).padding(.vertical,6)
+                .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
             HStack {
-                Button("Üret") { generate() }.buttonStyle(.borderedProminent)
+                WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key"){generate()}
                 if !secret.isEmpty {
-                    Button(copied ? "Kopyalandı" : "Kopyala") { workCopy(secret,privateText:true); copied = true }
+                    WorkButton(copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"),symbol:"doc.on.doc"){
+                        guard !secret.isEmpty else{return}
+                        workCopy(secret,privateText:true)
+                        shown=false
+                        copied=true
+                    }
                     Spacer()
-                    Text("≈ \(Int(Double(length) * log2(Double(alphabet.count)))) bit").font(.caption)
-                    Button("Unut", systemImage:"xmark.circle") { clear() }.labelStyle(.iconOnly)
+                    WorkButton(orbitText("Unut","Forget"),symbol:"xmark",iconOnly:true){clear()}
                 } else {
-                    Text("Sadece bellekte tutulur").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(orbitText("Yalnızca bellekte","Memory only")).workType(13,WorkInk.gray)
                 }
             }
-        }.onDisappear { clear() }
-        .onChange(of:length) { _,_ in clear() }
-        .onChange(of:symbols) { _,_ in clear() }
+        }
+        .onDisappear {clear()}
+        .workHideSensitive{clear()}
+        .onChange(of:length){_,_ in clear()}
+        .onChange(of:symbols){_,_ in clear()}
+        .task(id:shown){
+            guard shown else{return}
+            do {try await Task.sleep(for:.seconds(8))} catch{return}
+            shown=false
+        }
     }
-    var alphabet: [Character] {
-        Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + (symbols ? "!@#$%&*+,-_?=" : ""))
-    }
-    func clear() { secret = ""; shown = false; copied = false }
-    func generate() {
+    private func clear(){secret="";shown=false;copied=false}
+    private func generate(){
         clear()
-        var random = SystemRandomNumberGenerator()
-        let pool = alphabet
-        secret = String((0..<length).compactMap { _ in pool.randomElement(using:&random) })
+        let pool=Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"+(symbols ? "!@#$%&*+,-_?=":""))
+        var random=SystemRandomNumberGenerator()
+        let next=String((0..<length).compactMap{_ in pool.randomElement(using:&random)})
+        if next.count==length {secret=next}
     }
 }
 
@@ -131,7 +181,7 @@ struct WorkDiff: Identifiable, Equatable {
             return words ? text.split(whereSeparator:\.isWhitespace).map(String.init)
                 : text.components(separatedBy:"\n")
         }
-        guard old.utf8.count + new.utf8.count < 131_072 else { return nil }
+        guard old.utf8.count + new.utf8.count <= 131_072 else { return nil }
         let left = tokens(old), right = tokens(new)
         guard left.count + right.count <= 1600 else { return nil }
         let changes = right.difference(from:left)
@@ -156,59 +206,134 @@ struct WorkDiff: Identifiable, Equatable {
     }
 }
 
-struct WorkCompare: View {
-    @State private var original = ""
-    @State private var new = ""
-    @State private var words = false
-    @State private var rows: [WorkDiff]? = []
-    @State private var all = false
-    var body: some View {
-        VStack(spacing:7) {
+extension WorkDiff {
+    static func changes(_ rows:[Self])->[Int] {
+        var starts=[Int]()
+        for (i,row) in rows.enumerated() where row.change != 0 && (i==0 || rows[i-1].change==0) {
+            starts.append(row.id)
+        }
+        return starts
+    }
+}
+
+struct WorkCompare:View {
+    @State private var original=""
+    @State private var new=""
+    @State private var words=false
+    @State private var blank=false
+    @State private var exceeded=false
+    @State private var rows:[WorkDiff]?
+    @State private var request:UUID?
+    private var oneBlank:Bool {original.isEmpty != new.isEmpty}
+    var body:some View {
+        VStack(alignment:.leading,spacing:9) {
             HStack {
-                WorkHeading("Farklar", "arrow.triangle.branch")
+                Text(orbitText("Metin farkı","Text diff")).workType(18,WorkInk.white,.bold)
                 Spacer()
-                Picker("Mod",selection:$words) {
-                    Text("Satır").tag(false)
-                    Text("Sözcük").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
-                Button("Sil") { original = ""; new = "" }
+                if rows != nil {
+                    WorkButton(orbitText("Düzenle","Edit"),symbol:"pencil"){rows=nil}
+                } else {
+                    Picker(orbitText("Mod","Mode"),selection:$words) {
+                        Text(orbitText("Satır","Lines")).tag(false)
+                        Text(orbitText("Sözcük","Words")).tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize().widgetInput()
+                }
             }
-            HStack {
-                editor("Önce",$original)
-                editor("Sonra",$new)
-            }.frame(height:105)
-            if let rows {
+            if let rows {WorkDiffRows(rows:rows)}
+            else {
+                HStack(spacing:7) {
+                    editor(orbitText("Önce","Before"),$original)
+                    editor(orbitText("Sonra","After"),$new)
+                }
+                if oneBlank {
+                    Toggle(orbitText("Boş alanı boş metin say","Treat the blank field as empty text"),isOn:$blank)
+                        .widgetInput()
+                }
+                if exceeded {
+                    Text(orbitText("En çok 1.600 satır veya sözcük ve 128 KB.","Up to 1,600 lines or words and 128 KB."))
+                        .workType(13,WorkInk.ember)
+                }
                 HStack {
-                    Text("+\(rows.filter{$0.change > 0}.count)").foregroundStyle(.green)
-                    Text("−\(rows.filter{$0.change < 0}.count)").foregroundStyle(.red)
+                    WorkButton(orbitText("Karşılaştır","Compare"),WorkInk.ice,symbol:"arrow.left.arrow.right"){
+                        request=UUID()
+                    }
+                    .disabled((original.isEmpty && new.isEmpty) || (oneBlank && !blank))
                     Spacer()
-                    Toggle("Değişmeyenleri göster",isOn:$all)
-                }.font(.caption)
-                ScrollView {
-                    LazyVStack(alignment:.leading,spacing:3) {
-                        ForEach(rows.filter { all || $0.change != 0 }) { row in
-                            let color: Color = row.change == 0 ? .secondary : row.change > 0 ? .green : .red
-                            HStack(alignment:.top) {
-                                Text(row.change == 0 ? "·" : row.change > 0 ? "+" : "−").foregroundStyle(color)
-                                Text(row.token).textSelection(.enabled).widgetInput()
-                                Spacer()
-                            }.font(.system(.caption,design:.monospaced)).padding(4).workCard(color,0.1)
-                        }
+                    if request != nil {ProgressView().controlSize(.small)}
+                    WorkButton(orbitText("Sil","Clear"),symbol:"trash",iconOnly:true){
+                        original="";new="";blank=false;exceeded=false
                     }
                 }
-            } else { Text("Toplam en fazla 1.600 satır veya sözcük ve 128 KB.").font(.caption) }
-        }.task(id:[original,new,words.description]) {
-            let a = original, b = new, split = words
-            do { try await Task.sleep(for:.milliseconds(150)) } catch { return }
-            let result = await Task.detached { WorkDiff.compare(a,b,words:split) }.value
-            if !Task.isCancelled { rows = result }
+            }
+        }
+        .disabled(request != nil)
+        .onChange(of:oneBlank){_,_ in blank=false}
+        .onChange(of:[original,new]){_,_ in exceeded=false}
+        .task(id:request){
+            guard let token=request else{return}
+            let before=original,after=new,split=words
+            let diff=await Task.detached(priority:.userInitiated){WorkDiff.compare(before,after,words:split)}.value
+            guard !Task.isCancelled,request==token else{return}
+            request=nil
+            exceeded=diff==nil
+            rows=diff
+        }
+        .onDisappear{request=nil}
+    }
+    private func editor(_ label:String,_ text:Binding<String>)->some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(label).workType(13,WorkInk.gray)
+            TextEditor(text:text).font(.system(size:14,design:.monospaced))
+                .scrollContentBackground(.hidden).widgetInput().padding(6)
+                .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
+                .accessibilityLabel(label)
         }
     }
-    func editor(_ label: String, _ text: Binding<String>) -> some View {
-        VStack(alignment:.leading,spacing:3) {
-            Text(label).font(.caption)
-            TextEditor(text:text).font(.system(.caption,design:.monospaced))
-                .scrollContentBackground(.hidden).widgetInput().padding(4).workCard()
+}
+
+struct WorkDiffRows:View {
+    let rows:[WorkDiff]
+    @State private var index=0
+    @State private var all=false
+    var body:some View {
+        let starts=WorkDiff.changes(rows)
+        ScrollViewReader {reader in
+            VStack(alignment:.leading,spacing:9) {
+                HStack {
+                    Text(starts.isEmpty ? orbitText("Fark yok","No differences"):
+                            "\(index+1) / \(starts.count)"+orbitText(" fark",starts.count==1 ? " change":" changes")).workType(15,WorkInk.mint,.semibold)
+                    Spacer()
+                    Toggle(orbitText("Tümünü göster","Show all"),isOn:$all).widgetInput()
+                }
+                ScrollView {
+                    LazyVStack(alignment:.leading,spacing:4) {
+                        ForEach(rows.filter{all || $0.change != 0}){row in
+                            let color:Color=row.change==0 ? WorkInk.gray:row.change>0 ? WorkInk.mint:WorkInk.pink
+                            HStack(alignment:.top) {
+                                Text(row.change==0 ? "·":row.change>0 ? "+":"−").foregroundStyle(color)
+                                Text(row.token.isEmpty ? "↵":row.token).textSelection(.enabled).widgetInput()
+                                    .foregroundStyle(WorkInk.white)
+                                Spacer(minLength:0)
+                            }
+                            .font(.system(size:14,design:.monospaced)).padding(7)
+                            .background(color.opacity(starts.indices.contains(index) && starts[index]==row.id ? 0.21:0.09),
+                                        in:RoundedRectangle(cornerRadius:9))
+                            .id(row.id)
+                        }
+                    }.padding(.trailing,6)
+                }.widgetInput(scrollOnly:true)
+                if !starts.isEmpty {
+                    HStack(spacing:9) {
+                        Text("+\(rows.filter{$0.change>0}.count)").workType(15,WorkInk.mint)
+                        Text("−\(rows.filter{$0.change<0}.count)").workType(15,WorkInk.pink)
+                        Spacer()
+                        WorkButton(orbitText("Sonraki fark","Next change"),symbol:"chevron.down"){
+                            index=(index+1)%starts.count
+                            reader.scrollTo(starts[index],anchor:.top)
+                        }.disabled(starts.count<2)
+                    }
+                }
+            }
         }
     }
 }
