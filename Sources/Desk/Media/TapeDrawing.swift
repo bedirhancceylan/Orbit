@@ -114,23 +114,36 @@ struct TapeReadout: View {
     let track: PersonalMusicTrack
     let frame: TapeFrame
     let rejected: Bool
+    let cover: CGImage?
+    let example: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let name=track.title.isEmpty ? orbitText("Parça yok","No track"):track.title
         let artist=track.artist.isEmpty ? track.identity.source.rawValue:track.artist
         let ink=Color.rgb(scheme == .light ? 0x922b2b:0xffa69a)
-        VStack(spacing:1) {
-            Text(name).font(.system(size:15,weight:.semibold)).foregroundStyle(ink)
-                .frame(width:144).help(name)
-            Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––")
-                .font(.system(size:29,weight:.semibold,design:.rounded)).monospacedDigit()
-                .minimumScaleFactor(0.74).frame(width:150,height:34)
-            Text(rejected ? PersonalMusicIssue.seekRejected.title:artist)
-                .foregroundStyle(rejected ? ink:Color.primary.opacity(0.80))
-                .font(.system(size:12.5,weight:.medium)).frame(width:146)
-                .help(rejected ? PersonalMusicIssue.seekRejected.title:artist)
-        }.lineLimit(1).truncationMode(.tail).position(x:162,y:42)
+        let total=frame.duration ?? track.duration ?? frame.seconds
+        let width=TapeLabelLayout.textWidth
+        let center=162+(TapeLabelLayout.gap+TapeLabelLayout.side)/2
+        if !track.title.isEmpty {
+            TapeSleeve(cover:cover,example:example)
+                .position(x:162-(width+TapeLabelLayout.gap)/2,y:40)
+        }
+        let x=track.title.isEmpty ? 162:center
+        Text(name).font(.system(size:15,weight:.semibold)).foregroundStyle(ink)
+            .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.86).help(name)
+            .frame(width:width,height:19).position(x:x,y:18)
+        Text(frame.seconds.map(PlaybackPosition.clock) ?? "–:––")
+            .font(.system(size:TapeLabelLayout.pointSize(for:total),weight:.semibold,design:.rounded))
+            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.80)
+            .frame(width:width,height:35).position(x:x,y:43)
+        Text(rejected ? PersonalMusicIssue.seekRejected.title:artist)
+            .foregroundStyle(rejected ? ink:Color.primary.opacity(0.80))
+            .font(.system(size:rejected ? 12:12.5,weight:.medium))
+            .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.84)
+            .help(rejected ? PersonalMusicIssue.seekRejected.title:artist)
+            .frame(width:rejected ? TapeLabelLayout.width:width,height:16)
+            .position(x:rejected ? 162:x,y:70)
         if let duration=frame.duration {
             Text(PlaybackPosition.clock(duration))
                 .font(.system(size:12,weight:.semibold,design:.rounded)).monospacedDigit()

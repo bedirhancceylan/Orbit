@@ -108,6 +108,12 @@ enum PersonalMusicEvents {
 }
 
 extension Tile {
+    // Both Now Playing and Music Controls have artwork. Never request
+    // cover bytes for an unrelated card or for a catalog sample.
+    var showsMusicArtwork:Bool {
+        !isPreview && kind != .concert && (panel == .music || kind == .music)
+    }
+
     var musicSource:PersonalMusicSource? {
         guard !isPreview, let name=options["pMusicSource"] else{return nil}
         return PersonalMusicSource(rawValue:name)
@@ -201,7 +207,7 @@ extension Tile {
         retryImageAfter = .distantPast
     }
     private func updateCover(_ snapshot: PersonalMusicTrack) {
-        guard tile?.kind != .concert, tile?.kind != .music || tile?.panel == .music,
+        guard tile?.showsMusicArtwork == true,
               !clients.isEmpty, !snapshot.title.isEmpty, current == snapshot.identity.source,
               current == .apple || (spotifyCovers && snapshot.artworkURL != nil),
               cover == nil, imageTask == nil, Date() >= retryImageAfter else { return }

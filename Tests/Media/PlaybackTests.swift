@@ -146,6 +146,68 @@ final class PlaybackTests: XCTestCase {
         XCTAssertTrue(tile.options.isEmpty)
     }
 
+    @MainActor func testCassetteReadsOnlyTheCurrentAppleCoverAndDiscardsItWhenHidden() async throws {
+        let tile=Tile(Record(kind:.music))
+        XCTAssertTrue(tile.showsMusicArtwork)
+        XCTAssertFalse(Tile(tile.record,preview:true).showsMusicArtwork)
+        XCTAssertFalse(Tile(Record(kind:.concert)).showsMusicArtwork)
+        let host=UUID()
+        let first=expectation(description:"First cover in flight")
+        let finished=expectation(description:"Delayed response")
+        let player=PersonalMusicSession(tile:tile,artwork:{ track in
+            if track.identity.id == "1" {
+                first.fulfill()
+                // A player may return a late response even when cancelled.
+                await Task.detached {try? await Task.sleep(for:.milliseconds(120))}.value
+                finished.fulfill()
+                return PlaybackFixture.image(12)
+            }
+            return PlaybackFixture.image(27)
+        }) {source,command,_ in
+            .success(PlaybackFixture.snapshot(source,id:command == .next ? "2":"1"))
+        }
+        player.display(host,visible:true)
+        player.connect(.apple)
+        await fulfillment(of:[first],timeout:3)
+        player.send(.next)
+        try await waitFor {player.cover?.width==27}
+        await fulfillment(of:[finished],timeout:3)
+        XCTAssertEqual(player.track?.identity.id,"2")
+        XCTAssertEqual(player.cover?.width,27)
+        player.display(host,visible:false)
+        XCTAssertNil(player.cover)
+        XCTAssertNil(player.track)
+        XCTAssertEqual(tile.options,["pMusicSource":"Music"])
+    }
+
+    @MainActor func testCassetteSpotifyArtworkFollowsLocalChoice() async throws {
+        let tile=Tile(Record(kind:.music))
+        let session=PersonalMusicSession(tile:tile,artwork:{_ in PlaybackFixture.image(39)}) {
+            source,_,_ in .success(PlaybackFixture.snapshot(source))
+        }
+        session.display(UUID(),visible:true)
+        session.connect(.spotify,covers:false)
+        try await waitFor {session.track != nil}
+        XCTAssertNil(session.cover)
+        session.setSpotifyCovers(true)
+        try await waitFor {session.cover?.width==39}
+        session.setSpotifyCovers(false)
+        XCTAssertNil(session.cover)
+        XCTAssertNotNil(session.track)
+        session.disconnect()
+        XCTAssertNil(session.track)
+    }
+
+    func testCassetteLabelDoesNotOverlapReelsOrTape() {
+        XCTAssertEqual([3599,3600,46799,604800].map {TapeLabelLayout.pointSize(for:Double($0))},[29,22,19,16])
+        let deck=TapeGeometry(0.5)
+        let left=162-TapeLabelLayout.width/2
+        let right=162+TapeLabelLayout.width/2
+        XCTAssertGreaterThanOrEqual(left,deck.left.center.x+TapeGeometry.rim+6)
+        XCTAssertLessThanOrEqual(right,deck.right.center.x-TapeGeometry.rim-6)
+        XCTAssertLessThanOrEqual(42+TapeLabelLayout.side/2,TapeGeometry.rail-10)
+    }
+
     @MainActor func testFailedSeekKeepsTrackAndShowsFeedback() async throws {
         let tile = Tile(PanelID.music.record())
         let player = PersonalMusicSession(tile:tile,seek:{ _,_ in .failure(.seekRejected) }) {

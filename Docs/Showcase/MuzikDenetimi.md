@@ -14,6 +14,8 @@ Parça çaldıkça bant sağ makaraya sarılır. Sevdiğin bölümü tekrar dinl
 2. Mac’te Music veya Spotify’ı aç. Kartta **Bağlan**’ı seçip oynatıcını belirt. macOS Otomasyon izni isteyebilir.
 3. **Oynat**’a bas. Zaman çizgisine tıkla veya beyaz noktayı sürükle. Çizgi seçiliyken **←** ile beş saniye geri, **→** ile beş saniye ileri git.
 
+Music’in verdiği albüm kapağı iki makaranın arasında, parça bilgilerinin solunda görünür. Spotify için çevrimiçi kapakları kartın oynatıcı menüsünden açabilirsin. Yerel modda ve görsel sağlanmadığında nota görünür. Kapak beklenirken de parçayı sarabilirsin.
+
 Parça duraklatılmışken de bir an seçebilirsin. Hazır olduğunda **Oynat**’a bas. Oynatıcı süre veya konum bilgisi sağlamıyorsa sarma kullanılamaz.
 
 **Hareketi Azalt** açıksa makaralar dönmez. Sarılı bant miktarı ve beyaz nokta seçtiğin konumu göstermeye devam eder. Oynatıcı konum değişimini reddederse **Konum değişmedi** görünür ve kart oynatıcının bildirdiği zamana döner.
@@ -24,10 +26,12 @@ Choose **Add a card…** from the Orbit menu, search for **Music Controls** and 
 
 Press **Play** to watch the tape wind onto the right reel. Drag the white dot left to wind it back onto the left reel. The time shows where you’ll land when you release. With the timeline focused, press **←** or **→** to skip five seconds. Seeking while paused keeps the track paused. Seeking requires both the track duration and its current position.
 
+The player’s artwork appears left of the track details, between the reels. Music supplies its artwork locally. Spotify artwork is opt-in in the player menu. A note fills its place when unavailable. You can seek while it loads.
+
 With **Reduce Motion** on, the amount of tape and the white dot update without spinning the reels. If the player reports **Seek failed**, the card returns to the confirmed time.
 
 ---
 
-[Müzik kartlarını karşılaştır](KartSecimi.md) · [Kişisel kartlar](../Personal.md)
+[Kişisel kartlar](../Personal.md)
 
 ← [Dosya araçları](assets/screens/kart-gorunumu-m087.webp) · [Tüm kartlar](README.md#kartlar) · [Ses giriş ve çıkışı](assets/screens/kart-gorunumu-m089.webp) →

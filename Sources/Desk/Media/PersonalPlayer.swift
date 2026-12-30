@@ -37,7 +37,7 @@ struct PersonalPlayerSettings:View {
                                        "Check Orbit’s access to \(source.rawValue) in System Settings → Privacy & Security → Automation."))
                             .font(.caption).fixedSize(horizontal:false,vertical:true)
                     }
-                    if source == .spotify && tile.panel == .music {
+                    if source == .spotify && tile.showsMusicArtwork {
                         Toggle(orbitText("Spotify kapaklarını internetten al","Load artwork from Spotify online"),
                                isOn: Binding(get: { player.spotifyCovers },set: player.setSpotifyCovers))
                             .toggleStyle(.switch).controlSize(.small)
@@ -92,7 +92,7 @@ struct PersonalPlayer: View {
         Menu {
             Text(orbitText("Açık oynatıcıya bağlan · Otomasyon","Connect to an open player · Automation"))
             Button("Apple Music") { player.connect(.apple) }
-            if tile.panel == .music {
+            if tile.showsMusicArtwork {
                 Button(orbitText("Spotify ve çevrimiçi kapaklar","Spotify with online covers")) {
                     player.connect(.spotify, covers:true)
                 }
@@ -102,8 +102,8 @@ struct PersonalPlayer: View {
             }
             if tile.musicSource != nil {
                 Divider()
-                if tile.panel == .music && tile.musicSource == .spotify {
-                    Toggle(orbitText("Kapakları i.scdn.co’dan al","Load covers from i.scdn.co"),
+                if tile.showsMusicArtwork && tile.musicSource == .spotify {
+                    Toggle(orbitText("Çevrimiçi kapaklar","Online artwork"),
                            isOn: Binding(get:{ player.spotifyCovers },set:player.setSpotifyCovers))
                 }
                 Button(orbitText("Yenile","Refresh")) { player.send(.info) }.disabled(player.pending)
