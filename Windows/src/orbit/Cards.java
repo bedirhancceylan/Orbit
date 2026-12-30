@@ -8,11 +8,12 @@ import java.util.List;
 import javax.swing.*;
 
 final class Cards {
-    static final Color bg=new Color(0x191b20),side=new Color(0x15171b),muted=new Color(0xb2bac7),blue=new Color(0x6b91f6);
+    static final Color bg=new Color(0x17191e),side=new Color(0x14161b),muted=CardStyle.SUB,blue=CardStyle.BLUE;
     static final List<String> time=List.of("timer","pomodoro","stopwatch");
     static final List<String> list;
     static {var all=new ArrayList<>(time);all.add("limits");all.add("music");all.add("nearby");all.addAll(Tools.kinds());list=List.copyOf(all);}
-    static String name(String k){if(Ink.pick(k))return Ink.label(k);return switch(k){case "nearby"->"Yakınlar";case "music"->"Müzik";case "timer"->"Zamanlayıcı";case "pomodoro"->"Ders odağı";case "stopwatch"->"Kronometre";case "limits"->"AI Limitleri";default->Tools.name(k);};}
+    static String name(String k){return Ink.pick(k)?Ink.label(k):Ui.t(originalName(k));}
+    static String originalName(String k){if(Ink.pick(k))return Ink.originalTitle(k)+"   ·   Ink 01";return switch(k){case "nearby"->"Yakınlar";case "music"->"Müzik";case "timer"->"Zamanlayıcı";case "pomodoro"->"Ders odağı";case "stopwatch"->"Kronometre";case "limits"->"AI limitleri";default->Tools.originalName(k);};}
     static String category(String k){k=Ink.base(k);return k.equals("nearby")?"Ders":k.equals("music")?"Keyif":time.contains(k)?"Saat ve sayaç":k.equals("limits")?"Geliştirme":Tools.category(k);}
     static Dimension size(String k){k=Ink.base(k);return (time.contains(k)||k.equals("music")||k.equals("nearby"))?new Dimension(352,176):k.equals("limits")?new Dimension(352,220):Tools.size(k);}
     static JComponent create(String k,Properties data,Runnable changed,boolean preview) {
@@ -45,8 +46,8 @@ final class Cards {
         int style;
         boolean selected;
         Surface(JComponent child,int style) {super(new BorderLayout());this.style=style;setOpaque(false);add(child);}
-        private static final Color[] top={new Color(34,39,54,244),new Color(34,48,74,181),new Color(17,18,28)};
-        private static final Color[] bottom={new Color(16,19,28,250),new Color(19,22,42,185),new Color(11,12,19)};
+        private static final Color[] top={new Color(0x181d27),new Color(34,48,74,181),new Color(17,18,28)};
+        private static final Color[] bottom={new Color(0x131821),new Color(19,22,42,185),new Color(11,12,19)};
         Shape outline(double margin){
             double arc=(Ink.active(getComponent(0))?68:46)-2*margin;
             return new RoundRectangle2D.Double(margin,margin,getWidth()-margin*2,getHeight()-margin*2,arc,arc);

@@ -23,15 +23,15 @@ public final class Tools {
         }
     }
     static {
-        group("Saat ve sayaç","clock","Analog saat","digital","Sade saat","flip","Kartlı saat",
-            "word","Kelime saati","world","Dünya saati","countdown","Geri sayım","progress","Dönem ilerlemesi");
+        group("Saat ve sayaç","clock","Analog saat","digital","Dijital saat","flip","Kartlı saat",
+            "word","Yazıyla saat","world","Dünya saati","countdown","Geri sayım","progress","Zamanın ilerleyişi");
         group("Günlük","calendar","*Takvim","weather","Hava durumu","tasks","*Görevler");
         group("Çalışma alanı","note","Not","reading","*Okuma listesi","files","*Dosya rafı","apps","*Uygulamalar","words","*Metin sayacı");
         group("Araçlar","calculator","*Hesap makinesi","units","Birim çevirici","color","Renk seçici");
-        group("Sistem","system","Sistem","cpu","İşlemci yükü","ram","Bellek","disks","Diskler");
-        group("Sağlık","water","Su","breathe","Nefes");
-        group("Finans","budget","*Aylık bütçe","rates","Döviz");
-        group("Geliştirme","compare","*Metin karşılaştır","codec","*Base64 ve URL","epoch","Unix zamanı","checksum","Dosya özeti");
+        group("Sistem","system","Sistem özeti","cpu","İşlemci yükü","ram","Bellek","disks","Boş alan");
+        group("Sağlık","water","Su takibi","breathe","Nefes");
+        group("Finans","budget","*Aylık harcama","rates","Euro kurları");
+        group("Geliştirme","compare","*Metin karşılaştır","codec","*Metin kodlama","epoch","Unix zamanı","checksum","SHA-256 özeti");
         group("3B ve görsel","stars","Yıldızlar","moon","Ay evresi","cube","Dönen küp");
         group("Keyif","photo","*Fotoğraf");
     }
@@ -41,7 +41,8 @@ public final class Tools {
         return info;
     }
     public static List<String> kinds(){return List.copyOf(entries.keySet());}
-    public static String name(String kind){return info(kind).name;}
+    static String originalName(String kind){return info(kind).name;}
+    public static String name(String kind){return Ui.t(originalName(kind));}
     public static String category(String kind){return info(kind).category;}
     public static Dimension size(String kind){return new Dimension(352,info(kind).height);}
     public static JComponent create(String kind,Properties data,Runnable changed,boolean preview){
@@ -56,10 +57,10 @@ public final class Tools {
     }
     public static void dispose(JComponent card){if(card instanceof Card c)c.dispose();}
 
-    static final Color white=new Color(245,247,255), faint=new Color(193,205,230), blue=new Color(105,192,255),
-        green=new Color(92,229,179), coral=new Color(255,145,129), violet=new Color(190,164,255), ink=new Color(31,35,49);
+    static final Color white=CardStyle.FG, faint=CardStyle.SUB, blue=CardStyle.BLUE,
+        green=CardStyle.MINT, coral=CardStyle.ROSE, violet=CardStyle.VIOLET, ink=CardStyle.FIELD;
     static final Locale tr=Locale.forLanguageTag("tr-TR");
-    static Font font(int size){return new Font("Dialog",size>=15?Font.BOLD:Font.PLAIN,size);}
+    static Font font(int size){return CardStyle.font(size>=15?Font.BOLD:Font.PLAIN,size);}
     static JPanel panel(LayoutManager layout){JPanel p=new JPanel(layout);p.setOpaque(false);return p;}
     static JPanel grid(int rows,int cols,Component... parts){
         JPanel p=panel(new GridLayout(rows,cols,6,5));for(Component part:parts)p.add(part);return p;
@@ -68,41 +69,35 @@ public final class Tools {
         JPanel p=panel(new BorderLayout(8,0));p.add(main);p.add(end,BorderLayout.EAST);return p;
     }
     static JLabel text(String value,int size,Color color){
-        JLabel l=new JLabel();l.putClientProperty("html.disable",true);l.setText(value);
+        JLabel l=new JLabel();l.putClientProperty("html.disable",true);l.setText(value);Ui.bind(l,value);
         l.setFont(font(size));l.setForeground(color);return l;
     }
     static JLabel center(String value,int size,Color color){
         JLabel l=text(value,size,color);l.setHorizontalAlignment(SwingConstants.CENTER);return l;
     }
     static JButton button(String title,Runnable action){
-        JButton b=new JButton(title){
-            protected void paintComponent(Graphics context){
-                Graphics2D g=(Graphics2D)context.create();smooth(g);
-                boolean hot=getModel().isRollover()||isFocusOwner();
-                g.setColor(new Color(150,180,255,getModel().isPressed()?105:hot?76:36));
-                g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);g.dispose();super.paintComponent(context);
-            }
-        };
-        b.setUI(new javax.swing.plaf.basic.BasicButtonUI());
-        b.setOpaque(false);b.setFocusPainted(false);b.setContentAreaFilled(false);b.setBorderPainted(false);
-        b.setRolloverEnabled(true);b.setFont(font(12).deriveFont(Font.BOLD));b.setForeground(white);
-        b.setBorder(BorderFactory.createEmptyBorder(6,10,6,10));b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        JButton b=new CardStyle.Button(title);
         b.addActionListener(e->action.run());return b;
     }
     static JTextField input(String value,String placeholder){
         var field=new JTextField(value){
             protected void paintComponent(Graphics context){
                 var g=(Graphics2D)context.create();Cards.quality(g);
-                g.setColor(ink);g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
-                if(isFocusOwner()){g.setColor(blue);g.drawRoundRect(0,0,getWidth()-1,getHeight()-1,16,16);}
+                g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
+                if(isFocusOwner()){g.setColor(blue);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,16,16);}
+                if(Boolean.TRUE.equals(getClientProperty("orbit.error"))){
+                    g.setColor(new Color(0xffad97));g.setStroke(new BasicStroke(2));
+                    g.drawRoundRect(4,4,getWidth()-8,getHeight()-8,10,10);
+                }
                 super.paintComponent(g);
                 if(getDocument().getLength()==0&&!isFocusOwner()&&!placeholder.isBlank()){
-                    g.setFont(font(12));g.setColor(Cards.muted);g.drawString(placeholder,9,(getHeight()+8)/2);
+                    g.setFont(font(12));g.setColor(Cards.muted);g.drawString(Ui.t(placeholder),9,(getHeight()+8)/2);
                 }
                 g.dispose();
             }
         };
-        edit(field);field.setOpaque(false);field.getAccessibleContext().setAccessibleName(placeholder);
+        edit(field);field.setOpaque(false);field.getAccessibleContext().setAccessibleName(Ui.t(placeholder));
+        Ui.on(field,()->field.getAccessibleContext().setAccessibleName(Ui.t(placeholder)));
         field.addFocusListener(new java.awt.event.FocusAdapter(){
             public void focusGained(java.awt.event.FocusEvent e){field.repaint();}
             public void focusLost(java.awt.event.FocusEvent e){field.repaint();}
@@ -117,7 +112,7 @@ public final class Tools {
     static JTextArea area(String value){JTextArea a=edit(new JTextArea(value));a.setLineWrap(true);a.setWrapStyleWord(true);return a;}
     static JScrollPane scroll(Component body){
         JScrollPane p=new JScrollPane(body);p.setBorder(null);p.setOpaque(false);p.getViewport().setOpaque(false);
-        p.getVerticalScrollBar().setUnitIncrement(22);p.getVerticalScrollBar().setPreferredSize(new Dimension(10,0));
+        p.getVerticalScrollBar().setUnitIncrement(22);p.getVerticalScrollBar().setPreferredSize(new Dimension(10,0));CardStyle.scrollbar(p);
         return p;
     }
     static void listen(JTextComponent input,Runnable action){
@@ -205,10 +200,10 @@ public final class Tools {
         void dispose(){closed=true;for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         String ask(String prompt,String initial){
             if(preview||closed)return null;
-            return (String)JOptionPane.showInputDialog(this,prompt,Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
+            return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
         }
         void error(String message){
-            if(!preview&&!closed)JOptionPane.showMessageDialog(this,message,Tools.name(kind),JOptionPane.WARNING_MESSAGE);
+            if(!preview&&!closed)JOptionPane.showMessageDialog(this,Ui.t(message),Tools.name(kind),JOptionPane.WARNING_MESSAGE);
         }
     }
 }

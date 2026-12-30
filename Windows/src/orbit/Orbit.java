@@ -73,22 +73,24 @@ public final class Orbit implements Gallery.Host {
         }
         if(GraphicsEnvironment.isHeadless())throw new IllegalStateException("Orbit bir Windows masaüstü gerektirir.");
         try{
+            Ui.detect();
+            SwingUtilities.invokeAndWait(()->Ui.activate(Ui.Mode.SYSTEM));
             String base=System.getenv("LOCALAPPDATA");
             if(base==null||base.isBlank()||!Path.of(base).isAbsolute())throw new IOException();
             Path home=Path.of(base).resolve("Orbit");
             Board data=new Board(home);
             TimeCards.initialize(home);
             SwingUtilities.invokeLater(()->{
-                try{new Orbit(data).start(home);}
+                try{Ui.activate(data.language);new Orbit(data).start(home);}
                 catch(RuntimeException ex){
-                    JOptionPane.showMessageDialog(null,"Masaüstü açılamadı. Orbit’i yeniden başlat.","Orbit",JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(null,Ui.t("Masaüstü açılamadı. Orbit’i yeniden başlat."),"Orbit",JOptionPane.ERROR_MESSAGE);
                     System.exit(1);
                 }
             });
         }catch(Exception ex){
             boolean inUse=ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten");
-            JOptionPane.showMessageDialog(null,inUse?"Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla.":
-                "Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.",
+            JOptionPane.showMessageDialog(null,inUse?Ui.t("Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla."):
+                Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
                 "Orbit",inUse?JOptionPane.INFORMATION_MESSAGE:JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -117,7 +119,7 @@ public final class Orbit implements Gallery.Host {
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));
-        if(tray==null)status("Bildirim alanı kullanılamıyor. Küçültülen katalog görev çubuğunda kalır.");
+        if(tray==null)status(Ui.t("Bildirim alanı kullanılamıyor. Küçültülen katalog görev çubuğunda kalır."));
     }
     private boolean shortcut(KeyEvent e){
         if(e.getID()!=KeyEvent.KEY_PRESSED||!e.isControlDown()||e.isAltDown()||e.isShiftDown())return false;
@@ -133,7 +135,7 @@ public final class Orbit implements Gallery.Host {
         JPanel pane=new JPanel(new BorderLayout());pane.setBackground(Cards.bg);
         pane.setBorder(BorderFactory.createLineBorder(border));pane.add(gallery);
         JPanel title=new JPanel(new BorderLayout());title.setBackground(Cards.side);title.setPreferredSize(new Dimension(0,34));
-        JLabel caption=new JLabel("     Masaüstüm");caption.setForeground(Cards.muted);
+        JLabel caption=new JLabel("     Masaüstüm");Ui.bind(caption,"     Masaüstüm");caption.setForeground(Cards.muted);
         caption.setFont(new Font("Dialog",Font.PLAIN,12));title.add(caption);
         JPanel buttons=Gallery.plain(new GridLayout(1,3,3,0));
         String[] names={"Küçült","Büyüt","Kaldır"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
@@ -191,6 +193,10 @@ public final class Orbit implements Gallery.Host {
             mute.addActionListener(e->silence());
             MenuItem peers=new MenuItem("Yakınlar");
             peers.addActionListener(e->friends());
+            for(MenuItem item:new MenuItem[]{open,peers,group,mute,leave}){
+                String key=item.getLabel();item.setLabel(Ui.t(key));
+                Ui.on(gallery,()->item.setLabel(Ui.t(key)));
+            }
             menu.add(open);menu.add(peers);menu.add(group);menu.add(mute);menu.addSeparator();menu.add(leave);
             TrayIcon icon=new TrayIcon(Cards.icon(32),"Orbit",menu);icon.setImageAutoSize(true);
             icon.addMouseListener(new MouseAdapter(){
@@ -226,7 +232,7 @@ public final class Orbit implements Gallery.Host {
     @Override public void silence(){
         int count=0;
         for(var tile:desktop.tiles.values())if(TimeCards.silence(tile.view()))count++;
-        status(count==0?"Şu anda çalan alarm yok.":"Alarmlar susturuldu.");
+        status(count==0?Ui.t("Şu anda çalan alarm yok."):Ui.t("Alarmlar susturuldu."));
     }
     @Override public void icons(boolean on){
         board.protectIcons=on;changed();
@@ -239,7 +245,7 @@ public final class Orbit implements Gallery.Host {
     @Override public void autoShift(boolean on){
         board.autoShift=on;changed();
         desktop.placementSettingsChanged();
-        status(on?"Çakışan kilitsiz kartlar geçici olarak kayacak.":"Dosyalar taşındığında kartlar yerinde kalacak.");
+        status(on?Ui.t("Çakışan kilitsiz kartlar geçici olarak kayacak."):Ui.t("Dosyalar taşındığında kartlar yerinde kalacak."));
     }
     @Override public void friends(){if(nearby!=null)nearby.open();}
     void changed(){
@@ -252,10 +258,10 @@ public final class Orbit implements Gallery.Host {
         try{
             writer.schedule(board.snapshot());
             writer.finishPending();
-            if(!TimeCards.flushHistory())throw new IOException("Çalışma geçmişi kaydedilemedi.");
+            if(!TimeCards.flushHistory())throw new IOException(Ui.t("Çalışma geçmişi kaydedilemedi."));
         }catch(Exception ex){
             closing=false;showCatalog();
-            if(JOptionPane.showConfirmDialog(frame,"Son değişiklikler kaydedilemedi. Kaydetmeden çıkılsın mı?",
+            if(JOptionPane.showConfirmDialog(frame,Ui.t("Son değişiklikler kaydedilemedi. Kaydetmeden çıkılsın mı?"),
                 "Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
             closing=true;
         }

@@ -172,7 +172,7 @@ final class WindowsDesktop implements AWTEventListener {
             boolean busy=interacting();
             var result=stability.observe(busy||queued?null:sample,start,now);
             if(sample==null){
-                owner.status("Explorer simgelerine erişilemedi. Son bilinen konumlar korunuyor.");
+                owner.status(Ui.t("Explorer simgelerine erişilemedi. Son bilinen konumlar korunuyor."));
             }else{
                 // The current preview may use fresh geometry while a button is held.
                 // It must not authorize a move of any installed window.
@@ -321,13 +321,13 @@ final class WindowsDesktop implements AWTEventListener {
         Dimension size=Cards.size(kind);
         Point p=where==null?new Point(desk.x+20,desk.y+20):proposed(where,size);
         Point available=new FreePlacement(desk,size,taken(List.of()),List.of()).nearest(p);
-        if(available==null){owner.status("Bu ekranda yeterli boş alan yok.");return;}
+        if(available==null){owner.status(Ui.t("Bu ekranda yeterli boş alan yok."));return;}
         stability.gestureEnded(System.nanoTime());
         var item=Ink.item(kind,available);
         owner.board.items.add(item);Tile t=install(item);show(t);
         owner.changed();owner.gallery.refresh();
         if(where!=null)owner.hideCatalog();
-        else {t.window.toFront();owner.status(Cards.name(kind)+" eklendi. Ayarlar için karta sağ tıkla.");}
+        else {t.window.toFront();owner.status(Cards.name(kind)+Ui.t(" eklendi. Ayarlar için karta sağ tıkla."));}
     }
     void select(Collection<Tile> ids){
         selection.clear();
@@ -382,7 +382,7 @@ final class WindowsDesktop implements AWTEventListener {
                     Graphics2D g=(Graphics2D)raw.create();Cards.quality(g);g.setColor(new Color(10,19,44,52));g.fillRect(0,0,getWidth(),getHeight());
                     if(band!=null){g.setColor(new Color(41,140,255,64));g.fill(band);g.setColor(Color.CYAN);g.draw(band);}
                     g.setColor(Cards.bg);g.fillRoundRect((getWidth()-418)/2,18,418,40,30,30);g.setColor(Color.WHITE);
-                    g.drawString("Kartları çerçeveyle seç, sonra birlikte taşı.    Sağ tık ile çık.",(getWidth()-376)/2,43);g.dispose();
+                    g.drawString(Ui.t("Kartları çerçeveyle seç, sonra birlikte taşı.    Sağ tık ile çık."),(getWidth()-376)/2,43);g.dispose();
                 }
             };
             sheet.setContentPane(overlay);sheet.setBounds(screen);sheet.setAlwaysOnTop(true);
@@ -391,8 +391,8 @@ final class WindowsDesktop implements AWTEventListener {
     }
     void finishArrange(){sheets.forEach(Window::dispose);sheets.clear();}
     void undo() {
-        if(undo==null){owner.status("Geri alınacak taşıma yok.");return;}
-        if(!undo.undo(installedItems())){owner.status("Önceki konum dolu veya kart kilitli.");return;}
+        if(undo==null){owner.status(Ui.t("Geri alınacak taşıma yok."));return;}
+        if(!undo.undo(installedItems())){owner.status(Ui.t("Önceki konum dolu veya kart kilitli."));return;}
         undo=null;
         reflow();
         placementSettingsChanged();
@@ -474,10 +474,10 @@ final class WindowsDesktop implements AWTEventListener {
     void menu(Tile t,MouseEvent e) {
         JPopupMenu popup=new JPopupMenu();
         java.util.function.BiConsumer<String,Runnable> entry=(name,action)->popup.add(name).addActionListener(ev->action.run());
-        entry.accept("Kataloğu aç",owner::showCatalog);
-        entry.accept("Toplu seç",this::arrange);
-        entry.accept("Alttaki dosyalara eriş (15 sn)",()->revealIcon(t));
-        entry.accept(t.data.locked?"Kilidi aç":"Konumu kilitle",()->{
+        entry.accept(Ui.t("Kataloğu aç"),owner::showCatalog);
+        entry.accept(Ui.t("Toplu seç"),this::arrange);
+        entry.accept(Ui.t("Alttaki dosyalara eriş (15 sn)"),()->revealIcon(t));
+        entry.accept(t.data.locked?Ui.t("Kilidi aç"):Ui.t("Konumu kilitle"),()->{
             if(!checkScreens())return;
             DesktopLayout.setLocked(t.data,!t.data.locked,lastScreens);select(Set.of());owner.changed();
             if(!t.data.locked)placementSettingsChanged();
@@ -493,9 +493,9 @@ final class WindowsDesktop implements AWTEventListener {
             t.data.content.setProperty(Ink.flag,"1");
             Ink.apply(t.view,true);t.surface.repaint();owner.changed();
         });
-        String[] names={"Gece camı","Saydam","Koyu"};
+        String[] names={Ui.t("Gece camı"),Ui.t("Saydam"),Ui.t("Koyu")};
         for(int i=0;i<3;i++){int style=i;styles.add(names[i]).addActionListener(ev->{t.data.content.remove(Ink.flag);Ink.apply(t.view,false);t.data.surface=style;t.surface.style=style;t.surface.repaint();owner.changed();});}
-        entry.accept("Geri al",this::undo);
+        entry.accept(Ui.t("Geri al"),this::undo);
         popup.addSeparator();
         entry.accept("Kartı kaldır…",()->{
             if(JOptionPane.showConfirmDialog(t.window,"Bu kart ve ayarları kaldırılsın mı?","Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;

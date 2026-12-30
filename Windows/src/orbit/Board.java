@@ -37,6 +37,7 @@ final class Board implements AutoCloseable {
     boolean protectIcons=true;
     boolean autoShift;
     boolean reduceMotion;
+    Ui.Mode language=Ui.Mode.SYSTEM;
     Board(Path home) throws IOException {
         Files.createDirectories(home);
         path=home.resolve("workspace.properties");
@@ -55,6 +56,8 @@ final class Board implements AutoCloseable {
         Properties root=new Properties();
         try(var stream=Files.newInputStream(path)){root.loadFromXML(stream);}
         if(!"1".equals(root.getProperty("schema"))) throw new IOException("Çalışma alanı bu sürümle uyumsuz.");
+        try{language=Ui.Mode.valueOf(root.getProperty("language","TR"));}
+        catch(IllegalArgumentException ignored){language=Ui.Mode.TR;}
         reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
@@ -76,6 +79,7 @@ final class Board implements AutoCloseable {
     Properties snapshot(){
         Properties root=new Properties();
         root.setProperty("schema","1");
+        root.setProperty("language",language.name());
         root.setProperty("stars",String.join(",",stars));
         root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));

@@ -22,16 +22,15 @@ final class Ink {
     static final List<String> picks=List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.tasks","ink.limits");
     static final List<String> catalog=Stream.concat(picks.stream(),Cards.list.stream()).toList();
     static final Set<String> secondary=Set.of("budget","stars","moon","cube");
-    static final Color black=new Color(0x08090b),orange=new Color(0xff923d),lime=new Color(0xc3fa7b);
+    static final Color black=new Color(0x090b10),orange=new Color(0xff983f),lime=new Color(0xc4fa7c);
     static boolean pick(String key){return picks.contains(key);}
     static boolean supports(String kind){return pick("ink."+kind);}
     static String base(String key){return pick(key)?key.substring(4):key;}
     static boolean marked(Properties state){return "1".equals(state.getProperty(flag));}
     static String id(Board.Item item){return marked(item.content)&&supports(item.kind)?"ink."+item.kind:item.kind;}
-    static String label(String key){
-        String name=base(key).equals("cpu")?"CPU ve Bellek":Cards.name(base(key));
-        return name+"   ·   Ink 01";
-    }
+    static String title(String key){return Ui.t(originalTitle(key));}
+    static String originalTitle(String key){return key.equals("ink.cpu")?"CPU ve bellek":Cards.originalName(base(key));}
+    static String label(String key){return title(key)+"   ·   Ink 01";}
     static Board.Item item(String key,Point point){
         var item=new Board.Item(base(key),point);
         if(pick(key))item.content.setProperty(flag,"1");
