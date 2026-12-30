@@ -73,16 +73,28 @@ final class CardSheetTests:XCTestCase {
 
     /// The catalog image and the card for the desktop come from two separate
     /// tiles at the same size. A second drawing in the catalog fails here.
+    /// The card workflow compares every card in both languages. The release
+    /// runs on a slower Mac without a GPU and takes one card of each renderer.
     @MainActor func testCatalogMatchesTheDesktopCardInBothLanguages() throws {
         let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         let previous=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=previous}
         let moment=Date(timeIntervalSince1970:1_798_609_140)
-        for english in [false,true] {
+        let complete=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] != nil
+        let brief:Set<CatalogEntry>=[.ink(.tasks),.panel(.stock),.panel(.weather),.tool(.photos),.tool(.note),
+                                     .tool(.trash),.tool(.water),.tool(.servers),.tool(.pulls),.tool(.revenue)]
+        for english in complete ? [false,true]:[false] {
             OrbitLanguage.english=english
             var seen=[Data:String]()
-            for entry in desk.catalog("",group:.all) {
+            for entry in desk.catalog("",group:.all) where complete || brief.contains(entry) {
                 try autoreleasepool {
+                    // The last name in the log identifies a card that never returns.
+                    let name=(english ? "en ":"tr ")+entry.dragKey,start=Date.now
+                    if complete {FileHandle.standardError.write(Data("CARD \(name)\n".utf8))}
+                    defer {
+                        let spent=Date.now.timeIntervalSince(start)
+                        if complete,spent>3 {FileHandle.standardError.write(Data(String(format:"SLOW %@ %.1f s\n",name,spent).utf8))}
+                    }
                     let draft=entry.draft(in:desk)
                     let size=CatalogArtwork.footprint(draft.size)
                     draft.scale=Double(CatalogArtwork.scale(draft.size))
@@ -97,7 +109,6 @@ final class CardSheetTests:XCTestCase {
                     // An entrance fade can still be running. Compare the
                     // resting card before calling it a different design.
                     if difference.changed>=0.01 || difference.mean>=0.006 {(art,difference)=try pair(0.8)}
-                    let name=(english ? "en ":"tr ")+entry.dragKey
                     XCTAssertLessThan(difference.changed,0.01,name)
                     XCTAssertLessThan(difference.mean,0.006,name)
                     XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")
