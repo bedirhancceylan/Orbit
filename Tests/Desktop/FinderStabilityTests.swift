@@ -283,6 +283,13 @@ final class FinderStabilityTests:XCTestCase {
         }
     }
 
+    /// The card reacts after a short debounce. A busy Mac can need longer than
+    /// a fixed pause, so wait for the result and assert it afterwards.
+    @MainActor private func settle(_ done:()->Bool) {
+        let end=Date().addingTimeInterval(3)
+        while !done(),Date()<end {RunLoop.main.run(until:Date().addingTimeInterval(0.02))}
+    }
+
     @MainActor func testUnlockAndVisibilityRecheckOnlyConfirmedIcons() throws {
         try isolated {desk,area in
             let t=Tile(PanelID.timer.record())
@@ -297,15 +304,15 @@ final class FinderStabilityTests:XCTestCase {
             XCTAssertEqual(panel.frame,home)
             XCTAssertEqual(desk.iconConflicts,[t.id])
             t.locked=false
-            RunLoop.main.run(until:Date().addingTimeInterval(0.08))
             let shift=home.offsetBy(dx:-20,dy:0)
+            settle {panel.frame==shift}
             XCTAssertEqual(panel.frame,shift)
             t.locked=true
             RunLoop.main.run(until:Date().addingTimeInterval(0.08))
             desk.setAutoMoveWidgets(false)
             XCTAssertEqual(panel.frame,shift)
             t.locked=false
-            RunLoop.main.run(until:Date().addingTimeInterval(0.08))
+            settle {panel.frame==home}
             XCTAssertEqual(panel.frame,home)
             let old=watcher.observation(at:3)
             desk.toggleVisibility()
