@@ -10,6 +10,10 @@
 
 Sunum provasına 10 dakika ayır. Mac’te sayaç hazırken turuncu kadranı sağa veya sola sürükleyerek süreyi değiştir. Windows’ta karttan hazır sürelerden birini seç. Her sayaç için ayrı etiket ve alarm ayarlayabilirsin. Bilgisayar uyurken veya Orbit kapalıyken alarm sesi çalmaz.
 
+<img src="../assets/cards/05-timer-duraklatildi.png" width="320" alt="3 dakika 15 saniyelik sayaç duraklatıldı. Kalan süre 02.14. Turuncu çizgiler kalan oranı gösteriyor.">
+
+Mac’te kadranlı sayacı **3 dk 15 sn** olarak başlat. Bir dakika bir saniye sonra duraklattığında üstte başlangıç süresini, altında **Duraklatıldı** bilgisini ve büyük rakamlarla **02:14** kalan süreyi görürsün.
+
 ## Mac’te hazır süreli sayaç
 
 ![Mac’te 7 dakika 30 saniyeye ayarlanmış sayaç ve hazır dakika düğmeleri](../assets/cards/05-hazir-sure.png)

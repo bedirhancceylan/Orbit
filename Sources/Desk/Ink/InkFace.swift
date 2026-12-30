@@ -97,15 +97,32 @@ struct InkFace:View {
     }
 }
 
+// The small caption describes the configured interval. Only the large
+// clock counts down, including when a run started on a partial minute.
+enum InkTimerCaption {
+    static func duration(_ total:Int)->String {
+        let parts=[
+            (total/3600, orbitText("sa","h")),
+            (total/60%60, orbitText("dk","min")),
+            (total%60, orbitText("sn","s"))
+        ]
+        return parts.compactMap { value,unit in
+            value > 0 ? "\(value) \(unit)":nil
+        }.joined(separator:" ")
+    }
+}
+
 extension Tile {
     func inkTimerState(at date:Date)->InkState {
         let total=timer.activeDuration, left=timer.remaining(at:date)
-        var caption=total%60==0 ? "\(total/60)"+orbitText(" dk"," min"):timer.display(at:date)
+        var caption:String
         if isStudyMode {
+            let subject=StudyTopic.clean(timer.phase == .ready ? label:(options["studyLabel"] ?? label))
             caption=studyBreak ? orbitText("Mola","Break"):
-                (label.isEmpty ? orbitText("Serbest odak","Free focus"):studyLabel)
+                (subject.isEmpty ? orbitText("Serbest odak","Free focus"):subject)
+        } else {
+            caption=InkTimerCaption.duration(total)
         }
-        if timer.paused {caption=orbitText("Duraklatıldı","Paused")}
         if timer.ringing {caption=orbitText("Süre doldu","Time’s up")}
         if timer.phase == .finished {caption=orbitText("Tamamlandı","Finished")}
         return .timer(left:left,total:Double(total),running:timer.running,caption:caption,

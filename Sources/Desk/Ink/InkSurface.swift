@@ -236,8 +236,14 @@ struct InkSurface: View {
     }
     @ViewBuilder private func timer(_ left:Double,_ running:Bool,_ caption:String,_ study:Bool,_ rest:Bool,_ canSet:Bool)->some View {
         let title=running ? orbitText("Duraklat","Pause"):left==0 ? orbitText("Tamam","Done"):canSet ? orbitText("Başlat","Start"):orbitText("Devam et","Resume")
+        // Keep the subject or initial duration visible when the clock stops.
+        // Neither a ready interval nor a finished alarm is a paused run.
+        let paused = !running && !canSet && left > 0
+        let x:Double=study ? 21:49
+        let width:Double=study ? 138:108
+        label(caption,x,paused ? 23:31,width,17,study ? C.lime:C.orange)
+        if paused {label(orbitText("Duraklatıldı","Paused"),x,42,width,13,C.white)}
         if study {
-            label(caption,21,31,138,17,C.lime)
             label(clock(left),18,77,142,48)
             Button {action(.toggle)} label:{
                 Text(title).font(.system(size:16,weight:.semibold)).foregroundStyle(C.black)
@@ -262,7 +268,6 @@ struct InkSurface: View {
                 .accessibilityLabel(orbitText("Odak seçenekleri","Focus options")).widgetInput().position(x:137,y:129)
         } else {
             Image(systemName:"stopwatch").font(.system(size:19,weight:.semibold)).foregroundStyle(C.orange).position(x:31,y:30)
-            label(caption,49,31,108,17,C.orange)
             label(clock(left),19,77,137,46)
             control(running ? "pause.fill":left==0 ? "checkmark":"play.fill",title,52,130,63,C.black,C.orange,.toggle)
             control("arrow.counterclockwise",orbitText("Sıfırla","Reset"),118,130,52,C.white,C.hex(0x27282b),.reset)
