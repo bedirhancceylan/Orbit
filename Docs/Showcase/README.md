@@ -82,6 +82,12 @@ Bir görseli küçültüp yeni dosya olarak kaydet veya bir PDF’den yalnızca 
 
 Açık anımsatıcılarını tarihe veya önceliğe göre sırala. Bir işi tamamla ya da saatini koruyarak yarına taşı.
 
+### [Not ve Günün sözü](NotVeSoz.md) · macOS
+
+[<img src="assets/screens/not-ve-soz.png" width="320" alt="Atölye notlarında sergi afişini bitirmek ve baskı için iki renk seçmek üzere iki kısa hatırlatma var.">](NotVeSoz.md)
+
+Kısa notlarını ayrı sekmelere yaz. Masanda görmek istediğin cümlelerin ne zaman değişeceğini seç.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek
