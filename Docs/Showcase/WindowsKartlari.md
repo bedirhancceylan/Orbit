@@ -81,3 +81,11 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 - **Metin kodlama** ile kısa bir UTF-8 metni Base64 veya URL form biçimine dönüştür. Sonucu kontrol edip kopyala.
 - **Unix zamanı** için birimi kontrol et. `1798545144` saniye ile `1798545144000` milisaniye aynı anı gösterir. Yerel saat bilgisayarının saat dilimine bağlıdır.
 - **SHA-256 özeti** için örneğin bir indirme dosyasını seç. Özeti kopyalayıp yayımlanan değerle karşılaştır. Tek başına bu değer dosyanın güvenli olduğunu göstermez.
+
+## Saatler ve takvim
+
+<img src="assets/windows-kartlari/yaziyla-saat.png" width="286" alt="Yazıyla saat kartı 29 Aralık Salı günü üçe sekiz var diyor."> <img src="assets/windows-kartlari/takvim.png" width="286" alt="Aralık takviminde 29 Aralık Salı seçili.">
+
+Yerel saati analog, dijital, kartlı veya yazıyla gösteren görünümü seç. **Dünya saati**’nde üç saat dilimini karşılaştır. **Takvim**’de ayı değiştirip bir gün seçebilirsin. Bu görünüm ajandana bağlanmaz.
+
+Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 saat sayılır. Bitişte alarm çalmaz. **Zamanın ilerleyişi** ise gün, hafta, ay veya yılın ne kadarının geçtiğini gösterir.
