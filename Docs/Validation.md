@@ -32,7 +32,7 @@ Tekrar için `Scripts/QA/ShellReview.sh` betiğine boş bir çıktı klasörü v
 
 ## 29 Aralık 2026 · Orbit 4.3.3 · Ink 01 (önceki sürüm)
 
-Orbit 4.3.3 için [karşılama](Showcase/assets/screens/karsilama.webp), [Seçki](Showcase/assets/screens/secki.webp) ve [Çalışma düzeni](Showcase/assets/screens/calisma.webp) ayrı test profillerinde üretildi. Katalog örnekleri ile masaüstündeki kullanıcı verileri birbirinden ayrıldı. [Windows önizlemesi](Showcase/assets/screens/windows.webp) taşınabilir paketin JAR dosyasından alındı.
+Orbit 4.3.3 için karşılama, Seçki ve Çalışma düzeni ayrı test profillerinde üretildi. Katalog örnekleri ile masaüstündeki kullanıcı verileri birbirinden ayrıldı. Windows önizlemesi taşınabilir paketin JAR dosyasından alındı.
 
 | Denetim | Sonuç |
 | --- | --- |
@@ -119,7 +119,7 @@ Aşağıdaki test sayıları ve otomatik kayma örnekleri düzeltme öncesindeki
 | Paket | arm64 ve x86_64 kesitleri, macOS 15 alt sınırı, ad hoc imza, sıkıştırılmış imaj, Finder yerleşimi, arka plan ve Applications bağlantısı doğrulandı. İmajdaki kopya ile dist/Orbit.app eşleşti. |
 | Güncelleme | Önceki sürümde izole bir kurulum kopyasında atomik değişimden hemen sonra hata oluşturuldu. Eski uygulamanın bütün dosyaları geri geldi. Başarılı ikinci denemede ve aynı paketin tekrarında da içerik karşılaştırıldı. Bu sürümde kurulu Orbit normal çıkışla kapandı ve derleme 10’dan 11’e yerinde güncellendi. Yeniden açılan /Applications/Orbit.app ile dist/Orbit.app eşleşti. İmza geçerli ve sonraki kontrol güncelleme gerektirmiyor. |
 
-[Konum seç](Previews/Placement.png) · [Timer örneği](Previews/Window-Timer-A.png) · [İki boyut](Previews/Window-Timer-Pair.png) · [Odak geçmişi](Previews/FocusHistory.png) · [Katalog](Previews/Window-Gallery.png) · [Geometri ölçümü](Reports/Geometry.txt) · [Performans](Performance.md)
+[Güncel kart örnekleri](Showcase/KartGorunumleri.md) · [Geometri ölçümü](Reports/Geometry.txt) · [Performans](Performance.md)
 
 [Paketin görüntü kontrolünde](../Scripts/QA/Capture.sh) 12 kategori dahil 40/40 görüntü güncel paketten alındı. Timer ve 23 bölgeli üç yüzeyin geometrisi ve kontrastı için ölçümler eşik uyarısı vermedi. Büyük Timer cam konturu 296 × 138 piksel, hedef 296 × 139 pikseldi. Ölçüm eşikleri görselin her pikselinin aynı olduğu anlamına gelmez. Katalogdaki 73 ek seçeneğin her biri için gerçek hizmetlerle ayrı bir uçtan uca test yapılmadı.
 

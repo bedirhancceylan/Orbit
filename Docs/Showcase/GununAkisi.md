@@ -2,11 +2,11 @@
 
 **macOS** · [Kart dizini](README.md#kartlar) · [English](#english)
 
-<img src="assets/screens/gunun-akisi.png" width="620" alt="Nehir kıyısında dört an. Sabah dokuzda su içen geyik, on birde aslanlar, akşam sekizde puhu ve gece yarısında timsah.">
+<img src="assets/screens/gunun-akisi.webp" width="620" alt="Nehir kıyısında dört an. Sabah dokuzda su içen geyik, on birde aslanlar, akşam sekizde puhu ve gece yarısında timsah.">
 
-[Nehirde bir günü izle · Sessiz video](assets/screens/gunun-akisi.mp4)
+[Sabah nehir kıyısında · Hareketli örnek](assets/screens/kart-hareketi-m006.webp)
 
-*Orbit’in macOS kartı · 28 Aralık 2026 · Örnek saatler ve konumsuz ışık düzeni. Video günün dört anını bir araya getirir.*
+*Orbit’in macOS kartı · 28 Aralık 2026 · Örnek saatler ve konumsuz ışık düzeni. Görsel günün dört anını bir araya getirir.*
 
 Sabah dokuzda geyik suya eğildiğinde burnunun ucunda halkalar belirir. Öğleye yaklaşırken aslanlar gelir. Gün batınca nehirde timsahı, kıyıdaki dalda baykuşu ara.
 

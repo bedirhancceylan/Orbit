@@ -1,128 +1,195 @@
-# Orbit
+<p align="center"><img src="Docs/Showcase/assets/next/orbit.webp" width="100%" alt="Orbit · macOS ve Windows için masaüstü widget’ları"></p>
 
-[![Orbit · Nova ve Dosya İskelesi kartları](Docs/Showcase/assets/next/orbit.webp)](Docs/Showcase/README.md)
+<p align="center"><strong>Takvimindeki boşluğu bul, odak turunu başlat, müziğini yönet.</strong><br>
+Orbit kartlarını masaüstüne yerleştir. Süreyi ayarlamak veya dosya açmak için kartın üzerinde çalış.</p>
 
-*macOS · Örnek veriler · [Hareketli tasarım örneği](Docs/Showcase/README.md#hareket)*
+<p align="center">
+  <a href="https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg"><strong>macOS için indir ↓</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit-Windows.zip"><strong>Windows için indir ↓</strong></a>
+  &nbsp; · &nbsp;
+  <a href="#kurulum">Kurulum</a>
+  &nbsp; · &nbsp;
+  <a href="Docs/Showcase/KartGorunumleri.md">Tüm kartlar</a>
+</p>
 
-Bir işe başlamak için gerekenleri masaüstüne yerleştir. **Ders Odak** ile bir tur başlat, **Not**’a sıradaki adımı yaz, molada **Müzik**’ten parçayı değiştir. Yeni bir kart eklemek istediğinde kataloğu aç.
+## Orbit’ten 20 widget
 
-[Kartlara göz at](Docs/Showcase/README.md) · [Mac’e kur](Docs/Distribution.md) · [Windows’ta başla](Windows/README.md) · [Windows kartlarını incele](Docs/Showcase/WindowsKartlari.md)
+Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve Windows’taki **Çalışma ritmi** örnek verilerle gösteriliyor.
 
-Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var. Mac’te **Seçki → Yeni** altında Nova, Dosya İskelesi, Ortak Saat ve Metin Merceği’ni bulabilirsin.
+[Hareketsiz galeri ve seçim ölçütleri](Docs/Showcase/Secim.md) · [116 Mac görünümü](Docs/Catalog.md) · [47 Windows seçeneği](Docs/Showcase/WindowsKartlari.md)
 
-## İlk düzenini kur
+### Bir işe başla
 
-1. Orbit simgesinden **[Kart ekle](Docs/Showcase/Arayuz.md)**’yi seç.
-2. **Seçki**’den **Ders Odak**’ı masaüstüne bırak. **25 dk** veya **50 dk** seçip **Başlat**’a bas.
-3. Konunu ya da mola süreni değiştirmek için kartın **Ayarlar** menüsünü kullan. Sık kullandığın klasik görünümleri de seçebilirsin.
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/boslugum.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m114.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova — Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat."></picture></a><br>
+      <strong><a href="Docs/Showcase/cards/boslugum.md">Nova</a></strong><br>
+      Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/02-ders-odak.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m102.webp" width="352" alt="Ders Odak — Çiçek açtıkça odak turunun ne kadarını tamamladığını gör."></a><br>
+      <strong><a href="Docs/Showcase/cards/02-ders-odak.md">Ders Odak</a></strong><br>
+      Çiçek açtıkça odak turunun ne kadarını tamamladığını gör.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/01-bugunun-ucu.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m101.webp" width="352" alt="Bugünün Üçü — Bugünkü üç önceliğinden birini seçip o işe bağlı bir odak turu başlat."></a><br>
+      <strong><a href="Docs/Showcase/cards/01-bugunun-ucu.md">Bugünün Üçü</a></strong><br>
+      Bugünkü üç önceliğinden birini seçip o işe bağlı bir odak turu başlat.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/03-siradaki-ve-teslimler.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m103.webp" width="352" alt="Sıradaki ve teslimler — Sıradaki dersini gör veya yaklaşan bir teslimi göreve dönüştür."></a><br>
+      <strong><a href="Docs/Showcase/cards/03-siradaki-ve-teslimler.md">Sıradaki ve teslimler</a></strong><br>
+      Sıradaki dersini gör veya yaklaşan bir teslimi göreve dönüştür.
+    </td>
+  </tr>
+</table>
 
-## Bir sonraki işine geç
+### Masanda çalışırken
 
-- **[Nova](Docs/Showcase/cards/boslugum.md) · macOS** — Takviminde sıradaki etkinliğe kadar ne kadar zaman kaldığını gör. Bu aralığa sığan bir sayacı karttan başlat.
-- **[Dosya İskelesi](Docs/Showcase/cards/dosya-iskelesi.md) · macOS** — Finder’dan dosyalarını bırak. Birini seçip **Önizle** ile kontrol et, sonra çalıştığın uygulamaya sürükle. Görsellerle korumasız PDF’leri [tek bir PDF’ye](Docs/Showcase/cards/pdf-paketi.md) dönüştür veya bir görselden [beş renkli bir palet](Docs/Showcase/cards/palet.md) çıkar.
-- **[Ortak Saat](Docs/Showcase/cards/ortak-saat.md) · macOS** — İki şehrin çalışma saatlerini karşılaştır. Şeridi sürükle ve seçtiğin anı iki şehrin saatiyle birlikte kopyala.
-- **[Metin Merceği](Docs/Showcase/cards/metin-mercegi.md) · macOS** — Yerel bir görseldeki veya kopyalamaya izin veren bir PDF’deki metni incele. Sayfanın tamamını ya da inceleme penceresinde seçtiğin bölümü kopyala.
-- **[Yakınlar](Docs/Showcase/cards/yakinlar.md) · macOS ve Windows** — Mac’te **Çalışıyorum** kartından, Windows’ta **Yakınlar** kartından davet koduyla eşleş. O kişiyle paylaşımı açtığında çalışan sayacın **Çalışıyor**, odak molan **Molada** olarak görünür. Mac’te paylaşım iznini ve gönderim sonucunu her kişi için ayrı görebilirsin.
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/MuzikDenetimi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m088.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m088.webp" width="352" alt="Müzik denetimi — Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle."></picture></a><br>
+      <strong><a href="Docs/Showcase/MuzikDenetimi.md">Müzik denetimi</a></strong><br>
+      Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/metin-mercegi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m115.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m115.webp" width="352" alt="Metin Merceği — Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala."></picture></a><br>
+      <strong><a href="Docs/Showcase/cards/metin-mercegi.md">Metin Merceği</a></strong><br>
+      Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/dosya-iskelesi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m113.webp" width="352" alt="Dosya İskelesi — Farklı klasörlerdeki dosyaları taşımadan tek kartta topla ve önizle."></a><br>
+      <strong><a href="Docs/Showcase/cards/dosya-iskelesi.md">Dosya İskelesi</a></strong><br>
+      Farklı klasörlerdeki dosyaları taşımadan tek kartta topla ve önizle.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/ortak-saat.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m116.webp" width="352" alt="Ortak Saat — İki şehirde de mesaiye denk gelen 30 dakikalık bir toplantı aralığı bul."></a><br>
+      <strong><a href="Docs/Showcase/cards/ortak-saat.md">Ortak Saat</a></strong><br>
+      İki şehirde de mesaiye denk gelen 30 dakikalık bir toplantı aralığı bul.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/12-ag-etkinligi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m112.webp" width="352" alt="Ağ trafiği — Son 30 saniyedeki indirme ve yükleme hızlarını aynı ölçekte karşılaştır."></a><br>
+      <strong><a href="Docs/Showcase/cards/12-ag-etkinligi.md">Ağ trafiği</a></strong><br>
+      Son 30 saniyedeki indirme ve yükleme hızlarını aynı ölçekte karşılaştır.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/11-ai-limitleri.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m111.webp" width="352" alt="AI sınırları — Codex’te kalan beş saatlik ve haftalık kullanım haklarını karşılaştır."></a><br>
+      <strong><a href="Docs/Showcase/cards/11-ai-limitleri.md">AI sınırları</a></strong><br>
+      Codex’te kalan beş saatlik ve haftalık kullanım haklarını karşılaştır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Work.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m056.webp" width="352" alt="Yerel Git durumu — Çalıştığın Git dalını ve çakışan dosya sayısını masaüstünde gör."></a><br>
+      <strong><a href="Docs/Work.md">Yerel Git durumu</a></strong><br>
+      Çalıştığın Git dalını ve çakışan dosya sayısını masaüstünde gör.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Data.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m037.webp" width="352" alt="Kum saati — Bir süre seç, kumun akışını izle ve istediğin an duraklat."></a><br>
+      <strong><a href="Docs/Data.md">Kum saati</a></strong><br>
+      Bir süre seç, kumun akışını izle ve istediğin an duraklat.
+    </td>
+  </tr>
+</table>
 
-Yakınlar isteğe bağlıdır. Hesap açmadan çalışır. Durumlar şifrelenerek [ntfy.sh](https://docs.ntfy.sh/privacy/) üzerinden iletilir. Hizmet bağlantı bilgilerini görebilir ve [gönderim sınırları](https://docs.ntfy.sh/publish/#limitations) uygular. Çalışma süren, konu başlıkların ve dosyaların Yakınlar’a gönderilmez. Paylaşım kesilse bile yerel sayacın çalışır.
+### Dışarı çıkmadan önce
 
-**Bedirhan Ceylan** · macOS ve Windows
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/10-kampus-servisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m110.webp" width="352" alt="Kampüs servisi — Servise yetişmek için kaç dakika sonra yola çıkman gerektiğini gör."></a><br>
+      <strong><a href="Docs/Showcase/cards/10-kampus-servisi.md">Kampüs servisi</a></strong><br>
+      Servise yetişmek için kaç dakika sonra yola çıkman gerektiğini gör.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/07-yagis-tahmini.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m107.webp" width="352" alt="Yağış tahmini — Saatlik tahminleri karşılaştırıp yürüyüş için daha az yağış beklenen saati seç."></a><br>
+      <strong><a href="Docs/Showcase/cards/07-yagis-tahmini.md">Yağış tahmini</a></strong><br>
+      Saatlik tahminleri karşılaştırıp yürüyüş için daha az yağış beklenen saati seç.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Forecast.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m017.webp" width="352" alt="Yağış radarı — Geçmiş radar karelerinde yağışın hangi yöne ilerlediğini takip et."></a><br>
+      <strong><a href="Docs/Forecast.md">Yağış radarı</a></strong><br>
+      Geçmiş radar karelerinde yağışın hangi yöne ilerlediğini takip et.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m098.webp" width="352" alt="Güneş saatleri — Fotoğraf çekimini gün doğumuna ya da altın saate göre planla."></a><br>
+      <strong><a href="Docs/Clock.md">Güneş saatleri</a></strong><br>
+      Fotoğraf çekimini gün doğumuna ya da altın saate göre planla.
+    </td>
+  </tr>
+</table>
 
-## Platformlar
+### Günün ve haftanın özeti
 
-| | macOS | Windows |
-| --- | --- | --- |
-| Arayüz | SwiftUI ve AppKit | Java 17 ve Swing |
-| Katalog | 12 kategori, 116 görünüm | 41 kart türü, 47 görünüm |
-| Çalıştırma | macOS 15+, Apple Silicon ve Intel için tek DMG | Java 17+ ile taşınabilir ZIP veya Windows’ta derlenen çalışma ortamı dahil uygulama |
-| Yerleşim | Finder, ⌘ ile seçim, grup taşıma | Explorer, Ctrl ile seçim, grup taşıma |
-| Müzik | Apple Music ve Spotify | Windows medya oturumunu destekleyen oynatıcılar |
-| Profil ve paylaşım | Yerel profil, Yakınlar ve isteğe bağlı özel sunucu hesabı | Yerel profil ve Yakınlar |
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/GununAkisi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m006.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Nehir kıyısındaki canlılar saatle değişirken günün ne kadarı kaldığını gör."></picture></a><br>
+      <strong><a href="Docs/Showcase/GununAkisi.md">Günün akışı</a></strong><br>
+      Nehir kıyısındaki canlılar saatle değişirken günün ne kadarı kaldığını gör.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/cards/04-bugunku-calisma.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m104.webp" width="352" alt="Bugünkü çalışma — Haftanın bir gününü seçip net ders süreni tüm sayaçlarla karşılaştır."></a><br>
+      <strong><a href="Docs/Showcase/cards/04-bugunku-calisma.md">Bugünkü çalışma</a></strong><br>
+      Haftanın bir gününü seçip net ders süreni tüm sayaçlarla karşılaştır.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Clock.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m097.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></picture></a><br>
+      <strong><a href="Docs/Clock.md">Ay evreleri</a></strong><br>
+      Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör.
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="Docs/Showcase/WindowsKartlari.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-w48.webp" width="352" alt="Çalışma ritmi · Windows — Son yedi günden birini seçip o gün ne kadar çalıştığını gör."></a><br>
+      <strong><a href="Docs/Showcase/WindowsKartlari.md">Çalışma ritmi · Windows</a></strong><br>
+      Son yedi günden birini seçip o gün ne kadar çalıştığını gör.
+    </td>
+  </tr>
+</table>
 
-Ağ kullanan kartlar bağlantı gerektirir. Katalog görselleri test verisiyle üretilmiştir. Sürüm bilgisi [Info.plist](Resources/Info.plist) üzerinden yönetilir.
+## Kurulum
 
-## İlk açılış ve gizlilik
-
-**Yeni sürüm mevcut** düğmesi, GitHub güncelleme kanalı etkin bir pakette daha yeni ve imzası doğrulanmış bir sürüm bulunduğunda çıkar. Tıklayınca Orbit paketi indirir, denetler ve uygulamayı yeniden açar. Çalışan ya da duraklatılmış sayaç varsa kurulum bekler. Eski bir paketten geçişte ilk kanal destekli sürümü elle kurmak gerekir. [Mac ve yayın ayarları](Scripts/PublicUpdate/README.md) · [Windows](Windows/Updates.md)
-
-Her kullanıcı kendi düzeniyle başlar. Mac paketi hesap, dosya listesi, anahtar, cihaz kimliği veya önceki bir kullanıcının çalışma geçmişini içermez. Windows kayıtları oturum açan kullanıcının `%LOCALAPPDATA%\Orbit` klasöründe tutulur. Yeni bir hesapta diğer kullanıcıların kartları yüklenmez. Güncelleme mevcut kullanıcının kayıtlarını korur.
-
-- Sistem kartları ölçümleri çalıştıkları cihazdan alır. Katalogda görülen aygıtlar yalnızca tasarım önizlemesidir.
-- Finder ve Explorer simge koruması ad ve içerik gerektirmez. Ekrandaki yerleşim için sınırlar bellekte işlenir.
-- Hava durumu için şehrini seç. Yerel dosya ve proje kartları için ilgili öğeyi kendin bağla. Bağlantı gerektiren özellikler için [veri kaynakları ve izinlere](Docs/Network.md) bak.
-
-## Windows
-
-[![Windows’ta Seçki ve kart ekleme](Docs/Showcase/assets/next/windows.webp)](Docs/Showcase/Windows.md)
-
-**Seçki** altı kartı, **Tümü** 47 görünümü gösterir. **Ders** bölümünde **Yakınlar** ve **Çalışma ritmi**’ni bulabilirsin. Eşleşme ekranını karttan, sistem tepsisinden veya **Arkadaşlar** menüsünden aç.
-
-Taşınabilir arşivi bir klasöre çıkar ve **Orbit.cmd** dosyasını çalıştır. Java 17 veya daha yenisi gerekir. Windows’ta tam JDK ile PowerShell üzerinden `./Windows/build.ps1` çalıştırıldığında `dist/Orbit-Windows.zip` içine çalışma ortamı da eklenir. macOS’ta `bash Windows/portable.sh` ile Java testlerini çalıştırıp `dist/Orbit-Windows-Portable.zip` oluşturabilirsin. [Paketler ve desteklenen işlevler](Windows/README.md)
-
-## macOS
-
-Yerel derleme için `bash Scripts/build.sh` çalıştır. `dist/Orbit.dmg` dosyasını açıp Orbit’i Applications klasörüne sürükle, imajı çıkar ve Uygulamalar’dan aç. Developer ID imzası ve notarization bulunmadığından başka bir Mac’te Gatekeeper açılışı engelleyebilir.
-
-## Kartlarla çalışma
-
-- **[İlk açılışta](Docs/Showcase/Baslangic.md)** **Bu Mac’te başla** ile çevrimdışı devam edebilirsin. **Hesapla devam et** seçeneğinde [bu Mac’te hesap oluşturabilir](Docs/Accounts.md#ilk-giriş) veya özel sunucu hesabını kullanabilirsin. Korumalı düzenler kendi giriş koşullarıyla açılır. Kayıtların aynı macOS kullanıcısının `~/Library/Application Support/KiyiDesktop/` klasöründe kalır.
-- **Kart eklerken** tek kart için **+** düğmesini kullan. [Dört kartı birlikte](Docs/Showcase/Baslangic.md#duzen) eklerken onaydan önce veya yeterli yer yokken düzen değişmez. Ders Odak’ta 25/5 ya da 50/10 turu seçebilir veya kendi süreni yazabilirsin. Turu masaüstünde kendin başlatırsın.
-- **[Katalogda](Docs/Showcase/Katalog.md)** ⌘F ile 116 kart arasında Türkçe veya İngilizce ara. Kategorilerde her tasarımı kendi önizlemesiyle görürsün. **Saat ve sayaç** bölümünde **Pomodoro**’yu, **Geliştirme** bölümünde **AI kullanım sınırları**’nı bulabilirsin. Sık kullandığın kartın yıldızına basarak onu **Favoriler**’e ekle.
-- **Widget yerleştirmek** için kartın adını veya önizlemesini tutup masaüstüne bırak. **Konum seç** ile de taşıyıp tıklayabilirsin. Esc iptal eder. Masaüstündeki karta kısa tıkla veya taşımak için sürükle. Sürgü ve metin alanlarında taşıma için ⌥ tuşunu basılı tut. Sağ tıkla içeriği düzenle veya konumu kilitle. **Müzik sahnesi**’nin üst çubuğu modeli döndürür. **Mac’im** kartının altındaki çubuk kapak açısını değiştirir.
-- **Birden fazla kartı taşı**. Boş masaüstünde dikdörtgen çiz veya ⌘ basılıyken kartları tıkla. Seçimden bir kartı sürükle. Kilitli kartlar yerinde kalır. Finder’ın seçim hareketi algılanmıyorsa menüden **Masaüstünü düzenle**’yi seç.
-- **Konumu koru**. Dosya taşırken kartlar yerinde kalır. Üstü kapanan simgeye erişmek için karta sağ tıkla. Mac’te **Dosyalara erişmek için tümünü gizle** veya kilidi açık kartta **Çakışmayı gider**, Windows’ta **Alttaki dosyalara eriş (15 sn)** seçeneğini kullan.
-- **Boş konum bulma** kart eklerken ve sürüklerken çalışır. Kartlar arasında 6 puan, simgelerle etiketlerinin çevresinde 16 puan bırakılır. Mac’te **Ayarlar → Yerleşim → Finder’a izin ver** ile simge korumasını aç. **Dosyalar taşındığında widget’ları otomatik kaydır** ayrı bir tercihtir ve varsayılan olarak kapalıdır. [Taşıma, simge koruması ve sınırlar](Docs/Placement.md)
-- **Timer** için [kare ya da geniş](Docs/Previews/Window-Timer-Pair.png) görünümü seç. `90` yazarak 90 dakika ayarla. `26:20` de geçerli. Ses, çalma süresi ve etiket her kartta ayrıdır. Uyku ve yeniden açılışta kalan süre bitiş tarihinden hesaplanır. Mac uyurken veya Orbit kapalıyken ses çalmaz. [Sayaçlar ve alarm sınırları](Docs/Focus.md)
-- **Ders Odak** ile konuyu kaydet. **Günlük çalışma** ekranında gün ve konu toplamlarını, önceki turları ve düzenlemeleri gör. **Çalışıyorum** kartı mevcut sayaçları izler. **Yakınlar ve hesap…** menüsünden [hesapsız eşleşmeyi](Docs/Showcase/cards/yakinlar.md) veya [özel sunucu hesabını](Docs/Accounts.md) seçebilirsin. Paylaşımı ayrıca açman gerekir.
-- **Gerçek veriler** için masaüstündeki kartta **Bağlan** veya katalogda **… → Bağlantılar…** seç. Şehir adına göre ara. Now Playing’de Müzik ya da Spotify’ı seç. Süresi bilinen bir parçada çubuğa tıkla veya sürükle. Spotify için çevrimiçi kapaklar ayrı bir tercihtir. Katalogdaki önizlemeler gerçek hesap bilgisi göstermez.
-- **Dock ve menü çubuğu** için kataloğu aç, sarı düğme veya ⌘M ile küçült. Menü çubuğundaki yörünge simgesi kataloğu geri getirir. Katalog küçültülmemişken simge Hızlı erişim’i açar. Sağ tıkla uygulama menüsüne ulaş.
-
-## Rehberler
-
-[27 ana kart, 73 araç ve 16 Seçki görünümü](Docs/Catalog.md) aynı işlevin farklı görünümlerini içerebilir. Ders Masam, Yaşayan Masa modu ve eski dosya tabanlı token sayacı kaldırıldı. Bu kartları içeren bir düzen ilk kez kaydedilmeden önce `layout.json.pre-4-1` yedeği alınır.
-
-| Alan | Rehber |
+| Platform | İlk açılış |
 | --- | --- |
-| Saat ve çalışma | [Saatler](Docs/Clock.md) · [Odak geçmişi](Docs/Focus.md) · [Bugünün Üçü](Docs/Study.md) · [Kampüs](Docs/Campus.md) |
-| Yerel ve bağlı veriler | [Dosya, takvim ve müzik](Docs/Personal.md) · [Hava ve radar](Docs/Forecast.md) · [Finans ve veri](Docs/Data.md) · [Ağ ve izinler](Docs/Network.md) |
-| Sistem ve araçlar | [Sistem](Docs/System.md) · [Ölçümler](Docs/Meter.md) · [Desk](Docs/Desk.md) · [Çalışma alanı](Docs/Work.md) · [AI Limitleri](Docs/Limits.md) |
-| Kalite | [Doğrulama](Docs/Validation.md) · [Performans](Docs/Performance.md) · [Dağıtım](Docs/Distribution.md) |
+| [macOS 15+ · Apple Silicon ve Intel](Docs/Distribution.md) | **Orbit.dmg** dosyasını aç. Orbit’i **Applications** klasörüne sürükle, disk imajını çıkar ve uygulamayı oradan aç. |
+| [Windows · x64](Windows/README.md) | **Orbit-Windows.zip** arşivinin tamamını ayıkla. **Orbit.exe** dosyasını aç. Java çalışma ortamı pakete dahildir. |
 
-## Tek ürün, ayrı sorumluluklar
+Mac paketi ad hoc imzalıdır. Apple Developer ID ve notarization bulunmuyor. Windows paketi Authenticode ile imzalanmadı. İşletim sistemi açılışı sınırlayabilir.
 
-| Yol | İçerik |
-| --- | --- |
-| [Package.swift](Package.swift), [Sources/Engine](Sources/Engine/) | SwiftPM tanımı, zaman ve durum modelleri. Harici Swift paketi yok. |
-| [Sources/Desk](Sources/Desk/) | `App` giriş noktası, `Desktop` pencereler ve kalıcılık, `UI` katalog ve ortak görünüm. Hesaplar, medya, saat, odak ve diğer kartlar özellik klasörlerinde. |
-| [Resources](Resources/) | Paket bilgisi ve kullanıcı kılavuzu. İkon ve DMG arka planı derlemede yerel kodla çizilir. |
-| [Server](Server/) | İsteğe bağlı özel arkadaş sunucusu, SQLite depolama ve testler. Mac istemcisinden ayrı çalışır. |
-| [Windows](Windows/) | Windows istemcisi, testleri ve paketleme komutları. Java standart kütüphanesini kullanır. |
-| [Tests](Tests/) | Özelliklere ayrılmış Swift testleri. |
-| [Scripts](Scripts/) | Komutlar ve ortak kaynak listesi. `QA` pencere ve entegrasyon kontrolleri, `Fixtures` yapay veriler, `Packaging` imaj ve güncelleme araçları. |
-| [Docs](Docs/) | Konu rehberleri, seçili görseller ve ölçüm raporları. |
-| `.build/` | Yeniden üretilebilir ara ürünler, ortak test modülleri, geçici inceleme çıktıları. |
-| `dist/` | Son Mac paketi, disk imajı ve SHA256SUMS ile üretilen Windows ZIP paketleri burada tutulur. |
+**İlk düzenin** · Mac’te **Bu Mac’te başla** ile hesapsız ilerleyebilirsin. **Kart ekle** menüsünden *Ders Odak*’ı seç. Süreyi karttan ayarla ve **Başlat**’a bas. [İlk kullanım](Docs/Showcase/Baslangic.md) · [Kartları taşı ve düzenle](Docs/Showcase/Masaustu.md)
 
-## macOS geliştirme
+**Güncellemeler** · Orbit menüsünden **Güncellemeleri denetle**’yi seç. Yeni paket yayımlandığında **Yeni sürüm mevcut** üzerinden kurulumu başlatabilirsin. Eski sürümünde bu seçenek yoksa [son sürümü indir](https://github.com/bedirhancceylan/Orbit/releases/latest).
 
-Proje kökünde Xcode komut satırı araçlarıyla çalıştır. Tam test dizisi ayrıca Node.js 24 ve açık bir macOS grafik oturumu gerektirir. Widget uygulamasını kullanmak için Node.js gerekmez.
+**Paylaşım** · Çalışma durumunu bir arkadaşına göstermek için [Yakınlar](Docs/Showcase/cards/yakinlar.md) üzerinden eşleşip paylaşımı aç. Dersin adı ve süresi sende kalır. [Hesaplar](Docs/Accounts.md) · [Bağlantılar ve izinler](Docs/Network.md)
+
+<details>
+<summary><strong>Geliştirici rehberleri ve testler</strong></summary>
+
+Mac’te Xcode araçları ve Python 3 ile aşağıdaki komutları proje kökünde çalıştır. Geçici test kopyası işlem sonunda temizlenir.
 
 ```sh
-Scripts/build.sh
-Scripts/verify.sh
-Scripts/check.sh
-Scripts/bench.sh
+python3 -IB Tools/check.py space
+python3 -IB Tools/check.py test
 ```
 
-- `Scripts/check.sh` paket doğrulamasını da içerir. Arayüz testleri sırayla çalışır. Bu sırada başka bir pencerenin test alanını kapatmamasına dikkat et. Yalnızca Swift testleri için `Scripts/test.sh` kullan. Kurulu imzalı Codex CLI testi için [yönergeye](Docs/Limits.md) bak.
-- Dağıtımı değiştirmeden incelemek için `Scripts/build.sh --stage` ve `Scripts/check.sh --stage` çalıştır. Aynı geçici hedef yeniden kullanılır. Yerel görsel kontroller `.build/Review/` içine yazılır.
-- Kurulu kopyayı önceden kontrol etmek için `Scripts/update.sh --check` kullan. **`Scripts/update.sh` mevcut /Applications/Orbit.app kopyasını günceller.** `--build` eklenirse önce kaynaklardan yeni paket üretilir. Çalışan Orbit normal şekilde kapatılıp yeniden açılır. İlk kurulum yapmaz ve kullanıcı kayıtlarını taşımaz.
-- Yalnızca geliştirici Mac’inde otomatik teslim için [yerel paket ve GitHub güncellemeleri](Scripts/DeveloperUpdate/README.md) rehberine bak. Standart DMG bu özelliği etkinleştirmez.
+[macOS kaynakları](Sources/Desk) · [Windows derlemesi](Windows/README.md) · [Sunucu](Server) · [Doğrulama](Docs/Validation.md) · [Performans](Docs/Performance.md) · [Yayın akışı](.github/workflows/orbit-release.yml)
 
-## Derleme çıktıları
-
-[Orbit desktop](Scripts/Packaging/desktop.yml) iş akışı şablonu `.github/workflows/desktop.yml` konumuna eklendiğinde macOS disk imajını ve Windows için çalışma ortamı içeren arşivi ayrı makinelerde oluşturur. Başarılı işlerin çıktıları 14 gün tutulur. Kaynak arşivi yerel uygulama verilerini, hesap kayıtlarını veya derlenmiş paketleri içermez.
+</details>
 
 ---
+
+**Bedirhan Ceylan** · macOS ve Windows
 
 © 2026 Bedirhan Ceylan. All rights reserved.

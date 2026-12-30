@@ -33,6 +33,6 @@ Ayrı bir iki saniyelik ölçümde görünür sayaç saniyede 144 ekran saati g�
 
 Dosya bırakma testinde uygulamanın kendi test penceresi ve özel bir sürükleme panosu kullanıldı. macOS bu benzetimde `sandbox_extension_consume` uyarısı verdi. Üç hedef de örneği kabul etti. Finder’dan gerçek bir dosyayı elle sürükleme ayrıca doğrulanmadı.
 
-Bu turda fiziksel Windows masaüstü, Intel Mac veya Retina ekran kullanılmadı. Kişisel hesaplarla giriş yapılmadı. Yakınlar testlerinde dış hizmete yeni bir ileti gönderilmedi. [Tanıtım videosu](../Showcase/assets/next/ornek.mp4) örnek verilerle hazırlanmıştır. Hareket ölçümü ayrı bir test penceresinden alınmıştır.
+Bu turda fiziksel Windows masaüstü, Intel Mac veya Retina ekran kullanılmadı. Kişisel hesaplarla giriş yapılmadı. Yakınlar testlerinde dış hizmete yeni bir ileti gönderilmedi. Tanıtım videosu örnek verilerle hazırlanmıştır. Hareket ölçümü ayrı bir test penceresinden alınmıştır.
 
 [Doğrulama geçmişi](../Validation.md) · [Performans testleri](../Performance.md) · [Windows testleri](../../Windows/README.md)

@@ -1,12 +1,12 @@
 # Orbit’i Mac’e kurma
 
-1. Mevcut bir sürümü güncelliyorsan önce **Orbit → Orbit’ten Çık** ile uygulamayı kapat. `dist/Orbit.dmg` dosyasına çift tıkla. Pencere açılmazsa Finder’da Konumlar altındaki **Orbit** diskini seç.
+1. Mevcut bir sürümü güncelliyorsan önce **Orbit → Orbit’ten Çık** ile uygulamayı kapat. [GitHub Releases’tan Orbit.dmg dosyasını indir](https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg) ve çift tıkla. Pencere açılmazsa Finder’da Konumlar altındaki **Orbit** diskini seç.
 2. Soldaki **Orbit** uygulamasını sağdaki **Applications** klasörünün üzerine sürükle. Mevcut kurulum için Finder sorarsa **Değiştir** seçeneğini kullan. Kopyalama bitene kadar bekle. Mac bu klasöre yazma yetkisi isterse yalnızca kendi hesabına kurmak için Finder’da ana klasöründeki `~/Applications` klasörünü seçebilirsin.
 3. Finder’da Orbit diskinin yanındaki çıkar simgesine bas. Uygulamalar klasöründeki **Orbit**’i aç. Disk imajını tekrar açman gerekmez.
 
 **Yerel inceleme sürümü.** Apple Silicon ve Intel için macOS 15+ hedeflenir. Yerel uygulama ad hoc imzalıdır. DMG için Developer ID imzası ve Apple notarization işlemi yapılmaz. Başka bir Mac’e indirildiğinde Gatekeeper açılışı engelleyebilir. Genel dağıtım için [Apple’ın paketleme kılavuzu](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) ve [notarization adımları](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) izlenmelidir.
 
-![Bu Mac’teki son kurulum penceresi](Previews/Installer.png)
+Güncelleme desteği bulunan bir GitHub sürümünde Orbit menüsünden **Güncellemeleri denetle…** seçeneğini kullanabilirsin.
 
 ## İlk açılış ve kayıtlar
 

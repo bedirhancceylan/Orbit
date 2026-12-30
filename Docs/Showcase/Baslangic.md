@@ -40,10 +40,6 @@ Kartları eklemeden önce örnek verilerle incele. **+** ile bir kartı ekle vey
 
 Dün hangi konuya ne kadar zaman ayırdığını görmek için önceki günü seç. Mac’te **Günlük çalışma → Konular** aynı konudaki turları toplar. **Oturumlar** bölümünde durdurduğun turun adını veya süresini düzeltebilirsin. Windows’ta Ink Ders Odak’ta **Geçmiş**, klasik Ders Odak’ta **Günlük** ile konu toplamlarını aç.
 
-| Konular | Önceki gün |
-| :---: | :---: |
-| <img src="../Previews/FocusHistory.png" width="298" alt="Üç konu için günlük çalışma dağılımı"> | <img src="../Previews/FocusPastDay.png" width="298" alt="Önceki günün çalışma kaydı"> |
-
-*macOS · Çalışma geçmişi için ayrı örnek kayıtlar*
+[<img src="assets/screens/kart-gorunumu-m104.webp" width="320" alt="Pazartesiden pazara ders süresi ve tüm sayaçlar">](cards/04-bugunku-calisma.md)
 
 [Mac’te oturumlar](../Focus.md) · [Windows günlüğü](../../Windows/README.md)

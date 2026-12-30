@@ -8,7 +8,7 @@ Mac’te **Özel sunucu ve hesap** ayrı bir seçenektir. Bu hesapla paylaşırs
 
 ## İlk giriş
 
-[Karşılama](Showcase/assets/screens/karsilama.webp) yalnızca yeni ve boş bir Mac profilinde açılır. **Bu Mac’te başla** hesabı veya daveti olmayan kullanıcıyı çevrimdışı Seçki’ye götürür. Kart örnekleri izin istemez, sunucuya bağlanmaz ve sayaç başlatmaz. **Hesapla devam et** aşağıdaki kayıt ve davet seçeneklerini açar.
+[Karşılama](Showcase/Baslangic.md) yalnızca yeni ve boş bir Mac profilinde açılır. **Bu Mac’te başla** hesabı veya daveti olmayan kullanıcıyı çevrimdışı Seçki’ye götürür. Kart örnekleri izin istemez, sunucuya bağlanmaz ve sayaç başlatmaz. **Hesapla devam et** aşağıdaki kayıt ve davet seçeneklerini açar.
 
 Mevcut hesap doğrulaması ve Mac kimliğiyle çevrimdışı açma koşulları korunur. Orbit, korumalı bir profili tanıdıktan sonra aynı klasörde kimlik bilgisi içermeyen `.orbit-account-required` dosyasını tutar. Hesap kaydı bozuksa, bu işarete rağmen bulunamıyorsa veya çalışma alanında yalnızca yedek kalmışsa yeni bir yerel başlangıç önerilmez. Dosyaları silmeden önce özgün profilin yedeğini kontrol et.
 

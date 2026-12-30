@@ -10,9 +10,9 @@
 
 | Saat ve sayaç | Geliştirme |
 | :---: | :---: |
-| <img src="../Previews/Category-time.png" width="382" alt="Kronometre, Timer, Pomodoro ve saat görünümleri"> | <img src="../Previews/Category-code.png" width="382" alt="Git, GitHub ve geliştirme araçları"> |
+| <img src="assets/screens/katalog-saat-ve-sayac.webp" width="382" alt="Kronometre, Timer, Pomodoro ve saat görünümleri"> | <img src="assets/screens/katalog-gelistirme.webp" width="382" alt="Git, GitHub ve geliştirme araçları"> |
 
-*macOS · Önceki katalogdan örnekler · [Güncel görünüm listesi](../Catalog.md)*
+*macOS · Katalogda saat ve geliştirme araçları · [Güncel görünüm listesi](../Catalog.md)*
 
 <a name="zaman"></a>
 
@@ -22,7 +22,7 @@
 
 ## Saatler ve çalışma
 
-<img src="../Previews/Window-Timer-Pair.png" width="524" alt="Klasik Timer için iki farklı boyut">
+<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç">
 
 **Timer · macOS** · Sayaç hazırken süreye tıklayıp dakikayı ve alarmı ayarla. Örneğin 10 dakikalık bir tur sürerken **Sonraki süreyi düzenle** ile 5 dakika seçebilirsin. O anki geri sayım korunur. Sıfırladığında veya tur bittiğinde sonraki süre 5 dakika olur.
 

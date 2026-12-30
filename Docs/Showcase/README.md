@@ -12,9 +12,9 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 ### Seçki → Yeni · macOS
 
-| [<img src="assets/next/boslugum.webp" width="370" alt="Boş zamanı gösteren şerit ve Başlat düğmesi">](cards/boslugum.md)<br>**[Nova](cards/boslugum.md)** | [<img src="assets/next/dosya-iskelesi.webp" width="370" alt="Dosyalar arasında geçiş ve Önizle düğmesi">](cards/dosya-iskelesi.md)<br>**[Dosya İskelesi](cards/dosya-iskelesi.md)** |
+| [<img src="assets/screens/kart-gorunumu-m114.webp" width="370" alt="Boş zamanı gösteren şerit ve Başlat düğmesi">](cards/boslugum.md)<br>**[Nova](cards/boslugum.md)** | [<img src="assets/screens/kart-gorunumu-m113.webp" width="370" alt="Dosyalar arasında geçiş ve Önizle düğmesi">](cards/dosya-iskelesi.md)<br>**[Dosya İskelesi](cards/dosya-iskelesi.md)** |
 | :---: | :---: |
-| [<img src="assets/next/ortak-saat.webp" width="370" alt="İki şehirde ortak çalışma saati">](cards/ortak-saat.md)<br>**[Ortak Saat](cards/ortak-saat.md)** | [<img src="assets/next/metin-mercegi.webp" width="370" alt="47 kelimelik temsili metin ve Kopyala düğmesi">](cards/metin-mercegi.md)<br>**[Metin Merceği](cards/metin-mercegi.md)** |
+| [<img src="assets/screens/kart-gorunumu-m116.webp" width="370" alt="İki şehirde ortak çalışma saati">](cards/ortak-saat.md)<br>**[Ortak Saat](cards/ortak-saat.md)** | [<img src="assets/screens/kart-gorunumu-m115.webp" width="370" alt="47 kelimelik temsili metin ve Kopyala düğmesi">](cards/metin-mercegi.md)<br>**[Metin Merceği](cards/metin-mercegi.md)** |
 
 *macOS · Örnek verilerle çizilmiş SwiftUI kartları*
 
@@ -104,10 +104,8 @@ Bir satırdaki değişikliği bul. Gerektiğinde kopyaladığın metne geri dön
 
 <a name="hareket"></a>
 
-## Hareketli örnek
+## Hareketli örnekler
 
-[![SwiftUI ile oluşturulan Ders Odak, Müzik ve CPU örneği](assets/next/hareket.webp)](assets/next/ornek.mp4)
+[Nova](assets/screens/kart-hareketi-m114.webp) · [Müzik denetimi](assets/screens/kart-hareketi-m088.webp) · [Günün akışı](assets/screens/kart-hareketi-m006.webp) · [Metin Merceği](assets/screens/kart-hareketi-m115.webp) · [Ay evreleri](assets/screens/kart-hareketi-m097.webp)
 
-**[Sessiz örneği aç](assets/next/ornek.mp4)** · [Sabit kare](assets/next/hareket.webp) · 5 sn
-
-*Örnek verilerle üretilmiş SwiftUI tasarım demosu. Uygulamada ölçülen kare hızını göstermez.*
+Animasyonlar sessizdir. [20 kartın sabit görünümünü ve seçim ölçütlerini incele](Secim.md).

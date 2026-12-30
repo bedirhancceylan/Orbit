@@ -11,7 +11,7 @@
 
 **Çalışma → Dördünü ekle** ile ilk dört kartı birlikte yerleştirebilirsin. Onaydan sonra yalnızca etkin profilde eksik olanlar eklenir. Yer yetmezse düzen değişmez. [PDF Paketi](Showcase/cards/pdf-paketi.md) ve [Palet](Showcase/cards/palet.md) Dosya İskelesi’nin kendi menüsünde yer alır.
 
-Önizlemede örnek veriler kullanılır. [Masaüstünde](Showcase/assets/screens/calisma.webp) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
+Önizlemede örnek veriler kullanılır. [Masaüstünde](Showcase/Masaustu.md) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
 
 Mac kataloğunda 27 ana kart, 73 araç ve 16 Seçki görünümüyle toplam 116 seçenek var. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
 
@@ -32,9 +32,9 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | Ders | Pomodoro, Kronometre, Kum saati, Not, Okuma listesi, Anımsatıcılar, Molalar, Hesap makinesi |
 | Kampüs | Anımsatıcılar, Takvim, Dünya haritası, Polen, Not |
 | Günlük | Takvim, Anımsatıcılar, Hava durumu, Hava kalitesi, Yağış radarı, Haberler, Akıllı ev |
-| [Saat ve sayaç](Previews/Category-time.png) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
+| [Saat ve sayaç](Showcase/assets/screens/katalog-saat-ve-sayac.webp) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
-| [Geliştirme](Previews/Category-code.png) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
+| [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
 | Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Pil sıcaklığı, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |

@@ -10,9 +10,9 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 2. Konunu yaz. Saat simgesinden en son kullanılan 20 farklı konuya ulaşabilirsin. Süreleri doğrudan gir veya odak / mola seçimlerinden birini kullan. 25/5, 50/10 ve 90/15 dakika çiftleri hazırdır. `26:20` girişi 26 dakika 20 saniyedir.
 3. **Odaklan** ile başlat. Duraklama sırasında **Devam et** aynı turu sürdürür. Sıfırladığında o ana kadar çalıştığın süre geçmişte kalır. Mola ve sonraki tur elle başlar. Widget görünmese de sayaç çalışmaya devam eder.
 
-![Ders Odak ayarları](Previews/FocusReady.png)
+[Ders Odak](Showcase/cards/02-ders-odak.md) · [Timer ayarları](Showcase/Arayuz.md)
 
-[Açık görünüm](Previews/FocusLight.png) · [Duraklatılmış tur](Previews/FocusSettings.png) · [Özel süre](Previews/FocusCustom.png) · [Klasik Timer](Previews/Window-TimerEditor.png) · [Pomodoro](Previews/Window-Pomodoro.png)
+<img src="Showcase/assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak kartında fizik çalışmasının bitmesine 14 dakika 36 saniye var.">
 
 ## Konular ve geçmiş
 
@@ -32,9 +32,7 @@ Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **�
 - Örneğin 15 dakika Matematik ve ardından 10 dakika Kimya çalıştın. Toplamı 12 dakikaya indirirsen yalnız 12 dakika Matematik kalır. Düzenleme, gece yarısını geçen bir turun iki güne yayılan tüm bölümlerini kapsar.
 - Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır. [Yakınlar](Showcase/cards/yakinlar.md) ile hesap açmadan çalışma veya mola durumunu paylaşabilirsin. [Özel sunucu hesabında](Accounts.md) paylaşımı açarsan onayladığın arkadaşların bugünkü toplam süreni de görür.
 
-![Dört tur ve üç konulu örnek gün](Previews/FocusHistory.png)
-
-[Önceki gün](Previews/FocusPastDay.png) · [Tur listesi](Previews/FocusSessions.png) · [Kalemle düzenleme](Previews/FocusSessionEdit.png) · [Kayıt sonrası](Previews/FocusRenamed.png)
+[Haftalık çalışma grafiğini incele](Showcase/cards/04-bugunku-calisma.md)
 
 ### Tek turda üç konu
 
