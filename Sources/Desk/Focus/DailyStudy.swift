@@ -58,6 +58,11 @@ enum StudyTime {
 
 struct FocusHistory:View {
     static let size=CGSize(width:510,height:550)
+    nonisolated static func tally(topics:Int,sessions:Int)->String {
+        let left=topics==1 ? "1 topic":"\(topics) topics"
+        let right=sessions==1 ? "1 session":"\(sessions) sessions"
+        return left+"  ·  "+right
+    }
     @ObservedObject var store:FocusStore
     var canEdit=true
     var undoDay:((Date)->Void)?=nil
@@ -173,7 +178,7 @@ struct FocusHistory:View {
                         .accessibilityLabel(StudyTime.spoken(total))
                 }
                 Spacer()
-                Text(orbitText("\(totals.count) konu  ·  \(count) tur","\(totals.count) topics  ·  \(count) sessions"))
+                Text(orbitText("\(totals.count) konu  ·  \(count) tur",Self.tally(topics:totals.count,sessions:count)))
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
             }
             HStack(alignment:.bottom,spacing:6) {

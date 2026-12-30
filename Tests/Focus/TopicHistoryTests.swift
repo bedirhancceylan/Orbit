@@ -299,4 +299,9 @@ extension TopicHistoryTests {
         XCTAssertEqual(store.day(clock.date),["İstatistik":6.375])
         XCTAssertEqual(store.entries(on:clock.date).count,2)
     }
+
+    func testEnglishDayTallyUsesSingularForms() {
+        XCTAssertEqual(FocusHistory.tally(topics:1,sessions:1),"1 topic  ·  1 session")
+        XCTAssertEqual(FocusHistory.tally(topics:0,sessions:2),"0 topics  ·  2 sessions")
+    }
 }
