@@ -1,178 +1,272 @@
 import SwiftUI
 import EventKit
 
-struct WorkReminders: View {
+struct WorkReminders:View {
     enum Action {
-        case tomorrow, complete
-        var name: String { self == .tomorrow ? "Yarına ertele" : "Tamamla" }
+        case tomorrow,complete
+        var name:String {self == .tomorrow ? orbitText("Yarına taşı","Move to tomorrow"):orbitText("Bitir","Complete")}
     }
-    struct Pending: Identifiable {
-        let id = UUID()
-        let reminder: EKReminder
-        let action: Action
+    struct Pending {
+        let id=UUID()
+        let identifier:String
+        let title:String
+        let old:DateComponents?
+        let action:Action
+        let plan:WorkReminderPlan?
     }
-
-    @State private var store: EKEventStore?
-    @State private var items = [EKReminder]()
-    @State private var error = ""
-    @State private var pending: Pending?
-    @State private var loading = false
-    @State private var byPriority = false
-    @State private var token: Any?
-    @State private var generation = UUID()
-
-    var records: [EKReminder] {
-        items.sorted { a,b in
-            if byPriority && a.priority != b.priority {
-                return (a.priority == 0 ? 10 : a.priority) < (b.priority == 0 ? 10 : b.priority)
+    enum Issue {
+        case permission,access,read,write,changed,time
+        var message:String {
+            switch self {
+            case .permission:return orbitText("Anımsatıcılar erişimi kapalı.","Reminders access off.")
+            case .access:return orbitText("Bu liste değiştirilemiyor.","This list is read only.")
+            case .read:return orbitText("Liste okunamadı. Yeniden dene.","Couldn’t read the list. Try again.")
+            case .write:return orbitText("Kaydedilemedi. Önceki değer korundu.","Couldn’t save. Previous value kept.")
+            case .changed:return orbitText("Kayıt değişti. Yeniden gözden geçir.","Reminder changed. Review it again.")
+            case .time:return orbitText("Bu saat yarın kullanılamıyor.","This time is unavailable tomorrow.")
             }
-            return (due(a) ?? .distantFuture) < (due(b) ?? .distantFuture)
         }
     }
 
-    var body: some View {
-        VStack(alignment:.leading, spacing:10) {
+    @State private var store:EKEventStore?
+    @State private var items=[EKReminder]()
+    @State private var issue:Issue?
+    @State private var selected:String?
+    @State private var pending:Pending?
+    @State private var loading=false
+    @State private var byPriority=false
+    @State private var token:Any?
+    @State private var generation=UUID()
+
+    private var records:[EKReminder] {
+        items.sorted {a,b in
+            if byPriority && a.priority != b.priority {
+                return (a.priority==0 ? 10:a.priority)<(b.priority==0 ? 10:b.priority)
+            }
+            let aDate=a.dueDateComponents.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
+            let bDate=b.dueDateComponents.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
+            return aDate<bDate
+        }
+    }
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
             HStack {
-                WorkHeading("Anımsatıcılar","checklist")
+                Text(orbitText("Anımsatıcılar","Reminders")).workType(20,WorkInk.white,.bold)
                 Spacer()
-                if loading { ProgressView().controlSize(.small) }
+                if loading {ProgressView().controlSize(.small)}
                 if store != nil {
-                    Button("Yenile",systemImage:"arrow.clockwise") { refresh() }.labelStyle(.iconOnly)
-                    Button("Kapat") { stop() }
+                    WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true){refresh()}
+                        .disabled(loading || pending != nil)
+                    WorkButton(orbitText("Kapat","Close"),symbol:"xmark",iconOnly:true){stop()}
                 }
             }
-            if store == nil {
-                WorkGuide("checklist","Listeleri görmek için Anımsatıcılar izni gerekir. Bir görevi tamamlama veya erteleme işlemi ayrıca onay ister.")
-                Button("Erişim iste") { Task { await connect() } }
-                    .buttonStyle(.borderedProminent).disabled(loading).frame(maxWidth:.infinity)
-            } else {
-                Picker("Sırala",selection:$byPriority) {
-                    Text("Tarih").tag(false)
-                    Text("Öncelik").tag(true)
-                }.labelsHidden().pickerStyle(.segmented)
-                if items.isEmpty {
-                    WorkGuide("checkmark.circle",loading ? "Yükleniyor…" : "Açık anımsatıcı bulunamadı.")
-                } else {
-                    ScrollView {
-                        LazyVStack {
-                            ForEach(records,id:\.calendarItemIdentifier) { reminder in
-                                row(reminder)
-                            }
+            if let issue {Text(issue.message).workType(13,WorkInk.ember)}
+            if store==nil {
+                Spacer()
+                Image(systemName:"checklist").font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.mint)
+                Text(orbitText("Listelerini görmek için Anımsatıcılar erişimi gerekiyor.",
+                               "Allow Reminders access to see your lists."))
+                    .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .fixedSize(horizontal:false,vertical:true)
+                Spacer()
+                if issue == .permission {
+                    WorkButton(orbitText("Ayarlar","Settings"),WorkInk.ice,symbol:"gearshape"){
+                        if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders"){
+                            NSWorkspace.shared.open(url)
                         }
                     }
+                } else {
+                    WorkButton(orbitText("Erişim iste","Request access"),WorkInk.ice,symbol:"hand.raised") {
+                        Task {await connect()}
+                    }.disabled(loading)
+                }
+            } else if let pending {
+                confirmation(pending)
+            } else {
+                Picker(orbitText("Sırala","Sort"),selection:$byPriority) {
+                    Text(orbitText("Tarih","Due date")).tag(false)
+                    Text(orbitText("Öncelik","Priority")).tag(true)
+                }.labelsHidden().pickerStyle(.segmented)
+                if items.isEmpty {
+                    Spacer()
+                    if !loading,issue==nil {
+                        Label(orbitText("Hepsi tamam","All done"),systemImage:"checkmark.circle")
+                            .workType(18,WorkInk.mint,.semibold)
+                    }
+                    Spacer()
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment:.leading,spacing:10) {
+                            ForEach(records,id:\.calendarItemIdentifier){row($0)}
+                        }.padding(.trailing,5)
+                    }
                 }
             }
-            if !error.isEmpty { Text(error).font(.caption).foregroundStyle(.orange) }
         }
         .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)) { _ in
-            if store != nil && pending == nil { refresh() }
+            if store != nil,pending==nil {refresh()}
         }
-        .onDisappear { stop() }
-        .alert("Anımsatıcı değiştirilsin mi?", isPresented:Binding(get:{ pending != nil },set:{ if !$0 { pending = nil } }),presenting:pending) { op in
-            Button("Vazgeç",role:.cancel) {}
-            Button(op.action.name) { apply(op) }
-        } message: { op in Text("“\(op.reminder.title ?? "")” için değişiklik Anımsatıcılar’a kaydedilecek.") }
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+            if store != nil {
+                if !permitted() {return}
+                if pending==nil {refresh()}
+            } else if issue == .permission,EKEventStore.authorizationStatus(for:.reminder) == .fullAccess {issue=nil}
+        }
+        .workHideSensitive{stop()}
+        .onDisappear{stop()}
     }
 
-    private func due(_ reminder:EKReminder) -> Date? {
-        guard let components = reminder.dueDateComponents else { return nil }
-        return (components.calendar ?? .current).date(from:components)
-    }
-
-    func row(_ reminder: EKReminder) -> some View {
-        let readOnly = reminder.calendar?.allowsContentModifications != true
-        return HStack {
-            Button("Tamamla",systemImage:"circle") { pending = Pending(reminder:reminder,action:.complete) }
-                .labelStyle(.iconOnly).disabled(readOnly)
-            VStack(alignment:.leading,spacing:3) {
-                Text(reminder.title ?? "Başlıksız").lineLimit(2)
-                HStack(spacing:4) {
-                    Text(reminder.calendar?.title ?? "").lineLimit(1).foregroundStyle(.secondary)
-                    if let date = due(reminder) {
-                        let timed = reminder.dueDateComponents?.hour != nil
-                        let late = timed ? date < Date() : date < Calendar.current.startOfDay(for:.now)
-                        Text(date.formatted(date:.abbreviated,time:timed ? .shortened : .omitted))
-                            .foregroundStyle(late ? Color.red : Color.secondary)
+    private func row(_ reminder:EKReminder)->some View {
+        let key=reminder.calendarItemIdentifier
+        let title=reminder.title ?? orbitText("Başlıksız","Untitled")
+        let readOnly=reminder.calendar?.allowsContentModifications != true
+        return VStack(alignment:.leading,spacing:7) {
+            Button {selected=selected==key ? nil:key} label:{
+                HStack {
+                    Image(systemName:readOnly ? "lock":"circle")
+                        .foregroundStyle(selected==key ? WorkInk.mint:WorkInk.gray)
+                        .font(.system(size:16))
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(title).workType(16,WorkInk.white,.semibold)
+                        HStack(spacing:5) {
+                            if reminder.priority>0 {
+                                Image(systemName:"flag.fill").foregroundStyle(WorkInk.gold)
+                                    .accessibilityLabel(orbitText("Öncelik","Priority")+" \(reminder.priority)")
+                            }
+                            if let date=reminder.dueDateComponents,let label=WorkReminderPlan.label(date) {
+                                Text(label).workType(13,WorkReminderPlan.late(date,at:.now) ? WorkInk.ember:WorkInk.gray)
+                                    .layoutPriority(1)
+                            }
+                            Text(reminder.calendar?.title ?? "").workType(13,WorkInk.gray)
+                        }
                     }
-                }.font(.caption2)
+                    Spacer(minLength:3)
+                    Image(systemName:selected==key ? "chevron.up":"chevron.down").foregroundStyle(WorkInk.gray)
+                }.contentShape(Rectangle())
+            }.buttonStyle(ClockPressure()).help(title)
+            if selected==key {
+                if readOnly {Text(Issue.access.message).workType(13,WorkInk.gray)}
+                else {
+                    HStack {
+                        WorkButton(Action.complete.name,WorkInk.mint,symbol:"checkmark"){prepare(reminder,.complete)}
+                        WorkButton(Action.tomorrow.name,symbol:"calendar.badge.clock"){prepare(reminder,.tomorrow)}
+                    }.disabled(loading)
+                }
             }
-            Spacer()
-            Button("Yarına ertele",systemImage:"calendar.badge.clock") { pending = Pending(reminder:reminder,action:.tomorrow) }
-                .labelStyle(.iconOnly).disabled(readOnly)
-        }.padding(7).workCard()
-    }
-
-    func connect() async {
-        loading = true
-        let key = UUID()
-        generation = key
-        let candidate = EKEventStore()
-        do {
-            let granted = try await candidate.requestFullAccessToReminders()
-            guard key == generation else { return }
-            guard granted else { error = "Anımsatıcılar izni verilmedi."; loading = false; return }
-            store = candidate
-            refresh()
-        } catch {
-            self.error = error.localizedDescription
-            loading = false
+            Divider()
         }
     }
 
-    func refresh() {
-        guard let store else { return }
-        if let token { store.cancelFetchRequest(token) }
-        error = ""
-        loading = true
-        let key = UUID()
-        generation = key
-        let query = store.predicateForReminders(in:nil)
-        token = store.fetchReminders(matching:query) { values in
+    private func confirmation(_ op:Pending)->some View {
+        VStack(alignment:.leading,spacing:12) {
+            Spacer(minLength:1)
+            ScrollView {
+                Text(op.title).font(.system(size:18,weight:.semibold)).foregroundStyle(WorkInk.white)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(maxHeight:84)
+            if let target=op.plan?.target,let label=WorkReminderPlan.label(target) {
+                if let old=op.old,let oldLabel=WorkReminderPlan.label(old) {Text(oldLabel).workType(14,WorkInk.gray)}
+                Label(label,systemImage:"arrow.right").workType(17,WorkInk.mint,.semibold)
+            } else {
+                Text(orbitText("Tamamlandı olarak işaretlensin mi?","Mark this reminder as complete?"))
+                    .workType(15,WorkInk.gray)
+            }
+            Spacer(minLength:3)
+            HStack {
+                WorkButton(orbitText("Vazgeç","Cancel")){pending=nil;refresh()}
+                WorkButton(op.action.name,WorkInk.mint){apply(op)}
+            }
+        }
+    }
+
+    private func connect() async {
+        guard !loading,store==nil else{return}
+        loading=true
+        let key=UUID()
+        generation=key
+        let candidate=EKEventStore()
+        if EKEventStore.authorizationStatus(for:.reminder) == .notDetermined {
+            _=try? await candidate.requestFullAccessToReminders()
+        }
+        guard key==generation,permitted() else{return}
+        store=candidate
+        refresh()
+    }
+    private func permitted()->Bool {
+        guard EKEventStore.authorizationStatus(for:.reminder) == .fullAccess else {
+            stop()
+            issue = .permission
+            return false
+        }
+        return true
+    }
+    private func refresh() {
+        guard let store,permitted() else{return}
+        if let token {store.cancelFetchRequest(token)}
+        issue=nil
+        loading=true
+        let key=UUID()
+        generation=key
+        token=store.fetchReminders(matching:store.predicateForReminders(in:nil)) {values in
             DispatchQueue.main.async {
-                guard key == generation else { return }
-                if values == nil { error = "Liste okunamadı." }
-                items = (values ?? []).filter { !$0.isCompleted }
-                loading = false
-                token = nil
+                guard key==generation,permitted() else{return}
+                loading=false
+                token=nil
+                guard let values else {items=[];issue = .read;return}
+                items=values.filter{!$0.isCompleted}
             }
         }
     }
-
-    func stop() {
-        generation = UUID()
-        if let token { store?.cancelFetchRequest(token) }
-        token = nil
-        store = nil
-        pending = nil
-        items = []
-        loading = false
-        error = ""
+    private func stop() {
+        generation=UUID()
+        if let token {store?.cancelFetchRequest(token)}
+        token=nil
+        store=nil
+        pending=nil
+        selected=nil
+        items=[]
+        loading=false
+        issue=nil
     }
-
-    func apply(_ operation: Pending) {
-        guard let store, let item = store.calendarItem(withIdentifier:operation.reminder.calendarItemIdentifier) as? EKReminder,
-              item.calendar?.allowsContentModifications == true else { error = "Bu liste değiştirilemiyor."; return }
-        let oldDate = item.dueDateComponents
-        let oldState = item.isCompleted
-        if operation.action == .complete {
-            item.isCompleted = true
-        } else {
-            let calendar = Calendar.current
-            guard let tomorrow = calendar.date(byAdding:.day,value:1,to:.now) else { return }
-            var target = calendar.dateComponents([.year,.month,.day],from:tomorrow)
-            target.calendar = calendar
-            target.hour = oldDate?.hour
-            target.minute = oldDate?.minute
-            target.timeZone = oldDate?.timeZone
-            item.dueDateComponents = target
+    private func prepare(_ reminder:EKReminder,_ action:Action) {
+        let plan=action == .tomorrow ? WorkReminderPlan(now:.now,original:reminder.dueDateComponents):nil
+        guard action != .tomorrow || plan != nil else{issue = .time;return}
+        issue=nil
+        pending=Pending(identifier:reminder.calendarItemIdentifier,title:reminder.title ?? orbitText("Başlıksız","Untitled"),
+                        old:reminder.dueDateComponents,action:action,plan:plan)
+    }
+    private func apply(_ op:Pending) {
+        guard pending?.id==op.id,let store,permitted() else{return}
+        pending=nil
+        guard let item=store.calendarItem(withIdentifier:op.identifier) as? EKReminder,
+              item.calendar?.allowsContentModifications==true,!item.isCompleted else {
+            issue = .access
+            return
         }
+        guard (item.title ?? orbitText("Başlıksız","Untitled"))==op.title,
+              item.dueDateComponents==op.old else {
+            prepare(item,op.action)
+            issue = .changed
+            return
+        }
+        if op.action == .tomorrow {
+            guard let current=WorkReminderPlan(now:.now,original:item.dueDateComponents) else {issue = .time;return}
+            guard current==op.plan else {
+                prepare(item,.tomorrow)
+                issue = .changed
+                return
+            }
+            item.dueDateComponents=current.target
+        } else {item.isCompleted=true}
         do {
             try store.save(item,commit:true)
+            selected=nil
             refresh()
         } catch {
-            item.dueDateComponents = oldDate
-            item.isCompleted = oldState
-            self.error = error.localizedDescription
+            item.dueDateComponents=op.old
+            item.isCompleted=false
+            issue = .write
         }
     }
 }

@@ -76,6 +76,12 @@ Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya
 
 Bir görseli küçültüp yeni dosya olarak kaydet veya bir PDF’den yalnızca seçtiğin sayfanın görselini çıkar.
 
+### [Anımsatıcılar](Animsaticilar.md) · macOS
+
+[<img src="assets/screens/animsaticilar.png" width="320" alt="Örnek listede 29 Aralık Salı günü saat 16:00’da Kitabı iade et ve 18:30’da Çiçekleri sula anımsatıcıları görünüyor.">](Animsaticilar.md)
+
+Açık anımsatıcılarını tarihe veya önceliğe göre sırala. Bir işi tamamla ya da saatini koruyarak yarına taşı.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek
