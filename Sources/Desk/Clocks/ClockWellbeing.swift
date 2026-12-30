@@ -247,10 +247,14 @@ extension ClockTile {
                 VStack(spacing:5) {
                     ZStack(alignment:.bottom) {
                         RoundedRectangle(cornerRadius:4).fill(C.plate)
-                        RoundedRectangle(cornerRadius:4).fill(index==6 ? C.ice:C.ice.opacity(0.65))
-                            .frame(height:31*CGFloat(values[index])/CGFloat(limit))
+                        if values[index]==0 {
+                            RoundedRectangle(cornerRadius:4).strokeBorder(C.gray.opacity(0.82),lineWidth:1)
+                        } else {
+                            RoundedRectangle(cornerRadius:4).fill(index==6 ? C.ice:C.ice.opacity(0.65))
+                                .frame(height:31*CGFloat(values[index])/CGFloat(limit))
+                        }
                     }.frame(height:31)
-                    Text(date.formatted(.dateTime.weekday(.narrow).locale(locale))).clockType(11,index==6 ? C.ice:C.gray)
+                    Text(date.formatted(.dateTime.weekday(.narrow).locale(locale))).clockType(12,index==6 ? C.ice:C.gray)
                 }.accessibilityElement().accessibilityLabel(label).help(label)
             }
         }.frame(height:50,alignment:.bottom)

@@ -94,39 +94,63 @@ private struct SystemLists: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label(kind.name, systemImage: kind.icon).font(.headline)
+                Label(kind.localizedToolName, systemImage: kind.icon)
+                    .font(.system(size:17,weight:.semibold)).foregroundStyle(ClockInk.white)
                 Spacer()
                 if kind == .servers {
-                    Button(commonPorts ? "Geliştirme" : "Tüm TCP") { commonPorts.toggle() }
-                        .controlSize(.small).help("Sık kullanılan geliştirme portlarına filtrele")
+                    let scope=commonPorts ? orbitText("Geliştirme","Development"):orbitText("Tüm TCP","All TCP")
+                    Button {commonPorts.toggle()} label:{
+                        Text(scope).font(.system(size:13,weight:.semibold)).foregroundStyle(ClockInk.ice)
+                            .padding(.horizontal,10).frame(minHeight:28)
+                            .background(ClockInk.ice.opacity(0.12),in:Capsule()).contentShape(Capsule())
+                    }.buttonStyle(ClockPressure())
+                        .help(commonPorts ? orbitText("Tüm TCP","All TCP"):
+                              orbitText("Sık kullanılan geliştirme portlarına filtrele","Filter to common development ports"))
                 }
             }
-                SystemSample(every: 10, read: {
-                    SR.command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()),
-                                                 "-iTCP", "-sTCP:LISTEN", "-Fpcn"]).map(SR.listeners)
-                }) { listeners, _ in
-                    let rows = (listeners ?? []).filter { !commonPorts || isDevPort($0.port) }
-                    if rows.isEmpty { Text("Görünen TCP dinleyicisi yok.").foregroundStyle(.secondary) }
-                    ScrollView {
-                        VStack(spacing: 8) {
-                            ForEach(rows, id: \.self) { item in
-                                HStack {
-                                    Text(String(item.port)).font(.system(.body, design: .monospaced).bold())
-                                        .foregroundStyle(.tint).frame(width: 52, alignment: .leading)
-                                    Text(item.program)
-                                    Spacer()
-                                    Text(item.address).font(.caption).foregroundStyle(.secondary)
-                                    if let url = item.url {
-                                        Button { NSWorkspace.shared.open(url) } label: {
-                                            Image(systemName: "arrow.up.right.square")
-                                        }.buttonStyle(.plain).help("Tarayıcıda aç · " + url.absoluteString)
-                                    }
-                                }.help("PID \(item.pid)")
-                            }
-                        }.padding(.trailing, 5)
-                    }
-                }
+            SystemSample(every: 10, read: {
+                SR.command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()),
+                                             "-iTCP", "-sTCP:LISTEN", "-Fpcn"]).map(SR.listeners)
+            }) { listeners, _ in
+                serverRows(listeners)
+            }
         }.lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func serverRows(_ listeners:[SR.Listener]?)->some View {
+        if let listeners {
+            let rows=listeners.filter { !commonPorts || isDevPort($0.port) }
+            if rows.isEmpty {
+                Text(orbitText("Görünen TCP dinleyicisi yok.","No visible TCP listeners."))
+                    .foregroundStyle(ClockInk.gray)
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(rows, id: \.self) { item in
+                            HStack {
+                                Text(String(item.port)).font(.system(.body, design: .monospaced).bold())
+                                    .foregroundStyle(ClockInk.ice).frame(width:52,alignment:.leading)
+                                Text(item.program).foregroundStyle(ClockInk.white).truncationMode(.middle)
+                                Spacer(minLength:1)
+                                Text(item.address).font(.system(size:12,weight:.medium))
+                                    .foregroundStyle(ClockInk.gray).truncationMode(.middle)
+                                if let url = item.url {
+                                    Button { NSWorkspace.shared.open(url) } label: {
+                                        Image(systemName:"arrow.up.right.square")
+                                            .foregroundStyle(ClockInk.ice)
+                                            .frame(width:28,height:28).contentShape(Rectangle())
+                                    }.buttonStyle(ClockPressure())
+                                        .accessibilityLabel(orbitText("Tarayıcıda aç","Open in browser")+" · "+url.absoluteString)
+                                        .help(orbitText("Tarayıcıda aç","Open in browser")+" · "+url.absoluteString)
+                                }
+                            }.help("PID \(item.pid)")
+                        }
+                    }.padding(.trailing, 5)
+                }
+            }
+        } else {
+            Text(SystemText.unavailable).foregroundStyle(ClockInk.ember)
+        }
     }
     private func isDevPort(_ port: Int) -> Bool {
         [80, 443, 3000, 3001, 3306, 4000, 4173, 4200, 5000, 5173, 5174, 5432, 6379, 8000,

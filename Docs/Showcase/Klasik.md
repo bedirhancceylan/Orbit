@@ -18,6 +18,8 @@
 
 **İnci ve Gece** · Kum saati, Mac’im ve Kır evi gibi kartların başlıkları ile müzik örneğindeki parça bilgileri kartın rengine uyar. Örneğin açık renkli bir kart seçtiğinde macOS koyu modda kalsa bile başlığı koyu renkte okuyabilirsin.
 
+**Dünya haritası** · Yerel saatle başka bir şehrin saatini karşılaştır. İstanbul’da pazartesi sabahı New York’ta hâlâ pazar günüyse New York’un yanında **Dün** görünür. Erişilebilirlik etiketi günün tam tarihini içerir.
+
 ## Saatler ve çalışma
 
 <img src="../Previews/Window-Timer-Pair.png" width="524" alt="Klasik Timer için iki farklı boyut">

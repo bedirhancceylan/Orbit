@@ -20,10 +20,10 @@ struct SystemThumbnail: View {
             SensorTool(kind:kind,data:SystemPreview.sample)
         case .servers:
             VStack(spacing:10) {
-                header("TCP",mint)
-                line("chevron.left.forwardslash.chevron.right","localhost:3000","Node",mint)
-                line("terminal","localhost:8080","Python",sky)
-            }
+                header("TCP",ClockInk.mint)
+                line("chevron.left.forwardslash.chevron.right","localhost:3000","Node",ClockInk.mint)
+                line("terminal","localhost:8080","Python",ClockInk.ice)
+            }.foregroundStyle(ClockInk.white)
         case .github,.git,.pulls: repository
         case .uptime: uptime
         case .terminal,.compare: code

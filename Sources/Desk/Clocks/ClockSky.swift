@@ -71,6 +71,31 @@ struct ClockPlace:Identifiable {
     }
 }
 
+// Project the same instant onto each civil calendar. Subtracting the UTC
+// offsets alone cannot determine whether either city has crossed midnight.
+struct ClockMapDay {
+    let difference:Int
+    let fullDate:String
+
+    init(at instant:Date,in zone:TimeZone,relativeTo local:TimeZone) {
+        func day(_ location:TimeZone)->Int {
+            let offset=Double(location.secondsFromGMT(for:instant))
+            return Int(floor((instant.timeIntervalSince1970+offset)/86_400))
+        }
+        difference=day(zone)-day(local)
+        fullDate=OrbitFormat.current.date(instant,zone:zone,template:"EEEE d MMMM y")
+    }
+
+    var badge:String? {
+        switch difference {
+        case 0:return nil
+        case -1:return orbitText("Dün","Yesterday")
+        case 1:return orbitText("Yarın","Tomorrow")
+        default:return (difference>0 ? "+":"−")+String(abs(difference))+orbitText(" gün"," days")
+        }
+    }
+}
+
 extension ClockTile {
     @ViewBuilder func skyCard(_ now:Date)->some View {
         if let city=ClockPlace.resolve(tile.options) {
@@ -228,9 +253,15 @@ extension ClockTile {
     private func map(_ now:Date,city:ClockPlace)->some View {
         let sky=ClockSun(now)
         let daylight=sky.elevation(city.lat,city.lon)>0
-        return VStack(spacing:12) {
+        let local=TimeZone.current
+        let selectedDay=ClockMapDay(at:now,in:city.zone,relativeTo:local)
+        return VStack(spacing:9) {
             HStack {
-                Text(orbitText("Dünya","World")).clockType(20)
+                VStack(alignment:.leading,spacing:1) {
+                    Text(orbitText("Dünya","World")).clockType(18)
+                    Text(orbitText("Yerel saat","Local time")+" · "+time(now,zone:local))
+                        .clockType(13,C.gray,.medium)
+                }
                 Spacer()
                 Text("UTC  "+time(now,zone:.gmt)).clockType(16,C.gray,.medium)
             }
@@ -240,15 +271,22 @@ extension ClockTile {
                 placeMenu(city)
                 Spacer(minLength:3)
                 Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").foregroundStyle(daylight ? C.gold:C.violet)
-                Text(time(now,zone:city.zone)).clockType(22)
+                VStack(alignment:.trailing,spacing:0) {
+                    Text(time(now,zone:city.zone)).clockType(22)
+                    if let badge=selectedDay.badge {Text(badge).clockType(12,C.ice,.medium)}
+                }.accessibilityElement(children:.ignore)
+                    .accessibilityLabel(city.title+" · "+selectedDay.fullDate+" · "+time(now,zone:city.zone))
             }
             HStack(spacing:2) {
                 ForEach([6,10,17],id:\.self) {i in
                     let city=ClockPlace.places[i]
-                    VStack(spacing:3) {
+                    let day=ClockMapDay(at:now,in:city.zone,relativeTo:local)
+                    VStack(spacing:1) {
                         Text(city.title).clockType(13,C.gray,.medium)
                         Text(time(now,zone:city.zone)).clockType(19)
-                    }.frame(maxWidth:.infinity).accessibilityElement(children:.combine)
+                        Text(day.badge ?? "").clockType(12,C.ice,.medium).frame(height:15)
+                    }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
+                        .accessibilityLabel(city.title+" · "+day.fullDate+" · "+time(now,zone:city.zone))
                 }
             }
         }.frame(width:306)

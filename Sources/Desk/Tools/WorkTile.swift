@@ -215,8 +215,9 @@ struct WorkNote:View {
             ForEach(papers.indices,id:\.self){i in
                 Button {tile.options["paper"]=String(i)} label:{
                     Circle().fill(papers[i]).frame(width:15,height:15)
-                        .padding(3).overlay(Circle().stroke(i==paper ? WorkInk.white:.clear,lineWidth:1.4))
-                        .padding(2).contentShape(Rectangle())
+                        .overlay(Circle().strokeBorder(WorkInk.gray,lineWidth:1))
+                        .padding(3).overlay(Circle().stroke(i==paper ? WorkInk.white:.clear,lineWidth:1.5))
+                        .frame(width:28,height:28).contentShape(Rectangle())
                 }.buttonStyle(ClockPressure()).accessibilityLabel(orbitText("Renk","Color")+" \(i+1)")
                     .accessibilityAddTraits(i==paper ? .isSelected:[])
             }
