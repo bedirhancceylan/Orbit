@@ -73,18 +73,18 @@ struct GapCounterStrip: View {
     private var time: String { Self.clock(counter.remaining ?? floor(counter.elapsed)) }
     private var elapsed: String {
         let value = Self.clock(floor(counter.elapsed))
-        return orbitText("\(value) geçti", "\(value) elapsed")
+        guard let fraction = counter.fraction else { return orbitText("\(value) geçti", "\(value) elapsed") }
+        // The share belongs to the time that has passed, not to the time left.
+        let share = OrbitFormat.current.percent((fraction * 100).rounded(.down))
+        return orbitText("\(value) geçti · \(share)", "\(value) elapsed · \(share)")
     }
     private var subtitle: String {
         guard counter.duration != nil else { return counter.label.isEmpty ? orbitText("Geçen süre", "Elapsed time") : counter.label }
         return counter.label.isEmpty ? elapsed : counter.label + " · " + elapsed
     }
     private var progress: String {
-        guard let fraction = counter.fraction else {
-            return orbitText("\(counter.laps.count) tur", counter.laps.count == 1 ? "1 lap" : "\(counter.laps.count) laps")
-        }
-        let share = OrbitFormat.current.percent((fraction * 100).rounded(.down))
-        return orbitText("kaldı · \(share)", "left · \(share)")
+        guard counter.fraction == nil else { return orbitText("kaldı", "left") }
+        return orbitText("\(counter.laps.count) tur", counter.laps.count == 1 ? "1 lap" : "\(counter.laps.count) laps")
     }
 
     /// What happens next, and when.

@@ -30,6 +30,7 @@ struct NetworkTrafficFace: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
     @State private var showing = false
     @AppStorage("Orbit.Network.Minute") private var minute = false
 
@@ -135,7 +136,7 @@ struct NetworkTrafficFace: View {
                 Path { path in
                     path.move(to: .init(x: 0, y: 3))
                     path.addLine(to: .init(x: 18, y: 3))
-                }.stroke(style: .init(lineWidth: 1.7, lineCap: .round, dash: incoming ? [] : [4, 3]))
+                }.stroke(style: .init(lineWidth: 1.7, lineCap: .round, dash: incoming || !apart ? [] : [4, 3]))
                     .frame(width: 18, height: 6).padding(.leading, 2)
             }
         }.font(.system(size: compact ? 12 : 13, weight: .semibold))
