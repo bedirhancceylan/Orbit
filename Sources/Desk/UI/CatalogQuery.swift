@@ -77,6 +77,7 @@ struct CatalogQuery {
 private extension CatalogEntry {
     var sharedSearchNames:[String] {
         switch self {
+        case .ink(.gap):return ["Boşluğum","Focus Window"]
         case .panel(.timer),.ink(.timer):return ["Sayaç","Timer","Zamanlayıcı"]
         case .panel(.network),.tool(.network),.ink(.network):return ["Ağ etkinliği","Network Activity"]
         case .panel(.three),.ink(.tasks):return ["Bugünün Üçü","Today’s Three"]

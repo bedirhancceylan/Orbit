@@ -45,7 +45,7 @@ Saat 14.00’te Fizik, 14.10’da Matematik çalışmaya başladın. 14.15’te 
 
 ### Bir saniyeden kısa çalışmalar
 
-Boşluğum’da 0,4 saniye çalışıp turu bitirirsen geçmişte **<1 sn** görürsün. Kayıtta 0,4 saniye korunur. Ayrı zamanlarda 0,6 ve 0,7 saniye çalıştıysan toplam 1,3 saniyedir ve ekranda **1 sn** görünür. Hiç çalışma süresi geçmediyse yeni kayıt oluşmaz.
+[Nova](Showcase/cards/boslugum.md) kartında 0,4 saniye çalışıp turu bitirirsen geçmişte **<1 sn** görürsün. Kayıtta 0,4 saniye korunur. Ayrı zamanlarda 0,6 ve 0,7 saniye çalıştıysan toplam 1,3 saniyedir ve ekranda **1 sn** görünür. Hiç çalışma süresi geçmediyse yeni kayıt oluşmaz.
 
 ### Duraklatırken konuyu değiştirmek
 

@@ -10,13 +10,13 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 ### Seçki → Yeni · macOS
 
-| [<img src="assets/next/boslugum.webp" width="370" alt="Boş zamanı gösteren şerit ve Başlat düğmesi">](cards/boslugum.md)<br>**[Boşluğum](cards/boslugum.md)** | [<img src="assets/next/dosya-iskelesi.webp" width="370" alt="Dosyalar arasında geçiş ve Önizle düğmesi">](cards/dosya-iskelesi.md)<br>**[Dosya İskelesi](cards/dosya-iskelesi.md)** |
+| [<img src="assets/next/boslugum.webp" width="370" alt="Boş zamanı gösteren şerit ve Başlat düğmesi">](cards/boslugum.md)<br>**[Nova](cards/boslugum.md)** | [<img src="assets/next/dosya-iskelesi.webp" width="370" alt="Dosyalar arasında geçiş ve Önizle düğmesi">](cards/dosya-iskelesi.md)<br>**[Dosya İskelesi](cards/dosya-iskelesi.md)** |
 | :---: | :---: |
 | [<img src="assets/next/ortak-saat.webp" width="370" alt="İki şehirde ortak çalışma saati">](cards/ortak-saat.md)<br>**[Ortak Saat](cards/ortak-saat.md)** | [<img src="assets/next/metin-mercegi.webp" width="370" alt="47 kelimelik temsili metin ve Kopyala düğmesi">](cards/metin-mercegi.md)<br>**[Metin Merceği](cards/metin-mercegi.md)** |
 
 *macOS · Örnek verilerle çizilmiş SwiftUI kartları*
 
-- **[Boşluğum](cards/boslugum.md)** — Sıradaki ders 30 dakika sonra mı? İki dakika pay bırakan Boşluğum’da 25 dakikalık bir odak turu başlat.
+- **[Nova](cards/boslugum.md)** — Dersine 30 dakika mı kaldı? Nova iki dakika hazırlık payı bırakır. 25 dakikalık bir tur başlat veya **Tura git** ile yarım bıraktığın turu aç.
 - **[Dosya İskelesi](cards/dosya-iskelesi.md)** — Farklı klasörlerdeki dosyaları bir araya getir. Quick Look ile doğru dosyayı bulup kullanacağın uygulamaya sürükle. İskeleden kaldırdığın dosya kendi klasöründe kalır.
 - **[Ortak Saat](cards/ortak-saat.md)** — İki şehir için ortak çalışma saatini bul. Bir saati seçip iki şehirdeki karşılığını tek seferde kopyala.
 - **[Metin Merceği](cards/metin-mercegi.md)** — Bir görseli veya kopyalamaya izin veren PDF’yi karta bırak. Mac’inde çıkarılan metni sayfa sayfa kontrol et, istediğin bölümü kopyala.
@@ -33,7 +33,7 @@ Uzun bir indirme için süre ayır. Mac’in boşta uykuya geçmesini geçici ol
 
 ### [Kart ekle · 116 Mac ve 47 Windows görünümü](KartGorunumleri.md)
 
-[<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Boşluğum · Kullanılabilir pencere, seçilen odak ve derse kalan pay">](KartGorunumleri.md) [<img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">](KartGorunumleri.md)
+[<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · Kullanılabilir pencere, seçilen odak ve derse kalan pay">](KartGorunumleri.md) [<img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">](KartGorunumleri.md)
 
 *SwiftUI ve Swing · Örnek veriler · [96 Mac ayrıntısı](KatalogOrnekleri.md)*
 

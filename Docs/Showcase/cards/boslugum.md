@@ -1,16 +1,18 @@
-# Boşluğum
+<a id="boşluğum"></a>
 
-**macOS · Ders → Boşluğum** · [Kart dizini](../README.md#kartlar)
+# Nova
 
-<img src="../assets/cards/boslugum.png" width="320" alt="Saat 00.19. Boşluğum 01.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
+**macOS · Ders → Nova** · [Kart dizini](../README.md#kartlar)
+
+<img src="../assets/cards/boslugum.png" width="320" alt="Saat 00.19. Nova 01.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
 
 *Orbit’in macOS önizlemesi · Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-en.png)*
 
-**Ders aranda ne kadar zaman var?** Boşluğum’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
+**Ders aranda ne kadar zaman var?** Nova’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
 ## İki ders arasında 25 dakika
 
-1. **Kart ekle → Ders** bölümünde **Boşluğum**’un yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
+1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
 2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 00.19’da başlayan turun bitişi 00.44 olarak görünür.
 3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 00.46’da bitecek şekilde devam eder.
 
@@ -19,6 +21,16 @@
 <img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="00.19 ile 00.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
 
 *macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
+
+## Başka bir tur duraklatılmışsa
+
+<img src="../assets/cards/nova-diger-tur.png" width="320" alt="Nova’da 26 dk seçili. Diğer tur duraklatıldı yazısı ve Tura git düğmesi görünüyor.">
+
+*Orbit’in macOS kartı · İki örnek çalışma kartından biri duraklatılmış.*
+
+Nova’da **26 dk** seçtin. **Diğer tur duraklatıldı** yazıyorsa başka bir kartta yarım bıraktığın bir tur var. **Tura git** ile o kartı aç. Tur duraklatılmış kalır ve Nova’daki seçimin değişmez.
+
+Diğer kartta çalışmaya devam edebilir veya turu bitirebilirsin. Tur bittiğinde Nova’ya dön. Aralığa hâlâ 26 dakika sığıyorsa **Başlat**’a bas. Daha az zaman kaldıysa uygun süreyi seç. Nova kendiliğinden başlamaz.
 
 ## Erken bitirirsen ne kaydedilir?
 
@@ -37,11 +49,15 @@ Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Ör
 Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 
 <details>
-<summary>Focus Window · English</summary>
+<summary>Nova · English</summary>
 
-**How much time do you have?** Pick a focus window and keep your plans in sight. Pause and resume on the same timeline.
+**How much time do you have?** Choose a session that fits before your next event. Pause and resume on the same timeline.
 
-<img src="../assets/cards/boslugum-en.png" width="320" alt="Focus Window on macOS with 52 minutes free and a 25-minute session selected.">
+<img src="../assets/cards/boslugum-en.png" width="320" alt="Nova on macOS with 52 minutes free and a 25-minute session selected.">
+
+<img src="../assets/cards/nova-diger-tur-en.png" width="320" alt="Nova with 26 minutes selected, Other session paused and a View session button.">
+
+**Other session paused** means you left a session on another card. Choose **View session** to open that card. It stays paused and Nova keeps your selection. Once you finish the other session, return to Nova, check how much time still fits and choose **Start**.
 
 </details>
 

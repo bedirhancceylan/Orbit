@@ -10,7 +10,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         switch self {
         case .overlap:return ("Ortak Saat","Shared Hours")
         case .lens:return ("Metin Merceği","Text Lens")
-        case .gap:return ("Boşluğum","Focus Window")
+        case .gap:return ("Nova","Nova")
         case .shelf:return ("Dosya İskelesi","File Dock")
         case .tasks:return ("Bugünün Üçü · kitaplar","Today’s Three · Books")
         case .upcoming:return ("Sıradaki ve teslimler","Upcoming & Deadlines")

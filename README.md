@@ -1,6 +1,6 @@
 # Orbit
 
-[![Orbit · Boşluğum ve Dosya İskelesi kartları](Docs/Showcase/assets/next/orbit.webp)](Docs/Showcase/README.md)
+[![Orbit · Nova ve Dosya İskelesi kartları](Docs/Showcase/assets/next/orbit.webp)](Docs/Showcase/README.md)
 
 *macOS · Örnek veriler · [Hareketli tasarım örneği](Docs/Showcase/README.md#hareket)*
 
@@ -8,7 +8,7 @@ Bir işe başlamak için gerekenleri masaüstüne yerleştir. **Ders Odak** ile 
 
 [Kartlara göz at](Docs/Showcase/README.md) · [Mac’e kur](Docs/Distribution.md) · [Windows’ta başla](Windows/README.md) · [Windows kartlarını incele](Docs/Showcase/WindowsKartlari.md)
 
-Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var. Mac’te **Seçki → Yeni** altında Boşluğum, Dosya İskelesi, Ortak Saat ve Metin Merceği’ni bulabilirsin.
+Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçeneği var. Mac’te **Seçki → Yeni** altında Nova, Dosya İskelesi, Ortak Saat ve Metin Merceği’ni bulabilirsin.
 
 ## İlk düzenini kur
 
@@ -18,7 +18,7 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçe
 
 ## Bir sonraki işine geç
 
-- **[Boşluğum](Docs/Showcase/cards/boslugum.md) · macOS** — Takviminde sıradaki etkinliğe kadar ne kadar zaman kaldığını gör. Bu aralığa sığan bir sayacı karttan başlat.
+- **[Nova](Docs/Showcase/cards/boslugum.md) · macOS** — Takviminde sıradaki etkinliğe kadar ne kadar zaman kaldığını gör. Bu aralığa sığan bir sayacı karttan başlat.
 - **[Dosya İskelesi](Docs/Showcase/cards/dosya-iskelesi.md) · macOS** — Finder’dan dosyalarını bırak. Birini seçip **Önizle** ile kontrol et, sonra çalıştığın uygulamaya sürükle. Görsellerle korumasız PDF’leri [tek bir PDF’ye](Docs/Showcase/cards/pdf-paketi.md) dönüştür veya bir görselden [beş renkli bir palet](Docs/Showcase/cards/palet.md) çıkar.
 - **[Ortak Saat](Docs/Showcase/cards/ortak-saat.md) · macOS** — İki şehrin çalışma saatlerini karşılaştır. Şeridi sürükle ve seçtiğin anı iki şehrin saatiyle birlikte kopyala.
 - **[Metin Merceği](Docs/Showcase/cards/metin-mercegi.md) · macOS** — Yerel bir görseldeki veya kopyalamaya izin veren bir PDF’deki metni incele. Sayfanın tamamını ya da inceleme penceresinde seçtiğin bölümü kopyala.

@@ -38,4 +38,4 @@ Taşınan veya erişime kapatılan bir dosya açılmıyorsa Finder’da güncel 
 
 ---
 
-[Kart rehberi](../README.md#kartlar) · [Boşluğum](boslugum.md) · [Kart ayarları](../Arayuz.md)
+[Kart rehberi](../README.md#kartlar) · [Nova](boslugum.md) · [Kart ayarları](../Arayuz.md)

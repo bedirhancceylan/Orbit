@@ -55,6 +55,94 @@ final class GapWindowTests:XCTestCase {
         func update() {desk.focus.update(tile,at:now)}
     }
 
+    @MainActor func testNovaFindsPausedCopyAcrossProfilesStacksAndUnplacedCards() throws {
+        let s=Scenario(),desk=s.desk,other=s.tile
+        let card=Tile(InkDesign.gap.draft(desk).record)
+        card.options["gapMinutes"]="26"
+        s.register(card)
+        XCTAssertTrue(s.start())
+        s.advance(90)
+        XCTAssertTrue(desk.pauseGap(other))
+        let timer=other.timer,history=desk.focus.archive,run=other.gapRun
+        let conflict=try XCTUnwrap(desk.gapBlocker(card))
+        XCTAssertEqual(conflict.state,.paused)
+        XCTAssertEqual(conflict.run,timer.runID)
+        XCTAssertNil(desk.gapBlocker(other))
+        XCTAssertNil(desk.gapBlocker(InkDesign.gap.draft(desk)))
+        func checkTarget() {
+            let board=desk.board
+            XCTAssertTrue(desk.gapDestination(from:card,matching:conflict) === other)
+            XCTAssertFalse(desk.startGap(card,minutes:26,at:s.now))
+            XCTAssertEqual(desk.board,board)
+            XCTAssertEqual(card.options["gapMinutes"],"26")
+            XCTAssertEqual(card.timer.phase,.ready)
+            XCTAssertEqual(other.timer,timer)
+            XCTAssertEqual(other.gapRun,run)
+            XCTAssertEqual(desk.focus.archive,history)
+        }
+        checkTarget()
+        desk.board.current.stacks=[OrbitStack(members:[card.id,other.id],selected:card.id)]
+        XCTAssertFalse(desk.current.exposed.contains(other.id))
+        checkTarget()
+        desk.board.current.remove(other.id)
+        checkTarget()
+        desk.board.profiles[1].put(OrbitLocation(other.record))
+        checkTarget()
+        XCTAssertNil(desk.gapDestination(from:InkDesign.gap.draft(desk),matching:conflict))
+    }
+
+    @MainActor func testNovaRechecksDestinationAndNeverStartsAReplacement() throws {
+        let s=Scenario(),desk=s.desk
+        let timer=Tile(InkDesign.timer.draft(desk).record)
+        s.register(timer)
+        timer.timer.start(minutes:5,at:s.now)
+        XCTAssertNil(desk.gapBlocker(s.tile))
+        let other=Tile(InkDesign.study.draft(desk).record)
+        s.register(other)
+        other.timer.start(minutes:25,at:s.now)
+        let initial=try XCTUnwrap(desk.gapBlocker(s.tile))
+        XCTAssertEqual(initial.state,.working)
+        other.timer.start(minutes:25,at:s.now)
+        XCTAssertNil(desk.gapDestination(from:s.tile,matching:initial))
+        other.options["studyBreak"]="1"
+        XCTAssertEqual(desk.gapBlocker(s.tile)?.state,.onBreak)
+        other.timer.toggle(at:s.now+60)
+        XCTAssertEqual(desk.gapBlocker(s.tile)?.state,.breakPaused)
+        other.timer.toggle(at:s.now+60)
+        other.timer.update(at:s.now+1500)
+        let alarm=try XCTUnwrap(desk.gapBlocker(s.tile))
+        XCTAssertEqual(alarm.state,.ringing)
+        XCTAssertTrue(desk.gapDestination(from:s.tile,matching:alarm) === other)
+        XCTAssertTrue(other.timer.ringing)
+        other.timer.silence()
+        XCTAssertNil(desk.gapDestination(from:s.tile,matching:alarm))
+        XCTAssertNil(desk.gapBlocker(s.tile))
+        XCTAssertTrue(s.plan.canStart(26))
+        s.busy(15)
+        XCTAssertEqual(s.plan.minutes(26),13)
+        XCTAssertEqual(s.tile.timer.phase,.ready)
+        XCTAssertTrue(timer.timer.running)
+    }
+
+    @MainActor func testNovaConflictAlsoBlocksShorterAndUnplannedResume() throws {
+        let s=Scenario()
+        s.busy(28)
+        XCTAssertTrue(s.start())
+        s.advance(600)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(120)
+        let other=Tile(InkDesign.study.draft(s.desk).record)
+        s.register(other)
+        other.timer.start(minutes:5,at:s.now)
+        let blocker=try XCTUnwrap(s.desk.gapBlocker(s.tile))
+        XCTAssertTrue(s.desk.gapDestination(from:s.tile,matching:blocker) === other)
+        XCTAssertEqual(s.plan.resume(s.left),.shorter(14))
+        XCTAssertFalse(s.desk.resumeGap(s.tile,acceptingMinutes:14,at:s.now))
+        XCTAssertFalse(s.desk.resumeGapWithoutPlan(s.tile))
+        XCTAssertEqual(s.left,900)
+        XCTAssertTrue(other.timer.running)
+    }
+
     @MainActor func testB01B03OneTimerAcrossPauseAndResume() async throws {
         let s=Scenario(),card=s.tile
         s.busy(45)

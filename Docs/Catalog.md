@@ -5,7 +5,7 @@
 | Bölüm | Kartlar |
 | --- | --- |
 | Çalışma | Bugünün Üçü, Ders Odak, Sıradaki ve Teslimler, Bugünkü çalışma |
-| Yeni | [Boşluğum](Showcase/cards/boslugum.md), [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md), [Metin Merceği](Showcase/cards/metin-mercegi.md), [Ortak Saat](Showcase/cards/ortak-saat.md) |
+| Yeni | [Nova](Showcase/cards/boslugum.md), [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md), [Metin Merceği](Showcase/cards/metin-mercegi.md), [Ortak Saat](Showcase/cards/ortak-saat.md) |
 | Günlük | Sayaç, Yağış tahmini, Müzik, Kampüs servisi |
 | Sistem | CPU ve Bellek, Ağ etkinliği, Pil, AI Limitleri |
 

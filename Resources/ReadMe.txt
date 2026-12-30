@@ -6,7 +6,9 @@ Kurmak istersen Orbit.app’i Uygulamalar klasörüne sürükle. İmajı çıkar
 
 İlk düzenin için Seçki → Çalışma → Dördünü ekle’yi seç. Bugünün Üçü, Ders Odak, Sıradaki ve Teslimler ile Bugünkü çalışma birlikte eklenir. Mevcut kartların yerleri korunur. Seçki’nin dört bölümünde 16 kart, katalog genelinde 116 görünüm var. ⌘F ile Türkçe veya İngilizce ara, yıldızla Favoriler’e ekle. Örneğin Pomodoro’yu Ders veya Saat ve sayaç, GitHub’ı Geliştirme altında bulabilirsin.
 
-Seçki → Yeni altında Boşluğum, Dosya İskelesi, Metin Merceği ve Ortak Saat var. Dosya İskelesi’ne Finder’dan dosya bırak. PDF Paketi ve Palet’i kartın kendi menüsünden açabilirsin. Metin Merceği bir görseli veya kopyalanmasına izin verilen bir PDF’yi bu Mac’te okur. Metin ancak Kopyala’ya bastığında panoya gider.
+Seçki → Yeni altında Nova, Dosya İskelesi, Metin Merceği ve Ortak Saat var. Nova’da iki plan arasına sığan bir süre seç. Başka bir tur duraklatılmışsa Tura git ile o kartı açabilirsin. Tur duraklatılmış kalır.
+
+Dosya İskelesi’ne Finder’dan dosya bırak. PDF Paketi ve Palet’i kartın kendi menüsünden açabilirsin. Metin Merceği bir görseli veya kopyalanmasına izin verilen bir PDF’yi bu Mac’te okur. Metin ancak Kopyala’ya bastığında panoya gider.
 
 Katalog açıkken Orbit Dock’ta görünür. Sarı düğme veya ⌘M ile menü çubuğuna küçült. Orbit simgesine tıklayarak geri getir. Diğer zamanlarda sol tık Hızlı erişim’i, sağ tık menüyü açar. Kart ekle ile kataloğa, Hızlı ekle ile Sayaç, Ders Odak ve Pomodoro gibi seçeneklere ulaş. Gizli kartları Kartları göster ile geri getir.
 

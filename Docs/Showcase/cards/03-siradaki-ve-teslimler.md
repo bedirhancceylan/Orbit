@@ -20,7 +20,7 @@ Görevi Orbit’te tamamlamak okul sistemine dosya göndermez. Kaynaktaki etkinl
 
 ### Ders mi, teslim mi?
 
-Örneğin takvimindeki duyuru **Takvimde serbest** olarak işaretliyse ajandanda görünür ve **Boşluğum** kartında çalışabileceğin zamanı kapatmaz. Dış kaynaktan gelen bir kaydın türünü kart ayarlarındaki **Tür** menüsünden değiştirebilirsin. Bu seçim kaynak takvimi değiştirmez.
+Örneğin takvimindeki duyuru **Takvimde serbest** olarak işaretliyse ajandanda görünür ve **Nova** kartında çalışabileceğin zamanı kapatmaz. Dış kaynaktan gelen bir kaydın türünü kart ayarlarındaki **Tür** menüsünden değiştirebilirsin. Bu seçim kaynak takvimi değiştirmez.
 
 Saat belirtilmemiş bir ödevde yalnız tarihi görürsün. Saati geçmiş bir teslim için **Teslim zamanı geçti** yazar. **Kısmi takvim** uyarısı görürsen programını kesinleştirmeden önce kaynağı kontrol et.
 

@@ -164,6 +164,7 @@ struct InkGapFace:View {
     @State private var inspecting=false
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
+    @FocusState private var primaryFocus:Bool
 
     static func sample(active:Bool) -> GapCatalogArtwork {GapCatalogArtwork()}
 
@@ -171,7 +172,11 @@ struct InkGapFace:View {
     private var ready:Bool {tile.timer.phase == .ready}
     private var finished:Bool {tile.timer.ringing || tile.timer.phase == .finished}
     private var ringing:Bool {tile.timer.ringing && tile.timer.tone != .silent}
-    private var conflict:Bool {desk.gapConflict(tile)}
+    private var conflict:GapConflict? {
+        guard desk.saveIssue==nil,decision==nil else {return nil}
+        let canVisit=ready ? plan.slot != nil && !unavailable : tile.timer.paused && !changeNotice
+        return canVisit ? desk.gapBlocker(tile):nil
+    }
     private var changeNotice:Bool {
         changed || (tile.timer.paused && desk.needsGapReview(tile,at:now) && decision==nil)
     }
@@ -215,7 +220,7 @@ struct InkGapFace:View {
         return conflictDuringRun
     }
     private var warning:Bool {
-        unavailable || changeNotice || rush || fit != nil || conflict || tile.gapRun?.departureLost==true
+        unavailable || changeNotice || rush || fit != nil || conflict != nil || tile.gapRun?.departureLost==true
     }
     private var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
     private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
@@ -235,7 +240,7 @@ struct InkGapFace:View {
             }
             return orbitText("\(plan.fullMinutes) dk boş","\(plan.fullMinutes) min free")
         }
-        return orbitText("Boşluğum","Focus Window")
+        return InkDesign.gap.name
     }
     private var intervalDescription:String {
         if !details.isEmpty {return details.joined(separator:", ")}
@@ -252,7 +257,7 @@ struct InkGapFace:View {
             return end.map(time) ?? ""
         }
         if decision != nil {return orbitText("Kalan ","Left ")+tile.timer.display(at:now)}
-        if conflict {return orbitText("Odak zaten açık","Focus already active")}
+        if let conflict {return conflict.status}
         if changeNotice {return orbitText("Aralık değişti","Window changed")}
         if tile.gapRun?.departureLost==true {return orbitText("Çıkış doğrulanamıyor","Departure unavailable")}
         if let fit {return orbitText("\(fit) dk sığıyor","\(fit) min fit")}
@@ -290,7 +295,7 @@ struct InkGapFace:View {
             header.frame(width:281,height:34).position(x:163.5,y:32)
             track.position(x:160,y:76)
             controls.frame(width:274,height:36).position(x:160,y:131)
-                .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
+                .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:conflict != nil ? 5:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
                     view.opacity(opacity)
                 } keyframes:{_ in
                     MoveKeyframe(0.74)
@@ -300,7 +305,11 @@ struct InkGapFace:View {
             .foregroundStyle(colors.text).buttonStyle(GapButtonStyle())
             .clipShape(RoundedRectangle(cornerRadius:34,style:.continuous))
             .accessibilityElement(children:.contain)
-            .accessibilityLabel(orbitText("Boşluğum","Focus Window"))
+            .accessibilityLabel(InkDesign.gap.name)
+            .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)) {note in
+                guard visible,!tile.isPreview,let target=note.object as? Tile,target === tile else {return}
+                primaryFocus=true
+            }
             .onChange(of:tile.timer.phase) { _,_ in
                 if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
                 if !tile.timer.paused {decision=nil}
@@ -468,15 +477,19 @@ struct InkGapFace:View {
                     primary(orbitText("Planı düzenle","Edit plans")) {plans=true}
                 } else {
                     duration
-                    primary(orbitText("Başlat","Start"),icon:"play.fill",
-                            enabled:!conflict && plan.canStart(chosen) && (!typing || typed != nil)) {
-                        let selected=chosen
-                        if let typed {choose(typed)}
-                        let ok=desk.startGap(tile,minutes:selected,at:desk.focus.now(),expected:plan)
-                        if ok {lastStart = .now}
-                        changed = !ok
-                        inspecting=false
-                        refresh()
+                    if let conflict {
+                        visit(conflict)
+                    } else {
+                        primary(orbitText("Başlat","Start"),icon:"play.fill",
+                                enabled:plan.canStart(chosen) && (!typing || typed != nil)) {
+                            let selected=chosen
+                            if let typed {choose(typed)}
+                            let ok=desk.startGap(tile,minutes:selected,at:desk.focus.now(),expected:plan)
+                            if ok {lastStart = .now}
+                            changed = !ok
+                            inspecting=false
+                            refresh()
+                        }
                     }
                 }
             } else {
@@ -497,14 +510,23 @@ struct InkGapFace:View {
                         changed = !desk.reassessGap(tile,at:desk.focus.now())
                         refresh()
                     }.accessibilityLabel(orbitText("Uygun süreyi yeniden kontrol et","Check available time again"))
+                } else if let conflict {
+                    visit(conflict)
                 } else if let fit {
-                    primary(orbitText("\(fit) dk sürdür","Resume \(fit) min")) {resume(fit)}
+                    primary(orbitText("\(fit) dk sürdür","Resume \(fit) min"),enabled:desk.saveIssue==nil) {resume(fit)}
                 } else {
                     primary(orbitText("Sürdür","Resume"),icon:"play.fill",
-                            enabled:!conflict && plan.resume(left) == .all) {resume(nil)}
+                            enabled:desk.saveIssue==nil && plan.resume(left) == .all) {resume(nil)}
                 }
             }
         }
+    }
+    private func visit(_ blocker:GapConflict)->some View {
+        primary(blocker.action,link:true) {
+            guard visible,let target=desk.gapDestination(from:tile,matching:blocker) else {refresh();return}
+            desk.revealInkFocus(target)
+            refresh()
+        }.help(blocker.hint).accessibilityHint(blocker.hint)
     }
     private func cancel(_ request:GapEndRequest) {
         changed = !desk.cancelEndGap(tile,request:request)
@@ -552,18 +574,19 @@ struct InkGapFace:View {
         }.disabled(!enabled).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
     }
 
-    private func primary(_ text:String,icon:String?=nil,enabled:Bool=true,action:@escaping ()->Void) -> some View {
+    private func primary(_ text:String,icon:String?=nil,link:Bool=false,enabled:Bool=true,action:@escaping ()->Void) -> some View {
         HStack(spacing:0) {
             Spacer(minLength:0)
             Button(action:action) {
-                HStack(spacing:7) {
+                HStack(spacing:link ? 4:7) {
                     if let icon {Image(systemName:icon).font(.system(size:13,weight:.semibold))}
-                    Text(text).font(.system(size:text.count>13 ? 13:15,weight:.semibold))
-                        .lineLimit(2).minimumScaleFactor(0.84).multilineTextAlignment(.center)
+                    Text(text).font(.system(size:text.count>13 || (link && text.count>10) ? 13:15,weight:.semibold))
+                        .lineLimit(link ? 1:2).minimumScaleFactor(0.84).multilineTextAlignment(.center)
+                    if link {Image(systemName:"arrow.up.right").font(.system(size:12,weight:.bold)).accessibilityHidden(true)}
                 }.padding(.horizontal,7).frame(width:119,height:36)
                 .foregroundStyle(enabled ? colors.onInk:colors.sub)
                 .background(enabled ? colors.ink:colors.step,in:Capsule()).contentShape(Capsule())
-            }.disabled(!enabled)
+            }.disabled(!enabled).focused($primaryFocus)
         }
     }
     private func minor(_ text:String,width:CGFloat?=nil,action:@escaping ()->Void) -> some View {

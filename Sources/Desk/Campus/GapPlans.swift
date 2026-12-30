@@ -208,9 +208,18 @@ struct InkGapSettings:View {
                 .frame(minHeight:32)
         }
         if tile.timer.paused,let desk=tile.desktop {
-            Text(orbitText("Çıkış izlenmeyecek","Departure won’t be tracked")).foregroundStyle(colors.sub)
-            action(orbitText("Planı kullanmadan sürdür","Resume without plan")) {
-                if desk.resumeGapWithoutPlan(tile) {close?()} else {rejected=true}
+            if let blocker=desk.gapBlocker(tile) {
+                Text(blocker.status).foregroundStyle(colors.warning)
+                action(blocker.action,icon:"arrow.up.right") {
+                    let target=desk.gapDestination(from:tile,matching:blocker)
+                    close?()
+                    if let target {desk.revealInkFocus(target)}
+                }.help(blocker.hint).accessibilityHint(blocker.hint)
+            } else {
+                Text(orbitText("Çıkış izlenmeyecek","Departure won’t be tracked")).foregroundStyle(colors.sub)
+                action(orbitText("Planı kullanmadan sürdür","Resume without plan")) {
+                    if desk.resumeGapWithoutPlan(tile) {close?()} else {rejected=true}
+                }
             }
         }
     }

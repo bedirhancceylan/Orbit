@@ -81,12 +81,46 @@ final class InkGapTests:XCTestCase {
         XCTAssertTrue(desk.focus.archive.sessions.isEmpty)
     }
 
+    @MainActor func testNovaKeepsGapIdentityAndSearchAliases() {
+        let desk=model(),card=install(.gap,in:desk)
+        let entry=CatalogEntry.ink(.gap)
+        XCTAssertEqual(InkDesign.gap.names.0,"Nova")
+        XCTAssertEqual(InkDesign.gap.names.1,"Nova")
+        XCTAssertEqual(entry.dragKey,"ink.gap")
+        desk.board.inkFavorites=["gap"]
+        XCTAssertEqual(desk.catalog("Nova",group:.favorites),[entry])
+        for query in ["Nova","Boşluğum","boslugum","Focus Window"] {
+            XCTAssertTrue(desk.catalog(query,group:.all).contains(entry),query)
+            XCTAssertTrue(card.catalogMatches(CatalogQuery(query,placed:true)),query)
+        }
+    }
+
+    @MainActor func testNovaPreservesSavedLabelsAndFocusHistory()throws {
+        for label in ["Fizik raporu","Boşluğum","Focus Window"] {
+            let desk=model(),card=install(.gap,in:desk)
+            defer {card.reset();desk.tick()}
+            card.label=label
+            let restored=Tile(card.record)
+            XCTAssertEqual(restored.inkDesign,.gap)
+            XCTAssertEqual(restored.modeTitle,"Nova")
+            XCTAssertEqual(restored.label,label)
+            XCTAssertTrue(desk.startGap(card,minutes:25))
+            let run=try XCTUnwrap(card.timer.runID)
+            let elapsed=desk.focus.reading()
+            desk.focus.reading={.init(continuous:elapsed.continuous+1,awake:elapsed.awake+1)}
+            card.handleInkTimer(.toggle)
+            card.handleInkTimer(.finish)
+            card.handleInkTimer(.toggle)
+            XCTAssertEqual(Tile(card.record).label,label)
+            XCTAssertEqual(desk.focus.archive.sessions[run]?.label,label)
+        }
+    }
+
     @MainActor func testActualFocusAndRestoreDoNotStealAnotherTimer()throws {
         let desk=model(),card=install(.gap,in:desk)
         let other=install(.gap,in:desk)
         XCTAssertNil(desk.studyCard)
         XCTAssertTrue(desk.catalog("",group:.study).contains(.ink(.gap)))
-        XCTAssertTrue(desk.catalog("Focus Window",group:.all).contains(.ink(.gap)))
         XCTAssertEqual(InkDesign.study.draft(desk).inkDesign,.study)
         XCTAssertEqual(InkDesign.timer.draft(desk).inkDesign,.timer)
         XCTAssertFalse(desk.startGap(InkDesign.gap.draft(desk),minutes:25))

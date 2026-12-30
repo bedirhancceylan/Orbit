@@ -93,7 +93,7 @@ struct TimerSmoke {
         desk.menuNeedsUpdate(commands)
         try require(["Kart ekle…","Hızlı erişim","Yakınlar ve hesap…","Bağlantılar…","Kartları gizle"].allSatisfy { commands.item(withTitle:$0) != nil },"Menü çubuğu komutları")
         let add=commands.item(withTitle:"Hızlı ekle")?.submenu
-        try require(["Sayaç","Ders Odak","Boşluğum","Dosya İskelesi","Pomodoro…","Başlangıç düzeni ekle"].allSatisfy {add?.item(withTitle:$0) != nil},"Hızlı ekle alt menüsü")
+        try require(["Kadranlı sayaç","Ders Odak","Nova","Dosya İskelesi","Pomodoro…","Başlangıç düzeni ekle"].allSatisfy {add?.item(withTitle:$0) != nil},"Hızlı ekle alt menüsü")
         // Entry path used by 3.0 and 3.1 cards, including the old preference
         // that selected built-in samples. Never grant an external opt-in.
         for id in PanelID.allCases {

@@ -10,7 +10,7 @@ Takvim kartının bağlam menüsünden **Sıradaki** modunu seç. Soldaki takvim
 - UTF-8 VEVENT içeren dosyalar en çok 2 MB, kartın yerel kayıtları toplam 1.500 etkinlik olabilir. Günlük, haftalık, aylık ve yıllık tekrarlar başlangıçtan iki yıl ileriye kadar açılır. Desteklenmeyen tekrar seçenekleri ve tanınmayan saat dilimleri içe aktarımı durdurur. Önceki kopya korunur. Saat dilimi yoksa dosyadaki genel bölge, o da yoksa aktarım sırasındaki yerel bölge kullanılır.
 - İçe aktarılan kayıt ve elle girdiğin alanlar Orbit’in yerel ayarlarında saklanır. Dosya yolu ile ham etkinlik kimliği yerine bunların özetleri kullanılır. EventKit etkinlikleri kalıcı kopyaya eklenmez. Türü yanlış görünen bir dış kaydı, ayarlarda **Tür** menüsünden düzeltebilirsin. **Varsayılan** ile otomatik sınıflandırmaya dönersin. Bu seçim kaynak takvime yazılmaz.
 
-**Takvimde serbest** olarak işaretli bir etkinliği ajandada görebilirsin. Bu etkinlik [Boşluğum](Showcase/cards/boslugum.md) kartındaki çalışma aralığını kapatmaz. Teslim saati bilinmeyen bir ödevde yalnız tarih ve **Saat belirtilmedi** ifadesi görünür.
+**Takvimde serbest** olarak işaretli bir etkinliği ajandada görebilirsin. Bu etkinlik [Nova](Showcase/cards/boslugum.md) kartındaki çalışma aralığını kapatmaz. Teslim saati bilinmeyen bir ödevde yalnız tarih ve **Saat belirtilmedi** ifadesi görünür.
 
 ### Ödevden yerel görev oluştur
 

@@ -59,9 +59,11 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 Daha önce kullandığın Türkçe veya İngilizce adla aramaya devam edebilirsin. Örneğin **Network Activity** ile üç görünümü de bulur, **Mbps** ile bit cinsinden hızı gösteren kartı seçersin.
 
+**Boşluğum** veya **Focus Window** yazarak [Nova](cards/boslugum.md) kartını bulabilirsin. Eski çalışma kayıtlarındaki adlar ve kendi etiketlerin korunur.
+
 ## 12 kategoriyi incele
 
-116 farklı kart var. Aynı kartı birkaç kategoride bulabilirsin. Örneğin [Boşluğum](cards/boslugum.md) hem Ders hem de Saat ve sayaç altında yer alır. Aşağıdaki bağlantılar her kategoriden bir ekran görüntüsü açar.
+116 farklı kart var. Aynı kartı birkaç kategoride bulabilirsin. Örneğin [Nova](cards/boslugum.md) hem Ders hem de Saat ve sayaç altında yer alır. Aşağıdaki bağlantılar her kategoriden bir ekran görüntüsü açar.
 
 - [Ders](assets/screens/katalog-ders.webp) · [Kampüs](assets/screens/katalog-kampus.webp) · [Günlük](assets/screens/katalog-gunluk.webp)
 - [Saat ve sayaç](assets/screens/katalog-saat-ve-sayac.webp) · [Çalışma alanı](assets/screens/katalog-calisma-alani.webp) · [Geliştirme](assets/screens/katalog-gelistirme.webp)
@@ -73,13 +75,13 @@ Daha önce kullandığın Türkçe veya İngilizce adla aramaya devam edebilirsi
 
 **Choose cards by sight.** Preview a design and add it to your desktop. Adjust it right on the card.
 
-<img src="assets/screens/katalog-en.webp" width="800" alt="Orbit on macOS showing a Focus Window search result, a star to save it and a plus button to add it.">
+<img src="assets/screens/katalog-en.webp" width="800" alt="Orbit on macOS showing the Nova search result, a star to save it and a plus button to add it.">
 
 **Compare two views of a repository.** Under **Development**, open the previews for **GitHub Repository** and **Open Pull Requests**. The first shows stars, forks and an issue. The second shows an open pull request and a draft. These examples work offline. Choose **Add to desktop** to set up your own repository.
 
 <img src="assets/cards/preview-github-en.png" width="280" alt="Repository overview with stars, forks and an issue"> <img src="assets/cards/preview-pulls-en.png" width="280" alt="Week view is open and Time zone is a draft">
 
-**Find a familiar design.** Search for **Timer** to see both timer styles. Type **timer dial** to bring **Dial Timer** to the top. **Network Activity** finds three designs. Search for **MB/s** for bytes, **Mbps** for bits or **average** for the summary. Each design keeps its own favorite status when you switch languages.
+**Find a familiar design.** Searching for **Focus Window** still finds **Nova**. Search for **Timer** to see both timer styles. Type **timer dial** to bring **Dial Timer** to the top. **Network Activity** finds three designs. Search for **MB/s** for bytes, **Mbps** for bits or **average** for the summary. Each design keeps its own favorite status when you switch languages.
 
 <img src="assets/cards/preset-timer-en.png" width="305" alt="Preset Timer with five durations"> <img src="assets/cards/dial-timer-en.png" width="305" alt="Dial Timer showing the time remaining">
 

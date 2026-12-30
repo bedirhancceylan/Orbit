@@ -14,7 +14,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi Azalt** açıkken aynı sonucu sabit görürsün. Yeni kartlar koyu görünümle başlar. Kaydettiğin görünüm korunur.
 
-**Boşluğum** örneğinde 14.00 ile 14.30 arasında 25 dakika odaklanabilirsin. 14.32’deki dersten önce iki dakika hazırlık payı ayrılmıştır. **Mola hatırlatıcısı** göz molasını 20 dakikada bir, ayağa kalkmayı 50 dakikada bir hatırlatır. **Uyku seçenekleri** örneğinde Mac 30 dakika uyanık kalırken ekran uyuyabilir.
+**Nova** örneğinde 14.00 ile 14.30 arasında 25 dakika odaklanabilirsin. 14.32’deki dersten önce iki dakika hazırlık payı ayrılmıştır. **Mola hatırlatıcısı** göz molasını 20 dakikada bir, ayağa kalkmayı 50 dakikada bir hatırlatır. **Uyku seçenekleri** örneğinde Mac 30 dakika uyanık kalırken ekran uyuyabilir.
 
 ## Bir site, iki farklı sonuç
 
@@ -134,7 +134,7 @@ Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi A
 
 <img src="assets/screens/katalog-ornek-m108-tr.webp" width="320" alt="Mira West, Sunlit. Toplam 3 dakika 29 saniyenin 1 dakika 16 saniyesi geçti."> <img src="assets/screens/katalog-ornek-m113-tr.webp" width="320" alt="Üç dosyadan ikincisi, Zirve.heic.">
 
-**Boşluğum · Metin Merceği**
+**Nova · Metin Merceği**
 
 <img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="30 dakika boş. Odak süresi 25 dakika."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="Tasarım taslağı, 1. sayfa. 47 kelime okundu. Metinde “Yarın 10.00” yazıyor.">
 
@@ -272,7 +272,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 When a card comes into view, its indicator moves once and settles. **Reduce Motion** shows the same result immediately. New cards start with a dark appearance. Your saved choices stay in place.
 
-In **Focus Window**, a 25-minute session fits between 2:00 and 2:30 PM. Two minutes are set aside before the 2:32 PM class. **Break Reminder** shows the intervals for eye and standing breaks. In **Sleep Controls**, the Mac can stay awake for 30 minutes while the screen is allowed to sleep.
+In **Nova**, a 25-minute session fits between 2:00 and 2:30 PM. Two minutes are set aside before the 2:32 PM class. **Break Reminder** shows the intervals for eye and standing breaks. In **Sleep Controls**, the Mac can stay awake for 30 minutes while the screen is allowed to sleep.
 
 ### One site, two different results
 
@@ -392,7 +392,7 @@ In **Focus Window**, a 25-minute session fits between 2:00 and 2:30 PM. Two minu
 
 <img src="assets/screens/katalog-ornek-m108-en.webp" width="320" alt="Sunlit by Mira West. 1 minute and 16 seconds into a 3-minute, 29-second track."> <img src="assets/screens/katalog-ornek-m113-en.webp" width="320" alt="File 2 of 3, Summit.heic.">
 
-**Focus Window · Text Lens**
+**Nova · Text Lens**
 
 <img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="30 minutes free. The focus session lasts 25 minutes."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="Design draft, page 1. 47 words recognized. The text reads “Tomorrow 10 AM”.">
 

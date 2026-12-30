@@ -2,13 +2,13 @@
 
 **macOS ve Windows** · [Kart dizini](README.md#kartlar) · [96 Mac ayrıntısı](KatalogOrnekleri.md)
 
-<picture><source media="(prefers-reduced-motion: no-preference)" srcset="assets/screens/kart-hareketi-m114.webp"><img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Boşluğum · 30 dakika boş. Odak süresi 14.00’ten 14.25’e kadar 25 dakika."></picture> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
+<picture><source media="(prefers-reduced-motion: no-preference)" srcset="assets/screens/kart-hareketi-m114.webp"><img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 30 dakika boş. Odak süresi 14.00’ten 14.25’e kadar 25 dakika."></picture> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
 
-*Solda Mac’te Boşluğum, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örnekleri macOS üzerinde çizildi.*
+*Solda Mac’te Nova, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örnekleri macOS üzerinde çizildi.*
 
 ## Bir çalışma aralığı seç
 
-**Mac’te** Orbit menüsünden **Kart ekle**’yi aç. **Boşluğum** kartını seç. Örnekte 14.00 ile 14.30 arasında 30 dakika boşluk var. Şeridin renkli kısmı 25 dakikalık seçimi, noktalar kalan 5 dakikayı gösterir. Ders 14.32’de başlar. Kendi planını kullanmak için kartı ekle, planını gir ya da takvimini bağla. Süreyi ayarlayıp **Başlat**’ı seç.
+**Mac’te** Orbit menüsünden **Kart ekle**’yi aç. **Nova** kartını seç. Örnekte 14.00 ile 14.30 arasında 30 dakika boşluk var. Şeridin renkli kısmı 25 dakikalık seçimi, noktalar kalan 5 dakikayı gösterir. Ders 14.32’de başlar. Kendi planını kullanmak için kartı ekle, planını gir ya da takvimini bağla. Süreyi ayarlayıp **Başlat**’ı seç.
 
 **Windows’ta** galeride **Ders odağı** kartını seç. **Enter** ayrıntıyı açar. **+** kartı masaüstüne ekler. Kart zaten eklendiyse **Karta git** ile bulabilirsin. Masaüstünde bir konu seçip süreyi başlat. Çiçek, odak turunun ilerleyişini gösterir.
 
@@ -275,9 +275,9 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 <img src="assets/screens/kart-gorunumu-m111.webp" width="320" alt="AI sınırları · halkalar · Beş saatlik hakkın %68’i, yedi günlük hakkın %42’si kaldı."> <img src="assets/screens/kart-gorunumu-m112.webp" width="320" alt="Ağ trafiği · bit · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor.">
 
-**Dosya İskelesi · Boşluğum**
+**Dosya İskelesi · Nova**
 
-<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Boşluğum · 30 dakika boş. Odak süresi 14.00’ten 14.25’e kadar 25 dakika.">
+<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 30 dakika boş. Odak süresi 14.00’ten 14.25’e kadar 25 dakika.">
 
 **Metin Merceği · Ortak Saat**
 

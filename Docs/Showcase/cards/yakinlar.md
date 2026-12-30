@@ -54,7 +54,7 @@ Eşleştiğinizde paylaşım ikinizde de kapalıdır. Durumunu göstermek istedi
 
 Örneğin sayacı mutfakta kullanırken de **Çalışıyor** görünebilirsin. Böyle bir durumda başlamadan önce ilgili kişinin yanındaki paylaşımı kapatabilirsin. Saatler ve belirli bir tarihe kalan günleri gösteren geri sayım paylaşımı başlatmaz.
 
-Mac’te Kum saati çalışırken, Pomodoro’nun çalışma evresinde veya Boşluğum’da bir çalışma başlattığında da **Çalışıyor** görünürsün. Bir sayaç çalışırken diğeri moladaysa **Çalışıyor** görünür.
+Mac’te Kum saati çalışırken, Pomodoro’nun çalışma evresinde veya Nova’da bir çalışma başlattığında da **Çalışıyor** görünürsün. Bir sayaç çalışırken diğeri moladaysa **Çalışıyor** görünür.
 
 ## Bağlantı geri geldiğinde
 

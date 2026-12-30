@@ -24,7 +24,7 @@ extension InkDesign {
             .overlap:"Ortak Saat Shared Hours Time Overlap world clock saat dilimi şehir meeting timezone ortak zaman dünya iki şehir two cities",
             .lens:"Metin Merceği Text Lens yazı görsel scan image PDF OCR text extract",
             .shelf:"Dosya İskelesi File Dock park raf shelf bağlantı link Quick Look Finder dosya bırak drag files",
-            .gap:"Boşluğum Focus Window serbest zaman free time takvim calendar odak ajanda agenda ara boş zaman",.tasks:"Bugünün Üçü Today’s Three Today's Three tasks görevler",.study:"Ders Odak Study Focus 25 timer sayaç pomodoro",
+            .gap:"serbest zaman free time takvim calendar odak ajanda agenda ara boş zaman",.tasks:"Bugünün Üçü Today’s Three Today's Three tasks görevler",.study:"Ders Odak Study Focus 25 timer sayaç pomodoro",
             .upcoming:"Sıradaki ve Teslimler Upcoming & Deadlines",.today:"Bugünkü çalışma Study today",
             .rain:"Yağış tahmini Rain Forecast",.battery:"Pil Battery",.music:"Müzik Music Player",
             .network:"Ağ etkinliği Network Activity",.limits:"AI kullanım sınırları AI Usage Limits AI Limitleri AI Limits",
