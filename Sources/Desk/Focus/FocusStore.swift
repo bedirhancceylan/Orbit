@@ -98,13 +98,16 @@ struct FocusArchive: Codable, Equatable {
     var pots: [Int] = []
     var timeZone = TimeZone.current.identifier
     var ledger:StudyLedger?=nil
+    /// Net study minutes that the person wants to reach every day.
+    var goal:Int?=nil
+    static let goals=1...1440
     var calendar: Calendar {
         var cal = Calendar(identifier:.gregorian)
         cal.timeZone = TimeZone(identifier:timeZone) ?? .current
         return cal
     }
     var validForStorage: Bool {
-        guard ledger?.valid(in:calendar) != false else{return false}
+        guard ledger?.valid(in:calendar) != false,goal.map(Self.goals.contains) != false else{return false}
         guard sessions.allSatisfy({ id, s in
             id == s.id && s.started.timeIntervalSinceReferenceDate.isFinite &&
             s.spans.allSatisfy(\.valid) && s.spanTopics?.keys.allSatisfy(s.spans.indices.contains) != false &&

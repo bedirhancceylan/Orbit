@@ -66,6 +66,75 @@ final class StudyWeekTests:XCTestCase {
         }
     }
 
+    func testHoursSplitAtMidnightWithoutOverlapsBreaksOrInventedDays() throws {
+        var archive=FocusArchive(timeZone:"Europe/Istanbul")
+        let cal=archive.calendar
+        func at(_ day:Int,_ hour:Int,_ minute:Int=0)->Date {cal.date(from:.init(year:2026,month:12,day:day,hour:hour,minute:minute))!}
+        // Two sessions overlap on Thursday, and one crosses midnight before it.
+        for (start,end) in [(at(30,23,30),at(31,0,45)),(at(31,14,10),at(31,15,40)),(at(31,14,30),at(31,15))] {
+            let id=UUID()
+            archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:start,spans:[.init(start:start,end:end)],completed:true)
+        }
+        var ledger=StudyLedger(since:at(30,0))
+        ledger.other[at(31,0)]=[.init(start:at(31,15,30),end:at(31,16,20))]
+        archive.ledger=ledger
+        let now=at(31,18),page=StudyPage(now,at:now,archive:archive,live:[])
+        XCTAssertEqual(page.days.map{Int($0.study/60)},[0,0,30,135,0,0,0])
+        XCTAssertEqual(page.days[3].total,175*60)
+        XCTAssertNil(page.days[1].total)
+        XCTAssertEqual(page.week.study,165*60)
+        XCTAssertEqual(page.week.average,82.5*60,"Days before the first record are not days without work")
+        XCTAssertEqual(page.week.best?.day,at(31,0))
+        let hours=StudyPage.hours(of:now,at:now,archive:archive,live:[])
+        XCTAssertEqual(hours.count,24)
+        XCTAssertEqual([0,14,15,16].map{Int(hours[$0].study/60)},[45,50,40,0])
+        XCTAssertEqual([0,14,15,16].map{Int(hours[$0].total!/60)},[45,50,60,20])
+        XCTAssertEqual(hours.reduce(0){$0+$1.study},page.days[3].study,accuracy:0.001)
+        XCTAssertEqual(hours.filter(\.future).count,5)
+        XCTAssertTrue(archive.ledger!.change(day:at(31,0),at:at(31,15),calendar:cal,undo:false))
+        XCTAssertEqual(StudyPage.hours(of:now,at:now,archive:archive,live:[]).reduce(0){$0+$1.study},40*60,accuracy:0.001)
+        XCTAssertEqual(StudyPage(now,at:now,archive:archive,live:[]).days[2].study,30*60,"A reset reaches one day only")
+        let empty=StudyPage(now,at:now,archive:FocusArchive(timeZone:"GMT"),live:[]).week
+        XCTAssertNil(empty.average)
+        XCTAssertNil(empty.best)
+    }
+
+    func testClockChangeDaysHaveEveryHour() throws {
+        for (zone,month,number,count) in [("America/New_York",3,8,23),("America/New_York",11,1,25)] {
+            var archive=FocusArchive(timeZone:zone)
+            let cal=archive.calendar,start=try XCTUnwrap(cal.date(from:.init(year:2026,month:month,day:number)))
+            let end=try XCTUnwrap(cal.date(byAdding:.day,value:1,to:start)),id=UUID()
+            archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:start-60,spans:[.init(start:start-60,end:end+60)],completed:true)
+            let hours=StudyPage.hours(of:start,at:end+600,archive:archive,live:[])
+            XCTAssertEqual(hours.count,count)
+            XCTAssertEqual(hours.reduce(0){$0+$1.study},end.timeIntervalSince(start),accuracy:0.001)
+        }
+    }
+
+    @MainActor func testDailyGoalSurvivesRestartAndOldArchives() throws {
+        let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:temp,withIntermediateDirectories:true)
+        defer{try? FileManager.default.removeItem(at:temp)}
+        let url=temp.appendingPathComponent("layout.json")
+        let desk=Desktop(file:LayoutFile(url:url))
+        desk.restore()
+        XCTAssertNil(desk.focus.archive.goal)
+        XCTAssertFalse(desk.changeStudyGoal(0))
+        XCTAssertFalse(desk.changeStudyGoal(1441))
+        XCTAssertTrue(desk.changeStudyGoal(120))
+        let next=Desktop(file:LayoutFile(url:url))
+        next.restore()
+        XCTAssertEqual(next.focus.archive.goal,120)
+        XCTAssertTrue(next.changeStudyGoal(nil))
+        XCTAssertNil(next.focus.archive.goal)
+        let old=try JSONDecoder().decode(FocusArchive.self,from:Data(#"{"sessions":[],"pots":[],"timeZone":"GMT"}"#.utf8))
+        XCTAssertNil(old.goal)
+        XCTAssertTrue(old.validForStorage)
+        var broken=old
+        broken.goal=0
+        XCTAssertFalse(broken.validForStorage)
+    }
+
     @MainActor func testActualCardResetWhileCounterRunsSurvivesRestartAndWriteFailure() throws {
         let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:temp,withIntermediateDirectories:true)

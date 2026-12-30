@@ -133,7 +133,7 @@ final class StudyWeekChartTests: XCTestCase {
             var picks = [Date]()
             let chart = StudyWeekChart(page: page, selection: day(2)) { picks.append($0) }
             let host = NSHostingView(rootView: chart.environment(\.accessibilityEnabled, true))
-            let rect = CGRect(x: 0, y: 0, width: 284, height: 140)
+            let rect = CGRect(origin: .zero, size: StudyWeekChart.size)
             let panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
             panel.isReleasedWhenClosed = false
@@ -167,5 +167,45 @@ final class StudyWeekChartTests: XCTestCase {
             }
             XCTAssertEqual(picks, (0..<7).map(day))
         }
+    }
+
+    func testGoalLineAlwaysFitsAndNeverChangesRecordedTime() {
+        var data = archive()
+        let plain = StudyPage(day(2), at: day(7), archive: data, live: [])
+        data.goal = 300
+        let page = StudyPage(day(2), at: day(7), archive: data, live: [])
+        XCTAssertEqual(page.days, plain.days)
+        XCTAssertGreaterThan(StudyWeekScale(page: page).seconds, 300 * 60)
+        XCTAssertEqual(page.progress(page.days[2]), .init(minutes: 300, seconds: 5400))
+        XCTAssertNil(plain.progress(plain.days[2]))
+        let done = StudyGoalProgress(minutes: 90, seconds: 5400), near = StudyGoalProgress(minutes: 90, seconds: 5399)
+        XCTAssertTrue(done.reached)
+        XCTAssertEqual(done.left, 0)
+        XCTAssertFalse(near.reached)
+        XCTAssertLessThan(near.share, 1)
+        XCTAssertTrue(StudyGoalRing.celebrates(false, true, same: true))
+        for (old, new, same) in [(true, true, true), (false, true, false), (true, false, true), (false, false, true)] {
+            XCTAssertFalse(StudyGoalRing.celebrates(old, new, same: same))
+        }
+    }
+
+    @MainActor func testBubbleAndHourMarksInBothLanguages() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        let data = archive()
+        let page = StudyPage(day(2), at: day(5), archive: data, live: [])
+        let hours = StudyPage.hours(of: day(2), at: day(5), archive: data, live: [])
+        XCTAssertEqual(hours.count, 24)
+        XCTAssertEqual(hours[8].study, 3600)
+        XCTAssertEqual(hours[9].study, 1800)
+        XCTAssertEqual(hours[9].total, 3600)
+        OrbitLanguage.snapshot = OrbitFormat(choice: .turkish, region: Locale(identifier: "tr_TR"))
+        XCTAssertEqual(StudyWeekChart.brief(page.days[2], zone: page.calendar.timeZone), "30 Ara · 1 sa 30 dk / 2 saat")
+        XCTAssertEqual(StudyWeekChart.brief(page.days[6], zone: page.calendar.timeZone), "3 Oca · Henüz başlamadı")
+        XCTAssertEqual(hours.compactMap { StudyHoursChart.mark($0, calendar: page.calendar) }, ["00", "06", "12", "18"])
+        XCTAssertEqual(StudyHoursChart.range(hours[8], calendar: page.calendar), "08:00 – 09:00")
+        OrbitLanguage.snapshot = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
+        XCTAssertEqual(hours.compactMap { StudyHoursChart.mark($0, calendar: page.calendar) }, ["12 AM", "6 AM", "12 PM", "6 PM"])
+        XCTAssertTrue(StudyWeekChart.brief(page.days[0], zone: page.calendar.timeZone).hasSuffix("1 min"))
     }
 }

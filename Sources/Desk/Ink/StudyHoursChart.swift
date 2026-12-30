@@ -1,0 +1,238 @@
+import SwiftUI
+
+/// When the work of one day happened. A full bar is a full hour, so days and
+/// weeks can be compared without reading a scale.
+struct StudyHoursChart: View {
+    let hours: [StudyHour]
+    let calendar: Calendar
+    let now: Date
+    var still = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var hovered: Int?
+    @State private var grown = false
+
+    private static let top: CGFloat = 22, plot: CGFloat = 74
+    private var step: CGFloat { StudyWeekChart.size.width / CGFloat(max(1, hours.count)) }
+
+    static func range(_ hour: StudyHour, calendar: Calendar) -> String {
+        let format = OrbitFormat.current
+        return format.time(hour.start, zone: calendar.timeZone) + " – " + format.time(hour.end, zone: calendar.timeZone)
+    }
+
+    /// Short marks at midnight, morning, noon and evening.
+    static func mark(_ hour: StudyHour, calendar: Calendar) -> String? {
+        let parts = calendar.dateComponents([.hour, .minute], from: hour.start)
+        guard let value = parts.hour, parts.minute == 0, value % 6 == 0 else { return nil }
+        guard OrbitFormat.current.usesTwelveHour(nil) else { return String(format: "%02d", value) }
+        return "\(value % 12 == 0 ? 12 : value % 12) " + (value < 12 ? "AM" : "PM")
+    }
+
+    private func height(_ seconds: Double) -> CGFloat {
+        guard grown || still || reduced, seconds > 0 else { return 0 }
+        return max(2, min(1, seconds / 3600) * Self.plot)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: Self.plot / 2 - 1) {
+                ForEach(0..<3, id: \.self) { line in
+                    Rectangle().fill(.white.opacity(line == 2 ? 0.21 : 0.08)).frame(height: 1)
+                }
+            }.offset(y: Self.top)
+            if let current = hours.firstIndex(where: { $0.start <= now && now < $0.end }) {
+                let share = now.timeIntervalSince(hours[current].start) / 3600
+                Rectangle().fill(LinearGradient(colors: [.clear, Color.rgb(0x77EAD2)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 1.5, height: Self.plot)
+                    .offset(x: step * (CGFloat(current) + share) - 0.75, y: Self.top)
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 0) {
+                ForEach(hours.indices, id: \.self) { index in column(index) }
+            }
+            ForEach(hours.indices, id: \.self) { index in
+                if let mark = Self.mark(hours[index], calendar: calendar) {
+                    Text(mark).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.72)).fixedSize()
+                        .offset(x: step * CGFloat(index), y: Self.top + Self.plot + 5).accessibilityHidden(true)
+                }
+            }
+            if let hovered, hours.indices.contains(hovered) {
+                StudyBubble(text: Self.range(hours[hovered], calendar: calendar) + " · " + value(hours[hovered]),
+                            center: step * (CGFloat(hovered) + 0.5))
+            }
+        }
+        .frame(width: StudyWeekChart.size.width, height: StudyWeekChart.size.height, alignment: .topLeading)
+        .onAppear { grown = true }
+    }
+
+    private func value(_ hour: StudyHour) -> String {
+        if hour.future { return orbitText("Henüz başlamadı", "Upcoming") }
+        let study = StudyTime.text(hour.study)
+        guard let total = hour.total, total - hour.study >= 1 else { return study }
+        return study + orbitText(" · tüm sayaçlar ", " · all timers ") + StudyTime.text(total)
+    }
+
+    private func column(_ index: Int) -> some View {
+        let hour = hours[index], total = max(hour.study, hour.total ?? 0)
+        let delay = Double(index) * 0.009
+        let motion: Animation? = reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.34).delay(delay)
+        return ZStack(alignment: .bottom) {
+            Color.clear
+            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white.opacity(hour.future ? 0.025 : 0.06))
+                .frame(height: Self.plot)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(LinearGradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0x8E77E0)], startPoint: .top, endPoint: .bottom))
+                .frame(height: height(total)).animation(motion, value: height(total))
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(LinearGradient(colors: [Color.rgb(0x98E2FF), Color.rgb(0x297FF5)], startPoint: .top, endPoint: .bottom))
+                .frame(height: height(hour.study)).animation(motion, value: height(hour.study))
+        }
+        .padding(.horizontal, 1.25)
+        .frame(width: step, height: Self.top + Self.plot)
+        .brightness(hovered == index ? 0.16 : 0)
+        .contentShape(Rectangle())
+        .onHover { over in
+            if over { hovered = index } else if hovered == index { hovered = nil }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Self.range(hour, calendar: calendar))
+        .accessibilityValue(value(hour))
+        .accessibilityHidden(hour.future)
+    }
+}
+
+/// The reading under the pointer. It stays inside the chart and never moves
+/// anything else.
+struct StudyBubble: View {
+    let text: String
+    let center: CGFloat
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let room = StudyWeekChart.size.width
+        Text(text).font(.system(size: 11.5, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+            .foregroundStyle(Color.rgb(0x0B1020)).padding(.horizontal, 8).frame(height: 19)
+            .background(Color.rgb(0xE4F3FF), in: Capsule())
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .offset(x: min(max(0, center - width / 2), max(0, room - width)))
+            .opacity(width > 0 ? 1 : 0)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// How much of the daily goal is done. Reaching it while the card is open is
+/// worth one short burst of light. Nothing moves when it was reached earlier.
+struct StudyGoalRing: View {
+    let progress: StudyGoalProgress?
+    /// A different day or goal never celebrates.
+    let identity: String
+    var still = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var burst = 1.0
+    private static let mint = Color.rgb(0x77EAD2)
+
+    private struct Moment: Equatable { let identity: String, reached: Bool }
+
+    static func celebrates(_ old: Bool, _ new: Bool, same: Bool) -> Bool { same && !old && new }
+
+    var body: some View {
+        ZStack {
+            if let progress {
+                Circle().stroke(.white.opacity(0.12), lineWidth: 5)
+                Circle().trim(from: 0, to: progress.share)
+                    .stroke(AngularGradient(colors: [Color.rgb(0x43B5FF), Self.mint, Self.mint], center: .center),
+                            style: .init(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.45), value: progress.share)
+                if progress.reached {
+                    Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Self.mint)
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                } else {
+                    Text(OrbitFormat.current.percent((progress.share * 100).rounded(.down)))
+                        .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 32)
+                        .contentTransition(reduced || still ? .identity : .numericText())
+                }
+                StudyBurst(phase: burst)
+            } else {
+                Circle().strokeBorder(Self.mint.opacity(0.7), style: .init(lineWidth: 1.5, dash: [3, 3]))
+                Image(systemName: "target").font(.system(size: 17, weight: .medium)).foregroundStyle(Self.mint)
+            }
+        }
+        .frame(width: 42, height: 42)
+        .scaleEffect(1 + 0.12 * sin(min(1, burst) * .pi))
+        .onChange(of: Moment(identity: identity, reached: progress?.reached == true)) { old, new in
+            guard !reduced, !still, Self.celebrates(old.reached, new.reached, same: old.identity == new.identity) else { return }
+            burst = 0
+            withAnimation(.easeOut(duration: 0.9)) { burst = 1 }
+        }
+    }
+}
+
+private struct StudyBurst: View, Animatable {
+    var phase: Double
+    var animatableData: Double {
+        get { phase }
+        set { phase = newValue }
+    }
+    var body: some View {
+        Canvas { context, size in
+            guard phase > 0, phase < 1 else { return }
+            let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+            for i in 0..<14 {
+                let angle = Double(i) / 14 * 2 * .pi, far = i.isMultiple(of: 2)
+                let radius = 20 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
+                let point = CGPoint(x: middle.x + radius * cos(angle), y: middle.y + radius * sin(angle))
+                context.opacity = 1 - phase
+                context.fill(Path(ellipseIn: CGRect(x: point.x - dot / 2, y: point.y - dot / 2, width: dot, height: dot)),
+                             with: .color(far ? Color.rgb(0x77EAD2) : Color.rgb(0x98E2FF)))
+            }
+        }.frame(width: 90, height: 90).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// The goal applies to every day. Recorded time never changes with it.
+struct StudyGoalEditor: View {
+    let current: Int?
+    let save: (Int?) -> Bool
+    let close: () -> Void
+    @State private var minutes: Int
+    @State private var failed = false
+    init(current: Int?, save: @escaping (Int?) -> Bool, close: @escaping () -> Void) {
+        self.current = current
+        self.save = save
+        self.close = close
+        _minutes = State(initialValue: current ?? 120)
+    }
+
+    private func commit(_ value: Int?) {
+        if save(value) { close() } else { failed = true }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text(orbitText("Günlük hedef", "Daily goal")).font(.headline)
+            HStack(spacing: 6) {
+                ForEach([60, 120, 180, 240], id: \.self) { value in
+                    Button(OrbitFormat.current.duration(minutes: value)) { minutes = value }
+                        .buttonStyle(.bordered).tint(value == minutes ? .accentColor : nil)
+                }
+            }
+            Stepper(value: $minutes, in: 15...FocusArchive.goals.upperBound, step: 15) {
+                Text(OrbitFormat.current.duration(minutes: minutes)).font(.title3.weight(.semibold)).monospacedDigit()
+            }
+            Text(failed ? orbitText("Kaydedilemedi. Yeniden dene.", "Could not save. Try again.")
+                        : orbitText("Net ders süresi bu hedefle karşılaştırılır.", "Your net study time is compared with this goal."))
+                .font(.caption).foregroundStyle(failed ? Color.orange : .secondary)
+            HStack {
+                if current != nil {
+                    Button(orbitText("Hedefi kaldır", "Remove goal"), role: .destructive) { commit(nil) }
+                }
+                Spacer()
+                Button(orbitText("Vazgeç", "Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(orbitText("Kaydet", "Save")) { commit(minutes) }
+                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }.buttonStyle(.automatic).padding(16).frame(width: 340)
+    }
+}

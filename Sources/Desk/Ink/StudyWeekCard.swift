@@ -11,6 +11,8 @@ struct StudyWeekCard:View {
     @State private var selection:Date?
     @State private var request:Request?
     @State private var saveFailed=false
+    @State var showsHours=false
+    @State private var editsGoal=false
     private let blue=Color.rgb(0x79cdff)
     private let mint=Color.rgb(0x77ead2)
     private let lavender=Color.rgb(0xd2c5ff)
@@ -27,16 +29,20 @@ struct StudyWeekCard:View {
     static var sample:Self {
         let now=Date(timeIntervalSince1970:1_798_986_600)
         var archive=FocusArchive(timeZone:"GMT")
+        archive.goal=90
         let cal=archive.calendar
         let start=StudyPage.monday(now,in:cal)
         var ledger=StudyLedger(since:start)
         for (i,m) in [48,105,79,140,58,35,95].enumerated() {
             let day=cal.date(byAdding:.day,value:i,to:start)!
-            let a=day+8*3600
-            let id=UUID()
-            let span=StudySpan(start:a,end:a+Double(m*60))
-            archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:a,spans:[span],completed:true)
-            ledger.other[day]=[StudySpan(start:span.end,end:span.end+Double([20,40,16,25,19,12,30][i]*60))]
+            // A morning and an afternoon session, and another counter after them.
+            let morning=day+9*3600,noon=day+13*3600,first=Double(m*36),second=Double(m*24)
+            for span in [StudySpan(start:morning,end:morning+first),StudySpan(start:noon,end:noon+second)] {
+                let id=UUID()
+                archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:span.start,spans:[span],completed:true)
+            }
+            let end=noon+second
+            ledger.other[day]=[StudySpan(start:end,end:end+Double([20,40,16,25,19,12,30][i]*60))]
         }
         archive.ledger=ledger
         return Self(now:now,archive:archive,live:[],desk:nil)
@@ -66,12 +72,21 @@ struct StudyWeekCard:View {
         let page=StudyPage(current,at:now,archive:archive,live:live)
         let column=page.days.first{$0.day==current} ?? page.days[0]
         VStack(spacing:0) {
-            header(page).frame(height:30)
-            StudyWeekChart(page:page,selection:column.day,select:{select($0)})
-                .frame(width:284,height:140)
-            summary(column).frame(height:80)
-            actions(column).frame(height:34)
-        }.frame(width:320,height:320).background(Color.rgb(0x090a0d))
+            header(page).frame(height:28)
+            ZStack {
+                if showsHours {
+                    StudyHoursChart(hours:StudyPage.hours(of:column.day,at:now,archive:archive,live:live),
+                                    calendar:calendar,now:now,still:desk==nil).id(column.day)
+                        .transition(.opacity)
+                } else {
+                    StudyWeekChart(page:page,selection:column.day,select:{select($0)}).transition(.opacity)
+                }
+            }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,2)
+            caption(column).frame(height:26).padding(.top,2)
+            summary(page,column).frame(height:43)
+            week(page).frame(height:31).padding(.top,2)
+            actions(column).frame(height:28).padding(.top,5)
+        }.frame(width:WidgetSize.width,height:WidgetSize.square.height).background(Color.rgb(0x090a0d))
             .foregroundStyle(.white).buttonStyle(.plain).lineLimit(1)
             .allowsHitTesting(desk != nil)
             .onKeyPress(.leftArrow) {move(-1);return .handled}
@@ -112,31 +127,71 @@ struct StudyWeekCard:View {
                 .font(.system(size:13,weight:.semibold)).frame(width:30,height:30).contentShape(Rectangle())
         }.accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
     }
-    private func summary(_ day:StudyColumn)->some View {
-        VStack(spacing:5) {
-            HStack {
-                Text(date(day.day,"EEE d MMM y")).fontWeight(.medium)
-                Spacer(minLength:3)
-                if saveFailed {Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(.orange)}
-                else if day.future {Text(orbitText("Henüz başlamadı","Upcoming"))}
-                else if day.reset {Text(orbitText("Kartta sıfırlandı","Card reset")).foregroundStyle(mint)}
-                else if day.total==nil {Text(orbitText("Eksik geçmiş","Incomplete history"))}
-            }.font(.system(size:12)).minimumScaleFactor(0.72).foregroundStyle(.white.opacity(0.72))
-            HStack(spacing:8) {
-                metric(orbitText("Net ders","Study time"),day.future ? nil:day.study,blue)
-                Spacer(minLength:1)
-                metric(orbitText("Tüm sayaçlar","All timers"),day.total,lavender)
-            }
-        }.frame(width:270)
+    private func caption(_ day:StudyColumn)->some View {
+        HStack(spacing:6) {
+            VStack(alignment:.leading,spacing:0) {
+                Text(date(day.day,"EEE d MMM")).font(.system(size:13,weight:.semibold))
+                Group {
+                    if saveFailed {Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(.orange)}
+                    else if day.future {Text(orbitText("Henüz başlamadı","Upcoming"))}
+                    else if day.reset {Text(orbitText("Kartta sıfırlandı","Card reset")).foregroundStyle(mint)}
+                    else if day.total==nil {Text(orbitText("Eksik geçmiş","Incomplete history"))}
+                }.font(.system(size:11,weight:.medium)).foregroundStyle(.white.opacity(0.72))
+            }.minimumScaleFactor(0.8)
+            Spacer(minLength:4)
+            SystemSegments(left:orbitText("Hafta","Week"),right:orbitText("Saatler","Hours"),second:$showsHours)
+                .frame(width:138)
+        }.frame(width:272)
+    }
+    private func summary(_ page:StudyPage,_ day:StudyColumn)->some View {
+        let progress=day.future ? nil:page.progress(day)
+        return HStack(spacing:8) {
+            metric(orbitText("Net ders","Study time"),day.future ? nil:day.study,blue)
+            metric(orbitText("Tüm sayaçlar","All timers"),day.total,lavender)
+            Button {editsGoal=true} label:{
+                StudyGoalRing(progress:progress,identity:"\(day.day.timeIntervalSince1970) \(page.goal ?? 0)",still:desk==nil)
+                    .contentShape(Circle())
+            }.accessibilityLabel(orbitText("Günlük hedef","Daily goal"))
+                .accessibilityValue(goalText(page,progress)).help(goalText(page,progress))
+                .popover(isPresented:$editsGoal) {
+                    StudyGoalEditor(current:page.goal,save:{desk?.changeStudyGoal($0) ?? false},close:{editsGoal=false})
+                }
+        }.frame(width:272)
+    }
+    private func goalText(_ page:StudyPage,_ progress:StudyGoalProgress?)->String {
+        guard let goal=page.goal else{return orbitText("Günlük hedef belirle","Set a daily goal")}
+        let whole=format.duration(minutes:goal)
+        guard let progress else{return orbitText("Günlük hedef ","Daily goal ")+whole}
+        if progress.reached {return orbitText("Günlük hedef tamamlandı · ","Daily goal reached · ")+whole}
+        return orbitText("Hedefe \(StudyTime.text(progress.left)) kaldı · \(whole)","\(StudyTime.text(progress.left)) to your goal · \(whole)")
+    }
+    private func week(_ page:StudyPage)->some View {
+        let total=page.week
+        return HStack(spacing:0) {
+            fact(orbitText("Hafta","Week"),StudyTime.text(total.study))
+            Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
+            fact(orbitText("Günlük ortalama","Daily average"),total.average.map{StudyTime.text($0)} ?? "—")
+            Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
+            fact(orbitText("En verimli gün","Best day"),total.best.map{date($0.day,"EEE")+" · "+StudyTime.text($0.study)} ?? "—")
+        }.frame(width:284).background(.white.opacity(0.055),in:RoundedRectangle(cornerRadius:12,style:.continuous))
+    }
+    private func fact(_ title:String,_ value:String)->some View {
+        VStack(spacing:1) {
+            Text(title).font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.7))
+            Text(value).font(.system(size:12.5,weight:.semibold,design:.rounded)).monospacedDigit()
+                .contentTransition(reduced ? .identity:.numericText())
+                .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
+        }.minimumScaleFactor(0.68).padding(.horizontal,5).frame(maxWidth:.infinity).frame(height:31)
+            .accessibilityElement(children:.combine)
     }
     private func metric(_ title:String,_ value:Double?,_ color:Color)->some View {
         VStack(alignment:.leading,spacing:2) {
             Text(title).font(.system(size:12,weight:.semibold)).foregroundStyle(color)
             Text(value.map{StudyTime.text($0)} ?? "—")
-                .font(.system(size:21,weight:.semibold,design:.rounded)).monospacedDigit()
-                .minimumScaleFactor(0.64).contentTransition(reduced ? .identity:.numericText())
+                .font(.system(size:20,weight:.semibold,design:.rounded)).monospacedDigit()
+                .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.numericText())
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value.map{Int($0)})
-        }.frame(width:125,alignment:.leading).accessibilityElement(children:.combine)
+        }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
     }
 
     private func actions(_ day:StudyColumn)->some View {
@@ -145,17 +200,17 @@ struct StudyWeekCard:View {
         return HStack(spacing:6) {
             Button {desk?.showFocusHistory(on:day.day)} label:{
                 Label(orbitText("Geçmiş","History"),systemImage:"clock.arrow.circlepath")
-                    .frame(maxWidth:.infinity).frame(height:32).background(.white.opacity(0.09),in:Capsule())
+                    .frame(maxWidth:.infinity).frame(height:28).background(.white.opacity(0.09),in:Capsule())
             }.disabled(day.future)
             if day.reset {
                 Button {apply(item,undo:true)} label:{
                     Label(orbitText("Geri al","Undo"),systemImage:"arrow.uturn.backward")
-                        .frame(maxWidth:.infinity).frame(height:32).background(mint.opacity(0.12),in:Capsule())
+                        .frame(maxWidth:.infinity).frame(height:28).background(mint.opacity(0.12),in:Capsule())
                 }.foregroundStyle(mint).disabled(!mayEdit)
             }
             Button {request=item} label:{
                 Text(saveFailed ? orbitText("Tekrar dene","Retry"):orbitText("Günü sıfırla","Reset day"))
-                    .frame(maxWidth:.infinity).frame(height:32).background(.white.opacity(0.09),in:Capsule())
+                    .frame(maxWidth:.infinity).frame(height:28).background(.white.opacity(0.09),in:Capsule())
             }.foregroundStyle(Color.rgb(0xffb3a7)).disabled(!day.nonempty || !mayEdit)
         }.frame(width:274).font(.system(size:12,weight:.semibold)).minimumScaleFactor(0.72)
     }

@@ -143,6 +143,26 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    @MainActor func testStudyWeekStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let base = StudyWeekCard.sample
+        func card(_ hours: Bool = false, now: Date? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
+            var archive = base.archive
+            change(&archive)
+            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, showsHours: hours))
+        }
+        let today = base.archive.calendar.startOfDay(for: base.now)
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("study-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.square.size, [
+                ("Week, goal reached", card()), ("Hours of the day", card(true)), ("Goal not reached", card { $0.goal = 240 }),
+                ("No goal", card { $0.goal = nil }), ("Day reset", card { $0.ledger?.cutoffs[today] = [base.now] }),
+                ("First use", card { $0 = FocusArchive(timeZone: "GMT") })
+            ])
+        }
+    }
+
     @MainActor func testTemperatureStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

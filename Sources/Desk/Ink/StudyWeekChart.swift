@@ -8,7 +8,8 @@ struct StudyWeekScale: Equatable {
 
     init(page: StudyPage, previous: StudyWeekScale? = nil) {
         monday = page.days[0].day
-        let peak = page.maximum
+        // The goal belongs to the picture, even on a quiet week.
+        let peak = max(page.maximum, Double(page.goal ?? 0) * 60)
         if let previous, previous.monday == monday, previous.seconds >= peak {
             seconds = previous.seconds
         } else {
@@ -40,6 +41,9 @@ enum StudyWeekMotion {
 
 @MainActor
 struct StudyWeekChart: View {
+    nonisolated static let size = CGSize(width: 284, height: 118)
+    /// The line that the bars stand on, and the tallest bar above it.
+    nonisolated static let ground: CGFloat = 78, tallest: CGFloat = 66
     let page: StudyPage
     let selection: Date
     let select: (Date) -> Void
@@ -75,6 +79,15 @@ struct StudyWeekChart: View {
             if day.reset { parts.append(orbitText("Bu gün kartta sıfırlandı", "Reset on this card")) }
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// The bubble under the pointer.
+    static func brief(_ day: StudyColumn, zone: TimeZone) -> String {
+        let date = OrbitFormat.current.date(day.day, zone: zone, template: "d MMM")
+        if day.future { return date + " · " + orbitText("Henüz başlamadı", "Upcoming") }
+        let study = date + " · " + StudyTime.text(day.study)
+        guard let total = day.total, total - day.study >= 1 else { return study }
+        return study + " / " + StudyTime.text(total)
     }
 
     @MainActor struct DayReading {
@@ -156,8 +169,14 @@ struct StudyWeekChart: View {
                 }
             }
         }
-        .frame(width: 284, height: 140)
+        .frame(width: Self.size.width, height: Self.size.height)
         .clipped()
+        .overlay(alignment: .topLeading) {
+            if let hovered, page.days.indices.contains(hovered) {
+                StudyBubble(text: Self.brief(page.days[hovered], zone: page.calendar.timeZone),
+                            center: Self.size.width / 7 * (CGFloat(hovered) + 0.5)).offset(y: -9)
+            }
+        }
         // Keep the native drag-exclusion marker behind the SwiftUI surface;
         // ImageRenderer cannot draw an NSViewRepresentable over the graph.
         .background(Color.rgb(0x090A0D))
@@ -189,7 +208,7 @@ private struct StudyWeekPlot: View {
     let reduced: Bool
     let increasedContrast: Bool
 
-    private let step = 284.0 / 7
+    private let step = StudyWeekChart.size.width / 7
     private let ice = Color.rgb(0x96DAFF)
 
     var body: some View {
@@ -202,19 +221,28 @@ private struct StudyWeekPlot: View {
                                                          startPoint: .top, endPoint: .bottom),
                                          lineWidth: increasedContrast ? 2 : 1.25)
                 }
-                .frame(width: step - 4, height: 138)
+                .frame(width: step - 4, height: StudyWeekChart.size.height - 2)
                 .offset(x: step * Double(selected) + 2, y: 1)
                 .animation(StudyWeekMotion.curve(StudyWeekMotion.slide, reduced: reduced), value: selected)
 
             Canvas { context, size in
-                for y: CGFloat in [12, 39, 66, 93] {
+                let ground = StudyWeekChart.ground, tallest = StudyWeekChart.tallest
+                for y in [ground - tallest, ground - tallest * 2 / 3, ground - tallest / 3, ground] {
                     var guide = Path()
                     guide.move(to: CGPoint(x: 5, y: y))
                     guide.addLine(to: CGPoint(x: size.width - 5, y: y))
-                    let solid = y == 93
+                    let solid = y == ground
                     context.stroke(guide, with: .color(.white.opacity(solid ? 0.21 : 0.14)),
                                    style: StrokeStyle(lineWidth: solid ? 0.75 : 1, lineCap: .round,
                                                       dash: solid ? [] : [1, 4]))
+                }
+                if let goal = page.goal, Double(goal * 60) <= scale.seconds {
+                    let y = ground - tallest * Double(goal * 60) / scale.seconds
+                    var line = Path()
+                    line.move(to: CGPoint(x: 3, y: y))
+                    line.addLine(to: CGPoint(x: size.width - 3, y: y))
+                    context.stroke(line, with: .color(Color.rgb(0x77EAD2).opacity(increasedContrast ? 1 : 0.75)),
+                                   style: .init(lineWidth: 1.25, lineCap: .round, dash: [5, 4]))
                 }
             }
             HStack(spacing: 0) {
@@ -232,21 +260,21 @@ private struct StudyWeekPlot: View {
                         Text(verbatim: StudyWeekChart.weekday(index, english: english))
                             .font(.system(size: 11, weight: active ? .bold : .medium))
                             .foregroundStyle(active || today ? color : Color.rgb(0xA7AFBF))
-                            .position(x: step / 2, y: 105)
+                            .position(x: step / 2, y: 88)
                         Text(verbatim: String(page.calendar.component(.day, from: day.day)))
                             .font(.system(size: 14, weight: active ? .bold : .semibold, design: .rounded))
                             .monospacedDigit().foregroundStyle(color)
-                            .position(x: step / 2, y: 121)
+                            .position(x: step / 2, y: 102.5)
                         if today {
                             Circle().fill(ice).frame(width: 4, height: 4)
-                                .shadow(color: ice, radius: 2).position(x: step / 2, y: 132)
+                                .shadow(color: ice, radius: 2).position(x: step / 2, y: 112.5)
                         }
                     }
-                    .frame(width: step, height: 140)
+                    .frame(width: step, height: StudyWeekChart.size.height)
                 }
             }
         }
-        .frame(width: 284, height: 140)
+        .frame(width: StudyWeekChart.size.width, height: StudyWeekChart.size.height)
     }
 }
 
@@ -266,9 +294,9 @@ private struct StudyWeekBar: View, Animatable {
     var body: some View {
         Canvas { context, size in
             let x = size.width / 2
-            let y: CGFloat = 93
+            let y = StudyWeekChart.ground
             // A positive duration smaller than one point still gets a luminous tip.
-            let height = level.total > 0 ? max(1, level.total * 81) : 0
+            let height = level.total > 0 ? max(1, level.total * StudyWeekChart.tallest) : 0
             let net = level.total > 0 ? height * (level.study / level.total) : 0
             let top = y - height
             let split = y - net

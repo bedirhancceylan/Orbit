@@ -11,13 +11,19 @@ Pazartesiden pazara bir gün seç. Gün adına, tarihe veya sütuna tıklayabili
 
 30 Aralık’ta mavi bölüm **1 sa 30 dk net dersi**, taralı bölüm diğer sayaçların eklediği **30 dakikayı** gösteriyor. **Tüm sayaçlar** toplamı 2 saat. Çakışan süreler bir kez sayılır. **Eksik geçmiş** görürsen bilinen ders süresi görünür, bilinmeyen toplam çizgiyle gösterilir.
 
+**Hafta** görünümü günleri, **Saatler** görünümü seçtiğin günün hangi saatlerinde çalıştığını gösterir. Saatlerde dolu bir sütun tam bir saattir. İmleci bir sütunun üstüne getirince süresi yazar.
+
+Sağdaki halkaya tıklayıp **günlük hedef** belirle. Grafikteki kesikli çizgi hedefini, halka seçtiğin günün ne kadarını tamamladığını gösterir. Hedef, kayıtlı sürelerini değiştirmez.
+
+Alttaki şeritte haftanın toplamı, günlük ortalaması ve en verimli günü var. İlk kaydından önceki günler ortalamaya girmez.
+
 **Geçmiş** ile o günün konularını ve oturumlarını incele. **Günü sıfırla** seçeneğini onayladığında yalnızca seçtiğin günün kart toplamları sıfırlanır. Oturumların geçmişte kalır. **Geri al** sonradan eklenen süreleri de korur.
 
 ### Study Today
 
 [Still image](../assets/cards/04-bugunku-calisma-en.png) · [Reset and undo](../assets/cards/04-bugunku-calisma-en.webp)
 
-Pick a day from Monday to Sunday. Blue shows study time. The striped section adds only the extra time from other timers. On Wednesday, 90 minutes of study and 30 additional minutes make 2 hours in all. **Reset day** affects only that day’s card totals. Your sessions stay in **History**. **Undo** keeps any time added since the reset.
+Pick a day from Monday to Sunday, or switch to **Hours** to see when you worked. Click the ring to set a **daily goal**. The strip shows the total, the daily average and the best day of the week. Blue shows study time. The striped section adds only the extra time from other timers. On Wednesday, 90 minutes of study and 30 additional minutes make 2 hours in all. **Reset day** affects only that day’s card totals. Your sessions stay in **History**. **Undo** keeps any time added since the reset.
 
 [Süreler nasıl hesaplanır?](../../Focus.md) · [Günlük çalışma](../Baslangic.md#gecmis)
 
