@@ -122,3 +122,7 @@ Scripts/bench.sh
 ## Derleme çıktıları
 
 [Orbit desktop](Scripts/Packaging/desktop.yml) iş akışı şablonu `.github/workflows/desktop.yml` konumuna eklendiğinde macOS disk imajını ve Windows için çalışma ortamı içeren arşivi ayrı makinelerde oluşturur. Başarılı işlerin çıktıları 14 gün tutulur. Kaynak arşivi yerel uygulama verilerini, hesap kayıtlarını veya derlenmiş paketleri içermez.
+
+---
+
+© 2026 Bedirhan Ceylan. All rights reserved.
