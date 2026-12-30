@@ -55,3 +55,12 @@ TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin 
 Dosya Gezgini’nden bir dosya veya klasörü karta bırak. **Ara** alanına “Deney” yazıp **Klasörde göster**’i seç. **Raftan kaldır** yalnızca listedeki yolu kaldırır. Dosya klasöründe kalır.
 
 Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar seç.
+
+## Notlar, bağlantılar ve uygulamalar
+
+<img src="assets/windows-kartlari/okuma-listesi.png" width="320" alt="Okuma listesinde Gün ışığında renk ve Kent çizimleri başlıklı iki bağlantı var.">
+
+- **Not** kartına kısa bir hatırlatma yaz. Metin yerel düzende açık olarak saklanır. Parola veya özel bilgi yazma.
+- **Okuma listesi**’ne HTTPS adresi yapıştırıp **Enter**’a bas. Satırı seçtiğinde sayfa tarayıcıda açılır. Kart bağlantıyı saklar. Uzun adresler ekranda kısaltılabilir.
+- **Uygulamalar**’a bir `.exe` dosyası ekle. Çalıştırmadan önce tam konumunu kontrol et.
+- **Metin sayacı** sözcükleri boşluklara, karakterleri Unicode kod noktalarına göre sayar. Yazdığın metin yerel düzende kalır.

@@ -37,17 +37,47 @@ final class ToolWork {
     }
     private static void copy(Card c,String value){
         if(!c.preview)try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value),null);}
-        catch(RuntimeException ex){c.error("Pano şu anda kullanılamıyor.");}
+        catch(RuntimeException ex){c.error(Ui.t("Pano şu anda kullanılamıyor."));}
+    }
+    static int wordCount(String text){
+        int count=0;boolean space=true;
+        for(int i=0;i<text.length();){
+            int point=text.codePointAt(i);i+=Character.charCount(point);
+            boolean boundary=Character.isWhitespace(point)||Character.isSpaceChar(point);
+            if(space&&!boundary)count++;
+            space=boundary;
+        }
+        return count;
     }
     private static void note(Card c){
-        JTextArea input=area(c.preview?"Bugün için kısa notlar\n\nProje taslağını tamamla.":c.get("text",""));
-        JLabel status=text("",12,blue);c.add(scroll(input));c.head(Tools.name(c.kind),button("Kopyala",()->copy(c,input.getText())));
+        JTextArea input=area(c.preview?Ui.t("Bugün için kısa notlar")+"\n\n"+Ui.t("Proje taslağını tamamla."):c.get("text",""));
+        input.setFont(CardStyle.font(Font.PLAIN,16));input.setBorder(BorderFactory.createEmptyBorder(11,11,11,11));
+        Ui.accessible(input,Tools.originalName(c.kind));
+        JLabel status=text("",12,blue);c.add(scroll(input));c.head(Tools.originalName(c.kind),button("Kopyala",()->copy(c,input.getText())));
         Runnable update=()->{
             String s=input.getText();if(!s.equals(c.get("text","")))c.put("text",s);
-            if(c.kind.equals("words"))status.setText((s.isBlank()?0:s.strip().split("\\s+").length)+" sözcük  ·  "+s.codePointCount(0,s.length())+" karakter  ·  "+input.getLineCount()+" satır");
+            if(c.kind.equals("words"))status.setText(counts(s,input.getLineCount()));
         };
         if(c.kind.equals("words"))c.foot(status);
-        listen(input,update);if(c.kind.equals("words"))update.run();
+        listen(input,update);if(c.kind.equals("words")){
+            update.run();Ui.on(c,()->status.setText(counts(input.getText(),input.getLineCount())));
+        }
+    }
+    static String counts(String s,int lines){
+        int words=wordCount(s),length=s.codePointCount(0,s.length());
+        if(Ui.en())return words+(words==1?" Word":" Words")+" · "+length+(length==1?" Character":" Characters")+
+            " · "+lines+(lines==1?" Line":" Lines");
+        return words+" sözcük  ·  "+length+" karakter  ·  "+lines+" satır";
+    }
+    static String linkText(FontMetrics metrics,String value,int width){
+        int slash=value.indexOf('/'),tail=value.lastIndexOf('/');
+        if(slash<0||metrics.stringWidth(value)<=width)return CardStyle.fit(metrics,value,width);
+        String host=value.substring(0,slash);
+        String end=value.substring(tail);
+        String prefix=host+(tail==slash?"":"/…");
+        if(metrics.stringWidth(prefix+end)<=width)return prefix+end;
+        if(metrics.stringWidth(prefix)>width-40)return CardStyle.fit(metrics,host,width);
+        return prefix+CardStyle.fit(metrics,end,width-metrics.stringWidth(prefix));
     }
     static URI safeURL(String input){
         URI uri=URI.create(input.strip());
@@ -64,13 +94,13 @@ final class ToolWork {
         return chooser.showOpenDialog(c)==JFileChooser.APPROVE_OPTION?chooser.getSelectedFile():null;
     }
     private static void list(Card c){
-        boolean task=c.kind.equals("tasks"),budget=c.kind.equals("budget"),reading=c.kind.equals("reading");
+        boolean reading=c.kind.equals("reading");
         JLabel title=text("",15,white),status=text("",13,blue);JPanel body=panel(null);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
         c.add(scroll(body));c.foot(status);
-        JTextField draft=input("",task?"Yeni görev":"https://");
-        draft.getAccessibleContext().setAccessibleName(task?"Yeni görev":"Bağlantı");
+        JTextField draft=input("","https://");
+        Ui.accessible(draft,"Bağlantı");
         class Entries{
-            String prefix(){return budget?"m."+YearMonth.now()+".":"item.";}
+            String prefix(){return "item.";}
             int count(){return Math.max(0,Math.min(500,c.number(prefix()+"size",0)));}
             void remove(int i){
                 String k=prefix();int n=count();if(i>=n||c.preview||c.closed())return;
@@ -79,88 +109,81 @@ final class ToolWork {
             }
             void add(){
                 if(c.preview||c.closed())return;
-                if(count()>=500){c.error("Listede en fazla 500 kayıt olabilir.");return;}
+                if(count()>=500){c.error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
                 String value;
-                if(task||reading||budget){
-                    value=budget?c.ask("Harcama (₺)",""):draft.getText();
-                    if(!budget && (value.isBlank()||value.length()>2048)){
+                if(reading){
+                    value=draft.getText();
+                    if(value.isBlank()||value.length()>2048){
                         draft.requestFocusInWindow();
-                        status.setText(value.isBlank()?(task?"Görev yaz ve Enter’a bas.":"HTTPS bağlantısı yapıştır."):"Metin çok uzun.");return;
+                        status.setText(value.isBlank()?(Ui.t("HTTPS bağlantısı yapıştır.")):Ui.t("Metin çok uzun."));return;
                     }
                     if(value==null||value.isBlank())return;
                     value=value.strip();
                     try{
-                        if(task)value="0"+value;
-                        else if(reading)value=safeURL(value).toASCIIString();
-                        else{
-                            BigDecimal sum=new BigDecimal(value.replace(',','.'));
-                            if(sum.signum()<=0||sum.compareTo(new BigDecimal("100000000"))>0||sum.scale()>2)throw new IllegalArgumentException();
-                            String label=c.ask("Açıklama","");if(label==null)return;
-                            value=sum.toPlainString()+" "+label.strip();
-                        }
+                        value=safeURL(value).toASCIIString();
                     }catch(IllegalArgumentException ex){
-                        if(reading){status.setText("Geçerli bir HTTPS bağlantısı gir.");draft.requestFocusInWindow();}
-                        else c.error("Pozitif bir tutar gir.");
+                        status.setText(Ui.t("Geçerli bir HTTPS bağlantısı gir."));draft.requestFocusInWindow();
                         return;
                     }
                 }else{
                     File f=pick(c,false);if(f==null)return;
-                    if(!f.getName().toLowerCase(Locale.ROOT).endsWith(".exe")){c.error("Bir Windows uygulaması (.exe) seç.");return;}
+                    if(!f.getName().toLowerCase(Locale.ROOT).endsWith(".exe")){c.error(Ui.t("Bir Windows uygulaması (.exe) seç."));return;}
                     value=f.getAbsolutePath();
                 }
                 int i=count();c.data.setProperty(prefix()+i,value);c.put(prefix()+"size",""+(i+1));
-                draft.setText("");refresh();if(task||reading)draft.requestFocusInWindow();
+                draft.setText("");refresh();if(reading)draft.requestFocusInWindow();
             }
             void open(int index,String item){
                 if(c.preview||c.closed())return;
-                if(task){c.put(prefix()+index,(item.startsWith("1")?"0":"1")+item.substring(1));refresh();return;}
-                if(budget)return;
-                if(!reading&&JOptionPane.showConfirmDialog(c,confirmText(item),"Bu konum açılsın mı?",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+                if(!reading&&JOptionPane.showConfirmDialog(c,confirmText(item),Ui.t("Bu konum açılsın mı?"),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
                 c.async(()->{if(reading)Desktop.getDesktop().browse(safeURL(item));else Desktop.getDesktop().open(new File(item));return true;},
-                        x->{},()->c.error("Açılamadı. Bağlantı veya dosya konumunu kontrol et."));
+                        x->{},()->c.error(Ui.t("Açılamadı. Bağlantı veya dosya konumunu kontrol et.")));
             }
             void refresh(){
-                body.removeAll();title.setText(Tools.name(c.kind));int completed=0;BigDecimal total=BigDecimal.ZERO;
+                body.removeAll();title.setText(Tools.name(c.kind));
                 int n=count();String k=prefix();
                 for(int i=0;i<n;i++){
                     int index=i;String item=c.get(k+i,"");if(item.isEmpty())continue;
                     String display=item;
-                    boolean done=task&&item.startsWith("1");if(done)completed++;
                     try{
-                        if(task)display=(done?"✓   ":"○   ")+item.substring(1);
-                        else if(reading)display=safeURL(item).getHost()+safeURL(item).getPath();
-                        else if(budget){String[] fields=item.split(" ",2);BigDecimal price=new BigDecimal(fields[0]);
-                            total=total.add(price);display=price.toPlainString()+" ₺     "+(fields.length==2?fields[1]:"");}
+                        if(reading)display=safeURL(item).getHost()+safeURL(item).getPath();
                         else display=new File(item).getName();
-                    }catch(IllegalArgumentException ex){display="Kayıt okunamadı";}
+                    }catch(IllegalArgumentException ex){display=Ui.t("Kayıt okunamadı");}
                     JButton open=button("",()->{if(k.equals(prefix()))open(index,item);else refresh();});
-                    open.putClientProperty("html.disable",true);open.setText(display);open.setHorizontalAlignment(SwingConstants.LEFT);
-                    if(task && Ink.active(c)){
-                        open.setIcon(Ink.notebook(i));
-                        open.setBackground(Ink.black);
+                    open.putClientProperty("html.disable",true);open.setHorizontalAlignment(SwingConstants.LEFT);
+                    open.setIcon(new Glyph(reading?"Bağlantı":"Dosya",15));open.setIconTextGap(7);
+                    var metrics=open.getFontMetrics(open.getFont());
+                    if(reading)open.setText(linkText(metrics,display,224));
+                    else{
+                        String name=FileShelf.fitName(metrics,display,224);
+                        File parent=new File(item).getParentFile();
+                        if(parent!=null&&!parent.getName().isBlank()){
+                            String suffix="   ·   "+parent.getName();
+                            if(metrics.stringWidth(name+suffix)<=224)name+=suffix;
+                        }
+                        open.setText(name);
                     }
-                    if(done)open.setForeground(green);
-                    JComponent label=budget?text(display,14,white):open;
-                    label.setPreferredSize(new Dimension(214,33));label.setMinimumSize(new Dimension(0,30));
+                    open.getAccessibleContext().setAccessibleName(display);
+                    open.setToolTipText(" "+item.strip());open.getAccessibleContext().setAccessibleDescription(item);
+                    JComponent label=open;
+                    label.setPreferredSize(new Dimension(214,38));label.setMinimumSize(new Dimension(0,30));
                     JButton remove=button("×",()->{if(k.equals(prefix()))remove(index);else refresh();});remove.setForeground(coral);
-                    remove.setToolTipText("Listeden kaldır");remove.getAccessibleContext().setAccessibleName("Listeden kaldır");JPanel line=row(label,remove);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
+                    remove.setToolTipText(Ui.t("Listeden kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));JPanel line=row(label,remove);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,39));
                     line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(6));
                 }
                 if(n==0){
                     body.add(Box.createVerticalStrut(50));
-                    JLabel hint=text(task?"İlk görevini ekle":budget?"Bu aya bir harcama ekle":reading?"Okumak istediğin bağlantıları ekle":
-                        "Sık kullandığın uygulamaları seç",15,faint);
+                    JLabel hint=text(reading?Ui.t("Okumak istediğin bağlantıları ekle"):
+                        Ui.t("Sık kullandığın uygulamaları seç"),15,faint);
                     hint.setAlignmentX(0);body.add(hint);
                 }
-                status.setText(task?completed+" / "+n+" tamamlandı":budget?YearMonth.now()+"   ·   "+total.toPlainString()+" ₺ harcama":
-                    n+" kayıt");
+                status.setText(n+Ui.t(" kayıt"));
                 body.revalidate();body.repaint();
             }
         }
         Entries entries=new Entries();
         if(c.preview){
             String[] examples=switch(c.kind){
-                case "tasks"->new String[]{"1Ders programını güncelle","0Haftalık özeti hazırla","0Proje toplantısı","0Kitapları iade et"};
                 case "apps"->new String[]{"notepad.exe","calc.exe","mspaint.exe"};
                 case "reading"->new String[]{"https://example.org/tasarim","https://example.com/makale","https://example.org/mimari"};
                 default->new String[]{"120 Ulaşım","85 Kahve","240 Kitap"};
@@ -168,19 +191,14 @@ final class ToolWork {
             for(int i=0;i<examples.length;i++)c.data.setProperty(entries.prefix()+i,examples[i]);
             c.data.setProperty(entries.prefix()+"size",""+examples.length);
         }
-        if(task||reading){
+        if(reading){
             var head=panel(new BorderLayout(0,9));
             head.add(title,BorderLayout.NORTH);
-            draft.addActionListener(e->entries.add());draft.setToolTipText(task?"Görev yaz ve Enter’a bas":"HTTPS bağlantısı yapıştır");
+            draft.addActionListener(e->entries.add());Ui.tip(draft,"HTTPS bağlantısı yapıştır");
             head.add(row(draft,button("+ Ekle",entries::add)));
             c.top(head);
         }else c.top(row(title,button("+ Ekle",entries::add)));
-        entries.refresh();
-        if(task)c.addPropertyChangeListener(Ink.flag,e->entries.refresh());
-        if(budget){
-            YearMonth[] month={YearMonth.now()};
-            c.tick(30000,()->{if(!YearMonth.now().equals(month[0])){month[0]=YearMonth.now();entries.refresh();}});
-        }
+        Ui.on(c,entries::refresh);entries.refresh();
     }
     private static void compare(Card c){
         JTextArea a=area(c.preview?"func next() { return 24 }":""),b=area(c.preview?"func next() { return 25 }":"");JLabel diff=text("İki metni yapıştır",13,faint);
