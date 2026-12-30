@@ -23,7 +23,7 @@ for id in $(pgrep xctest); do
     stack="${ORBIT_CARD_SHEETS:-$(mktemp -d)}/stack.txt"
     sample "$id" 2 -mayDie -file "$stack" >/dev/null 2>&1
     # The indentation grows with every frame. Keep the names, drop the test runner.
-    awk '/com.apple.main-thread/{on=1} /Thread_/&&!/main-thread/{on=0} on' "$stack" |
+    awk '/Thread_/{on=/main-thread|Main Thread/} on' "$stack" |
         sed -E 's/^[ +!:|0-9]*//' | grep -v 'XCTestCore' | head -160
     kill -9 "$id"
 done
