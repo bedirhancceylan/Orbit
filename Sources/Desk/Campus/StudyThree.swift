@@ -273,6 +273,13 @@ struct ThreeSettings:View {
             VStack(alignment:.leading,spacing:2) {
                 Text(session.name(row)).strikethrough(row.finished != nil).lineLimit(2)
                 if !row.course.isEmpty { Text(row.course).font(.caption).foregroundStyle(.secondary) }
+                if let event=tile.desktop?.assignment(for:row) {
+                    Text(event.pastDue(at:now) ? event.timeLeft(at:now):event.deadlineStamp(at:now))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if row.assignmentKey != nil && row.finished != nil {
+                    Text(orbitText("Orbit'te tamamlandı","Completed in Orbit")).font(.caption)
+                }
                 if row.start > now {
                     Text(OrbitFormat.current.date(row.start,template:"d MMM yyyy")).font(.caption).foregroundStyle(.secondary)
                 } else if let date = row.finished, archived {

@@ -12,6 +12,12 @@ Takvim kartının bağlam menüsünden **Sıradaki** modunu seç. Soldaki takvim
 
 **Takvimde serbest** olarak işaretli bir etkinliği ajandada görebilirsin. Bu etkinlik [Boşluğum](Showcase/cards/boslugum.md) kartındaki çalışma aralığını kapatmaz. Teslim saati bilinmeyen bir ödevde yalnız tarih ve **Saat belirtilmedi** ifadesi görünür.
 
+### Ödevden yerel görev oluştur
+
+Ödevin altında **Görev oluştur**’u seç. Başlığı ve teslim zamanını kontrol ettikten sonra işlemi onayla. [Bugünün Üçü](Study.md) kartında bir görev oluşur. Üç iş zaten seçiliyse bu görevi **Diğer görevler** içinde bulursun. Aynı teslimde yeniden **Göreve git**’i seçtiğinde mevcut görev açılır.
+
+Etkinlik kaynaktan kaldırılsa da oluşturduğun görev kalır. **Orbit’te tamamlandı**, yalnız yerel görevi anlatır. Orbit ödevi okula göndermez.
+
 ## Kampüsten Çıkış
 
 Karta tıkla, favori güzergâhı ve yönünü seç. Kalkış durağını, tarife dönemini ve son kontrolü ayrıntılardan doğrula. **Yönü değiştir** aynı güzergâhın varsa ters yönünü yükler. Çıkış anı, kalkıştan yürüyüş süresi ile güvenlik payının çıkarılmasıyla hesaplanır. Saatler Europe/Istanbul bölgesine bağlıdır. Ara durak varışlarını kalkış gibi kullanma.

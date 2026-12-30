@@ -122,6 +122,7 @@ struct InkAssignmentView:View {
             }.buttonStyle(.plain)
             Spacer(minLength:0)
             HStack {
+                CampusTaskButton(tile:tile,event:assignment)
                 Spacer(minLength:4)
                 Button {tile.desktop?.show(tile)} label:{
                     Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"ellipsis")

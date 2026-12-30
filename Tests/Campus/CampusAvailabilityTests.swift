@@ -86,6 +86,46 @@ final class CampusAvailabilityTests:XCTestCase {
         XCTAssertTrue(agenda.resolved(c).blocksFocus)
     }
 
+    func testK05PastDueAndLocalCompletionAreIndependent() throws {
+        let data=try read(event("d","DTSTART:20261228T140000\nSUMMARY:Final project deadline"))
+        let item=try XCTUnwrap(data.events.first)
+        var tasks=StudyBoard()
+        let id=try XCTUnwrap(tasks.addTask(from:item,at:now))
+        XCTAssertEqual(tasks.addTask(from:item,at:now+60),id)
+        var submitted=false
+        try tasks.setDone(id,done:true,now:now+60) {_,_ in submitted=true}
+        XCTAssertFalse(submitted)
+        XCTAssertEqual(tasks.rows.count,1)
+        XCTAssertTrue(item.pastDue(at:now+60))
+        XCTAssertEqual(item.timeLeft(at:now+60),orbitText("Teslim zamanı geçti","Past due"))
+        XCTAssertEqual(CampusAgenda(saved:[item]).visibleEvents(at:now+60),[item])
+        XCTAssertEqual(tasks.task(for:item)?.finished,now+60)
+    }
+
+    func testK06OccurrenceMoveAndCancellationKeepLocalTaskAndOtherClass() throws {
+        let master=event("d","DTSTART:20261228T140000\nRRULE:FREQ=DAILY;COUNT=2\nSUMMARY:Assignment")
+        let first=try read(master),second=try read(master,source:"other")
+        var agenda=CampusAgenda()
+        try agenda.merge(first,at:now)
+        try agenda.merge(first,at:now)
+        try agenda.merge(second,at:now)
+        XCTAssertEqual(agenda.saved.count,4)
+        var board=StudyBoard()
+        let original=try XCTUnwrap(board.addTask(from:first.events[1],at:now))
+        let other=try XCTUnwrap(board.addTask(from:second.events[1],at:now))
+        XCTAssertNotEqual(original,other)
+        let occurrence="RECURRENCE-ID:20261229T140000\n"
+        let updated=try read(event("d",occurrence+"DTSTART:20261229T150000\nSUMMARY:Assignment updated"))
+        try agenda.merge(updated,at:now)
+        XCTAssertEqual(board.addTask(from:updated.events[0],at:now),original)
+        XCTAssertEqual(agenda.saved.first{$0.id==first.events[1].id}?.start,now+90000)
+        try agenda.merge(read(event("d",occurrence+"STATUS:CANCELLED")),at:now)
+        XCTAssertEqual(agenda.saved.count,3)
+        XCTAssertFalse(agenda.saved.contains{$0.id==first.events[1].id})
+        XCTAssertTrue(agenda.saved.contains(second.events[1]))
+        XCTAssertEqual(board.rows.map(\.id),[original,other])
+    }
+
     func testK07UnsupportedTasksMixedFilesAndCancellation() throws {
         let todo="BEGIN:VTODO\nUID:ignored\nSUMMARY:Ignored\nEND:VTODO\n"
         let valid=event("d","DTSTART:20261228T140000\nSUMMARY:Meeting")
@@ -127,5 +167,30 @@ final class CampusAvailabilityTests:XCTestCase {
         XCTAssertFalse(CampusSession.canRefresh(preview:true,visible:true,idle:false))
         XCTAssertFalse(CampusSession.canRefresh(preview:false,visible:false,idle:false))
         XCTAssertFalse(CampusSession.canRefresh(preview:false,visible:true,idle:true))
+    }
+}
+
+extension CampusAvailabilityTests {
+    func testAssignmentOnAFullBoardDoesNotReplaceOrRenameExistingWork() throws {
+        var board=StudyBoard()
+        for title in ["Physics","Math","Report"] {board.add(title,course:"",now:now)}
+        let first=board.today(now)
+        let event=CampusEvent(id:"sample-occurrence",source:"sample-source",
+                              title:"Report",kind:.homework,start:now,end:now+60)
+        let id=try XCTUnwrap(board.addTask(from:event,at:now))
+        XCTAssertEqual(board.today(now),first)
+        XCTAssertEqual(board.rows.count,4)
+        XCTAssertEqual(board.task(for:event)?.listed,false)
+        XCTAssertNotEqual(first.last?.id,id)
+        let data=try JSONEncoder().encode(board)
+        XCTAssertFalse(String(decoding:data,as:UTF8.self).contains("sample-occurrence"))
+        var restored=try JSONDecoder().decode(StudyBoard.self,from:data)
+        var renamed=event
+        renamed.title="Edited report"
+        XCTAssertEqual(restored.addTask(from:renamed,at:now),id)
+        XCTAssertEqual(restored.rows,board.rows)
+        renamed.kind = .lesson
+        XCTAssertNil(restored.addTask(from:renamed,at:now))
+        XCTAssertEqual(restored.rows,board.rows)
     }
 }

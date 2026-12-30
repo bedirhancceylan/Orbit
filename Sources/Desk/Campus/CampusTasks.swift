@@ -1,6 +1,14 @@
 import SwiftUI
+import EventKit
 
 extension CampusEvent {
+    // ICS identifiers already include the source and original recurrence.
+    // Store an opaque reference only, never a file path or external account.
+    var assignmentKey:String? {
+        guard kind == .homework,!source.isEmpty,!id.isEmpty else {return nil}
+        return Self.digest(source+"|"+id)
+    }
+
     func deadlineStamp(at now:Date) -> String {
         var cal=Calendar(identifier:.gregorian)
         cal.timeZone=zone
@@ -20,5 +28,109 @@ extension CampusAgenda {
         }.sorted { $0.start==$1.start ? $0.id<$1.id : $0.start>$1.start }
         events.append(contentsOf:past)
         return events
+    }
+}
+
+extension StudyBoard {
+    func task(for event:CampusEvent) -> StudyAction? {
+        guard let key=event.assignmentKey else {return nil}
+        return rows.first { $0.remoteID==nil && $0.assignmentKey==key }
+    }
+
+    @discardableResult mutating func addTask(from event:CampusEvent,at now:Date) -> UUID? {
+        guard let key=event.assignmentKey else {return nil}
+        if let existing=task(for:event) {return existing.id}
+        let title=CampusEvent.safeText(event.title)
+        guard !title.isEmpty else {return nil}
+        let task=StudyAction(title:title,listed:today(now).count<3,assignmentKey:key)
+        rows.append(task)
+        return task.id
+    }
+}
+
+extension Tile {
+    /// Resolve only an already selected source. Never fetch or ask for access here.
+    @MainActor func currentAssignment(_ key:String) -> CampusEvent? {
+        guard !isPreview,panel == .calendar,mode=="upcoming" else {return nil}
+        let agenda=campusAgenda
+        guard !campus.badAgenda else {return nil}
+        if let event=agenda.saved.lazy.map(agenda.resolved).first(where:{$0.assignmentKey==key}) {return event}
+        guard agenda.calendarID != nil,campus.accessError==nil,
+              CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event)) else {return nil}
+        return campus.live.lazy.map(agenda.resolved).first {$0.assignmentKey==key}
+    }
+}
+
+extension Desktop {
+    @MainActor private var taskCards:[Tile] {
+        current.placements.compactMap { item($0.id) }.filter {$0.panel == .three && !$0.isPreview}
+    }
+
+    @MainActor func taskCard(for event:CampusEvent) -> Tile? {
+        taskCards.first { $0.readableStudyBoard?.task(for:event) != nil }
+    }
+
+    @MainActor func assignment(for row:StudyAction) -> CampusEvent? {
+        guard row.remoteID==nil,let key=row.assignmentKey,!isDesktopIdle else {return nil}
+        for placement in current.placements {
+            if let event=item(placement.id)?.currentAssignment(key) {return event}
+        }
+        return nil
+    }
+
+    /// Compare the confirmation snapshot again, including the occurrence time.
+    /// A moved or revoked source cannot silently change what was approved.
+    @MainActor @discardableResult func createTask(from event:CampusEvent,source:Tile) -> Tile? {
+        guard writable,!quitting,!isDesktopIdle,source.desktop === self,
+              item(source.id) === source,current.contains(source.id),
+              let key=event.assignmentKey,source.currentAssignment(key)==event else {return nil}
+        if let existing=taskCard(for:event) {show(existing);return existing}
+        let destination=taskCards.first
+        let tile=destination ?? Tile(PanelID.three.record(style:defaultStyle))
+        guard var board=tile.readableStudyBoard,board.addTask(from:event,at:.now) != nil else {return nil}
+        if destination==nil {
+            guard let spot=freeSpot(tile) else {noRoom();return nil}
+            tile.origin=spot
+        }
+        tile.studyBoard=board
+        guard tile.readableStudyBoard==board else {return nil}
+        if destination==nil {install(tile)}
+        save()
+        show(tile)
+        return tile
+    }
+}
+
+struct CampusTaskButton:View {
+    @ObservedObject var tile:Tile
+    let event:CampusEvent
+    @State private var confirmed:CampusEvent?
+    @State private var failure=false
+
+    var body:some View {
+        if !tile.isPreview,event.assignmentKey != nil,let desk=tile.desktop {
+            let label=orbitText("Görev oluştur","Create task")
+            if let card=desk.taskCard(for:event) {
+                if card.readableStudyBoard?.task(for:event)?.finished != nil {
+                    Text(orbitText("Orbit'te tamamlandı","Completed in Orbit")).font(.caption)
+                }
+                Button(orbitText("Göreve git","Go to task")) {
+                    if desk.taskCard(for:event) === card {desk.show(card)}
+                }.buttonStyle(.link)
+            } else {
+                Button(label) {confirmed=event}
+                    .buttonStyle(.link)
+                    .disabled(!desk.writable || desk.isDesktopIdle)
+                    .alert(label,isPresented:Binding(get:{confirmed != nil},set:{if !$0 {confirmed=nil}}),presenting:confirmed) { item in
+                        Button(label) {failure=desk.createTask(from:item,source:tile)==nil}
+                        Button(orbitText("Vazgeç","Cancel"),role:.cancel) {}
+                    } message:{ item in
+                        Text(item.title+"\n"+item.deadlineStamp(at:.now))
+                    }
+                    .alert(StudyIssue.changed.localizedDescription,isPresented:$failure) {
+                        Button(orbitText("Tamam","OK"),role:.cancel) {}
+                    }
+            }
+        }
     }
 }

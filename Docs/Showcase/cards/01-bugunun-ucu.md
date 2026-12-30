@@ -8,6 +8,10 @@
 
 Bugün öncelik vereceğin üç işi seç. Dördüncü işi eklediğinde **Hangisinin yerine?** sorusundan değiştirmek istediğin satırı seç. Listeden çıkan görev **Diğer görevler** bölümünde kalır.
 
+### Teslimi takip et
+
+[Sıradaki ve Teslimler](03-siradaki-ve-teslimler.md) kartından oluşturduğun görevin teslim zamanını bu listede görebilirsin. Görevi tamamladığında görünen **Orbit’te tamamlandı** ifadesi yalnızca yerel kaydı belirtir.
+
 ### Nerede kaldım?
 
 Yerel görevin **… → Nerede kaldım?** menüsünü aç. Örneğin “İkinci grafiğin açıklamasını yaz” notunu girip **Bu oturumda tut**’u seç. Not simgesiyle aynı işe geri dönebilirsin. Aynı başlıktaki diğer görevde bu not görünmez.

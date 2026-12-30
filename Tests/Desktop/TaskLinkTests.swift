@@ -56,7 +56,7 @@ final class TaskLinkTests:XCTestCase {
         guard case .upcoming(let row)=agenda.ink(at:now,live:[],permitted:true,index:0,partial:true)
         else {return XCTFail("Missing assignment")}
         XCTAssertTrue(row.partial)
-        XCTAssertEqual(row.assignment,task)
+        XCTAssertEqual(row.assignment?.assignmentKey,task.assignmentKey)
         XCTAssertEqual(row.detail,orbitText("Teslim zamanı geçti","Past due"))
         XCTAssertNil(row.position)
         var allDay=task

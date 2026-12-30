@@ -309,6 +309,7 @@ struct UpcomingSettings:View {
                                 }
                             }.fixedSize().disabled(tile.isPreview)
                         }
+                        CampusTaskButton(tile:tile,event:row)
                     }
                     Spacer()
                     if row.source == "manual" {

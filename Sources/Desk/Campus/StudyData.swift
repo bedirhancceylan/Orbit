@@ -19,6 +19,7 @@ struct StudyAction: Identifiable, Equatable, Codable {
     var start: Date = .distantPast
     var finished: Date?
     var remoteID: String?
+    var assignmentKey:String?
 }
 
 struct StudyBoard: Codable, Equatable {
