@@ -38,8 +38,14 @@ Mevcut hesap doğrulaması ve Mac kimliğiyle çevrimdışı açma koşulları k
 
 ## Davetle kayıt ve parola yenileme
 
+Özel sunucu hesabını açtığında çalışma durumun kendiliğinden paylaşılmaz. **Giriş yap** ile mevcut hesabına girebilir, davetin varsa **Hesap oluştur** seçeneğine geçebilirsin. Adresi kendin girdiysen **Sunucuyu değiştir** ile başka bir sunucu seçebilirsin.
+
+<img src="Showcase/assets/screens/ozel-hesap.webp" width="425" alt="Özel sunucu hesabında giriş ve hesap oluşturma seçenekleriyle paylaşım için ayrıca izin gerektiğini belirten açıklama">
+
+*macOS · Davetle kayıt sunan örnek bir sunucunun giriş formu.*
+
 1. Sunucunun HTTPS adresini yapıştır ve **Bağla** düğmesine bas. Yalnızca sunucunun desteklediği giriş yöntemleri görünür. Orbit’in özel sunucu seçeneği Google veya e-posta gönderim hizmeti gerektirmez.
-2. **Hesap oluştur** seçeneğinde adını, soyadını, davet edilen e-posta adresini ve en az 15 karakterlik bir parola gir. Ad ve soyadın aradaki boşlukla birlikte en fazla 48 karakter olabilir.
+2. **Hesap oluştur** seçeneğinde adını, soyadını ve davet edilen e-posta adresini yaz. En az 15 karakterlik parolanı iki alana da gir. Ad ve soyadın aradaki boşlukla birlikte en fazla 48 karakter olabilir.
 3. Sunucu sahibinin verdiği **davet kodunu** yapıştır. Bu kod 32 karakterlidir, tek kullanımlıktır ve 24 saat geçerlidir. E-posta adresi veya kod yanlışsa yeni bir davet iste. Aynı adres için yeni davet önceki kodu geçersiz kılar.
 4. Daha sonra parolanı unutursan **Parolamı unuttum** düğmesine bas. Sunucu sahibinden kimliğini doğruladıktan sonra **sıfırlama kodu** iste. Bu kod 15 dakika geçerlidir. Yeni parolan onaylanınca o hesabın diğer açık oturumları kapanır. Arkadaşların korunur.
 
@@ -51,6 +57,8 @@ Davet kodunu veya parola sıfırlama kodunu başka birine verme. İkisi de hesap
 2. Arkadaşın **Arkadaş ekle** alanına kodunu yapıştırıp **İstek gönder** düğmesine basar. Kodda büyük veya küçük harf, boşluk ve kısa çizgi kullanılabilir.
 3. **Gelen istekler** altında kişinin adını kontrol edip **Kabul et** veya **Reddet** seç. Gönderilen istekler geri alınabilir. Arkadaşlığını bitirmek için **Çıkar** düğmesini kullan.
 4. Çalışmalarını göstermek istersen **Durumumu ve bugünkü süremi paylaş** seçimini ayrıca onayla. Her kişi kendi paylaşımını açar. Arkadaş eklemek kendiliğinden paylaşımı başlatmaz.
+
+Arkadaşının paylaştığı günlük toplamı Orbit’in dilinde görürsün. Örneğin 61 dakikalık çalışması Türkçede **1 sa 1 dk**, İngilizcede **1 h 1 min** olarak gösterilir.
 
 **Ders → Çalışıyorum** kartı mevcut sayaçları izler. Timer, kum saati ve kronometre çalışırken, Ders Odak ve Pomodoro’nun odak aşamalarında **Çalışıyor** durumu görünür. Mola sırasında başka bir çalışma sayacı çalışmıyorsa **Molada** görünür. Duraklatma, mola ve uyku bugünkü net süreye eklenmez. Aynı anda birden fazla sayaç çalıştığında çakışan süreler bir kez sayılır. Karttaki **Bugün · Tüm sayaçlar** ile **Günlük çalışma** ekranındaki konu dökümü bu nedenle farklı olabilir. Ayrıntılı konu geçmişini Ders Odak tutar.
 

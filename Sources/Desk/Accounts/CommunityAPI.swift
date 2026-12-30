@@ -18,9 +18,9 @@ enum FriendState:String, Codable {
     }
     static func duration(_ total:Int)->String {
         let safe=min(90000,max(0,total))
-        if safe<60 {return "\(safe) "+orbitText("sn","s")}
-        if safe<3600 {return "\(safe/60) "+orbitText("dk","min")}
-        return "\(safe/3600) "+orbitText("sa","h")+" \(safe%3600/60) "+orbitText("dk","min")
+        let format=OrbitFormat.current
+        if safe<60 {return format.number(Double(safe))+" "+orbitText("sn","s")}
+        return format.duration(minutes:safe/60)
     }
 }
 struct CommunityProfile:Decodable,Equatable {

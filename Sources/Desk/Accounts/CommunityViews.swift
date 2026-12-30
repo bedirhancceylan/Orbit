@@ -106,7 +106,7 @@ private struct CircleDashboard:View {
                         ForEach(model.friends){p in
                             HStack(spacing:10){
                                 PeerAvatar(name:p.name,state:p.state)
-                                Text(p.name).fontWeight(.semibold).lineLimit(1)
+                                Text(p.name).fontWeight(.semibold).lineLimit(1).help(p.name)
                                 Spacer()
                                 Text(p.state.label).foregroundStyle(p.state.tint)
                                 if let seconds=p.seconds {Text(FriendState.duration(seconds)).monospacedDigit()}
@@ -140,7 +140,7 @@ private struct CircleDashboard:View {
 
 private func weeklyDuration(_ seconds:Int)->String {
     if seconds<=90000 {return FriendState.duration(seconds)}
-    return "\(seconds/3600) "+orbitText("sa","h")+" \(seconds%3600/60) "+orbitText("dk","min")
+    return OrbitFormat.current.duration(minutes:seconds/60)
 }
 
 struct CommunitySheet:View {
@@ -163,6 +163,7 @@ struct CommunitySheet:View {
     @State private var candidate:StudyPeer?
     @State private var confirmShare=false
     private var size:CGFloat {min(model.authenticated || model.challenge != nil ? 650:588,(NSScreen.main?.visibleFrame.height ?? 800)-96)}
+    private var colors:AdmissionColors {AdmissionColors(scheme:scheme)}
     private var subtitle:String {
         if model.offline {return orbitText("Bağlantı kesildi · Yeniden deneniyor","Disconnected · Retrying")}
         if let me=model.me {return me.email}
@@ -182,28 +183,32 @@ struct CommunitySheet:View {
     }
     private var accountSheet:some View {
         VStack(spacing:0){
-            ZStack(alignment:.topTrailing){
-                OrbitBackdrop(mode:1)
-                HStack(spacing:14) {
-                    Image(systemName:"person.2.fill").font(.system(size:23,weight:.medium))
-                        .frame(width:54,height:54).background(.white.opacity(0.14),in:RoundedRectangle(cornerRadius:17))
-                        .overlay(RoundedRectangle(cornerRadius:17).strokeBorder(.white.opacity(0.3)))
-                    VStack(alignment:.leading,spacing:5){
-                        Text(title).font(.system(size:24,weight:.bold,design:.rounded))
-                        Text(subtitle).font(.callout).opacity(0.86).truncationMode(.middle).help(subtitle)
-                    }.lineLimit(1)
-                    Spacer()
-                }.foregroundStyle(.white).padding(.leading,24).padding(.trailing,88).frame(maxHeight:.infinity)
+            HStack(alignment:.top,spacing:12) {
+                OrbitSymbol().frame(width:36,height:36).accessibilityHidden(true)
+                VStack(alignment:.leading,spacing:5) {
+                    Text(title).font(.system(size:24,weight:.bold)).accessibilityAddTraits(.isHeader)
+                        .lineLimit(model.me == nil ? 2:1).help(title)
+                    Text(subtitle).font(.system(size:13)).foregroundStyle(colors.secondary)
+                        .lineLimit(model.offline ? 2:1).truncationMode(.middle).help(subtitle)
+                }
+                Spacer(minLength:0)
                 if !required || (onBack != nil && !model.authenticated) {
                     Button{if required {onBack?()} else {dismissSheet()}}label:{
-                        Text(required ? orbitText("Geri","Back"):orbitText("Bitti","Done")).font(.callout.bold()).padding(.horizontal,13).frame(height:27)
-                            .foregroundStyle(.white).background(.white.opacity(0.17),in:Capsule())
-                    }.buttonStyle(.plain).padding(16).keyboardShortcut(.cancelAction).disabled(required && model.busy)
+                        Text(required ? orbitText("Geri","Back"):orbitText("Bitti","Done"))
+                            .font(.system(size:13,weight:.semibold)).fixedSize().padding(.horizontal,13).frame(height:30)
+                            .background(colors.primary.opacity(0.08),in:Capsule())
+                    }.buttonStyle(.plain).keyboardShortcut(.cancelAction).disabled(required && model.busy)
                 }
-            }.frame(height:108).clipShape(Rectangle())
+            }.padding(.horizontal,24).padding(.top,required ? 32:24).padding(.bottom,8)
             if model.busy {ProgressView().progressViewStyle(.linear).controlSize(.small)}
             if let message=model.notice {
-                HStack{Image(systemName:"exclamationmark.circle");Text(message);Spacer();Button{model.notice=nil}label:{Image(systemName:"xmark")}.buttonStyle(.plain)}
+                HStack {
+                    Image(systemName:"exclamationmark.circle").accessibilityHidden(true)
+                    Text(message).fixedSize(horizontal:false,vertical:true)
+                    Spacer(minLength:0)
+                    Button{model.notice=nil}label:{Image(systemName:"xmark").frame(width:24,height:24)}
+                        .buttonStyle(.plain).accessibilityLabel(orbitText("Kapat","Close"))
+                }
                     .font(.callout).padding(12).background(.orange.opacity(0.12))
             }
             ScrollView {
@@ -220,11 +225,12 @@ struct CommunitySheet:View {
                     } else if model.origin==nil {setup}
                     else if let methods=model.methods {AccountForm(model:model,methods:methods)}
                     else {methodCheck}
-                }.padding(24).frame(maxWidth:.infinity,alignment:.leading).disabled(model.busy)
+                }.padding(.horizontal,24).padding(.vertical,required ? 8:24)
+                    .frame(maxWidth:.infinity,alignment:.leading).disabled(model.busy)
             }
-        }.frame(width:510,height:required ? nil:size)
+        }.frame(width:required ? nil:510,height:required ? nil:size).frame(maxWidth:510)
         .interactiveDismissDisabled(required)
-        .background(scheme == .dark ? Color.rgb(0x191a26):Color.rgb(0xf7f8fc))
+        .background(colors.background).tint(colors.accent)
         .onDisappear{model.closeAccountSheet()}
         .alert(orbitText("Durumunu paylaşmak istiyor musun?","Share your status?"),isPresented:$confirmShare) {
             Button(orbitText("Paylaş","Share")){model.share(true)}
@@ -268,8 +274,9 @@ struct CommunitySheet:View {
                 Label(orbitText("Orbit sunucusu","Orbit server"),systemImage:"server.rack").font(.headline)
                 HStack {
                     TextField("https://",text:$address).textFieldStyle(.roundedBorder)
+                        .accessibilityLabel(orbitText("Orbit sunucusu","Orbit server"))
                     Button(orbitText("Bağla","Connect")){Task{await model.connect(address)}}
-                        .buttonStyle(.borderedProminent).tint(.indigo).disabled(address.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(.borderedProminent).tint(colors.accent).disabled(address.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }.controlSize(.large)
                 Text(orbitText("Yalnızca güvendiğin bir sunucuya bağlan. Giriş yaptığında hesap bilgilerin bu sunucuya gönderilir.","Connect only to a server you trust. Signing in sends your account details to that server."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
@@ -325,7 +332,7 @@ struct CommunitySheet:View {
             }
         }
         Divider()
-        HStack{Text(model.origin?.host ?? "").foregroundStyle(.secondary);Spacer();Button(orbitText("Çıkış yap","Sign out")){Task{await model.logout()}}}
+        HStack{Text(model.origin?.host ?? "").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(model.origin?.host ?? "");Spacer(minLength:0);Button(orbitText("Çıkış yap","Sign out")){Task{await model.logout()}}}
     }
     private func sendInvite(){
         guard !model.busy else{return}
@@ -352,7 +359,7 @@ struct CommunitySheet:View {
         HStack(spacing:10){
             PeerAvatar(name:p.name,state:model.offline ? .away:p.state)
             VStack(alignment:.leading,spacing:3){
-                Text(p.name).fontWeight(.semibold).lineLimit(1)
+                Text(p.name).fontWeight(.semibold).lineLimit(1).help(p.name)
                 if p.relation == .friend {
                     Text(model.offline ? orbitText("Güncel değil","Out of date"):p.state.label+(p.seconds.map{"  ·  "+FriendState.duration($0)} ?? "")).font(.callout).foregroundStyle(.secondary)
                 } else {Text(CommunityProfile.display(p.code)).monospaced().font(.caption).foregroundStyle(.secondary)}

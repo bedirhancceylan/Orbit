@@ -28,6 +28,7 @@ struct AccountForm:View {
                     Text(orbitText("Giriş yap","Sign in")).tag("login")
                     Text(orbitText("Hesap oluştur","Create account")).tag("signup")
                 }.pickerStyle(.segmented).labelsHidden().controlSize(.large)
+                    .accessibilityLabel(orbitText("Özel sunucu ve hesap","Private server and account"))
             }
             if methods.google && !resetting && !checking {
                 Button{Task{await model.signIn(method:"google")}}label:{
@@ -40,7 +41,7 @@ struct AccountForm:View {
             }
             if methods.email {emailFields}
             Divider()
-            Label(orbitText("Çalışma durumunu paylaşmak için ayrıca izin verirsin.","Sharing your study status requires a separate opt-in."),systemImage:"lock.shield").font(.callout).foregroundStyle(.secondary)
+            Label(orbitText("Çalışma durumunu paylaşmak için ayrıca izin verirsin.","Sharing your study status requires a separate opt-in."),systemImage:"lock.shield").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             if !model.bundled {Button(orbitText("Sunucuyu değiştir","Change server")){change("login");model.changeServer()}.buttonStyle(.borderless).font(.callout)}
         }.textFieldStyle(.roundedBorder).controlSize(.large).padding(.vertical,5)
         .onDisappear{password="";repeatPassword="";code="";model.challenge=nil}
@@ -53,7 +54,7 @@ struct AccountForm:View {
         if updated {Label(orbitText("Parola yenilendi. Yeniden giriş yap.","Password reset. Sign in again."),systemImage:"checkmark.circle").foregroundStyle(.green)}
         if checking {
             Text(orbitText("E-postandaki 8 haneli kodu 10 dakika içinde gir.","Enter the eight-digit email code within ten minutes.")).fixedSize(horizontal:false,vertical:true)
-            HStack{Text(address).lineLimit(1);Spacer();Button(orbitText("Değiştir","Change")){change(mode)}}
+            HStack{Text(address).lineLimit(1).truncationMode(.middle).help(address);Spacer(minLength:0);Button(orbitText("Değiştir","Change")){change(mode)}}
             TextField(orbitText("Doğrulama kodu","Verification code"),text:$code).textContentType(.oneTimeCode)
         } else {
             if creating {
@@ -77,8 +78,8 @@ struct AccountForm:View {
                 }
             }
         }
-        Button{submit()}label:{Text(action).fontWeight(.semibold).frame(maxWidth:.infinity,minHeight:24)}
-            .buttonStyle(.borderedProminent).tint(.indigo).disabled(address.isEmpty || password.isEmpty).keyboardShortcut(.defaultAction)
+        Button(action:submit){Text(action)}
+            .buttonStyle(AdmissionAction()).disabled(address.isEmpty || password.isEmpty).keyboardShortcut(.defaultAction)
         if mode=="login" {
             Button(orbitText("Parolamı unuttum","Forgot password")){change("reset")}.buttonStyle(.borderless)
         } else if checking {
