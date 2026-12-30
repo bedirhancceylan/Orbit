@@ -320,7 +320,20 @@ final class FocusStore: ObservableObject {
         toggle(tile)
     }
 
-    func toggle(_ tile:Tile) {
+    func startTask(tile:Tile,label:String,plan:TaskStudyPlan) {
+        guard !tile.isPreview,!anotherStudy(tile),plan.valid,!tile.timer.running,!tile.timer.paused,!tile.timer.ringing else{return}
+        tile.setStudyMode(true)
+        if tile.savedTaskPlan==nil {
+            tile.configureStudy(work:TaskStudyPlan.standard.work,rest:TaskStudyPlan.standard.rest)
+        }
+        tile.label=String(label.prefix(72))
+        previousTap[tile.id]=nil
+        toggle(tile,task:plan)
+    }
+
+    func toggle(_ tile:Tile) {toggle(tile,task:nil)}
+
+    private func toggle(_ tile:Tile,task:TaskStudyPlan?) {
         guard !tile.isPreview else {return}
         if tile.isStudyMode && !tile.timer.running && !tile.timer.ringing && anotherStudy(tile) {return}
         let date = now(), clock = reading()
@@ -343,7 +356,10 @@ final class FocusStore: ObservableObject {
             tile.options["inkTaskCardID"]=nil
             let nextBreak = tile.timer.phase == .finished && !tile.studyBreak
             tile.options["studyBreak"] = nextBreak ? "1" : "0"
-            tile.timer.configure(seconds:nextBreak ? tile.studyRest : tile.studyWork)
+            if !nextBreak {tile.taskPlanOverride = task == tile.savedTaskPlan ? nil:task}
+            let current=tile.taskPlanOverride
+            let seconds=nextBreak ? (current?.rest ?? tile.studyRest):(current?.work ?? tile.studyWork)
+            tile.timer.configure(seconds:seconds)
             tile.options["interrupted"] = nil
         }
         if tile.timer.paused { tile.options["interrupted"] = nil }
@@ -524,6 +540,7 @@ final class FocusStore: ObservableObject {
         if let id,let entry=archive.sessions[id],!entry.completed {_ = archive.complete(entry)}
         tile.stopSound()
         tile.timer.silence()
+        tile.taskPlanOverride=nil
         tile.options["inkTaskID"]=nil
         tile.options["inkTaskCardID"]=nil
         onChange?()

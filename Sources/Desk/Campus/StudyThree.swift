@@ -26,7 +26,7 @@ private struct ThreeDraft:ViewModifier {
                 if !open && selection==id {selection=nil}
             })) {
                 if let row=session.focusCandidate(id) {
-                    StudyTaskSession(tile:tile,row:row,minutes:25)
+                    StudyTaskSession(tile:tile,row:row)
                 }
             }
             .onChange(of:session.resumeGeneration) {_,_ in selection=nil}

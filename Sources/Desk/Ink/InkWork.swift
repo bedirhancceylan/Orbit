@@ -7,7 +7,6 @@ struct InkTask {
     var done=false
     var available=true
     var progress:Double?
-    var minutes=25
     var canResume=false
     var hasResumePoint=false
     var local=true
@@ -103,12 +102,14 @@ extension Desktop {
     var inkFocus:Tile? {activeTimers.first{$0.isStudyMode}}
     var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode && $0.inkDesign != .gap}}
     @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?,source:Tile?=nil)->Bool {
-        guard writable,!isDesktopIdle,!quitting,saveIssue==nil,row.finished==nil,inkFocus==nil else{return false}
+        guard let plan=TaskStudyPlan.resolve(minutes,saved:studyCard?.savedTaskPlan ?? .standard) else{return false}
+        return startInkTask(row,plan:plan,source:source)
+    }
+    @discardableResult func startInkTask(_ row:StudyAction,plan:TaskStudyPlan,source:Tile?=nil)->Bool {
+        guard writable,!isDesktopIdle,!quitting,saveIssue==nil,row.finished==nil,inkFocus==nil,plan.valid else{return false}
         if let source {
             guard row.remoteID==nil,validTask(row,on:source) else{return false}
         }
-        let duration=minutes ?? max(1,(studyCard?.studyWork ?? 1500)/60)
-        guard (1...1440).contains(duration) else{return false}
         let timer:Tile
         if let existing=studyCard {timer=existing}
         else {
@@ -117,7 +118,7 @@ extension Desktop {
             timer.origin=spot
             install(timer)
         }
-        focus.start(tile:timer,label:row.focusLabel,minutes:duration)
+        focus.startTask(tile:timer,label:row.focusLabel,plan:plan)
         guard timer.timer.running,timer.timer.runID != nil else{return false}
         timer.options["inkTaskID"]=row.id.uuidString
         timer.options["inkTaskCardID"]=source?.id.uuidString
@@ -149,12 +150,12 @@ struct InkTasks:View {
                                   session.remote.contains{$0.id==row.remoteID})
     }
     @State private var draft:StudyAction?
-    @State private var draftMinutes=25
+    @State private var draftMinutes:Int?
     @State private var resumeID:UUID?
     private func select(_ row:StudyAction,minutes:Int?) {
         guard visible,session.focusCandidate(row.id)==row else{return}
         guard desk.inkFocus==nil else{conflict=true;return}
-        draftMinutes=minutes ?? max(1,(desk.studyCard?.studyWork ?? 1500)/60)
+        draftMinutes=minutes
         draft=row
     }
     var body:some View {
@@ -189,7 +190,6 @@ struct InkTasks:View {
                 return InkTask(title:allowed ? session.name(row):orbitText("Anımsatıcıyı bağla","Reconnect reminder"),
                     course:row.course,done:row.finished != nil,available:allowed,
                     progress:linked ? active.map{1-$0.timer.fraction(at:tick)}:nil,
-                    minutes:(desk.studyCard?.studyWork ?? 1500)/60,
                     canResume:session.resumeRow(row.id) != nil,hasResumePoint:session.hasResumePoint(for:row),
                     local:row.remoteID==nil)
             }

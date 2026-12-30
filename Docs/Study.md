@@ -8,6 +8,12 @@ Satır menüsünden işleri sırala veya bir işi yarına bırak. Erteleme, yere
 
 Yerel bir görevde **Bu işle çalış**’ı seç, süreyi belirle ve **Başlat**’a bas. **Ders** alanına yazdığın ad [Ders Odak](Focus.md) turunun konusu olur. Bu alan boşsa yerel görev adı kullanılır. Katalogda ders adını aradığında eşleşen yerel görevler için Bugünün Üçü kartını bulabilirsin.
 
+### Kayıtlı planı kullan
+
+**Kayıtlı plan** satırında ilk süre çalışma, ikincisi moladır. Örneğin 25 dakika 30 saniye çalışma ve 7 dakika 30 saniye mola ayarladıysan **Başlat**’a bastığında iki süre de saniyesiyle korunur.
+
+Bir kez farklı çalışmak için 25/5, 50/10 veya 90/15 dakika seçeneklerinden birini seç. **Yalnız bu tur** yazısı, değişikliğin sonraki tura taşınmayacağını gösterir. Kayıtlı planın 90/15 ise aynı seçeneği listede bir kez görürsün. **Vazgeç** ile tur başlatmadan çıkabilirsin.
+
 ## Oturumluk not
 
 Yerel görevin menüsünde **Nerede kaldım?**’ı aç. En fazla 200 karakter yaz ve **Bu oturumda tut**’u seç. Aynı görevdeki not simgesi ile yazdığını okuyabilir, değiştirebilir veya silebilirsin. Not çalışma geçmişine ya da kaydedilen masaüstü düzenine eklenmez. Ekran kilitlendiğinde, Mac uyuduğunda, görevi sildiğinde veya Orbit kapandığında temizlenir.

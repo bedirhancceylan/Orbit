@@ -176,7 +176,7 @@ final class Tile: ObservableObject, Identifiable {
         stopSound()
         timer.reset()
         var cleaned = options
-        for key in ["inkTaskID","inkTaskCardID","studyLabel","studyBreak","interrupted","breakRemaining","creditEnd","creditTarget","creditLength"] {
+        for key in ["inkTaskID","inkTaskCardID","inkTaskPlan","studyLabel","studyBreak","interrupted","breakRemaining","creditEnd","creditTarget","creditLength"] {
             cleaned.removeValue(forKey:key)
         }
         if cleaned != options { options = cleaned }

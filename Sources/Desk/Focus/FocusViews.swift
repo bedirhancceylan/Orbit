@@ -129,7 +129,8 @@ struct FocusFace: View {
     }
     private func preset(_ work:Int,_ rest:Int) -> some View {
         let custom = work == 0
-        let active = custom ? ![(1500,300),(3000,600)].contains(where: { tile.studyWork == $0.0 && tile.studyRest == $0.1 }) : tile.studyWork == work*60 && tile.studyRest == rest*60
+        let plan=tile.taskPlanOverride ?? TaskStudyPlan(work:tile.studyWork,rest:tile.studyRest)
+        let active = custom ? ![(1500,300),(3000,600)].contains(where: { plan.work == $0.0 && plan.rest == $0.1 }) : plan.work == work*60 && plan.rest == rest*60
         return Button {
             if custom { details = true } else { tile.configureStudy(work:work*60,rest:rest*60) }
         } label: {

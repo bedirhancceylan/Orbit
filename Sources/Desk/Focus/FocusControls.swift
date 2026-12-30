@@ -175,12 +175,13 @@ struct FocusSettings:View {
         }
     }
     private var plan:some View {
-        VStack(alignment:.leading,spacing:8) {
+        let current=busy ? tile.taskPlanOverride:nil
+        return VStack(alignment:.leading,spacing:8) {
             HStack(spacing:9) {
-                FocusDurationBox(title:orbitText("Odak","Focus"),symbol:"scope",color:accent,seconds:tile.studyWork,
+                FocusDurationBox(title:orbitText("Odak","Focus"),symbol:"scope",color:accent,seconds:current?.work ?? tile.studyWork,
                                  locked:busy,invalid:$invalidWork) {tile.configureStudy(work:$0,rest:tile.studyRest)}
                 FocusDurationBox(title:orbitText("Mola","Break"),symbol:"cup.and.saucer.fill",
-                                 color:scheme == .dark ? .mint:Color.rgb(0x007464),seconds:tile.studyRest,
+                                 color:scheme == .dark ? .mint:Color.rgb(0x007464),seconds:current?.rest ?? tile.studyRest,
                                  locked:busy,invalid:$invalidRest) {tile.configureStudy(work:tile.studyWork,rest:$0)}
             }
             if busy {
