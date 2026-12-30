@@ -16,6 +16,45 @@ struct GapPalette {
     var step:Color { .rgb(dark ? 0x22262e:0xecf0f4) }
 }
 
+/// Nova always reserves the same 16 points for the upcoming two hours.
+/// Use absolute increments so the labels also follow daylight-saving changes.
+struct GapHourRow:View {
+    let origin:Date
+    let colors:GapPalette
+    let twelveHour:Bool?
+    static func dates(from origin:Date)->[Date] {
+        (0...4).map {origin+Double($0)*1800}
+    }
+
+    static func labels(from origin:Date,format:OrbitFormat = .current,twelveHour:Bool?)->[String] {
+        let full=dates(from:origin).map {format.time($0,twelveHour:twelveHour)}
+        return full.enumerated().map { i,value in
+            guard i>0 else {return value}
+            for suffix in [" AM"," PM","ÖÖ ","ÖS "] where full[i-1].contains(suffix) && value.contains(suffix) {
+                return value.replacingOccurrences(of:suffix,with:"")
+            }
+            return value
+        }
+    }
+
+    var body:some View {
+        let ticks=Self.labels(from:origin,twelveHour:twelveHour)
+        let period=ticks[0].contains(" ")
+        ZStack {
+            ForEach(ticks.indices,id:\.self) { i in
+                Text(verbatim:ticks[i]).font(.system(size:11.5,weight:.semibold))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.77)
+                    .foregroundStyle(i==0 ? colors.text:colors.sub)
+                    .frame(width:period ? 56:(i==0 || i==4 ? 47:56),
+                           alignment:i==0 ? .leading:i==4 ? .trailing:.center)
+                    .position(x:period ? CGFloat(i)*56+28:(i==0 ? 24:i==4 ? 256:CGFloat(i)*70),y:8)
+            }
+        }.frame(width:280,height:16).allowsHitTesting(false)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel(Self.dates(from:origin).map{OrbitFormat.current.time($0,twelveHour:twelveHour)}.joined(separator:", "))
+    }
+}
+
 private struct GapAxis:View {
     let plan:GapPlan
     let colors:GapPalette
@@ -33,16 +72,6 @@ private struct GapAxis:View {
     var catalogPulse:CGFloat?
     var twelveHour:Bool?
     private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
-    private func tick(_ index:Int)->String {
-        let date=plan.origin+Double(index*1800)
-        let value=stamp(date)
-        guard index>0 else {return value}
-        let before=stamp(date-1800)
-        for text in [" AM"," PM","ÖÖ ","ÖS "] where before.contains(text) && value.contains(text) {
-            return value.replacingOccurrences(of:text,with:"")
-        }
-        return value
-    }
     private var description:String {
         var parts=(0...4).map{stamp(plan.origin+Double($0*1800))}
         if !detail.isEmpty {parts+=detail}
@@ -60,15 +89,7 @@ private struct GapAxis:View {
                                  position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0,early:early)
             if catalogPulse != nil {ribbon.picture(at:0,emphasis:0)}
             else {ribbon}
-            ZStack {
-                ForEach(0...4,id:\.self) { i in
-                    Text(tick(i)).font(.system(size:11.5,weight:.semibold))
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.77)
-                        .foregroundStyle(i==0 ? colors.text:colors.sub)
-                        .frame(width:i==0 || i==4 ? 47:i==1 || i==3 ? 43:56,alignment:i==0 ? .leading:i==4 ? .trailing:.center)
-                        .position(x:i==0 ? 24:i==4 ? 256:CGFloat(i)*70,y:8)
-                }
-            }.frame(width:280,height:16).offset(y:40)
+            GapHourRow(origin:plan.origin,colors:colors,twelveHour:twelveHour).offset(y:40)
         }.frame(width:280,height:56,alignment:.top).accessibilityElement(children:.ignore)
             .accessibilityLabel(description)
     }
@@ -293,7 +314,9 @@ struct InkGapFace:View {
             colors.card
             if let counter=conflict {
                 GapCounterStrip(counter:counter,now:now,colors:colors,visible:visible,reduced:reduced)
-                    .position(x:160,y:59)
+                    .position(x:160,y:49)
+                GapHourRow(origin:now,colors:colors,twelveHour:twelveHour)
+                    .position(x:160,y:96)
                 HStack(spacing:8) {
                     minor(orbitText("Duraklat","Pause"),width:141) {
                         guard visible else {return}
@@ -379,7 +402,7 @@ struct InkGapFace:View {
         let spans=entry?.spans ?? []
         let selection=outcome?.selectedEnd ?? end
         let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0/120} ?? selection.map(plan.fraction) ?? 0
-        return ZStack {
+        return ZStack(alignment:.top) {
             GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
                     position:finished ? (end ?? now):now,finished:finished,
                     ready:ready,mode:motion,active:keyboardFocus && handleFocus,
@@ -425,7 +448,7 @@ struct InkGapFace:View {
                             .frame(maxWidth:.infinity,minHeight:36)
                             .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(colors.ruler))
                     }
-                }.frame(width:280,height:56).background(colors.card)
+                }.frame(width:280,height:39).background(colors.card)
             } else if inspecting,!details.isEmpty {
                 ScrollView {
                     Button {inspecting=false} label:{
@@ -434,16 +457,16 @@ struct InkGapFace:View {
                                 Text(details[i]).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                             }
                         }.font(.system(size:12,weight:.semibold))
-                            .frame(width:276).frame(minHeight:56).contentShape(Rectangle())
+                            .frame(width:276).frame(minHeight:39).contentShape(Rectangle())
                     }
-                }.frame(width:280,height:56).background(colors.card).widgetInput(scrollOnly:true)
+                }.frame(width:280,height:39).background(colors.card).widgetInput(scrollOnly:true)
             } else if inspecting,let start,let end {
                 Button {inspecting=false} label:{
-                    VStack(spacing:4) {
+                    VStack(spacing:1) {
                         Text(time(start)+" – "+time(end)).monospacedDigit()
-                        Text(reason).foregroundStyle(colors.sub)
+                        Text(reason).foregroundStyle(colors.sub).lineLimit(1).minimumScaleFactor(0.75)
                     }.font(.system(size:13,weight:.semibold))
-                    .frame(width:280,height:56).background(colors.card)
+                    .frame(width:280,height:39).background(colors.card)
                 }
             }
         }.frame(width:280,height:56).coordinateSpace(name:"gapStrip")

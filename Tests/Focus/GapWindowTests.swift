@@ -2,6 +2,26 @@ import XCTest
 @testable import Desk
 
 final class GapWindowTests:XCTestCase {
+    @MainActor func testNovaHourRowMaintainsFiveLocalTimesAcrossMidnightAndNoon() throws {
+        var calendar=Calendar.current
+        calendar.timeZone = .current
+        for hour in [11,23] {
+            let date=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:hour,minute:21)))
+            let instants=GapHourRow.dates(from:date)
+            XCTAssertEqual(instants.map{$0.timeIntervalSince(date)},[0,1800,3600,5400,7200])
+            for language in ["tr","en"] {
+                let format=OrbitFormat(choice:.system,languages:[language],region:Locale(identifier:"en_TR"))
+                for twelve in [false,true] {
+                    let ticks=GapHourRow.labels(from:date,format:format,twelveHour:twelve)
+                    XCTAssertEqual(ticks.count,5)
+                    XCTAssertEqual(ticks[0],format.time(date,twelveHour:twelve))
+                    XCTAssertEqual(ticks[2],format.time(date+3600,twelveHour:twelve))
+                    XCTAssertTrue(ticks.allSatisfy{!$0.isEmpty})
+                }
+            }
+        }
+    }
+
     @MainActor private final class Scenario {
         final class Time {
             let base:Date

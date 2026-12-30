@@ -61,24 +61,24 @@ struct GapCounterStrip: View {
                         Text(verbatim:counter.label).font(.system(size:12,weight:.medium)).foregroundStyle(colors.sub)
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
-                Text(time).font(.system(size:30,weight:.semibold)).tracking(-1)
+                Text(time).font(.system(size:27,weight:.semibold)).tracking(-1)
                     .monospacedDigit().minimumScaleFactor(0.6).foregroundStyle(accent)
                     .frame(width:time.count>5 ? 112:92,alignment:.trailing)
-            }.frame(height:39)
-            if visible && !reduced {
-                TimelineView(.animation(minimumInterval:ProcessInfo.processInfo.isLowPowerModeEnabled ? 1/30:nil)) { tick in
-                    let delta=tick.date.timeIntervalSince(now)
-                    ribbon(delta:delta>=0 && delta<2 ? delta:0)
-                }.frame(height:36)
-            } else {
-                ribbon(delta:0).frame(height:36)
-            }
+            }.frame(height:32)
             HStack(spacing:6) {
                 Text(leading).foregroundStyle(accent).minimumScaleFactor(0.76)
                 Spacer(minLength:0)
                 Text(trailing).foregroundStyle(colors.sub).layoutPriority(1)
-            }.font(.system(size:13,weight:.medium)).monospacedDigit().frame(height:17)
-        }.lineLimit(1).frame(width:274,height:92)
+            }.font(.system(size:13,weight:.medium)).monospacedDigit().frame(height:16)
+            if visible && !reduced {
+                TimelineView(.animation(minimumInterval:ProcessInfo.processInfo.isLowPowerModeEnabled ? 1/30:nil)) { tick in
+                    let delta=tick.date.timeIntervalSince(now)
+                    ribbon(delta:delta>=0 && delta<2 ? delta:0)
+                }.frame(height:26)
+            } else {
+                ribbon(delta:0).frame(height:26)
+            }
+        }.lineLimit(1).frame(width:274,height:74)
             .accessibilityElement(children:.combine).accessibilityHint(counter.hint)
     }
 
@@ -89,11 +89,11 @@ struct GapCounterStrip: View {
             let elapsed=counter.elapsed+delta
             let phase=reduced ? 0.07:elapsed.truncatingRemainder(dividingBy:OrbitGapRibbon.period)/OrbitGapRibbon.period
             func bar(_ x:CGFloat,_ width:CGFloat,_ half:CGFloat,_ tint:Color) {
-                let rect=CGRect(x:2+x-width/2,y:mid-half,width:width,height:2*half)
+                let rect=CGRect(x:2+x-width/2,y:mid-half*0.70,width:width,height:1.40*half)
                 context.fill(Path(roundedRect:rect,cornerRadius:width/2),with:.color(tint))
             }
             func marker(_ x:CGFloat) {
-                bar(x,2,17,colors.text)
+                bar(x,2,12,colors.text)
                 let disc=Path(ellipseIn:CGRect(x:x-2,y:mid-4,width:8,height:8))
                 context.fill(disc,with:.color(colors.text))
                 context.stroke(disc,with:.color(colors.card),lineWidth:1.5)
@@ -111,7 +111,7 @@ struct GapCounterStrip: View {
                 }
                 for lap in counter.laps.reversed() {
                     if lap<first {break}
-                    if lap<=elapsed {bar((lap-first)*width/60,2,17,colors.warning)}
+                    if lap<=elapsed {bar((lap-first)*width/60,2,12,colors.warning)}
                 }
                 marker(width)
                 return

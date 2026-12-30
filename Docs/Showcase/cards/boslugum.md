@@ -10,6 +10,8 @@
 
 **Ders aranda ne kadar zaman var?** Nova’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
+**Saatler hep görünür.** Şeridin altında yarım saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de iki saatlik takvim aynı yerde kalır. Başka bir sayaç çalışıyorsa renkli şerit o sayacın ilerlemesini, saatler ise önündeki iki saati gösterir.
+
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
