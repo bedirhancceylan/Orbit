@@ -58,6 +58,12 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **47** katalog seçe
 
 Aynı depoyu yenilediğinde ilk sayfaya hangi kayıtların geldiğini gör. Bir sitenin son yanıtlarını karşılaştır, RSS veya Atom başlıklarını oku ya da seçtiğin sayfayı masanda aç.
 
+### [Yerel Git durumu ve sistem komutları](YerelKomutlar.md) · macOS
+
+[<img src="assets/screens/yerel-komutlar.png" width="320" alt="Örnek feature/atlas dalında üç staged dosya, iki untracked dosya ve bir çakışma görünüyor.">](YerelKomutlar.md)
+
+Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir kez veya seçtiğin aralıkla çalıştır.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek
