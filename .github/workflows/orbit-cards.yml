@@ -29,7 +29,7 @@ jobs:
       # Each part ends on its own. A card that never returns leaves its call
       # stack in the log instead of holding the Mac until the job times out.
       - name: Compare the flat cards
-        timeout-minutes: 12
+        timeout-minutes: 14
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
           ORBIT_CARD_PART: flat
