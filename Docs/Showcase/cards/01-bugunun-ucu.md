@@ -6,7 +6,13 @@
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Bugün bitirmek istediğin üç işi seç. Dördüncü iş **Diğer görevler** bölümünde seni bekler. Bir satırdan çalışmaya başla veya menüsünden 25 ya da 50 dakika seç. Ders adını yazdıysan konu otomatik gelir. Görevi ne zaman tamamlayacağına sen karar verirsin.
+Bugün öncelik vereceğin üç işi seç. Dördüncü işi eklediğinde **Hangisinin yerine?** sorusundan değiştirmek istediğin satırı seç. Listeden çıkan görev **Diğer görevler** bölümünde kalır.
+
+### Bir göreve odaklan
+
+![Raporu yaz görevi için 25 ve 50 dakikalık süre seçenekleri ve Başlat düğmesi](../assets/cards/01-gorevden-odak.png)
+
+**Raporu yaz** ve **Problem seti** adlı iki işin varsa raporun menüsünden **Bu işle çalış** seç. Süreyi seçip **Başlat**’a bas. Açık turda yalnızca seçtiğin görev ile sayaç görünür. Duraklatmak görevi bitirmez. Turdan sonra **Tamamla** veya **Devam et** seçebilirsin. Bu bağlantı yerel görevler içindir. Anımsatıcılar’a erişim vermen gerekmez.
 
 [Bugünün Üçü](../../Study.md) · [Windows’ta Görevler](windows-gorevler.md)
 

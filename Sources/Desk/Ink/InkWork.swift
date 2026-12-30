@@ -8,6 +8,7 @@ struct InkTask {
     var available=true
     var progress:Double?
     var minutes=25
+    var local=true
 }
 
 struct InkEvent {
@@ -89,8 +90,11 @@ struct InkDay {
 extension Desktop {
     var inkFocus:Tile? {activeTimers.first{$0.isStudyMode}}
     var studyCard:Tile? {visibleItems.first{$0.inkDesign == .study} ?? visibleItems.first{$0.isStudyMode && $0.inkDesign != .gap}}
-    @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?)->Bool {
-        guard writable,!quitting,row.finished==nil,inkFocus==nil else{return false}
+    @discardableResult func startInkTask(_ row:StudyAction,minutes:Int?,source:Tile?=nil)->Bool {
+        guard writable,!isDesktopIdle,!quitting,saveIssue==nil,row.finished==nil,inkFocus==nil else{return false}
+        if let source {
+            guard row.remoteID==nil,validTask(row,on:source) else{return false}
+        }
         let duration=minutes ?? max(1,(studyCard?.studyWork ?? 1500)/60)
         guard (1...1440).contains(duration) else{return false}
         let timer:Tile
@@ -102,7 +106,9 @@ extension Desktop {
             install(timer)
         }
         focus.start(tile:timer,label:row.focusLabel,minutes:duration)
+        guard timer.timer.running,timer.timer.runID != nil else{return false}
         timer.options["inkTaskID"]=row.id.uuidString
+        timer.options["inkTaskCardID"]=source?.id.uuidString
         tick()
         save()
         return true
@@ -130,26 +136,46 @@ struct InkTasks:View {
         row.remoteID == nil || (StudySession.permission(EKEventStore.authorizationStatus(for:.reminder)) == nil &&
                                   session.remote.contains{$0.id==row.remoteID})
     }
+    @State private var draft:StudyAction?
+    @State private var draftMinutes=25
+    private func select(_ row:StudyAction,minutes:Int?) {
+        guard visible,session.focusCandidate(row.id)==row else{return}
+        guard desk.inkFocus==nil else{conflict=true;return}
+        draftMinutes=minutes ?? max(1,(desk.studyCard?.studyWork ?? 1500)/60)
+        draft=row
+    }
     var body:some View {
+        Group {
+            if !visible || desk.isDesktopIdle {
+                Color.clear.accessibilityHidden(true)
+            } else if let timer=desk.linkedStudyTimer(for:tile),let row=session.linkedTask(for:timer) {
+                StudyTaskActive(tile:tile,timer:timer,row:row)
+                    .padding(.horizontal,22).frame(width:320,height:168).foregroundStyle(.white)
+                    .background(InkColor.black).environment(\.colorScheme,.dark)
+            } else {list}
+        }
+        .popover(item:$draft){row in StudyTaskSession(tile:tile,row:row,minutes:draftMinutes)}
+        .onChange(of:session.resumeGeneration) {_,_ in draft=nil;confirm=nil}
+        .onChange(of:visible) {_,on in if !on {draft=nil;confirm=nil}}
+    }
+    private var list:some View {
         let active=desk.inkFocus
-        InkReadings(minimumInterval:active?.timer.running == true ? 1:60,paused:!visible){tick in
+        return InkReadings(minimumInterval:active?.timer.running == true ? 1:60,paused:!visible){tick in
             let rows=tile.studyBoard.today(tick)
             let data=rows.map{row in
-                let linked=active?.options["inkTaskID"]==row.id.uuidString
+                let linked=active?.options["inkTaskCardID"]==tile.id.uuidString && active?.options["inkTaskID"]==row.id.uuidString
                 let allowed=ready(row)
                 return InkTask(title:allowed ? session.name(row):orbitText("Anımsatıcıyı bağla","Reconnect reminder"),
                     course:row.course,done:row.finished != nil,available:allowed,
                     progress:linked ? active.map{1-$0.timer.fraction(at:tick)}:nil,
-                    minutes:(desk.studyCard?.studyWork ?? 1500)/60)
+                    minutes:(desk.studyCard?.studyWork ?? 1500)/60,
+                    local:row.remoteID==nil)
             }
             InkSurface(state:.tasks(data)){event in
                 switch event {
                 case .startTask(let i,let minutes):
                     guard rows.indices.contains(i),ready(rows[i]) else{return}
-                    if let current=desk.inkFocus {
-                        if current.options["inkTaskID"]==rows[i].id.uuidString {desk.revealInkFocus(current)}
-                        else {conflict=true}
-                    } else if !desk.startInkTask(rows[i],minutes:minutes) {desk.show(tile)}
+                    select(rows[i],minutes:minutes)
                 case .mark(let i):
                     guard rows.indices.contains(i),ready(rows[i]) else{return}
                     let row=rows[i]

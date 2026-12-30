@@ -28,19 +28,62 @@ struct StudyReminder:Identifiable {
 @MainActor
 final class StudySession:ObservableObject {
     private weak var tile: Tile?
-    @Published var message = ""
+    @Published private var problem:(()->String)?
+    var message:String {problem?() ?? ""}
     @Published private(set) var remote:[StudyReminder] = []
     @Published private(set) var connected = false
     @Published private(set) var fetching = false
-    @Published private(set) var authorization:String?
+    @Published private var permissionMessage:(()->String?)?
+    var authorization:String? {permissionMessage?()}
     private var store:EKEventStore?
     private var fetchToken:Any?
     private var request = UUID()
     private var observers = Set<AnyCancellable>()
     private var previousTap:(UUID,Date)?
 
+    private var closed=false
+    @Published private(set) var resumeGeneration=UUID()
+
     init(tile:Tile) { self.tile = tile }
-    func shutdown() { disconnect() }
+    func shutdown() {
+        closed=true
+        invalidateDrafts()
+        disconnect()
+    }
+
+    func invalidateDrafts() {
+        resumeGeneration=UUID()
+    }
+
+    func resumeRow(_ id:UUID) -> StudyAction? {
+        guard !closed,let tile,tile.panel == .three,!tile.isPreview,tile.desktop?.isDesktopIdle != true,
+              let board=tile.readableStudyBoard else { return nil }
+        let matches=board.rows.filter { $0.id==id }
+        guard matches.count==1,let row=matches.first,row.remoteID==nil else {return nil}
+        return row
+    }
+
+    func focusCandidate(_ id:UUID) -> StudyAction? {
+        guard let tile,tile.desktop?.writable != false,let row=resumeRow(id),row.finished==nil else {return nil}
+        return row
+    }
+
+    func linkedTask(for timer:Tile) -> StudyAction? {
+        guard let tile,!timer.isPreview,timer.timer.phase != .ready,
+              let key=timer.options["inkTaskID"],let id=UUID(uuidString:key),key==id.uuidString,
+              timer.options["inkTaskCardID"].map({$0==tile.id.uuidString}) ?? true else {return nil}
+        return resumeRow(id)
+    }
+
+    func replace(_ old:UUID,with choice:StudyBoard.Replacement,now:Date = .now) {
+        guard !closed,let tile,!tile.isPreview,tile.desktop?.isDesktopIdle != true,
+              tile.desktop?.writable != false else {return}
+        edit {board in
+            if !board.replace(old,with:choice,now:now) {problem={StudyIssue.changed.localizedDescription}}
+            else {problem=nil}
+        }
+    }
+
 
     func name(_ row:StudyAction) -> String {
         guard let key = row.remoteID else { return row.title }
@@ -48,23 +91,38 @@ final class StudySession:ObservableObject {
     }
     func edit(_ action:(inout StudyBoard) -> Void) {
         guard let tile,!tile.isPreview else { return }
-        var board = tile.studyBoard
+        guard let original=tile.readableStudyBoard else { problem={StudyIssue.failed.localizedDescription}; return }
+        var board=original
         action(&board)
-        if board != tile.studyBoard { tile.studyBoard = board }
+        guard board != original else { return }
+        tile.studyBoard=board
+        guard tile.readableStudyBoard==board else { problem={StudyIssue.failed.localizedDescription}; return }
+        let kept=Set(board.rows.lazy.filter { $0.remoteID == nil }.map(\.id))
+        let removed=original.rows.filter { $0.remoteID == nil && !kept.contains($0.id) }
+        if !removed.isEmpty {
+            resumeGeneration=UUID()
+        }
     }
 
     func mark(_ row:StudyAction, done:Bool, now:Date = .now) {
         guard let tile,!tile.isPreview else { return }
         if let (id,last) = previousTap, id == row.id, abs(now.timeIntervalSince(last)) < 0.32 { return }
         previousTap = (row.id,now)
-        var board = tile.studyBoard
+        guard var board=tile.readableStudyBoard,
+              let current=board.rows.first(where:{$0.id==row.id}), current.remoteID==row.remoteID else {
+            problem={StudyIssue.changed.localizedDescription}
+            return
+        }
         do {
             try board.setDone(row.id,done:done,now:now) { key, value in
                 try persist(key,done:value)
             }
             tile.studyBoard = board
-            message = ""
-        } catch { message = (error as? StudyIssue ?? .failed).localizedDescription }
+            problem = nil
+        } catch {
+            let issue=error as? StudyIssue ?? .failed
+            problem={issue.localizedDescription}
+        }
     }
 
     static func permission(_ status:EKAuthorizationStatus) -> String? {
@@ -79,7 +137,7 @@ final class StudySession:ObservableObject {
     func connect() {
         guard let tile, !tile.isPreview, !connected, !fetching else { return }
         let status = EKEventStore.authorizationStatus(for:.reminder)
-        guard status == .fullAccess || status == .notDetermined else { authorization = Self.permission(status); return }
+        guard status == .fullAccess || status == .notDetermined else { permissionMessage = { Self.permission(status) }; return }
         let key = UUID()
         request = key
         fetching = true
@@ -88,7 +146,8 @@ final class StudySession:ObservableObject {
             if status == .notDetermined { _ = try? await service.requestFullAccessToReminders() }
             guard let self, self.request == key else { return }
             self.fetching = false
-            self.authorization = Self.permission(EKEventStore.authorizationStatus(for:.reminder))
+            let access=EKEventStore.authorizationStatus(for:.reminder)
+            self.permissionMessage = { Self.permission(access) }
             guard self.authorization == nil else { return }
             self.store = service
             self.connected = true
@@ -109,14 +168,14 @@ final class StudySession:ObservableObject {
         remote = []
         connected = false
         fetching = false
-        authorization = nil
+        permissionMessage = nil
         observers.removeAll()
     }
     private func permitted() -> Bool {
         let status = EKEventStore.authorizationStatus(for:.reminder)
         guard status != .fullAccess else { return true }
         disconnect()
-        authorization = orbitText("Bağlantı kesildi. ","Disconnected. ") + (Self.permission(status) ?? "")
+        permissionMessage = { orbitText("Bağlantı kesildi. ","Disconnected. ") + (Self.permission(status) ?? "") }
         return false
     }
     func refresh() {
@@ -134,7 +193,7 @@ final class StudySession:ObservableObject {
                 self.fetching = false
                 guard let items else {
                     self.remote = []
-                    self.message = orbitText("Liste okunamadı.","Could not read the list.")
+                    self.problem = { orbitText("Liste okunamadı.","Could not read the list.") }
                     return
                 }
                 var available = [StudyReminder]()

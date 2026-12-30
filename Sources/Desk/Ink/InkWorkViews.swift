@@ -69,9 +69,9 @@ struct InkTaskList:View {
     }
     private func row(_ task:InkTask,_ i:Int)->some View {
         let color=[C.hex(0xc3b1ff),C.hex(0xffac70),C.hex(0xabcfd3)][i]
-        let title=task.progress != nil ? orbitText("Tura dön","Return to session"):orbitText("\(task.minutes) dk başlat","Start \(task.minutes) min")
+        let title=task.progress != nil ? orbitText("Tura dön","Return to session"):orbitText("Bu işle çalış","Focus on this")
         return HStack(spacing:3){
-            Button {action(task.done || !task.available ? .configure:.startTask(i,nil))} label:{
+            Button {action(task.done || !task.available || !task.local ? .configure:.startTask(i,nil))} label:{
                 HStack(spacing:9){
                     book(color,task.done,task.progress)
                     VStack(alignment:.leading,spacing:1){
@@ -83,11 +83,10 @@ struct InkTaskList:View {
                         .font(.system(size:12,weight:.semibold)).foregroundStyle(color)
                         .frame(width:27,height:27).background(color.opacity(task.done ? 0:0.17),in:Circle())
                 }.frame(height:44).contentShape(Rectangle())
-            }.accessibilityHint(task.done || !task.available ? orbitText("Düzenle","Edit"):title)
+            }.accessibilityHint(task.done || !task.available || !task.local ? orbitText("Düzenle","Edit"):title)
             Menu {
-                if !task.done && task.available {
-                    Button(orbitText("25 dk başlat","Start 25 min")){action(.startTask(i,25))}
-                    Button(orbitText("50 dk başlat","Start 50 min")){action(.startTask(i,50))}
+                if !task.done && task.available && task.local {
+                    Button(orbitText("Bu işle çalış","Focus on this")){action(.startTask(i,nil))}
                 }
                 if task.available {Button(task.done ? orbitText("Geri al","Undo"):orbitText("Tamamla","Mark completed")){action(.mark(i))}}
                 Button(orbitText("Düzenle","Edit")){action(.configure)}

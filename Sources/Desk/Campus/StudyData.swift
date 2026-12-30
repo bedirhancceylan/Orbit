@@ -51,6 +51,38 @@ struct StudyBoard: Codable, Equatable {
         }
         return true
     }
+    struct Replacement:Identifiable,Equatable {
+        let candidate:StudyAction
+        let current:[StudyAction]
+        let day:Date
+        var id:UUID {candidate.id}
+    }
+
+    func replacement(for id:UUID,now:Date,calendar:Calendar = .autoupdatingCurrent) -> Replacement? {
+        let current=today(now,calendar:calendar)
+        guard current.count==3,Set(current.map(\.id)).count==3,
+              !current.contains(where:{$0.id==id}),let candidate=rows.first(where:{$0.id==id}),
+              candidate.finished==nil else {return nil}
+        // Reject damaged or reused identifiers rather than guessing by title.
+        let keys=Set(current.map(\.id)+[id])
+        guard rows.filter({keys.contains($0.id)}).count==4 else {return nil}
+        return Replacement(candidate:candidate,current:current,day:calendar.startOfDay(for:now))
+    }
+
+    @discardableResult mutating func replace(_ old:UUID,with choice:Replacement,now:Date,
+                                             calendar:Calendar = .autoupdatingCurrent) -> Bool {
+        guard replacement(for:choice.id,now:now,calendar:calendar)==choice,
+              choice.current.contains(where:{$0.id==old}),
+              let from=rows.firstIndex(where:{$0.id==choice.id}),
+              let to=rows.firstIndex(where:{$0.id==old}) else {return false}
+        rows[to].listed=false
+        rows[from].start = .distantPast
+        rows[from].listed=true
+        rows.swapAt(from,to)
+        return true
+    }
+
+
     mutating func move(_ id:UUID, by delta:Int, now:Date) {
         let active = today(now)
         guard delta == 1 || delta == -1, let position = active.firstIndex(where:{$0.id == id}),
@@ -70,16 +102,29 @@ struct StudyBoard: Codable, Equatable {
         if let key = rows[index].remoteID { try submit(key,done) }
         rows[index].finished = done ? now : nil
     }
-    static let example = StudyBoard(rows:[
-        StudyAction(title:orbitText("İndeks sorularını çöz", "Solve the index exercises"),course:"CS306",finished:.now),
-        StudyAction(title:orbitText("CC & TM notlarını bitir", "Finish the CC & TM notes"),course:"CS306"),
-        StudyAction(title:orbitText("Proje özetini hazırla", "Draft the project summary"),course:"CS310")
-    ])
+    // Sample identities stay stable across redraws and language switches.
+    private static let samples = [
+        (StudyAction(title:"",course:"CS306",finished:.now), "İndeks sorularını çöz", "Solve the index exercises"),
+        (StudyAction(title:"",course:"CS306"), "CC & TM notlarını bitir", "Finish the CC & TM notes"),
+        (StudyAction(title:"",course:"CS310"), "Proje özetini hazırla", "Draft the project summary")
+    ]
+    static var example:Self {
+        StudyBoard(rows:samples.map { sample,tr,en in
+            var row=sample
+            row.title=orbitText(tr,en)
+            return row
+        })
+    }
 }
 
 extension Tile {
+    // A missing list is editable. A list that failed to decode must survive intact.
+    var readableStudyBoard: StudyBoard? {
+        guard options["studyTasks"] != nil else { return StudyBoard() }
+        return personalData(StudyBoard.self,"studyTasks")
+    }
     var studyBoard: StudyBoard {
-        get { personalData(StudyBoard.self,"studyTasks") ?? StudyBoard() }
+        get { readableStudyBoard ?? StudyBoard() }
         set { savePersonalData(newValue,"studyTasks") }
     }
     var courseSearchTerms:String {

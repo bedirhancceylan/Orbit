@@ -1,14 +1,58 @@
 import SwiftUI
 
+private struct ThreeActivity<Content:View>:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var desk:Desktop
+    @ObservedObject var store:FocusStore
+    @ViewBuilder var rows:()->Content
+    var body:some View {
+        if desk.isDesktopIdle {
+            Color.clear.accessibilityHidden(true)
+        } else if !tile.isPreview,let timer=desk.linkedStudyTimer(for:tile),
+                  let row=tile.studySession.linkedTask(for:timer) {
+            StudyTaskActive(tile:tile,timer:timer,row:row)
+        } else {rows()}
+    }
+}
+
+private struct ThreeDraft:ViewModifier {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:StudySession
+    let id:UUID
+    @Binding var selection:UUID?
+    func body(content:Content) -> some View {
+        content
+            .popover(isPresented:Binding(get:{selection==id && session.focusCandidate(id) != nil},set:{open in
+                if !open && selection==id {selection=nil}
+            })) {
+                if let row=session.focusCandidate(id) {
+                    StudyTaskSession(tile:tile,row:row,minutes:25)
+                }
+            }
+            .onChange(of:session.resumeGeneration) {_,_ in selection=nil}
+    }
+}
+
+
 struct ThreeFace:View {
     @ObservedObject var tile:Tile
     @ObservedObject private var session:StudySession
+    @State private var focusID:UUID?
     private var sample:Bool { tile.isPreview }
     init(tile:Tile) {
         self.tile = tile
         self.session = tile.studySession
     }
     var body:some View {
+        Group {
+            if !sample,let desk=tile.desktop {
+                ThreeActivity(tile:tile,desk:desk,store:desk.focus) {list}
+            } else {list}
+        }.frame(width:252,height:252).buttonStyle(.plain)
+            .allowsHitTesting(!sample).accessibilityHidden(sample)
+    }
+
+    private var list:some View {
         TimelineView(.everyMinute) { context in
             let rows = sample ? StudyBoard.example.rows : tile.studyBoard.today(context.date)
             VStack(spacing:0) {
@@ -46,7 +90,7 @@ struct ThreeFace:View {
                         }
                     }
                 }
-        }.frame(width:252,height:252).buttonStyle(.plain)
+        }
     }
 
     private func cardRow(_ row:StudyAction) -> some View {
@@ -55,7 +99,7 @@ struct ThreeFace:View {
             StudyCheck(row:row,session:session).disabled(!ready)
             Button { tile.desktop?.show(tile) } label:{
                 VStack(alignment:.leading,spacing:3) {
-                    Text(session.name(row)).font(.system(size:13.6,weight:.medium)).lineLimit(2)
+                    Text(session.name(row)).font(.system(size:13.6,weight:.medium)).lineLimit(2).minimumScaleFactor(0.91)
                         .strikethrough(row.finished != nil)
                         .opacity(row.finished == nil ? 1 : 0.70)
                     if !row.course.isEmpty || row.remoteID != nil {
@@ -66,15 +110,15 @@ struct ThreeFace:View {
                 }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
                     .contentShape(Rectangle())
             }
-            if ready && row.finished == nil {
-                Button {
-                    tile.desktop?.startFocus(label:row.focusLabel,minutes:25)
-                } label: {
+            if !sample,session.focusCandidate(row.id) != nil {
+                let label=orbitText("Bu işle çalış","Focus on this")
+                Button {focusID=row.id} label:{
                     Image(systemName:"timer").font(.system(size:16)).opacity(0.8)
-                        .frame(width:27,height:32).contentShape(Rectangle())
-                }.accessibilityLabel(orbitText("25 dakika odaklan","Focus for 25 minutes")).help(orbitText("25 dakika odaklan","Focus for 25 minutes"))
+                        .frame(width:32,height:32).contentShape(Rectangle())
+                }.accessibilityLabel(label+" · "+session.name(row)).help(label)
             }
         }
+        .modifier(ThreeDraft(tile:tile,session:session,id:row.id,selection:$focusID))
     }
 }
 
@@ -118,6 +162,8 @@ struct ThreeSettings:View {
     @ObservedObject private var session:StudySession
     @State private var task = ""
     @State private var subject = ""
+    @State private var replacement:StudyBoard.Replacement?
+    @State private var focusID:UUID?
     init(tile:Tile) {
         self.tile = tile
         self.session = tile.studySession
@@ -130,21 +176,56 @@ struct ThreeSettings:View {
                 TextField(orbitText("Ders","Course"),text:$subject)
                     .textFieldStyle(.roundedBorder).frame(width:78)
                 Button(orbitText("Ekle","Add"),action:add).disabled(clean.isEmpty)
+            }.disabled(tile.isPreview || tile.readableStudyBoard == nil)
+            if tile.readableStudyBoard == nil {
+                Text(StudyIssue.failed.localizedDescription).font(.callout).foregroundStyle(.orange)
+            } else {
+                if !session.message.isEmpty {
+                    Text(session.message).font(.callout).foregroundStyle(.orange)
+                }
+                TimelineView(.everyMinute) { clock in
+                    VStack(alignment:.leading,spacing:8) { taskGroups(clock.date) }
+                }.environment(\.locale,CampusClock.locale)
+                Divider()
+                reminders
             }
-            if !session.message.isEmpty {
-                Text(session.message).font(.callout).foregroundStyle(.orange)
-            }
-            TimelineView(.everyMinute) { clock in
-                taskGroups(clock.date)
-            }
-            Divider()
-            reminders
         }
+        .popover(item:$replacement) { choice in
+            VStack(alignment:.leading,spacing:8) {
+                Text(orbitText("Hangisinin yerine?","Replace which task?")).font(.headline)
+                ForEach(Array(choice.current.enumerated()),id:\.element.id) {index,row in
+                    Button {
+                        session.replace(row.id,with:choice)
+                        replacement=nil
+                    } label:{
+                        HStack(spacing:8) {
+                            Text(String(index+1)).monospacedDigit().frame(width:20)
+                            VStack(alignment:.leading,spacing:2) {
+                                Text(session.name(row)).lineLimit(2)
+                                if !row.course.isEmpty {Text(row.course).font(.caption).foregroundStyle(.secondary)}
+                            }
+                            Spacer(minLength:0)
+                        }.frame(minHeight:32).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+                Button(orbitText("Vazgeç","Cancel")) {replacement=nil}
+                    .keyboardShortcut(.cancelAction)
+            }.padding(16).frame(width:276)
+        }
+        .onChange(of:session.resumeGeneration) {_,_ in replacement=nil}
     }
     private var clean:String { task.trimmingCharacters(in:.whitespacesAndNewlines) }
     private func add() {
-        guard !clean.isEmpty else { return }
-        session.edit { $0.add(clean,course:subject,now:.now) }
+        guard !tile.isPreview, tile.readableStudyBoard != nil, !clean.isEmpty else { return }
+        let now=Date.now
+        var candidate:UUID?
+        session.edit {board in
+            let count=board.rows.count
+            board.add(clean,course:subject,now:now)
+            if board.rows.count>count {candidate=board.rows.last?.id}
+        }
+        guard let candidate,let saved=tile.readableStudyBoard,saved.rows.contains(where:{$0.id==candidate}) else {return}
+        replacement=saved.replacement(for:candidate,now:now)
         task = ""
     }
     @ViewBuilder private func taskGroups(_ now:Date) -> some View {
@@ -165,7 +246,6 @@ struct ThreeSettings:View {
         }
         if !other.isEmpty {
             Text(orbitText("Diğer görevler","Other tasks")).font(.headline)
-            if today.count == 3 { Text(orbitText("Yeni bir seçim için önce bir görevin sabitlemesini kaldır.","Unpin a task before selecting another.")).font(.caption) }
             LazyVStack {
                 ForEach(other) { row in
                     entry(row,now:now,active:false,full:today.count == 3,archived:false)
@@ -188,16 +268,25 @@ struct ThreeSettings:View {
                 Text(session.name(row)).strikethrough(row.finished != nil).lineLimit(2)
                 if !row.course.isEmpty { Text(row.course).font(.caption).foregroundStyle(.secondary) }
                 if row.start > now {
-                    Text(row.start,style:.date).font(.caption).foregroundStyle(.secondary)
+                    Text(OrbitFormat.current.date(row.start,template:"d MMM yyyy")).font(.caption).foregroundStyle(.secondary)
                 } else if let date = row.finished, archived {
-                    Text(date,style:.date).font(.caption).foregroundStyle(.secondary)
+                    Text(OrbitFormat.current.date(date,template:"d MMM yyyy")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             if !archived {
-                Button { session.edit { _ = $0.select(row.id,now:now) } } label:{
+                Button {
+                    if full {
+                        replacement=tile.readableStudyBoard?.replacement(for:row.id,now:.now)
+                    } else {
+                        session.edit {board in
+                            guard board.today(.now).contains(where:{$0.id==row.id})==active else {return}
+                            _=board.select(row.id,now:.now)
+                        }
+                    }
+                } label:{
                     Image(systemName:active ? "pin.fill" : "pin")
-                }.disabled(full).help(active ? orbitText("Sabitlemeyi kaldır","Unpin") : orbitText("Bugüne sabitle","Pin for today"))
+                }.disabled(tile.isPreview).help(active ? orbitText("Sabitlemeyi kaldır","Unpin") : orbitText("Bugüne sabitle","Pin for today"))
                 .accessibilityLabel(active ? orbitText("Sabitlemeyi kaldır","Unpin") : orbitText("Bugüne sabitle","Pin for today"))
             }
             Menu {
@@ -207,10 +296,8 @@ struct ThreeSettings:View {
                 }
                 if !archived && row.finished == nil {
                     Button(orbitText("Yarın göster","Show tomorrow")) { session.edit { $0.snooze(row.id,now:now) } }
-                    ForEach([25,50],id:\.self) { minutes in
-                        Button("\(minutes) " + orbitText("dk odak","min focus")) {
-                            tile.desktop?.startFocus(label:row.focusLabel,minutes:minutes)
-                        }.disabled(!available || tile.isPreview)
+                    if session.focusCandidate(row.id) != nil {
+                        Button(orbitText("Bu işle çalış","Focus on this")) {focusID=row.id}
                     }
                 }
                 if row.remoteID != nil {
@@ -226,6 +313,7 @@ struct ThreeSettings:View {
             } label:{ Image(systemName:"ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
                 .accessibilityLabel(orbitText("Görev seçenekleri","Task options"))
         }
+        .modifier(ThreeDraft(tile:tile,session:session,id:row.id,selection:$focusID))
     }
 
     @ViewBuilder private var reminders:some View {
