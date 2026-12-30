@@ -49,7 +49,11 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
         case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
-        case .limits:return .limits([.init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:OrbitFormat.current.time(Date(timeIntervalSince1970:60_000),zone:TimeZone(secondsFromGMT:0)!)),.init(label:orbitText("7 gün","7 days"),remaining:42,renewal:orbitText("Cuma","Friday"))])
+        case .limits:
+            return .limits([
+                .init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:nil,countdown:"00:39:10"),
+                .init(label:orbitText("Haftalık","Weekly"),remaining:42,renewal:nil,countdown:"12:05:10")
+            ])
         case .network:return .network(.example)
         }
     }
@@ -63,6 +67,7 @@ struct InkQuota {
     var refreshing=false
     var countdown:String?=nil
     var age:String?=nil
+    var cycleEnd:Date?=nil
 }
 
 enum InkState {
@@ -218,7 +223,7 @@ struct InkSurface: View {
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
-                    quota(i,q).position(x:values.count==1 ? 160:85+Double(i)*150,y:84)
+                    quota(i,q).position(x:QuotaRing.center(i,count:values.count),y:84)
                 }
             case .network(let frame):
                 NetworkTrafficFace(frame: frame, style: .ink)
@@ -351,7 +356,7 @@ struct InkSurface: View {
         let percentage=LimitWindowDisplay.percentage(value.remaining)
         let pending=value.refreshing
         let showingReset = !pending && revealed.contains(window) && value.renewal != nil
-        let content=VStack(spacing:12) {
+        let content=VStack(spacing:8) {
                 Group {
                     if pending {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
@@ -363,21 +368,23 @@ struct InkSurface: View {
                                 .font(.system(size:16,weight:.semibold)).lineLimit(2).multilineTextAlignment(.center)
                         }
                     } else {
-                        VStack(spacing:3) {
-                            Text(percentage).font(.system(size:30,weight:.semibold))
+                        VStack(spacing:5) {
+                            Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
                             if let countdown=value.countdown {
-                                Text(countdown).font(.system(size:12,weight:.semibold)).opacity(0.93)
+                                Text(countdown).font(.system(size:12,weight:.semibold))
                             }
-                        }.monospacedDigit().shadow(color:.black.opacity(0.6),radius:2)
+                        }.monospacedDigit().shadow(color:.black.opacity(0.78),radius:2,y:1)
                     }
-                }.frame(width:104,height:110)
-                    .background(C.black.opacity(showingReset ? 0.76:(value.remaining ?? 0)>35 ? 0.16:0),in:Circle())
-                Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(LimitProvider.codex.ringTint)
+                }.frame(width:94,height:112)
+                    .background {
+                        QuotaLegibility(detail:showingReset)
+                    }
+                Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(LimitProvider.codex.ringTint)
             }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
             else {
-                Button {
+                QuotaButton {
                     if !revealed.insert(window).inserted {revealed.remove(window)}
                 } label:{content}
             }

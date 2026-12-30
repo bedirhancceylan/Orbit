@@ -39,6 +39,8 @@ struct InkMotion:View {
             SensorInk(battery:false,data:SystemPreview.sample).allowsHitTesting(false)
         } else if preview,case .battery=state {
             SensorInk(battery:true,data:SystemPreview.sample).allowsHitTesting(false)
+        } else if preview, case .limits = state {
+            InkSurface(state: state).environment(\.inkLiveTransitions, visible && !reduced)
         } else if preview,case .timer=state {
             InkReadings(minimumInterval:1,paused:!active){date in
                 InkSurface(state:state.demoFrame(active ? max(0,date.timeIntervalSince(start)):0),
@@ -335,7 +337,7 @@ extension LimitReading {
         }
         return .limits(presentation(at: date).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
-                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date))
+                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),cycleEnd:$0.reset)
         })
     }
 }
@@ -346,10 +348,16 @@ private struct InkLimits:View {
     @State private var client=UUID()
     @State private var confirmLogout=false
     @State private var inspecting=false
+    @State private var browserFailure:LimitProvider?
     private var native:Bool {tile.ringProviders.contains(.codex)}
     private var web:Bool {!native || session.failure == .missingCLI}
     private func state(at date:Date)->InkState {
-        if web {return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)}
+        if web {
+            if browserFailure != nil {
+                return .empty(.limits,orbitText("Tarayıcı açılamadı","Couldn’t open browser"),action:orbitText("Tekrar dene","Try again"))
+            }
+            return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)
+        }
         if let failure=session.failure {
             if let retry=LimitClock.retry(session.retryAt,at:date) {
                 if let data=session.reading,!data.isStale(at:date) {return data.ink(at:date)}
@@ -369,7 +377,7 @@ private struct InkLimits:View {
     }
     private func select(_ provider:LimitProvider) {
         if provider != .codex || session.failure == .missingCLI {
-            _=NSWorkspace.shared.open(provider.dashboard)
+            browserFailure = NSWorkspace.shared.open(provider.dashboard) ? nil : provider
         } else if session.busy && session.reading == nil {session.cancel()}
         else if !session.connected {session.perform(.connect)}
         else if tile.ringProviders.count == 1 || session.reading == nil || session.failure != nil || session.reading?.isStale(at:.now)==true {session.perform(.refresh)}
@@ -380,7 +388,7 @@ private struct InkLimits:View {
         if tile.ringProviders.count==2 && !inspecting {
             PairedLimits(providers:tile.ringProviders,weekly:session.reading?.weekly(at:date),
                          actionTitle:retry == nil ? primaryAction:nil,live:visible,select:select,
-                         date:date,retry:retry,measured:session.reading?.date)
+                         date:date,retry:retry,measured:session.reading?.date,browserFailure:browserFailure)
         } else {
             InkMotion(state:state(at:date),visible:visible){_ in
                 if retry==nil {select(native ? .codex:tile.limitProvider)}
@@ -414,7 +422,7 @@ private struct InkLimits:View {
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel(orbitText("Sağlayıcılar","Providers")).padding(7)
             }
-        }.onChange(of:tile.ringProviders){_,_ in inspecting=false}
+        }.onChange(of:tile.ringProviders){_,_ in inspecting=false;browserFailure=nil}
         .contextMenu {
             if native,session.failure == .missingCLI {
                 Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}

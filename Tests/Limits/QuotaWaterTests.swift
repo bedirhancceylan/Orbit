@@ -1,0 +1,183 @@
+import XCTest
+import SwiftUI
+import AppKit
+@testable import Desk
+
+final class QuotaWaterTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func report(_ value: Double = 42, reversed: Bool = false) -> LimitReading {
+        let short = LimitWindow(minutes: 300, remaining: 68, reset: now + 2350)
+        let week = LimitWindow(minutes: 10080, remaining: value, reset: now + 43510)
+        return LimitReading(windows: reversed ? [week, short] : [short, week], date: now)
+    }
+
+    @MainActor private func pair(_ data: LimitReading, time: Double = 0.65) -> PairedLimits {
+        PairedLimits(providers: [.claude, .codex], weekly: data.weekly(at: now), actionTitle: nil,
+                     live: false, select: { _ in }, date: now, measured: data.date, time: time)
+    }
+
+    @MainActor func testProviderAndWindowOrderDoNotChangeTheReading() {
+        for reversed in [false, true] {
+            let data = report(reversed: reversed)
+            let rings = pair(data).rings
+            XCTAssertEqual(rings.map(\.provider), [.codex, .claude])
+            XCTAssertEqual(rings[0].level, 0.42)
+            XCTAssertNil(rings[1].level)
+            XCTAssertEqual(rings[0].period.reset, now + 43510)
+            guard case let .limits(values) = data.ink(at: now) else { return XCTFail() }
+            XCTAssertEqual(values.compactMap(\.readableFraction).sorted(), [0.42, 0.68])
+            XCTAssertEqual(values.compactMap(\.cycleEnd).sorted(), [now + 2350, now + 43510])
+        }
+        XCTAssertEqual(LimitProvider.ringOrder([.cursor, .codex]), [.cursor, .codex])
+        XCTAssertEqual(QuotaRing.center(0, count: 1), 160)
+        XCTAssertEqual(QuotaRing.center(0, count: 2) + QuotaRing.center(1, count: 2), 320)
+    }
+
+    @MainActor func testOnlyVisiblePartialCodexLevelsNeedFrames() {
+        for n: Double? in [nil, -.infinity, .nan, -0.01, 0, 0.42, 1, 1.01] {
+            for provider in LimitProvider.allCases {
+                let ring = QuotaRing(provider: provider, fraction: n, slot: 0, name: "weekly", reset: nil)
+                if provider != .codex { XCTAssertNil(ring.level) }
+                for live in [false, true] {
+                    let drawing = QuotaWater(rings: [ring], y: 66, time: 0, live: live)
+                    XCTAssertEqual(drawing.running, live && provider == .codex && n == 0.42)
+                }
+            }
+        }
+        let empty = LimitReading(windows: [report().windows[0]], date: now)
+        XCTAssertNil(pair(empty).rings.first?.level)
+        let stale = LimitReading(windows: report().windows, date: now - 900)
+        XCTAssertNil(pair(stale).rings.first?.level)
+        let hidden = PairedLimits(providers: [.codex, .claude], weekly: report().weekly(at: now),
+                                  actionTitle: "Connect", live: true, select: { _ in }, date: now)
+        XCTAssertTrue(hidden.rings.allSatisfy { $0.level == nil })
+    }
+
+    func testFlowMovesWithoutChangingTheMeanOrExceedingTheWell() {
+        XCTAssertEqual(QuotaWave.front, 2.4)
+        XCTAssertEqual(QuotaWave.rear, 3.8)
+        XCTAssertEqual(QuotaWave.duration, 0.22)
+        for level in [0, 0.0001, 0.42, 0.68, 0.9999, 1] {
+            let baseline = QuotaWave.baseline(level)
+            for rear in [false, true] {
+                let amplitude = QuotaWave.amplitude(level) * (rear ? 0.81 : 1)
+                func points(_ t: Double) -> [Double] {
+                    let phase = QuotaWave.phase(t, rear: rear, right: false)
+                    return (0..<64).map { i in
+                        let angle = Double(i) * 2 * .pi / 64 + phase
+                        return baseline + amplitude * QuotaWave.sample(angle)
+                    }
+                }
+                for time in [0.0, 0.07, 0.5, 2.37, 45.59, 45.6] {
+                    let heights = points(time)
+                    XCTAssertTrue(heights.allSatisfy { (0...104).contains($0) })
+                    XCTAssertEqual(heights.reduce(0, +) / 64, baseline, accuracy: 0.000001)
+                }
+                XCTAssertEqual(points(0), points(QuotaWave.loop))
+                XCTAssertEqual(points(0) == points(0.5), level == 0 || level == 1)
+            }
+        }
+    }
+
+    func testSameWindowInterpolatesButANewPeriodOrGapReplacesTheSurface() {
+        func ring(_ amount: Double?, reset: Date? = nil) -> QuotaRing {
+            QuotaRing(provider: .codex, fraction: amount, slot: 0, name: "weekly", reset: reset ?? now)
+        }
+        XCTAssertEqual(ring(0.42).period, ring(0.36).period)
+        XCTAssertNotEqual(ring(0.42).period, ring(nil).period)
+        XCTAssertNotEqual(ring(0.42).period, ring(0.36, reset: now + 10).period)
+    }
+
+    func testLevelRetargetsFromVisibleHeightAndSkipsMissingMeasurements() throws {
+        func rings(_ level: Double?, reset: Date? = nil) -> [QuotaRing] {
+            [QuotaRing(provider: .codex, fraction: level, slot: 0, name: "weekly", reset: reset ?? now)]
+        }
+        let first = try XCTUnwrap(QuotaLevelChange(from: rings(0.42), to: rings(0.78), previous: nil, at: 1))
+        XCTAssertEqual(first.value(0, target: 0.78, at: 1), 0.42, accuracy: 0.000001)
+        let middle = first.value(0, target: 0.78, at: 1.11)
+        XCTAssertGreaterThan(middle, 0.42)
+        XCTAssertLessThan(middle, 0.78)
+        XCTAssertEqual(first.value(0, target: 0.78, at: 1.22), 0.78)
+        let next = try XCTUnwrap(QuotaLevelChange(from: rings(0.78), to: rings(0), previous: first, at: 1.11))
+        XCTAssertEqual(next.value(0, target: 0, at: 1.11), middle, accuracy: 0.000001)
+        XCTAssertEqual(next.value(0, target: 0, at: 1.34), 0)
+        XCTAssertTrue(next.finished(at: 1.34))
+        XCTAssertNil(QuotaLevelChange(from: rings(nil), to: rings(0.42), previous: nil, at: 2))
+        XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(nil), previous: first, at: 2))
+        XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(0.42), previous: nil, at: 2))
+        XCTAssertNil(QuotaLevelChange(from: rings(0.42), to: rings(1, reset: now+60), previous: nil, at: 2))
+    }
+
+    @MainActor func testBothButtonsRemainAccessibleAndIndependent() throws {
+        _ = NSApplication.shared
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            var taps = [LimitProvider]()
+            let card = PairedLimits(providers: [.claude, .codex], weekly: report().weekly(at: now),
+                                    actionTitle: nil, live: false, select: { taps.append($0) }, date: now)
+            let host = NSHostingView(rootView: card.environment(\.accessibilityEnabled, true))
+            let bounds = CGRect(x: 0, y: 0, width: 320, height: 168)
+            let panel = NSPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            defer { panel.close() }
+            host.sizingOptions = []
+            host.frame = bounds
+            panel.contentView = host
+            host.layoutSubtreeIfNeeded()
+            _ = host.accessibilityHitTest(panel.convertPoint(toScreen: NSPoint(x: 85, y: 100)))
+            let buttons = try XCTUnwrap(host.accessibilityChildren()?.map { $0 as AnyObject })
+            XCTAssertEqual(buttons.count, 2)
+            for (index, item) in buttons.enumerated() {
+                XCTAssertEqual(item.accessibilityRole?(), NSAccessibility.Role.button)
+                let name: String = try XCTUnwrap(item.accessibilityLabel?())
+                let value: String = try XCTUnwrap(item.accessibilityValue?())
+                if index == 0 {
+                    XCTAssertEqual(name, english ? "Codex weekly allowance remaining" : "Codex haftalık kalan hak")
+                    XCTAssertTrue(value.hasPrefix(english ? "42%" : "%42"))
+                } else {
+                    XCTAssertTrue(name.contains("Claude"))
+                    XCTAssertEqual(value, english ? "Open in browser" : "Web’de aç")
+                }
+                XCTAssertTrue(item.accessibilityPerformPress?() == true)
+            }
+            XCTAssertEqual(taps, [.codex, .claude])
+        }
+    }
+
+    @MainActor func testBothLiquidLayersStayInsideTheirOwnWells() throws {
+        _ = NSApplication.shared
+        func render(_ level: Double, at time: Double) throws -> CGImage {
+            let rings = (0...1).map { QuotaRing(provider: .codex, fraction: level, slot: $0,
+                                                 name: "test", reset: nil) }
+            let face = QuotaWater(rings: rings, y: 72, time: time, live: false)
+                .background(InkColor.black)
+            let renderer = ImageRenderer(content: face)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.cgImage)
+        }
+        func red(_ image: CGImage, at x: Int, _ y: Int) throws -> CGFloat {
+            let dot = try XCTUnwrap(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+            let bitmap = NSBitmapImageRep(cgImage: dot)
+            return try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB)).redComponent
+        }
+        let empty = try render(0, at: 0)
+        let full = try render(1, at: 0)
+        let first = try render(0.42, at: 0)
+        let next = try render(0.42, at: 0.5)
+        XCTAssertEqual(first.width, 320)
+        XCTAssertEqual(first.height, 168)
+        for x in [85, 235] {
+            XCTAssertGreaterThan(try red(full, at: x, 104), try red(empty, at: x, 104) + 0.1)
+            XCTAssertEqual(try red(full, at: x, 158), try red(empty, at: x, 158), accuracy: 0.01)
+            var changed = 0
+            for y in 74...86 {
+                if abs(try red(first, at: x, y) - red(next, at: x, y)) > 0.02 { changed += 1 }
+            }
+            XCTAssertGreaterThan(changed, 0)
+        }
+    }
+}
