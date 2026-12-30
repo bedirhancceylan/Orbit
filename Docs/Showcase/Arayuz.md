@@ -41,3 +41,11 @@ Kartın üzerine geldiğinde üstteki ayar düğmesini seç veya sağ tıkla ve 
 Orbit menüsünde **Ayarlar → Genel → Dil** yolunu izle. **Türkçe** ve **English** arasında geçiş yaptığında kendi yazdığın etiketler ve çalışan sayacın korunur. Mac’in dilini izlemek için sistem seçeneğini kullan.
 
 **Görünüm** altında stilin kart üzerinde nasıl duracağını karşılaştır. Kendi stilini seçtiğin kartlar bu varsayılanı kullanmaz.
+
+## Mac · Profilin bağlantıları
+
+<img src="assets/screens/profil-baglantilari.png" width="512" alt="Bağlantılar penceresinde etkin profil ve Hava ve radar bölümünde şehir seçimi.">
+
+**Bağlantılar**’ı açıp üstteki profil adını kontrol et. **Hava ve radar → Şehir seç** ile bir şehir seçip **Konumu bağla**’ya bas. Aynı profildeki hava ve radar kartları bu konumu kullanır.
+
+Bir kartı birden fazla profilde kullanıyorsan konum değişikliği hepsine yansır. Bağlantıyı kesmeden önce onay penceresindeki kartları kontrol et.

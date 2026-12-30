@@ -46,124 +46,173 @@ struct SourceStatus:View {
     @ObservedObject var forecasts:ForecastSession
     @ObservedObject var market:MarketSession
     init(tile:Tile){self.tile=tile;forecasts=tile.forecasts;market=tile.market}
-    var body:some View {Text(tile.stateLabel).lineLimit(1)}
+    var body:some View {Text(tile.stateLabel).fixedSize(horizontal:false,vertical:true)}
 }
 
 struct ConnectionCenter:View {
     @ObservedObject var desk:Desktop
     @State private var place: ForecastPlace?
-    @State private var changed=false
-    @State private var confirmClear=false
+    @State private var confirmation:ForecastScope?
+    @Environment(\.colorScheme) private var scheme
+    private var style:ShellStyle {ShellStyle(scheme)}
     private var cards:[Tile] {desk.profileCards}
     private var addresses:[Tile] {desk.profileForecasts}
-    private let financial:[PanelID]=[.currency,.stock]
-    private let personal:[PanelID]=[.music,.audio,.clipboard,.files,.limits,.three,.calendar,.shuttle,.caffeine]
-    private var height:CGFloat {min(696,max(340,(NSScreen.main?.visibleFrame.height ?? 810)-120))}
+    private var scope:ForecastScope {ForecastScope(desk:desk)}
+    private var height:CGFloat {min(cards.isEmpty ? 466:696,max(320,(desk.window?.contentLayoutRect.height ?? 744)-38))}
     var body:some View {
         VStack(spacing:0) {
-            HStack(spacing:13){
-                Image(nsImage:OrbitMark.icon).resizable().frame(width:46,height:46)
-                VStack(alignment:.leading,spacing:2){
-                    Text(orbitText("Bağlantılar","Connections")).font(.system(size:21,weight:.bold,design:.rounded))
-                    Text(desk.current.title+"  ·  "+String(cards.count)+" widget").font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
+            ShellHeading(title:orbitText("Bağlantılar","Connections")) {
                 Button(orbitText("Bitti","Done")) {desk.connectionsVisible=false}
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-            }.padding(.horizontal,22).padding(.vertical,16)
-            Divider()
+                    .keyboardShortcut(.defaultAction).buttonStyle(ShellButton(.primary))
+            }
             ScrollView {
-                VStack(alignment:.leading,spacing:16) {
-                    HStack(spacing:13) {
-                        Image(systemName:"laptopcomputer").font(.system(size:24)).foregroundStyle(Color.mint)
-                        VStack(alignment:.leading,spacing:3) {
-                            Label(orbitText("Bu Mac","This Mac"),systemImage:"checkmark.circle.fill")
-                                .foregroundStyle(Color.mint).font(.headline)
-                            Text(orbitText("Sistem, aygıtlar, pil, ses, disk ve ağ kartları yerel ölçüm kullanır. İnternet gerekmez.","System, devices, battery, audio, storage and network use local readings. No internet required."))
-                                .font(.callout).fixedSize(horizontal:false,vertical:true)
-                        }
-                        Spacer(minLength:0)
-                    }.padding(15).background(.mint.opacity(0.10),in:RoundedRectangle(cornerRadius:16))
+                VStack(alignment:.leading,spacing:20) {
+                    HStack(spacing:10) {
+                        Label(desk.current.title,systemImage:"macwindow").font(ShellStyle.action)
+                        Spacer()
+                        Text(orbitText("\(cards.count) kart",cards.count==1 ? "1 card":"\(cards.count) cards"))
+                            .foregroundStyle(style.muted)
+                    }
+                    if cards.isEmpty {
+                        Button {browse(.all)} label:{
+                            Label(orbitText("İlk kartı ekle","Add your first card"),systemImage:"plus")
+                        }.buttonStyle(ShellButton())
+                    }
                     locationCard
-                    category(orbitText("Piyasalar","Markets"),list:financial)
-                    category(orbitText("Medya ve kişisel veriler","Media and personal data"),list:personal)
-                    Text(orbitText("Ayarlar aynı kartı paylaşan profillere de yansır. Diğer araçların bağlantıları kartın üzerinde yönetilir.","Profiles sharing a widget share its settings. Connect other tools directly on their cards."))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                }.padding(20)
+                    category(orbitText("Piyasalar","Markets"),list:[.currency,.stock],emptyTab:.finance)
+                    category(orbitText("Medya ve kişisel veriler","Media and personal data"),
+                             list:[.music,.audio,.clipboard,.files,.limits,.three,.calendar,.shuttle,.caffeine])
+                    category(orbitText("Bu Mac","This Mac"),
+                             list:[.system,.devices,.batteries,.storage,.network,.cpu,.activity])
+                }.font(ShellStyle.body).padding(.horizontal,22).padding(.bottom,20)
             }
         }
-        .frame(width:530,height:height)
+        .frame(width:512,height:height)
+        .background(style.window).foregroundStyle(style.text).tint(style.accent)
         .onExitCommand {desk.connectionsVisible=false}
         .onAppear {selectCurrent()}
         .onChange(of:desk.board.active) {_,_ in selectCurrent()}
-        .confirmationDialog(orbitText("Bu profilin hava bağlantıları kesilsin mi?","Disconnect weather sources in this profile?"),isPresented:$confirmClear,titleVisibility:.visible) {
-            Button(orbitText("Bağlantıyı kes","Disconnect"),role:.destructive){desk.setProfilePlace(nil);changed=false;place=nil}
+        .confirmationDialog(orbitText("Bu profilin hava bağlantıları kesilsin mi?","Disconnect weather sources in this profile?"),
+                            isPresented:Binding(get:{confirmation != nil},set:{if !$0 {confirmation=nil}}),
+                            titleVisibility:.visible,presenting:confirmation) {target in
+            Button(orbitText("Bağlantıyı kes","Disconnect"),role:.destructive) {
+                guard target==scope,desk.writable else{return}
+                desk.setProfilePlace(nil)
+                place=nil
+            }
+            Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
+        } message:{ _ in
+            let affected=addresses.map(\.modeTitle).joined(separator:", ")
+            Text([desk.current.title,affected,sharedNotice].filter{!$0.isEmpty}.joined(separator:"\n"))
         }
     }
     private func selectCurrent(){
-        place = desk.current.savedPlace ?? addresses.compactMap(\.forecastPlace).first
-        changed = false
+        confirmation=nil
+        place=desk.current.savedPlace ?? addresses.compactMap(\.forecastPlace).first
+    }
+    private var sharedNotice:String {
+        scope.shared ? orbitText("Ayarlar aynı kartı paylaşan profillere de yansır.",
+                                 "Profiles sharing a card share its settings."):""
+    }
+    private func browse(_ tab:OrbitTab) {
+        desk.connectionsVisible=false
+        desk.editing=nil
+        desk.query=""
+        desk.inkCollection=tab == .all
+        desk.tab=tab
     }
     private var locationCard:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {
-                Image(systemName:"cloud.sun.rain.fill").symbolRenderingMode(.multicolor).font(.title2)
-                Text(orbitText("Hava ve radar","Weather and radar")).font(.headline)
-                Spacer()
-                if let p=desk.current.savedPlace { Label(p.displayName,systemImage:"location.fill").font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1) }
+        ShellGroup(title:orbitText("Hava ve radar","Weather and radar")) {
+            if let saved=desk.current.savedPlace {
+                Label(saved.displayName,systemImage:"location.fill")
+                    .font(ShellStyle.action).foregroundStyle(style.accent)
             }
-            Text(orbitText("Bu profildeki Hava Durumu, Hava Kalitesi ve Yağış Radarı kartlarına tek konum uygula. Yeni eklenenler de bu konumu kullanır.","Use one location for Weather, Air Quality and Rain Radar in this profile, including future additions."))
-                .font(.callout).fixedSize(horizontal:false,vertical:true)
+            Text(orbitText("Bu profildeki Hava Durumu, Hava Kalitesi ve Yağış Radarı kartlarına tek konum uygula. Yeni eklenenler de bu konumu kullanır.",
+                           "Use one location for Weather, Air Quality and Rain Radar in this profile, including future additions."))
+                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             HStack(spacing:10) {
-                PlaceChooser(current: place) { selection in
-                    place = selection.place
-                    changed = false
-                }
+                PlaceChooser(current:place){place=$0.place}
                 Button(orbitText("Konumu bağla","Connect location")) {
-                    if let place {desk.setProfilePlace(place);changed=true}
-                }.buttonStyle(.borderedProminent).disabled(place==nil || desk.isReadOnly)
+                    guard let place,place.isValid,desk.writable else{return}
+                    desk.setProfilePlace(place)
+                }.buttonStyle(ShellButton(.primary)).disabled(place?.isValid != true || desk.isReadOnly)
             }
-            Text(orbitText("Bağlayınca seçili koordinatlar görünür kartlar için Open-Meteo, RainViewer ve Apple Haritalar’a gönderilir. GPS kullanılmaz.","Visible widgets send selected coordinates to Open-Meteo, RainViewer and Apple Maps after you connect. GPS is not used."))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-            if changed && place==desk.current.savedPlace {
-                Label(orbitText("Konum kaydedildi","Location saved"),systemImage:"checkmark.circle.fill").foregroundStyle(.mint).font(.callout)
-            }
+            Text(orbitText("Bağlayınca seçili koordinatlar görünür kartlar için Open-Meteo, RainViewer ve Apple Haritalar’a gönderilir. GPS kullanılmaz.",
+                           "Visible cards send selected coordinates to Open-Meteo, RainViewer and Apple Maps after you connect. GPS is not used."))
+                .font(.system(size:12)).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            if !sharedNotice.isEmpty {Text(sharedNotice).foregroundStyle(style.warning)}
             if !addresses.isEmpty {rows(addresses)}
             if desk.current.savedPlace != nil || addresses.contains(where:{$0.forecastPlace != nil}) {
-                Button(orbitText("Hava bağlantılarını kes","Disconnect weather sources")){confirmClear=true}.buttonStyle(.link).disabled(desk.isReadOnly)
+                Button(orbitText("Hava bağlantılarını kes","Disconnect weather sources")){confirmation=scope}
+                    .buttonStyle(ShellButton()).disabled(desk.isReadOnly)
             }
         }
-        .padding(15)
-        .background(LinearGradient(colors:[.indigo.opacity(0.14),.blue.opacity(0.06)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:16))
-        .overlay(RoundedRectangle(cornerRadius:16).strokeBorder(.indigo.opacity(0.22)))
     }
-    private func category(_ name:String,list:[PanelID])->some View {
+    @ViewBuilder private func category(_ name:String,list:[PanelID],emptyTab:OrbitTab?=nil)->some View {
         let matching=cards.filter{$0.panel.map(list.contains)==true}
-        return VStack(alignment:.leading,spacing:10) {
-            Text(name).font(.headline)
-            if matching.isEmpty {
-                Text(orbitText("Bir kart eklediğinde bağlantısı burada görünür.","Add a widget to manage its connection here.")).font(.callout).foregroundStyle(.secondary)
-            } else {rows(matching)}
-        }.frame(maxWidth:.infinity,alignment:.leading)
-            .padding(15).background(.primary.opacity(0.045),in:RoundedRectangle(cornerRadius:16))
+        if !matching.isEmpty || emptyTab != nil {
+            ShellGroup(title:name) {
+                if matching.isEmpty,let emptyTab {
+                    Button {browse(emptyTab)} label:{
+                        Label(emptyTab.info.0,systemImage:emptyTab.info.1)
+                    }.buttonStyle(ShellButton(.quiet))
+                } else {rows(matching)}
+            }
+        }
     }
     private func rows(_ values:[Tile])->some View {
-        VStack(spacing:0){
-            ForEach(values){t in
-                Divider()
+        VStack(spacing:0) {
+            ForEach(values){tile in
+                if tile.id != values.first?.id {Divider()}
                 Button {
+                    guard desk.current.contains(tile.id),desk.item(tile.id)===tile else{return}
                     desk.connectionsVisible=false
-                    desk.editing=t
+                    DispatchQueue.main.async {desk.openStoredCard(tile)}
                 } label:{
-                    HStack(spacing:8) {
-                        Image(systemName:t.kind.icon).foregroundStyle(Color.accentColor).frame(width:22)
-                        Text(t.modeTitle).lineLimit(1)
-                        Spacer()
-                        SourceStatus(tile:t).foregroundStyle(.secondary).font(.callout)
-                        Image(systemName:"chevron.right").font(.caption.weight(.medium)).foregroundStyle(.tertiary)
-                    }.contentShape(Rectangle()).padding(.vertical,9)
+                    HStack(spacing:10) {
+                        Image(systemName:tile.kind.icon).foregroundStyle(style.accent).frame(width:22)
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(tile.modeTitle).font(ShellStyle.action)
+                            if let detail=tile.marketInstrument {Text(detail).foregroundStyle(style.muted)}
+                        }
+                        Spacer(minLength:6)
+                        SourceStatus(tile:tile).foregroundStyle(style.muted).multilineTextAlignment(.trailing)
+                        Image(systemName:"chevron.right").font(.caption.weight(.medium)).foregroundStyle(style.muted)
+                    }.padding(.vertical,9).contentShape(Rectangle())
                 }.buttonStyle(.plain)
+                    .accessibilityHint(orbitText("Karta git","Show card"))
+                    .help(orbitText("Karta git","Show card"))
             }
+        }
+    }
+}
+
+struct ForecastScope:Equatable {
+    let profile:UUID
+    let saved:ForecastPlace?
+    let members:[UUID:ForecastPlace?]
+    let shared:Bool
+    init(desk:Desktop) {
+        let current=desk.current
+        profile=current.id
+        saved=current.savedPlace
+        let active=desk.profileForecasts
+        members=Dictionary(uniqueKeysWithValues:active.map{($0.id,$0.forecastPlace)})
+        let identifiers=Set(active.map(\.id))
+        shared=desk.board.profiles.contains {other in
+            other.id != current.id && other.placements.contains{identifiers.contains($0.id)}
+        }
+    }
+}
+
+extension Tile {
+    var marketInstrument:String? {
+        switch panel {
+        case .currency:return options["pBase"] ?? "EUR"
+        case .stock:
+            let symbol=(options["pCode"] ?? "AAPL").trimmingCharacters(in:.whitespacesAndNewlines)
+            return symbol.isEmpty ? orbitText("Seçilmedi","Not selected"):symbol
+        default:return nil
         }
     }
 }
