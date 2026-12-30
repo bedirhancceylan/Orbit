@@ -83,6 +83,13 @@ import SwiftUI
     }
 }
 
+extension SystemReadings.Speed {
+    static func formatted(_ value: Double) -> String {
+        guard value.isFinite, value >= 0 else { return "—" }
+        return value > 0 && value < 0.1 ? "<" + SystemText.one(0.1) : SystemText.one(value)
+    }
+}
+
 struct SensorSpeedFace: View {
     let state: MeterSpeedSession.State
     var ask: () -> Void = {}
@@ -123,7 +130,7 @@ struct SensorSpeedFace: View {
                     Spacer(minLength: 0)
                     HStack {
                         if let latency = result.latency {
-                            Text(orbitText("Gecikme", "Latency") + " " + SystemText.one(latency) + " ms")
+                            Text(orbitText("Gecikme", "Latency") + " " + SystemReadings.Speed.formatted(latency) + " ms")
                                 .font(.system(size: 14, weight: .medium))
                         }
                         Spacer(minLength: 5)
@@ -165,7 +172,7 @@ struct SensorSpeedFace: View {
             Image(systemName: incoming ? "arrow.down" : "arrow.up")
                 .font(.system(size: 21, weight: .bold)).foregroundStyle(incoming ? p.aqua : p.lilac)
             VStack(alignment: .leading, spacing: 1) {
-                Text(SystemText.one(speed)).font(.system(size: 28, weight: .bold)).monospacedDigit()
+                Text(SystemReadings.Speed.formatted(speed)).font(.system(size: 28, weight: .bold)).monospacedDigit()
                 Text("Mbps").font(.system(size: 12, weight: .semibold)).foregroundStyle(p.sub)
             }
         }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)

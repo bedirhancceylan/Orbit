@@ -420,3 +420,103 @@ extension SensorTests {
         XCTAssertNil(input.observedTime)
     }
 }
+
+extension SensorTests {
+    func testSpeedReadingsRejectBooleanFieldsAndPreserveTinyPositiveRates() throws {
+        typealias Speed = SystemReadings.Speed
+        for bad in ["false", "true", "-1", "null", "\"100\""] {
+            XCTAssertNil(Speed.parse("{\"dl_throughput\":\(bad),\"ul_throughput\":42}"))
+            XCTAssertNil(Speed.parse("{\"dl_throughput\":42,\"ul_throughput\":\(bad)}"))
+        }
+        let sample = try XCTUnwrap(Speed.parse(#"{"dl_throughput":1,"ul_throughput":0,"base_rtt":true}"#))
+        XCTAssertNil(sample.latency)
+        XCTAssertEqual(Speed.formatted(sample.down), orbitText("<0,1", "<0.1"))
+        XCTAssertEqual(Speed.formatted(sample.up), "0")
+        XCTAssertEqual(Speed.formatted(0.1), orbitText("0,1", "0.1"))
+        XCTAssertEqual(Speed.formatted(82.4), orbitText("82,4", "82.4"))
+    }
+
+    @MainActor func testStoppedAppUsageClearsAtMidnightWithoutAnotherReading() async throws {
+        let tile = Tile(PanelID.cpu.record())
+        let gate = MeterPowerGate(observe: false)
+        let notices = NotificationCenter()
+        let midnight = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 800_000_000))
+        var now = midnight - 9
+        var reads = 0
+        let usage = ApplicationUsage(tile: tile, gate: gate, now: { now },
+            sample: { reads += 1; return (false, "Example") }, activations: notices, changes: notices)
+        let id = UUID()
+        usage.observe(id, visible: true)
+        XCTAssertEqual(reads, 0)
+        usage.start()
+        now = now + 5
+        usage.stop()
+        XCTAssertEqual(usage.day.total, 5)
+        XCTAssertNotNil(tile.options["usageTimes"])
+        let previous = reads
+        now = midnight + 1
+        notices.post(name: .NSCalendarDayChanged, object: nil)
+        for _ in 0..<30 where usage.day.total > 0 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(usage.day.date, midnight)
+        XCTAssertEqual(usage.day.total, 0)
+        XCTAssertNil(tile.options["usageTimes"])
+        XCTAssertFalse(usage.tracking)
+        XCTAssertEqual(previous, reads)
+        usage.observe(id, visible: false)
+    }
+
+    @MainActor func testUsageDayIgnoresSleepAndHiddenIntervalsAcrossClients() {
+        let tile = Tile(PanelID.cpu.record())
+        let gate = MeterPowerGate(observe: false)
+        let notices = NotificationCenter()
+        var now = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 800_000_000)) + 3600
+        let usage = ApplicationUsage(tile: tile, gate: gate, now: { now },
+            sample: { (false, "Example") }, activations: notices, changes: notices)
+        let a = UUID(), b = UUID()
+        usage.observe(a, visible: true)
+        usage.observe(b, visible: true)
+        usage.start()
+        now = now + 2
+        usage.observe(a, visible: false)
+        now = now + 1
+        usage.stop()
+        XCTAssertEqual(usage.day.total, 3)
+        usage.start()
+        gate.suspend(true, reason: "sleep")
+        now = now + 1200
+        gate.suspend(false, reason: "sleep")
+        usage.observe(b, visible: false)
+        now = now + 5
+        usage.observe(a, visible: true)
+        now = now + 2
+        usage.stop()
+        XCTAssertEqual(usage.day.total, 5)
+        usage.clear()
+        XCTAssertNil(tile.options["usageTimes"])
+        XCTAssertEqual(usage.day.total, 0)
+        usage.observe(a, visible: false)
+    }
+}
+
+extension SensorTests {
+    @MainActor func testTrackingCalendarChangeIncludesOnlyTheNewDayAndNoDuplicateTime() async throws {
+        let tile = Tile(PanelID.cpu.record())
+        let notices = NotificationCenter()
+        let midnight = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 800_000_000))
+        var now = midnight - 3
+        let usage = ApplicationUsage(tile: tile, gate: MeterPowerGate(observe: false), now: { now },
+            sample: { (false, "Example") }, activations: notices, changes: notices)
+        let id = UUID()
+        usage.observe(id, visible: true)
+        usage.start()
+        now = midnight + 2
+        notices.post(name: .NSCalendarDayChanged, object: nil)
+        for _ in 0..<30 where usage.day.date < midnight { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(usage.day.date, midnight)
+        XCTAssertEqual(usage.day.total, 2)
+        now = now + 1
+        usage.stop()
+        XCTAssertEqual(usage.day.total, 3)
+        usage.observe(id, visible: false)
+    }
+}

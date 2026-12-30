@@ -40,7 +40,7 @@ struct UsageDay: Codable, Equatable {
         return session
     }
 
-    @Published private(set) var day = UsageDay(now: .now)
+    @Published private(set) var day: UsageDay
     @Published private(set) var tracking = false
     @Published private(set) var idle = false
     @Published private(set) var stopped = false
@@ -53,9 +53,30 @@ struct UsageDay: Codable, Equatable {
     private var gateToken: AnyCancellable?
     private var suspended = false
 
-    init(tile: Tile) {
+    private var calendarToken: AnyCancellable?
+    private let now: () -> Date
+    private let sample: () -> (inactive: Bool, name: String?)
+    private let activations: NotificationCenter?
+
+    init(tile: Tile, gate: MeterPowerGate? = nil, now: @escaping () -> Date = { .now },
+         sample: (() -> (inactive: Bool, name: String?))? = nil,
+         activations: NotificationCenter? = nil, changes: NotificationCenter = .default) {
         self.tile = tile
-        gateToken = MeterPowerGate.shared.$suspended.sink { [weak self] paused in
+        self.now = now
+        self.day = UsageDay(now: now())
+        self.sample = sample ?? Self.foregroundSample
+        self.activations = activations
+        // A visible, stopped card has no sampling timer. It must still stop
+        // offering yesterday's total and the "Clear today" action at midnight.
+        calendarToken = changes.publisher(for: .NSCalendarDayChanged)
+            .merge(with: changes.publisher(for: .NSSystemTimeZoneDidChange))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                if self.tracking { self.tick() }
+                else { self.update() }
+            }
+        gateToken = (gate ?? MeterPowerGate.shared).$suspended.sink { [weak self] paused in
             self?.suspended = paused
             self?.update()
         }
@@ -69,7 +90,7 @@ struct UsageDay: Codable, Equatable {
     func start() {
         guard !tracking, !suspended, !clients.isEmpty, let tile, !tile.isPreview else { return }
         tile.options.removeValue(forKey: "usageEnabled")
-        day = UsageDay(raw: tile.options["usageTimes"], now: .now)
+        day = UsageDay(raw: tile.options["usageTimes"], now: now())
         tracking = true
         stopped = false
         update()
@@ -85,7 +106,7 @@ struct UsageDay: Codable, Equatable {
     }
 
     func clear() {
-        day = UsageDay(now: .now)
+        day = UsageDay(now: now())
         tile?.options.removeValue(forKey: "usageTimes")
         previous = nil
         foreground = nil
@@ -93,8 +114,8 @@ struct UsageDay: Codable, Equatable {
     }
 
     private func update() {
-        if !tracking && !suspended && !clients.isEmpty && !Calendar.current.isDateInToday(day.date) {
-            day = .init(now: .now)
+        if !tracking && !suspended && !clients.isEmpty && day.date != Calendar.current.startOfDay(for: now()) {
+            day = .init(now: now())
             tile?.options.removeValue(forKey: "usageTimes")
         }
         guard tracking, !suspended, !clients.isEmpty, tile != nil else {
@@ -107,7 +128,8 @@ struct UsageDay: Codable, Equatable {
         }
         guard loop == nil else { return }
         tick()
-        activation = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+        activation = (activations ?? NSWorkspace.shared.notificationCenter)
+            .publisher(for: NSWorkspace.didActivateApplicationNotification)
             .receive(on: RunLoop.main).sink { [weak self] _ in self?.tick() }
         loop = Task { [weak self] in
             while !Task.isCancelled {
@@ -118,12 +140,16 @@ struct UsageDay: Codable, Equatable {
         }
     }
 
-    private func tick() {
-        guard tracking, !suspended, !clients.isEmpty, let tile else { return }
-        let now = Date.now
+    private static func foregroundSample() -> (inactive: Bool, name: String?) {
         let inactive = CGEventSource.secondsSinceLastEventType(.combinedSessionState,
                             eventType: .init(rawValue: UInt32.max) ?? .keyDown) > 300
-        let name = inactive ? nil : NSWorkspace.shared.frontmostApplication?.localizedName
+        return (inactive, inactive ? nil : NSWorkspace.shared.frontmostApplication?.localizedName)
+    }
+
+    private func tick() {
+        guard tracking, !suspended, !clients.isEmpty, let tile else { return }
+        let now = now()
+        let (inactive, name) = sample()
         day.record(name == nil ? nil : foreground, from: previous, to: now)
         previous = now
         foreground = name

@@ -464,10 +464,16 @@ enum SystemReadings {
         let down, up: Double
         let latency: Double?
         static func parse(_ json: String) -> Self? {
+            // JSON booleans also bridge to NSNumber. Neither a failure flag
+            // nor a missing field is a completed measurement.
+            func number(_ value: Any?) -> Double? {
+                guard let raw = value as? NSNumber, CFGetTypeID(raw) != CFBooleanGetTypeID(),
+                      raw.doubleValue.isFinite, raw.doubleValue >= 0 else { return nil }
+                return raw.doubleValue
+            }
             guard let dict = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
-                  let down = dict["dl_throughput"] as? Double, let up = dict["ul_throughput"] as? Double,
-                  down.isFinite && up.isFinite && down >= 0 && up >= 0 else { return nil }
-            let latency = (dict["base_rtt"] as? Double).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+                  let down = number(dict["dl_throughput"]), let up = number(dict["ul_throughput"]) else { return nil }
+            let latency = number(dict["base_rtt"])
             return Speed(down: down / 1e6, up: up / 1e6, latency: latency)
         }
     }
