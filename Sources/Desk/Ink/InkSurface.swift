@@ -96,7 +96,7 @@ enum InkState {
 }
 
 enum InkAction {
-    case startTask(Int,Int?), mark(Int), finish, shortBreak, minutes(Int)
+    case startTask(Int,Int?), resumeTask(Int), mark(Int), finish, shortBreak, minutes(Int)
     case toggle, reset, configure, previous, next, setTime(Double), seek(Double), hour(Int), freeze, route
 }
 

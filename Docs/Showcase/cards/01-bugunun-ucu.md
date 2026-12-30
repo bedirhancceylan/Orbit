@@ -2,11 +2,17 @@
 
 [Ink 01](../README.md) · **macOS**
 
-![macOS · Fizik ve Matematik görevleri ile tamamlanmış bir iş](../assets/cards/01-bugunun-ucu.png)
+![macOS · Raporu yaz satırında not simgesi, Problem seti ve tamamlanmış bir iş](../assets/cards/01-bugunun-ucu.png)
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
 Bugün öncelik vereceğin üç işi seç. Dördüncü işi eklediğinde **Hangisinin yerine?** sorusundan değiştirmek istediğin satırı seç. Listeden çıkan görev **Diğer görevler** bölümünde kalır.
+
+### Nerede kaldım?
+
+Yerel görevin **… → Nerede kaldım?** menüsünü aç. Örneğin “İkinci grafiğin açıklamasını yaz” notunu girip **Bu oturumda tut**’u seç. Not simgesiyle aynı işe geri dönebilirsin. Aynı başlıktaki diğer görevde bu not görünmez.
+
+Not en fazla 200 karakterdir. Ekran kilitlendiğinde, Mac uykuya geçtiğinde, görev silindiğinde veya Orbit kapandığında temizlenir. Çalışma geçmişine eklenmez.
 
 ### Bir göreve odaklan
 

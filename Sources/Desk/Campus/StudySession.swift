@@ -41,17 +41,26 @@ final class StudySession:ObservableObject {
     private var observers = Set<AnyCancellable>()
     private var previousTap:(UUID,Date)?
 
+    // Never put these notes in StudyAction, Record, the clipboard or a search index.
+    private struct ResumeKey:Hashable {
+        let card:UUID
+        let task:UUID
+    }
+    private var notes:[ResumeKey:String] = [:]
     private var closed=false
     @Published private(set) var resumeGeneration=UUID()
+    static let resumeLimit=200
 
     init(tile:Tile) { self.tile = tile }
     func shutdown() {
         closed=true
-        invalidateDrafts()
+        clearResumeNotes()
         disconnect()
     }
 
-    func invalidateDrafts() {
+    func clearResumeNotes() {
+        notes.removeAll()
+        // Revoke even editors with unsaved text. Old callbacks cannot restore it.
         resumeGeneration=UUID()
     }
 
@@ -85,6 +94,31 @@ final class StudySession:ObservableObject {
     }
 
 
+    func hasResumePoint(for row:StudyAction) -> Bool {
+        guard !notes.isEmpty,row.remoteID==nil else { return false }
+        return resumeNote(for:row.id) != nil
+    }
+
+    func resumeNote(for id:UUID) -> String? {
+        guard let tile,resumeRow(id) != nil else { return nil }
+        return notes[ResumeKey(card:tile.id,task:id)]
+    }
+
+    @discardableResult func keepResumeNote(_ value:String,for id:UUID,generation:UUID) -> Bool {
+        guard generation==resumeGeneration,let tile,resumeRow(id) != nil,
+              value.count<=Self.resumeLimit else { return false }
+        let key=ResumeKey(card:tile.id,task:id)
+        let text=value.trimmingCharacters(in:.whitespacesAndNewlines)
+        if text.isEmpty {
+            notes[key]=nil
+            resumeGeneration=UUID()
+        } else {
+            objectWillChange.send()
+            notes[key]=text
+        }
+        return true
+    }
+
     func name(_ row:StudyAction) -> String {
         guard let key = row.remoteID else { return row.title }
         return remote.first(where:{$0.id==key})?.name ?? orbitText("Anımsatıcıyı bağla","Reconnect reminder")
@@ -100,6 +134,7 @@ final class StudySession:ObservableObject {
         let kept=Set(board.rows.lazy.filter { $0.remoteID == nil }.map(\.id))
         let removed=original.rows.filter { $0.remoteID == nil && !kept.contains($0.id) }
         if !removed.isEmpty {
+            for row in removed { notes[ResumeKey(card:tile.id,task:row.id)]=nil }
             resumeGeneration=UUID()
         }
     }

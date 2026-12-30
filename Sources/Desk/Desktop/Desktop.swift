@@ -673,6 +673,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             default:return
             }
             if self.sessionHidden || self.screenLocked {
+                self.clearSessionNotes()
                 self.interruptPlacement()
                 self.iconProtection.resetStability()
                 self.closeCardPanel()
@@ -686,7 +687,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         sleeping=false
         if !sessionHidden && !screenLocked {social.wake();tick()}
     }
+    @MainActor func clearSessionNotes() {
+        for card in items where card.panel == .three {card.studySession.clearResumeNotes()}
+    }
     @objc func sleepNow() {
+        MainActor.assumeIsolated {clearSessionNotes()}
         interruptPlacement()
         sleeping=true
         closeCardPanel()
@@ -773,6 +778,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func applicationWillTerminate(_ notification: Notification) {
         quitting=true
+        MainActor.assumeIsolated {clearSessionNotes()}
         iconProtection.stop();marquee.stop()
         closeCardPanel()
         historyWindow?.close()

@@ -67,6 +67,7 @@ struct StudyTaskActive:View {
     @ObservedObject var timer:Tile
     let row:StudyAction
     @State private var choose=false
+    @State private var resume=false
     private var finished:Bool {timer.timer.phase == .finished}
     private var valid:Bool {
         guard let desk=tile.desktop,desk.linkedStudyTimer(for:tile) === timer else{return false}
@@ -83,6 +84,11 @@ struct StudyTaskActive:View {
             HStack {
                 Text(row.title).font(.system(size:16,weight:.semibold)).lineLimit(1)
                 Spacer(minLength:4)
+                Button {resume=true} label:{Image(systemName:"doc.text")}
+                    .buttonStyle(.plain).help(StudyResumeEditor.title).accessibilityLabel(StudyResumeEditor.title)
+                    .popover(isPresented:$resume) {
+                        StudyResumeEditor(tile:tile,id:row.id){ _ in if valid && finished {choose=true} }
+                    }
             }
             InkReadings(minimumInterval:1,paused:!timer.timer.running) {_ in
                 let now=tile.desktop?.focus.now() ?? .now

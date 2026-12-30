@@ -37,6 +37,7 @@ private struct ThreeDraft:ViewModifier {
 struct ThreeFace:View {
     @ObservedObject var tile:Tile
     @ObservedObject private var session:StudySession
+    @State private var resumeID:UUID?
     @State private var focusID:UUID?
     private var sample:Bool { tile.isPreview }
     init(tile:Tile) {
@@ -110,6 +111,9 @@ struct ThreeFace:View {
                 }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
                     .contentShape(Rectangle())
             }
+            if !sample && session.hasResumePoint(for:row) {
+                StudyResumeMarker { resumeID=row.id }
+            }
             if !sample,session.focusCandidate(row.id) != nil {
                 let label=orbitText("Bu işle çalış","Focus on this")
                 Button {focusID=row.id} label:{
@@ -118,6 +122,7 @@ struct ThreeFace:View {
                 }.accessibilityLabel(label+" · "+session.name(row)).help(label)
             }
         }
+        .studyResumePopover(tile:tile,id:row.id,selection:$resumeID,focus:$focusID)
         .modifier(ThreeDraft(tile:tile,session:session,id:row.id,selection:$focusID))
     }
 }
@@ -163,6 +168,7 @@ struct ThreeSettings:View {
     @State private var task = ""
     @State private var subject = ""
     @State private var replacement:StudyBoard.Replacement?
+    @State private var resumeID:UUID?
     @State private var focusID:UUID?
     init(tile:Tile) {
         self.tile = tile
@@ -274,6 +280,9 @@ struct ThreeSettings:View {
                 }
             }
             Spacer()
+            if session.hasResumePoint(for:row) {
+                StudyResumeMarker { resumeID=row.id }
+            }
             if !archived {
                 Button {
                     if full {
@@ -290,6 +299,9 @@ struct ThreeSettings:View {
                 .accessibilityLabel(active ? orbitText("Sabitlemeyi kaldır","Unpin") : orbitText("Bugüne sabitle","Pin for today"))
             }
             Menu {
+                if session.resumeRow(row.id) != nil {
+                    Button(StudyResumeEditor.title) { resumeID=row.id }
+                }
                 if active {
                     Button(orbitText("Yukarı","Move up")) { session.edit { $0.move(row.id,by:-1,now:now) } }
                     Button(orbitText("Aşağı","Move down")) { session.edit { $0.move(row.id,by:1,now:now) } }
@@ -313,6 +325,7 @@ struct ThreeSettings:View {
             } label:{ Image(systemName:"ellipsis.circle") }.menuStyle(.borderlessButton).fixedSize()
                 .accessibilityLabel(orbitText("Görev seçenekleri","Task options"))
         }
+        .studyResumePopover(tile:tile,id:row.id,selection:$resumeID,focus:$focusID)
         .modifier(ThreeDraft(tile:tile,session:session,id:row.id,selection:$focusID))
     }
 

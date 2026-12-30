@@ -8,6 +8,8 @@ struct InkTask {
     var available=true
     var progress:Double?
     var minutes=25
+    var canResume=false
+    var hasResumePoint=false
     var local=true
 }
 
@@ -138,6 +140,7 @@ struct InkTasks:View {
     }
     @State private var draft:StudyAction?
     @State private var draftMinutes=25
+    @State private var resumeID:UUID?
     private func select(_ row:StudyAction,minutes:Int?) {
         guard visible,session.focusCandidate(row.id)==row else{return}
         guard desk.inkFocus==nil else{conflict=true;return}
@@ -155,8 +158,16 @@ struct InkTasks:View {
             } else {list}
         }
         .popover(item:$draft){row in StudyTaskSession(tile:tile,row:row,minutes:draftMinutes)}
-        .onChange(of:session.resumeGeneration) {_,_ in draft=nil;confirm=nil}
-        .onChange(of:visible) {_,on in if !on {draft=nil;confirm=nil}}
+        .popover(isPresented:Binding(get:{resumeID != nil},set:{if !$0 {resumeID=nil}})) {
+            if let id=resumeID {
+                StudyResumeEditor(tile:tile,id:id) {row in
+                    resumeID=nil
+                    select(row,minutes:nil)
+                }.id(id)
+            }
+        }
+        .onChange(of:session.resumeGeneration) {_,_ in resumeID=nil;draft=nil;confirm=nil}
+        .onChange(of:visible) {_,on in if !on {resumeID=nil;draft=nil;confirm=nil}}
     }
     private var list:some View {
         let active=desk.inkFocus
@@ -169,6 +180,7 @@ struct InkTasks:View {
                     course:row.course,done:row.finished != nil,available:allowed,
                     progress:linked ? active.map{1-$0.timer.fraction(at:tick)}:nil,
                     minutes:(desk.studyCard?.studyWork ?? 1500)/60,
+                    canResume:session.resumeRow(row.id) != nil,hasResumePoint:session.hasResumePoint(for:row),
                     local:row.remoteID==nil)
             }
             InkSurface(state:.tasks(data)){event in
@@ -176,6 +188,9 @@ struct InkTasks:View {
                 case .startTask(let i,let minutes):
                     guard rows.indices.contains(i),ready(rows[i]) else{return}
                     select(rows[i],minutes:minutes)
+                case .resumeTask(let i):
+                    guard rows.indices.contains(i),session.resumeRow(rows[i].id)==rows[i] else{return}
+                    resumeID=rows[i].id
                 case .mark(let i):
                     guard rows.indices.contains(i),ready(rows[i]) else{return}
                     let row=rows[i]

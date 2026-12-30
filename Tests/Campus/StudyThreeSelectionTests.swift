@@ -49,6 +49,34 @@ final class StudyThreeSelectionTests:XCTestCase {
         XCTAssertFalse(changed.replace(target,with:choice,now:now))
     }
 
+    @MainActor func testTaskIdentitySurvivesReorderingAndNotesStayWithTheirOwnRow() async throws {
+        let card=Tile(PanelID.three.record()),session=card.studySession
+        card.studyBoard=sample()
+        let board=card.studyBoard,first=board.rows[0],second=board.rows[1],fourth=board.rows[3]
+        let timer=Tile(PanelID.timer.record())
+        timer.options["inkTaskID"]=first.id.uuidString
+        timer.options["inkTaskCardID"]=card.id.uuidString
+        XCTAssertNil(session.linkedTask(for:timer))
+        XCTAssertEqual(session.focusCandidate(first.id),first)
+        timer.timer.start(minutes:25,at:now)
+        let run=timer.timer.runID
+        XCTAssertEqual(session.linkedTask(for:timer),first)
+        XCTAssertTrue(session.keepResumeNote("A",for:first.id,generation:session.resumeGeneration))
+        let choice=try XCTUnwrap(board.replacement(for:fourth.id,now:now))
+        session.replace(first.id,with:choice,now:now)
+        XCTAssertEqual(session.linkedTask(for:timer)?.id,first.id)
+        XCTAssertEqual(session.resumeNote(for:first.id),"A")
+        XCTAssertNil(session.resumeNote(for:second.id))
+        session.edit{$0.move(second.id,by:1,now:now)}
+        XCTAssertEqual(session.linkedTask(for:timer)?.id,first.id)
+        session.edit{$0.rows.removeAll{$0.id==first.id}}
+        XCTAssertNil(session.linkedTask(for:timer))
+        XCTAssertNil(session.resumeNote(for:first.id))
+        XCTAssertEqual(timer.timer.runID,run)
+        XCTAssertTrue(timer.timer.running)
+        XCTAssertEqual(card.studyBoard.rows.count,3)
+    }
+
     @MainActor func testInvalidIdentitiesPreviewAndClosedSessionNeverOpenFocus() async throws {
         let tile=Tile(PanelID.three.record()),session=tile.studySession
         tile.studyBoard=sample()

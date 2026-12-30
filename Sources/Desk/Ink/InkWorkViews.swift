@@ -84,10 +84,12 @@ struct InkTaskList:View {
                         .frame(width:27,height:27).background(color.opacity(task.done ? 0:0.17),in:Circle())
                 }.frame(height:44).contentShape(Rectangle())
             }.accessibilityHint(task.done || !task.available || !task.local ? orbitText("Düzenle","Edit"):title)
+            if task.hasResumePoint {StudyResumeMarker {action(.resumeTask(i))}}
             Menu {
                 if !task.done && task.available && task.local {
                     Button(orbitText("Bu işle çalış","Focus on this")){action(.startTask(i,nil))}
                 }
+                if task.canResume {Button(StudyResumeEditor.title){action(.resumeTask(i))}}
                 if task.available {Button(task.done ? orbitText("Geri al","Undo"):orbitText("Tamamla","Mark completed")){action(.mark(i))}}
                 Button(orbitText("Düzenle","Edit")){action(.configure)}
             } label:{Color.clear.frame(width:26,height:38).contentShape(Rectangle())}
