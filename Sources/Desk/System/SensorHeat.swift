@@ -94,7 +94,8 @@ private struct HeatCurve: View, Animatable {
                                                               endPoint: .init(x: 0, y: area.maxY))
             for run in runs {
                 var points = run.map(place)
-                if now < edge.now, run.last?.x == edge.now, points.count > 1 {
+                let newest = run.last.map { Double($0.x) == edge.now } ?? false
+                if now < edge.now, newest, points.count > 1 {
                     let last = points.count - 1
                     points[last].y = edge.reveal(points[last].y, from: points[last - 1].y, at: now)
                 }
@@ -114,7 +115,7 @@ private struct HeatCurve: View, Animatable {
                     }
                     context.stroke(line, with: paint, style: .init(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                 }
-                if run.last?.x == edge.now {
+                if newest {
                     context.fill(Path(ellipseIn: .init(x: end.x - 3.6, y: end.y - 3.6, width: 7.2, height: 7.2)), with: paint)
                 }
             }
