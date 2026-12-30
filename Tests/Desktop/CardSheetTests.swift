@@ -83,10 +83,17 @@ final class CardSheetTests:XCTestCase {
         let complete=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] != nil
         let brief:Set<CatalogEntry>=[.ink(.tasks),.panel(.stock),.panel(.weather),.tool(.photos),.tool(.note),
                                      .tool(.trash),.tool(.water),.tool(.servers),.tool(.pulls),.tool(.revenue)]
+        // Lets a workflow draw the 3D cards apart from the rest.
+        let part=ProcessInfo.processInfo.environment["ORBIT_CARD_PART"]
+        let scenes:Set<CatalogEntry>=[.tool(.hourglass),.tool(.landscape),.tool(.mac),.tool(.concert)]
+        if let part {
+            let device=MTLCreateSystemDefaultDevice().map{"\($0.name), low power \($0.isLowPower)"} ?? "none"
+            FileHandle.standardError.write(Data("PART \(part), Metal \(device)\n".utf8))
+        }
         for english in complete ? [false,true]:[false] {
             OrbitLanguage.english=english
             var seen=[Data:String]()
-            for entry in desk.catalog("",group:.all) where complete || brief.contains(entry) {
+            for entry in desk.catalog("",group:.all) where part.map{scenes.contains(entry)==($0=="scenes")} ?? (complete || brief.contains(entry)) {
                 try autoreleasepool {
                     // The last name in the log identifies a card that never returns.
                     let name=(english ? "en ":"tr ")+entry.dragKey,start=Date.now
