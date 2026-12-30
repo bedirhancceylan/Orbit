@@ -92,12 +92,26 @@ struct OverlapCity: Equatable, Hashable {
         }
         return start + "–" + end
     }
-    func dayName(_ instant: Date, year: Bool = false) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: instant)
-        let tr = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"]
-        let en = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-        let m = (parts.month ?? 1) - 1, d = parts.day ?? 1
-        return orbitText("\(d) \(tr[m])", "\(en[m]) \(d)") + (year ? " \(parts.year ?? 0)" : "")
+    func dayName(_ instant: Date, year: Bool = false, format: OrbitFormat = .current) -> String {
+        format.date(instant, zone: zone, template: year ? "d MMM y" : "d MMM")
+    }
+
+    // Both occurrences of a repeated wall time need their UTC offset, including
+    // shorter backward transitions such as the half hour on Lord Howe Island.
+    func repeated(_ instant: Date) -> Bool {
+        guard let boundary = zone.nextDaylightSavingTimeTransition(after: instant - 86400) else { return false }
+        let length = Double(zone.secondsFromGMT(for: boundary - 1) - zone.secondsFromGMT(for: boundary))
+        return length > 0 && instant >= boundary - length && instant < boundary + length
+    }
+    func needsOffsets(_ span: DateInterval) -> Bool {
+        zone.secondsFromGMT(for: span.start) != zone.secondsFromGMT(for: span.end) ||
+        repeated(span.start) || repeated(span.end)
+    }
+    func localRange(_ span: DateInterval, format: OrbitFormat = .current) -> String {
+        func moment(_ stamp: Date) -> String {
+            dayName(stamp, year: true, format: format) + " " + time(stamp, format: format) + " (" + offset(stamp) + ")"
+        }
+        return title + " · " + moment(span.start) + " – " + moment(span.end)
     }
     func offset(_ instant: Date) -> String {
         let minutes = zone.secondsFromGMT(for: instant) / 60
@@ -135,6 +149,9 @@ struct OverlapPair: Hashable {
         let a = date.timeIntervalSince1970 + Double(left.zone.secondsFromGMT(for: date))
         let b = date.timeIntervalSince1970 + Double(right.zone.secondsFromGMT(for: date))
         return Int(floor(b / 86400) - floor(a / 86400))
+    }
+    func copied(_ span: DateInterval) -> String {
+        left.localRange(span) + "\n" + right.localRange(span)
     }
     func copied(_ date: Date) -> String { left.stamp(date) + "\n" + right.stamp(date) }
 }
@@ -235,6 +252,14 @@ struct OverlapCursor {
     private(set) var day: OverlapDay
     private(set) var date: Date
     private(set) var live = true
+    private(set) var length = 30
+    private(set) var selectedSlot: DateInterval?
+    private(set) var noSlot = false
+    var copyText: String? {
+        if noSlot { return nil }
+        if let selectedSlot { return day.pair.copied(selectedSlot) }
+        return day.pair.copied(date)
+    }
 
     init(pair: OverlapPair, date: Date) {
         day = OverlapDay(pair: pair, at: date)
@@ -244,16 +269,31 @@ struct OverlapCursor {
     mutating func select(_ instant: Date, live: Bool = false) {
         if !day.contains(instant) { day = OverlapDay(pair: day.pair, at: instant) }
         self.live = live
+        selectedSlot = nil
+        noSlot = false
         date = instant
     }
 
     mutating func update(_ pair: OverlapPair) {
-        if pair != day.pair { day = OverlapDay(pair: pair, at: date) }
+        guard pair != day.pair else { return }
+        day = OverlapDay(pair: pair, at: date)
+        selectedSlot = nil
+        noSlot = false
     }
 
     mutating func advance(_ days: Int) { select(day.shifted(date, days: days)) }
-    mutating func suggest() {
-        if let selected = day.suggestion(after: date) { select(selected) }
+    mutating func find(length: Int, now: Date, next: Bool = false) {
+        guard OverlapDay.lengths.contains(length) else { return }
+        let after = next ? selectedSlot?.end : nil
+        self.length = length
+        live = false
+        selectedSlot = day.firstSlot(length: length, now: now, after: after)
+        noSlot = selectedSlot == nil
+        if let selectedSlot { date = selectedSlot.start }
+    }
+    mutating func tomorrow(now: Date) {
+        advance(1)
+        find(length: length, now: now)
     }
     mutating func refresh(_ now: Date) { if live { select(now, live: true) } }
 }

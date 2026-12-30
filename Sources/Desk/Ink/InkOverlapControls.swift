@@ -17,7 +17,8 @@ struct InkOverlap: View {
         let pair = OverlapPair(tile.options)
         let position = cursor ?? OverlapCursor(pair: pair, date: .now)
         InkOverlapFace(day: position.day, date: position.date, active: visible && hovering,
-                       interactive: true, live: position.live, copied: copied) { event in
+                       interactive: true, live: position.live, copied: copied,
+                       selected: position.selectedSlot, noSlot: position.noSlot) { event in
             var next = cursor ?? position
             copied = false
             switch event {
@@ -27,7 +28,8 @@ struct InkOverlap: View {
             case .previous: next.advance(-1)
             case .next: next.advance(1)
             case .select(let date): next.select(date)
-            case .suggest: next.suggest()
+            case .suggest: next.find(length: next.length, now: .now, next: next.selectedSlot != nil)
+            case .tomorrow: next.tomorrow(now: .now)
             case .now: next.select(.now, live: true)
             case .swap:
                 var swapped = pair
@@ -36,14 +38,15 @@ struct InkOverlap: View {
                 tile.options = swapped.updating(tile.options)
                 next.update(swapped)
             case .copy:
+                guard next.day.pair == pair, let text = next.copyText else { return }
                 let board = NSPasteboard.general
                 board.clearContents()
-                copied = board.setString(pair.copied(next.date), forType: .string)
+                copied = board.setString(text, forType: .string)
             }
             cursor = next
         }
         .onHover { hovering = $0 }
-        .onChange(of: pair) { _, pair in cursor?.update(pair) }
+        .onChange(of: pair) { _, pair in copied = false; cursor?.update(pair) }
         .task(id: copied) {
             guard copied else { return }
             do { try await Task.sleep(for: .seconds(1.7)) } catch { return }
@@ -67,8 +70,14 @@ struct InkOverlap: View {
         }
         .popover(item: $editing) { editor in
             if editor == .date {
-                OverlapMomentEditor(pair: pair, date: position.date) { chosen in
-                    if let chosen { cursor?.select(chosen) }
+                OverlapMomentEditor(pair: pair, date: position.date, length: position.length) { chosen, length in
+                    if let chosen {
+                        var next = cursor ?? position
+                        next.update(pair)
+                        next.select(chosen)
+                        if let length { next.find(length: length, now: .now) }
+                        cursor = next
+                    }
                     editing = nil
                 }
             } else {
@@ -195,7 +204,8 @@ private struct OverlapCityEditor: View {
 private struct OverlapMomentEditor: View {
     let pair: OverlapPair
     @State var date: Date
-    let close: (Date?) -> Void
+    @State var length: Int
+    let close: (Date?, Int?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -204,6 +214,7 @@ private struct OverlapMomentEditor: View {
                        displayedComponents: [.date, .hourAndMinute]).labelsHidden()
                 .datePickerStyle(.field).environment(\.timeZone, pair.left.zone)
                 .environment(\.calendar, pair.left.calendar)
+                .environment(\.locale, OrbitFormat.current.locale)
             HStack {
                 Text(pair.left.offset(date)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer()
@@ -216,10 +227,20 @@ private struct OverlapMomentEditor: View {
                 Spacer()
                 Text(pair.right.dayName(date) + " · " + pair.right.time(date)).monospacedDigit()
             }
+            Divider()
+            Text(orbitText("İki şehrin çalışma saatlerinde", "Within both working hours"))
+                .font(.callout).foregroundStyle(.secondary)
+            Picker(orbitText("Süre", "Duration"), selection: $length) {
+                ForEach(OverlapDay.lengths, id: \.self) { n in
+                    Text(OrbitFormat.current.minutes(n)).tag(n)
+                }
+            }.pickerStyle(.segmented)
+            Button(orbitText("Uygun saati bul", "Find a time")) { close(date, length) }
+                .buttonStyle(.borderedProminent)
             HStack {
-                Button(orbitText("Vazgeç", "Cancel")) { close(nil) }.keyboardShortcut(.cancelAction)
+                Button(orbitText("Vazgeç", "Cancel")) { close(nil, nil) }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(orbitText("Seç", "Choose")) { close(date) }.buttonStyle(.borderedProminent)
+                Button(orbitText("Seç", "Choose")) { close(date, nil) }
                     .keyboardShortcut(.defaultAction)
             }
         }.padding(18).frame(minWidth: 288).buttonStyle(.automatic)

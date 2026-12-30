@@ -1,6 +1,6 @@
 # Ortak Saat
 
-**Shared Hours · macOS · Seçki → Yeni**
+**Shared Hours · macOS · Seçki**
 
 Başka bir şehirdeki ekip arkadaşına toplantı saati önerirken iki ayrı saat hesabı yapmana gerek kalmaz. Ortak Saat iki şehrin yerel saatlerini aynı şeritte gösterir. İki çalışma aralığının kesiştiği bölümü görebilirsin.
 
@@ -8,14 +8,16 @@ Başka bir şehirdeki ekip arkadaşına toplantı saati önerirken iki ayrı saa
 
 *macOS · İstanbul ve Londra arasında üç saat fark olan örnek gün · [İngilizce görünüm](../assets/next/ortak-saat-en.webp)*
 
-## İkinize de uyan bir saat bul
+## İkinize de uyan bir süre bul
 
-1. **Seçki → Yeni** bölümünden **Ortak Saat**’i masaüstüne ekle.
-2. İki şehri seç. Çalışma saatlerinin kesiştiği aralığa bak.
-3. Şeridi sürükle. Aynı anın iki şehirde hangi saate geldiğini kontrol et.
-4. İki saati birlikte kopyala ve toplantı mesajına yapıştır. İşin bitince **Şimdi** ile güncel saate dön.
+1. **Ortak Saat** kartında şehir adlarına tıkla. Her şehir için yerel çalışma saatlerini belirle.
+2. Tarihe tıklayıp **15, 30 veya 60 dakika** seç. Başlangıçta 30 dakika seçilidir. **Uygun saati bul**’a tıkla.
+3. İki şehir için gösterilen başlangıç ve bitiş saatlerini kontrol et. **Sonraki** ile aynı gün içindeki bir sonraki aralığa geç. Yeterli süre kalmadıysa **Yarına bak** ile ertesi günü ara.
+4. Kopyalama simgesine tıkla ve iki şehirdeki karşılığı mesajına yapıştır. **Şimdi** ile güncel saate dönebilirsin.
 
-Başka bir gün veya şehir çifti için iki saat fark varsa, birinde 15.00’i seçtiğinde iki saat gerideki şehirde 13.00’ü görürsün. Mesajına iki saati birden eklediğinde toplantının hangi saate denk geldiği açık olur.
+Örneğin İstanbul ve Londra arasında üç saat fark olan bir günde İstanbul’da 16:15–16:45, Londra’da 13:15–13:45 aynı yarım saattir. İki çalışma aralığı yalnızca 30 dakika kesişiyorsa 60 dakikalık öneri verilmez.
+
+Tek bir anı karşılaştırmak için şeridi sürükle. Gece yarısını geçen saatlerde yerel tarihler farklı olabilir. Saatlerin geri alındığı günlerde aynı görünen iki saati UTC farkından ayırt edebilirsin.
 
 ## Saat seçerken
 
