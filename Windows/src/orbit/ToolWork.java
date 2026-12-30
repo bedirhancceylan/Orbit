@@ -200,16 +200,39 @@ final class ToolWork {
         }else c.top(row(title,button("+ Ekle",entries::add)));
         Ui.on(c,entries::refresh);entries.refresh();
     }
+    record Difference(int offset,int line,int character){}
+    static Difference firstDifference(String x,String y){
+        int offset=0,line=1,character=1;
+        while(offset<Math.min(x.length(),y.length())){
+            int point=x.codePointAt(offset);
+            if(point!=y.codePointAt(offset))break;
+            if(point=='\n')line++;
+            offset+=Character.charCount(point);character++;
+        }
+        return x.length()==offset&&y.length()==offset?null:new Difference(offset,line,character);
+    }
+    private static void mark(JTextArea field,String value,Difference diff){
+        var highlights=field.getHighlighter();highlights.removeAllHighlights();
+        if(diff==null||diff.offset>=value.length())return;
+        try{
+            int end=diff.offset+Character.charCount(value.codePointAt(diff.offset));
+            highlights.addHighlight(diff.offset,end,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(0x93465b)));
+        }catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
+    }
     private static void compare(Card c){
-        JTextArea a=area(c.preview?"func next() { return 24 }":""),b=area(c.preview?"func next() { return 25 }":"");JLabel diff=text("İki metni yapıştır",13,faint);
+        JTextArea a=area(c.preview?"func next() { return 24 }":""),b=area(c.preview?"func next() { return 54 }":"");
+        Ui.accessible(a,"İlk metin");Ui.accessible(b,"İkinci metin");
+        for(var t:new JTextArea[]{a,b})t.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
+        JLabel diff=text("İki metni yapıştır",13,faint);
         c.head("Metin karşılaştır",null);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
         Runnable update=()->{
-            String x=a.getText(),y=b.getText();int i=0,line=1;
-            while(i<Math.min(x.length(),y.length())&&x.charAt(i)==y.charAt(i)){if(x.charAt(i)=='\n')line++;i++;}
-            boolean equal=x.equals(y);diff.setForeground(equal?green:coral);
-            diff.setText(equal?"Metinler aynı":"İlk fark   ·   Satır "+line+"   ·   Karakter "+(i+1));
+            String x=a.getText(),y=b.getText();
+            Difference d=firstDifference(x,y);mark(a,x,d);mark(b,y,d);
+            diff.setForeground(d==null?green:coral);
+            diff.setText(d==null?(x.isEmpty()?Ui.t("İki metni yapıştır"):Ui.t("Metinler aynı")):
+                Ui.t("İlk fark   ·   Satır ")+d.line+Ui.t("   ·   Karakter ")+d.character);
         };
-        listen(a,update);listen(b,update);if(c.preview)update.run();
+        Ui.on(c,update);listen(a,update);listen(b,update);if(c.preview)update.run();
     }
     private static void color(Card c){
         JLabel val=center("",21,white),rgb=center("",14,faint);JPanel swatch=new JPanel(){
@@ -317,20 +340,32 @@ final class ToolWork {
         CardStyle.accent(choose,blue);c.top(row(msg,row(mode,choose)));
         if(!c.preview&&!c.get("path","").isBlank())load.accept(new File(c.get("path","")));
     }
+    static String digest(InputStream input)throws Exception{
+        MessageDigest digest=MessageDigest.getInstance("SHA-256");
+        byte[] block=new byte[65536];int n;
+        while((n=input.read(block))>=0){
+            if(Thread.currentThread().isInterrupted())throw new IOException();digest.update(block,0,n);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+    static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
-        JTextArea out=area("SHA-256 · Dosya seç");out.setEditable(false);out.setFont(new Font("Monospaced",Font.PLAIN,13));
-        c.add(scroll(out));c.head("Dosya özeti",button("Kopyala",()->copy(c,out.getText())));
-        c.foot(button("Dosya seç",()->{
-            File f=pick(c,false);if(f==null)return;out.setText("Hesaplanıyor…");
+        JTextArea out=area(c.preview?SAMPLE_HASH:"");
+        out.setEditable(false);out.setWrapStyleWord(false);out.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
+        out.getAccessibleContext().setAccessibleName("SHA-256");
+        JButton copy=button("Kopyala",()->copy(c,out.getText()));copy.setEnabled(c.preview);
+        c.add(scroll(out));c.head("SHA-256 özeti",copy);
+        JButton select=button("Dosya seç",()->{});CardStyle.accent(select,blue);
+        select.addActionListener(e->{
+            if(c.busy()||c.closed())return;
+            File f=pick(c,false);if(f==null)return;
+            copy.setEnabled(false);select.setEnabled(false);out.setText(Ui.t("Hesaplanıyor…"));
             c.async(()->{
-                MessageDigest digest=MessageDigest.getInstance("SHA-256");
-                try(InputStream input=Files.newInputStream(f.toPath())){
-                    byte[] block=new byte[65536];int n;
-                    while((n=input.read(block))>=0){if(Thread.currentThread().isInterrupted())throw new IOException();digest.update(block,0,n);}
-                }
-                return HexFormat.of().formatHex(digest.digest());
-            },out::setText,()->out.setText("Dosya okunamadı."));
-        }));
+                try(InputStream input=Files.newInputStream(f.toPath())){return digest(input);}
+            },result->{out.setText(result);select.setEnabled(true);copy.setEnabled(true);},
+            ()->{out.setText(Ui.t("Dosya okunamadı."));select.setEnabled(true);});
+        });
+        c.foot(select);
     }
     static String encode(String value,boolean url,boolean decode){
         var charset=StandardCharsets.UTF_8;
@@ -338,33 +373,45 @@ final class ToolWork {
         return decode?new String(Base64.getDecoder().decode(value.strip()),charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
     }
     private static void codec(Card c){
-        JTextArea input=area(c.preview?"Orbit":""),output=area(c.preview?encode("Orbit",false,false):"");output.setEditable(false);c.add(grid(2,1,scroll(input),scroll(output)));
-        c.head("Base64 ve URL",button("Sonucu kopyala",()->copy(c,output.getText())));
+        JTextArea input=area(c.preview?"Orbit":""),output=area(c.preview?encode("Orbit",false,false):"");
+        output.setEditable(false);
+        Ui.accessible(input,"Kaynak metin");
+        Ui.accessible(output,"Sonuç");
+        for(var t:new JTextArea[]{input,output})t.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
+        JButton copy=button("Sonucu kopyala",()->copy(c,output.getText()));copy.setEnabled(c.preview);
+        c.head("Base64 ve URL",copy);
+        listen(input,()->{output.setText("");copy.setEnabled(false);});
         JPanel ops=grid(2,2);
         for(boolean url:new boolean[]{false,true})for(boolean decode:new boolean[]{false,true}){
-            ops.add(button((url?"URL":"Base64")+(decode?" çöz":" kodla"),()->{
-                try{output.setText(encode(input.getText(),url,decode));}catch(IllegalArgumentException e){output.setText("Geçersiz kodlama");}
+            String caption=(url?"URL":"Base64")+(decode?" çöz":" kodla");
+            ops.add(button(caption,()->{
+                try{
+                    output.setText(encode(input.getText(),url,decode));output.setForeground(white);copy.setEnabled(!output.getText().isEmpty());
+                }catch(IllegalArgumentException e){output.setText(Ui.t("Geçersiz kodlama"));output.setForeground(coral);copy.setEnabled(false);}
             }));
         }
-        c.foot(ops);
+        c.add(grid(3,1,scroll(input),ops,scroll(output)));
+    }
+    static Instant epochInstant(String value){
+        long v=Long.parseLong(value);
+        return value.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
     }
     private static void epoch(Card c){
-        JTextField input=input(""+Instant.now().getEpochSecond(),"Unix zamanı");JLabel out=center("",16,blue);
+        JTextField input=input(""+(c.preview?Poster.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=center("",16,blue);
+        var editing=new java.time.format.DateTimeFormatter[]{Ui.input(false)};
         Runnable update=()->{
             try{
-                String s=input.getText().strip();
+                String s=input.getText().strip();if(s.isEmpty())editing[0]=Ui.input(false);
                 if(s.matches("-?[0-9]+")){
-                    long v=Long.parseLong(s);Instant i=s.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
-                    out.setText(DateTimeFormatterHolder.format.format(i.atZone(ZoneId.systemDefault())));
-                }else out.setText(""+LocalDateTime.parse(s,ToolTime.date).atZone(ZoneId.systemDefault()).toEpochSecond());
-            }catch(RuntimeException e){out.setText("Saniye, ms veya gg.aa.yyyy ss:dd");}
+                    Instant i=epochInstant(s);
+                    out.setText(Ui.input(true).format(i.atZone(c.preview?Poster.NOW.getZone():ZoneId.systemDefault())));
+                }else out.setText(""+LocalDateTime.parse(s,editing[0]).atZone(ZoneId.systemDefault()).toEpochSecond());
+            }catch(RuntimeException e){out.setText(Ui.t("Saniye, ms veya ")+editing[0].format(LocalDateTime.of(2027,12,31,18,0)));}
         };
-        listen(input,update);update.run();c.add(grid(2,1,input,out));
+        input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
+        Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,input,out));
         c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now().getEpochSecond())));
-        c.foot(text("Yerel saat · Yön otomatik seçilir",12,faint));
-    }
-    private static final class DateTimeFormatterHolder{
-        static final java.time.format.DateTimeFormatter format=java.time.format.DateTimeFormatter.ofPattern("dd.MM.uuuu HH:mm:ss",tr);
+        c.foot(center((c.preview?Poster.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
     }
     static String decimal(double value){
         if(!Double.isFinite(value))throw new IllegalArgumentException();
