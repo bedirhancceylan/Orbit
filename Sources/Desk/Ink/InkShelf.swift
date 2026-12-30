@@ -70,6 +70,36 @@ enum ShelfAction {
     case add, next, previous, open, quickLook, reveal, remove, batch, packet, palette
 }
 
+/// The dock and text lens keep no document previews while macOS is
+/// locked, asleep, or showing another user's session. Window occlusion
+/// alone is not a lock and must not discard the user's in-progress review.
+struct ShelfPrivacy:ViewModifier {
+    var clear:()->Void
+    @State private var locked=false
+    @State private var asleep=false
+    @State private var inactive=false
+
+    func body(content:Content)->some View {
+        let hidden=locked || asleep || inactive
+        let workspace=NSWorkspace.shared.notificationCenter
+        let distributed=DistributedNotificationCenter.default()
+        Group {
+            if hidden {
+                ZStack {
+                    InkColor.black
+                    Image(systemName:"lock.fill").foregroundStyle(.white).font(.title)
+                }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36))
+            } else {content}
+        }
+            .onReceive(distributed.publisher(for:.init("com.apple.screenIsLocked"))) {_ in locked=true;clear()}
+            .onReceive(distributed.publisher(for:.init("com.apple.screenIsUnlocked"))) {_ in locked=false}
+            .onReceive(workspace.publisher(for:NSWorkspace.willSleepNotification)) {_ in asleep=true;clear()}
+            .onReceive(workspace.publisher(for:NSWorkspace.didWakeNotification)) {_ in asleep=false}
+            .onReceive(workspace.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) {_ in inactive=true;clear()}
+            .onReceive(workspace.publisher(for:NSWorkspace.sessionDidBecomeActiveNotification)) {_ in inactive=false}
+    }
+}
+
 struct InkShelf:View {
     @ObservedObject var tile:Tile
     let visible:Bool
@@ -80,6 +110,7 @@ struct InkShelf:View {
     @State private var receiving=false
     @State private var error:String?
     @State private var packet=false
+    @FocusState private var dockFocus:Bool
     @State private var palette=false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var thumbnail:(URL,NSImage)?
@@ -87,16 +118,21 @@ struct InkShelf:View {
     private var items:ShelfItems {ShelfItems(paths:tile.personalPaths,links:links)}
     private var writable:Bool {!tile.isPreview && tile.desktop?.writable == true}
     var body:some View {
+        if tile.isPreview {InkShelfFace.sample}
+        else {local}
+    }
+    private var local:some View {
         let list=items
         let index=list.index(selected)
         let current=list.urls.isEmpty ? nil:list.urls[index]
-        let target=visible && current?.isFileURL==true ? current:nil
-        Group {
+        let target=visible && !tile.isPreview && current?.isFileURL==true ? current:nil
+        return Group {
             if palette,let current,ShelfMedia.isImage(current) {
                 ShelfPaletteLoader(url:current){palette=false}.id(current)
             } else {
                 InkShelfFace(items:list,index:index,thumbnail:thumbnail?.0==current ? thumbnail?.1:nil,
                              batch:batch && list.urls.count>1,receiving:receiving,interactive:true,action:perform)
+                    .focusable().focused($dockFocus)
             }
         }.animation(reduced ? nil:.smooth(duration:0.2),value:palette)
             .dropDestination(for:URL.self,action:{urls,_ in accept(urls)}, isTargeted:{receiving=$0})
@@ -106,6 +142,9 @@ struct InkShelf:View {
                     packet=false
                     error=message
                 }
+            }
+            .onChange(of:packet) {wasOpen,open in
+                if wasOpen && !open {dockFocus=true}
             }
             .task(id:target) {
                 thumbnail=nil
@@ -126,6 +165,9 @@ struct InkShelf:View {
             .alert(orbitText("Dosya İskelesi","File Dock"),isPresented:Binding(get:{error != nil},set:{if !$0 {error=nil}})) {
                 Button(orbitText("Tamam","OK"),role:.cancel){}
             } message:{Text(error ?? "")}
+            .modifier(ShelfPrivacy {
+                packet=false;palette=false;preview=nil;error=nil;thumbnail=nil
+            })
     }
     @discardableResult private func accept(_ urls:[URL])->Bool {
         guard writable else{return false}

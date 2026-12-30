@@ -49,7 +49,7 @@ struct InkShelfFace:View {
                         .font(.system(size:19,weight:.semibold)).tracking(-0.35)
                         .lineLimit(3).minimumScaleFactor(0.8).fixedSize(horizontal:false,vertical:true)
                     if !receiving {
-                        Button {action(.add)} label:{
+                        control(.add) {
                             Label(orbitText("Dosya ekle","Add files"),systemImage:"plus")
                                 .font(.system(size:14,weight:.semibold)).foregroundStyle(C.black)
                                 .padding(.horizontal,13).frame(height:33).background(C.blue,in:Capsule())
@@ -78,7 +78,7 @@ struct InkShelfFace:View {
                     }
                 }.frame(width:140,alignment:.leading).position(x:231,y:78)
                 HStack(spacing:5) {
-                    Button {action(batch ? .batch:file ? .quickLook:.open)} label:{
+                    control(batch ? .batch:file ? .quickLook:.open) {
                         HStack(spacing:5) {
                             Image(systemName:batch ? "checkmark":file ? "eye":"arrow.up.right")
                                 .font(.system(size:13,weight:.semibold))
@@ -99,9 +99,14 @@ struct InkShelfFace:View {
         .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
         .animation(reduced ? nil:.smooth(duration:0.18),value:current)
         .animation(reduced ? nil:.smooth(duration:0.18),value:receiving)
+        .allowsHitTesting(!demo).accessibilityHidden(demo)
+    }
+    @ViewBuilder private func control<Label:View>(_ command:ShelfAction,@ViewBuilder label:()->Label)->some View {
+        if interactive {Button {action(command)} label:{label()}}
+        else {label()}
     }
     private func nav(_ icon:String,_ name:String,_ direction:ShelfAction)->some View {
-        Button {action(direction)} label:{
+        control(direction) {
             Image(systemName:icon).font(.system(size:13,weight:.bold)).foregroundStyle(C.white)
                 .frame(width:28,height:28).background(C.hex(0x242529),in:Circle())
                 .frame(width:34,height:34).contentShape(Rectangle())
