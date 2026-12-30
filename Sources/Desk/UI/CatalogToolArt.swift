@@ -4,7 +4,6 @@ import SwiftUI
 /// places and samples are fixtures. No desktop, timer or provider is created.
 struct CatalogToolArt:View {
     let entry:CatalogEntry
-    var detail=false
     @Environment(\.catalogPulse) private var pulse
     @ViewBuilder var body:some View {
         switch entry {
@@ -12,12 +11,10 @@ struct CatalogToolArt:View {
         case .tool(let kind):
             let format=OrbitFormat.current
             let emphasis=pulse
-            let page=detail && kind == .web
             Canvas {context,_ in
                 let art=ToolIllustration(canvas:context,format:format,pulse:emphasis)
-                if page {art.webPage()}
-                else {art.draw(kind,detail:detail)}
-            }.frame(width:page ? 352:320,height:page ? 352:168)
+                art.draw(kind)
+            }.frame(width:320,height:168)
                 .accessibilityHidden(true).allowsHitTesting(false)
         default:EmptyView()
         }
@@ -31,7 +28,7 @@ private struct ToolIllustration {
     private let light=Color.rgb(0xf7f9fc),muted=Color.rgb(0xbbc2cf),faint=Color.rgb(0x303645)
     private let aqua=Color.rgb(0x66e8f1),mint=Color.rgb(0x7cf2c4),gold=Color.rgb(0xffd779)
     private let blue=Color.rgb(0x88b9ff),rose=Color.rgb(0xff839d),peach=Color.rgb(0xffac71),dim=Color.rgb(0x242933)
-    private let coral=Color.rgb(0xff8762),violet=Color.rgb(0xc0a8ff),ink=Color.rgb(0x090b10)
+    private let violet=Color.rgb(0xc0a8ff),ink=Color.rgb(0x090b10)
     private func tr(_ turkish:String,_ english:String)->String {format.english ? english:turkish}
     private var calendar:Calendar {
         var cal=Calendar(identifier:.gregorian)
@@ -82,7 +79,7 @@ private struct ToolIllustration {
         canvas.stroke(p,with:.color(color),style:.init(lineWidth:width,lineCap:.round))
     }
 
-    func draw(_ kind:Kind,detail:Bool) {
+    func draw(_ kind:Kind) {
         switch kind {
         case .note:note()
         case .quote:quote()
@@ -98,7 +95,7 @@ private struct ToolIllustration {
         case .calculator:calculator()
         case .convert:convert()
         case .password:password()
-        case .dropTools:dropTools(detail:detail)
+        case .dropTools:dropTools()
         case .terminal:terminal()
         case .compare:compare()
         case .reminders:reminders()
@@ -332,17 +329,6 @@ private struct ToolIllustration {
     }
     private func traceAt(_ center:CGPoint,_ inner:Double,_ outer:Double,_ degrees:Double,_ tint:Color) {
         line(polar(center,inner,degrees),polar(center,outer,degrees),1.55,tint)
-    }
-    func webPage() {
-        place(20,24,clip:box(0,0,312,304,22)){c in
-            c.rect(0,0,312,304,0,dim)
-            for i in 0..<3 {c.circle(18+Double(i)*13,23,4,[rose,gold,mint][i])}
-            c.label("example.org",156,23,15,light,.semibold,.center)
-            c.place(0,46){$0.landscape(312,198)}
-            c.rect(0,207,312,97,0,dim)
-            c.label(tr("Kıyı atölyesi","Coast studio"),20,238,24,light,.bold)
-            c.label(format.date(fixture(),zone:.gmt,template:"MMMM y"),20,272,16,muted,.medium)
-        }
     }
     private func web() {
         place(19,17,clip:box(0,0,282,134,17)){c in
@@ -683,16 +669,14 @@ private struct ToolIllustration {
         trace([(129,124),(134,129),(143,118)],mint)
         label(tr("Sembol","Symbols"),151,123,14,muted)
     }
-    private func dropTools(detail:Bool) {
+    private func dropTools() {
         place(21,24){$0.landscape(114,87,r:10)}
         place(199,40){$0.landscape(96,72,r:10)}
         trace([(151,70),(171,70)],blue,2.2)
         trace([(163,62),(171,70),(163,78)],blue,2.2)
         mark(171,70,blue)
-        if !detail {
-            label(tr("Ölçek","Scale"),161,43,12,muted,.medium,.center,maxWidth:48)
-            label(tr("%50","50%"),161,96,14,blue,.bold,.center,maxWidth:48)
-        }
+        label(tr("Ölçek","Scale"),161,43,12,muted,.medium,.center,maxWidth:48)
+        label(tr("%50","50%"),161,96,14,blue,.bold,.center,maxWidth:48)
         label("2400 × 1800",78,133,14,muted,.semibold,.center)
         label("1200 × 900",247,133,14,aqua,.semibold,.center)
     }

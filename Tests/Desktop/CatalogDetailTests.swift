@@ -10,7 +10,13 @@ final class CatalogDetailTests:XCTestCase {
             .terminal,.uptime,.web]
         let expected=Set(wide.union(square).map(CatalogEntry.tool)).union([.panel(.friends)])
         let all=desk.catalog("",group:.all)
-        XCTAssertEqual(Set(all.filter {CatalogDetailSample.supports($0)}),expected)
+        let fallback=Set(all.filter {CatalogDetailSample.supports($0)})
+        let remaining:[Kind]=[.trash,.appTime,.water,.password,.pulls,.compare,.calculator,.news,.note,.folder]
+        XCTAssertEqual(fallback,Set(remaining.map(CatalogEntry.tool)))
+        XCTAssertTrue(fallback.allSatisfy {CatalogSummaryGroup($0) == nil})
+        let migrated=expected.subtracting(fallback)
+        XCTAssertEqual(migrated.count,19)
+        XCTAssertTrue(migrated.allSatisfy {CatalogSummaryGroup($0) != nil})
         XCTAssertEqual(expected.count,29)
         for item in expected {
             let draft=item.draft(in:desk)

@@ -7,7 +7,7 @@ struct SystemTile: View {
         Group {
             if tile.isPreview {
                 if tile.kind == .servers {
-                    SystemThumbnail(kind: .servers)
+                    SystemThumbnail()
                 } else {
                     SensorTool(kind: tile.kind, data: SystemPreview.sample).allowsHitTesting(false)
                 }
