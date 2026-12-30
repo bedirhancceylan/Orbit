@@ -220,7 +220,8 @@ export function service({file=':memory:', mail, google, clock=Date.now, trustedP
     let user=query('SELECT * FROM users WHERE google=?').get(item.sub)
     if (!user) {
       check(!byEmail(item.email),'use_login',409)
-      const name=str(item.name).replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').trim().slice(0,48)
+      const name=str(item.name).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'')
+        .trim().slice(0,48).replace(/[\ud800-\udbff]$/,'')
       user=create(item.email,label(name||'Orbit'),item.sub)
     }
     return session(user)

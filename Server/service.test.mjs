@@ -378,6 +378,22 @@ test('Google callback, app verifier, one-time ticket, verified identity, expiry 
   await view(next, 401)
 })
 
+test('long Google names keep whole characters at the length limit', async t => {
+  let name
+  const {login} = await fixture(t, {google: {
+    authorize: state => 'https://identity.invalid/authorize?state=' + state,
+    exchange: async code => ({sub: code, email_verified: true, email: code + '@example.invalid', name})
+  }})
+  for (const [code, value, expected] of [
+    ['fits', 'a'.repeat(46) + '\u{1f30a}b', 'a'.repeat(46) + '\u{1f30a}'],
+    ['cut', 'a'.repeat(47) + '\u{1f30a}', 'a'.repeat(47)],
+    ['blank', '\u200b', 'Orbit']
+  ]) {
+    name = value
+    assert.equal((await login(code)).me.name, expected)
+  }
+})
+
 test('only accepted friends see study data, with immediate revocation', async t => {
   const {request, login, friend, view, presence, db} = await fixture(t)
   const ada = await login('ada')
