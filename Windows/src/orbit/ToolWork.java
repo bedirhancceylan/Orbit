@@ -20,7 +20,8 @@ final class ToolWork {
     static void build(Card c){
         switch(c.kind){
             case "files"->new FileShelf(c);
-            case "tasks","reading","apps","budget"->list(c);
+            case "tasks"->new TaskList(c,System::currentTimeMillis);
+            case "reading","apps","budget"->list(c);
             case "note","words"->note(c);
             case "compare"->compare(c);
             case "color"->color(c);

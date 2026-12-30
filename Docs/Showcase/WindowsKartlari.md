@@ -25,3 +25,11 @@ Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **
 Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
 
 **0** o gün çalışma süresi olmadığını, **—** o güne ait kayıt bulunmadığını gösterir. İstersen günlük hedef belirle.
+
+## Görevden odak turu başlatma
+
+<img src="assets/windows-kartlari/gorevler.png" width="320" alt="Sunumu bitir ve Notları düzenle görevlerinin yanında odak düğmeleri var. Deneyi tekrarla tamamlanmış.">
+
+“Sunumu bitir” yazıp **Enter**’a bas. Görevin yanındaki **Odaklan**’ı seç, 25 veya 50 dakika belirle ve **Başlat**’a tıkla. 25 dakikalık turu 10 dakika sonra duraklatırsan **Sürdür**’e bastığında 15 dakika kalır.
+
+Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön. Görev sen satıra tıklayana kadar açık kalır. Süre kaydedilemezse kartı açık tutup **Tekrar dene**’yi seç. Yeniden açılışta bekleyen süre görev adı olmadan **Odak** altında görünebilir.

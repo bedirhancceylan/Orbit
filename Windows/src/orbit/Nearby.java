@@ -67,6 +67,7 @@ final class Nearby {
         int result=CLEAR;
         for(Board.Item entry:board.items){
             String kind=Ink.base(entry.kind);
+            if(kind.equals("tasks")&&TaskFocus.advertised(entry.content,now))return WORK;
             if(!Cards.time.contains(kind)||!"running".equals(entry.content.getProperty("time.state")))continue;
             TimeModel clock=new TimeModel(kind,entry.content,null);
             if(!clock.watch&&clock.deadline()<=now)continue;

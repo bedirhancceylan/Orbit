@@ -51,11 +51,13 @@ public final class TimeCards {
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;
         shielded=hidden;
+        TaskFocus.protect(hidden);
         long now=System.currentTimeMillis();
         for(var m:live)m.observe(now,hidden);
         RhythmCard.changed();
     }
     static void checkpoint(){
+        TaskFocus.checkpoint();
         long now=System.currentTimeMillis();
         for(var m:live)m.checkpoint(now);
     }
@@ -121,7 +123,7 @@ public final class TimeCards {
             if (disposed) return;
             disposed=true;ticker.stop();alarm.stop();if(editor!=null)editor.close();
             if (!preview) {
-                live.remove(m);
+                live.remove(m);TaskFocus.changed();
                 if (m.focus) {
                     var entry=m.activeEntry(System.currentTimeMillis());
                     if (entry!=null) m.history.save(entry);
@@ -140,7 +142,7 @@ public final class TimeCards {
             OptionalLong end=m.expire(now);
             if (end.isPresent()) {
                 closeEditor();
-                changed.run();
+                changed.run();if(m.focus)TaskFocus.changed();
                 if (m.audible(end.getAsLong(),now)) alarm.play(option("sound",TimeChime.NAMES.length),option("repeat",TimeChime.DURATIONS.length));
             }
             refresh();
@@ -229,7 +231,7 @@ public final class TimeCards {
             else if(m.focus&&!m.running()&&otherFocus(m)){
                 JOptionPane.showMessageDialog(this,Ui.t("Başka odak açık"),"Orbit",JOptionPane.PLAIN_MESSAGE);return;
             }else m.toggle(now);
-            alarm.stop();changed.run();refresh();
+            alarm.stop();changed.run();refresh();if(m.focus)TaskFocus.changed();
         }
 
         @Override protected void paintComponent(Graphics original) {

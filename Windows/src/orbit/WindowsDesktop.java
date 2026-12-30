@@ -498,11 +498,12 @@ final class WindowsDesktop implements AWTEventListener {
         entry.accept(Ui.t("Geri al"),this::undo);
         popup.addSeparator();
         entry.accept(Ui.t("Kartı kaldır…"),()->{
-            if(TimeCards.removeActive(t.view)){
+            TaskFocus task=TaskFocus.from(t.view);
+            if(task!=null&&task.occupied()||TimeCards.removeActive(t.view)){
                 String[] options={Ui.t("Bitir ve kaldır"),Ui.t("Vazgeç")};
                 if(JOptionPane.showOptionDialog(t.window,Ui.t("Onayladığında geçen çalışma süresi kaydedilecek."),"Orbit",
                         JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,options,options[1])!=0)return;
-                if(!TimeCards.closeStudy(t.view)){
+                if(task!=null?!task.finish():!TimeCards.closeStudy(t.view)){
                     JOptionPane.showMessageDialog(t.window,Ui.t("Süre kaydedilemedi. Tekrar dene."),"Orbit",JOptionPane.WARNING_MESSAGE);return;
                 }
             }else if(JOptionPane.showConfirmDialog(t.window,Ui.t("Bu kart ve ayarları kaldırılsın mı?"),"Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;

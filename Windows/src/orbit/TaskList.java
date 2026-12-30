@@ -1,0 +1,256 @@
+package orbit;
+
+import java.awt.*;
+
+import java.util.function.LongSupplier;
+import javax.swing.*;
+import static orbit.Tools.*;
+
+/** A single card. Its task input survives every footer swap. No source-row
+ * identity is persisted or reconstructed by matching text. */
+final class TaskList {
+    private final Card card;
+    private final JPanel body=panel(null),footer=panel(new BorderLayout(0,5)),head=panel(new BorderLayout(7,0));
+    private final JScrollPane list=scroll(body);
+    final JTextField draft=input("","Yeni görev"),subject=input("","Çalışma konusu");
+    private final JLabel duration=center("",17,green),summary=text("",12,faint),message=text("",12,faint);
+    private final JPanel inputRow;
+    private final java.util.List<JButton> focusActions=new java.util.ArrayList<>();
+    final TaskFocus focus;
+    private boolean adding;
+    private int minutes=25;
+
+    static String[] sampleRows(){
+        return new String[]{Ui.t("Ders programını güncelle"),Ui.t("Haftalık özeti hazırla"),Ui.t("Kitapları iade et")};
+    }
+    private void sample(){
+        if(!card.preview)return;
+        var rows=sampleRows();
+        for(int i=0;i<rows.length;i++)card.data.setProperty(key(i),(i==0?"1":"0")+rows[i]);
+        card.data.setProperty("item.size",""+rows.length);
+    }
+    TaskList(Card c,LongSupplier source){
+        card=c;sample();
+        focus=new TaskFocus(c,source,this::controls,this::updateClock);
+        body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
+        inputRow=row(draft,button("+ Ekle",this::add));
+        card.top(head);card.add(list);card.foot(footer);
+        draft.addActionListener(e->add());
+        draft.setToolTipText(Ui.t("Görev yaz ve Enter’a bas"));
+        subject.addActionListener(e->start());
+        card.registerKeyboardAction(e->escape(),KeyStroke.getKeyStroke("ESCAPE"),JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        card.addPropertyChangeListener(Ink.flag,e->{rows();controls();});
+        Ui.on(card,()->{
+            sample();
+            draft.setToolTipText(Ui.t("Görev yaz ve Enter’a bas"));
+            rows();controls();
+        });
+        rows();controls();
+    }
+    private String key(int i){return "item."+i;}
+    private int count(){return Math.max(0,Math.min(500,card.number("item.size",0)));}
+    private String entry(int i){return card.get(key(i),"");}
+    private void error(String value){
+        message.setForeground(coral);message.setText(value);draft.requestFocusInWindow();
+    }
+    private void add(){
+        if(card.preview||card.closed()||focus.hidden())return;
+        String title=draft.getText().strip();
+        int count=count();
+        if(title.isEmpty()){
+            if(adding){adding=false;controls();return;}
+            error(Ui.t("Görev yaz ve Enter’a bas."));return;
+        }
+        if(title.length()>2048){error(Ui.t("Metin çok uzun."));return;}
+        if(count>=500){error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
+        card.data.setProperty(key(count),"0"+title);card.put("item.size",""+(count+1));
+        draft.setText("");adding=false;rows();controls();
+        if(draft.isShowing())draft.requestFocusInWindow();
+    }
+    private void toggle(int index){
+        if(card.preview||card.closed()||focus.hidden()||index>=count())return;
+        String value=entry(index);if(value.isEmpty())return;
+        if(focus.selected(index)){focus.detach();subject.setText("");}
+        card.put(key(index),(value.startsWith("1")?"0":"1")+value.substring(1));
+        rows();controls();
+    }
+    private void remove(int index){
+        if(card.preview||card.closed()||focus.hidden()||index>=count())return;
+        int n=count();
+        for(int i=index;i<n;i++){
+            if(focus.selected(i)){focus.detach();subject.setText("");}
+            if(i<n-1)card.data.setProperty(key(i),entry(i+1));
+        }
+        card.data.remove(key(n-1));card.put("item.size",""+(n-1));
+        rows();controls();
+    }
+    private static void taskTitle(JButton button,String title,boolean checked){
+        button.setUI(new javax.swing.plaf.basic.BasicButtonUI(){
+            @Override public void paint(Graphics raw,JComponent c){
+                var g=(Graphics2D)raw.create();Cards.quality(g);
+                int x=9,mid=c.getHeight()/2;
+                if(button.getIcon()!=null){
+                    var icon=button.getIcon();icon.paintIcon(c,g,x,mid-icon.getIconHeight()/2);
+                    x+=icon.getIconWidth()+2;
+                }
+                g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.setColor(checked?green:faint);g.drawOval(x,mid-7,14,14);
+                if(checked)g.drawPolyline(new int[]{x+3,x+6,x+11},new int[]{mid,mid+3,mid-3},3);
+                x+=21;
+                int width=c.getWidth()-x-7;
+                g.setColor(button.getForeground());g.setFont(button.getFont());
+                var metrics=g.getFontMetrics();int dy=(metrics.getAscent()-metrics.getDescent())/2;
+                if(metrics.stringWidth(title)<=width)g.drawString(title,x,mid+dy);
+                else{
+                    String prefix=CardStyle.fit(metrics,title,width+metrics.stringWidth("…"));
+                    int count=prefix.endsWith("…")?prefix.length()-1:prefix.length();
+                    int space=title.lastIndexOf(' ',count);
+                    if(space>count/2)count=space;
+                    String first=title.substring(0,Math.max(0,count));
+                    String rest=title.substring(first.length()).stripLeading();
+                    g.drawString(CardStyle.fit(metrics,first,width),x,mid+dy-9);
+                    g.drawString(CardStyle.fit(metrics,rest,width),x,mid+dy+9);
+                }
+                g.dispose();
+            }
+        });
+    }
+    private void rows(){
+        int scroll=list.getVerticalScrollBar().getValue(),done=0;
+        body.removeAll();focusActions.clear();
+        for(int i=0;i<count();i++){
+            int index=i;
+            String item=entry(i);
+            boolean checked=item.startsWith("1");
+            if(checked)done++;
+            String title=item.isEmpty()?"":item.substring(1);
+            JButton open=button("",()->toggle(index));
+            open.putClientProperty("html.disable",true);
+            open.setText((checked?"✓   ":"○   ")+title);
+            open.setHorizontalAlignment(SwingConstants.LEADING);open.setFont(CardStyle.font(Font.PLAIN,13));
+            open.setToolTipText(" "+title);open.getAccessibleContext().setAccessibleName(title);
+            open.setMinimumSize(new Dimension(0,36));open.setPreferredSize(new Dimension(128,50));
+            if(Ink.active(card)){open.setIcon(Ink.notebook(index));open.setBackground(Ink.black);}
+            taskTitle(open,title,checked);
+            if(checked)open.setForeground(green);
+            JButton remove=button("×",()->remove(index));remove.setForeground(coral);
+            remove.setToolTipText(Ui.t("Listeden kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));
+            JButton choose=button("Odaklan",()->choose(index));
+            Ui.tip(choose,"Odaklan");choose.setFont(font(12));choose.setVisible(!checked);focusActions.add(choose);
+            choose.getAccessibleContext().setAccessibleDescription(title);
+            var actions=panel(new BorderLayout(3,0));actions.add(choose);actions.add(remove,BorderLayout.EAST);
+            var line=row(open,actions);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,52));
+            line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(5));
+        }
+        summary.setText(done+" / "+count()+Ui.t(" tamamlandı"));
+        if(count()==0){
+            body.add(Box.createVerticalStrut(45));
+            body.add(text("İlk görevini ekle",16,faint));
+        }
+        body.revalidate();body.repaint();
+        list.getVerticalScrollBar().setValue(scroll);
+    }
+    void choose(int index){
+        if(card.closed()||card.preview||focus.hidden())return;
+        if(focus.stage()!=TaskFocus.Stage.LIST){adding=false;controls();return;}
+        if(!entry(index).startsWith("0"))return;
+        minutes=25;subject.setText(entry(index).substring(1));subject.setCaretPosition(0);
+        focus.draft(index);
+    }
+    void start(){
+        if(focus.stage()!=TaskFocus.Stage.DRAFT||focus.hidden())return;
+        if(subject.getText().length()>80){
+            message.setForeground(coral);message.setText(Ui.t("Konuyu 80 karaktere indir"));
+            subject.requestFocusInWindow();return;
+        }
+        if(!focus.start(subject.getText(),minutes*60_000L))controls();
+    }
+    private void escape(){
+        if(adding){adding=false;controls();return;}
+        focus.cancel();
+        if(focus.stage()==TaskFocus.Stage.LIST)draft.requestFocusInWindow();
+    }
+    private String workedTime(){
+        long ms=focus.worked();
+        return ms%60_000==0?ms/60_000+Ui.t(" dk"):TimeModel.clock(ms,false);
+    }
+    private void updateClock(){
+        String remaining=TimeModel.clock(focus.remaining(),false);
+        if(!remaining.equals(duration.getText()))duration.setText(remaining);
+    }
+    private final JComponent mask=art((g,w,h)->{
+        int x=w/2,y=h/2-17;
+        g.setColor(ink);g.fillRoundRect(x-36,y-37,72,74,32,32);
+        g.setColor(faint);g.setStroke(new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.drawArc(x-10,y-19,20,20,0,180);g.drawLine(x-10,y-9,x-10,y-4);g.drawLine(x+10,y-9,x+10,y-4);
+        g.drawRoundRect(x-17,y-4,34,23,9,9);g.fillOval(x-3,y+5,6,6);
+        label(g,Ui.t("Görevlerin gizlendi"),x,y+65,15,faint);
+    });
+    private void controls(){
+        if(card.closed())return;
+        head.removeAll();footer.removeAll();list.setVisible(!focus.hidden());
+        head.add(text("Görevler",16,white));
+        if(focus.hidden()){
+            head.add(text("Kilitli",13,faint),BorderLayout.EAST);
+            card.add(mask);
+            card.revalidate();card.repaint();return;
+        }
+        if(mask.getParent()==card){card.remove(mask);card.add(list);}
+        var stage=focus.stage();
+        message.setForeground(faint);message.setText("");
+        boolean idle=stage==TaskFocus.Stage.LIST;
+        for(int i=0;i<focusActions.size();i++){
+            var b=focusActions.get(i);boolean selected=focus.selected(i);
+            b.setText(selected?Ui.t("● Odak"):Ui.t("Odaklan"));b.setVisible(entry(i).startsWith("0")&&(idle||selected));
+            b.setForeground(selected?green:blue);
+        }
+        updateClock();
+        if(stage==TaskFocus.Stage.FAILED)adding=false;
+        if(idle||adding){
+            if(!idle&&stage!=TaskFocus.Stage.DONE&&stage!=TaskFocus.Stage.FAILED){
+                head.add(duration,BorderLayout.EAST);
+            }else head.add(summary,BorderLayout.EAST);
+            footer.add(inputRow);footer.add(message,BorderLayout.SOUTH);
+            if(!idle){
+                var back=button("Çalışmaya dön",this::escape);
+                footer.add(back,BorderLayout.NORTH);
+            }
+        }else{
+            head.add(summary,BorderLayout.EAST);
+            if(stage==TaskFocus.Stage.DRAFT){
+                var cancel=button("×",this::escape);
+                cancel.setToolTipText(Ui.t("Vazgeç"));cancel.getAccessibleContext().setAccessibleName(Ui.t("Vazgeç"));
+                if(focus.blocked())footer.add(row(text("Başka odak açık",14,faint),button("Vazgeç",this::escape)));
+                else{
+                    var choose=button(minutes+Ui.t(" dk  ▾"),()->{});choose.addActionListener(e->{
+                        JPopupMenu times=new JPopupMenu();
+                        for(int m:new int[]{25,50})times.add(m+Ui.t(" dk")).addActionListener(ev->{minutes=m;controls();});
+                        times.show(choose,0,-times.getPreferredSize().height);
+                    });
+                    var action=button("Başlat",this::start);CardStyle.accent(action,green);
+                    footer.add(subject,BorderLayout.NORTH);
+                    footer.add(row(grid(1,2,choose,action),cancel));
+                    footer.add(message,BorderLayout.SOUTH);
+                }
+            }else if(stage==TaskFocus.Stage.RUNNING||stage==TaskFocus.Stage.PAUSED){
+                var add=button("+",()->{adding=true;controls();draft.requestFocusInWindow();});
+                add.getAccessibleContext().setAccessibleName(Ui.t("Yeni görev"));
+                head.add(row(summary,add),BorderLayout.EAST);
+                var toggle=button(focus.running()?Ui.t("Duraklat"):Ui.t("Sürdür"),()->{
+                    if(focus.running())focus.pause();else focus.resume();
+                });
+                CardStyle.accent(toggle,green);
+                footer.add(row(duration,row(toggle,button("Bitir",focus::review))));
+            }else if(stage==TaskFocus.Stage.CONFIRM){
+                String prompt=Ui.t("%s çalıştın. Turu bitir?").formatted(workedTime());
+                footer.add(text(prompt,14,faint),BorderLayout.NORTH);
+                footer.add(grid(1,2,button("Duraklatılmış bırak",this::escape),button("Bitir",focus::finish)));
+            }else if(stage==TaskFocus.Stage.FAILED){
+                footer.add(row(text("Süre kaydedilemedi",14,coral),button("Tekrar dene",focus::retry)));
+            }else{
+                footer.add(row(text(workedTime()+Ui.t(" kaydedildi"),14,green),button("Bitti",this::escape)));
+            }
+        }
+        card.revalidate();card.repaint();
+    }
+}

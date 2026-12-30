@@ -199,7 +199,7 @@ public final class Tools {
         }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
-        void dispose(){closed=true;for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
+        void dispose(){closed=true;TaskFocus.dispose(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         String ask(String prompt,String initial){
             if(preview||closed)return null;
             return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
