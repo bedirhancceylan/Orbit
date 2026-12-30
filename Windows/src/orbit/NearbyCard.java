@@ -47,7 +47,7 @@ final class NearbyCard extends JPanel {
         if(allowed==0)return Ui.t("Paylaşım kapalı");
         return Ui.en()?"Sharing enabled for "+allowed:allowed+" kişiye izin verdin";
     }
-    static String state(int code){return code==WORK?Ui.t("Çalışıyor"):code==BREAK?Ui.t("Molada"):Ui.t("Durum bilinmiyor");}
+    static String state(int code){return code==WORK?Ui.t("Çalışıyor"):code==BREAK?Ui.t("Molada"):Ui.t("Güncel durum yok");}
     @Override protected void paintComponent(Graphics graphics){
         Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
         g.setColor(Color.WHITE);g.setFont(new Font("Dialog",Font.BOLD,19));g.drawString(Ui.t("Yakınlar"),20,28);

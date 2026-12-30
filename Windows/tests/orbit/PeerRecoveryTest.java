@@ -30,6 +30,10 @@ public final class PeerRecoveryTest {
             devices.add(this);start();
         }
         void start(){peers=new Peers(store,this,()->now,v->view=v);}
+        // This in-memory hub delivers directly. Service parsing and replay
+        // boundaries are exercised independently by PeerEventTest.
+        long arrival=1;
+        public Peers.ServiceTime serviceTime(){return new Peers.ServiceTime(1,++arrival);}
         public void listen(Set<String> routes,BiConsumer<String,String> reader,Consumer<Boolean> listener){
             channels=Set.copyOf(routes);receive=reader;status=listener;
             status.accept(false);if(available&&!channels.isEmpty())status.accept(true);

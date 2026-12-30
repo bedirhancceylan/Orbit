@@ -25,7 +25,20 @@ final class Nearby {
     private final JTextField ticket=field(Ui.t("Davet kodu"));
     private JLabel countdown;
     private UUID confirm,consent;
-    private boolean details,joining,blocked,asleep,closing;
+    private boolean details,joining,closing;
+    private final Guard guard=new Guard();
+    static final class Guard {
+        private boolean locked,sleeping,returned;
+        private long lastReturn;
+        boolean protectedSession(){return locked||sleeping;}
+        boolean change(boolean sleepEvent,boolean hidden,long stamp){
+            boolean prior=protectedSession();
+            if(sleepEvent)sleeping=hidden;else locked=hidden;
+            if(protectedSession()||hidden)return false;
+            if(!prior&&(!sleepEvent||returned&&stamp-lastReturn<=TimeUnit.SECONDS.toNanos(5)))return false;
+            returned=true;lastReturn=stamp;return true;
+        }
+    }
     private final javax.swing.Timer pulse;
     private final Color mint=new Color(0xa2ead5);
     private int sampled=-1;
@@ -46,25 +59,28 @@ final class Nearby {
         installEvents();
         changed();
     }
-    private void privacyChanged(){
-        boolean protect=blocked||asleep;
-        if(!closing)loop.execute(()->peers.protection(protect));
+    private void privacyChanged(boolean sleepEvent,boolean hidden){
+        if(!EventQueue.isDispatchThread()){EventQueue.invokeLater(()->privacyChanged(sleepEvent,hidden));return;}
+        long mark=System.nanoTime();
+        boolean wake=guard.change(sleepEvent,hidden,mark);
+        boolean protect=guard.protectedSession();
+        if(!closing)loop.execute(()->peers.protection(protect,wake,mark));
         sampled=-1;
         TimeCards.privacy(protect);
         MediaCard.privacy(protect);
-        MetricHub.shared.privacy(blocked||asleep);
+        MetricHub.shared.privacy(protect);
         changed();
     }
     private void installEvents(){
         if(!Desktop.isDesktopSupported())return;
         Desktop d=Desktop.getDesktop();
         if(d.isSupported(Desktop.Action.APP_EVENT_USER_SESSION))d.addAppEventListener(new UserSessionListener(){
-            public void userSessionDeactivated(UserSessionEvent e){blocked=true;privacyChanged();}
-            public void userSessionActivated(UserSessionEvent e){blocked=false;privacyChanged();}
+            public void userSessionDeactivated(UserSessionEvent e){privacyChanged(false,true);}
+            public void userSessionActivated(UserSessionEvent e){privacyChanged(false,false);}
         });
         if(d.isSupported(Desktop.Action.APP_EVENT_SYSTEM_SLEEP))d.addAppEventListener(new SystemSleepListener(){
-            public void systemAboutToSleep(SystemSleepEvent e){asleep=true;privacyChanged();}
-            public void systemAwoke(SystemSleepEvent e){asleep=false;privacyChanged();}
+            public void systemAboutToSleep(SystemSleepEvent e){privacyChanged(true,true);}
+            public void systemAwoke(SystemSleepEvent e){privacyChanged(true,false);}
         });
     }
     // Deadlines remain local. An event queued on the relay executor must not
@@ -99,7 +115,7 @@ final class Nearby {
         if(closing)return;
         if(tick&&snapshot!=null&&snapshot.end()==0&&snapshot.friends().isEmpty()&&sampled==CLEAR)return;
         long now=System.currentTimeMillis();
-        var latest=blocked||asleep?new Activity(CLEAR,0):activity(board,now);
+        var latest=guard.protectedSession()?new Activity(CLEAR,0):activity(board,now);
         if(latest.state()==sampled&&latest.until()==sampledUntil&&!tick)return;
         sampled=latest.state();sampledUntil=latest.until();
         loop.execute(()->peers.refresh(latest.state(),now,latest.until()));
@@ -213,6 +229,8 @@ final class Nearby {
         if(dialog==null)return;
         int previous=content==null?0:content.getVerticalScrollBar().getValue();
         Component focus=KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        Object previousAction=focus instanceof JComponent c?c.getClientProperty("peer.action"):null;
+        JComponent nextFocus=null;
         JPanel body=Gallery.plain(null);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
         JPanel box=new JPanel(new BorderLayout(0,14));box.setBackground(Cards.bg);
         box.setBorder(new EmptyBorder(20,20,20,20));
@@ -253,7 +271,13 @@ final class Nearby {
                         if(!person.approved()){confirm=null;consent=person.id();draw();}
                         else loop.execute(()->peers.sharing(person.id(),!person.sharing()));
                     });
-                    strip.add(row(share,Gallery.button("Kaldır",()->{confirm=person.id();consent=null;draw();})),BorderLayout.EAST);
+                    var forget=Gallery.button("Kaldır",()->{confirm=person.id();consent=null;draw();});
+                    share.putClientProperty("peer.action",person.id()+".share");
+                    forget.putClientProperty("peer.action",person.id()+".remove");
+                    for(var action:new JButton[]{share,forget}){
+                        if(action.getClientProperty("peer.action").equals(previousAction))nextFocus=action;
+                    }
+                    strip.add(row(share,forget),BorderLayout.EAST);
                 }
                 append(body,strip);
                 if(person.id().equals(consent)&&!person.approved()){
@@ -263,6 +287,12 @@ final class Nearby {
                         consent=null;loop.execute(()->peers.sharing(person.id(),true));
                     }),Gallery.button("Vazgeç",()->{consent=null;draw();})));
                 }
+            }
+            if(v.reconnected()){
+                var note=Gallery.plain(new GridLayout(2,1,0,3));
+                note.add(text(Ui.t("Bağlantı geri geldi."),13,mint));
+                note.add(text(Ui.t("Yeni durumun görünmesi birkaç dakika sürebilir."),13,Cards.muted));
+                append(body,note);
             }
             if(!v.notice().isBlank())append(body,row(text(Ui.t(v.notice()),13,new Color(0xf7d295))));
             if(v.remaining()<=20)append(body,row(text(Ui.t("Kalan durum güncellemesi  ·  ")+v.remaining(),13,Cards.muted)));
@@ -317,6 +347,7 @@ final class Nearby {
         dialog.validate();
         content.getVerticalScrollBar().setValue(previous);
         if((focus==alias||focus==ticket)&&focus.isShowing())focus.requestFocusInWindow();
+        else if(nextFocus!=null&&nextFocus.isShowing())nextFocus.requestFocusInWindow();
         dialog.repaint();
     }
 }

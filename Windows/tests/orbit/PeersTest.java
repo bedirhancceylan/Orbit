@@ -16,6 +16,10 @@ public final class PeersTest {
         Consumer<Boolean> online;
         String last,route;
         int posts;
+        // This in-memory hub delivers directly. Service parsing and replay
+        // boundaries are exercised independently by PeerEventTest.
+        long arrival=1;
+        public Peers.ServiceTime serviceTime(){return new Peers.ServiceTime(1,++arrival);}
         public void listen(Set<String> names,BiConsumer<String,String> receive,Consumer<Boolean> online){
             this.channels=names;this.receive=receive;this.online=online;
             online.accept(!names.isEmpty());

@@ -140,6 +140,8 @@ Zamanlayıcı ve kronometre de çalışma durumunu tetikleyebilir. Konu, dosya v
 
 Örneğin çevrimdışıyken çalışmayı bırakıp molaya geçtiysen bağlantı döndüğünde Windows yalnız güncel durumunu gönderir. Paylaşımı kapattıysan önceki durumu kaldırmayı dener.
 
+Durumun yeniden görünmesi birkaç dakika sürebilir. Boş durum, arkadaşının çevrimdışı olduğunu göstermez. Eski bir sürüm önceki durumu yeniden gönderebilir. İki cihazda da güncel sürümü kullanın.
+
 **Kartı gizlemek paylaşımı durdurmaz.** Eşleşmeyi koruyarak bir kişi için **Paylaşımı durdur**’u, tüm izinleri kapatmak için **Herkesle durdur**’u seç.
 
 ## Galeride kart bulma

@@ -7,9 +7,16 @@ import static orbit.PeerWire.*;
 
 /** All methods run on one event loop. The renderer gets only immutable snapshots. */
 final class Peers {
+    record ServiceTime(long opened,long message){
+        static final ServiceTime NONE=new ServiceTime(0,0);
+        boolean fresh(){return opened>0&&message>opened;}
+    }
     interface Relay {
         void listen(Set<String> routes,BiConsumer<String,String> receive,Consumer<Boolean> online);
         default boolean canPost(){return true;}
+        default ServiceTime serviceTime(){return ServiceTime.NONE;}
+        default boolean reconnected(){return false;}
+        default void resume(long boundary){}
         CompletableFuture<Boolean> post(String topic,String message);
     }
     record Person(UUID id,String name,boolean sharing,int state,boolean approved,int outgoing,
@@ -17,7 +24,7 @@ final class Peers {
         Person(UUID id,String name,boolean sharing,int state){this(id,name,sharing,state,sharing,CLEAR,0,false);}
     }
     record View(List<Person> friends,String invitation,String code,boolean issuer,long end,
-                boolean online,String notice,int remaining,boolean unavailable){
+                boolean online,String notice,int remaining,boolean unavailable,boolean reconnected){
         int allowed(){return (int)friends.stream().filter(Person::sharing).count();}
     }
     private static final class Contact {
@@ -29,6 +36,26 @@ final class Peers {
         boolean sharing,approved;
         // The most recently acknowledged state is separate from a pending request.
         long seen,sent,liveUntil,revision,retryAt;
+        // Volatile receive context. Only the original replay cursor is saved.
+        long activeAt,serviceSecond;
+        void disconnected(){
+            incoming=CLEAR;activeAt=0;serviceSecond=0;
+        }
+        void receive(Frame frame,ServiceTime time,boolean visible){
+            seen=frame.at();
+            if(frame.kind()==CLEAR||!visible){
+                incoming=CLEAR;activeAt=0;
+                if(time.fresh())serviceSecond=Math.max(serviceSecond,time.message());
+                return;
+            }
+            // A late older event cannot erase a newer confirmed state, move
+            // its expiry forward, or override a verified withdrawal.
+            if(time.message()>0&&time.message()<serviceSecond)return;
+            if(!time.fresh()){
+                incoming=CLEAR;activeAt=0;return;
+            }
+            serviceSecond=time.message();incoming=frame.kind();activeAt=frame.at();
+        }
         int incoming=CLEAR,outgoing=CLEAR,inFlight,retryKind;
         Contact(UUID id,String alias,byte[] key,boolean issuer)throws Exception {
             this.id=id;this.alias=clean(alias);this.key=key;this.issuer=issuer;
@@ -69,7 +96,7 @@ final class Peers {
     private String notice="";
     private int state=CLEAR;
     private boolean online,failed,closing,protectedSession;
-    private long resumedAt,sampledAt,validUntil;
+    private long reconnectUntil,sampledAt,validUntil;
     // The UI samples at one-second intervals. An unattended gap cannot be
     // treated as a new sample when a socket reconnects or consent changes.
     private boolean current(long now){
@@ -137,11 +164,12 @@ final class Peers {
         boolean resumed=connected&&!online;
         online=connected;
         if(!online){
-            validUntil=0;
-            for(Contact c:people)c.incoming=CLEAR;
+            validUntil=0;reconnectUntil=0;
+            for(Contact c:people)c.disconnected();
         }
         if(resumed&&!failed&&!closing){
             long now=clock.getAsLong();
+            if(!protectedSession&&relay.reconnected()&&!people.isEmpty())reconnectUntil=now+7000;
             request(now);
             for(Contact c:List.copyOf(people)){
                 c.retryAt=0;
@@ -164,14 +192,14 @@ final class Peers {
         long now=clock.getAsLong();
         attempts.removeIf(t->now-t>=86400000L);
         var list=people.stream().map(p->new Person(p.id,p.alias,p.sharing,
-            online&&!failed&&!protectedSession&&p.seen+LIFETIME>now?p.incoming:CLEAR,p.approved,
+            online&&!failed&&!protectedSession&&p.activeAt+LIFETIME>now?p.incoming:CLEAR,p.approved,
             online&&!failed&&!protectedSession&&p.sharing&&current(now)&&p.outgoing==state&&now-p.sent<LIFETIME
                 &&p.retryKind==0?p.outgoing:CLEAR,
             !failed&&!protectedSession&&p.sharing&&current(now)?p.sent:0,p.retryKind!=0)).toList();
         boolean issuer=pending!=null&&pending.issuer;
         View v=new View(list,issuer&&pending.in==null?"orbit1-"+format(pending.t):"",
             pending==null?"":pending.check,issuer,pending==null?0:expiry(pending.t),
-            online,notice,Math.max(0,212-attempts.size()),failed);
+            online,notice,Math.max(0,212-attempts.size()),failed,online&&!protectedSession&&now<reconnectUntil);
         if(!v.equals(previous)){previous=v;render.accept(v);}
     }
     void begin(String invite,String name){
@@ -229,13 +257,17 @@ final class Peers {
         if(save())for(Contact c:List.copyOf(people))publish(c,clock.getAsLong());
         update();
     }
-    void protection(boolean value){
-        if(protectedSession==value||closing)return;
+    void protection(boolean value){protection(value,false,System.nanoTime());}
+    void protection(boolean value,boolean wake,long boundary){
+        if(closing||failed||protectedSession==value&&(value||!wake))return;
         protectedSession=value;
-        resumedAt=clock.getAsLong();
-        for(Contact c:people){c.incoming=CLEAR;withdraw(c);}
+        reconnectUntil=0;
+        for(Contact c:people){
+            c.disconnected();withdraw(c);
+        }
         // Only a fresh sample after unlocking may advertise a live state.
         refresh(CLEAR);
+        if(!value&&(!people.isEmpty()||pending!=null))relay.resume(boundary);
     }
     void remove(UUID id){
         for(Contact p:List.copyOf(people))if(p.id.equals(id)){
@@ -271,7 +303,7 @@ final class Peers {
                 if(f.kind()==REMOVE){
                     people.remove(c);notice="Arkadaşlık sona erdi.";save();subscribe();
                 }else if(f.kind()>=WORK){
-                    c.seen=f.at();c.incoming=!protectedSession&&online&&f.at()>=resumedAt?f.kind():CLEAR;save();
+                    c.receive(f,relay.serviceTime(),!protectedSession&&online);save();
                 }
             }
         }catch(Exception ignored){/* Invalid, expired or replayed envelope. */}

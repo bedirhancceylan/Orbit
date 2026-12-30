@@ -157,7 +157,9 @@ final class Strings {
         labels.put("Durdu ·","Paused ·");
         labels.put("Durdurana kadar","Until stopped");
         labels.put("Durum 5 dakika geçerlidir. Ücretsiz aktarımın kotası vardır.","Status lasts 5 minutes. The free relay has a quota.");
-        labels.put("Durum bilinmiyor","Status unknown");
+        labels.put("Güncel durum yok","No current status");
+        labels.put("Bağlantı geri geldi.","Reconnected.");
+        labels.put("Yeni durumun görünmesi birkaç dakika sürebilir.","It may take a few minutes for a new status to appear.");
         labels.put("Durumumu paylaş","Share my status");
         labels.put("Dönen küp","Spinning cube");
         labels.put("Dönüşüm","Conversion");
