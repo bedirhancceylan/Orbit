@@ -13,7 +13,7 @@ codesign --verify --deep --strict --all-architectures "$app"
 for binary in MacOS/Orbit Helpers/OrbitRelease Helpers/OrbitBusy; do
     file="$app/Contents/$binary"
     [[ -x "$file" && ! -L "$file" ]]
-    for arch in arm64 x86_64; do xcrun lipo -verify_arch "$arch" "$file"; done
+    for arch in arm64 x86_64; do xcrun lipo "$file" -verify_arch "$arch"; done
 done
 work="$(mktemp -d -t OrbitPrepare)"
 trap 'rm -rf -- "$work"' EXIT

@@ -358,7 +358,7 @@ def validate(app, commit=None, *, require_handoff=False):
     if require_handoff and info.get("OrbitDeveloperHandoff") != "1":
         raise Problem("Yeni paket güvenli oturum devrini desteklemiyor.")
     for arch in ("arm64", "x86_64"):
-        run("/usr/bin/xcrun", "lipo", "-verify_arch", arch, app / "Contents/MacOS/Orbit",
+        run("/usr/bin/xcrun", "lipo", app / "Contents/MacOS/Orbit", "-verify_arch", arch,
             error=f"Orbit paketinde {arch} doğrulanamadı.")
     return info
 

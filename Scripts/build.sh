@@ -45,7 +45,8 @@ for arch in arm64 x86_64; do
       "${desk_sources[@]}" -o "$slice/Orbit"
 done
 xcrun lipo -create "$build/arm64/Orbit" "$build/x86_64/Orbit" -output "$app/Contents/MacOS/Orbit"
-for arch in arm64 x86_64; do xcrun lipo -verify_arch "$arch" "$app/Contents/MacOS/Orbit"; done
+# Older lipo consumes every argument after -verify_arch as an architecture.
+for arch in arm64 x86_64; do xcrun lipo "$app/Contents/MacOS/Orbit" -verify_arch "$arch"; done
 xcrun vtool -show-build "$app/Contents/MacOS/Orbit"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 if [[ ${1:-} == --developer ]]; then
