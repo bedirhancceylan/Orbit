@@ -153,13 +153,14 @@ struct StudyGoalRing: View {
                         .lineLimit(1).minimumScaleFactor(0.7).frame(width: 32)
                         .contentTransition(reduced || still ? .identity : .numericText())
                 }
-                StudyBurst(phase: burst)
             } else {
                 Circle().strokeBorder(Self.mint.opacity(0.7), style: .init(lineWidth: 1.5, dash: [3, 3]))
                 Image(systemName: "target").font(.system(size: 17, weight: .medium)).foregroundStyle(Self.mint)
             }
         }
         .frame(width: 42, height: 42)
+        // The sparks fly past the ring and must not take part in its size.
+        .overlay { StudyBurst(phase: burst) }
         .scaleEffect(1 + 0.12 * sin(min(1, burst) * .pi))
         .onChange(of: Moment(identity: identity, reached: progress?.reached == true)) { old, new in
             guard !reduced, !still, Self.celebrates(old.reached, new.reached, same: old.identity == new.identity) else { return }

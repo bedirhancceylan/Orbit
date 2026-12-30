@@ -91,12 +91,9 @@ struct ReleaseNoticeView: View {
         let style = ShellStyle(scheme)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 42, height: 42).accessibilityHidden(true)
+                Image(nsImage: OrbitMark.icon).resizable().frame(width: 42, height: 42).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text(title).font(.system(size: 15, weight: .bold))
-                        if let number { Text(number).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(style.muted) }
-                    }.lineLimit(1)
+                    Text(title).font(.system(size: 15, weight: .bold)).lineLimit(1)
                     Text(detail).font(.system(size: 12.5)).foregroundStyle(style.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -107,7 +104,7 @@ struct ReleaseNoticeView: View {
                 }
             }
             list(style)
-            if working { progress(style) } else { commands }
+            if working { progress(style) } else { commands(style) }
         }
         .padding(16)
         .frame(width: 340)
@@ -169,8 +166,9 @@ struct ReleaseNoticeView: View {
         }.frame(minHeight: 32).accessibilityElement(children: .combine)
     }
 
-    private var commands: some View {
+    private func commands(_ style: ShellStyle) -> some View {
         HStack(spacing: 8) {
+            if let number { Text(number).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(style.muted).lineLimit(1) }
             Spacer(minLength: 0)
             if number != nil && (model.news == .closed || model.news == .unavailable) {
                 Button(orbitText("Yenilikler", "What’s New")) { desk.showReleaseNews() }.buttonStyle(ShellButton(.secondary))

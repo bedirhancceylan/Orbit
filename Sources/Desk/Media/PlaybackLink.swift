@@ -17,7 +17,7 @@ enum PlaybackLink: Equatable {
     var note: String? {
         switch self {
         case .changing: return orbitText("Sıradaki parça…", "Next track…")
-        case .reconnecting: return orbitText("Yeniden bağlanıyor…", "Reconnecting…")
+        case .reconnecting: return orbitText("Bağlanıyor…", "Reconnecting…")
         default: return nil
         }
     }

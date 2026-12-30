@@ -6,7 +6,6 @@ import UniformTypeIdentifiers
 /// are drawn on a queue of their own, so the desktop and the catalog keep
 /// responding. One stalled request holds one thread and nothing else.
 enum FileIcons {
-    private struct Source:@unchecked Sendable {let image:NSImage}
     private static let queue=DispatchQueue(label:"Orbit.icons",qos:.userInitiated)
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
@@ -20,13 +19,13 @@ enum FileIcons {
     }
     static func cached(_ key:String)->CGImage? {cache.object(forKey:key as NSString)}
 
-    @MainActor static func load(_ path:String,byType:Bool) async->CGImage? {
+    static func load(_ path:String,byType:Bool) async->CGImage? {
         let type=UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data
-        // This only names the icon. Drawing it asks the service.
-        let source=Source(image:byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:path))
         return await draw(key(path,byType:byType)) {
+            // Even naming the first icon waits for the service.
+            let source=byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:path)
             var rect=CGRect(x:0,y:0,width:128,height:128)
-            return source.image.cgImage(forProposedRect:&rect,context:nil,hints:nil)
+            return source.cgImage(forProposedRect:&rect,context:nil,hints:nil)
         }
     }
     static func draw(_ key:String,_ make:@escaping @Sendable ()->CGImage?) async->CGImage? {

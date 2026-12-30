@@ -69,4 +69,9 @@ hand key 103; sleep 3; shot 07-show-desktop; hand list > "$out/07-show-desktop.t
 open -a 'Mission Control'; sleep 3; shot 08-mission-control; hand list > "$out/08-mission-control.txt"; hand key 53
 echo '== panels'; for f in 01-panels 03-gallery 06-after 07-show-desktop 08-mission-control; do echo "-- $f"; grep '^panels' "$out/$f.txt"; done
 echo '== system'; log show --last 3m --style compact --predicate '(process == "chronod" OR process == "pkd" OR process == "NotificationCenter" OR process == "amfid" OR process == "kernel" OR process == "syspolicyd" OR process == "OrbitProbeWidgets") AND eventMessage CONTAINS[c] "orbit"' 2>/dev/null | cut -c1-400 | tee "$out/system.log" | tail -60
-kill "$panels"; pkill -x 'Orbit Probe'; true
+kill "$panels"; pkill -x 'Orbit Probe'
+# Artifact stores are not reachable from everywhere. Small copies in the log are.
+for f in 03-gallery-4 04-search 05-chosen 06-after; do
+    sips -s format jpeg -s formatOptions 35 -Z 900 "$out/$f.png" --out "$work/$f.jpg" > /dev/null 2>&1 && { echo "== image $f"; base64 -i "$work/$f.jpg" | fold -w 4000; echo "== end"; }
+done
+true

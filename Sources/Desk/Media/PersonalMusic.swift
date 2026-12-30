@@ -106,7 +106,7 @@ extension PersonalMusicIssue {
     /// The one step that solves it.
     func remedy(_ source: PersonalMusicSource) -> String {
         switch self {
-        case .inactive: return orbitText("\(source.rawValue) uygulamasını aç", "Open \(source.rawValue)")
+        case .inactive: return orbitText(source == .spotify ? "Spotify’ı aç" : "Music’i aç", "Open \(source.rawValue)")
         case .needsPermission: return orbitText("İzin ver", "Allow access")
         case .denied: return orbitText("Ayarları aç", "Open Settings")
         case .unavailable, .stale, .seekRejected: return orbitText("Yeniden dene", "Retry")
