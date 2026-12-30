@@ -497,7 +497,7 @@ struct SourceTile: View {
             HStack {
                 if tile.isPreview {
                     Text(needsPlace ? (tile.kind == .radar ? "München":"Rettenberg") :
-                        (tile.kind == .stocks ? "EX":tile.kind == .crypto ? "EX-USD":hint.example))
+                        (tile.kind == .stocks ? FinanceExamples.stock.code:tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example))
                         .font(.system(size:13,weight:.medium)).frame(maxWidth:.infinity,alignment:.leading)
                 } else if needsPlace {
                     PlaceChooser(current: tile.sourcePlace) { match in
@@ -605,7 +605,7 @@ struct SourceTile: View {
 
     @ViewBuilder private func content(_ d: Reading) -> some View {
         if !d.rates.isEmpty {
-            SourceConverter(data:d)
+            SourceConverter(data:d,preview:tile.isPreview)
         } else if !d.ticks.isEmpty {
             SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
         } else if !d.matches.isEmpty {
@@ -777,7 +777,15 @@ private struct SourceRadar:View {
 private struct SourceConverter:View {
     let data:Reading
     @State private var inputFormat = OrbitFormat.current
-    @State private var amount="1"
+    let preview:Bool
+    @State private var amount:String
+
+    init(data:Reading,preview:Bool) {
+        self.data=data
+        self.preview=preview
+        _amount=State(initialValue:preview ? OrbitFormat.current.number(FinanceExamples.amount,digits:2):"1")
+        _to=State(initialValue:preview ? "USD":nil)
+    }
     @State private var from:String?
     @State private var to:String?
     @FocusState private var editing:Bool
@@ -787,7 +795,7 @@ private struct SourceConverter:View {
     private var converted:String {
         guard let value=SourceFormatting.amount(amount,format:inputFormat),
               let result=data.converted(value,from:source,to:destination) else {return "–"}
-        return SourceFormatting.number(result,format:.current,digits:2...5)
+        return SourceFormatting.number(result,format:.current,digits:preview ? 2...2:2...5)
     }
     var body:some View {
         VStack(spacing:10) {
@@ -807,6 +815,9 @@ private struct SourceConverter:View {
                 Text(converted).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,alignment:.leading)
                 picker(orbitText("Hedef","To"),selection:Binding(get:{destination},set:{to=$0}))
             }
+            if preview && source=="EUR" && destination=="USD" {
+                Text(verbatim:FinanceExamples.unitRate(.current)).font(.caption)
+            }
             if let date=SourceFormatting.day(data.sub) {
                 Text(orbitText("Kur tarihi ","Rate date ")+OrbitFormat.current.date(date,zone:.gmt,template:"d MMM y"))
                     .font(.caption).foregroundStyle(.secondary)
@@ -825,7 +836,7 @@ private struct SourceConverter:View {
     private func reformat() {
         guard let value=SourceFormatting.amount(amount,format:inputFormat) else {return}
         inputFormat = .current
-        amount=SourceFormatting.number(value,format:inputFormat,digits:0...15)
+        amount=SourceFormatting.number(value,format:inputFormat,digits:preview ? 2...15:0...15)
     }
 }
 
@@ -932,7 +943,7 @@ private struct SourceMarket:View {
 
 
 /// Synthetic, in-memory examples for the catalog. No feed, profile or location is consulted.
-private enum SourceExamples {
+enum SourceExamples {
     static func reading(_ kind:Kind) -> Reading? {
         let t=Date(timeIntervalSince1970:1798192800)
         switch kind {
@@ -970,18 +981,9 @@ private enum SourceExamples {
                 .init(home:"Deniz",away:"Poyraz",time:t,score:nil,postponed:false,finished:false)]
             return value
         case .currencies:
-            return Reading(headline:"1 EUR",sub:"2026-12-25",symbol:"eurosign.circle",rates:["EUR":1,"USD":4])
-        case .stocks,.crypto:
-            let crypto=kind == .crypto
-            var value=Reading(headline:OrbitFormat.current.number(24.2,digits:2),
-                              sub:crypto ? "EX-USD · –":"EX · USD · –",symbol:"minus")
-            let prices=[20.0,21,20,22,23,23,22,24.2]
-            value.ticks=prices.enumerated().map {i,v in
-                let step = i < 4 ? i-9:i-7
-                return PriceSample(id:i,segment:i<4 ? 0:1,price:v,date:t.addingTimeInterval(Double(step)*(crypto ? 3600:300)))
-            }
-            value.marketTime=t
-            return value
+            return FinanceExamples.currency
+        case .stocks:return FinanceExamples.stock.reading
+        case .crypto:return FinanceExamples.crypto.reading
         default:return nil
         }
     }

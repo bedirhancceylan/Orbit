@@ -203,7 +203,8 @@ struct PersonalPrice: View {
     private func chart(_ model: PersonalStock, phase: Double) -> some View {
         let tone = FinanceTone(percent: model.changeUnavailable == true ? 0 : model.percent)
         let format = FinanceFormat(english: OrbitLanguage.english)
-        let price = format.price(model.price, unit: model.unit)
+        let price = tile.isPreview && tile.options["pDecline"] != "1"
+            ? FinanceExamples.stock.personalPrice(.current) : format.price(model.price, unit: model.unit)
         let missing = model.changeUnavailable == true
         let movement = missing ? "—" : format.change(model.percent)
         return HStack(spacing: 2) {
@@ -221,7 +222,7 @@ struct PersonalPrice: View {
                         .monospacedDigit().minimumScaleFactor(0.65)
                 }.foregroundStyle(tone.bright)
             }.frame(width: 108, alignment: .leading)
-            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview,
+            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil,
                          timeline: model.timeline)
                 .frame(width: 114, height: tile.isPreview ? 88 : 77).allowsHitTesting(false)
         }

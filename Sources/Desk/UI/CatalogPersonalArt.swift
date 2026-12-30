@@ -667,12 +667,12 @@ extension CatalogPersonalArt {
                 Text("1 EUR").font(.system(size:18,weight:.semibold)).foregroundStyle(Color.yellow)
             }.frame(width: 92)
             VStack(spacing: 4) {
-                cpRate("USD", format.number(1.1389, digits:4), .blue)
+                cpRate("USD", format.number(FinanceExamples.usd, digits:4), .blue)
                 Divider()
-                cpRate("GBP", format.number(0.8552, digits:4), .pink)
+                cpRate("GBP", format.number(FinanceExamples.gbp, digits:4), .pink)
                 Divider()
-                cpRate("CHF", format.number(0.9284, digits:4), .red)
-                Text(orbitText("ECB · 18 Ara","ECB · Dec 18"))
+                cpRate("CHF", format.number(FinanceExamples.chf, digits:4), .red)
+                Text(verbatim:format.date(FinanceExamples.midnight,zone:.gmt,template:"d MMM"))
                     .font(.system(size:12,weight:.medium)).foregroundStyle(cpSub)
                     .frame(maxWidth:.infinity,alignment:.trailing)
             }.frame(width:168)
@@ -694,26 +694,24 @@ extension CatalogPersonalArt {
 
     var stock: some View {
         let format = OrbitFormat.current
+        let series=FinanceExamples.stock
         return VStack(spacing: 9) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("AAPL").font(.system(size:19,weight:.bold))
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(verbatim: format.number(222.22,digits:2)).font(.system(size:32,weight:.bold,design:.rounded))
-                        Text("USD").font(.system(size:12,weight:.semibold)).foregroundStyle(cpSub)
-                    }.lineLimit(1).minimumScaleFactor(0.86)
+                    Text(verbatim:series.code).font(.system(size:19,weight:.bold))
+                    Text(verbatim:series.personalPrice(format))
+                        .font(.system(size:27,weight:.bold,design:.rounded))
+                        .lineLimit(1).minimumScaleFactor(0.80)
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.up.right")
-                        Text(verbatim: "+" + format.percent(3.84,digits:2))
+                        Text(verbatim: "+" + format.percent(series.change,digits:2))
                     }.foregroundStyle(cpMint).font(.system(size:18,weight:.bold))
                 }.frame(width:147,alignment:.leading)
                 cpTrace.frame(width:124,height:90)
             }
-            HStack {
-                Text("Yahoo Finance")
-                Spacer()
-                Text(verbatim: orbitText("18 Ara · ","Dec 18 · ") + format.time(Date(timeIntervalSince1970: 57600), zone: TimeZone(secondsFromGMT:0)!))
-            }.font(.system(size:12,weight:.medium)).foregroundStyle(cpSub)
+            Text(verbatim:format.date(series.close,zone:.gmt,template:"d MMM")+" · "+format.time(series.close,zone:.gmt))
+                .font(.system(size:12,weight:.medium)).foregroundStyle(cpSub)
+                .frame(maxWidth:.infinity,alignment:.trailing)
         }.frame(width:277).frame(width:320,height:168)
     }
 
@@ -721,22 +719,22 @@ extension CatalogPersonalArt {
         let stroke = cpMint
         let highlight = cpPulse
         return Canvas { context, size in
-            let samples: [CGFloat] = [0.37,0.16,0.17,0.12,0.18,0.28,0.27,0.33,0.47,0.61,0.59,0.49,0.45,
-                0.42,0.37,0.29,0.39,0.53,0.54,0.46,0.51,0.63,0.71,0.76,0.88,0.92]
-            let dx = (size.width - 10) / CGFloat(samples.count-1)
-            var line = Path()
-            var endpoint = CGPoint.zero
-            for (i, sample) in samples.enumerated() {
-                endpoint = CGPoint(x:2 + CGFloat(i)*dx,y:size.height*(1-sample))
-                if i == 0 { line.move(to:endpoint) } else { line.addLine(to:endpoint) }
+            let quote=PersonalSamples.rising
+            let box=CGRect(x:2,y:0,width:size.width-10,height:size.height)
+            let runs=FinanceTrace.runs(quote.samples,in:box,timeline:quote.timeline)
+            guard let endpoint=runs.last?.last else {return}
+            for run in runs {
+                guard let first=run.first,let last=run.last else {continue}
+                var line=Path()
+                line.addLines(run)
+                var area=line
+                area.addLine(to:CGPoint(x:last.x,y:box.maxY))
+                area.addLine(to:CGPoint(x:first.x,y:box.maxY))
+                area.closeSubpath()
+                context.fill(area, with:.linearGradient(Gradient(colors:[stroke.opacity(0.48), .clear]),
+                    startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
+                context.stroke(line,with:.color(stroke),style:StrokeStyle(lineWidth:2.3,lineCap:.round,lineJoin:.round))
             }
-            var area = line
-            area.addLine(to:CGPoint(x:endpoint.x,y:size.height))
-            area.addLine(to:CGPoint(x:2,y:size.height))
-            area.closeSubpath()
-            context.fill(area, with:.linearGradient(Gradient(colors:[stroke.opacity(0.48), .clear]),
-                startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
-            context.stroke(line,with:.color(stroke),style:StrokeStyle(lineWidth:2.3,lineCap:.round,lineJoin:.round))
             for radius in [CGFloat(7), CGFloat(4), CGFloat(1.8)] {
                 let bounds = CGRect(x:endpoint.x-radius,y:endpoint.y-radius,width:radius*2,height:radius*2)
                 let color:Color = radius > 5 ? stroke.opacity(0.18) : radius < 2 ? .white : stroke

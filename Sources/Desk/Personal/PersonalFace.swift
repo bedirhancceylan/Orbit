@@ -11,10 +11,9 @@ enum PersonalSamples {
     static let files = ["Invoice.pdf", "Lake.jpg", "Ideas.md"]
     static let clipboard = ["See you at 6 by the lake", "example.org"]
     static let audio = ("AirPods Pro","Bluetooth",62)
-    static let rates = ["EUR":1.0, "USD":1.1389, "GBP":0.8552, "CHF":0.9284]
-    static let rising = PersonalStock(code: "AAPL", unit: "USD", price: 222.22, percent: 3.84,
-        samples: [0.37,0.16,0.17,0.12,0.18,0.28,0.27,0.33,0.47,0.61,0.59,0.49,0.45,0.42,0.37,0.29,0.39,0.53,0.54,0.46,0.51,0.63,0.71,0.76,0.88,0.92])
-    static let falling = PersonalStock(code: "AAPL", unit: "USD", price: 211.40, percent: -1.22,
+    static let rates = FinanceExamples.rates
+    static var rising:PersonalStock { PersonalStock.reading(FinanceExamples.stock.reading)! }
+    static let falling = PersonalStock(code: "EX", unit: "USD", price: 211.40, percent: -1.22,
         samples: [0.65,0.67,0.73,0.64,0.67,0.76,0.81,0.62,0.66,0.60,0.64,0.48,0.35,0.39,0.42,0.30,0.33,0.26,0.27,0.24,0.16,0.24,0.12])
 }
 

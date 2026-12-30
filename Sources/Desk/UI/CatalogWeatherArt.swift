@@ -417,43 +417,52 @@ struct CatalogWeatherArt: View {
     }
 
     private var currency: some View {
-        VStack(spacing:6) {
-            HStack {Text("EUR").foregroundStyle(dim); Spacer();headline(format.number(2.5,digits:2),32)}
+        let amount=FinanceExamples.amount
+        return VStack(spacing:6) {
+            HStack {Text("EUR").foregroundStyle(dim); Spacer();headline(format.number(amount,digits:2),32)}
             HStack {Image(systemName:"arrow.up.arrow.down").foregroundStyle(mint);Rectangle().fill(.white.opacity(0.15)).frame(height:1)}
-            HStack {Text("USD").foregroundStyle(dim); Spacer();headline(format.number(10,digits:2),32).foregroundStyle(mint)
+            HStack {Text("USD").foregroundStyle(dim); Spacer();headline(format.number(amount*FinanceExamples.usd,digits:2),32).foregroundStyle(mint)
                     .background(highlight(mint).padding(.horizontal,-6))}
             HStack {
-                Text("1 EUR = 4 USD")
+                Text(verbatim:FinanceExamples.unitRate(format))
                 Spacer()
-                Text(orbitText("25 Ara","Dec 25"))
+                Text(verbatim:format.date(FinanceExamples.midnight,zone:.gmt,template:"d MMM y"))
             }.foregroundStyle(dim).font(.caption)
         }.frame(width:272)
     }
 
     private func market(crypto:Bool) -> some View {
         let color=crypto ? gold:mint
+        let series=crypto ? FinanceExamples.crypto:FinanceExamples.stock
         return VStack(spacing:7) {
             HStack(alignment:.firstTextBaseline) {
                 VStack(alignment:.leading,spacing:2) {
-                    Text(crypto ? "EX-USD":"EX · USD").foregroundStyle(dim)
-                    headline(format.number(crypto ? 26.4:24.2,digits:2),29)
+                    Text(verbatim:series.code+(crypto ? "":" · USD")).foregroundStyle(dim)
+                    headline(format.number(series.price,digits:2),29)
                 }
                 Spacer()
-                Text("+"+format.percent(crypto ? 10:5.22,digits:2)).foregroundStyle(color)
+                Text("+"+format.percent(series.change,digits:2)).foregroundStyle(color)
                     .background(highlight(color).padding(-5))
             }
             Canvas {context,size in
-                let values:[Double] = crypto ? [0.65,0.59,0.73,0.49,0.36,0.31,0.4,0.52,0.43,0.48,0.19,0.08] : [0.8,0.67,0.7,0.48,0.57,0.23,0.39,0.33,0.23,0.39,0.24,0.15]
+                let ticks=series.ticks
+                let values=ticks.map(\.price)+[series.previous]
+                guard let low=values.min(),let high=values.max(),high>low,
+                      let last=ticks.last,last.id>0 else {return}
+                func y(_ value:Double)->CGFloat {4+(size.height-8)*(high-value)/(high-low)}
                 if !crypto {
+                    let baseline=y(series.previous)
                     var base=Path()
-                    base.move(to:.init(x:0,y:42));base.addLine(to:.init(x:size.width,y:42))
+                    base.move(to:.init(x:0,y:baseline));base.addLine(to:.init(x:size.width,y:baseline))
                     context.stroke(base,with:.color(dim.opacity(0.62)),style:.init(lineWidth:1,dash:[4,4]))
                 }
                 var line=Path()
-                for (i,v) in values.enumerated() {
-                    let point=CGPoint(x:4+CGFloat(i)*(size.width-8)/CGFloat(values.count-1),y:v*size.height)
-                    if i==0 || (!crypto && i==7) {line.move(to:point)} else {line.addLine(to:point)}
-                    if i==values.count-1 || (crypto && i==0) {
+                var previous:Int?
+                for tick in ticks {
+                    let point=CGPoint(x:4+CGFloat(tick.id)*(size.width-8)/CGFloat(last.id),y:y(tick.price))
+                    if previous != tick.segment {line.move(to:point)} else {line.addLine(to:point)}
+                    previous=tick.segment
+                    if tick.id==last.id || (crypto && tick.id==0) {
                         context.fill(Path(ellipseIn:CGRect(x:point.x-3.5,y:point.y-3.5,width:7,height:7)),with:.color(color))
                     }
                 }
@@ -462,7 +471,7 @@ struct CatalogWeatherArt: View {
             HStack {
                 Text(crypto ? format.duration(minutes:1440):clock(10))
                 Spacer()
-                Text(clock(crypto ? 18:16))
+                Text(verbatim:format.date(series.close,zone:.gmt,template:"d MMM")+" · "+format.time(series.close,zone:.gmt))
             }.font(.caption).foregroundStyle(dim)
         }.frame(width:278)
     }
