@@ -70,10 +70,35 @@ final class CardStateTests: XCTestCase {
             let now = Double(rates.count)
             return Frame(samples: list.filter { $0.end > now - 30 }, now: now, status: status, minute: list, link: link)
         }
-        let page = (0..<60).map { i -> (Double, Double) in (i % 14 == 3 ? 38 : i % 14 == 4 ? 12 : 0.4, i % 14 == 3 ? 1.1 : 0.05) }
-        let download = (0..<60).map { i -> (Double, Double) in i < 20 ? (0.2, 0.05) : (620 + 160 * sin(Double(i) / 3), 9 + 2 * cos(Double(i) / 2)) }
-        let upload = (0..<60).map { i -> (Double, Double) in (1.2 + sin(Double(i) / 4), 34 + 9 * sin(Double(i) / 5)) }
-        let spike = (0..<60).map { i -> (Double, Double) in i == 40 ? (900, 20) : (0.30 + 0.12 * sin(Double(i)), 0.08) }
+        // One statement per value keeps the type checker fast.
+        func series(_ rate: (Int, Double) -> (Double, Double)) -> [(Double, Double)] {
+            var list = [(Double, Double)]()
+            for i in 0..<60 { list.append(rate(i, Double(i))) }
+            return list
+        }
+        let page = series { i, _ in
+            let step = i % 14
+            if step == 3 { return (38, 1.1) }
+            return (step == 4 ? 12 : 0.4, 0.05)
+        }
+        let download = series { i, t in
+            if i < 20 { return (0.2, 0.05) }
+            let down: Double = 620 + 160 * sin(t / 3), up: Double = 9 + 2 * cos(t / 2)
+            return (down, up)
+        }
+        let upload = series { _, t in
+            let down: Double = 1.2 + sin(t / 4), up: Double = 34 + 9 * sin(t / 5)
+            return (down, up)
+        }
+        let spike = series { i, t in
+            if i == 40 { return (900, 20) }
+            let down: Double = 0.30 + 0.12 * sin(t)
+            return (down, 0.08)
+        }
+        let gigabit = series { _, t in
+            let down: Double = 1800 + 300 * sin(t / 4)
+            return (down, 220)
+        }
         for english in [false, true] {
             OrbitLanguage.english = english
             let faces: [(String, Frame)] = [
@@ -81,7 +106,7 @@ final class CardStateTests: XCTestCase {
                 ("Upload with VPN", frame(upload, link: .init(media: [.wifi], vpn: true))), ("Old spike, small traffic", frame(spike)),
                 ("Quiet", frame(Array(repeating: (0, 0), count: 60), status: .quiet)),
                 ("Disconnected", frame(page, link: nil, status: .disconnected)), ("60 s of the page", frame(page).extended),
-                ("60 s with the spike", frame(spike).extended), ("Gigabit", frame((0..<60).map { (1800 + 300 * sin(Double($0) / 4), 220) }))
+                ("60 s with the spike", frame(spike).extended), ("Gigabit", frame(gigabit))
             ]
             try export("network-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168),
                        faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) })
