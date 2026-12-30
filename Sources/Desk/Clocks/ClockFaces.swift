@@ -49,6 +49,8 @@ extension ClockTile {
         } label:{
             Text(time(now)).font(.system(size:101,weight:weight[index/4],design:designs[index%4]))
                 .tracking(-3).lineLimit(1).minimumScaleFactor(0.4).monospacedDigit()
+                .contentTransition(moving ? .numericText():.identity)
+                .animation(moving ? .easeOut(duration:0.18):nil,value:time(now))
                 .frame(width:308,height:120).contentShape(Rectangle())
         }.help(title)
         .contextMenu {
@@ -93,7 +95,7 @@ extension ClockTile {
                             Text(word).font(.system(size:17.6,weight:.bold,design:.monospaced))
                                 .tracking(1.45).lineLimit(1).minimumScaleFactor(0.68)
                                 .foregroundStyle(active ? (i<4 ? C.ice:C.white):C.white.opacity(0.24))
-                                .animation(reduceMotion ? nil:.easeInOut(duration:0.35),value:active)
+                                .animation(moving ? .easeInOut(duration:0.2):nil,value:active)
                         }
                     }.frame(width:311,height:22)
                 }

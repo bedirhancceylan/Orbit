@@ -80,9 +80,14 @@ extension ClockTile {
 
     func world(_ now:Date)->some View {
         let cities=ClockZones.names(tile.options["zones"],preview:tile.isPreview)
+        let reference=ClockReference(instant:now,zone:.current)
         return VStack(spacing:6) {
             HStack {
-                Text(orbitText("Dünya saatleri","World clocks")).clockType(21)
+                VStack(alignment:.leading,spacing:1) {
+                    Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
+                    Text(reference.label(twelveHour:twelveHour))
+                        .clockType(13,C.gray,.medium).help(reference.zone.identifier)
+                }
                 Spacer()
                 if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
             }.frame(height:36)
@@ -91,26 +96,29 @@ extension ClockTile {
                 ClockWorldChooser(tile:tile,cities:cities,replacing:nil)
                 Spacer()
             } else if cities.count<=4 {
-                zones(cities,now:now)
+                zones(cities,reference:reference)
             } else {
-                ScrollView {zones(cities,now:now).scrollTargetLayout()}
+                ScrollView {zones(cities,reference:reference).scrollTargetLayout()}
                     .frame(height:264).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
             }
         }.frame(width:306,height:309,alignment:.top)
     }
 
-    private func zones(_ cities:[String],now:Date)->some View {
-        VStack(spacing:0) {
+    private func zones(_ cities:[String],reference:ClockReference)->some View {
+        let now=reference.instant
+        return VStack(spacing:0) {
             ForEach(cities,id:\.self) {code in
                 let zone=TimeZone(identifier:code)
                 let city=OverlapCity.label(code)
                 HStack(spacing:7) {
                     if let zone {
-                        let delta=ClockZones.description(zone,at:now)
+                        let delta=reference.difference(to:zone)
                         CityDial(date:now,zone:zone).frame(width:44,height:44).accessibilityHidden(true)
                         VStack(alignment:.leading,spacing:4) {
                             Text(city).clockType(16,C.white,.semibold,minimum:0.71).help(city)
                             Text(delta).clockType(13,C.gray,.medium).help(delta)
+                                .contentTransition(moving ? .opacity:.identity)
+                                .animation(moving ? .easeOut(duration:0.18):nil,value:delta)
                         }
                         Spacer(minLength:0)
                         Text(time(now,zone:zone)).clockType(23,C.white,.medium,minimum:0.59)
@@ -120,7 +128,7 @@ extension ClockTile {
                         Spacer(minLength:2)
                         ClockWorldChooser(tile:tile,cities:cities,replacing:code)
                     }
-                    button("minus",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:26) {
+                    button("minus",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
                         tile.options["zones"]=cities.filter{$0 != code}.joined(separator:",")
                     }
                 }.frame(height:66)
@@ -175,6 +183,22 @@ private struct ClockWorldChooser:View {
                 }.frame(height:219)
             }.clockPanel()
         }
+    }
+}
+
+// Snapshot once. A time-zone change must not rebase some rows while the
+// header still shows the old wall clock.
+struct ClockReference {
+    let instant:Date
+    let zone:TimeZone
+
+    func label(twelveHour:Bool)->String {
+        let value=OrbitFormat.current.time(instant,zone:zone,twelveHour:twelveHour)
+        return orbitText("Yerel saat","Local time")+" · "+value
+    }
+
+    func difference(to destination:TimeZone)->String {
+        ClockZones.description(destination,at:instant,relativeTo:zone)
     }
 }
 

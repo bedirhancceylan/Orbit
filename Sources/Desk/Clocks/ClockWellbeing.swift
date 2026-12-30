@@ -45,7 +45,7 @@ extension ClockTile {
         let elapsed=Int(run.elapsed(now))
         let eyes=min(120,max(1,int("eyes",20)))*60
         let stand=min(120,max(1,int("stand",50)))*60
-        return VStack(spacing:14) {
+        return VStack(spacing:11) {
             HStack(spacing:9) {
                 Text(ClockMath.mmss(Double(elapsed))).clockType(34,C.white,.semibold,minimum:0.44)
                 Spacer(minLength:4)
@@ -100,11 +100,16 @@ extension ClockTile {
         HStack(spacing:8) {
             Image(systemName:symbol).font(.system(size:15,weight:.medium)).foregroundStyle(color)
                 .frame(width:19).accessibilityHidden(true)
-            Text(label).clockType(14,C.gray,.medium).frame(width:79,alignment:.leading)
-            ClockRail(fraction:Double(elapsed%period)/Double(period),tint:color,count:24).frame(height:14)
+            VStack(alignment:.leading,spacing:1) {
+                Text(label).clockType(14,C.white)
+                let interval=period/60
+                Text(orbitText("\(interval) dakikada bir",interval==1 ? "Every minute":"Every \(interval) minutes"))
+                    .clockType(12,C.gray,.medium)
+            }.frame(width:106,alignment:.leading)
+            ClockRail(fraction:Double(elapsed%period)/Double(period),tint:color,count:16).frame(height:14)
             Text(ClockMath.mmss(Double(period-elapsed%period)))
                 .clockType(first ? 21:15,first ? color:C.gray).frame(width:74,alignment:.trailing)
-        }.frame(height:23).accessibilityElement(children:.combine)
+        }.frame(height:34).accessibilityElement(children:.combine)
     }
 
     func breathe(_ now:Date)->some View {
@@ -205,7 +210,7 @@ extension ClockTile {
             } label:{
                 ZStack {
                     WaterLevel(fraction:fraction)
-                        .animation(moving ? .easeInOut(duration:0.26):nil,value:fraction)
+                        .animation(moving ? .easeInOut(duration:0.2):nil,value:fraction)
                     Image(systemName:state.completed ? "checkmark":"plus")
                         .font(.system(size:19,weight:.semibold)).foregroundStyle(C.white)
                         .frame(width:35,height:35).background(C.black.opacity(0.86),in:Circle())

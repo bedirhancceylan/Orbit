@@ -2,6 +2,8 @@
 
 Bu sayfa **Saat ve sayaç**, **Günlük**, **Sağlık** ve **3B ve görsel** kategorilerindeki zaman, takvim, mola ve gökyüzü kartlarını anlatır. Hesaplamalar Mac’inde yapılır. Masaüstüne yerleştirdikten sonra ayarları kartın üzerindeki düğmelerden yapabilirsin. Ana sekmedeki Timer için [sayaç ve Ders Odak](Focus.md) rehberine bak.
 
+**Pomodoro** kartında sıradaki molanın süresi seçtiğin ayara ve bulunduğun tura göre değişir. Dördüncü çalışma turunda uzun molanın süresini görürsün. **Dünya saati** listesindeki farklar üstteki yerel saatle aynı ana göre hesaplanır.
+
 ## Yılın ilk günü hangi haftada?
 
 <img src="Showcase/assets/cards/saat-iso.png" width="352" alt="1 Ocak 2027 Cuma günü saat 14.23.16. Kadranın yanında 53. hafta ve ISO etiketi var.">

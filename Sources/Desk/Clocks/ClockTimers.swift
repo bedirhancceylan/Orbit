@@ -3,6 +3,32 @@ import AppKit
 import Engine
 import UniformTypeIdentifiers
 
+// Read the next step from the same second-precision durations as the clock.
+// A short rest after the third focus is not the long rest after the fourth.
+struct ClockPhaseHint {
+    let name:String
+    let seconds:Int
+    let round:Int
+
+    init(_ phase:ClockCycle,focus:Int,rest:Int,long:Int) {
+        round=phase.round+1
+        if !phase.focus {
+            name=orbitText("Odak","Focus")
+            seconds=focus
+        } else if phase.round==3 {
+            name=orbitText("Uzun mola","Long break")
+            seconds=long
+        } else {
+            name=orbitText("Mola","Break")
+            seconds=rest
+        }
+    }
+
+    var duration:String {
+        seconds%60==0 ? OrbitFormat.current.minutes(seconds/60):ClockMath.mmss(Double(seconds))
+    }
+}
+
 struct ClockLaps {
     let totals:[TimeInterval]
     let splits:[TimeInterval]
@@ -176,23 +202,23 @@ extension ClockTile {
 
     func pomodoro(_ now:Date)->some View {
         let current=cycle(now)
+        let hint=ClockPhaseHint(current,focus:tile.phaseSeconds("focus",25),
+                                rest:tile.phaseSeconds("rest",5),long:tile.phaseSeconds("long",15))
         let accent=current.focus ? C.ember:C.mint
         let label=current.focus ? orbitText("Odak","Focus")
             :current.round<3 ? orbitText("Mola","Break"):orbitText("Uzun mola","Long break")
         return HStack(spacing:18) {
             ZStack {
-                let longBreak = !current.focus && current.round==3
-                if !longBreak {PhaseRing(fraction:current.remaining/current.length,accent:accent)}
-                VStack(spacing:6) {
-                    if longBreak {
-                        Image(systemName:"pause.circle.fill").font(.system(size:34,weight:.medium))
-                            .foregroundStyle(accent).accessibilityHidden(true)
-                    }
+                PhaseRing(fraction:current.remaining/current.length,accent:accent)
+                    .animation(moving ? .easeOut(duration:0.18):nil,value:current.focus)
+                VStack(spacing:2) {
                     Text(ClockMath.mmss(current.remaining))
-                        .clockType(longBreak ? 38:33,C.white,.semibold,minimum:0.55).frame(width:longBreak ? 128:102)
+                        .clockType(33,C.white,.semibold,minimum:0.55).frame(width:102)
+                    Text(orbitText("Tur","Round")+" \(hint.round) / 4")
+                        .clockType(13,C.gray,.medium)
                 }
             }.frame(width:131,height:131)
-            VStack(alignment:.leading,spacing:15) {
+            VStack(alignment:.leading,spacing:9) {
                 HStack(spacing:4) {
                     Text(label).clockType(21,accent)
                     Spacer(minLength:0)
@@ -205,8 +231,15 @@ extension ClockTile {
                     ForEach(0..<4) {i in
                         Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
                     }
-                }.accessibilityElement().accessibilityLabel(orbitText("Tur","Round"))
-                    .accessibilityValue("\(current.round+1) / 4")
+                }.accessibilityHidden(true)
+                HStack(spacing:5) {
+                    Image(systemName:"arrow.right").font(.system(size:12,weight:.bold))
+                        .foregroundStyle(accent).accessibilityHidden(true)
+                    Text(hint.name).clockType(14,C.gray,.medium)
+                    Spacer(minLength:0)
+                    Text(hint.duration).clockType(14,C.white)
+                }.accessibilityElement(children:.combine)
+                    .accessibilityLabel(orbitText("Sonraki aşama","Next phase")+" · "+hint.name+" · "+hint.duration)
                 HStack {
                     controls(accent,size:39)
                     Spacer()
@@ -244,6 +277,8 @@ extension ClockTile {
                             VStack(spacing:0) {
                                 Text(main ? String(state.values[i]):String(format:"%02d",state.values[i]))
                                     .clockType(main ? 43:25,main ? C.white:C.gray,.semibold,minimum:0.42)
+                                    .contentTransition(moving ? .numericText(countsDown:true):.identity)
+                                    .animation(moving ? .easeOut(duration:0.18):nil,value:state.values[i])
                                     .frame(height:main ? 50:36)
                                 Text(state.name(i)).clockType(13,main ? C.gold:C.gray,.medium)
                             }.frame(maxWidth:.infinity)
@@ -402,7 +437,8 @@ private struct PhaseRing:View {
                 var path=Path()
                 path.move(to:point(radius-(i%5==0 ? 11:7)))
                 path.addLine(to:point(radius))
-                let color=Double(i)<fraction*60 ? accent:ClockInk.track
+                let coverage=min(1,max(0,fraction*60-Double(i)))
+                let color=coverage>0 ? accent.opacity(0.36+coverage*0.64):ClockInk.track
                 ctx.stroke(path,with:.color(color),style:StrokeStyle(lineWidth:i%5==0 ? 3.5:2.1,lineCap:.round))
             }
         }.accessibilityHidden(true)
