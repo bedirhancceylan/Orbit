@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import SystemConfiguration
 
 extension SystemReadings.Network {
     static func isCarrier(_ name: String) -> Bool {
@@ -19,6 +20,7 @@ extension SystemReadings.Network {
         }
         defer { freeifaddrs(head) }
         var active = Set<String>()
+        var tunnel = false
         var fallback = [String: Counts]()
         var cursor: UnsafeMutablePointer<ifaddrs>? = head
         while let current = cursor {
@@ -27,7 +29,12 @@ extension SystemReadings.Network {
             let flags = UInt32(IFF_UP | IFF_RUNNING)
             guard item.ifa_flags & flags == flags, let p = item.ifa_addr else { continue }
             let name = String(cString: item.ifa_name)
-            guard isCarrier(name) else { continue }
+            guard isCarrier(name) else {
+                // macOS keeps tunnels of its own without an IPv4 address. A
+                // VPN has one. Its bytes already pass through a carrier.
+                if isTunnel(name), Int32(p.pointee.sa_family) == AF_INET { tunnel = true }
+                continue
+            }
             switch Int32(p.pointee.sa_family) {
             case AF_INET:
                 // Only the existing standalone network tool displays the local IPv4. Ignore a self-assigned v4
@@ -59,6 +66,7 @@ extension SystemReadings.Network {
             }
         }
         guard !active.isEmpty else { return result }
+        result.link = .init(media: Set(active.map(NetworkMedia.shared.medium)).sorted(), vpn: tunnel)
         for name in active {
             guard let narrow = fallback[name], narrow.index != 0 else {
                 result.failed = true
@@ -67,6 +75,10 @@ extension SystemReadings.Network {
             result.interfaces[name] = readCounters(index: narrow.index) ?? narrow
         }
         return result
+    }
+
+    static func isTunnel(_ name: String) -> Bool {
+        ["utun", "ppp", "ipsec", "tun", "tap"].contains { name.hasPrefix($0) }
     }
 
     /// Use the public, per-interface 64-bit MIB. On some releases
@@ -80,5 +92,29 @@ extension SystemReadings.Network {
         var size = MemoryLayout<ifmibdata>.size
         guard sysctl(&keys, 6, &row, &size, nil, 0) == 0, size == MemoryLayout<ifmibdata>.size else { return nil }
         return Counts(inbound: row.ifmd_data.ifi_ibytes, outbound: row.ifmd_data.ifi_obytes, index: index)
+    }
+}
+
+/// Names of interfaces do not say what they are. Ask macOS once per name.
+final class NetworkMedia: @unchecked Sendable {
+    static let shared = NetworkMedia()
+    private let lock = NSLock()
+    private var known: [String: NetworkLink.Medium] = [:]
+
+    func medium(_ name: String) -> NetworkLink.Medium {
+        if name.hasPrefix("pdp_ip") { return .mobile }
+        lock.lock()
+        defer { lock.unlock() }
+        if let value = known[name] { return value }
+        for case let item as SCNetworkInterface in SCNetworkInterfaceCopyAll() as NSArray {
+            guard let bsd = SCNetworkInterfaceGetBSDName(item) as String? else { continue }
+            let type = SCNetworkInterfaceGetInterfaceType(item) as String?
+            known[bsd] = type == kSCNetworkInterfaceTypeIEEE80211 as String ? .wifi
+                : type == kSCNetworkInterfaceTypeEthernet as String ? .ethernet : .other
+        }
+        // An adapter that macOS does not list is still an adapter.
+        let value = known[name] ?? .ethernet
+        known[name] = value
+        return value
     }
 }

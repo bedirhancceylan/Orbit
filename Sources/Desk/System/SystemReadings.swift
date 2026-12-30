@@ -138,6 +138,7 @@ enum SystemReadings {
         var ip: String?
         var uptime: TimeInterval?
         var failed = false
+        var link: NetworkLink?
 
         func elapsed(since previous: Self) -> TimeInterval? {
             let wall = when - previous.when

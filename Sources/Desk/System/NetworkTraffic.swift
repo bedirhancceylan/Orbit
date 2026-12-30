@@ -14,9 +14,11 @@ struct NetworkRatePair: Equatable {
         }
         let unit: String, factor: Double
         if bits {
-            let small = sample.peak > 0 && sample.peak < 1
-            unit = small ? "kbps" : "Mbps"
-            factor = small ? 1000 : 1
+            switch sample.peak {
+            case 1000...: unit = "Gbps"; factor = 0.001
+            case let peak where peak > 0 && peak < 1: unit = "kbps"; factor = 1000
+            default: unit = "Mbps"; factor = 1
+            }
         } else {
             switch sample.peak * 125_000 {
             case 1_000_000_000...: unit = "GB/s"; factor = 0.000125
@@ -46,6 +48,29 @@ struct NetworkRatePair: Equatable {
     }
 }
 
+/// How this Mac reaches the network. Read from the interfaces themselves,
+/// without a name of a network, an address or a test connection.
+struct NetworkLink: Equatable {
+    enum Medium: Int, Comparable {
+        case ethernet, wifi, mobile, other
+        static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+        var name: String {
+            switch self {
+            case .ethernet: return "Ethernet"
+            case .wifi: return "Wi‑Fi"
+            case .mobile: return orbitText("Hücresel", "Cellular")
+            case .other: return orbitText("Ağ", "Network")
+            }
+        }
+    }
+    var media: [Medium]
+    var vpn = false
+    var label: String? {
+        guard !media.isEmpty else { return nil }
+        return (media.map(\.name) + (vpn ? ["VPN"] : [])).joined(separator: " + ")
+    }
+}
+
 struct NetworkTrafficFrame: Equatable {
     enum Status { case warming, unavailable, disconnected, quiet, active }
     struct Reading: Equatable {
@@ -59,7 +84,14 @@ struct NetworkTrafficFrame: Equatable {
     }
 
     static let seconds: TimeInterval = 30
+    static let longest: TimeInterval = 60
     static let warming = Self()
+    /// The visible time. The readings of the full minute travel along, so a
+    /// change of the window never asks the hardware again.
+    let window: TimeInterval
+    let minute: [Reading]
+    let link: NetworkLink?
+    private let minuteScale: Scale?
     let samples: [Reading]
     let now: TimeInterval
     let status: Status
@@ -103,12 +135,24 @@ struct NetworkTrafficFrame: Equatable {
     var hasHistory: Bool { samples.contains { $0.span > 0 } }
 
     init(samples: [Reading] = [], now: TimeInterval = 0, status: Status = .warming,
-         ceiling: Double? = nil, previousScale: Scale? = nil) {
+         ceiling: Double? = nil, previousScale: Scale? = nil, window: TimeInterval = Self.seconds,
+         minute: [Reading] = [], minuteScale: Scale? = nil, link: NetworkLink? = nil) {
+        self.window = window
+        self.minute = minute
+        self.minuteScale = minuteScale
+        self.link = link
         self.samples = samples
         self.now = now
         self.status = status
         scale = Scale(samples, fixed: ceiling)
         self.previousScale = previousScale ?? Scale(Array(samples.dropLast()))
+    }
+
+    /// The same measurements over sixty seconds.
+    var extended: Self {
+        guard window < Self.longest else { return self }
+        return Self(samples: minute.isEmpty ? samples : minute, now: now, status: status,
+                    previousScale: minuteScale, window: Self.longest, minute: minute, link: link)
     }
 
     /// A little headroom and a small set of stable steps per decade. There
@@ -125,10 +169,11 @@ struct NetworkTrafficFrame: Equatable {
 
     struct Summary {
         let coverage: Double
+        var window = NetworkTrafficFrame.seconds
         let average: Reading
         let peak: Reading
         var coverageLabel: String? {
-            guard coverage < NetworkTrafficFrame.seconds - 0.000_001 else { return nil }
+            guard coverage < window - 0.000_001 else { return nil }
             let n = coverage < 1 ? "<1" : String(Int(coverage + 0.000_001))
             return orbitText("\(n) sn ölçüldü", "\(n) s measured")
         }
@@ -137,7 +182,7 @@ struct NetworkTrafficFrame: Equatable {
     /// Clip partially visible intervals before weighting. A missing interval
     /// contributes neither traffic nor seconds to either average.
     var summary: Summary? {
-        let start = now - Self.seconds
+        let start = now - window
         var elapsed = 0.0, download = 0.0, upload = 0.0, peakDown = 0.0, peakUp = 0.0
         for sample in samples {
             let span = min(sample.span, sample.end - start)
@@ -149,7 +194,7 @@ struct NetworkTrafficFrame: Equatable {
             peakUp = max(peakUp, sample.up)
         }
         guard elapsed > 0 else { return nil }
-        return Summary(coverage: elapsed,
+        return Summary(coverage: elapsed, window: window,
                        average: Reading(end: now, span: elapsed, down: download / elapsed, up: upload / elapsed),
                        peak: Reading(end: now, span: elapsed, down: peakDown, up: peakUp))
     }
@@ -159,7 +204,7 @@ struct NetworkTrafficFrame: Equatable {
         let down: [Double] = [0.7,0.62,1.6,2.1,4.05,3.5,3.1,1,1.2,0.55,0.6,1.6,3.2,7.5,7.3,6.8,6.9,5.9,3,2.7,3.7,2.9,1.4,2.2,2.3,5,6.5,7.2,7,8]
         let up: [Double] = [0.1,0,0.28,0.45,0.68,0.4,0.3,0.3,0.49,0.3,0.39,1.2,1.4,0.9,0.7,1.1,2.7,2.5,2.3,1.3,1,1.36,1.1,0.5,0.7,0.8,1.2,1.7,1.2,2]
         let readings = down.indices.map { Reading(end: Double($0 + 1), span: 1, down: down[$0], up: up[$0]) }
-        return Self(samples: readings, now: 30, status: .active)
+        return Self(samples: readings, now: 30, status: .active, link: .init(media: [.wifi]))
     }()
 }
 
@@ -167,12 +212,13 @@ struct NetworkTrafficSampler {
     private var baseline: SystemReadings.Network?
     private var history: [NetworkTrafficFrame.Reading]
     private var previousScale: NetworkTrafficFrame.Scale?
+    private var previousMinute: NetworkTrafficFrame.Scale?
     private var previousTime: TimeInterval?
 
     /// Resume a visible history without retaining any previous counters,
     /// interface names or addresses while hidden.
     init(keeping previous: NetworkTrafficFrame? = nil) {
-        history = previous?.samples ?? []
+        history = previous.map { $0.minute.isEmpty ? $0.samples : $0.minute } ?? []
         previousScale = previous?.scale
         previousTime = previous?.now
     }
@@ -182,15 +228,17 @@ struct NetworkTrafficSampler {
         let now = sample.when
         guard now.isFinite else {
             baseline = nil
-            return Frame(samples: history, now: previousTime ?? 0, status: .unavailable)
+            let edge = previousTime ?? 0
+            return Frame(samples: history.filter { $0.end > edge - Frame.seconds }, now: edge, status: .unavailable, minute: history)
         }
         if let previousTime, now < previousTime {
             history.removeAll(keepingCapacity: true)
             baseline = nil
         }
         previousTime = now
-        history.removeAll { $0.end <= now - Frame.seconds }
-        if history.isEmpty { previousScale = nil }
+        history.removeAll { $0.end <= now - Frame.longest }
+        if history.isEmpty { previousMinute = nil }
+        if !history.contains(where: { $0.end > now - Frame.seconds }) { previousScale = nil }
 
         let status: Frame.Status
         if sample.failed || sample.interfaces.isEmpty {
@@ -203,15 +251,18 @@ struct NetworkTrafficSampler {
                 let point = Frame.Reading(end: now, span: now - before.when,
                                           down: rate.down / 125_000, up: rate.up / 125_000)
                 history.append(point)
-                if history.count > 60 { history.removeFirst(history.count - 60) }
+                if history.count > 120 { history.removeFirst(history.count - 120) }
                 status = point.peak == 0 ? .quiet : .active
             } else {
                 status = .warming
             }
             baseline = sample
         }
-        let frame = Frame(samples: history, now: now, status: status, previousScale: previousScale)
+        let recent = history.filter { $0.end > now - Frame.seconds }
+        let frame = Frame(samples: recent, now: now, status: status, previousScale: previousScale,
+                          minute: history, minuteScale: previousMinute, link: sample.link)
         previousScale = frame.scale
+        previousMinute = history.count == recent.count ? frame.scale : Frame.Scale(history)
         return frame
     }
 }

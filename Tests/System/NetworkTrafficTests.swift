@@ -154,7 +154,7 @@ final class NetworkTrafficTests: XCTestCase {
         let cases: [(Double, String, String, String)] = [
             (0, "0", "0", "Mbps"), (0.00002, "<0.1", "0", "kbps"),
             (0.01, "10", "0", "kbps"), (0.99999, "1000", "0", "kbps"),
-            (1, "1", "0", "Mbps"), (8, "8", "0", "Mbps"), (1250, "1250", "0", "Mbps")
+            (1, "1", "0", "Mbps"), (8, "8", "0", "Mbps"), (999, "999", "0", "Mbps"), (1200, "1.2", "0", "Gbps"), (10_000, "10", "0", "Gbps")
         ]
         for (speed, received, sent, unit) in cases {
             let pair = NetworkRatePair(.init(end: 0, span: 1, down: speed, up: 0), bits: true, english: true)
@@ -296,6 +296,50 @@ extension NetworkTrafficTests {
 }
 
 extension NetworkTrafficTests {
+    func testAMinuteKeepsWhatThirtySecondsHaveDroppedAndMeasuresItself() throws {
+        var source = NetworkTrafficSampler(), received: UInt64 = 0
+        var frame = source.consume(sample(0, 0, 0))
+        for second in 1...75 {
+            received += second <= 20 ? 1_250_000 : 125_000
+            frame = source.consume(sample(Double(second), received, 0))
+        }
+        XCTAssertEqual(frame.samples.count, 30)
+        XCTAssertEqual(frame.minute.count, 60)
+        let long = frame.extended
+        XCTAssertEqual(long.window, 60)
+        XCTAssertEqual(long.samples.first?.end, 16)
+        XCTAssertEqual(try XCTUnwrap(frame.summary).peak.down, 1, accuracy: 0.0001)
+        let summary = try XCTUnwrap(long.summary)
+        XCTAssertEqual(summary.coverage, 60, accuracy: 0.0001)
+        XCTAssertNil(summary.coverageLabel)
+        XCTAssertEqual(summary.peak.down, 10, accuracy: 0.0001)
+        XCTAssertEqual(summary.average.down, (5 * 10 + 55 * 1) / 60, accuracy: 0.0001)
+        // The old transfer stays visible and the present is not flattened.
+        XCTAssertGreaterThan(long.scale.fraction(1), 0.5)
+        let plot = CGRect(x: 0, y: 0, width: 280, height: 60)
+        XCTAssertEqual(long.point(try XCTUnwrap(long.samples.first), incoming: true, edge: 75, plot: plot).x, 280 - 280 * 59 / 60, accuracy: 0.001)
+        XCTAssertEqual(long.extended, long)
+        frame = source.consume(sample(76, received, 0))
+        XCTAssertEqual(frame.status, .quiet)
+        XCTAssertEqual(frame.extended.samples.last?.peak, 0)
+        var next = NetworkTrafficSampler(keeping: frame)
+        XCTAssertEqual(next.consume(sample(77, received, 0)).minute.first?.end, 18)
+    }
+
+    func testTheLinkIsNamedWithoutCountingATunnel() {
+        XCTAssertNil(NetworkLink(media: []).label)
+        XCTAssertEqual(NetworkLink(media: [.wifi]).label, "Wi‑Fi")
+        XCTAssertEqual(NetworkLink(media: [.ethernet, .wifi], vpn: true).label, "Ethernet + Wi‑Fi + VPN")
+        for name in ["utun4", "ppp0", "ipsec0"] {
+            XCTAssertTrue(SystemReadings.Network.isTunnel(name))
+            XCTAssertFalse(SystemReadings.Network.isCarrier(name))
+        }
+        XCTAssertFalse(SystemReadings.Network.isTunnel("en0"))
+        XCTAssertNil(NetworkTrafficFace.note(.warming))
+        XCTAssertTrue(NetworkTrafficFace.note(.example)?.hasPrefix("Wi‑Fi · ") == true)
+        XCTAssertEqual(NetworkMedia.shared.medium("pdp_ip0"), .mobile)
+    }
+
     func testTunnelAndCarrierDoNotDoubleCountTheSameTransfer() throws {
         let names = ["en0", "pdp_ip0", "utun7", "ipsec0", "ppp0", "lo0", "awdl0", "bridge0"]
         XCTAssertEqual(names.filter(Snapshot.isCarrier), ["en0", "pdp_ip0"])

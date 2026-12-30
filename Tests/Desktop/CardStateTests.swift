@@ -31,6 +31,33 @@ final class CardStateTests: XCTestCase {
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: folder.appendingPathComponent("states-\(name).png"))
     }
 
+    @MainActor func testNetworkStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        typealias Frame = NetworkTrafficFrame
+        func frame(_ rates: [(Double, Double)], link: NetworkLink? = .init(media: [.wifi]), status: Frame.Status = .active) -> Frame {
+            let list = rates.enumerated().map { Frame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element.0, up: $0.element.1) }
+            let now = Double(rates.count)
+            return Frame(samples: list.filter { $0.end > now - 30 }, now: now, status: status, minute: list, link: link)
+        }
+        let page = (0..<60).map { i -> (Double, Double) in (i % 14 == 3 ? 38 : i % 14 == 4 ? 12 : 0.4, i % 14 == 3 ? 1.1 : 0.05) }
+        let download = (0..<60).map { i -> (Double, Double) in i < 20 ? (0.2, 0.05) : (620 + 160 * sin(Double(i) / 3), 9 + 2 * cos(Double(i) / 2)) }
+        let upload = (0..<60).map { i -> (Double, Double) in (1.2 + sin(Double(i) / 4), 34 + 9 * sin(Double(i) / 5)) }
+        let spike = (0..<60).map { i -> (Double, Double) in i == 40 ? (900, 20) : (0.30 + 0.12 * sin(Double(i)), 0.08) }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let faces: [(String, Frame)] = [
+                ("Web page", frame(page)), ("Large download", frame(download, link: .init(media: [.ethernet]))),
+                ("Upload with VPN", frame(upload, link: .init(media: [.wifi], vpn: true))), ("Old spike, small traffic", frame(spike)),
+                ("Quiet", frame(Array(repeating: (0, 0), count: 60), status: .quiet)),
+                ("Disconnected", frame(page, link: nil, status: .disconnected)), ("60 s of the page", frame(page).extended),
+                ("60 s with the spike", frame(spike).extended), ("Gigabit", frame((0..<60).map { (1800 + 300 * sin(Double($0) / 4), 220) }))
+            ]
+            try export("network-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168),
+                       faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) })
+        }
+    }
+
     @MainActor func testNovaMirrorsOtherCounters() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

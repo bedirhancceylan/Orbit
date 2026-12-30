@@ -30,7 +30,10 @@ struct NetworkTrafficFace: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var showing = false
+    @AppStorage("Orbit.Network.Minute") private var minute = false
 
+    /// Examples always show the same thirty seconds.
+    private var shown: NetworkTrafficFrame { interactive && minute ? frame.extended : frame }
     private var colors: NetworkColors { .init(light: style != .ink && scheme == .light) }
     private var compact: Bool { style == .compact }
     private var measuring: String { orbitText("Ölçülüyor…", "Measuring…") }
@@ -50,9 +53,9 @@ struct NetworkTrafficFace: View {
             Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityLabel(label(pair))
-                .accessibilityHint(orbitText("Son 30 saniyenin ayrıntılarını göster", "Show details for the last 30 seconds"))
+                .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                 .popover(isPresented: $showing) {
-                    NetworkTrafficDetail(frame: frame, bits: style == .ink)
+                    NetworkTrafficDetail(frame: shown, bits: style == .ink, minute: $minute)
                 }
                 .onDisappear { showing = false }
         } else {
@@ -81,17 +84,22 @@ struct NetworkTrafficFace: View {
                 }
             }.frame(height: frame.hasHistory ? (style == .ink ? 54 : 46) : nil)
             if frame.hasHistory {
-                let cursor = frame.historyEdge
-                NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: cursor,
-                               motion: NetworkPlotMotion(frame))
+                let shown = shown, cursor = shown.historyEdge
+                NetworkHistory(frame: shown, colors: colors, compact: compact, cursor: cursor,
+                               motion: NetworkPlotMotion(shown))
+                    .id(shown.window)
                     .frame(height: style.graphHeight)
-                    .animation(frame.revealDuration(live: interactive, reduced: reduced).map { .linear(duration: $0) },
+                    .animation(shown.revealDuration(live: interactive, reduced: reduced).map { .linear(duration: $0) },
                                value: frame.now)
                     .accessibilityHidden(true)
                 if style == .ink {
                     HStack {
-                        Text(orbitText("30 sn önce", "30 s ago"))
-                        Spacer()
+                        Text(orbitText("\(Int(shown.window)) sn önce", "\(Int(shown.window)) s ago"))
+                        Spacer(minLength: 6)
+                        if let note = Self.note(shown) {
+                            Text(note).foregroundStyle(colors.text.opacity(0.86)).monospacedDigit().minimumScaleFactor(0.8)
+                            Spacer(minLength: 6)
+                        }
                         Text(orbitText("Şimdi", "Now"))
                     }
                     .padding(.horizontal, 3)
@@ -104,6 +112,17 @@ struct NetworkTrafficFace: View {
         .padding(.horizontal, style.inset)
         .frame(width: style.size.width, height: style.size.height)
         .background(style == .ink || solid ? colors.background : Color.clear)
+    }
+
+    /// The way out and the highest measured speed, between the two times.
+    static func note(_ frame: NetworkTrafficFrame) -> String? {
+        var parts: [String] = []
+        if frame.last != nil, let link = frame.link?.label { parts.append(link) }
+        if let peak = frame.summary?.peak, peak.peak > 0 {
+            let top = NetworkRatePair(.init(end: 0, span: 0, down: peak.peak, up: 0), bits: true).down
+            parts.append(orbitText("Tepe ", "Peak ") + top.number + " " + top.unit)
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func direction(_ incoming: Bool) -> some View {
@@ -148,6 +167,7 @@ struct NetworkTrafficFace: View {
 struct NetworkTrafficDetail: View {
     let frame: NetworkTrafficFrame
     let bits: Bool
+    @Binding var minute: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -158,7 +178,8 @@ struct NetworkTrafficDetail: View {
         let bound = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits, detail: true).down
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                Text(orbitText("Son 30 sn", "Last 30 s")).font(.system(size: 16, weight: .semibold))
+                SystemSegments(left: orbitText("30 sn", "30 s"), right: orbitText("60 sn", "60 s"), second: $minute).frame(width: 132)
+                if let link = frame.link?.label { Text(link).font(.system(size: 13, weight: .semibold)).padding(.leading, 4) }
                 Spacer()
                 if let label = summary?.coverageLabel {
                     Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
@@ -260,6 +281,7 @@ private struct NetworkHistory: View, Animatable {
     private let active: Bool
     private let runs: [(points: [NetworkTrafficFrame.Reading], idle: Bool)]
     var motion: NetworkPlotMotion
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
 
     init(frame: NetworkTrafficFrame, colors: NetworkColors, compact: Bool,
          cursor: ReadingEdge, motion: NetworkPlotMotion) {
@@ -318,7 +340,7 @@ private struct NetworkHistory: View, Animatable {
                     }
                     context.stroke(path, with: .color(color),
                                    style: .init(lineWidth: width, lineCap: .round, lineJoin: .round,
-                                                dash: incoming || idle ? [] : [5, 4]))
+                                                dash: incoming || idle || !apart ? [] : [5, 4]))
                     if plot.maxY - last.y >= 3 && run.last?.end == frame.now { mark(radius: 2.8) }
                 }
             }
@@ -367,8 +389,8 @@ extension NetworkTrafficFrame {
     }
 
     func point(_ sample: Reading, incoming: Bool, edge: TimeInterval, plot: CGRect) -> CGPoint {
-        let age = min(Self.seconds, max(0, edge - sample.end))
+        let age = min(window, max(0, edge - sample.end))
         let height = plot.height * scale.fraction(incoming ? sample.down : sample.up)
-        return .init(x: plot.maxX - plot.width * age / Self.seconds, y: plot.maxY - height)
+        return .init(x: plot.maxX - plot.width * age / window, y: plot.maxY - height)
     }
 }
