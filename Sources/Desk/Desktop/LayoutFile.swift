@@ -165,6 +165,20 @@ final class LayoutFile {
         } catch let e as CocoaError where e.code == .fileReadNoSuchFile || e.code == .fileNoSuchFile {return nil}
         catch {throw Problem.unreadable}
     }
+    // The admission window is shown before restoration. Decode only the
+    // display preference without taking ownership of a writer generation.
+    func initialLanguage()->OrbitLanguageChoice {
+        struct Header:Decodable {
+            struct Board:Decodable {let english:Bool?;let systemLanguage:Bool?}
+            let board:Board?
+        }
+        return queue.sync {
+            guard let data=try? contents() else{return .system}
+            let board=(try? JSONDecoder().decode(Header.self,from:data))?.board
+            if board?.systemLanguage==true {return .system}
+            return board?.english==true ? .english:.turkish
+        }
+    }
     func load() throws -> Archive? {
         try queue.sync {
             damaged=true

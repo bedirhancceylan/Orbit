@@ -164,7 +164,17 @@ struct OrbitBoard:Codable,Equatable {
         didSet { toolFavorites=Self.cleanedTools(toolFavorites) }
     }
     var pinned=Set<UUID>()
+    // Keep the original Boolean for old archives and readers. No flag
+    // means an existing explicit language, even when the value is false.
     var english=false
+    var systemLanguage:Bool?
+    var languageChoice:OrbitLanguageChoice {
+        get {systemLanguage==true ? .system : (english ? .english:.turkish)}
+        set {
+            systemLanguage=newValue == .system ? true:nil
+            english=OrbitFormat(choice:newValue).english
+        }
+    }
     var shortcut:Int?
     var undo:OrbitProfile?
     var orphans=[OrbitLocation]()

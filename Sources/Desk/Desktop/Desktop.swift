@@ -444,8 +444,8 @@ final class DeskPanel: NSPanel {
         m.command(orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")) { [weak self] in
             self?.desk?.toggleVisibility()
         }
-        if !positionLocked {m.command("Konum seç…") { [weak self] in self?.moveTile() }}
-        m.command("Konumu kilitle",checked:tile.locked) { [weak self] in
+        if !positionLocked {m.command(orbitText("Konum seç…","Choose position…")) { [weak self] in self?.moveTile() }}
+        m.command(orbitText("Konumu kilitle","Lock position"),checked:tile.locked) { [weak self] in
             guard let self else{return}
             desk?.setPositionLocked(tile,!tile.locked)
         }
@@ -464,7 +464,7 @@ final class DeskPanel: NSPanel {
         }
         if let desk {desk.addStackMenu(m,tile)}
         if tile.kind == .timer && !tile.isStudyMode {
-            let size = m.child("Boyut")
+            let size = m.child(orbitText("Boyut","Size"))
             size.command("1 × 1",checked:tile.compact) { [weak tile] in tile?.compact = true }
             size.command("2 × 1",checked:!tile.compact) { [weak tile] in tile?.compact = false }
             let presets = m.child(orbitText("Süre","Duration"))
@@ -479,7 +479,7 @@ final class DeskPanel: NSPanel {
             }
         }
         if tile.kind.isTimer || tile.kind == .pomodoro {
-            let sounds = m.child("Alarm sesi")
+            let sounds = m.child(orbitText("Alarm sesi","Alarm sound"))
             for tone in Tone.allCases {
                 let selected = tile.kind == .pomodoro ? tile.phaseTone == tone : tile.timer.tone == tone
                 sounds.command(tone.menuLabel,checked:selected) { [weak tile] in
@@ -490,13 +490,13 @@ final class DeskPanel: NSPanel {
                     tile.previewTone(tone)
                 }
             }
-            m.command("Sıfırla") { [weak tile] in
+            m.command(orbitText("Sıfırla","Reset")) { [weak tile] in
                 guard let tile else { return }
                 if tile.kind == .pomodoro { ClockRun.reset(&tile.options) } else { tile.reset() }
             }
         }
-        let styles = m.child("Görünüm")
-        styles.command("Genel",checked:tile.followsStyle) { [weak self] in
+        let styles = m.child(orbitText("Görünüm","Appearance"))
+        styles.command(orbitText("Genel","Default"),checked:tile.followsStyle) { [weak self] in
             guard let self, let desk else { return }
             tile.followsStyle = true; tile.finish = desk.defaultStyle
         }
@@ -504,9 +504,9 @@ final class DeskPanel: NSPanel {
             styles.command(f.surfaceName,checked:!tile.followsStyle && tile.finish.surface == f) { [weak tile] in tile?.followsStyle = false; tile?.finish = f }
         }
         m.addItem(.separator())
-        m.command("Çoğalt…") { [weak self] in if let self { desk?.duplicate(tile) } }
-        m.command(orbitText("Bu profilden kaldır","Remove from profile")) {[weak self] in if let self {desk?.detach(tile)}}
-        m.command("Kaldır…") { [weak self] in if let self { desk?.remove(tile) } }
+        m.command(orbitText("Kopya oluştur","Duplicate")) { [weak self] in if let self { desk?.duplicate(tile) } }
+        m.command(orbitText("Bu profilden kaldır","Remove from this profile")) {[weak self] in if let self {desk?.detach(tile)}}
+        m.command(orbitText("Her yerden sil…","Delete from all profiles…")) { [weak self] in if let self { desk?.remove(tile) } }
         return m
     }
     func edit() { desk?.show(tile) }
@@ -546,6 +546,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @Published private var sleeping=false
     let focus=FocusStore()
     var historyWindow:NSPanel?
+    var settingsPanel:CardPanel?
     var cardPanel:CardPanel? {
         didSet {
             if let previous=oldValue?.cardID {panels[previous]?.chrome.inspected=false}
@@ -607,6 +608,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if Bundle.main.bundleIdentifier=="local.kiyi.desktop" {
             UNUserNotificationCenter.current().delegate=self
         }
+        OrbitLanguage.snapshot=OrbitFormat(choice:file.initialLanguage())
         if requireFirstLogin() {return}
         finishLaunching()
     }
@@ -723,6 +725,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             } else {
                 // A vanished source is not permission to replace unreadable data.
                 guard failure==nil else {return}
+                board.languageChoice = .system
+                OrbitLanguage.snapshot=OrbitFormat(choice:.system)
                 writable=true;firstRun=true
                 hasStarted=true
             }
@@ -747,7 +751,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             iconProtection.configureColumns(preferences.reserveColumns != false,displays:NSScreen.screens.map(\.visibleFrame))
         }
         board=archive.board ?? OrbitBoard(archive.items)
-        OrbitLanguage.english=board.english
+        OrbitLanguage.snapshot=OrbitFormat(choice:board.languageChoice)
         focus.restore(archive.focus ?? FocusArchive())
         recoveredCount=archive.quarantine?.count ?? 0
         writable = !readingOnly && recoveredCount==0
@@ -808,6 +812,18 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
+    func selectLanguage(_ choice:OrbitLanguageChoice) {
+        guard writable,!quitting,board.languageChoice != choice else{return}
+        let next=OrbitFormat(choice:choice)
+        OrbitLanguage.snapshot=next
+        board.languageChoice=choice
+        if status != nil {
+            configureMainMenu()
+            setParked(catalogInMenuBar)
+        }
+        save()
+    }
+
     private func configureMenus() {
         let bar = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         bar.button?.image = OrbitMark.template
@@ -817,11 +833,14 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         bar.button?.action=#selector(statusAction)
         bar.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
         status = bar
+        configureMainMenu()
+    }
+    private func configureMainMenu() {
         let main = NSMenu()
         let app = main.addItem(withTitle: "Orbit", action: nil, keyEquivalent: "")
         app.submenu = NSMenu()
         app.submenu?.addItem(CommandItem(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()})
-        app.submenu?.addItem(CommandItem(orbitText("Kart ara…","Find a card…"),key:"f"){[weak self] in
+        app.submenu?.addItem(CommandItem(orbitText("Kart ara…","Search cards…"),key:"f"){[weak self] in
             guard let self else{return}
             if self.hubIsVisible {self.searchCatalog();return}
             if self.window?.isVisible != true {self.show()}
@@ -829,11 +848,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         })
         app.submenu?.addItem(CommandItem(orbitText("Ayarlar…","Settings…"),key:","){[weak self] in self?.settings()})
         app.submenu?.addItem(CommandItem(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()})
-        app.submenu?.addItem(CommandItem("Orbit’ten Çık", key: "q") { NSApp.terminate(nil) })
-        let edit = main.addItem(withTitle: "Düzen", action: nil, keyEquivalent: "")
-        let editMenu = NSMenu(title: "Düzen")
+        app.submenu?.addItem(CommandItem(orbitText("Orbit’ten Çık","Quit Orbit"), key: "q") { NSApp.terminate(nil) })
+        let edit = main.addItem(withTitle: orbitText("Düzen","Edit"), action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: orbitText("Düzen","Edit"))
         edit.submenu = editMenu
-        for (title,key,action) in [("Geri Al","z","undo:"),("Kes","x","cut:"),("Kopyala","c","copy:"),("Yapıştır","v","paste:"),("Tümünü Seç","a","selectAll:"),("Kapat","w","performClose:")] {
+        for (title,key,action) in [(orbitText("Geri Al","Undo"),"z","undo:"),(orbitText("Kes","Cut"),"x","cut:"),(orbitText("Kopyala","Copy"),"c","copy:"),(orbitText("Yapıştır","Paste"),"v","paste:"),(orbitText("Tümünü Seç","Select All"),"a","selectAll:"),(orbitText("Kapat","Close"),"w","performClose:")] {
             editMenu.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
         }
         let windows = main.addItem(withTitle:orbitText("Pencere","Window"), action:nil, keyEquivalent:"")
@@ -903,14 +922,14 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         menu.addItem(.separator())
         menu.command(orbitText("Bağlantılar…","Connections…"),symbol:"link") { [weak self] in self?.showConnections() }
         if items.contains(where: { $0.timer.ringing }) {
-            menu.command("Alarmları sustur") { [weak self] in self?.items.filter { $0.timer.ringing }.forEach { $0.acknowledge() } }
+            menu.command(orbitText("Alarmları sustur","Silence alarms")) { [weak self] in self?.items.filter { $0.timer.ringing }.forEach { $0.acknowledge() } }
         }
-        if placement != nil { menu.command("Yerleştirmeyi iptal et") { [weak self] in self?.placement?.end(at:nil) } }
+        if placement != nil { menu.command(orbitText("Yerleştirmeyi iptal et","Cancel placement")) { [weak self] in self?.placement?.end(at:nil) } }
         menu.addItem(.separator())
         menu.command(orbitText("Orbit Hakkında","About Orbit")){[weak self] in self?.about()}
         menu.command(orbitText("Ayarlar…","Settings…"),symbol:"gearshape"){[weak self] in self?.settings()}
         menu.command(orbitText("Orbit Yardımı","Orbit Help")){[weak self] in self?.help()}
-        menu.addItem(CommandItem("Orbit’ten Çık",key:"q") { NSApp.terminate(nil) })
+        menu.addItem(CommandItem(orbitText("Orbit’ten Çık","Quit Orbit"),key:"q") { NSApp.terminate(nil) })
     }
 
     private func updateDock(visible:Bool) {
@@ -920,7 +939,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     private func setParked(_ parked:Bool) {
         catalogInMenuBar=parked
-        let description = parked ? orbitText("Orbit • Pencereyi geri getir","Orbit • Restore window") : "Orbit • Hub"
+        let description = parked ? orbitText("Orbit • Pencereyi geri getir","Orbit • Restore window") : orbitText("Orbit • Hızlı erişim","Orbit • Quick access")
         status?.button?.toolTip=description
         status?.button?.setAccessibilityLabel(description)
     }
@@ -1249,6 +1268,7 @@ extension Desktop:NSWindowDelegate {
     }
     func windowWillClose(_ notification:Notification){
         guard let closing=notification.object as? NSWindow else{return}
+        if closing===settingsPanel {settingsPanel=nil;closing.contentView=nil;return}
         if closing===cardPanel {cardPanel=nil;closing.contentView=nil;return}
         if closing===historyWindow {historyWindow=nil;closing.contentView=nil;return}
         guard closing===window else{return}

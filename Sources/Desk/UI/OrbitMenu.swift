@@ -108,7 +108,36 @@ extension Desktop: UNUserNotificationCenterDelegate {
         }
         prior=nil
     }
-    func settings(){show();settingsVisible=true}
+    func settings() {
+        guard !quitting,!isDesktopIdle else{return}
+        if let window,window.isVisible,!catalogInMenuBar {
+            closeHub()
+            window.makeKeyAndOrderFront(nil)
+            settingsVisible=true
+            return
+        }
+        guard let screen=hub?.screen ?? status?.button?.window?.screen ?? preferredDisplay else{return}
+        if let panel=settingsPanel {panel.makeKeyAndOrderFront(nil);return}
+        let anchor=hub?.frame ?? status?.button?.window?.frame
+        closeHub()
+        let size=CGSize(width:512,height:min(622,max(1,screen.visibleFrame.height-20)))
+        let panel=CardPanel(desk:self,cardID:nil,size:size,anchor:anchor ?? .zero,area:screen.visibleFrame)
+        let host=NSHostingView(rootView:OrbitSettings(desk:self,independent:true).ignoresSafeArea())
+        host.sizingOptions=[]
+        panel.title=orbitText("Orbit Ayarları","Orbit Settings")
+        panel.contentView=host
+        if anchor==nil {panel.center()}
+        settingsPanel=panel
+        panel.makeKeyAndOrderFront(nil)
+    }
+    func closeSettings() {
+        guard let panel=settingsPanel else{settingsVisible=false;return}
+        settingsPanel=nil
+        panel.delegate=nil
+        panel.contentView=nil
+        panel.close()
+        panel.restoreCaller()
+    }
     func about(){
         closeHub()
         NSApp.activate(ignoringOtherApps:true)
@@ -154,73 +183,178 @@ private struct LimitAccountSettings:View {
 }
 struct OrbitSettings:View {
     @ObservedObject var desk:Desktop
-    @State private var status=""
-    @State private var login=SMAppService.mainApp.status
+    @Environment(\.colorScheme) private var scheme
+    @State private var shortcutConflict=false
+    @State private var loginError=false
+    @State private var signOutError=false
+    @State private var login:SMAppService.Status
+    private let fixture:Bool
+    private let independent:Bool
+    private func close() {if independent {desk.closeSettings()} else {desk.settingsVisible=false}}
+    private var style:ShellStyle {ShellStyle(scheme)}
+    init(desk:Desktop,login:SMAppService.Status?=nil,independent:Bool=false) {
+        self.independent=independent
+        self.desk=desk
+        fixture=login != nil
+        _login=State(initialValue:login ?? SMAppService.mainApp.status)
+    }
+    private var shortcuts:Binding<Int> {
+        Binding(get:{desk.board.shortcut ?? -1},set:{index in
+            let option=index<0 ? nil:index
+            guard option != desk.board.shortcut,desk.writable,!fixture else{return}
+            guard desk.hotkeys.replace(option) else {shortcutConflict=true;return}
+            shortcutConflict=false
+            desk.board.shortcut=option
+            desk.save()
+        })
+    }
+    private func setLogin(_ enabled:Bool) {
+        guard !fixture else{return}
+        do {
+            if enabled {try SMAppService.mainApp.register()}
+            else {try SMAppService.mainApp.unregister()}
+            loginError=false
+        } catch {loginError=true}
+        login=SMAppService.mainApp.status
+    }
+    private var general:some View {
+        ShellGroup(title:orbitText("Genel","General")) {
+            let language=orbitText("Dil","Language")
+            ShellRow(title:language) {
+                Picker(language,selection:Binding(get:{desk.board.languageChoice},set:desk.selectLanguage)) {
+                    ForEach(OrbitLanguageChoice.allCases){choice in Text(choice.name).tag(choice)}
+                }.labelsHidden().disabled(!desk.writable)
+            }
+            Divider()
+            let shortcut=orbitText("Hızlı erişim kısayolu","Quick access shortcut")
+            ShellRow(title:shortcut) {
+                Picker(shortcut,selection:shortcuts) {
+                    Text(orbitText("Kapalı","Off")).tag(-1)
+                    ForEach(OrbitKeys.names.indices,id:\.self) {i in Text(OrbitKeys.names[i]).tag(i)}
+                }.labelsHidden().disabled(!desk.writable)
+            }
+            if shortcutConflict {
+                Label(orbitText("Kısayol kullanımda. Önceki seçim korundu.","Shortcut unavailable. Previous shortcut kept."),
+                      systemImage:"exclamationmark.circle").foregroundStyle(style.warning)
+            }
+            Divider()
+            let title=orbitText("Girişte Orbit’i aç","Launch Orbit at login")
+            ShellRow(title:title) {
+                Toggle(title,isOn:Binding(get:{login == .enabled},set:setLogin)).labelsHidden()
+                    .toggleStyle(.switch).disabled(login == .requiresApproval)
+            }
+            if loginError || login == .requiresApproval {
+                Label(loginError ? orbitText("Giriş öğesi değiştirilemedi.","Login item could not be changed."):
+                    orbitText("Sistem Ayarları’nda onay bekliyor.","Waiting for approval in System Settings."),
+                      systemImage:loginError ? "exclamationmark.triangle":"clock")
+                    .foregroundStyle(style.warning).fixedSize(horizontal:false,vertical:true)
+                Button(orbitText("Sistem Ayarları’nı aç","Open System Settings")) {
+                    if !fixture {SMAppService.openSystemSettingsLoginItems()}
+                }.buttonStyle(ShellButton(.quiet))
+            }
+        }
+    }
+    private var appearance:some View {
+        ShellGroup(title:orbitText("Görünüm","Appearance")) {
+            Text(orbitText("Varsayılan stil","Default style")).foregroundStyle(style.muted)
+            ShellFinishPicker(selection:Binding(get:{desk.preferences.style},set:{value in
+                guard value != desk.preferences.style else{return}
+                desk.preferences.style=value
+                desk.refreshDefaults()
+            }))
+            Divider()
+            let scale=orbitText("Ölçek","Scale")
+            ShellRow(title:scale) {
+                Picker(scale,selection:Binding(get:{desk.preferences.scale},set:{value in
+                    guard value != desk.preferences.scale else{return}
+                    desk.preferences.scale=value
+                    desk.refreshDefaults()
+                })) {
+                    ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag($0)}
+                }.labelsHidden()
+            }
+            if let style=desk.current.style {
+                ShellRow(title:desk.current.title) {Text(style.surfaceName).foregroundStyle(self.style.muted)}
+            }
+            if let scale=desk.current.scale {
+                ShellRow(title:desk.current.title) {Text(OrbitFormat.current.percent(scale*100)).foregroundStyle(style.muted)}
+            }
+        }.disabled(!desk.writable)
+    }
+    private var placement:some View {
+        ShellGroup(title:orbitText("Yerleşim","Placement")) {
+            IconProtectionControls(model:desk.iconProtection,desk:desk)
+            Divider()
+            Toggle(orbitText("Dosyalar taşındığında kartları otomatik kaydır","Move cards automatically when files move"),
+                   isOn:Binding(get:{desk.preferences.autoMoveWidgets == true},set:desk.setAutoMoveWidgets))
+                .toggleStyle(.switch)
+            if desk.preferences.autoMoveWidgets==true {
+                Text(orbitText("Finder konumları doğruladığında yalnızca simgeyle çakışan, kilidi açık kartlar geçici olarak kayar. Yer açıldığında eski konumlarına dönerler.",
+                               "Once Finder confirms icon positions, only overlapping unlocked cards move temporarily. They return when the space clears."))
+                    .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            }
+        }.disabled(!desk.writable)
+    }
+    private func signOut(_ local:MacProfile) {
+        guard !fixture else{return}
+        // Do not revoke a remembered login if we already know quitting
+        // would drop a pending edit or if the profile has since changed.
+        guard desk.saveIssue==nil else {signOutError=true;return}
+        desk.flush()
+        guard desk.saveIssue==nil,(try? MacProfile.read(desk.profileURL))==local else {signOutError=true;return}
+        var locked=local
+        locked.remembered=nil
+        do {
+            try locked.save(desk.profileURL)
+            OrbitSessionVault.remove(MacProfile.localKey)
+            NSApp.terminate(nil)
+        } catch {signOutError=true}
+    }
+    private var privacy:some View {
+        ShellGroup(title:orbitText("Gizlilik","Privacy")) {
+            Text(orbitText("Bildirimler ve veri izinleri kart ayarlarından açılır. Pano geçmişi yalnız bellekte tutulur.",
+                           "Manage notifications and data access in each card’s settings. Clipboard history stays in memory."))
+                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){
+                desk.settingsVisible=false
+                DispatchQueue.main.async {desk.showCommunity()}
+            }.buttonStyle(ShellButton())
+            LimitAccountSettings()
+            if let local=try? MacProfile.read(desk.profileURL),local.host==nil {
+                Divider()
+                Button(orbitText("Yerel oturumu kapat ve Orbit’ten çık","Sign out locally and quit Orbit")) {signOut(local)}
+                    .buttonStyle(ShellButton())
+                if signOutError {
+                    Label(orbitText("Oturum kapatılamadı. Disk erişimini kontrol et.","Couldn’t sign out. Check disk access."),
+                          systemImage:"exclamationmark.triangle").foregroundStyle(style.danger)
+                }
+            }
+        }
+    }
     var body:some View {
         VStack(spacing:0) {
-            HStack { Text(orbitText("Orbit Ayarları","Orbit Settings")).font(.title2.bold());Spacer()
-                Button(orbitText("Bitti","Done")){desk.settingsVisible=false}.keyboardShortcut(.defaultAction) }.padding(20)
-            Form {
-                Section(orbitText("Genel","General")){
-                    Picker(orbitText("Dil","Language"),selection:Binding(get:{desk.board.english},set:{v in OrbitLanguage.english=v;desk.board.english=v;desk.save()})){
-                        Text("Türkçe").tag(false);Text("English").tag(true)
-                    }
-                    Picker(orbitText("Hızlı erişim kısayolu","Hub shortcut"),selection:Binding(get:{desk.board.shortcut ?? -1},set:{ index in
-                        let option=index<0 ? nil:index
-                        guard option != desk.board.shortcut else{return}
-                        if desk.hotkeys.replace(option) {desk.board.shortcut=option;desk.save();status=""}
-                        else {status=orbitText("Kısayol kullanımda. Önceki seçim korundu.","Shortcut unavailable. Previous shortcut kept.")}
-                    })){
-                        Text(orbitText("Kapalı","Off")).tag(-1)
-                        ForEach(OrbitKeys.names.indices,id:\.self){i in Text(OrbitKeys.names[i]).tag(i)}
-                    }
-                    Toggle(orbitText("Girişte Orbit’i aç","Launch Orbit at login"),isOn:Binding(get:{login == .enabled || login == .requiresApproval},set:{on in
-                        do {if on {try SMAppService.mainApp.register()} else {try SMAppService.mainApp.unregister()};status=""}
-                        catch {status=orbitText("Giriş öğesi değiştirilemedi.","Login item could not be changed.")}
-                        login=SMAppService.mainApp.status
-                    }))
-                    if login == .requiresApproval {Text(orbitText("Sistem Ayarları’nda onay bekliyor.","Waiting for approval in System Settings."))}
-                    if !status.isEmpty {Text(status).foregroundStyle(.orange)}
-                }
-                Section(orbitText("Yerleşim","Placement")) {
-                    IconProtectionControls(model:desk.iconProtection,desk:desk)
-                    Toggle(orbitText("Dosyalar taşındığında widget’ları otomatik kaydır",
-                                     "Move widgets automatically when files move"),
-                           isOn:Binding(get:{desk.preferences.autoMoveWidgets == true},set:desk.setAutoMoveWidgets))
-                        .disabled(!desk.writable)
-                    Text(orbitText("Finder konumları doğruladığında yalnızca simgeyle çakışan, kilidi açık kartlar geçici olarak kayar. Yer açıldığında eski konumlarına dönerler.",
-                                   "Once Finder confirms icon positions, only overlapping unlocked widgets move temporarily. They return when the space clears."))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
-                }
-                Section(orbitText("Görünüm","Appearance")){
-                    Picker(orbitText("Varsayılan stil","Default style"),selection:$desk.preferences.style){
-                        ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag($0)}
-                    }.onChange(of:desk.preferences.style){_,_ in desk.refreshDefaults()}
-                    Picker(orbitText("Ölçek","Scale"),selection:$desk.preferences.scale){
-                        ForEach(Metrics.scales,id:\.self){Text("%\(Int(($0*100).rounded()))").tag($0)}
-                    }.onChange(of:desk.preferences.scale){_,_ in desk.refreshDefaults()}
-                }
-                Section(orbitText("Gizlilik","Privacy")){
-                    LimitAccountSettings()
-                    if let local=try? MacProfile.read(desk.profileURL),local.host==nil {
-                        Button("Yerel oturumu kapat ve Orbit’ten çık") {
-                            var locked=local
-                            locked.remembered=nil
-                            do {
-                                try locked.save(desk.profileURL)
-                                OrbitSessionVault.remove(MacProfile.localKey)
-                                NSApp.terminate(nil)
-                            } catch {status="Oturum kapatılamadı. Disk erişimini kontrol et."}
-                        }
-                    }
-                    Button(orbitText("Yakınlar ve hesap…","Close friends and account…")){
-                        desk.showCommunity()
-                    }
-                    Text(orbitText("Bildirimler ve veri izinleri ilgili widget’ın ayarlarından ayrı ayrı açılır. Pano geçmişi yalnız bellekte tutulur.","Notifications and data access are enabled individually in each widget. Clipboard history stays in memory.")).font(.callout)
-                    HStack {Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()};Button(orbitText("Yardım","Help")){desk.help()}}
-                }
-            }.formStyle(.grouped)
-        }.frame(width:486,height:510)
+            ShellHeading(title:orbitText("Orbit Ayarları","Orbit Settings")) {
+                Button(orbitText("Bitti","Done")) {close()}
+                    .buttonStyle(ShellButton(.primary)).keyboardShortcut(.defaultAction)
+            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:22) {
+                    general
+                    appearance
+                    placement
+                    privacy
+                    HStack(spacing:12) {
+                        Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()}
+                        Button(orbitText("Yardım","Help")){desk.help()}
+                    }.buttonStyle(ShellButton(.quiet))
+                }.padding(.horizontal,22).padding(.bottom,20)
+            }
+        }.frame(width:512,height:independent ? nil:min(622,max(320,(desk.window?.contentLayoutRect.height ?? 674)-38)))
+            .background(style.window).foregroundStyle(style.text).tint(style.accent)
+            .onExitCommand {close()}
+            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+                if !fixture {login=SMAppService.mainApp.status}
+            }
     }
 }
 extension Desktop {
