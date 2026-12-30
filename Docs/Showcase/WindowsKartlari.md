@@ -64,3 +64,11 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 - **Okuma listesi**’ne HTTPS adresi yapıştırıp **Enter**’a bas. Satırı seçtiğinde sayfa tarayıcıda açılır. Kart bağlantıyı saklar. Uzun adresler ekranda kısaltılabilir.
 - **Uygulamalar**’a bir `.exe` dosyası ekle. Çalıştırmadan önce tam konumunu kontrol et.
 - **Metin sayacı** sözcükleri boşluklara, karakterleri Unicode kod noktalarına göre sayar. Yazdığın metin yerel düzende kalır.
+
+## Fotoğraf ve renk seçici
+
+<img src="assets/windows-kartlari/fotograf.png" width="286" alt="Fotoğraf kartının çerçevesini dolduran örnek dağ ve göl manzarası."> <img src="assets/windows-kartlari/renk.png" width="286" alt="Seçili mor rengin HEX değeri #7C6CFA, RGB değerleri 124, 108 ve 250.">
+
+**Fotoğraf** kartında yerel bir görsel seç. Tüm görseli görmek için **Sığdır**’ı kullan. **Doldur** çerçeveyi kaplamak için görseli ortadan kırpar.
+
+**Renk seçici** kartının paletinden bir renk seç. Örnekteki moru tasarımına taşımak için `#7C6CFA` veya RGB alanlarına `124, 108, 250` gir.

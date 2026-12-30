@@ -212,15 +212,21 @@ final class ToolWork {
         listen(a,update);listen(b,update);if(c.preview)update.run();
     }
     private static void color(Card c){
-        JLabel val=center("",21,white),rgb=center("",14,faint);JPanel swatch=new JPanel();swatch.setPreferredSize(new Dimension(102,100));
+        JLabel val=center("",21,white),rgb=center("",14,faint);JPanel swatch=new JPanel(){
+            @Override protected void paintComponent(Graphics graphics){
+                var g=(Graphics2D)graphics.create();Cards.quality(g);
+                g.setColor(getBackground());g.fillRoundRect(1,1,getWidth()-2,getHeight()-2,26,26);
+                g.setColor(CardStyle.EDGE);g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,26,26);g.dispose();
+            }
+        };swatch.setOpaque(false);swatch.setPreferredSize(new Dimension(105,100));
         Runnable update=()->{
-            Color color=new Color(c.number("rgb",0x699fff));
+            Color color=new Color(c.number("rgb",c.preview?0x7c6cfa:0x699fff));
             val.setText(String.format("#%06X",color.getRGB()&0xffffff));swatch.setBackground(color);
             rgb.setText("RGB  "+color.getRed()+"   "+color.getGreen()+"   "+color.getBlue());
         };
         c.add(swatch,BorderLayout.WEST);c.add(grid(2,1,val,rgb));update.run();
         c.foot(grid(1,2,button("Renk seç",()->{
-            if(c.preview)return;Color color=JColorChooser.showDialog(c,"Renk seç",swatch.getBackground());
+            if(c.preview)return;Color color=JColorChooser.showDialog(c,Ui.t("Renk seç"),swatch.getBackground());
             if(color!=null){c.put("rgb",""+color.getRGB());update.run();}
         }),button("HEX kopyala",()->copy(c,val.getText()))));
     }
@@ -238,7 +244,7 @@ final class ToolWork {
         }
     }
     // Original vector artwork for the empty state. No sample image ever enters the user's photo store.
-    private static void landscape(Graphics2D g,int w,int h){
+    static void landscape(Graphics2D g,int w,int h){
         g.setPaint(new LinearGradientPaint(0,0,0,h,new float[]{0,.38f,.62f,1},
             new Color[]{new Color(0x1e2251),new Color(0xc15d88),new Color(0xffbb88),new Color(0x282143)}));
         g.fillRect(0,0,w,h);
@@ -271,29 +277,44 @@ final class ToolWork {
             g.draw(new Line2D.Double(x-span,y,x+span,y));
         }
     }
+    static Rectangle photoBounds(int w,int h,int a,int b,boolean fill){
+        double sx=(double)w/a,sy=(double)h/b,scale=fill?Math.max(sx,sy):Math.min(sx,sy);
+        int x=Math.max(1,(int)Math.round(scale*a)),y=Math.max(1,(int)Math.round(scale*b));
+        return new Rectangle((w-x)/2,(h-y)/2,x,y);
+    }
     private static void photo(Card c){
         Image[] img={null};JLabel msg=text("Fotoğraf",15,white);
         var canvas=art((g,w,h)->{
             Image image=img[0];g.clip(new RoundRectangle2D.Double(0,0,w,h,25,25));
-            if(image==null){landscape(g,w,h);return;}
+            if(image==null){
+                if(c.preview)landscape(g,w,h);
+                else{
+                    g.setColor(ink);g.fillRoundRect(0,0,w,h,25,25);
+                    g.setColor(faint);g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                    g.drawRoundRect(w/2-30,h/2-24,60,48,12,12);
+                    g.drawOval(w/2+6,h/2-15,10,10);
+                    g.drawPolyline(new int[]{w/2-28,w/2-9,w/2+5,w/2+15,w/2+27},new int[]{h/2+12,h/2-6,h/2+9,h/2,h/2+15},5);
+                }
+                return;
+            }
             int a=image.getWidth(null),b=image.getHeight(null);
             boolean fill=c.get("fit","").equals("fill");
-            double sx=(double)w/a,sy=(double)h/b,scale=fill?Math.max(sx,sy):Math.min(sx,sy);
+            Rectangle bounds=photoBounds(w,h,a,b,fill);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            int x=(int)Math.round(scale*a),y=(int)Math.round(scale*b);g.drawImage(image,(w-x)/2,(h-y)/2,x,y,null);
+            g.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height,null);
         });
         c.add(canvas);
         var mode=button("",()->{});mode.setVisible(false);
-        Runnable sync=()->{mode.setText(c.get("fit","").equals("fill")?"Sığdır":"Doldur");canvas.repaint();};
-        mode.addActionListener(e->{c.put("fit",c.get("fit","").equals("fill")?"fit":"fill");sync.run();});
+        Runnable sync=()->{mode.setText(c.get("fit","").equals("fill")?Ui.t("Sığdır"):Ui.t("Doldur"));canvas.repaint();};
+        Ui.on(c,sync);mode.addActionListener(e->{c.put("fit",c.get("fit","").equals("fill")?"fit":"fill");sync.run();});
         java.util.function.Consumer<File> load=f->{
             if(c.busy())return;
-            msg.setText("Yükleniyor…");c.async(()->readPhoto(f),image->{
-                img[0]=image;c.put("path",f.getAbsolutePath());msg.setText("Fotoğraf");mode.setVisible(true);sync.run();
-            },()->msg.setText("Fotoğraf okunamadı"));
+            msg.setText(Ui.t("Yükleniyor…"));c.async(()->readPhoto(f),image->{
+                img[0]=image;c.put("path",f.getAbsolutePath());msg.setText(Ui.t("Fotoğraf"));mode.setVisible(true);sync.run();
+            },()->msg.setText(Ui.t("Fotoğraf okunamadı")));
         };
         var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,false);if(f!=null)load.accept(f);}});
-        c.top(row(msg,row(mode,choose)));
+        CardStyle.accent(choose,blue);c.top(row(msg,row(mode,choose)));
         if(!c.preview&&!c.get("path","").isBlank())load.accept(new File(c.get("path","")));
     }
     private static void checksum(Card c){
