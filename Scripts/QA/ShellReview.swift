@@ -59,7 +59,7 @@ import SwiftUI
         desk.restore()
         OrbitLanguage.reviewingShell=true
         OrbitLanguage.english=args.contains("--english")
-        desk.board.english=OrbitLanguage.english
+        desk.board.languageChoice=OrbitLanguage.english ? .english:.turkish
         if args.contains("--opaque") {desk.preferences.style = .dusk}
         if args.contains("--clear") {desk.preferences.style = .clear}
         if args.contains("--long") {
@@ -78,7 +78,8 @@ import SwiftUI
         if args.contains("--r17") {try examples(desk)}
         if args.contains("--art") {try art(desk,entries:entries)}
         if args.contains("--categories") {try categories(desk)}
-        if !args.contains("--r17") && !args.contains("--shell") && !args.contains("--art") && !args.contains("--categories") {
+        if args.contains("--local") {try inspectors(desk)}
+        if !args.contains("--r17") && !args.contains("--shell") && !args.contains("--art") && !args.contains("--categories") && !args.contains("--local") {
             let byKind=entries.sorted { a,b in
                 if a.size.height != b.size.height {return a.size.height<b.size.height}
                 if a.size.width != b.size.width {return a.size.width<b.size.width}
@@ -118,7 +119,7 @@ import SwiftUI
             }
             try (log.joined(separator:"\n")+"\n").write(to:output.appendingPathComponent("Catalog.tsv"),atomically:true,encoding:.utf8)
         }
-        if args.contains("--shell") || !args.contains(where:{["--cards","--art","--categories","--r17"].contains($0)}) {try shell(desk)}
+        if args.contains("--shell") || !args.contains(where:{["--cards","--art","--categories","--local","--r17"].contains($0)}) {try shell(desk)}
         precondition(desk.items.isEmpty && desk.current.placements.isEmpty && desk.activeTimers.isEmpty && desk.panels.isEmpty)
         print("PASS",entries.count,"entries ·",density,"× ·",OrbitLanguage.english ? "EN":"TR")
     }
@@ -237,6 +238,15 @@ import SwiftUI
         guard keys.count==116,inventory.count==172 else{throw CocoaError(.fileReadCorruptFile)}
     }
 
+    static func inspectors(_ desk:Desktop) throws {
+        for entry in [CatalogEntry.panel(.caffeine),.panel(.timer),.ink(.study),.ink(.gap),.ink(.overlap),
+                      .ink(.lens),.panel(.limits),.panel(.day),.panel(.shuttle),.panel(.weather),.tool(.calculator)] {
+            let tile=Tile(entry.draft(in:desk).record)
+            let body=Inspector(desk:desk,tile:tile,local:true)
+            try save(body,"Local-"+entry.dragKey,396,550)
+        }
+    }
+
     static func shell(_ desk:Desktop) throws {
         try save(Library(desk:desk),"Collection",1060,752)
         try save(Library(desk:desk,section:.discover),"New",952,696)
@@ -264,5 +274,10 @@ import SwiftUI
         desk.editing=desk.draft(.weather)
         try save(Library(desk:desk),"SmallDetails",540,400)
         desk.editing=nil
+        try save(OrbitHub(desk:desk),"QuickAccess",692,582)
+        try save(OrbitSettings(desk:desk,login:.notRegistered),"Settings",512,622)
+        try save(OrbitSettings(desk:desk,login:.requiresApproval),"SettingsPending",512,622)
+        try save(ConnectionCenter(desk:desk),"Connections",512,466)
+        try save(FirstLogin(desk:desk,social:desk.social,stored:nil,welcome:true),"Welcome",908,616)
     }
 }

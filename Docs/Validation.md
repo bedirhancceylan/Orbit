@@ -1,5 +1,17 @@
 # Orbit doğrulaması
 
+## 30 Aralık 2026 · Kartlar ve masaüstü
+
+**macOS** · Katalogda 116 farklı seçim var. Her ayrıntı iki dil, iki genişlik, iki sistem teması ve üç kaplamada ayrılan alana sığdı. Bu, 2.784 yerleşim kontrolüdür. Arama, favoriye alma ve ayrıntı açma için her dilde ayrıca 19 kart seçildi. [Görünümleri ve hareket örneklerini incele](Showcase/KartGorunumleri.md).
+
+- Birleşik çalışma sürümü 663 XCTest ve 32 sentetik tasarım örneğinden geçti. Test verileri geçici dizinlerde tutuldu.
+- Hesap akışları için 40, paylaşım durumları için 20, limitler için 18, dosya araçları için 20 sentetik pencere üretildi. Gerçek hesap, kişisel dosya, takvim veya canlı kota sorgusu bu denetimin parçası değildi.
+- İnci ve Gece üzerindeki sahne başlıkları, geniş ve dar zamanlayıcılar, duraklatmada ders adı ve döviz önizlemesi ayrıca incelendi. Sesli etiketler programatik olarak kontrol edildi. Gerçek VoiceOver oturumu ve farklı donanımlar ayrıca denenmeli.
+
+**Windows** · 41 kart türü ile 6 ek Ink görünümü için Java 17 hedefli taşınabilir paket üretildi. 35 test programı, paket içinden öz sınama ve önizleme ile ZIP bütünlük kontrolü geçti. Swing çizimleri macOS üzerinde alındı. Windows masaüstünde yerleştirme, ölçeklendirme, gerçek sistem izinleri ve bağımsız EXE bu sonuçlara dahil değil.
+
+Tekrar için `Scripts/QA/ShellReview.sh` betiğine boş bir çıktı klasörü ve `--r17 --art` ver. İngilizce karşılıkları için `--english`, 2× için `--retina`, hareketin vurgulu karesi için `--peak` ekle. Örnek verilerle çalışır. Her koşu için ayrı klasör kullan.
+
 ## 29 Aralık 2026 · Orbit 4.4.0 · Derleme 15
 
 [4.4.0 doğrulama raporu](Reports/Orbit-4.4.0.md) geçici Mac paketinin, 308 XCTest’in, kart hareketinin ve Windows için 13 Java test programının sonuçlarını içerir. Aşağıdaki 4.3.3 ve daha eski sürümlerin sayıları yalnızca o tarihteki kapsamı gösterir.
