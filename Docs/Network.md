@@ -2,6 +2,8 @@
 
 Bağlantıyı kullanıcı başlatır. Önizleme ağa bağlanmaz. Hava kartlarında koordinatlar yalnız açık bağlantı ile gönderilir. Radar altlığı için MapKit, Apple Haritalar’a seçilen bölgeyi iletir. Open-Meteo, CAMS ve RainViewer seçilen koordinatları, Yahoo Finance hisse sembolünü, Coinbase işlem çiftini, OpenLigaDB lig kodunu, GitHub herkese açık depo adını alır. ECB XML döviz listesi indirilirken baz para ve tutar bu Mac'te kalır. RSS ve uptime yalnız kullanıcının girdiği HTTPS adresini kullanır. İstek alan sunucu IP adresini görebilir. Üçüncü tarafların erişilebilirliği, kapsamı veya veri güncelliği garanti edilmez.
 
+**Polen tahmini.** Bir gün seçtiğinde o günün ölçümleri birlikte vurgulanır. Örneğin huş ve çimen değerlerini aynı sütundan karşılaştırabilirsin. Sıcaklık grafiğinde değeri olmayan bir saat boş kalır.
+
 ## Maç ve radar verilerinin kaynağı
 
 Mac’te masaüstüne eklediğin maç kartının altından **OpenLigaDB** sitesine ve **ODbL 1.0** lisansına, radar kartından **RainViewer** sitesine gidebilirsin. Bu bağlantılar sabit adresler açar. Seçtiğin ligi veya konumu bağlantı adresine eklemez. Katalogdaki örneklerde bu bağlantılar görünmez.

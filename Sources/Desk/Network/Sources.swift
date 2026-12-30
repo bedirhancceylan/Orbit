@@ -634,14 +634,20 @@ private struct SourceWeather:View {
     let tint:Color
     let preview:Bool
     @State private var selected:Int?
+    @State private var selectedDay:Date?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var motion:Animation? {preview || reduced ? nil:.easeOut(duration:0.18)}
     var body:some View {
         let text=data.display()
         VStack(alignment:.leading,spacing:10) {
             HStack(spacing:8) {
                 Image(systemName:text.headline == "–" ? "minus":data.symbol)
                     .font(.title).foregroundStyle(tint).accessibilityHidden(true)
-                Text(text.headline).font(.system(size:27,weight:.semibold,design:.rounded)).lineLimit(1)
-                Text(text.sub).font(.caption).foregroundStyle(.secondary)
+                    .contentTransition(reduced ? .identity:.opacity)
+                    .animation(motion,value:data.symbol)
+                Text(text.headline).font(.system(size:30,weight:.semibold,design:.rounded)).lineLimit(1)
+                    .monospacedDigit().minimumScaleFactor(0.72)
+                Text(text.sub).font(.system(size:13,weight:.medium)).foregroundStyle(ClockInk.gray)
                 Spacer(minLength:2)
                 if let hour=data.observedHour {Text(SourceFormatting.clock(hour)).monospacedDigit().font(.caption)}
             }
@@ -649,17 +655,25 @@ private struct SourceWeather:View {
                 plantRows
             } else if !data.forecastHours.isEmpty {
                 Spacer()
-                HStack {
-                    ForEach(data.forecastHours.indices,id:\.self) {i in
-                        let entry=data.forecastHours[i]
-                        VStack(spacing:10) {
-                            Text(SourceFormatting.clock(entry.hour)).font(.callout).foregroundStyle(.secondary)
+                VStack(spacing:6) {
+                    HStack(spacing:0) {
+                        ForEach(data.forecastHours.indices,id:\.self) {i in
+                            let entry=data.forecastHours[i]
                             Text(entry.temp.map{OrbitFormat.current.number($0)+"°"} ?? "–")
                                 .font(.system(size:23,weight:.semibold,design:.rounded))
-                        }.monospacedDigit().frame(maxWidth:.infinity).padding(.vertical,16)
-                            .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+                                .frame(maxWidth:.infinity)
+                        }
                     }
-                }
+                    SourceTemperatureBand(values:data.forecastHours.map(\.temp),tint:ClockInk.ice)
+                        .frame(minHeight:24,idealHeight:56,maxHeight:72)
+                    HStack(spacing:0) {
+                        ForEach(data.forecastHours.indices,id:\.self) {i in
+                            Text(SourceFormatting.clock(data.forecastHours[i].hour))
+                                .font(.system(size:14,weight:.medium)).foregroundStyle(ClockInk.gray)
+                                .frame(maxWidth:.infinity)
+                        }
+                    }
+                }.monospacedDigit()
                 Spacer()
             } else {
                 ScrollView {
@@ -667,11 +681,17 @@ private struct SourceWeather:View {
                         ForEach(text.rows.indices,id:\.self) {i in
                             ForecastSelection(preview:preview) {selected=i} label:{
                                 HStack {
-                                    Text(text.rows[i]).monospacedDigit()
+                                    Capsule().fill(selected==i ? ClockInk.ice:ClockInk.track)
+                                        .frame(width:4,height:selected==i ? 19:7)
+                                        .animation(motion,value:selected==i).accessibilityHidden(true)
+                                    Text(text.rows[i]).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
                                     Spacer()
-                                    if selected==i,let hour=data.observedHour {Text(SourceFormatting.clock(hour)).font(.caption)}
-                                }.padding(7).contentShape(Rectangle())
-                                    .background(selected==i ? tint.opacity(0.15):.clear,in:RoundedRectangle(cornerRadius:7))
+                                    if selected==i,let hour=data.observedHour {
+                                        Text(SourceFormatting.clock(hour)).font(.system(size:12,weight:.semibold))
+                                            .monospacedDigit().foregroundStyle(ClockInk.ice)
+                                    }
+                                }.padding(.horizontal,8).frame(height:31).contentShape(Rectangle())
+                                    .background(selected==i ? ClockInk.ice.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:7))
                             }.buttonStyle(.plain).accessibilityAddTraits(selected==i ? .isSelected:[])
                         }
                     }
@@ -681,35 +701,104 @@ private struct SourceWeather:View {
     }
 
     private var plantRows:some View {
-        VStack(spacing:3) {
-            HStack {
-                Spacer()
-                ForEach(0..<3,id:\.self) {i in
-                    Text(data.plantDays.indices.contains(i) ? OrbitFormat.current.date(data.plantDays[i],zone:.gmt,template:"d MMM") : "–")
-                        .frame(width:57)
+        let maximum=data.plants.flatMap(\.amounts).compactMap{$0}.max() ?? 0
+        return ScrollView {
+            VStack(spacing:0) {
+                HStack(spacing:4) {
+                    Spacer()
+                    ForEach(0..<3,id:\.self) {i in
+                        if data.plantDays.indices.contains(i) {
+                            let day=data.plantDays[i]
+                            ForecastSelection(preview:preview) {selectedDay=selectedDay==day ? nil:day} label:{
+                                Text(OrbitFormat.current.date(day,zone:.gmt,template:"d MMM"))
+                                    .font(.system(size:12,weight:.semibold))
+                                    .foregroundStyle(selectedDay==day ? ClockInk.black:ClockInk.gray)
+                                    .frame(width:57,height:28)
+                                    .background(selectedDay==day ? ClockInk.mint:.clear,in:Capsule())
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityAddTraits(selectedDay==day ? .isSelected:[])
+                        } else {Text("–").frame(width:57,height:28)}
+                    }
+                }.padding(.horizontal,7)
+                ForEach(data.plants.indices,id:\.self) {i in
+                    let plant=data.plants[i]
+                    ForecastSelection(preview:preview) {selected=i} label:{
+                        HStack(spacing:4) {
+                            Text(orbitText(plant.labelTR,plant.labelEN)).lineLimit(1).minimumScaleFactor(0.8)
+                                .fontWeight(selected==i ? .bold:.medium)
+                            Spacer(minLength:0)
+                            ForEach(plant.amounts.indices,id:\.self) {j in
+                                let amount=plant.amounts[j]
+                                let chosen=data.plantDays.indices.contains(j) && selectedDay==data.plantDays[j]
+                                Text(amount.map{SourceFormatting.number($0,format:.current)} ?? "–")
+                                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                                    .frame(width:57,height:28)
+                                    .background(chosen ? ClockInk.mint.opacity(0.16):.clear)
+                                    .overlay(alignment:.bottom) {
+                                        if let amount,amount>0,maximum>0 {
+                                            Capsule().fill(ClockInk.mint).frame(width:48*amount/maximum,height:2)
+                                                .padding(.bottom,2).accessibilityHidden(true)
+                                        }
+                                    }
+                                    .animation(motion,value:chosen)
+                            }
+                        }.padding(.horizontal,7).frame(height:28).contentShape(Rectangle())
+                            .background(selected==i ? ClockInk.ice.opacity(0.13):.clear,in:RoundedRectangle(cornerRadius:7))
+                    }.buttonStyle(.plain).accessibilityAddTraits(selected==i ? .isSelected:[])
                 }
-            }.font(.caption).foregroundStyle(.secondary).padding(.horizontal,7)
-            ForEach(data.plants.indices,id:\.self) {i in
-                let plant=data.plants[i]
-                ForecastSelection(preview:preview) {selected=i} label:{
-                    HStack {
-                        Text(orbitText(plant.labelTR,plant.labelEN)).lineLimit(1).minimumScaleFactor(0.8)
-                        Spacer()
-                        ForEach(plant.amounts.indices,id:\.self) {j in
-                            Text(plant.amounts[j].map{SourceFormatting.number($0,format:.current)} ?? "–")
-                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(width:57)
-                        }
-                    }.padding(.horizontal,7).frame(height:23).contentShape(Rectangle())
-                        .background(selected==i ? tint.opacity(0.15):.clear,in:RoundedRectangle(cornerRadius:6))
-                }.buttonStyle(.plain).accessibilityAddTraits(selected==i ? .isSelected:[])
             }
-        }
+        }.scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+// A missing sample breaks the curve. Tiny temperature changes keep a minimum
+// vertical scale rather than being magnified to the full graph height.
+private struct SourceTemperatureBand:View {
+    let values:[Double?]
+    let tint:Color
+
+    var body:some View {
+        Canvas {ctx,size in
+            let samples=values.compactMap{$0}
+            guard let minValue=samples.min(),let maxValue=samples.max() else{return}
+            let mid=(maxValue+minValue)/2
+            let span=max(4,maxValue-minValue)
+            let step=size.width/CGFloat(values.count)
+            var previous:CGPoint?
+            var anchors=[CGPoint]()
+            for (i,value) in values.enumerated() {
+                guard let value else {previous=nil;continue}
+                let x=(CGFloat(i)+0.5)*step
+                let y=size.height/2+(mid-value)/span*max(0,size.height-16)
+                let point=CGPoint(x:x,y:y)
+                if let previous {
+                    let center=(x+previous.x)/2
+                    var segment=Path()
+                    segment.move(to:previous)
+                    segment.addCurve(to:point,control1:CGPoint(x:center,y:previous.y),control2:CGPoint(x:center,y:y))
+                    ctx.stroke(segment,with:.color(tint),style:StrokeStyle(lineWidth:3,lineCap:.round))
+                    segment.addLine(to:CGPoint(x:x,y:size.height))
+                    segment.addLine(to:CGPoint(x:previous.x,y:size.height))
+                    segment.closeSubpath()
+                    ctx.fill(segment,with:.linearGradient(Gradient(colors:[tint.opacity(0.25),.clear]),
+                                                            startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
+                }
+                anchors.append(point)
+                previous=point
+            }
+            for point in anchors {
+                let pin=Path(ellipseIn:CGRect(x:point.x-4,y:point.y-4,width:8,height:8))
+                ctx.fill(pin,with:.color(ClockInk.white))
+                ctx.stroke(pin,with:.color(tint),lineWidth:2)
+            }
+        }.accessibilityHidden(true)
     }
 }
 
 private struct SourceMatches:View {
     let data:Reading
     @State private var selection:Int?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
         let matches=data.matches, format=OrbitFormat.current
         ScrollView {
@@ -721,6 +810,9 @@ private struct SourceMatches:View {
                             HStack(spacing:6) {
                                 Text(match.home).frame(maxWidth:.infinity,alignment:.leading)
                                 Text(match.result(format)).fontWeight(.semibold).monospacedDigit().frame(width:86)
+                                    .contentTransition(reduced ? .identity:.numericText())
+                                    .animation(reduced || match.postponed || match.score==nil ? nil:.easeOut(duration:0.18),
+                                               value:match.score)
                                 Text(match.away).frame(maxWidth:.infinity,alignment:.trailing)
                             }.lineLimit(1).minimumScaleFactor(0.74)
                             if selection==i {
@@ -745,6 +837,7 @@ private struct SourceRadar:View {
     let data:Reading
     let preview:Bool
     @State private var frame:Double?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private func time(_ date:Date)->String {
         preview ? RadarExamples.clock(date):OrbitFormat.current.time(date)
     }
@@ -778,11 +871,17 @@ private struct SourceRadar:View {
                 HStack {
                     ForEach(data.radarSlots.indices,id:\.self) {i in
                         let slot=data.radarSlots[i]
+                        let selected=slot.available && slot.time==pair.0
                         Text(slot.available ? time(slot.time):"–")
-                            .foregroundStyle(slot.time==pair.0 ? .primary:.secondary)
-                            .frame(maxWidth:.infinity).lineLimit(1).minimumScaleFactor(0.76)
+                            .foregroundStyle(selected ? ClockInk.ice:ClockInk.gray)
+                            .frame(maxWidth:.infinity).lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(.bottom,4)
+                            .overlay(alignment:.bottom) {
+                                Capsule().fill(ClockInk.ice).frame(width:selected ? 18:0,height:2)
+                                    .animation(reduced || preview ? nil:.easeOut(duration:0.16),value:selected)
+                            }
                     }
-                }.font(.system(size:10)).monospacedDigit()
+                }.font(.system(size:12,weight:.medium)).monospacedDigit()
             }.onChange(of:data.radarSlots.map(\.time)) {_,_ in frame=nil}
         }
     }
@@ -803,6 +902,7 @@ private struct SourceConverter:View {
     @State private var from:String?
     @State private var to:String?
     @FocusState private var editing:Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var codes:[String] {data.rates.keys.sorted()}
     private var source:String {from ?? String(data.headline.suffix(3))}
     private var destination:String {to ?? codes.first(where:{$0 != source}) ?? ""}
@@ -814,19 +914,28 @@ private struct SourceConverter:View {
     var body:some View {
         VStack(spacing:10) {
             HStack {
-                TextField(orbitText("Miktar","Amount"),text:$amount).textFieldStyle(.plain)
-                    .widgetInput().focused($editing)
-                    .onChange(of:editing) { _,active in
-                        if active {inputFormat = .current} else {reformat()}
-                    }
-                    .onSubmit {reformat()}
-                    .onChange(of:OrbitFormat.current) { _,_ in if !editing {reformat()} }
+                if preview {
+                    Text(verbatim:amount).lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
+                } else {
+                    TextField(orbitText("Miktar","Amount"),text:$amount).textFieldStyle(.plain)
+                        .widgetInput().focused($editing)
+                        .onChange(of:editing) { _,active in
+                            if active {inputFormat = .current} else {reformat()}
+                        }
+                        .onSubmit {reformat()}
+                        .onChange(of:OrbitFormat.current) { _,_ in if !editing {reformat()} }
+                }
                 picker(orbitText("Kaynak","From"),selection:Binding(get:{source},set:{from=$0}))
             }
-            Button {let old=source;from=destination;to=old} label:{Image(systemName:"arrow.up.arrow.down")}
-                .accessibilityLabel(orbitText("Ters çevir","Swap currencies"))
+            if !preview {
+                Button {let old=source;from=destination;to=old} label:{
+                    Image(systemName:"arrow.up.arrow.down").frame(minWidth:28,minHeight:28).contentShape(Rectangle())
+                }.accessibilityLabel(orbitText("Ters çevir","Swap currencies"))
+            }
             HStack {
                 Text(converted).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,alignment:.leading)
+                    .foregroundStyle(ClockInk.mint).contentTransition(reduced ? .identity:.numericText())
+                    .animation(preview || reduced || converted=="–" ? nil:.easeOut(duration:0.18),value:converted)
                 picker(orbitText("Hedef","To"),selection:Binding(get:{destination},set:{to=$0}))
             }
             if preview && source=="EUR" && destination=="USD" {
@@ -842,10 +951,14 @@ private struct SourceConverter:View {
                 if to == nil { to=destination }
             }
     }
-    private func picker(_ name:String,selection:Binding<String>)->some View {
-        Picker(name,selection:selection) {
-            ForEach(codes,id:\.self){code in Text(code).tag(code)}
-        }.labelsHidden().font(.body).frame(width:85)
+    @ViewBuilder private func picker(_ name:String,selection:Binding<String>)->some View {
+        if preview {
+            Text(selection.wrappedValue).font(.system(size:16,weight:.semibold)).foregroundStyle(ClockInk.gray)
+        } else {
+            Picker(name,selection:selection) {
+                ForEach(codes,id:\.self){code in Text(code).tag(code)}
+            }.labelsHidden().font(.body).frame(width:85)
+        }
     }
     private func reformat() {
         guard let value=SourceFormatting.amount(amount,format:inputFormat) else {return}
