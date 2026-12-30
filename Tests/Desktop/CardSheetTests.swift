@@ -69,11 +69,18 @@ final class CardSheetTests:XCTestCase {
                 try autoreleasepool {
                     let draft=entry.draft(in:desk)
                     let size=CGSize(width:CatalogArtwork.width,height:CatalogArtwork.height(draft.size))
-                    let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),size)
                     draft.scale=Double(CatalogArtwork.scale(draft.size))
-                    let card=try Self.image(ScaledFace(tile:draft,shadow:false).environment(\.catalogSampleTime,moment)
-                        .foregroundStyle(.white),size)
-                    let difference=try Difference(art,card)
+                    func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,Difference) {
+                        let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),
+                                               size,settle:settle)
+                        let card=try Self.image(ScaledFace(tile:draft,shadow:false).environment(\.catalogSampleTime,moment)
+                            .foregroundStyle(.white),size,settle:settle)
+                        return (art,try Difference(art,card))
+                    }
+                    var (art,difference)=try pair(0.05)
+                    // An entrance fade can still be running. Compare the
+                    // resting card before calling it a different design.
+                    if difference.changed>=0.01 || difference.mean>=0.006 {(art,difference)=try pair(0.8)}
                     let name=(english ? "en ":"tr ")+entry.dragKey
                     XCTAssertLessThan(difference.changed,0.01,name)
                     XCTAssertLessThan(difference.mean,0.006,name)
