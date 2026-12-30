@@ -105,3 +105,9 @@ Sınav tarihi için **Geri sayım**’a bir ad ve hedef tarih gir. Her gün 24 s
 Codex için desteklenen imzalı uygulamada bağlantıyı aç. Kalan payı kontrol et. Dönem halkasını seçtiğinde varsa yenilenme zamanını görürsün. Yenileme sürerken geçerli ölçüm yoksa yüzde gösterilmez.
 
 Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Claude kullanımı, Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.
+
+## Müziği denetleme
+
+<img src="assets/windows-kartlari/muzik.png" width="320" alt="Örnek müzik kartında üç dakikalık parçanın bir dakika bir saniyesi geçmiş.">
+
+**Bağlan**’ı seç. **Oynatıcı bekleniyor** yazıyorsa Windows’ta desteklenen bir oynatıcıda parça başlat. Oynatıcı izin veriyorsa ilerleme çubuğunu istediğin noktaya sürükleyip bırak. Sürüklemeyi iptal etmek için **Esc**’ye bas.

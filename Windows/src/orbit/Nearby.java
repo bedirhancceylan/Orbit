@@ -49,6 +49,7 @@ final class Nearby {
         boolean protect=blocked||asleep;
         sampled=-1;
         TimeCards.privacy(protect);
+        MediaCard.privacy(protect);
         changed();
     }
     private void installEvents(){

@@ -83,6 +83,16 @@ public final class MediaTest {
         check(first.enabled(4) && first.enabled(1) && first.enabled(2) && !first.enabled(3));
         check(first.playing() && first.accepted() && first.position()==1200 && first.length()==91500);
         check(MediaCard.parse(meta+"-",first).art()==first.art());
+        var switched=MediaCard.parse(meta+"-|2",first);
+        check(switched.art()==null);
+        MediaCard.Channel replacement=new MediaCard.Channel(){
+            public MediaCard.Snapshot query(String command,MediaCard.Snapshot previous){
+                check(command.equals("0"));return switched;
+            }
+            public void close(){}
+        };
+        check(MediaCard.checked(replacement,"4 500000",first)==switched);
+        check(MediaCard.checked(replacement,"2",first)==switched);
         check(MediaCard.parse(meta.replace(b64("Öğe | 42"),b64("Başka"))+"-",first).art()==null);
         check(MediaCard.parse("idle",first)==null);
         check(MediaCard.parse(meta+"?",first).art()==null);
