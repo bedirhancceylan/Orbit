@@ -121,9 +121,9 @@ struct WorkGit:View {
                 if busy {ProgressView().controlSize(.small)}
                 else if failed {Text(orbitText("Depo okunamadı.","Couldn’t read repository.")).workType(17,WorkInk.ember)}
                 else {
-                    Image(systemName:"arrow.triangle.branch").font(.system(size:34)).foregroundStyle(WorkInk.mint)
+                    WorkInputDrawing(kind:.git).frame(maxWidth:.infinity,alignment:.center)
                     Text(orbitText("Güvendiğin yerel bir Git klasörü seç.","Choose a trusted local Git folder."))
-                        .workType(16,WorkInk.gray)
+                        .workType(16,WorkInk.white).frame(maxWidth:.infinity,alignment:.center)
                 }
                 Spacer()
             }
@@ -183,10 +183,10 @@ struct WorkGitSummary:View {
                 }
             }
             HStack(spacing:7) {
+                stat(orbitText("Çakışma","Conflict"),status.conflicts,WorkInk.pink)
                 stat("Staged",status.staged,WorkInk.mint)
                 stat("Unstaged",status.unstaged,WorkInk.gold)
                 stat("Untracked",status.untracked,WorkInk.ice)
-                stat(orbitText("Çakışma","Conflict"),status.conflicts,WorkInk.pink)
             }
             if status.initial {
                 Text(orbitText("Commit yok","No commits")).workType(15,WorkInk.gray)
@@ -203,6 +203,7 @@ struct WorkGitSummary:View {
     private func stat(_ label:String,_ value:Int,_ color:Color)->some View {
         VStack(spacing:5) {
             Text(status.partial ? "—":String(value)).workType(24,color,.semibold)
+                .monospacedDigit().workReading(status.partial ? nil:value)
             Text(label).workType(12,WorkInk.white)
         }
         .padding(.vertical,8).frame(maxWidth:.infinity)
@@ -270,6 +271,8 @@ struct WorkPrompt:View {
     @State private var command:WorkLocalCommand?
     @State private var interval=0
     @State private var request:UUID?
+    @State private var runningID:UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var output:String?
     @State private var date:Date?
     @State private var failed=false
@@ -292,8 +295,12 @@ struct WorkPrompt:View {
                     Text(command?.rawValue ?? orbitText("Komut seç","Choose command")).workType(15,WorkInk.mint,.semibold)
                 }.menuStyle(.borderlessButton).widgetInput().disabled(request != nil)
                 Spacer(minLength:5)
-                if request != nil {
-                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){request=nil}
+                if let request {
+                    if runningID==request {
+                        if reduced {Image(systemName:"hourglass").foregroundStyle(WorkInk.mint)}
+                        else {ProgressView().controlSize(.small)}
+                    }
+                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){self.request=nil}
                 } else {
                     WorkButton(orbitText("Çalıştır","Run"),WorkInk.mint,symbol:"play.fill"){request=UUID()}
                         .disabled(command==nil)
@@ -333,7 +340,10 @@ struct WorkPrompt:View {
             guard let id=request,let command,!tile.isPreview else{return}
             failed=false
             repeat {
+                guard !Task.isCancelled,id==request else{return}
+                runningID=id
                 let text=await WorkCommandRun().run(command)
+                if runningID==id {runningID=nil}
                 guard !Task.isCancelled,id==request else{return}
                 output=text
                 failed=text==nil
@@ -367,11 +377,12 @@ struct WorkTrash:View {
         HStack(spacing:16) {
             Image(systemName:(count ?? 0)>0 ? "trash.fill":"trash")
                 .font(.system(size:43,weight:.light)).foregroundStyle(WorkInk.ice)
+                .workReading(count,numeric:false)
                 .frame(width:78,height:90).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:23))
             VStack(alignment:.leading,spacing:8) {
                 Text(orbitText("Çöp Sepeti","Trash")).workType(16,WorkInk.gray)
                 if let count {
-                    Text(String(count)+orbitText(" öğe",count==1 ? " item":" items")).workType(31,WorkInk.white,.bold)
+                    Text(String(count)+orbitText(" öğe",count==1 ? " item":" items")).workType(31,WorkInk.white,.bold).monospacedDigit()
                 } else if request != nil {
                     ProgressView().controlSize(.small)
                 } else {

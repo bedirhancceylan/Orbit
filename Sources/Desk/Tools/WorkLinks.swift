@@ -123,7 +123,7 @@ struct WorkLinks:View {
             HStack {
                 Text(title).workType(19,WorkInk.white,.bold)
                 Spacer()
-                Text(String(items.count)+(reading ? "":" / \(home ? 6:12)")).workType(14,WorkInk.gray)
+                Text(String(items.count)+(reading ? "":" / \(home ? 6:12)")).workType(14,WorkInk.gray).monospacedDigit()
             }
             HStack(spacing:6) {
                 TextField(reading ? "https://…":orbitText("Kestirmenin tam adı","Exact shortcut name"),text:$draft)
@@ -137,10 +137,9 @@ struct WorkLinks:View {
             }
             if items.isEmpty {
                 Spacer()
-                Image(systemName:reading ? "book":home ? "house":"square.3.layers.3d")
-                    .font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.violet)
+                WorkInputDrawing(kind:tile.kind,active:reading && highlighted).frame(maxWidth:.infinity,alignment:.center)
                 Text(reading ? orbitText("Bir bağlantı bırak veya adresini yaz.","Drop a link or enter its address."):
-                     orbitText("Kestirmeler’deki adıyla ekle.","Use the name shown in Shortcuts.")).workType(16,WorkInk.gray)
+                     orbitText("Kestirmeler’deki adıyla ekle.","Use the name shown in Shortcuts.")).workType(16,WorkInk.white).frame(maxWidth:.infinity,alignment:.center)
                 Spacer()
             } else if reading {readingList}
             else {commands}
@@ -193,6 +192,7 @@ struct WorkLinks:View {
         .workHideSensitive{pending=nil;running=nil;undo=nil}
         .onDisappear{running=nil;pending=nil;undo=nil}
     }
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var readingList:some View {
         ScrollViewReader {reader in
             ScrollView {
@@ -226,9 +226,10 @@ struct WorkLinks:View {
                         }
                         .padding(8).background(selected==entry ? WorkInk.violet.opacity(0.14):WorkInk.plate,
                                                in:RoundedRectangle(cornerRadius:12))
-                        .id(entry)
+                        .id(entry).transition(reduced ? .identity:.opacity)
                     }
                 }.padding(.trailing,4)
+                    .animation(reduced ? nil:.easeOut(duration:0.18),value:items.count)
             }.widgetInput(scrollOnly:true)
                 .onChange(of:selected){_,entry in if let entry {reader.scrollTo(entry)}}
         }

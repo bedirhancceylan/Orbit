@@ -94,14 +94,18 @@ func workChoose(_ types: [UTType], folders: Bool = false, multiple: Bool = false
 }
 
 func workCopy(_ text: String, privateText: Bool = false) {
+    _ = workCopyConfirmed(text, privateText: privateText)
+}
+
+func workCopyConfirmed(_ text: String, privateText: Bool = false) -> Bool {
     let board = NSPasteboard.general
     board.clearContents()
     if privateText {
         board.declareTypes([.string, .init("org.nspasteboard.ConcealedType"), .init("org.nspasteboard.TransientType")], owner: nil)
-        board.setData(Data(), forType: .init("org.nspasteboard.ConcealedType"))
-        board.setData(Data(), forType: .init("org.nspasteboard.TransientType"))
+        guard board.setData(Data(), forType: .init("org.nspasteboard.ConcealedType")),
+              board.setData(Data(), forType: .init("org.nspasteboard.TransientType")) else { return false }
     }
-    board.setString(text, forType: .string)
+    return board.setString(text, forType: .string)
 }
 
 struct WorkNote:View {
@@ -169,6 +173,7 @@ struct WorkNote:View {
                 Spacer(minLength:2)
                 let count=notes[index].count
                 Text("\(count)"+orbitText(" karakter",count==1 ? " character":" characters")).workType(12,WorkInk.gray)
+                    .monospacedDigit()
                 if editing {
                     WorkButton(orbitText("Bitti","Done"),symbol:"checkmark",iconOnly:true){editing=false}
                 }
@@ -292,6 +297,7 @@ struct WorkQuotes:View {
                 Button {tile.options["offset"]=String((max(0,offset)%values.count+1)%values.count)} label:{
                     Text(line).font(.system(size:23,weight:.medium,design:.serif)).foregroundStyle(WorkInk.white)
                         .multilineTextAlignment(.leading).minimumScaleFactor(0.72).lineLimit(4)
+                        .workReading(line,numeric:false)
                         .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading).contentShape(Rectangle())
                 }.buttonStyle(ClockPressure()).help(line).accessibilityHint(orbitText("Sonraki söz","Next quote"))
             }

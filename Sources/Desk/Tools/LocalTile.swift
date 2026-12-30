@@ -61,13 +61,13 @@ struct LocalImport:View {
                 LocalSalesFace(data:sales,loaded:loaded,currency:$currency,period:$period)
             } else {
                 Spacer()
-                Image(systemName:"tablecells").font(.system(size:34)).foregroundStyle(WorkInk.mint)
+                WorkInputDrawing(kind:.revenue).frame(maxWidth:.infinity)
                 if failed {
                     Text(issue?.errorDescription ?? orbitText("Dosyaya erişilemiyor.","File unavailable."))
                         .font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.ember)
                 } else {
-                    Text(orbitText("Tutar, para birimi, tarih","Amount, currency, date")).workType(17,WorkInk.white,.semibold)
-                    Text(orbitText("İadeler için eksi tutar kullan.","Enter refunds as negative amounts.")).workType(14,WorkInk.gray)
+                    Text(orbitText("Tutar, para birimi, tarih","Amount, currency, date")).workType(17,WorkInk.white,.semibold).frame(maxWidth:.infinity)
+                    Text(orbitText("İadeler için eksi tutar kullan.","Enter refunds as negative amounts.")).workType(14,WorkInk.gray).frame(maxWidth:.infinity)
                 }
                 Spacer()
                 Text(orbitText("Yerel dosya · en çok 32 MB","Local file · up to 32 MB")).workType(13,WorkInk.gray)
@@ -187,9 +187,11 @@ struct LocalSalesFace:View {
             HStack(spacing:4) {
                 RoundedRectangle(cornerRadius:4).fill(WorkInk.pink.gradient)
                     .frame(width:size*(left/total),height:16).frame(maxWidth:.infinity,alignment:.trailing)
+                    .workReading(left/total,numeric:false)
                 Capsule().fill(WorkInk.white).frame(width:2,height:24)
                 RoundedRectangle(cornerRadius:4).fill(WorkInk.mint.gradient)
                     .frame(width:size*(right/total),height:16).frame(maxWidth:.infinity,alignment:.leading)
+                    .workReading(right/total,numeric:false)
             }
         }.frame(height:24).accessibilityHidden(true)
     }

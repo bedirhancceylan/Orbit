@@ -133,13 +133,13 @@ struct WorkPhotos:View {
                         .aspectRatio(contentMode:fit ? .fit:.fill)
                         .frame(width:space.size.width,height:space.size.height)
                         .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
-
+                        .workArrival()
                 }
             } else {
                 Spacer(minLength:0)
                 if state == .loading {ProgressView().controlSize(.small)}
                 else {
-                    Image(systemName:"photo.on.rectangle").font(.system(size:32)).foregroundStyle(WorkInk.ice)
+                    WorkInputDrawing(kind:.photos)
                     Text(message).workType(15,WorkInk.gray)
                 }
                 Spacer(minLength:0)
@@ -293,9 +293,8 @@ struct WorkFiles:View {
             if entries.isEmpty {
                 Spacer()
                 if issue==nil {
-                    Image(systemName:apps ? "square.grid.2x2":folder ? "folder":"tray.2")
-                        .font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.ice)
-                    Text(emptyText).workType(16,WorkInk.gray)
+                    WorkInputDrawing(kind:tile.kind,active:highlighted && !folder).frame(maxWidth:.infinity)
+                    Text(emptyText).workType(16,WorkInk.white).frame(maxWidth:.infinity)
                 }
                 Spacer()
             } else {
@@ -305,7 +304,7 @@ struct WorkFiles:View {
                     }.padding(.trailing,5)
                 }.widgetInput(scrollOnly:true)
                 Text(String(entries.count)+orbitText(" öğe",entries.count==1 ? " item":" items"))
-                    .workType(12,WorkInk.gray)
+                    .workType(13,WorkInk.gray).monospacedDigit()
             }
         }
         .background {if !tile.isPreview {MeterVisibility(visible:$visible)}}
@@ -371,6 +370,7 @@ struct WorkFiles:View {
                         Text(apps ? url.deletingPathExtension().lastPathComponent:url.lastPathComponent)
                             .workType(15,recent ? WorkInk.mint:WorkInk.white,.semibold)
                             .truncationMode(.middle)
+                            .workReading(recent,numeric:false)
                         if sameName {Text(url.deletingLastPathComponent().lastPathComponent).workType(12,WorkInk.gray)}
                     }
                     Spacer(minLength:1)
@@ -391,7 +391,7 @@ struct WorkFiles:View {
                     missing=nil
                 }
             }
-            Image(systemName:"line.3.horizontal").frame(width:21,height:30).foregroundStyle(WorkInk.gray)
+            Image(systemName:"line.3.horizontal").frame(width:28,height:30).foregroundStyle(WorkInk.gray)
                 .contentShape(Rectangle())
                 .onDrag {NSItemProvider(object:url as NSURL)}
                 .widgetInput().accessibilityLabel(orbitText("Dışarı sürükle","Drag out"))

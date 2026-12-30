@@ -38,11 +38,12 @@ struct WorkClipboard:View {
             }
             if !history.active {
                 Spacer()
-                Image(systemName:"doc.on.clipboard").font(.system(size:34)).foregroundStyle(WorkInk.violet)
+                WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
                                "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
                     .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
                     .fixedSize(horizontal:false,vertical:true)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
                 Spacer()
                 WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill") {
                     history.start(at:NSPasteboard.general.changeCount)
@@ -58,9 +59,8 @@ struct WorkClipboard:View {
                         ForEach(history.items,id:\.self){item in
                             Button {
                                 guard history.active,history.items.contains(item) else{return}
-                                workCopy(item)
+                                feedback=workCopyConfirmed(item)
                                 history.start(at:NSPasteboard.general.changeCount)
-                                feedback=true
                             } label:{
                                 HStack {
                                     VStack(alignment:.leading,spacing:4) {
@@ -71,6 +71,7 @@ struct WorkClipboard:View {
                                     }
                                     Spacer(minLength:8)
                                     Image(systemName:"doc.on.doc").foregroundStyle(WorkInk.violet)
+                                        .workArrival()
                                 }
                                 .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
                                 .contentShape(Rectangle())
@@ -81,7 +82,7 @@ struct WorkClipboard:View {
             }
             if history.active {
                 HStack {
-                    Text("\(history.items.count) / 20").workType(13,WorkInk.gray)
+                    Text("\(history.items.count) / 20").workType(13,WorkInk.gray).monospacedDigit()
                     Spacer()
                     if let feedback {
                         Text(feedback ? orbitText("Kopyalandı","Copied"):orbitText("Bu öğe atlandı.","Item skipped."))
@@ -115,6 +116,7 @@ struct WorkSecret:View {
     @State private var symbols=true
     @State private var shown=false
     @State private var copied=false
+    @State private var maskID=UUID()
     var body:some View {
         VStack(spacing:9) {
             HStack {
@@ -125,8 +127,11 @@ struct WorkSecret:View {
                     .accessibilityLabel(orbitText("Uzunluk","Length")).widgetInput()
             }
             HStack {
-                Text(secret.isEmpty ? orbitText("Üretilmedi","Not generated"):shown ? secret:String(repeating:"•",count:secret.count))
-                    .lineLimit(1).minimumScaleFactor(0.63).font(.system(size:18,weight:.medium,design:.monospaced))
+                Group {
+                    if secret.isEmpty {Text(orbitText("Üretilmedi","Not generated"))}
+                    else if shown {Text(verbatim:secret)}
+                    else {Text(String(repeating:"•",count:secret.count)).workArrival().id(maskID)}
+                }.lineLimit(1).minimumScaleFactor(0.63).font(.system(size:18,weight:.medium,design:.monospaced))
                     .foregroundStyle(secret.isEmpty ? WorkInk.gray:WorkInk.gold).privacySensitive()
                 Spacer(minLength:3)
                 WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
@@ -138,9 +143,8 @@ struct WorkSecret:View {
                 if !secret.isEmpty {
                     WorkButton(copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"),symbol:"doc.on.doc"){
                         guard !secret.isEmpty else{return}
-                        workCopy(secret,privateText:true)
+                        copied=workCopyConfirmed(secret,privateText:true)
                         shown=false
-                        copied=true
                     }
                     Spacer()
                     WorkButton(orbitText("Unut","Forget"),symbol:"xmark",iconOnly:true){clear()}
@@ -166,7 +170,7 @@ struct WorkSecret:View {
         let pool=Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"+(symbols ? "!@#$%&*+,-_?=":""))
         var random=SystemRandomNumberGenerator()
         let next=String((0..<length).compactMap{_ in pool.randomElement(using:&random)})
-        if next.count==length {secret=next}
+        if next.count==length {maskID=UUID();secret=next}
     }
 }
 
@@ -302,6 +306,7 @@ struct WorkDiffRows:View {
                 HStack {
                     Text(starts.isEmpty ? orbitText("Fark yok","No differences"):
                             "\(index+1) / \(starts.count)"+orbitText(" fark",starts.count==1 ? " change":" changes")).workType(15,WorkInk.mint,.semibold)
+                            .monospacedDigit().workReading(index)
                     Spacer()
                     Toggle(orbitText("Tümünü göster","Show all"),isOn:$all).widgetInput()
                 }
@@ -416,7 +421,15 @@ struct WorkAwake: View {
             Group {
                 if let image = Self.screen { Image(nsImage:image).resizable() }
                 else { Image(systemName:"display").resizable().scaledToFit() }
-            }.frame(width:91,height:80).accessibilityHidden(true)
+            }.frame(width:91,height:80)
+                .overlay {
+                    RoundedRectangle(cornerRadius:7,style:.continuous)
+                        .stroke(colors.accent,lineWidth:2)
+                        .frame(width:84,height:54).offset(y:-5)
+                        .opacity(assertion.active ? 1:0)
+                        .workReading(assertion.active,numeric:false)
+                        .allowsHitTesting(false)
+                }.accessibilityHidden(true)
             VStack(alignment:.leading,spacing:7) {
                 Text(orbitText("Uyku seçenekleri","Sleep Controls"))
                     .font(.system(size:17,weight:.semibold))
@@ -491,13 +504,14 @@ struct WorkAwake: View {
 
 
     @ViewBuilder private var duration: some View {
-        let title = orbitText("Süre","Duration")
+        let title = orbitText("Uyanık tut","Keep awake")
         let locked = assertion.active || !enabled
         let choice = HStack(spacing:8) {
-            Text(label(assertion.minutes)).lineLimit(1).font(.system(size:13,weight:.semibold)).monospacedDigit()
+            let prefix = assertion.active || assertion.minutes == 0 ? "" : title+" · "
+            Text(prefix+label(assertion.minutes)).lineLimit(1).font(.system(size:13,weight:.semibold)).monospacedDigit()
             Image(systemName:"chevron.down").font(.system(size:10,weight:.bold)).accessibilityHidden(true)
         }.foregroundStyle(assertion.active ? colors.detail : colors.ink)
-            .padding(.horizontal,9).frame(height:27)
+            .padding(.horizontal,9).frame(height:28)
             .background(colors.plate,in:RoundedRectangle(cornerRadius:8,style:.continuous))
         if locked {
             choice.accessibilityElement(children:.combine).accessibilityLabel(title)

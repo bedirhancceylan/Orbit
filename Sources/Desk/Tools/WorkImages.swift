@@ -182,14 +182,14 @@ struct WorkImagePair:View {
         HStack(spacing:9) {
             thumb(source,inputSize,WorkInk.gray)
             Image(systemName:"arrow.right").foregroundStyle(WorkInk.ice)
-            thumb(destination,outputSize,WorkInk.ice)
+            thumb(destination,outputSize,WorkInk.ice).workArrival()
         }
     }
     private func thumb(_ image:CGImage,_ pixels:String,_ tint:Color)->some View {
         VStack(spacing:5) {
             Image(decorative:image,scale:1).resizable().interpolation(.high).scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius:7)).frame(maxWidth:.infinity,maxHeight:.infinity)
-            Text(pixels).workType(13,tint)
+            Text(pixels).workType(13,tint).monospacedDigit()
         }
     }
 }
@@ -233,10 +233,15 @@ struct WorkImages:View {
             } else if let result {preview(result)}
             else {
                 Spacer()
-                Image(systemName:mode == .writeQR ? "qrcode":"arrow.down.doc")
-                    .font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.ice)
+                if mode == .writeQR {
+                    Image(systemName:"qrcode").font(.system(size:55,weight:.medium))
+                        .foregroundStyle(WorkInk.ice).frame(maxWidth:.infinity).accessibilityHidden(true)
+                } else {
+                    WorkInputDrawing(kind:.dropTools,active:targeted,height:83).frame(maxWidth:.infinity)
+                }
                 Text(prompt).font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
                     .fixedSize(horizontal:false,vertical:true)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
                 Spacer()
             }
             if let message=problem?.errorDescription {

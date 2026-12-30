@@ -61,7 +61,7 @@ struct WorkCalculator:View {
                 if let error {Text(error.title).workType(16,WorkInk.ember,.medium)}
                 else if let confirmed {
                     Text(WorkMath.render(confirmed)).workType(28,WorkInk.mint,.semibold)
-                        .monospacedDigit().help(WorkMath.render(confirmed))
+                        .monospacedDigit().workArrival().help(WorkMath.render(confirmed))
                 } else {Text("—").workType(25,WorkInk.gray)}
             }
             if let confirmed {
@@ -200,7 +200,7 @@ struct WorkColumnReview:View {
             }
             if let total=draft.total,rowID==nil {
                 HStack {
-                    Text(WorkMath.render(total)).workType(26,WorkInk.mint,.semibold).monospacedDigit()
+                    Text(WorkMath.render(total)).workType(26,WorkInk.mint,.semibold).monospacedDigit().workReading(total)
                     Spacer()
                     WorkButton(orbitText("Onayla","Confirm"),WorkInk.mint) {finish(total)}
                 }

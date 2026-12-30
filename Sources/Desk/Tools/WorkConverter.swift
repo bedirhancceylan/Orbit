@@ -55,6 +55,33 @@ struct WorkConversion {
     }
 }
 
+// The endpoints are the adjacent whole numbers in the destination unit, not
+// percentages. Values outside the readable range keep their exact text only.
+private struct WorkUnitScale:View {
+    let value:Double?
+    var body:some View {
+        if let value,value.isFinite,abs(value)<100_000 {
+            let left=floor(value)
+            let progress=value-left
+            HStack(spacing:9) {
+                Text(String(Int(left))).fixedSize()
+                GeometryReader {space in
+                    let track=max(0,space.size.width-6)
+                    ForEach(0...20,id:\.self) {i in
+                        Capsule().fill(i%5==0 ? WorkInk.gray:WorkInk.track)
+                            .frame(width:2,height:i%5==0 ? 13:6)
+                            .position(x:3+track*CGFloat(i)/20,y:13)
+                    }
+                    Capsule().fill(WorkInk.ice).frame(width:4,height:21)
+                        .position(x:3+track*progress,y:13)
+                        .workReading(progress,numeric:false)
+                }.frame(height:26)
+                Text(String(Int(left)+1)).fixedSize()
+            }.workType(12,WorkInk.gray,.medium).monospacedDigit()
+        }
+    }
+}
+
 struct WorkConverter:View {
     @ObservedObject var tile:Tile
     @State private var text="1"
@@ -119,16 +146,19 @@ struct WorkConverter:View {
                     .font(.system(size:28,weight:.medium)).monospacedDigit().widgetInput()
                     .onSubmit {if let canonical {base=canonical;editing=nil}}
             }
-            WorkButton(orbitText("Yönü değiştir","Swap units"),WorkInk.ice,symbol:"arrow.up.arrow.down",iconOnly:true) {
-                guard let canonical else{return}
-                let pair=(from.name,to.name)
-                var next=tile.options
-                next["\(group)from"]=pair.1
-                next["\(group)to"]=pair.0
-                base=canonical
-                editing=nil
-                tile.options=next
-            }.disabled(output==nil)
+            HStack(spacing:14) {
+                WorkButton(orbitText("Yönü değiştir","Swap units"),WorkInk.ice,symbol:"arrow.up.arrow.down",iconOnly:true) {
+                    guard let canonical else{return}
+                    let pair=(from.name,to.name)
+                    var next=tile.options
+                    next["\(group)from"]=pair.1
+                    next["\(group)to"]=pair.0
+                    base=canonical
+                    editing=nil
+                    tile.options=next
+                }.disabled(output==nil)
+                WorkUnitScale(value:output?.value).frame(maxWidth:.infinity).accessibilityHidden(true)
+            }.frame(height:30)
             block(to,source:false) {
                 Button {details.toggle()} label:{
                     Text(output?.short ?? "—").workType(28,WorkInk.ice,.semibold,minimum:0.52).monospacedDigit()

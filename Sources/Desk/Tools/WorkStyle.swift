@@ -51,3 +51,256 @@ enum WorkPrivatePasteboard {
         (board.types ?? []).contains{blocked.contains($0.rawValue)}
     }
 }
+
+// Key the introduction by a non-sensitive identifier, never by the contents.
+// There is no outgoing transition when a photo, clipboard row or mask is hidden.
+private struct WorkArrival:ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var settled=false
+    func body(content:Content)->some View {
+        content.opacity(reduced || settled ? 1:0.76)
+            .onAppear {
+                guard !settled else{return}
+                withAnimation(reduced ? nil:.easeOut(duration:0.18)) {settled=true}
+            }
+    }
+}
+
+extension View {
+    func workArrival()->some View {
+        modifier(WorkArrival())
+    }
+}
+
+// Scope motion to the result. An editor, a secret and the surrounding controls
+// must never be retained by a transition on their container.
+private struct WorkReadingChange<Value:Equatable>:ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let value:Value
+    let numeric:Bool
+
+    func body(content:Content)->some View {
+        content.contentTransition(reduced ? .identity:(numeric ? .numericText():.opacity))
+            .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
+    }
+}
+
+extension View {
+    func workReading<Value:Equatable>(_ value:Value,numeric:Bool=true)->some View {
+        modifier(WorkReadingChange(value:value,numeric:numeric))
+    }
+}
+
+// The empty state describes the object the user can provide. No file, counter,
+// permission or successful check is implied. The only moving part follows an
+// actual drag target. It never anticipates successful access or import.
+struct WorkInputDrawing:View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let kind:Kind
+    var active=false
+    var height:CGFloat=96
+
+    var body:some View {
+        WorkInputArt(kind:kind,amount:active ? 1:0)
+            .aspectRatio(1.6,contentMode:.fit)
+            .frame(height:height)
+            .animation(reduced ? nil:.easeOut(duration:0.18),value:active)
+            .accessibilityHidden(true).allowsHitTesting(false)
+    }
+}
+
+private struct WorkInputArt:View,Animatable {
+    let kind:Kind
+    var amount:CGFloat
+    var animatableData:CGFloat {
+        get {amount}
+        set {amount=newValue}
+    }
+
+    var body:some View {
+        Canvas {ctx,size in
+            ctx.scaleBy(x:size.width/160,y:size.height/100)
+            let ice=WorkInk.ice,mint=WorkInk.mint,violet=WorkInk.violet
+            let paper=WorkInk.white,ink=WorkInk.black,gold=WorkInk.gold
+            let a=amount
+            func box(_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ r:CGFloat)->Path {
+                Path(roundedRect:CGRect(x:x,y:y,width:w,height:h),cornerRadius:r,style:.continuous)
+            }
+            func stroke(_ p:Path,_ c:Color,_ width:CGFloat=3) {
+                ctx.stroke(p,with:.color(c),style:StrokeStyle(lineWidth:width,lineCap:.round,lineJoin:.round))
+            }
+            func line(_ points:[CGPoint],_ c:Color,_ width:CGFloat=3) {
+                var p=Path()
+                p.addLines(points)
+                stroke(p,c,width)
+            }
+            func dot(_ x:CGFloat,_ y:CGFloat,_ radius:CGFloat,_ c:Color) {
+                ctx.fill(Path(ellipseIn:CGRect(x:x-radius,y:y-radius,width:radius*2,height:radius*2)),with:.color(c))
+            }
+            func plate(_ p:Path,_ tint:Color) {
+                ctx.fill(p,with:.color(ink))
+                ctx.fill(p,with:.linearGradient(Gradient(colors:[tint.opacity(0.35),tint.opacity(0.055)]),
+                    startPoint:CGPoint(x:0,y:p.boundingRect.minY),endPoint:CGPoint(x:0,y:p.boundingRect.maxY)))
+                stroke(p,tint,2.6)
+            }
+            func at(_ x:CGFloat,_ y:CGFloat)->CGPoint {CGPoint(x:x,y:y)}
+            switch kind {
+            case .dropZone,.dropTools,.folder:
+                if kind == .folder {
+                    var tab=Path()
+                    tab.move(to:at(26,63))
+                    tab.addLine(to:at(26,23))
+                    tab.addQuadCurve(to:at(36,13),control:at(26,13))
+                    for point in [at(62,13),at(75,24),at(125,24)] {tab.addLine(to:point)}
+                    tab.addQuadCurve(to:at(133,32),control:at(133,24))
+                    tab.addLine(to:at(133,63))
+                    tab.closeSubpath()
+                    plate(tab,ice)
+                    plate(box(40,32,80,41,6),paper)
+                } else {
+                    let shift=12*a
+                    plate(box(54,6+shift,52,59,9),kind == .dropTools ? violet:paper)
+                    if kind == .dropTools {
+                        line([at(65,43+shift),at(76,31+shift),at(85,39+shift),at(94,27+shift)],paper)
+                        dot(70,20+shift,4,gold)
+                    } else {
+                        line([at(80,18+shift),at(80,39+shift)],mint,4)
+                        line([at(70,30+shift),at(80,40+shift),at(90,30+shift)],mint,4)
+                    }
+                }
+                var tray=Path()
+                tray.move(to:at(21,57))
+                tray.addQuadCurve(to:at(30,48),control:at(18,48))
+                for point in [at(60,48),at(69,58),at(91,58),at(100,48),at(130,48)] {tray.addLine(to:point)}
+                tray.addQuadCurve(to:at(139,57),control:at(142,48))
+                tray.addLine(to:at(133,82))
+                tray.addQuadCurve(to:at(123,90),control:at(131,90))
+                tray.addLine(to:at(37,90))
+                tray.addQuadCurve(to:at(27,82),control:at(29,90))
+                tray.closeSubpath()
+                plate(tray,ice)
+                line([at(65,74),at(95,74)],ice,4)
+            case .apps:
+                for i in 0..<4 {
+                    let dx:CGFloat=i%2==0 ? -1:1
+                    let dy:CGFloat=i<2 ? -1:1
+                    let x=80+dx*(22+4*a),y=50+dy*(22+4*a)
+                    let tone=[ice,gold,violet,mint][i]
+                    if i==3 {
+                        let side=16-3*a
+                        stroke(box(x-side,y-side,side*2,side*2,9),tone.opacity(0.7))
+                        line([at(x,y-7),at(x,y+7)],tone)
+                        line([at(x-5,y+2),at(x,y+7),at(x+5,y+2)],tone)
+                    } else {
+                        plate(box(x-17,y-17,34,34,10),tone)
+                        if i==0 {dot(x,y,7,tone)}
+                        if i==1 {line([at(x-5,y-7),at(x+6,y),at(x-5,y+7),at(x-5,y-7)],tone)}
+                        if i==2 {for j in -1...1 {let h:CGFloat=j==0 ? 8:4;let px=x+CGFloat(j)*6;line([at(px,y-h),at(px,y+h)],tone)}}
+                    }
+                }
+            case .revenue:
+                plate(box(22,12,116,76,11),mint)
+                for y:CGFloat in [31,50,69] {
+                    line([at(23,y),at(137,y)],mint,2)
+                }
+                for x:CGFloat in [70,105] {
+                    line([at(x,13),at(x,87)],mint,2)
+                }
+                for x:CGFloat in [46,88,121] {dot(x,21,3,paper)}
+            case .photos:
+                let rotation=CGAffineTransform(translationX:78,y:46).rotated(by:-0.16).translatedBy(x:-78,y:-46)
+                plate(box(27,14,94,64,11).applying(rotation),violet)
+                plate(box(40,24,94,64,11),ice)
+                dot(108,43,9,gold)
+                line([at(49,72),at(71,46),at(89,66),at(97,59),at(119,77)],mint,4)
+            case .clipboard,.reminders:
+                let color=kind == .clipboard ? violet:mint
+                plate(box(42,13,76,79,13),color)
+                if kind == .clipboard {plate(box(63,6,34,16,5),color)}
+                else {for x:CGFloat in [60,80,100] {line([at(x,7),at(x,22)],color,5)}}
+                for n in 0..<3 {
+                    let y=36+CGFloat(n)*19
+                    if kind == .reminders {
+                        stroke(Path(ellipseIn:CGRect(x:54,y:y-4,width:8,height:8)),color,2)
+                    }
+                    line([at(kind == .reminders ? 70:57,y),at(n==2 ? 80:100,y)],paper,3)
+                }
+                var shackle=Path()
+                shackle.addArc(center:at(111,64),radius:8,startAngle:.degrees(180),endAngle:.zero,clockwise:false)
+                shackle.addLine(to:at(119,70))
+                stroke(shackle,gold,4)
+                plate(box(95,65,32,24,7),gold)
+                dot(111,76,3,gold)
+            case .reading:
+                for sign:CGFloat in [-1,1] {
+                    var page=Path()
+                    page.move(to:at(80,30))
+                    page.addQuadCurve(to:at(80+sign*58,17),control:at(80+sign*24,12))
+                    page.addLine(to:at(80+sign*58,78))
+                    page.addQuadCurve(to:at(80,90),control:at(80+sign*22,72))
+                    page.closeSubpath()
+                    plate(page,violet)
+                    for y:CGFloat in [38,52,66] {
+                        var rule=Path()
+                        rule.move(to:at(80+sign*12,y+4))
+                        rule.addQuadCurve(to:at(80+sign*43,y-2),control:at(80+sign*23,y-3))
+                        stroke(rule,paper,2)
+                    }
+                }
+                let y=8+16*a
+                var ribbon=Path()
+                ribbon.addLines([at(99,y),at(114,y),at(114,y+36),at(106.5,y+28),at(99,y+36)])
+                ribbon.closeSubpath()
+                ctx.fill(ribbon,with:.color(gold))
+            case .home:
+                plate(box(41,38,78,50,9),violet)
+                line([at(24,52),at(80,10),at(136,52)],violet,6)
+                plate(box(68,54,24,34,4),gold)
+                dot(85,72,2,paper)
+            case .shortcut:
+                for n in (0...2).reversed() {
+                    let y=26+CGFloat(n)*(20+3*a)
+                    var layer=Path()
+                    layer.addLines([at(27,y),at(80,y-21),at(133,y),at(80,y+21)])
+                    layer.closeSubpath()
+                    plate(layer,[violet,ice,mint][n])
+                }
+            case .git,.github,.pulls:
+                let color=kind == .pulls ? violet:mint
+                var branch=Path()
+                branch.move(to:at(46,79))
+                branch.addCurve(to:at(116,20),control1:at(47,35),control2:at(116,67))
+                stroke(branch,color,6)
+                line([at(46,20),at(46,79)],paper,6)
+                if kind == .github {line([at(46,20),at(80,20)],paper,6)}
+                for point in [at(46,20),at(46,79),at(116,20)] {
+                    let c=point.x>80 ? color:paper
+                    dot(point.x,point.y,13,c)
+                    dot(point.x,point.y,7,ink)
+                }
+                if kind == .pulls {line([at(98,64),at(115,79),at(132,64)],color,6)}
+            case .news:
+                dot(46,80,10,gold)
+                for i in 1...2 {
+                    var arc=Path()
+                    arc.addArc(center:at(46,80),radius:CGFloat(i)*34,startAngle:.degrees(-90),endAngle:.zero,clockwise:false)
+                    stroke(arc,gold,10)
+                }
+            case .web:
+                plate(box(21,9,118,82,12),ice)
+                line([at(23,34),at(137,34)],ice,4)
+                for x:CGFloat in [36,50,64] {dot(x,22,3.5,ice)}
+                line([at(50,63),at(110,63)],paper,5)
+                line([at(94,48),at(110,63),at(94,78)],paper,5)
+            case .uptime:
+                for i in [0,1] {
+                    let y=11+CGFloat(i)*44
+                    plate(box(21,y,118,34,10),ice)
+                    for x:CGFloat in [38,51,64] {dot(x,y+17,4,ice)}
+                    line([at(92,y+17),at(119,y+17)],paper,5)
+                }
+            default:break
+            }
+        }
+    }
+}

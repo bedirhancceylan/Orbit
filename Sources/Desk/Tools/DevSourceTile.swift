@@ -100,7 +100,11 @@ struct DevSourceTile:View {
     }
     private var setup:some View {
         VStack(alignment:.leading,spacing:11) {
-            Text(title).workType(22,WorkInk.white,.bold)
+            HStack(spacing:8) {
+                Text(title).workType(22,WorkInk.white,.bold)
+                Spacer(minLength:0)
+                WorkInputDrawing(kind:tile.kind,height:35)
+            }
             Spacer(minLength:0)
             Text(repository ? orbitText("Herkese açık depo","Public repository"):
                     orbitText("Herkese açık adres","Public address")).workType(14,WorkInk.gray)
@@ -142,7 +146,7 @@ struct DevSourceTile:View {
             HStack {
                 Image(systemName:"textformat.size.smaller")
                 WidgetSlider(value:$zoom,in:0.4...1.4,step:0.1).controlSize(.small).accessibilityLabel(orbitText("Ölçek","Zoom"))
-                Text(OrbitFormat.current.percent(zoom*100)).workType(13,WorkInk.gray)
+                Text(OrbitFormat.current.percent(zoom*100)).workType(13,WorkInk.gray).workReading(zoom)
             }
         }
     }
@@ -197,6 +201,7 @@ struct DevSiteFace:View {
                         } else {Capsule().fill(WorkInk.track).frame(height:3)}
                     }
                     .frame(maxWidth:.infinity)
+                    .workReading(i==23 ? item?.date:nil,numeric:false)
                     .help(item.map{format.time($0.date,seconds:true)+" · "+$0.title} ?? orbitText("Kontrol yok","Not checked"))
                 }
             }.frame(height:44)
@@ -224,9 +229,9 @@ struct DevReadout:View {
                 if let repo=result.repo {
                     HStack(spacing:15) {
                         Label(format.number(Double(repo.stargazers_count),grouping:true),systemImage:"star.fill")
-                            .workType(16,WorkInk.gold,.semibold)
+                            .workType(16,WorkInk.gold,.semibold).workReading(repo.stargazers_count)
                         Label(format.number(Double(repo.forks_count),grouping:true),systemImage:"arrow.triangle.branch")
-                            .workType(16,WorkInk.ice,.semibold)
+                            .workType(16,WorkInk.ice,.semibold).workReading(repo.forks_count)
                         Spacer(minLength:1)
                         Text(repo.default_branch).workType(14,WorkInk.violet).truncationMode(.middle)
                     }
@@ -274,12 +279,13 @@ struct DevReadout:View {
             HStack {
                 Text(item.title).font(.system(size:15,weight:.semibold)).lineLimit(2)
                     .multilineTextAlignment(.leading).foregroundStyle(WorkInk.white)
+                    .workReading(item.title,numeric:false)
                 Spacer(minLength:4)
                 if item.url != nil {Image(systemName:"arrow.up.right").foregroundStyle(WorkInk.ice)}
             }
             if let caption=item.caption {
                 HStack {
-                    Text(caption).workType(13,WorkInk.gray)
+                    Text(caption).workType(13,WorkInk.gray).workReading(caption,numeric:false)
                     if let id=item.stableID,session.comparison.added.contains(id) {
                         Text(orbitText("Bu listede yeni","New to this list"))
                             .workType(12,WorkInk.mint,.semibold).layoutPriority(1)

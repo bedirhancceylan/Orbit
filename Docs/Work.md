@@ -2,6 +2,8 @@
 
 Katalogdan bir widget seç, masaüstüne yerleştir ve kartın üzerindeki kontrolleri kullan. Boyut, görünüm, konum ve silme işlemleri sağ tık menüsünde. Katalog önizlemeleri dosya okumaz, kamera açmaz, komut çalıştırmaz ve izin istemez.
 
+**Kopyalama geri bildirimi.** Panoya kopyalarken başarı işareti yazım tamamlandığında görünür. Özel metinler için kullanılan pano işaretleri yazılamazsa parola kopyalanmaz.
+
 ## Seçki → Yeni
 
 [Dosya İskelesi](Showcase/cards/dosya-iskelesi.md) Finder’dan bıraktığın en fazla 48 öğeyi geçici bir rafta bir araya getirir. Bir dosyayı önizleyebilir veya başka bir uygulamaya sürükleyebilirsin. Aşağıdaki iki işlem iskelenin menüsündedir. Klasik **Dosya rafı** kayıtlı dosyaları açmak için kullanılmaya devam eder.

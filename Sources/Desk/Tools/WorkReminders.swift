@@ -64,11 +64,12 @@ struct WorkReminders:View {
             if let issue {Text(issue.message).workType(13,WorkInk.ember)}
             if store==nil {
                 Spacer()
-                Image(systemName:"checklist").font(.system(size:34,weight:.medium)).foregroundStyle(WorkInk.mint)
+                WorkInputDrawing(kind:.reminders,height:87).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Listelerini görmek için Anımsatıcılar erişimi gerekiyor.",
                                "Allow Reminders access to see your lists."))
                     .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
                     .fixedSize(horizontal:false,vertical:true)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
                 Spacer()
                 if issue == .permission {
                     WorkButton(orbitText("Ayarlar","Settings"),WorkInk.ice,symbol:"gearshape"){
@@ -142,7 +143,8 @@ struct WorkReminders:View {
                         }
                     }
                     Spacer(minLength:3)
-                    Image(systemName:selected==key ? "chevron.up":"chevron.down").foregroundStyle(WorkInk.gray)
+                    Image(systemName:"chevron.down").foregroundStyle(WorkInk.gray)
+                        .rotationEffect(.degrees(selected==key ? -180:0)).workReading(selected==key,numeric:false)
                 }.contentShape(Rectangle())
             }.buttonStyle(ClockPressure()).help(title)
             if selected==key {
