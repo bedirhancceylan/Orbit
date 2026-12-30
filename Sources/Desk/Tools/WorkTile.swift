@@ -28,7 +28,7 @@ struct WorkTile: View {
         }
         .tint(tile.tint)
         .buttonStyle(.borderless)
-        .disabled(tile.isPreview)
+        .inert(tile)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

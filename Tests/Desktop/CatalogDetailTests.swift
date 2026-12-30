@@ -29,8 +29,9 @@ final class CatalogDetailTests:XCTestCase {
             XCTAssertEqual(CatalogEntry(draft),item)
             XCTAssertEqual(draft.size,item.size,item.dragKey)
             XCTAssertEqual(Tile(draft.record).size,draft.size,item.dragKey)
-            XCTAssertEqual(CatalogArtwork.height(item.size)/CatalogArtwork.width,item.size.height/item.size.width,
-                           accuracy:0.002,item.dragKey)
+            let area=CatalogArtwork.footprint(item.size)
+            XCTAssertEqual(area.height/area.width,item.size.height/item.size.width,accuracy:0.01,item.dragKey)
+            XCTAssertEqual(max(area.width,area.height),CatalogArtwork.width,item.dragKey)
         }
         XCTAssertTrue(desk.items.isEmpty)
     }

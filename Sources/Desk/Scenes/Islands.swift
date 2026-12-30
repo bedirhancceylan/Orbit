@@ -406,7 +406,7 @@ struct IslandTile: View {
             }
         }
         .foregroundStyle(SceneTextColors(scheme:scheme).title)
-        .disabled(tile.isPreview)
+        .inert(tile)
         .background { if !tile.isPreview { MeterVisibility(visible:$visible) } }
         .onAppear { if !tile.isPreview { tile.motionAvailable = SceneMotion.supports3D } }
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in

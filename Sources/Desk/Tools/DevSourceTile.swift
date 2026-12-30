@@ -71,7 +71,8 @@ struct DevSourceTile:View {
         }
         .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
         .tint(WorkInk.ice).monospacedDigit()
-        .disabled(tile.isPreview || tile.desktop?.writable==false)
+        .disabled(tile.desktop?.writable==false)
+        .inert(tile)
         .onAppear {if !tile.isPreview {text=tile.options["publicSource"] ?? ""}}
         .onChange(of:text){_,_ in validation=nil}
         .onDisappear {close()}

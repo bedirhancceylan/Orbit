@@ -3,12 +3,10 @@ import SwiftUI
 struct Card: View {
     @ObservedObject var tile: Tile
     var shadow = true
-    var body: some View {
-        Group {
-            if tile.kind.isSessionCounter && !tile.isPreview {
-                face.counterAlert(for:tile)
-            } else {face}
-        }.environment(\.cardExample,tile.showsExample)
+    @ViewBuilder var body: some View {
+        if tile.kind.isSessionCounter && !tile.isPreview {
+            face.counterAlert(for:tile)
+        } else {face}
     }
 
     @ViewBuilder private var face: some View {

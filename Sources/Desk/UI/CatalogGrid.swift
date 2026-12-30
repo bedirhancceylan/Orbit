@@ -53,14 +53,15 @@ private struct CatalogIllustration:View {
     }
     var body:some View {
         let ratio=edge/CatalogArtwork.width
-        let height=CatalogArtwork.height(size)*ratio
+        let area=CatalogArtwork.footprint(size)
+        let width=area.width*ratio,height=area.height*ratio
         let shape=RoundedRectangle(cornerRadius:radius*CatalogArtwork.scale(size)*ratio,style:.continuous)
         ZStack {
             if paint {
                 CatalogLitArt(source:source,light:light)
-                    .scaleEffect(ratio).frame(width:edge,height:height)
+                    .scaleEffect(ratio).frame(width:width,height:height)
             }
-        }.frame(width:edge,height:height)
+        }.frame(width:width,height:height)
             .background { if !paint {shape.fill(Color.rgb(0x090b10))} }
             .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,
                                         lineWidth:selected ? 2.5:hovered ? 1.5:0.5))
@@ -81,6 +82,7 @@ private struct CatalogIllustration:View {
             }
             .onAppear {if halfVisible {conductor?.show(key,light,true)}}
             .onDisappear {conductor?.show(key,light,false)}
+            .frame(width:edge)
             .accessibilityElement(children:.ignore)
     }
 }

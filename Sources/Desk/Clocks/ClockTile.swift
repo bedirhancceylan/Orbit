@@ -177,10 +177,8 @@ enum ClockInk {
 struct ClockPressure:ButtonStyle {
     @Environment(\.accessibilityReduceMotion) var reduced
     @Environment(\.isEnabled) var enabled
-    @Environment(\.cardExample) var example
     func makeBody(configuration:Configuration)->some View {
-        // An example is inert, but it looks like the card it stands for.
-        configuration.label.opacity(!enabled && !example ? 0.42:configuration.isPressed ? 0.74:1)
+        configuration.label.opacity(!enabled ? 0.42:configuration.isPressed ? 0.74:1)
             .scaleEffect(configuration.isPressed && !reduced ? 0.94:1)
             .animation(reduced ? nil:.easeOut(duration:0.09),value:configuration.isPressed)
     }

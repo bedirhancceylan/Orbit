@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import SceneKit
 @testable import Desk
 
 /// Every catalogue illustration next to the card that lands on the desktop.
@@ -27,7 +28,22 @@ final class CardSheetTests:XCTestCase {
             bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0))
         bitmap.size=size
         host.cacheDisplay(in:host.bounds,to:bitmap)
+        // Metal content is not part of a cached display. Add each 3D scene.
+        for scene in scenes(host) {
+            let rect=scene.convert(scene.bounds,to:host)
+            guard rect.width>1,rect.height>1,let context=NSGraphicsContext(bitmapImageRep:bitmap) else{continue}
+            let picture=scene.snapshot()
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current=context
+            let y=host.isFlipped ? size.height-rect.maxY:rect.minY
+            picture.draw(in:CGRect(x:rect.minX,y:y,width:rect.width,height:rect.height))
+            NSGraphicsContext.restoreGraphicsState()
+        }
         return bitmap
+    }
+
+    @MainActor private static func scenes(_ view:NSView)->[SCNView] {
+        (view as? SCNView).map{[$0]} ?? view.subviews.flatMap(scenes)
     }
 
     private struct Difference {
@@ -68,7 +84,7 @@ final class CardSheetTests:XCTestCase {
             for entry in desk.catalog("",group:.all) {
                 try autoreleasepool {
                     let draft=entry.draft(in:desk)
-                    let size=CGSize(width:CatalogArtwork.width,height:CatalogArtwork.height(draft.size))
+                    let size=CatalogArtwork.footprint(draft.size)
                     draft.scale=Double(CatalogArtwork.scale(draft.size))
                     @MainActor func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,Difference) {
                         let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),
@@ -120,12 +136,12 @@ final class CardSheetTests:XCTestCase {
                         let tile=entry.draft(in:desk)
                         XCTAssertTrue(tile.isPreview)
                         XCTAssertNil(tile.desktop)
-                        let footprint=CatalogArtwork.height(tile.size)
-                        let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)),CGSize(width:320,height:footprint))
+                        let footprint=CatalogArtwork.footprint(tile.size)
+                        let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)),footprint)
                         let card=try Self.image(Card(tile:tile,shadow:false),tile.size)
                         let x=12+CGFloat(slot%2)*(edge*2+24),y=size.height-row*CGFloat(slot/2+1)
                         let fit=min(1,edge/tile.size.width,edge/tile.size.height)
-                        art.draw(in:CGRect(x:x+16,y:y+row-28-footprint,width:320,height:footprint))
+                        art.draw(in:CGRect(x:x+16,y:y+row-28-footprint.height,width:footprint.width,height:footprint.height))
                         card.draw(in:CGRect(x:x+edge+8,y:y+row-28-tile.size.height*fit,width:tile.size.width*fit,height:tile.size.height*fit))
                         ("\(entry.dragKey) · \(entry.name) · \(Int(tile.size.width))×\(Int(tile.size.height))" as NSString)
                             .draw(at:CGPoint(x:x+16,y:y+row-22),withAttributes:[.font:NSFont.systemFont(ofSize:13,weight:.semibold),.foregroundColor:NSColor.white])

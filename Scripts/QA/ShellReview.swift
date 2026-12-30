@@ -164,10 +164,11 @@ import SwiftUI
                 let image=ImageRenderer(content:CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogPulse,step)
                     .environment(\.displayScale,CGFloat(density)))
                 image.scale=CGFloat(density)
-                guard let cg=image.cgImage,cg.width==320*density,cg.height==Int(CatalogArtwork.height(entry.size))*density else {throw CocoaError(.fileWriteUnknown)}
+                guard let cg=image.cgImage,cg.width==Int(CatalogArtwork.footprint(entry.size).width)*density,
+                      cg.height==Int(CatalogArtwork.footprint(entry.size).height)*density else {throw CocoaError(.fileWriteUnknown)}
                 let png=try encodePNG(NSBitmapImageRep(cgImage:cg))
                 try png.write(to:directory.appendingPathComponent(entry.dragKey+".png"))
-                log.append([entry.dragKey,entry.name,"320",String(Int(CatalogArtwork.height(entry.size))),String(density),peak ? "1":"0"].joined(separator:"\t"))
+                log.append([entry.dragKey,entry.name,String(Int(CatalogArtwork.footprint(entry.size).width)),String(Int(CatalogArtwork.footprint(entry.size).height)),String(density),peak ? "1":"0"].joined(separator:"\t"))
             }
         }
         try log.joined(separator:"\n").write(to:output.appendingPathComponent("Art.tsv"),atomically:true,encoding:.utf8)
@@ -218,7 +219,7 @@ import SwiftUI
                         guard let entry=expected.first(where:{$0.dragKey==key}) else{preconditionFailure(name)}
                         let rect=handle.convert(handle.bounds,to:clip)
                         guard rect.intersection(clip.bounds).height>=rect.height-1,rect.width>=250,
-                              abs(rect.height-rect.width*CatalogArtwork.height(entry.size)/CatalogArtwork.width)<2,found.insert(key).inserted else{continue}
+                              abs(rect.height-rect.width*CatalogArtwork.footprint(entry.size).height/CatalogArtwork.width)<2,found.insert(key).inserted else{continue}
                         keys.insert(key)
                         inventory.append([tab.rawValue,key,entry.name,String(Int(rect.width)),String(Int(rect.height)),String(Int(clip.bounds.minY))].joined(separator:"\t"))
                     }

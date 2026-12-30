@@ -21,7 +21,7 @@ struct ClockAgenda: View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in show=false}
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) {_ in show=false}
         .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))) {_ in show=false}
-        .disabled(preview)
+        .allowsHitTesting(!preview).focusDisabled(preview)
         .popover(isPresented: $show) {
             if !preview {
                 ClockAgendaDetails(date: date, optedIn: $optedIn)

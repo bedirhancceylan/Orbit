@@ -25,6 +25,16 @@ extension Tile {
     }
 }
 
+extension View {
+    /// A preview takes no clicks and no keyboard focus. An example keeps its
+    /// enabled look, because the card it stands for is not dimmed either.
+    func inert(_ tile:Tile)->some View {
+        disabled(tile.isPreview && !tile.showsExample)
+            .allowsHitTesting(!tile.isPreview)
+            .focusDisabled(tile.isPreview)
+    }
+}
+
 /// The one view behind the catalog, the detail view and the design tests. It
 /// mounts the card that lands on the desktop. Only the scale can differ.
 struct CardExample:View {
@@ -52,13 +62,17 @@ struct CatalogArtwork:View {
     @StateObject private var tile:Tile
     init(tile:@escaping @autoclosure ()->Tile) {_tile=StateObject(wrappedValue:tile())}
 
-    static func scale(_ size:CGSize)->CGFloat {width/max(1,size.width)}
+    /// A wide card fills the column. A tall one never outgrows a square.
+    static func scale(_ size:CGSize)->CGFloat {width/max(1,size.width,size.height)}
     /// Rounded so that a row of the grid never lands on a fractional point.
-    static func height(_ size:CGSize)->CGFloat {(size.height*scale(size)).rounded()}
+    static func footprint(_ size:CGSize)->CGSize {
+        CGSize(width:(size.width*scale(size)).rounded(),height:(size.height*scale(size)).rounded())
+    }
 
     var body:some View {
+        let area=Self.footprint(tile.size)
         CardExample(tile:tile,scale:Self.scale(tile.size))
-            .frame(width:Self.width,height:Self.height(tile.size))
+            .frame(width:area.width,height:area.height)
             // Composite once, so that scrolling moves one flat layer.
             .compositingGroup()
     }
