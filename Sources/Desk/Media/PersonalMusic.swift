@@ -5,6 +5,12 @@ import Carbon
 typealias PersonalMusicSource = WorkMusic.Player
 typealias PersonalMusicCommand = WorkMusic.Command
 
+/// PID reuse after relaunch must invalidate the warm read path. Never persisted.
+struct PlaybackInstance: Equatable {
+    let pid: pid_t
+    let launchDate: Date?
+}
+
 /// Track identity is independent of its current position. It scopes seeks and
 /// cover requests to the selected player and never leaves the live session.
 struct PlaybackIdentity: Equatable {
@@ -14,6 +20,7 @@ struct PlaybackIdentity: Equatable {
     let artist: String
     let album: String
     let duration: Double?
+    var instance: PlaybackInstance? = nil
 }
 
 struct PersonalMusicTrack: Equatable {
@@ -25,23 +32,27 @@ struct PersonalMusicTrack: Equatable {
     let sampled: Date
     let identity: PlaybackIdentity
     let artworkURL: URL?
+    let metadataSampled: Date
 
     init(source:PersonalMusicSource, title:String?, artist:String?, playing:Bool,
          elapsed:Double?, duration:Double?, sampled:Date = .now,
-         id:String? = nil, album:String? = nil, artworkURL:URL? = nil) {
-        func clean(_ value:String?) -> String {
-            String((value ?? "").prefix(256)).components(separatedBy:.newlines)
-                .joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines)
-        }
-        self.title=clean(title)
-        self.artist=clean(artist)
+         id:String? = nil, album:String? = nil, artworkURL:URL? = nil,
+         instance:PlaybackInstance? = nil, metadataSampled:Date? = nil) {
+        self.title=Self.clean(title)
+        self.artist=Self.clean(artist)
         self.playing=playing
         self.sampled=sampled
+        self.metadataSampled=metadataSampled ?? sampled
         self.elapsed=elapsed.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         let unit:Double = source == .spotify ? 1000 : 1
         self.duration=duration.flatMap { $0.isFinite && (0.01...604800).contains($0 / unit) ? $0 / unit : nil }
-        identity=PlaybackIdentity(source:source,id:clean(id),title:self.title,artist:self.artist,album:clean(album),duration:self.duration)
+        identity=PlaybackIdentity(source:source,id:Self.clean(id),title:self.title,artist:self.artist,album:Self.clean(album),duration:self.duration,instance:instance)
         self.artworkURL=source == .spotify ? artworkURL:nil
+    }
+
+    static func clean(_ value:String?) -> String {
+        String((value ?? "").prefix(256)).components(separatedBy:.newlines)
+            .joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines)
     }
 
     func target(fraction:Double) -> Double? {
@@ -132,8 +143,17 @@ extension Tile {
     @Published private(set) var cover: CGImage?
     @Published private(set) var seekRejected = false
     private weak var tile: Tile?
-    private let request: Request
-    private let setPosition: Seek
+    private typealias Query = @Sendable (PersonalMusicSource, PersonalMusicCommand, Bool,
+                                         PersonalMusicTrack?, (PlaybackIdentity, Double)?) -> PersonalMusicEvents.Response
+    typealias Delay = @Sendable (Duration) async throws -> Void
+    private let query: Query
+    private let delay: Delay
+    private let expiry: Duration
+    private var expiryTask: Task<Void, Never>?
+    private var sampleToken = 0
+    enum Interruption: Hashable { case sleep, display, session }
+    private var interruptions = Set<Interruption>()
+    private var observations = Set<AnyCancellable>()
     private let loadCover: Artwork
     private var clients = Set<UUID>()
     private var poll: Task<Void,Never>?
@@ -145,17 +165,52 @@ extension Tile {
     private var retryImageAfter = Date.distantPast
 
     convenience init(tile: Tile) {
-        self.init(tile: tile,
-                  seek: { PersonalMusicEvents.read($0.source, .info, false, seek: ($0, $1)) },
-                  artwork: { await PlaybackArtwork.load($0) },
-                  request: { PersonalMusicEvents.read($0, $1, $2) })
+        self.init(tile: tile, artwork: { await PlaybackArtwork.load($0) }, expiry: .seconds(8),
+                  delay: { try await Task.sleep(for: $0) }, query: { source, command, ask, previous, seek in
+            PersonalMusicEvents.read(source, command, ask, previous: previous, seek: seek)
+        })
+        if !tile.isPreview { observeWorkspace() }
     }
-    init(tile: Tile, seek: @escaping Seek = { _,_ in .failure(.seekRejected) },
-         artwork: @escaping Artwork = { _ in nil }, request: @escaping Request) {
+    convenience init(tile: Tile, seek: @escaping Seek = { _,_ in .failure(.seekRejected) },
+                     artwork: @escaping Artwork = { _ in nil }, expiry: Duration = .seconds(8),
+                     delay: @escaping Delay = { try await Task.sleep(for: $0) }, request: @escaping Request) {
+        self.init(tile: tile, artwork: artwork, expiry: expiry, delay: delay) { source, command, ask, _, target in
+            if let (identity, seconds) = target { return seek(identity, seconds) }
+            return request(source, command, ask)
+        }
+    }
+    private init(tile: Tile, artwork: @escaping Artwork, expiry: Duration,
+                 delay: @escaping Delay, query: @escaping Query) {
         self.tile = tile
-        self.request = request
-        self.setPosition = seek
+        self.query = query
         self.loadCover = artwork
+        self.delay = delay
+        self.expiry = expiry
+    }
+
+    private func observeWorkspace() {
+        let events: [(Interruption, Notification.Name, Notification.Name)] = [
+            (.sleep, NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification),
+            (.display, NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification),
+            (.session, NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification)
+        ]
+        let center = NSWorkspace.shared.notificationCenter
+        for (reason, stop, resume) in events {
+            for (name, paused) in [(stop, true), (resume, false)] {
+                center.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] _ in
+                    self?.interrupt(reason, paused: paused)
+                }.store(in: &observations)
+            }
+        }
+    }
+
+    func interrupt(_ reason: Interruption, paused: Bool) {
+        if paused {
+            if interruptions.insert(reason).inserted { clear() }
+        } else if interruptions.remove(reason) != nil, interruptions.isEmpty,
+                  !clients.isEmpty, let source = tile?.musicSource {
+            start(source, .info, ask: false)
+        }
     }
 
     var spotifyCovers: Bool { tile?.musicSource == .spotify && tile?.options["spotifyCovers"] == "1" }
@@ -217,7 +272,7 @@ extension Tile {
             let job = Task.detached(priority: .utility) { await loader(snapshot) }
             let image = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
             guard let self, !Task.isCancelled, imageRevision == generation,
-                  track?.identity == snapshot.identity, track?.artworkURL == snapshot.artworkURL else { return }
+                  tile?.musicSource == snapshot.identity.source, track?.identity == snapshot.identity, track?.artworkURL == snapshot.artworkURL else { return }
             imageTask = nil
             if let image { cover = image }
             else {
@@ -226,80 +281,136 @@ extension Tile {
             }
         }
     }
+    private func discardTrack(_ problem: PersonalMusicIssue?) {
+        sampleToken &+= 1
+        expiryTask?.cancel()
+        expiryTask = nil
+        clearCover()
+        if track != nil { track = nil }
+        if seekRejected { seekRejected = false }
+        if issue != problem { issue = problem }
+    }
     private func clear() {
         revision &+= 1
         poll?.cancel()
         poll = nil
         current = nil
-        clearCover()
-        if track != nil { track = nil }
-        if issue != nil { issue = nil }
+        discardTrack(nil)
         if pending { pending = false }
-        if seekRejected { seekRejected = false }
+    }
+
+    /// Independent of polling. A blocked Apple Event or repeated manual
+    /// commands must not indefinitely extend the life of an old sample.
+    private func accept(_ sample: PersonalMusicTrack) {
+        if sample.identity != track?.identity || sample.artworkURL != track?.artworkURL { clearCover() }
+        if issue != nil { issue = nil }
+        if track != sample { track = sample }
+        updateCover(sample)
+        sampleToken &+= 1
+        let stamp = sampleToken
+        // The last identity check can itself take time. Count from the
+        // actual position sample and then use a monotonic deadline.
+        let age = Duration.seconds(max(0, Date().timeIntervalSince(sample.sampled)))
+        let deadline = ContinuousClock.now + max(.zero, expiry - age)
+        expiryTask?.cancel()
+        expiryTask = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            guard self?.sampleToken == stamp, !Task.isCancelled else { return }
+            self?.discardTrack(.unavailable)
+        }
+    }
+
+    static func retryDelay(_ failures: Int) -> Duration {
+        switch failures {
+        case ...1: return .milliseconds(250)
+        case 2: return .milliseconds(750)
+        case 3: return .milliseconds(1500)
+        case 4: return .seconds(3)
+        default: return .seconds(6)
+        }
     }
 
     private func start(_ source: PersonalMusicSource, _ command: PersonalMusicCommand, ask: Bool,
                        target: (PlaybackIdentity, Double)? = nil) {
+        guard interruptions.isEmpty else { return }
         poll?.cancel()
         revision &+= 1
         current = source
-        let token = revision
-        let reader = request, seeker = setPosition
+        let token = revision, reader = query, sleep = delay, requested = Date()
         pending = true
         if seekRejected { seekRejected = false }
         poll = Task { [weak self] in
             var initial = true
             var verifySeek = target
             var noticeUntil = Date.distantPast
+            var failures = 0
             while !Task.isCancelled {
+                guard self?.revision == token, self?.tile?.musicSource == source else { return }
+                // A timeout does not tell us whether the player already
+                // executed the action. Every subsequent event is read-only.
                 let action: PersonalMusicCommand = initial ? command : .info
                 let position = initial ? target : nil
                 let canAsk = initial && ask
+                let previous = self?.track
                 let job = Task.detached(priority: initial ? .userInitiated : .utility) {
-                    if let (identity, seconds) = position { return seeker(identity, seconds) }
-                    return reader(source, action, canAsk)
+                    guard !Task.isCancelled else { return PersonalMusicEvents.Response.failure(.unavailable) }
+                    return reader(source, action, canAsk, previous, position)
                 }
-                let result = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
+                let response = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
                 guard !Task.isCancelled, self?.revision == token, self?.tile?.musicSource == source else { return }
                 var wait: Duration = .seconds(2)
                 if initial { self?.pending = false }
+                let result = response.flatMap { sample -> PersonalMusicEvents.Response in
+                    guard sample.identity.source == source else { return .failure(.stale) }
+                    guard abs(Date().timeIntervalSince(sample.sampled)) < 8 else { return .failure(.unavailable) }
+                    return .success(sample)
+                }
                 switch result {
                 case .success(let snapshot):
-                    if self?.issue != nil { self?.issue = nil }
-                    if snapshot.identity != self?.track?.identity || snapshot.artworkURL != self?.track?.artworkURL {
-                        self?.clearCover()
-                        noticeUntil = .distantPast
-                    }
+                    failures = 0
+                    if snapshot.identity != previous?.identity { noticeUntil = .distantPast }
                     if !initial, let (id, goal) = verifySeek {
-                        if snapshot.identity == id, let actual = snapshot.elapsed, abs(goal - actual) > 2.5 {
+                        let advance = snapshot.playing ? min(8, max(0, snapshot.sampled.timeIntervalSince(requested))) : 0
+                        if previous != nil, snapshot.identity == id, let actual = snapshot.elapsed,
+                           actual < goal - 2.5 || actual > goal + advance + 2.5 {
                             noticeUntil = Date().addingTimeInterval(3)
                         }
                         verifySeek = nil
                     }
-                    self?.track = snapshot
-                    self?.updateCover(snapshot)
+                    self?.accept(snapshot)
                     if initial && (command != .info || target != nil) { wait = .milliseconds(350) }
                     else if !snapshot.playing { wait = .seconds(4) }
                 case .failure(let error):
-                    if error == .seekRejected || error == .stale {
+                    failures += 1
+                    wait = Self.retryDelay(failures)
+                    switch error {
+                    case .seekRejected:
                         verifySeek = nil
-                        if error == .seekRejected { noticeUntil = Date().addingTimeInterval(3) }
-                        else { self?.clearCover(); self?.track = nil }
-                        wait = initial ? .milliseconds(200) : .seconds(1)
-                    } else {
-                        self?.clearCover()
-                        self?.track = nil
-                        self?.issue = error
-                        if error == .denied || error == .needsPermission { return }
-                        wait = error == .inactive ? .seconds(8) : .seconds(4)
+                        noticeUntil = Date().addingTimeInterval(3)
+                    case .denied, .needsPermission:
+                        self?.discardTrack(error)
+                        return
+                    case .inactive:
+                        verifySeek = nil
+                        noticeUntil = .distantPast
+                        self?.discardTrack(.inactive)
+                        wait = .seconds(8)
+                    case .stale, .unavailable:
+                        if error == .stale || action == .next || action == .back {
+                            verifySeek = nil
+                            noticeUntil = .distantPast
+                            self?.discardTrack(failures < 3 ? nil : .unavailable)
+                        } else if self?.track == nil, failures >= 3 {
+                            self?.discardTrack(.unavailable)
+                        }
                     }
                 }
-                let notice = noticeUntil > Date()
+                let notice = noticeUntil > Date() && self?.track != nil
                 if self?.seekRejected != notice { self?.seekRejected = notice }
                 initial = false
-                do { try await Task.sleep(for: wait) } catch { return }
+                do { try await sleep(wait) } catch { return }
             }
         }
     }
-    deinit { poll?.cancel(); imageTask?.cancel() }
+    deinit { poll?.cancel(); imageTask?.cancel(); expiryTask?.cancel() }
 }
