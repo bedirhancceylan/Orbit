@@ -83,12 +83,23 @@ final class CardSheetTests:XCTestCase {
         let complete=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] != nil
         let brief:Set<CatalogEntry>=[.ink(.tasks),.panel(.stock),.panel(.weather),.tool(.photos),.tool(.note),
                                      .tool(.trash),.tool(.water),.tool(.servers),.tool(.pulls),.tool(.revenue)]
+        // Written at once. A pipe loses its last lines when a card stalls.
+        func note(_ line:String) {
+            guard let folder=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else{return}
+            let url=URL(fileURLWithPath:folder).appendingPathComponent("cards.log")
+            let data=Data((line+"\n").utf8)
+            if let file=try? FileHandle(forWritingTo:url) {
+                defer {try? file.close()}
+                _=try? file.seekToEnd()
+                try? file.write(contentsOf:data)
+            } else {try? data.write(to:url)}
+        }
         // Lets a workflow draw the 3D cards apart from the rest.
         let part=ProcessInfo.processInfo.environment["ORBIT_CARD_PART"]
         let scenes:Set<CatalogEntry>=[.tool(.hourglass),.tool(.landscape),.tool(.mac),.tool(.concert)]
         if let part {
             let device=MTLCreateSystemDefaultDevice().map{"\($0.name), low power \($0.isLowPower)"} ?? "none"
-            FileHandle.standardError.write(Data("PART \(part), Metal \(device)\n".utf8))
+            note("PART \(part), Metal \(device)")
         }
         for english in complete ? [false,true]:[false] {
             OrbitLanguage.english=english
@@ -97,25 +108,33 @@ final class CardSheetTests:XCTestCase {
                 try autoreleasepool {
                     // The last name in the log identifies a card that never returns.
                     let name=(english ? "en ":"tr ")+entry.dragKey,start=Date.now
-                    if complete {FileHandle.standardError.write(Data("CARD \(name)\n".utf8))}
+                    note("CARD \(name)")
                     defer {
                         let spent=Date.now.timeIntervalSince(start)
-                        if complete,spent>3 {FileHandle.standardError.write(Data(String(format:"SLOW %@ %.1f s\n",name,spent).utf8))}
+                        if spent>3 {note(String(format:"SLOW %@ %.1f s",name,spent))}
                     }
                     let draft=entry.draft(in:desk)
                     let size=CatalogArtwork.footprint(draft.size)
                     draft.scale=Double(CatalogArtwork.scale(draft.size))
-                    @MainActor func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,Difference) {
+                    @MainActor func pair(_ settle:TimeInterval) throws->(NSBitmapImageRep,NSBitmapImageRep,Difference) {
                         let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),
                                                size,settle:settle)
                         let card=try Self.image(ScaledFace(tile:draft,shadow:false).environment(\.catalogSampleTime,moment)
                             .foregroundStyle(.white),size,settle:settle)
-                        return (art,try Difference(art,card))
+                        return (art,card,try Difference(art,card))
                     }
-                    var (art,difference)=try pair(0.05)
+                    var (art,card,difference)=try pair(0.05)
                     // An entrance fade can still be running. Compare the
                     // resting card before calling it a different design.
-                    if difference.changed>=0.01 || difference.mean>=0.006 {(art,difference)=try pair(0.8)}
+                    if difference.changed>=0.01 || difference.mean>=0.006 {(art,card,difference)=try pair(0.8)}
+                    if difference.changed>=0.01 || difference.mean>=0.006,
+                       let path=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] {
+                        // Leave both images behind for review.
+                        for (kind,bitmap) in [("catalog",art),("desktop",card)] {
+                            try bitmap.representation(using:.png,properties:[:])?.write(
+                                to:URL(fileURLWithPath:path).appendingPathComponent("differs-\(name)-\(kind).png"))
+                        }
+                    }
                     XCTAssertLessThan(difference.changed,0.01,name)
                     XCTAssertLessThan(difference.mean,0.006,name)
                     XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")

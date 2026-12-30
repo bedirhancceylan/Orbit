@@ -6,16 +6,19 @@ cd "$(dirname "$0")/.."
 [[ -z ${ORBIT_CARD_SHEETS:-} ]] || mkdir -p "$ORBIT_CARD_SHEETS"
 swift test --build-system native --skip-build --filter "$2" &
 job=$!
+[[ -z ${ORBIT_CARD_SHEETS:-} ]] || rm -f -- "$ORBIT_CARD_SHEETS/cards.log"
 for ((i=0;i<$1;i++)); do
     kill -0 "$job" 2>/dev/null || { wait "$job"; exit; }
     sleep 1
 done
 echo "Stalled after $1 seconds."
+tail -3 "${ORBIT_CARD_SHEETS:-/nonexistent}/cards.log" 2>/dev/null
 for id in $(pgrep xctest); do
-    stack="$(mktemp)"
+    stack="${ORBIT_CARD_SHEETS:-$(mktemp -d)}/stack.txt"
     sample "$id" 2 -mayDie -file "$stack" >/dev/null 2>&1
-    grep -A70 'Thread_.*Main\|com.apple.main-thread' "$stack" | head -90
-    rm -f -- "$stack"
+    # The indentation grows with every frame. Keep the names, drop the test runner.
+    awk '/com.apple.main-thread/{on=1} /Thread_/&&!/main-thread/{on=0} on' "$stack" |
+        sed -E 's/^[ +!:|0-9]*//' | grep -v 'XCTestCore' | head -160
     kill -9 "$id"
 done
 kill -9 "$job" 2>/dev/null

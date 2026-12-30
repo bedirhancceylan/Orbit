@@ -33,7 +33,7 @@ jobs:
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
           ORBIT_CARD_PART: flat
-        run: bash .github/cards.sh 480 CardSheetTests/testCatalogMatchesTheDesktopCardInBothLanguages
+        run: bash .github/cards.sh 330 CardSheetTests/testCatalogMatchesTheDesktopCardInBothLanguages
       - name: Compare the 3D cards
         if: always()
         timeout-minutes: 5
