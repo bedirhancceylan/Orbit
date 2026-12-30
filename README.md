@@ -1,7 +1,7 @@
-<p align="center"><img src="Docs/Showcase/assets/next/orbit.webp" width="100%" alt="Orbit · macOS ve Windows için masaüstü widget’ları"></p>
+<p align="center"><img src="Docs/Showcase/assets/next/orbit-amber.webp" width="100%" alt="Orbit · macOS ve Windows için masaüstü widget’ları"></p>
 
 <p align="center"><strong>Takvimindeki boşluğu bul, odak turunu başlat, müziğini yönet.</strong><br>
-Orbit kartlarını masaüstüne yerleştir. Süreyi ayarlamak veya dosya açmak için kartın üzerinde çalış.</p>
+Orbit’le süreyi değiştir, belgeden metin kopyala veya sıradaki servisi gör. Hepsi masaüstünde.</p>
 
 <p align="center">
   <a href="https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg"><strong>macOS için indir ↓</strong></a>
@@ -10,14 +10,14 @@ Orbit kartlarını masaüstüne yerleştir. Süreyi ayarlamak veya dosya açmak 
   &nbsp; · &nbsp;
   <a href="#kurulum">Kurulum</a>
   &nbsp; · &nbsp;
-  <a href="Docs/Showcase/KartGorunumleri.md">Tüm kartlar</a>
+  <a href="Docs/Showcase/KartGorunumleri.md">Katalog</a>
 </p>
 
 ## Orbit’ten 20 widget
 
 Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve Windows’taki **Çalışma ritmi** örnek verilerle gösteriliyor.
 
-[Hareketsiz galeri ve seçim ölçütleri](Docs/Showcase/Secim.md) · [116 Mac görünümü](Docs/Catalog.md) · [47 Windows seçeneği](Docs/Showcase/WindowsKartlari.md)
+[Sabit galeri ve puanlar](Docs/Showcase/Secim.md) · [116 Mac görünümü](Docs/Catalog.md) · [47 Windows seçeneği](Docs/Showcase/WindowsKartlari.md)
 
 ### Bir işe başla
 
@@ -135,9 +135,9 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/GununAkisi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m006.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Nehir kıyısındaki canlılar saatle değişirken günün ne kadarı kaldığını gör."></picture></a><br>
+      <a href="Docs/Showcase/GununAkisi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m006.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör."></picture></a><br>
       <strong><a href="Docs/Showcase/GununAkisi.md">Günün akışı</a></strong><br>
-      Nehir kıyısındaki canlılar saatle değişirken günün ne kadarı kaldığını gör.
+      Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör.
     </td>
     <td width="50%" align="center" valign="top">
       <a href="Docs/Showcase/cards/04-bugunku-calisma.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m104.webp" width="352" alt="Bugünkü çalışma — Haftanın bir gününü seçip net ders süreni tüm sayaçlarla karşılaştır."></a><br>
