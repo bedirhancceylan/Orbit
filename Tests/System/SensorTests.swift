@@ -269,6 +269,21 @@ extension SensorTests {
         XCTAssertTrue(running.running == true)
         XCTAssertEqual(running.percent, 0.63)
         XCTAssertNil(running.last)
+        let nested = SystemReadings.backup(status: """
+            Backup session status:
+            {
+                BackupPhase = Copying;
+                Progress =     {
+                    Percent = "0.4125";
+                    TimeRemaining = 380;
+                };
+                Running = 1;
+            }
+            """, timestamp: nil)
+        XCTAssertEqual(nested.percent, 0.4125)
+        let preparing = SystemReadings.backup(status: "{ Progress = { Percent = \"-1\"; }; Running = 1; }", timestamp: nil)
+        XCTAssertEqual(preparing.running, true)
+        XCTAssertNil(preparing.percent)
         let inactive = SystemReadings.backup(status: "{ Running = 0; Percent = 1; }", timestamp: "2026-12-29-140500\n")
         XCTAssertEqual(inactive.running, false)
         XCTAssertNil(inactive.percent)

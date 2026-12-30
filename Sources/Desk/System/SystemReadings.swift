@@ -476,8 +476,10 @@ enum SystemReadings {
            let data = String(output[start...]).data(using: .utf8),
            let dict = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
             result.running = (dict["Running"] as? NSString)?.boolValue ?? dict["Running"] as? Bool
-            if result.running == true, let raw = dict["Percent"], let fraction = Double(String(describing: raw)),
-               (0...1).contains(fraction) { result.percent = fraction }
+            // Current macOS releases nest the copied fraction under Progress.
+            let progress = dict["Progress"] as? [String: Any]
+            if result.running == true, let raw = progress?["Percent"] ?? dict["Percent"],
+               let fraction = Double(String(describing: raw)), (0...1).contains(fraction) { result.percent = fraction }
         }
         if let date = timestamp {
             let formatter = DateFormatter()
