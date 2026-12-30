@@ -52,10 +52,13 @@ struct CatalogArtwork:View {
     var body:some View {
         Group {
             if entry == .ink(.today) {StudyWeekCard.sample}
-            else if let music=MusicPresentation(entry) {
-                MusicCardSample(presentation:music).id(entry)
-            } else {art}
-        }.frame(width:320,height:entry == .ink(.today) ? 320:168)
+            else if entry == .ink(.gap) {GapCatalogArtwork()}
+            else if entry == .ink(.network) {NetworkTrafficFace(frame:.example,style:.ink,interactive:false)}
+            else if entry == .ink(.limits) {InkSurface(state:InkDesign.limits.sample)}
+            else if entry == .ink(.music) {InkMotion(state:MusicPresentation.inkSample,visible:false,preview:true)}
+            else if entry.hasCardExample {CatalogCardExample(entry).id(entry)}
+            else {art}
+        }.frame(width:320,height:entry.exampleHeight)
             .environment(\.inkShowcaseActive,false)
             .environment(\.colorScheme,.dark)
             .foregroundStyle(.white)
@@ -67,24 +70,36 @@ struct CatalogArtwork:View {
     }
 }
 
-/// The same layout as the placed player, with no session or permission requests.
-private struct MusicCardSample:View {
-    let presentation:MusicPresentation
+extension CatalogEntry {
+    /// Only cards with an isolated, deterministic preview can mount their
+    /// normal renderer here. All other illustrations keep their static path.
+    var hasCardExample:Bool {
+        switch self {
+        case .ink(.today),.ink(.gap),.ink(.music),.ink(.limits),.ink(.network),
+             .panel(.day),.panel(.music),.panel(.network),
+             .tool(.temperature),.tool(.music),.tool(.network):return true
+        default:return false
+        }
+    }
+    var exampleHeight:CGFloat {self == .ink(.today) || self == .panel(.day) ? 320:168}
+}
+
+private struct CatalogCardExample:View {
     @StateObject private var tile:Tile
-    init(presentation:MusicPresentation) {
-        self.presentation=presentation
-        _tile=StateObject(wrappedValue:Tile(presentation == .record
-            ? PanelID.music.record() : Record(kind:.music),preview:true))
+    let height:CGFloat
+    init(_ entry:CatalogEntry) {
+        height=entry.exampleHeight
+        _tile=StateObject(wrappedValue:Self.make(entry))
+    }
+    private static func make(_ entry:CatalogEntry)->Tile {
+        if case .panel(let panel)=entry {return Tile(panel.record(style:.dusk),preview:true)}
+        return Tile(Record(kind:entry.kind,finish:.dusk),preview:true)
     }
     var body:some View {
-        if presentation == .ink {
-            InkMotion(state:MusicPresentation.inkSample,visible:false,preview:true)
-        } else {
-            let size=tile.size
-            Card(tile:tile,shadow:false)
-                .frame(width:size.width,height:size.height)
-                .scaleEffect(min(320/size.width,168/size.height))
-                .frame(width:320,height:168)
-        }
+        let size=tile.size
+        Card(tile:tile,shadow:false)
+            .frame(width:size.width,height:size.height)
+            .scaleEffect(min(320/size.width,height/size.height))
+            .frame(width:320,height:height)
     }
 }

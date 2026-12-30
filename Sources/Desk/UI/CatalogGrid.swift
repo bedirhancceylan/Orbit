@@ -55,9 +55,9 @@ private struct CatalogIllustration:View {
         ZStack {
             if paint {
                 CatalogLitArt(entry:entry,light:light)
-                    .scaleEffect(ratio).frame(width:edge,height:(entry == .ink(.today) ? 320:168)*ratio)
+                    .scaleEffect(ratio).frame(width:edge,height:entry.exampleHeight*ratio)
             }
-        }.frame(width:edge,height:(entry == .ink(.today) ? 320:168)*ratio)
+        }.frame(width:edge,height:entry.exampleHeight*ratio)
             .background { if !paint {shape.fill(Color.rgb(0x090b10))} }
             .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,
                                         lineWidth:selected ? 2.5:hovered ? 1.5:0.5))

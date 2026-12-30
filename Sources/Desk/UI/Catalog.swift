@@ -103,7 +103,7 @@ enum Kind: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .calendar, .word, .world, .stopwatch, .map, .sun, .moon,
              .note, .photos, .apps, .shortcut, .home, .git, .reading, .clipboard, .dropZone, .folder,
-             .calculator, .convert, .dropTools, .terminal, .compare, .reminders, .music,
+             .calculator, .convert, .dropTools, .terminal, .compare, .reminders,
              .hourglass, .landscape, .mac, .concert, .weather, .air, .radar, .news, .pollen, .web,
              .currencies, .stocks, .crypto, .revenue, .github, .aiLimits, .pulls, .uptime, .football, .mirror: return true
         default: return false

@@ -35,9 +35,16 @@ struct LegacyFace: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: tile.cardRadius, style: .continuous)
-        inside
-            .frame(width: tile.size.width - 28, height: tile.size.height - 28)
-            .padding(14)
+        Group {
+            if tile.kind == .music {
+                // Scale the native stage and its AppKit seek target as one.
+                inside.frame(width:324,height:148)
+                    .padding(14).scaleEffect(tile.size.width/352)
+                    .frame(width:tile.size.width,height:tile.size.height)
+            } else {
+                inside.frame(width:tile.size.width-28,height:tile.size.height-28).padding(14)
+            }
+        }
             .background { GlassFinish(style: tile.finish, demo: demo) }
             .overlay { GlassRim(style: tile.finish).allowsHitTesting(false) }
             .clipShape(shape)

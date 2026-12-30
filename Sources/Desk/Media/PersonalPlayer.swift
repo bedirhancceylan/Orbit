@@ -134,7 +134,7 @@ struct PersonalPlayer: View {
     private var moving:Bool {active && track?.playing==true && !tile.motionPaused}
     private var artwork:some View {
         ZStack(alignment:.bottom) {
-            PlaybackWheel(reel:false,moving:moving,cover:example ? nil:player.cover)
+            PlaybackWheel(reel:false,moving:moving,cover:example ? nil:player.cover,example:example)
                 .frame(width:100,height:100)
             if example || tile.musicSource != nil {
                 if example {
@@ -273,6 +273,7 @@ private struct PlaybackWheel:View {
     var right=false
     let moving:Bool
     var cover:CGImage?=nil
+    var example=false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.catalogTurn) private var turn
     @State private var phase:Double=0
@@ -323,7 +324,9 @@ private struct PlaybackWheel:View {
                         c.fill(disk(4),with:.color(Color.rgb(0x101219)))
                     }
                 }
-                if let cover {
+                if example {
+                    SunlitSleeve().frame(width:52,height:52).clipShape(Circle())
+                } else if let cover {
                     Image(decorative:cover,scale:2).resizable().scaledToFill()
                         .frame(width:52,height:52).clipShape(Circle()).rotationEffect(.degrees(angle))
                 }
