@@ -291,12 +291,14 @@ private struct InkMusic:View {
 extension CampusPlan {
     func ink(at date:Date)->InkState {
         let trip=window(at:date)
-        guard let route=current,let next=trip.departures.first else {
-            return .empty(.shuttle,trip.headline,action:orbitText("Hat seç","Choose route"))
+        guard let route=current,let leave=trip.leave else {
+            let action = trip.state == .choose ? orbitText("Hat seç","Choose route"):orbitText("Tarifeyi aç","View schedule")
+            return .empty(.shuttle,trip.headline,action:action)
         }
-        let seconds=next.timeIntervalSince(date)
-        let remaining=seconds<=3600 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):CampusClock.format(next,"d MMM HH:mm")
-        return .shuttle(route.direction,remaining,min(1,max(0,1-seconds/1800)),scheduled:true)
+        let seconds=leave.timeIntervalSince(date)
+        let stamp=CampusClock.format(leave,CampusClock.istanbul.isDate(leave,inSameDayAs:date) ? "HH:mm":"d MMM HH:mm")
+        let remaining=seconds>0 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):trip.headline
+        return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true)
     }
 }
 private struct InkShuttle:View {

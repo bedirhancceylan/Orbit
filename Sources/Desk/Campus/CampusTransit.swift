@@ -4,20 +4,19 @@ extension CampusPlan.Window {
     var headline:String {
         switch state {
         case .choose: return orbitText("Güzergâh seç","Select a route")
-        case .invalid: return orbitText("Tarifeyi kontrol et","Check timetable")
-        case .expired: return orbitText("Tarife sona erdi","Term ended")
+        case .invalid: return orbitText("Tarife gerekli","Schedule needed")
+        case .expired: return orbitText("Tarife bitti","Schedule expired")
         case .later: return orbitText("Dönem başlamadı","Not in effect")
-        case .noService: return orbitText("Sefer yok","No service")
-        case .holiday: return orbitText("Tatil · Sefer yok","Holiday · No service")
+        case .noService,.holiday: return orbitText("Bugün sefer yok","No service today")
         case .lastPassed: return orbitText("Son sefer geçti","Last shuttle left")
         case .reduced: return orbitText("Payın azaldı","Leave soon")
         case .go: return orbitText("Şimdi çık","Leave now")
         case .waiting,.tomorrow,.otherDay:
             guard let minutes,let leave else { return "—" }
             if minutes < 60 { return orbitText("\(minutes) dk sonra çık","Leave in \(minutes) min") }
-            if state == .tomorrow { return orbitText("Yarın ","Tomorrow ")+CampusClock.clock(leave) }
+            if state == .tomorrow { return orbitText("Yarın ","Tomorrow ")+CampusClock.format(leave,"HH:mm") }
             if state == .otherDay { return CampusClock.format(leave,"d MMM HH:mm") }
-            return orbitText("Çıkış ","Leave ")+CampusClock.clock(leave)
+            return orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")
         }
     }
 }
@@ -55,15 +54,16 @@ struct ShuttleFace:View {
                             .font(.system(size:13,weight:.semibold)).lineLimit(1)
                     }
                     Spacer(minLength:2)
-                    if available {
-                        Text(trip.exception ? orbitText("Özel gün","Exception") : orbitText("Tarifeye göre","Scheduled")).font(.system(size:10.5,weight:.medium))
-                            .opacity(0.7).fixedSize()
+                    if let leave=trip.leave {
+                        Text(CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
+                            .monospacedDigit().opacity(0.8).fixedSize()
+                            .accessibilityLabel(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm"))
                     }
                 }
                 Spacer()
                 Text(trip.headline)
                     .font(.system(size:trip.headline.count>16 ? 23.5:27,weight:.semibold,design:.rounded))
-                    .monospacedDigit().lineLimit(1)
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
                     .foregroundStyle(urgent ? Metrics.amber:Color.white)
                 Spacer()
                 if available {
@@ -73,7 +73,7 @@ struct ShuttleFace:View {
                             let today = calendar.isDate(time,inSameDayAs:now)
                             Text(CampusClock.format(time,today ? "HH:mm":"EEE HH:mm"))
                                 .monospacedDigit().font(.system(size:12.5,weight:i==0 ? .semibold:.medium))
-                                .opacity(i==0 ? 0.94:0.68).fixedSize()
+                                .opacity(i==0 ? 0.94:0.68).lineLimit(1).minimumScaleFactor(0.78)
                         }
                         Spacer(minLength:0)
                         if let alarm = model.alarm,alarm > now {
@@ -81,7 +81,7 @@ struct ShuttleFace:View {
                         }
                     }
                 } else {
-                    Label(orbitText("Tarifeyi kontrol et","Check timetable"),systemImage:"arrow.up.right")
+                    Label(orbitText("Tarifeyi aç","View schedule"),systemImage:"arrow.up.right")
                         .font(.system(size:12,weight:.medium)).opacity(0.75).lineLimit(1)
                 }
             }.padding(.horizontal,14).padding(.vertical,14).frame(width:252,height:118).contentShape(Rectangle())
@@ -166,8 +166,8 @@ struct ShuttleSettings:View {
         let trip = plan.window(at:now)
         let custom = !(plan.overrides[route.id] ?? [:]).isEmpty
         Text(route.direction).font(.headline)
-        Text(orbitText("Kalkış durağı · ","Departure stop · ")+route.station)
-        Text(route.official ? orbitText("Sabancı Üniversitesi · dönem kopyası","Sabancı University · term snapshot") : orbitText("Elle girilen tarife","Manual timetable"))
+        Text(orbitText("Kalkış durağı · ","Departure stop · ")+route.departureStop)
+        Text(route.official ? orbitText("Sabancı Üniversitesi · dönem kopyası","Sabancı University · term snapshot") : orbitText("Elle girildi","Entered manually"))
             .font(.callout)
         Text(dates+"\n"+orbitText("Son kontrol · ","Last checked · ")+checked)
             .font(.caption).foregroundStyle(.secondary)
@@ -219,6 +219,7 @@ struct ShuttleSettings:View {
         DisclosureGroup(orbitText("Tatil veya özel gün","Holiday or exception")) {
             VStack(alignment:.leading,spacing:7) {
                 DatePicker(orbitText("Gün","Day"),selection:$holiday,displayedComponents:.date)
+                    .environment(\.locale,CampusClock.locale)
                     .environment(\.timeZone,CampusClock.istanbul.timeZone)
                 TextField(orbitText("08:30 15:00 · tatilde boş bırak","08:30 15:00 · leave blank for no service"),text:$special)
                 HStack {
@@ -301,6 +302,6 @@ private struct CampusRouteEditor:View {
                            !(0...366).contains(dayCount) || times.contains(where:{ CampusRoute.parse($0) == nil }) ||
                            times.allSatisfy({ CampusRoute.parse($0)?.isEmpty == true }))
             }
-        }.environment(\.timeZone,cal.timeZone).padding(18).frame(width:398,height:min(554,(NSScreen.main?.visibleFrame.height ?? 640)-92))
+        }.environment(\.locale,CampusClock.locale).environment(\.timeZone,cal.timeZone).padding(18).frame(width:398,height:min(554,(NSScreen.main?.visibleFrame.height ?? 640)-92))
     }
 }

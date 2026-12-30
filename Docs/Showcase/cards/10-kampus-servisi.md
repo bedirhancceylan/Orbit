@@ -2,11 +2,15 @@
 
 [Ink 01](../README.md) · **macOS**
 
-![macOS · Tarifeye göre Kadıköy servisine kalan 12 dakika](../assets/cards/10-kampus-servisi.png)
+![macOS · Kadıköy servisi için yola çıkmaya kalan 12 dakika](../assets/cards/10-kampus-servisi.png)
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Sabancı Üniversitesi için hattını ve yönünü seç. Kart, tarifedeki sıradaki kalkışı gösterir. Yürüme süreni ve güvenlik payını ekleyerek ne zaman çıkman gerektiğini kontrol edebilirsin. Araç konumu takip edilmez. Tarife dönemi bittiyse güncel saatleri üniversiteden doğrulayıp **Elle tarife ekle** seçeneğini kullan.
+Sabancı Üniversitesi için hattını ve yönünü seç. Yürüme süreni ve güvenlik payını ekle. Çıkış saati tarifeden hesaplanır. Araç konumu takip edilmez. Tarife dönemi bittiyse güncel saatleri üniversiteden doğrulayıp **Elle tarife ekle** seçeneğini kullan.
+
+### Ne zaman yola çıkmalısın?
+
+Örneğin servis 18.30’da kalkacaksa, 8 dakika yürüyüş ve 5 dakika güvenlik payıyla çıkışın 18.17 olur. Saat 18.05’te gördüğün **12 dk**, yola çıkmana kalan süredir. Klasik kart ile Ink kartı aynı çıkış anını kullanır. Gün için sefer yoksa ya da tarife dönemi bittiyse kart geçerli bir kalkış göstermez.
 
 [Tarife dönemi ve bildirimler](../../Campus.md)
 
