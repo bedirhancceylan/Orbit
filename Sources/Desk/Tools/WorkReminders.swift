@@ -1,7 +1,27 @@
 import SwiftUI
 import EventKit
 
+/// The visible part of a reminder. The view never edits this copy.
+struct WorkReminderItem:Identifiable {
+    let id:String
+    let title:String
+    let due:DateComponents?
+    let list:String
+    let priority:Int
+    let readOnly:Bool
+}
+
+extension WorkReminderItem {
+    init(_ reminder:EKReminder) {
+        self.init(id:reminder.calendarItemIdentifier,title:reminder.title ?? orbitText("Başlıksız","Untitled"),
+                  due:reminder.dueDateComponents,list:reminder.calendar?.title ?? "",priority:reminder.priority,
+                  readOnly:reminder.calendar?.allowsContentModifications != true)
+    }
+}
+
 struct WorkReminders:View {
+    private let example:Bool
+    init(example:Bool=false) {self.example=example}
     enum Action {
         case tomorrow,complete
         var name:String {self == .tomorrow ? orbitText("Yarına taşı","Move to tomorrow"):orbitText("Bitir","Complete")}
@@ -38,13 +58,13 @@ struct WorkReminders:View {
     @State private var token:Any?
     @State private var generation=UUID()
 
-    private var records:[EKReminder] {
-        items.sorted {a,b in
+    private var records:[WorkReminderItem] {
+        (example ? CardSamples.reminders():items.map {WorkReminderItem($0)}).sorted {a,b in
             if byPriority && a.priority != b.priority {
                 return (a.priority==0 ? 10:a.priority)<(b.priority==0 ? 10:b.priority)
             }
-            let aDate=a.dueDateComponents.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
-            let bDate=b.dueDateComponents.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
+            let aDate=a.due.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
+            let bDate=b.due.flatMap{WorkReminderPlan.time($0)} ?? .distantFuture
             return aDate<bDate
         }
     }
@@ -55,14 +75,14 @@ struct WorkReminders:View {
                 Text(orbitText("Anımsatıcılar","Reminders")).workType(20,WorkInk.white,.bold)
                 Spacer()
                 if loading {ProgressView().controlSize(.small)}
-                if store != nil {
+                if store != nil || example {
                     WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true){refresh()}
                         .disabled(loading || pending != nil)
                     WorkButton(orbitText("Kapat","Close"),symbol:"xmark",iconOnly:true){stop()}
                 }
             }
             if let issue {Text(issue.message).workType(13,WorkInk.ember)}
-            if store==nil {
+            if store==nil,!example {
                 Spacer()
                 WorkInputDrawing(kind:.reminders,height:87).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Listelerini görmek için Anımsatıcılar erişimi gerekiyor.",
@@ -89,7 +109,7 @@ struct WorkReminders:View {
                     Text(orbitText("Tarih","Due date")).tag(false)
                     Text(orbitText("Öncelik","Priority")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented)
-                if items.isEmpty {
+                if items.isEmpty,!example {
                     Spacer()
                     if !loading,issue==nil {
                         Label(orbitText("Hepsi tamam","All done"),systemImage:"checkmark.circle")
@@ -99,7 +119,7 @@ struct WorkReminders:View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment:.leading,spacing:10) {
-                            ForEach(records,id:\.calendarItemIdentifier){row($0)}
+                            ForEach(records){row($0)}
                         }.padding(.trailing,5)
                     }
                 }
@@ -118,10 +138,8 @@ struct WorkReminders:View {
         .onDisappear{stop()}
     }
 
-    private func row(_ reminder:EKReminder)->some View {
-        let key=reminder.calendarItemIdentifier
-        let title=reminder.title ?? orbitText("Başlıksız","Untitled")
-        let readOnly=reminder.calendar?.allowsContentModifications != true
+    private func row(_ reminder:WorkReminderItem)->some View {
+        let key=reminder.id,title=reminder.title,readOnly=reminder.readOnly
         return VStack(alignment:.leading,spacing:7) {
             Button {selected=selected==key ? nil:key} label:{
                 HStack {
@@ -135,11 +153,11 @@ struct WorkReminders:View {
                                 Image(systemName:"flag.fill").foregroundStyle(WorkInk.gold)
                                     .accessibilityLabel(orbitText("Öncelik","Priority")+" \(reminder.priority)")
                             }
-                            if let date=reminder.dueDateComponents,let label=WorkReminderPlan.label(date) {
+                            if let date=reminder.due,let label=WorkReminderPlan.label(date) {
                                 Text(label).workType(13,WorkReminderPlan.late(date,at:.now) ? WorkInk.ember:WorkInk.gray)
                                     .layoutPriority(1)
                             }
-                            Text(reminder.calendar?.title ?? "").workType(13,WorkInk.gray)
+                            Text(reminder.list).workType(13,WorkInk.gray)
                         }
                     }
                     Spacer(minLength:3)
@@ -151,8 +169,8 @@ struct WorkReminders:View {
                 if readOnly {Text(Issue.access.message).workType(13,WorkInk.gray)}
                 else {
                     HStack {
-                        WorkButton(Action.complete.name,WorkInk.mint,symbol:"checkmark"){prepare(reminder,.complete)}
-                        WorkButton(Action.tomorrow.name,symbol:"calendar.badge.clock"){prepare(reminder,.tomorrow)}
+                        WorkButton(Action.complete.name,WorkInk.mint,symbol:"checkmark"){prepare(key,.complete)}
+                        WorkButton(Action.tomorrow.name,symbol:"calendar.badge.clock"){prepare(key,.tomorrow)}
                     }.disabled(loading)
                 }
             }
@@ -230,6 +248,10 @@ struct WorkReminders:View {
         items=[]
         loading=false
         issue=nil
+    }
+    private func prepare(_ id:String,_ action:Action) {
+        guard let reminder=items.first(where:{$0.calendarItemIdentifier==id}) else{return}
+        prepare(reminder,action)
     }
     private func prepare(_ reminder:EKReminder,_ action:Action) {
         let plan=action == .tomorrow ? WorkReminderPlan(now:.now,original:reminder.dueDateComponents):nil

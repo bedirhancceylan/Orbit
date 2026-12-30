@@ -485,7 +485,7 @@ struct SourceTile: View {
                 Label(tile.kind.localizedToolName, systemImage: tile.kind.icon).font(.headline).lineLimit(1).minimumScaleFactor(0.78)
                 Spacer()
                 if fetching { ProgressView().controlSize(.small) }
-                if let updated {
+                if let updated=tile.isPreview ? Calendar.current.date(bySettingHour:10,minute:0,second:0,of:.now):updated {
                     let format=OrbitFormat.current
                     let stamp = (Calendar.current.isDateInToday(updated) ? "" : format.date(updated,template:"d MMM")+" ")+format.time(updated)
                     Text(orbitText("Alındı ","Fetched ")+stamp).font(.caption).monospacedDigit()
@@ -494,18 +494,22 @@ struct SourceTile: View {
                         Image(systemName:"clock.arrow.circlepath").help(orbitText("Son başarılı kayıt","Last successful result"))
                     }
                 }
-                if reading != nil {
+                if reading != nil || tile.isPreview {
                     Toggle(orbitText("Oto","Auto"), isOn: $automatic).controlSize(.small).help(orbitText("15 dakikada bir yenile","Refresh every 15 minutes"))
                 }
             }
             HStack {
-                if tile.isPreview && tile.kind == .football {
-                    Text(MatchExamples.day).font(.system(size:13,weight:.medium))
-                        .frame(maxWidth:.infinity,alignment:.leading)
+                if tile.isPreview && needsPlace {
+                    PlaceChooser(current:.init(name:tile.kind == .radar ? RadarExamples.historyCity:"Rettenberg",
+                                               latitude:0,longitude:0)) {_ in}
                 } else if tile.isPreview {
-                    Text(needsPlace ? (tile.kind == .radar ? RadarExamples.historyCity:"Rettenberg") :
-                        (tile.kind == .stocks ? FinanceExamples.stock.code:tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example))
-                        .font(.system(size:13,weight:.medium)).frame(maxWidth:.infinity,alignment:.leading)
+                    // The outline of the live field, without an input.
+                    Text(tile.kind == .stocks ? FinanceExamples.stock.code:
+                         tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example)
+                        .font(.system(size:13)).padding(.horizontal,7).frame(height:22)
+                        .frame(maxWidth:.infinity,alignment:.leading)
+                        .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:5))
+                        .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(.primary.opacity(0.13)))
                 } else if needsPlace {
                     PlaceChooser(current: tile.sourcePlace) { match in
                         let place=match.place
@@ -524,6 +528,8 @@ struct SourceTile: View {
                     Button(issue != nil ? orbitText("Tekrar dene","Retry") :
                             reading == nil ? orbitText("Bağlan","Connect") : orbitText("Yenile","Refresh")) { refresh() }
                         .disabled(fetching)
+                } else if tile.isPreview {
+                    Button(orbitText("Yenile","Refresh")) {}
                 }
             }
             if let issue {
@@ -543,7 +549,10 @@ struct SourceTile: View {
             }
             if let credit=SourceCredit(tile.kind,preview:tile.isPreview) {
                 SourceAttribution(credit:credit,hasResult:reading != nil,close:clear)
-            } else if !tile.isPreview {
+            } else if tile.isPreview {
+                Text(orbitText("Örnek veri","Example data")).font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+            } else {
                 HStack {
                     Text(attribution(hint.name)).font(.caption).foregroundStyle(.secondary)
                     Spacer()
@@ -618,8 +627,7 @@ struct SourceTile: View {
         } else if !d.ticks.isEmpty {
             SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
         } else if !d.matches.isEmpty {
-            if tile.isPreview && tile.kind == .football {MatchExampleRows(matches:d.matches)}
-            else {SourceMatches(data:d)}
+            SourceMatches(data:d,preview:tile.isPreview)
         } else if tile.kind == .radar {
             SourceRadar(data:d,preview:tile.isPreview)
         } else {
@@ -797,6 +805,7 @@ private struct SourceTemperatureBand:View {
 
 private struct SourceMatches:View {
     let data:Reading
+    let preview:Bool
     @State private var selection:Int?
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
@@ -809,7 +818,7 @@ private struct SourceMatches:View {
                         VStack(spacing:6) {
                             HStack(spacing:6) {
                                 Text(match.home).frame(maxWidth:.infinity,alignment:.leading)
-                                Text(match.result(format)).fontWeight(.semibold).monospacedDigit().frame(width:86)
+                                Text(preview ? MatchExamples.result(match,format:format):match.result(format)).fontWeight(.semibold).monospacedDigit().frame(width:86)
                                     .contentTransition(reduced ? .identity:.numericText())
                                     .animation(reduced || match.postponed || match.score==nil ? nil:.easeOut(duration:0.18),
                                                value:match.score)
@@ -859,14 +868,12 @@ private struct SourceRadar:View {
                 }.aspectRatio(1,contentMode:.fit).background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:10))
                 HStack(spacing:6) {
                     Text(time(pair.0)).font(.caption).monospacedDigit()
-                    if !preview && count>1 {
+                    if count>1 {
                         WidgetSlider(value:Binding(get:{Double(index)},set:{frame=$0}),in:0...Double(count-1),step:1)
                             .accessibilityLabel(orbitText("Radar zamanı","Radar time"))
                     }
-                    if !preview {
-                        Button { frame=nil } label:{Image(systemName:"forward.end.fill")}
-                            .accessibilityLabel(orbitText("Son kare","Last frame")).disabled(index==count-1)
-                    }
+                    Button { frame=nil } label:{Image(systemName:"forward.end.fill")}
+                        .accessibilityLabel(orbitText("Son kare","Last frame")).disabled(index==count-1)
                 }
                 HStack {
                     ForEach(data.radarSlots.indices,id:\.self) {i in
@@ -909,7 +916,7 @@ private struct SourceConverter:View {
     private var converted:String {
         guard let value=SourceFormatting.amount(amount,format:inputFormat),
               let result=data.converted(value,from:source,to:destination) else {return "–"}
-        return SourceFormatting.number(result,format:.current,digits:preview ? 2...2:2...5)
+        return SourceFormatting.number(result,format:.current,digits:2...5)
     }
     var body:some View {
         VStack(spacing:10) {
@@ -927,19 +934,14 @@ private struct SourceConverter:View {
                 }
                 picker(orbitText("Kaynak","From"),selection:Binding(get:{source},set:{from=$0}))
             }
-            if !preview {
-                Button {let old=source;from=destination;to=old} label:{
-                    Image(systemName:"arrow.up.arrow.down").frame(minWidth:28,minHeight:28).contentShape(Rectangle())
-                }.accessibilityLabel(orbitText("Ters çevir","Swap currencies"))
-            }
+            Button {let old=source;from=destination;to=old} label:{
+                Image(systemName:"arrow.up.arrow.down").frame(minWidth:28,minHeight:28).contentShape(Rectangle())
+            }.accessibilityLabel(orbitText("Ters çevir","Swap currencies"))
             HStack {
                 Text(converted).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,alignment:.leading)
                     .foregroundStyle(ClockInk.mint).contentTransition(reduced ? .identity:.numericText())
                     .animation(preview || reduced || converted=="–" ? nil:.easeOut(duration:0.18),value:converted)
                 picker(orbitText("Hedef","To"),selection:Binding(get:{destination},set:{to=$0}))
-            }
-            if preview && source=="EUR" && destination=="USD" {
-                Text(verbatim:FinanceExamples.unitRate(.current)).font(.caption)
             }
             if let date=SourceFormatting.day(data.sub) {
                 Text(orbitText("Kur tarihi ","Rate date ")+OrbitFormat.current.date(date,zone:.gmt,template:"d MMM y"))
@@ -951,19 +953,15 @@ private struct SourceConverter:View {
                 if to == nil { to=destination }
             }
     }
-    @ViewBuilder private func picker(_ name:String,selection:Binding<String>)->some View {
-        if preview {
-            Text(selection.wrappedValue).font(.system(size:16,weight:.semibold)).foregroundStyle(ClockInk.gray)
-        } else {
-            Picker(name,selection:selection) {
-                ForEach(codes,id:\.self){code in Text(code).tag(code)}
-            }.labelsHidden().font(.body).frame(width:85)
-        }
+    private func picker(_ name:String,selection:Binding<String>)->some View {
+        Picker(name,selection:selection) {
+            ForEach(codes,id:\.self){code in Text(code).tag(code)}
+        }.labelsHidden().font(.body).frame(width:85)
     }
     private func reformat() {
         guard let value=SourceFormatting.amount(amount,format:inputFormat) else {return}
         inputFormat = .current
-        amount=SourceFormatting.number(value,format:inputFormat,digits:preview ? 2...15:0...15)
+        amount=SourceFormatting.number(value,format:inputFormat,digits:0...15)
     }
 }
 

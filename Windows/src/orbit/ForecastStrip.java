@@ -44,7 +44,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         List<Hour> hours=new ArrayList<>();
         double[] temp={14,14.5,16,17,18,18,18.4,17,16,14.1,14,14.3};
         int[] rain={12,10,5,4,10,29,45,58,84,71,55,48};
-        for(int i=0;i<12;i++)hours.add(new Hour(Poster.NOW.toLocalDate().atTime(8+i,0),temp[i],rain[i]));
+        for(int i=0;i<12;i++)hours.add(new Hour(Example.NOW.toLocalDate().atTime(8+i,0),temp[i],rain[i]));
         return List.copyOf(hours);
     }
     ForecastStrip(Tools.Card card,List<Hour> hours){

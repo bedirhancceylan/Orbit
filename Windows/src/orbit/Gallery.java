@@ -384,7 +384,7 @@ final class Gallery extends JPanel {
         previous=position;grid.revalidate();grid.repaint();syncMotion();
     }
 
-    // Every catalogue record owns one equal visual slot, independent of its live desktop dimensions.
+    // Every catalogue record keeps the proportions of its card on the desktop.
     final class Shelf extends JPanel implements Scrollable {
         boolean grouped;
         int inset;
@@ -400,10 +400,14 @@ final class Gallery extends JPanel {
             }
             g.dispose();
         }
+        private static double footprint(String key){var size=Cards.size(key);return (double)size.height/size.width;}
         private Dimension arrange(boolean place){
             int width=Math.max(1,getParent()==null?800:getParent().getWidth());
-            int gap=22,cols=Math.max(1,Math.min(5,(width+gap)/300));
-            int slot=Math.min(400,(width-9+gap)/cols-gap);
+            // A square card stays whole, with its label, in the shortest window.
+            int view=catalog.getViewport().getExtentSize().height;
+            int limit=view<=0?400:Math.max(238,Math.min(400,view-70));
+            int gap=22,cols=Math.max(1,Math.min(5,(width+gap)/(Math.min(278,limit)+gap)));
+            int slot=Math.min(limit,(width-9+gap)/cols-gap);
             slot=Math.max(1,slot);
             int margin=Math.max(0,(width-9-cols*slot-(cols-1)*gap)/2);
             if(place)inset=margin;
@@ -422,7 +426,7 @@ final class Gallery extends JPanel {
                 }
                 int col=0;
                 for(int j=1;j<cols;j++)if(heights[j]<heights[col])col=j;
-                int height=(int)Math.round((double)slot*Poster.H/Poster.W)+39;
+                int height=(int)Math.round((double)slot*footprint(covers.get(i).key))+39;
                 if(place)tile.setBounds(margin+col*(slot+gap),heights[col],slot,height);
                 heights[col]+=height+18;
             }
@@ -531,7 +535,7 @@ final class Gallery extends JPanel {
         var back=button("‹ Geri",this::back);
         var add=button("+ Masaüstüne ekle",()->host.addCard(cover.key,null));add.setForeground(mint);
         var actions=plain(new BorderLayout(18,0));actions.add(back,BorderLayout.WEST);actions.add(add,BorderLayout.EAST);
-        var size=new Dimension(Poster.W,Poster.H);double scale=Math.min(1.5,Math.max(.85,(catalog.getViewport().getHeight()-82.)/size.height));
+        var size=Cards.size(cover.key);double scale=Math.min(1.5,Math.max(.5,(catalog.getViewport().getHeight()-82.)/size.height));
         detail.setPreferredSize(new Dimension((int)Math.round(size.width*scale),(int)Math.round(size.height*scale)));
         stack.add(detail);stack.add(actions,BorderLayout.SOUTH);body.add(stack);
         title.setText(Ink.title(cover.key));hint.setText(Ui.t("Önizleme"));
@@ -583,9 +587,9 @@ final class Gallery extends JPanel {
             reset();
         }
         @Override protected void paintComponent(Graphics context){
-            if(demo==null)demo=Poster.surface(key);
+            if(demo==null)demo=Example.surface(key);
             JComponent sample=(JComponent)demo.getComponent(0);
-            Poster.motion(sample,key,glow);
+            Example.motion(sample,key,glow);
             Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
             int w=getWidth(),h=getHeight();
             double ratio=Math.min((double)w/demo.getWidth(),(double)h/demo.getHeight());
@@ -593,7 +597,6 @@ final class Gallery extends JPanel {
             if(fade<1)g.setComposite(AlphaComposite.SrcOver.derive((float)fade));
             g.translate((w-ratio*demo.getWidth())/2,(h-ratio*demo.getHeight())/2);
             g.scale(ratio,ratio);demo.printAll(g);
-            Poster.accent(g,key,glow);
             if(isFocusOwner()||hover||lift>0){
                 g.setColor(new Color(162,234,213,isFocusOwner()?255:Ink.reduced?130:(int)(153*lift)));
                 g.setStroke(new BasicStroke(isFocusOwner()?2.5f:1.5f));g.draw(demo.outline(1.6));

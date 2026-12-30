@@ -88,11 +88,16 @@ struct WorkStatus {
 struct WorkGit:View {
     @ObservedObject var tile:Tile
     @State private var status:WorkStatus?
-    @State private var commits=[String]()
+    @State private var commits:[String]
     @State private var failed=false
     @State private var busy=false
     @State private var visible=false
     @State private var revision=UUID()
+    init(tile:Tile) {
+        self.tile=tile
+        _status=State(initialValue:tile.showsExample ? CardSamples.git:nil)
+        _commits=State(initialValue:tile.showsExample ? CardSamples.commits:[])
+    }
     private struct Selection:Equatable {let path:String;let visible:Bool;let version:UUID}
     private var path:String {tile.options["source"] ?? ""}
     private var key:Selection {Selection(path:path,visible:visible && !tile.isPreview,version:revision)}
@@ -276,6 +281,12 @@ struct WorkPrompt:View {
     @State private var output:String?
     @State private var date:Date?
     @State private var failed=false
+    init(tile:Tile) {
+        self.tile=tile
+        _command=State(initialValue:tile.showsExample ? .calendar:nil)
+        _output=State(initialValue:tile.showsExample ? CardSamples.calendar:nil)
+        _date=State(initialValue:tile.showsExample ? .now:nil)
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
@@ -369,6 +380,7 @@ struct WorkTrash:View {
     @State private var count:Int?
     @State private var failed=false
     @State private var request:UUID?
+    init(example:Bool=false) {_count=State(initialValue:example ? 12:nil)}
     static func number(ok:Bool,text:String)->Int? {
         guard ok,let value=Int(text.trimmingCharacters(in:.whitespacesAndNewlines)),value>=0 else{return nil}
         return value

@@ -99,15 +99,23 @@ struct WorkPhotoMotion:Equatable {
 
 struct WorkPhotos:View {
     @ObservedObject var tile:Tile
-    @State private var paths=[String]()
-    @State private var current=0
+    @State private var paths:[String]
+    @State private var current:Int
     @State private var selected:String?
     @State private var photo:CGImage?
-    @State private var state:Phase = .unselected
+    @State private var state:Phase
     @State private var visible=false
     @State private var shield=Set<String>()
     @State private var revision=UUID()
     @Environment(\.accessibilityReduceMotion) private var reduced
+    init(tile:Tile) {
+        self.tile=tile
+        let sample=tile.showsExample ? CardSamples.photo:nil
+        _photo=State(initialValue:sample)
+        _paths=State(initialValue:sample==nil ? []:(1...12).map{"/\($0).jpg"})
+        _current=State(initialValue:sample==nil ? 0:2)
+        _state=State(initialValue:sample==nil ? .unselected:.ready)
+    }
     private enum Phase {case unselected,loading,failed,empty,ready}
     private struct Load:Equatable {let source:String;let revision:UUID;let live:Bool}
     private struct Selection:Equatable {let load:Load;let path:String?}
@@ -186,6 +194,7 @@ struct WorkPhotos:View {
             if load.live,!source.isEmpty {revision=UUID()}
         }
         .task(id:load) {
+            guard !tile.isPreview else{return}
             let key=load
             clear()
             guard key.live,!key.source.isEmpty else{state = .unselected;return}
@@ -225,6 +234,7 @@ struct WorkPhotos:View {
         }
     }
     private func clear() {
+        guard !tile.isPreview else{return}
         paths=[]
         current=0
         photo=nil
@@ -241,7 +251,7 @@ struct WorkPhotos:View {
 
 struct WorkFiles:View {
     @ObservedObject var tile:Tile
-    @State private var listing=WorkFileIndex.Snapshot()
+    @State private var listing:WorkFileIndex.Snapshot
     @State private var issue:Problem?
     @State private var missing:String?
     @State private var running=Set<String>()
@@ -249,6 +259,11 @@ struct WorkFiles:View {
     @State private var highlighted=false
     @State private var visible=false
     @State private var revision=UUID()
+    init(tile:Tile) {
+        self.tile=tile
+        let sample=tile.showsExample && tile.kind == .folder ? tile.options["source"]:nil
+        _listing=State(initialValue:sample.map(CardSamples.folder) ?? .init())
+    }
     private enum Problem {
         case access,invalidApp,failed,missing,duplicate
         var label:String {
@@ -376,9 +391,7 @@ struct WorkFiles:View {
         return HStack(spacing:6) {
             Button {open(path)} label:{
                 HStack(spacing:7) {
-                    if !tile.isPreview {
-                        Image(nsImage:NSWorkspace.shared.icon(forFile:path)).resizable().interpolation(.high).frame(width:32,height:32)
-                    }
+                    Image(nsImage:icon(path)).resizable().interpolation(.high).frame(width:32,height:32)
                     VStack(alignment:.leading,spacing:2) {
                         Text(apps ? url.deletingPathExtension().lastPathComponent:url.lastPathComponent)
                             .workType(15,recent ? WorkInk.mint:WorkInk.white,.semibold)
@@ -411,6 +424,13 @@ struct WorkFiles:View {
         }
         .padding(.horizontal,6).padding(.vertical,7)
         .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
+    }
+    // An example names files that do not exist. Its icons come from the type.
+    private func icon(_ path:String)->NSImage {
+        if tile.showsExample,!apps {
+            return NSWorkspace.shared.icon(for:UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data)
+        }
+        return NSWorkspace.shared.icon(forFile:path)
     }
     private func choose() {
         if folder {

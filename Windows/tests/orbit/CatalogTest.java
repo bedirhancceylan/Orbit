@@ -39,11 +39,12 @@ public final class CatalogTest {
         Cards.layout(root);Cards.layout(root);
         var shown=app.displayed();
         check(new HashSet<>(shown).size()==shown.size(),"duplicate key inside filter");
-        check(app.grid.getComponentCount()==shown.size(),"one poster per result");
+        check(app.grid.getComponentCount()==shown.size(),"one card per result");
         for(int i=0;i<shown.size();i++){
             JPanel tile=(JPanel)app.grid.getComponent(i);JComponent poster=(JComponent)tile.getComponent(0);
-            check(poster.getWidth()>224&&poster.getHeight()>118,"poster minimum");
-            check(Math.abs(poster.getHeight()-poster.getWidth()*185./352)<1.1,"equal gallery ratio");
+            check(poster.getWidth()>224&&poster.getHeight()>118,"card minimum");
+            var card=Cards.size(shown.get(i).key());
+            check(Math.abs(poster.getHeight()-poster.getWidth()*(double)card.height/card.width)<1.1,"gallery ratio of the card");
             check(poster.getAccessibleContext().getAccessibleChildrenCount()==0,"preview is one object");
             var label=ToolsTest.find(tile,JLabel.class,null);
             check(label!=null&&label.getWidth()>=label.getFontMetrics(label.getFont()).stringWidth(label.getText()),
@@ -102,7 +103,7 @@ public final class CatalogTest {
             if(!menu.displayed().isEmpty()){
                 var first=menu.grid.getComponent(0).getBounds();
                 check(first.width<=400&&first.y+first.height<=menu.catalog.getViewport().getExtentSize().height,
-                    section+" must fit a complete poster including label and controls");
+                    section+" must fit a complete card including label and controls");
             }
         }
     }
@@ -148,7 +149,7 @@ public final class CatalogTest {
             for(var index:cards)if(sequence.value(index,now)>0)seen.add(index);
             check(sequence.count()<=3,"three simultaneous bodies");
         }
-        check(seen.size()==12,"all visible posters took a turn");
+        check(seen.size()==12,"all visible cards took a turn");
         check(sequence.count()==0&&sequence.update(4510)==0&&sequence.update(64000)==0,"idle is stopped");
         sequence.visible(List.of(21,22),-1,65011,true);sequence.update(65130);
         check(sequence.count()==0,"scroll settle");
@@ -161,8 +162,8 @@ public final class CatalogTest {
         schedule();
         SwingUtilities.invokeAndWait(()->{
             for(String key:Ink.catalog){
-                var surface=Poster.surface(key);
-                check(((java.awt.geom.RoundRectangle2D)surface.outline(0)).getArcWidth()==70,"poster arc "+key);
+                var surface=Example.surface(key);
+                check(((java.awt.geom.RoundRectangle2D)surface.outline(0)).getArcWidth()==70,"card arc "+key);
                 Cards.dispose(key,(JComponent)surface.getComponent(0));
             }
         });
@@ -173,6 +174,6 @@ public final class CatalogTest {
         }finally{
             try(var files=Files.walk(root)){for(var f:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(f);}
         }
-        System.out.println("Catalog · all 47 by category, full posters, double instances, search, focus and stagger passed");
+        System.out.println("Catalog · all 47 by category, real cards, double instances, search, focus and stagger passed");
     }
 }

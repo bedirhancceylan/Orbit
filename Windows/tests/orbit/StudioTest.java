@@ -20,6 +20,11 @@ public final class StudioTest {
         try{Cards.quality(g);g.scale(scale,scale);card.printAll(g);}finally{g.dispose();}
         return im;
     }
+    private static boolean same(BufferedImage a,BufferedImage b){
+        if(a.getWidth()!=b.getWidth()||a.getHeight()!=b.getHeight())return false;
+        int w=a.getWidth(),h=a.getHeight();
+        return Arrays.equals(a.getRGB(0,0,w,h,null,0,w),b.getRGB(0,0,w,h,null,0,w));
+    }
     private static void corners(BufferedImage im,int edge,String key){
         for(int x:new int[]{0,im.getWidth()-edge})for(int y:new int[]{0,im.getHeight()-edge})
             for(int i=0;i<edge;i++)for(int j=0;j<edge;j++)
@@ -36,20 +41,25 @@ public final class StudioTest {
                 }
             }finally{Cards.dispose(key,(JComponent)card.getComponent(0));}
         }
+        var faces=new HashSet<ByteBuffer>();
         for(String kind:Ink.catalog){
-            var card=Poster.surface(kind);var sample=(JComponent)card.getComponent(0);
+            var card=Example.surface(kind);var sample=(JComponent)card.getComponent(0);
             try{
-                var still=render(card,1);Poster.motion(sample,kind,.9);var next=render(card,1);
-                var g=next.createGraphics();Poster.accent(g,kind,.9);g.dispose();
+                var still=render(card,1);
+                // The catalogue, the drag image and the desktop show one card.
+                check(same(still,Cards.preview(kind)),"second drawing "+kind);
+                check(card.getSize().equals(Cards.size(kind)),"footprint "+kind);
+                var pixels=ByteBuffer.wrap(new byte[still.getWidth()*still.getHeight()*4]);
+                for(int c:still.getRGB(0,0,still.getWidth(),still.getHeight(),null,0,still.getWidth()))pixels.putInt(c);
+                check(faces.add(ByteBuffer.wrap(pixels.array())),"borrowed design "+kind);
+                Example.motion(sample,kind,.9);var next=render(card,1);
                 int moved=0;
                 for(int y=0;y<next.getHeight();y++)for(int x=0;x<next.getWidth();x++)if(next.getRGB(x,y)!=still.getRGB(x,y))moved++;
-                check(moved>24,"frozen preview "+kind);
+                check(Example.moves(kind)?moved>24:moved==0,"preview motion "+kind);
                 Ink.reduced=true;
                 try{
-                    Poster.motion(sample,kind,.9);var reduced=render(card,1);
-                    var plain=reduced.createGraphics();Poster.accent(plain,kind,.9);plain.dispose();
-                    for(int y=0;y<185;y++)for(int x=0;x<352;x++)
-                        if(still.getRGB(x,y)!=reduced.getRGB(x,y))throw new AssertionError("reduced "+kind);
+                    Example.motion(sample,kind,.9);var reduced=render(card,1);
+                    check(same(still,reduced),"reduced "+kind);
                 }finally{Ink.reduced=false;}
             }finally{Cards.dispose(kind,sample);}
         }
@@ -97,6 +107,6 @@ public final class StudioTest {
         try(Board b=new Board(root)){
             SwingUtilities.invokeAndWait(()->{cards();gallery(b);});icons();
         }finally{Files.deleteIfExists(root.resolve("orbit.lock"));Files.delete(root);}
-        System.out.println("Studio · 47 faces × 4 scales, 47 animated previews, 5 widths, 9 ICO entries passed");
+        System.out.println("Studio · 47 faces × 4 scales, 47 shared catalogue and desktop faces, 5 widths, 9 ICO entries passed");
     }
 }

@@ -81,7 +81,7 @@ enum CatalogEntry: Hashable, Identifiable {
         case .ink(let design):return design.draft(desk)
         case .panel(let panel):return desk.draft(panel,in:group)
         case .tool(let kind):
-            return Tile(Record(kind:kind,locked:false,finish:desk.defaultStyle,scale:desk.defaultScale),preview:true)
+            return Tile(Record(kind:kind,locked:false,finish:desk.defaultStyle,scale:desk.defaultScale),preview:true,example:true)
         }
     }
 }

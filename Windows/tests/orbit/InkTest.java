@@ -59,14 +59,14 @@ public final class InkTest {
             Cards.dispose(kind,card);
         }
         check(gallery.sleeping()&&gallery.moving()==0,"hidden gallery");
-        var sample=(JComponent)Poster.surface("ink.music").getComponent(0);
+        var sample=(JComponent)Example.surface("ink.music").getComponent(0);
         try{
-            Poster.motion(sample,"ink.music",1);
+            Example.motion(sample,"ink.music",1);
             check(Ink.demoTime(sample)>0,"active preview");
-            Poster.motion(sample,"ink.music",0);
+            Example.motion(sample,"ink.music",0);
             check(Ink.demoTime(sample)==0,"idle");
             board.reduceMotion=Ink.reduced=true;
-            Poster.motion(sample,"ink.music",1);
+            Example.motion(sample,"ink.music",1);
             check(Ink.demoTime(sample)==0,"reduced");
         }finally{Cards.dispose("ink.music",sample);}
     }

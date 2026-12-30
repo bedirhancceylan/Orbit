@@ -18,7 +18,7 @@ struct LocalTile: View {
                     LocalMirror()
                 }
             }
-            else { LocalImport() }
+            else { LocalImport(example:tile.showsExample) }
         }
         .tint(tile.tint)
         .buttonStyle(.borderless)
@@ -34,8 +34,14 @@ struct LocalImport:View {
     @State private var loaded:Date?
     @State private var issue:LocalReadError?
     @State private var failed=false
-    @State private var currency=""
+    @State private var currency:String
     @State private var period=0
+    init(example:Bool=false) {
+        _sales=State(initialValue:example ? CardSamples.revenue:nil)
+        _loaded=State(initialValue:example ? .now:nil)
+        _source=State(initialValue:example ? URL(fileURLWithPath:orbitText("/Satışlar.csv","/Sales.csv")):nil)
+        _currency=State(initialValue:example ? "TRY":"")
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:9) {
             HStack {

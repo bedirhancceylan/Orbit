@@ -145,6 +145,10 @@ struct MarketCard<Content:View>:View {
     init(tile:Tile, @ViewBuilder content: @escaping (Double) -> Content) {
         self.tile=tile;session=tile.market;self.content=content
     }
+    private static var sampleDates: FinanceDates {
+        FinanceDates(source: FinanceExamples.day, downloaded: FinanceExamples.midnight.addingTimeInterval(16*3600),
+                     english: OrbitLanguage.english, zone: .gmt)
+    }
     private var accent: Color { session.currency ? .rgb(0xffda81) : .rgb(0x76f1cf) }
     private var artworkPhase: Double { reduced || !visible ? 0 : phase }
     private func gleam() {
@@ -153,18 +157,18 @@ struct MarketCard<Content:View>:View {
     }
     var body:some View {
         ZStack {
-            if tile.isPreview { content(artworkPhase) }
-            else if session.hasData {
+            if tile.isPreview || session.hasData {
                 content(artworkPhase).frame(width:252, height:92).position(x:126, y:46)
                 VStack {
                     Spacer()
                     HStack(spacing:4) {
-                        if session.issue != nil || !session.connected {
+                        if !tile.isPreview && (session.issue != nil || !session.connected) {
                             Image(systemName:"clock.arrow.circlepath").foregroundStyle(.yellow)
                         }
-                        let dates = session.dates
+                        let dates = tile.isPreview ? Self.sampleDates : session.dates
+                        let provider = tile.isPreview ? orbitText("Örnek","Example") : session.provider
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: session.provider + " · " + dates.market)
+                            Text(verbatim: provider + " · " + dates.market)
                             Text(verbatim: dates.received).opacity(contrast == .increased ? 1 : 0.83)
                         }
                         .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82)
@@ -172,7 +176,7 @@ struct MarketCard<Content:View>:View {
                         Spacer(minLength: 0)
                         Button {session.connect(recurring:true)} label:{
                             if session.loading {ProgressView().controlSize(.mini)}
-                            else {Image(systemName:session.connected ? "arrow.clockwise":"link").frame(width:22,height:20)}
+                            else {Image(systemName:session.connected || tile.isPreview ? "arrow.clockwise":"link").frame(width:22,height:20)}
                         }.help(session.issue ?? (session.connected ? orbitText("Yenile","Refresh"):orbitText("Otomatik bağlan","Connect automatically")))
                     }.font(.system(size:10.5,weight:.medium))
                 }.padding(.horizontal,15).padding(.bottom,3)

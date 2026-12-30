@@ -10,7 +10,7 @@ extension OrbitMark {
 
 extension Desktop {
     func draft(_ id:PanelID, in group:OrbitTab = .all)->Tile {
-        let t=Tile(id.record(style:defaultStyle,scale:defaultScale),preview:true)
+        let t=Tile(id.record(style:defaultStyle,scale:defaultScale),preview:true,example:true)
         if group == .study || (group == .campus && id == .calendar) {
             if let (mode,_)=t.availableMode {t.setMode(mode)}
         }

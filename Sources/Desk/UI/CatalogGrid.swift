@@ -31,7 +31,9 @@ struct CatalogGrid:View {
 /// Inner layer observes one light. Sibling cells and the library never depend
 /// on its frame value. A fully offscreen cell has no mounted drawing.
 private struct CatalogIllustration:View {
-    let entry:CatalogEntry
+    let size:CGSize
+    let radius:CGFloat
+    let source:()->Tile
     let key:String
     let edge:CGFloat
     let selected:Bool
@@ -50,19 +52,23 @@ private struct CatalogIllustration:View {
         return intersects
     }
     var body:some View {
-        let ratio=edge/320
-        let shape=RoundedRectangle(cornerRadius:36*ratio,style:.continuous)
+        let ratio=edge/CatalogArtwork.width
+        let height=CatalogArtwork.height(size)*ratio
+        let shape=RoundedRectangle(cornerRadius:radius*CatalogArtwork.scale(size)*ratio,style:.continuous)
         ZStack {
             if paint {
-                CatalogLitArt(entry:entry,light:light)
-                    .scaleEffect(ratio).frame(width:edge,height:entry.exampleHeight*ratio)
+                CatalogLitArt(source:source,light:light)
+                    .scaleEffect(ratio).frame(width:edge,height:height)
             }
-        }.frame(width:edge,height:entry.exampleHeight*ratio)
+        }.frame(width:edge,height:height)
             .background { if !paint {shape.fill(Color.rgb(0x090b10))} }
             .overlay(shape.strokeBorder(selected ? style.accent:hovered ? style.muted:style.edge,
                                         lineWidth:selected ? 2.5:hovered ? 1.5:0.5))
+            // A lit edge and a small lift belong to the shelf, not to the card.
+            .shadow(color:style.accent.opacity(hovered || selected ? 0.22:0),radius:hovered ? 16:9,y:hovered ? 8:3)
+            .offset(y:hovered && !reduced ? -3:0)
             .contentShape(Rectangle())
-            .animation(reduced ? nil:.easeOut(duration:0.12),value:hovered)
+            .animation(reduced ? nil:.smooth(duration:0.22),value:hovered)
             .onHover {inside in
                 hovered=inside
                 if inside {conductor?.interact(key)}
@@ -79,11 +85,29 @@ private struct CatalogIllustration:View {
     }
 }
 
-private struct CatalogLitArt:View {
+/// A new theme, face or language builds a new example.
+private struct CatalogLook:Hashable {
     let entry:CatalogEntry
+    let finish:Finish
+    let accent:Accent
+    let mode:String
+    let compact:Bool
+    let english:Bool
+    init(_ tile:Tile) {
+        entry=CatalogEntry(tile)
+        finish=tile.finish
+        accent=tile.accent
+        mode=tile.mode
+        compact=tile.compact
+        english=OrbitLanguage.english
+    }
+}
+
+private struct CatalogLitArt:View {
+    let source:()->Tile
     let light:CatalogLight
     var body:some View {
-        CatalogArtwork(entry:entry).environment(\.catalogPulse,light.pulse)
+        CatalogArtwork(tile:source()).environment(\.catalogPulse,light.pulse)
             .environment(\.catalogTurn,light.turn)
     }
 }
@@ -98,9 +122,12 @@ private struct CatalogCell:View {
     @Environment(\.colorScheme) private var scheme
     private func draft()->Tile {entry.draft(in:desk,group:group)}
     var body:some View {
+        let look=draft()
         VStack(alignment:.leading,spacing:7) {
             CatalogButton(desk:desk,key:"thumbnail."+entry.dragKey,source:draft) {
-                CatalogIllustration(entry:entry,key:entry.dragKey,edge:edge,selected:selected || focused)
+                CatalogIllustration(size:look.size,radius:look.cardRadius,source:draft,key:entry.dragKey,
+                                    edge:edge,selected:selected || focused)
+                    .id(CatalogLook(look))
             }.focused($focused)
                 .accessibilityLabel(entry.actionLabel(orbitText("önizleme","preview")))
                 .accessibilityAddTraits(selected ? .isSelected:[])
@@ -143,13 +170,14 @@ private struct SavedGalleryCell:View {
     @FocusState private var focused:Bool
     var body:some View {
         let key="placed."+tile.id.uuidString
-        let entry=CatalogEntry(tile)
         let show=orbitText("Karta git","Show card")
         let add=orbitText("Bu profile ekle","Add to this profile")
         let pin=orbitText("Hızlı erişim","Quick access")
         VStack(alignment:.leading,spacing:7) {
             CatalogButton(desk:desk,key:key,source:{tile}) {
-                CatalogIllustration(entry:entry,key:key,edge:edge,selected:selected || focused)
+                CatalogIllustration(size:tile.size,radius:tile.cardRadius,source:{tile.example},key:key,
+                                    edge:edge,selected:selected || focused)
+                    .id(CatalogLook(tile))
             }.focused($focused).accessibilityLabel(tile.modeTitle+", "+(current ? show:add))
             HStack(spacing:6) {
                 VStack(alignment:.leading,spacing:2) {

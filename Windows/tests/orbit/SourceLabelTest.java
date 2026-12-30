@@ -16,7 +16,7 @@ public final class SourceLabelTest {
         for(Ui.Mode lang:new Ui.Mode[]{Ui.Mode.TR,Ui.Mode.EN}){
             Ui.activate(lang);
             for(String key:new String[]{"weather","rates","compare","ink.limits","limits"}){
-                for(var surface:new Cards.Surface[]{Poster.surface(key),Cards.sample(key)}){
+                for(var surface:new Cards.Surface[]{Example.surface(key),Cards.sample(key)}){
                     String text=visible(surface);
                     for(String term:new String[]{"ECB","Open-Meteo","CC BY","Codex","Claude","Copilot","Cursor"})
                         check(!text.contains(term),key+" synthetic provider");

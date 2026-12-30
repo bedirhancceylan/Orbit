@@ -5,10 +5,14 @@ struct DevSourceTile:View {
     @ObservedObject var tile:Tile
     @State private var text=""
     @State private var period=5
-    @State private var session=DevSession()
+    @State private var session:DevSession
     @State private var validation:DevSourceError?
     @State private var webError:OrbitNetworkError?
     @State private var zoom=0.8
+    init(tile:Tile) {
+        self.tile=tile
+        _session=State(initialValue:tile.showsExample ? CardSamples.source(tile.kind):.init())
+    }
 
     private var repository:Bool {tile.kind == .github || tile.kind == .pulls}
     private var web:Bool {tile.kind == .web}
@@ -141,8 +145,10 @@ struct DevSourceTile:View {
             Text(orbitText("Sayfa yüklenemedi.","Couldn’t load the page.")).workType(17,WorkInk.ember)
             WorkButton(orbitText("Tarayıcıda aç","Open in browser"),symbol:"arrow.up.right") {NSWorkspace.shared.open(url)}
         } else {
-            DevWebPage(url:url,zoom:zoom,error:Binding(get:{webError},set:{if session.id==token {webError=$0}}))
-                .id(token).clipShape(RoundedRectangle(cornerRadius:12))
+            Group {
+                if tile.isPreview {ExamplePage()}
+                else {DevWebPage(url:url,zoom:zoom,error:Binding(get:{webError},set:{if session.id==token {webError=$0}}))}
+            }.id(token).clipShape(RoundedRectangle(cornerRadius:12))
             HStack {
                 Image(systemName:"textformat.size.smaller")
                 WidgetSlider(value:$zoom,in:0.4...1.4,step:0.1).controlSize(.small).accessibilityLabel(orbitText("Ölçek","Zoom"))

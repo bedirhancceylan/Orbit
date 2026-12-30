@@ -25,6 +25,7 @@ struct ForecastFace: View {
         else if tile.isPreview {
             // Gallery and screenshot models are never used by a placed tile.
             display(ForecastResult.example(id),place:nil)
+                .overlay(alignment:.topTrailing) {pill("arrow.clockwise",orbitText("Örnek","Example"),stale:false)}
         } else {
             ZStack {
                 if let place=tile.forecastPlace {
@@ -108,19 +109,22 @@ struct ForecastFace: View {
         let stamp=id == .weather ? (measurement ?? ""):feed.stamp
         let state=id == .weather ? tile.forecastStateLabel:""
         return Button { feed.load(id,place.coordinates) } label: {
-            HStack(spacing:5) {
-                Image(systemName:feed.loading ? "ellipsis" : stale ? "exclamationmark.triangle.fill" : "arrow.clockwise")
-                if id != .radar {
-                    Text(id == .weather ? state:stamp).monospacedDigit()
-                }
-            }.font(.system(size:10,weight:.semibold))
-                .foregroundStyle(stale ? .yellow : .white)
-                .padding(.horizontal,9).frame(height:id == .radar ? 28 : 22)
-                .background(.black.opacity(id == .radar ? 0.55 : 0.23),in:Capsule())
+            pill(feed.loading ? "ellipsis" : stale ? "exclamationmark.triangle.fill" : "arrow.clockwise",
+                 id == .weather ? state:stamp,stale:stale)
         }.buttonStyle(.plain).disabled(feed.loading)
             .help([stale ? orbitText("Tekrar dene","Retry"):orbitText("Yenile","Refresh"),state,stamp,feed.error].filter{!$0.isEmpty}.joined(separator:" · "))
             .accessibilityLabel(orbitText("Yenile","Refresh"))
             .accessibilityValue([state,stamp,feed.error].filter{!$0.isEmpty}.joined(separator:" · "))
+    }
+
+    private func pill(_ symbol:String,_ text:String,stale:Bool)->some View {
+        HStack(spacing:5) {
+            Image(systemName:symbol)
+            if id != .radar {Text(text).monospacedDigit()}
+        }.font(.system(size:10,weight:.semibold))
+            .foregroundStyle(stale ? .yellow : .white)
+            .padding(.horizontal,9).frame(height:id == .radar ? 28 : 22)
+            .background(.black.opacity(id == .radar ? 0.55 : 0.23),in:Capsule())
             .padding(.trailing,id == .radar ? 10 : 15).padding(.top,id == .radar ? 10 : 9)
     }
 }
@@ -202,8 +206,8 @@ private struct ForecastAtmosphere: View {
             } else {
                 overview
             }
-            if !preview {
-                Text("CAMS ENSEMBLE · Open-Meteo · CC BY 4.0")
+            Group {
+                Text(preview ? orbitText("Örnek veri","Example data"):"CAMS ENSEMBLE · Open-Meteo · CC BY 4.0")
                     .font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.78))
                     .offset(x:16,y:229)
                 Button {

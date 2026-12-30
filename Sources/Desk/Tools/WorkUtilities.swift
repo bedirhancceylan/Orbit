@@ -21,8 +21,13 @@ struct WorkClipboardHistory {
 }
 
 struct WorkClipboard:View {
-    @State private var history=WorkClipboardHistory()
+    private let example:Bool
+    @State private var history:WorkClipboardHistory
     @State private var feedback:Bool?
+    init(example:Bool=false) {
+        self.example=example
+        _history=State(initialValue:example ? CardSamples.clipboard:.init())
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack {
@@ -94,7 +99,7 @@ struct WorkClipboard:View {
         .onDisappear {stop()}
         .workHideSensitive{stop()}
         .task(id:history.active){
-            guard history.active else{return}
+            guard history.active,!example else{return}
             while !Task.isCancelled {
                 do {try await Task.sleep(for:.seconds(1))} catch{return}
                 let board=NSPasteboard.general
@@ -111,12 +116,14 @@ struct WorkClipboard:View {
 }
 
 struct WorkSecret:View {
-    @State private var secret=""
+    @State private var secret:String
     @State private var length=20
     @State private var symbols=true
     @State private var shown=false
     @State private var copied=false
     @State private var maskID=UUID()
+    // The example stays masked. No password is generated for it.
+    init(example:Bool=false) {_secret=State(initialValue:example ? String(repeating:" ",count:20):"")}
     var body:some View {
         VStack(spacing:9) {
             HStack {
@@ -228,6 +235,7 @@ struct WorkCompare:View {
     @State private var exceeded=false
     @State private var rows:[WorkDiff]?
     @State private var request:UUID?
+    init(example:Bool=false) {_rows=State(initialValue:example ? CardSamples.diff:nil)}
     private var oneBlank:Bool {original.isEmpty != new.isEmpty}
     var body:some View {
         VStack(alignment:.leading,spacing:9) {

@@ -7,7 +7,7 @@ struct SystemTile: View {
         Group {
             if tile.isPreview {
                 if tile.kind == .servers {
-                    SystemThumbnail()
+                    SystemLists(kind: .servers, example: tile.showsExample).allowsHitTesting(false)
                 } else {
                     SensorTool(kind: tile.kind, data: SystemPreview.sample).allowsHitTesting(false)
                 }
@@ -90,6 +90,7 @@ private struct SystemSample<Value: Sendable, Content: View>: View {
 
 private struct SystemLists: View {
     let kind: Kind
+    var example = false
     @State private var commonPorts = false
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -108,11 +109,15 @@ private struct SystemLists: View {
                               orbitText("Sık kullanılan geliştirme portlarına filtrele","Filter to common development ports"))
                 }
             }
-            SystemSample(every: 10, read: {
-                SR.command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()),
-                                             "-iTCP", "-sTCP:LISTEN", "-Fpcn"]).map(SR.listeners)
-            }) { listeners, _ in
-                serverRows(listeners)
+            if example {
+                serverRows(CardSamples.listeners)
+            } else {
+                SystemSample(every: 10, read: {
+                    SR.command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()),
+                                                 "-iTCP", "-sTCP:LISTEN", "-Fpcn"]).map(SR.listeners)
+                }) { listeners, _ in
+                    serverRows(listeners)
+                }
             }
         }.lineLimit(1).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
     }

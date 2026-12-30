@@ -73,7 +73,7 @@ public final class LocaleTest {
     private static void render(String key,JComponent live){
         var frame=new Cards.Surface(live,0);frame.setSize(Cards.size(key));Cards.layout(frame);
         labels(frame,key);
-        var poster=Poster.surface(key);
+        var poster=Example.surface(key);
         try{
             for(var container:List.of(frame,poster))for(int scale:new int[]{1,2}){
                 int width=container.getWidth(),height=container.getHeight();

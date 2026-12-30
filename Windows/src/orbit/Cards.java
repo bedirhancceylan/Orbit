@@ -45,7 +45,7 @@ final class Cards {
     }
     static class Surface extends JPanel {
         int style;
-        boolean selected,poster;
+        boolean selected;
         Surface(JComponent child,int style) {super(new BorderLayout());this.style=style;setOpaque(false);add(child);}
         private static final Color[] top={new Color(0x0d1016),new Color(13,19,29,222),new Color(17,18,28)};
         private static final Color[] bottom={new Color(0x090b10),new Color(11,15,24,224),new Color(11,12,19)};
@@ -55,7 +55,7 @@ final class Cards {
         }
         @Override protected void paintComponent(Graphics graphics) {
             Graphics2D g=(Graphics2D)graphics.create();quality(g);
-            if(poster||Ink.active(getComponent(0)))g.setColor(Ink.black);
+            if(Ink.active(getComponent(0)))g.setColor(Ink.black);
             else if(style==0&&getComponent(0) instanceof Tools.Card stars&&stars.kind.equals("stars"))
                 g.setPaint(new RadialGradientPaint(getWidth()*.45f,0,getWidth()*.74f,new float[]{0,.68f,1},
                     new Color[]{new Color(0x352d68),new Color(0x101629),new Color(0x0b1120)}));
@@ -71,7 +71,7 @@ final class Cards {
             if(selected){
                 g.setColor(new Color(67,145,255,38));g.fill(outline(1));
                 g.setStroke(new BasicStroke(3));g.setColor(new Color(80,175,255));g.draw(outline(2));
-            } else if(!poster&&style!=0&&!Ink.active(getComponent(0))){
+            } else if(style!=0&&!Ink.active(getComponent(0))){
                 g.setColor(new Color(255,255,255,30));g.draw(outline(1));
             }
             g.dispose();

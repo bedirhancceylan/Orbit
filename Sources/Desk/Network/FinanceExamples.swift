@@ -12,10 +12,6 @@ enum FinanceExamples {
         Reading(headline:"1 EUR",sub:day,symbol:"eurosign.circle",rates:rates)
     }
 
-    static func unitRate(_ format:OrbitFormat)->String {
-        "1 EUR = "+format.number(usd,digits:4)+" USD"
-    }
-
     static let stock=Series(code:"EX",previous:23,closeHour:16,minutes:30,
         prices:[22.90,23.14,23.09,23.50,23.30,23.96,nil,nil,23.62,23.85,23.56,24.02,24.20])
     static let crypto=Series(code:"EX-USD",previous:24,closeHour:18,minutes:60,
@@ -41,11 +37,6 @@ enum FinanceExamples {
                 let date=last.addingTimeInterval(Double((i-prices.count+1)*minutes*60))
                 return PriceSample(id:i,segment:segment,price:price,date:date)
             }
-        }
-
-        func personalPrice(_ format:OrbitFormat)->String {
-            let number=format.number(price,digits:2)
-            return format.english ? "USD "+number:number+" USD"
         }
 
         var reading:Reading {

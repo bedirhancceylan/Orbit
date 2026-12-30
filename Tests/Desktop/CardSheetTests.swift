@@ -30,6 +30,62 @@ final class CardSheetTests:XCTestCase {
         return bitmap
     }
 
+    private struct Difference {
+        var mean=0.0,changed=0.0,painted=0.0
+        init(_ a:NSBitmapImageRep,_ b:NSBitmapImageRep) throws {
+            XCTAssertEqual(a.pixelsWide,b.pixelsWide)
+            XCTAssertEqual(a.pixelsHigh,b.pixelsHigh)
+            let first=try XCTUnwrap(a.bitmapData),second=try XCTUnwrap(b.bitmapData)
+            let wide=a.pixelsWide,high=a.pixelsHigh
+            var sum=0,moved=0,ink=0
+            for y in 0..<high {
+                for x in 0..<wide {
+                    let i=y*a.bytesPerRow+x*4,j=y*b.bytesPerRow+x*4
+                    var top=0
+                    for k in 0..<4 {top=max(top,abs(Int(first[i+k])-Int(second[j+k])))}
+                    sum+=top
+                    if top>24 {moved+=1}
+                    if max(first[i],first[i+1],first[i+2])>48 {ink+=1}
+                }
+            }
+            let count=Double(max(1,wide*high))
+            mean=Double(sum)/count/255
+            changed=Double(moved)/count
+            painted=Double(ink)/count
+        }
+    }
+
+    /// The catalog image and the card for the desktop come from two separate
+    /// tiles at the same size. A second drawing in the catalog fails here.
+    @MainActor func testCatalogMatchesTheDesktopCardInBothLanguages() throws {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        let moment=Date(timeIntervalSince1970:1_798_609_140)
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            var seen=[Data:String]()
+            for entry in desk.catalog("",group:.all) {
+                try autoreleasepool {
+                    let draft=entry.draft(in:desk)
+                    let size=CGSize(width:CatalogArtwork.width,height:CatalogArtwork.height(draft.size))
+                    let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,moment),size)
+                    draft.scale=Double(CatalogArtwork.scale(draft.size))
+                    let card=try Self.image(ScaledFace(tile:draft,shadow:false).environment(\.catalogSampleTime,moment)
+                        .foregroundStyle(.white),size)
+                    let difference=try Difference(art,card)
+                    let name=(english ? "en ":"tr ")+entry.dragKey
+                    XCTAssertLessThan(difference.changed,0.01,name)
+                    XCTAssertLessThan(difference.mean,0.006,name)
+                    XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")
+                    let png=try XCTUnwrap(art.representation(using:.png,properties:[:]))
+                    if let other=seen.updateValue(entry.dragKey,forKey:png) {XCTFail(name+" shows the design of "+other)}
+                }
+            }
+        }
+        XCTAssertTrue(desk.items.isEmpty)
+    }
+
     @MainActor func testExportCatalogueAndDesktopPairs() throws {
         guard let path=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else {
             throw XCTSkip("Set ORBIT_CARD_SHEETS to export every catalogue and desktop pair.")
@@ -57,11 +113,12 @@ final class CardSheetTests:XCTestCase {
                         let tile=entry.draft(in:desk)
                         XCTAssertTrue(tile.isPreview)
                         XCTAssertNil(tile.desktop)
-                        let art=try Self.image(CatalogArtwork(entry:entry),CGSize(width:320,height:entry.exampleHeight))
+                        let footprint=CatalogArtwork.height(tile.size)
+                        let art=try Self.image(CatalogArtwork(tile:entry.draft(in:desk)),CGSize(width:320,height:footprint))
                         let card=try Self.image(Card(tile:tile,shadow:false),tile.size)
                         let x=12+CGFloat(slot%2)*(edge*2+24),y=size.height-row*CGFloat(slot/2+1)
                         let fit=min(1,edge/tile.size.width,edge/tile.size.height)
-                        art.draw(in:CGRect(x:x+16,y:y+row-28-entry.exampleHeight,width:320,height:entry.exampleHeight))
+                        art.draw(in:CGRect(x:x+16,y:y+row-28-footprint,width:320,height:footprint))
                         card.draw(in:CGRect(x:x+edge+8,y:y+row-28-tile.size.height*fit,width:tile.size.width*fit,height:tile.size.height*fit))
                         ("\(entry.dragKey) · \(entry.name) · \(Int(tile.size.width))×\(Int(tile.size.height))" as NSString)
                             .draw(at:CGPoint(x:x+16,y:y+row-22),withAttributes:[.font:NSFont.systemFont(ofSize:13,weight:.semibold),.foregroundColor:NSColor.white])

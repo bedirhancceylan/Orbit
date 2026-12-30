@@ -266,7 +266,7 @@ final class ToolVisual {
             prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
         };
         c.add(art((g,w,h)->{
-            var now=c.preview?Poster.NOW:ZonedDateTime.now();
+            var now=c.preview?Example.NOW:ZonedDateTime.now();
             double target=moonPhase(moonDay(now,offset[0]));
             double phase=target;
             if(phaseShift.running()){
@@ -302,7 +302,7 @@ final class ToolVisual {
             if(c.preview)g.translate(0,18);
             label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),218,33,20,white);
             label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
-            String date=Ui.date((c.preview?Poster.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
+            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
             int textSize=13;while(textSize>10&&g.getFontMetrics(font(textSize)).stringWidth(date)>202)textSize--;
             label(g,date,218,85,textSize,blue);
         }));

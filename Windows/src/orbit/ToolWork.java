@@ -436,7 +436,7 @@ final class ToolWork {
         return value.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
     }
     private static void epoch(Card c){
-        JTextField input=input(""+(c.preview?Poster.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
+        JTextField input=input(""+(c.preview?Example.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel unit=text("",13,faint);
         var editing=new java.time.format.DateTimeFormatter[]{Ui.input(false)};
         Runnable update=()->{
@@ -444,14 +444,14 @@ final class ToolWork {
                 String s=input.getText().strip();if(s.isEmpty())editing[0]=Ui.input(false);
                 if(s.matches("-?[0-9]+")){
                     Instant i=epochInstant(s);unit.setText(s.replace("-","").length()>10?"ms":"s");
-                    out.setText(Ui.input(true).format(i.atZone(c.preview?Poster.NOW.getZone():ZoneId.systemDefault())));
+                    out.setText(Ui.input(true).format(i.atZone(c.preview?Example.NOW.getZone():ZoneId.systemDefault())));
                 }else{unit.setText("");out.setText(LocalDateTime.parse(s,editing[0]).atZone(ZoneId.systemDefault()).toEpochSecond()+" s");}
             }catch(RuntimeException e){unit.setText("");out.setText(Ui.t("Saniye, ms veya ")+editing[0].format(LocalDateTime.of(2027,12,31,18,0)));}
         };
         input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
         Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,row(input,unit),out));
         c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now().getEpochSecond())));
-        c.foot(center((c.preview?Poster.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
+        c.foot(center((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
     }
     static String decimal(double value){
         if(!Double.isFinite(value))throw new IllegalArgumentException();

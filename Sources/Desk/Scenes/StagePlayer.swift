@@ -52,7 +52,8 @@ struct StagePlayer: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     private var status: StageStatus {
-        guard !preview, let source = tile.musicSource else { return .disconnected }
+        if preview { return .track("Sunlit","Mira West",playing:true) }
+        guard let source = tile.musicSource else { return .disconnected }
         if let issue = player.issue {
             return issue == .denied ? .denied : .unavailable
         }

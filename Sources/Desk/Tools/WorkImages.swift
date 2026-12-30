@@ -207,6 +207,11 @@ struct WorkImages:View {
     @State private var saved:Bool?
     @State private var job:UUID?
     @State private var targeted=false
+    init(example:Bool=false) {
+        guard example,let photo=CardSamples.photo else{return}
+        _result=State(initialValue:WorkImageResult(input:photo,inputSize:"2400 × 1800",data:Data(),
+                                                   thumbnail:photo,pixels:"1200 × 900"))
+    }
     private var fileType:UTType {mode == .writeQR ? .png:UTType(filenameExtension:format) ?? .png}
     private var reading:Bool {mode == .readQR || mode == .text}
     var body:some View {

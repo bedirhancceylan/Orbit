@@ -25,15 +25,13 @@ public final class PreviewDataTest {
     }
     private static void tasks(){
         for(String key:new String[]{"ink.tasks","tasks"}){
-            var view=Poster.surface(key);
-            var img=new BufferedImage(352,185,BufferedImage.TYPE_INT_RGB);
-            var g=img.createGraphics();view.printAll(g);g.dispose();
-            // The right edge is the delete target on the placed card. No
-            // inert play buttons there, or any other pretend controls.
-            for(int yy:new int[]{103,145})for(int y=yy-9;y<=yy+9;y++)for(int x=302;x<=320;x++)
-                check(img.getRGB(x,y)==img.getRGB(311,61),"inert task preview");
-            check(view.getComponent(0) instanceof Poster,"no live action in task poster");
-            Cards.dispose(key,(JComponent)view.getComponent(0));
+            // The example has the controls of the placed card. The gallery
+            // paints it and never adds it to a window, so none can be pressed.
+            var example=new Properties();
+            var view=Cards.create(key,example,()->{throw new AssertionError("example saved");},true);
+            check(findAction(view)!=null,"task controls");
+            check(example.isEmpty(),"example content in a record");
+            Cards.dispose(key,view);
             var data=new Properties();data.setProperty("item.size","2");
             data.setProperty("item.0","1A");data.setProperty("item.1","0B");
             var live=Cards.create(key,data,()->{},false);
@@ -60,10 +58,10 @@ public final class PreviewDataTest {
         check(Arrays.stream(ToolVisual.history(false,.38)).allMatch(t->t<0),"empty live CPU");
         var weather=ForecastStrip.examples().get(5);
         check(weather.time().getHour()==13&&weather.temperature()==18&&weather.probability()==29,"single weather point");
-        check(Math.floor(ToolTime.progress(Poster.NOW,0)*1000)==587,"shared clock");
+        check(Math.floor(ToolTime.progress(Example.NOW,0)*1000)==587,"shared clock");
         SwingUtilities.invokeAndWait(()->{
             contrast();tasks();Ui.activate(Ui.Mode.EN);tasks();
         });
-        System.out.println("Posters · dial agreement, fluid contrast, real and inert task actions, sparse CPU, clock and weather passed");
+        System.out.println("Examples · dial agreement, fluid contrast, real and inert task actions, sparse CPU, clock and weather passed");
     }
 }

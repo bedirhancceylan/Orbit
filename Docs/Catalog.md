@@ -11,7 +11,9 @@
 
 **Çalışma → Dördünü ekle** ile ilk dört kartı birlikte yerleştirebilirsin. Onaydan sonra yalnızca etkin profilde eksik olanlar eklenir. Yer yetmezse düzen değişmez. [PDF Paketi](Showcase/cards/pdf-paketi.md) ve [Palet](Showcase/cards/palet.md) Dosya İskelesi’nin kendi menüsünde yer alır.
 
-Önizlemede örnek veriler kullanılır. [Masaüstünde](Showcase/Masaustu.md) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
+Katalogda, ayrıntı penceresinde ve sürüklerken gördüğün kart, masaüstüne eklenen kartın kendisidir. Yalnızca ölçeği değişir. Seçtiğin görünüm (Koyu, Cam, Saydam) katalogda da uygulanır.
+
+Önizlemede örnek veriler kullanılır. Bunlar kartın kaydına yazılmaz ve kart ağa, dosyalarına veya izinlere erişmez. [Masaüstünde](Showcase/Masaustu.md) görevler ve takvim boş başlayabilir. Ders Odak’ta tur başlayana kadar çiçek sabit kalır. **Net ders** yalnızca günlük ders aralıklarını, **Tüm sayaçlar** çakışmaları birleştirerek bütün sayaçları gösterir. Geçmişe geçmek için Bugünkü çalışma kartını aç.
 
 Mac kataloğunda 27 ana kart, 73 araç ve 16 Seçki görünümüyle toplam 116 seçenek var. [Timer](Focus.md) ve [AI Limitleri](Limits.md) ana kartlardandır. Ana kartlarla diğer araçlar aynı işlevin farklı görünümlerini sunabilir. Örneğin CPU History ve CPU & Memory aynı `activity` anahtarını kullanır. Kaynak kodda toplam 75 [işlev türü](../Sources/Desk/UI/Catalog.swift) bulunur.
 

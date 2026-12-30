@@ -48,7 +48,7 @@ public final class CatalogProof {
             for(int i=0;i<12;i++){
                 int n=page*12+i;if(n>=Ink.catalog.size())break;
                 String key=Ink.catalog.get(n);int x=18+(i%3)*374,y=18+(i/3)*245;
-                var surface=Poster.surface(key);var ink=(Graphics2D)g.create(x,y,352,185);
+                var surface=Example.surface(key);var ink=(Graphics2D)g.create(x,y,352,185);
                 surface.printAll(ink);ink.dispose();Cards.dispose(key,(JComponent)surface.getComponent(0));
                 g.setColor(CardStyle.FG);g.setFont(CardStyle.font(Font.BOLD,15));
                 g.drawString(Ink.title(key),x+5,y+211);

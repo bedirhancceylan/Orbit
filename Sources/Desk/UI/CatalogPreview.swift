@@ -47,57 +47,15 @@ struct CatalogPreview:View {
     }
 
     var body:some View {
-        let summary=tile.isPreview && !entry.hasCardExample ? CatalogSummaryGroup(entry):nil
-        let layout=CatalogPreviewLayout(card:summary == nil ? tile.size : CatalogArtwork.size,
-                                        available:available,hasCaption:caption != nil)
+        let layout=CatalogPreviewLayout(card:tile.size,available:available,hasCaption:caption != nil)
         VStack(spacing:15) {
             header
-            ZStack {
-                if let summary {
-                    summary.view(entry)
-                        .frame(width:min(320,max(0,layout.width-44)),height:168)
-                        .environment(\.inkShowcaseActive,false)
-                        .environment(\.colorScheme,.dark)
-                        .foregroundStyle(.white)
-                        .background(Color.rgb(0x0a0c10))
-                        .compositingGroup()
-                        .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
-                        .allowsHitTesting(false)
-                } else if tile.isPreview, !entry.hasCardExample, let edge=CatalogDetailSample.compactEdge(entry,scale:layout.scale) {
-                    // Typeset at the displayed size. Only sub-minimum windows need downscaling.
-                    let side=max(216,edge)
-                    CatalogDetailSample(entry:entry,kind:tile.kind,size:CGSize(width:side,height:side),
-                                        radius:tile.cardRadius*side/tile.size.width)
-                        .scaleEffect(edge/side).frame(width:edge,height:edge)
-                } else {
-                    Group {
-                        if tile.inkDesign != nil {
-                            // Use the same card size in the grid and the detail view.
-                            // Never create another timer, menu or permission surface.
-                            CatalogArtwork(entry:entry)
-                        } else if tile.isPreview, !entry.hasCardExample, CatalogDetailSample.supports(entry) {
-                            CatalogDetailSample(entry:entry,kind:tile.kind,size:tile.size,radius:tile.cardRadius)
-                        } else {
-                            Card(tile:tile,shadow:false)
-                                .foregroundStyle(tile.finish == .pearl ? Color.black : Color.white)
-                        }
-                    }
-                        .frame(width:tile.size.width,height:tile.size.height)
-                        .background {
-                            if tile.inkDesign==nil && tile.finish.surface != .dusk {
-                                OrbitBackdrop().clipShape(RoundedRectangle(cornerRadius:tile.cardRadius,style:.continuous))
-                            }
-                        }
-                        .scaleEffect(layout.scale)
-                        .frame(width:tile.size.width*layout.scale,height:tile.size.height*layout.scale)
-                        .environment(\.inkShowcaseActive,false)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
+            // The same view as the grid and the desktop. Only the scale differs.
+            CardExample(tile:tile,scale:layout.scale)
             .environment(\.catalogSampleTime, sampleTime)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel(Text(verbatim:orbitText("Önizleme. ","Preview. ")+entry.name+". " +
-                                       CatalogSummaryGroup.spokenResult(entry,at:sampleTime)))
+                                       CatalogSpeech.result(entry,at:sampleTime)))
             .accessibilityAddTraits(.isStaticText)
             .accessibilityHidden(!tile.isPreview)
             if let failure=desk.failure ?? (desk.noticeSucceeded ? nil:desk.message) {
@@ -136,43 +94,7 @@ struct CatalogPreviewLayout {
     }
 }
 
-/// Preview-only content uses the actual panel width. Keeping it separate from
-/// the placed tile avoids attaching real inputs, timers or data providers.
-@MainActor enum CatalogSummaryGroup:CaseIterable {
-    case panel, utility, focus, source, time, device, data, work
-
-    func includes(_ entry:CatalogEntry)->Bool {
-        switch self {
-        case .panel:return CatalogPanelSummary.supports(entry)
-        case .utility:return CatalogUtilitySummary.supports(entry)
-        case .focus:return CatalogFocusSummary.supports(entry)
-        case .source:return CatalogSourceSummary.supports(entry)
-        case .time:return CatalogTimeSummary.supports(entry)
-        case .device:return CatalogDeviceSummary.supports(entry)
-        case .data:return CatalogDataSummary.supports(entry)
-        case .work:return CatalogWorkSummary.supports(entry)
-        }
-    }
-
-    init?(_ entry:CatalogEntry) {
-        guard let group=Self.allCases.first(where:{$0.includes(entry)}) else{return nil}
-        self=group
-    }
-
-    @MainActor @ViewBuilder func view(_ entry:CatalogEntry)->some View {
-        switch self {
-        case .panel:CatalogPanelSummary(entry:entry)
-        case .utility:CatalogUtilitySummary(entry:entry)
-        case .focus:CatalogFocusSummary(entry:entry)
-        case .source:CatalogSourceSummary(entry:entry)
-        case .time:CatalogTimeSummary(entry:entry)
-        case .device:CatalogDeviceSummary(entry:entry)
-        case .data:CatalogDataSummary(entry:entry)
-        case .work:CatalogWorkSummary(entry:entry)
-        }
-    }
-}
-
 extension EnvironmentValues {
     @Entry var catalogSampleTime: Date? = nil
+    @Entry var cardExample = false
 }

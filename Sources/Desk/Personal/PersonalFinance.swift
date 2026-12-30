@@ -199,12 +199,11 @@ struct PersonalPrice: View {
     private func chart(_ model: PersonalStock, phase: Double) -> some View {
         let tone = FinanceTone(percent: model.changeUnavailable == true ? 0 : model.percent)
         let format = FinanceFormat(english: OrbitLanguage.english)
-        let price = tile.isPreview && tile.options["pDecline"] != "1"
-            ? FinanceExamples.stock.personalPrice(.current) : format.price(model.price, unit: model.unit)
+        let price = format.price(model.price, unit: model.unit)
         let missing = model.changeUnavailable == true
         let movement = missing ? "—" : format.change(model.percent)
         return HStack(spacing: 2) {
-            VStack(alignment: .leading, spacing: tile.isPreview ? 7 : 4) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: model.code)
                     .font(.system(size: 14, weight: .bold)).tracking(0.45)
                     .minimumScaleFactor(0.65).truncationMode(.middle)
@@ -220,9 +219,9 @@ struct PersonalPrice: View {
             }.frame(width: 108, alignment: .leading)
             FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil,
                          timeline: model.timeline)
-                .frame(width: 114, height: tile.isPreview ? 88 : 77).allowsHitTesting(false)
+                .frame(width: 114, height: 77).allowsHitTesting(false)
         }
-        .frame(width: 224, height: tile.isPreview ? 90 : 78).padding(.top, tile.isPreview ? 0 : 5)
+        .frame(width: 224, height: 78).padding(.top, 5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(model.code), \(model.unit)"))
         .accessibilityValue(Text(verbatim: "\(price), \(movement)"))
@@ -257,12 +256,12 @@ struct PersonalCurrency:View {
         let base = tile.options["pBase"] ?? "EUR"
         let quotes = Self.conversions(rates, base: base)
         let format = FinanceFormat(english: OrbitLanguage.english)
-        let label = tile.isPreview ? orbitText("1 \(base) =", "1 \(base) buys") : "1 \(base) ="
-        let row: CGFloat = tile.isPreview ? 31 : 26
+        let label = "1 \(base) ="
+        let row: CGFloat = 26
         return HStack(spacing: 10) {
-            VStack(spacing: tile.isPreview ? 4 : 2) {
+            VStack(spacing: 2) {
                 FinanceCoin(code: base, phase: phase)
-                    .frame(width: tile.isPreview ? 64 : 56, height: tile.isPreview ? 64 : 56)
+                    .frame(width: 56, height: 56)
                 Text(verbatim: label)
                     .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                     .minimumScaleFactor(0.85)
@@ -290,7 +289,7 @@ struct PersonalCurrency:View {
                     }
                 }
             }
-        }.frame(width: 224, height: 3 * row).padding(.top, tile.isPreview ? 0 : 5)
+        }.frame(width: 224, height: 3 * row).padding(.top, 5)
             .accessibilityElement(children: .combine)
     }
 }

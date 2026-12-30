@@ -8,13 +8,17 @@ private struct MathRecord:Identifiable {
 }
 
 struct WorkCalculator:View {
-    @State private var input=""
+    @State private var input:String
     @State private var tape=[MathRecord]()
     @State private var confirmed:Decimal?
     @State private var error:WorkMath.MathError?
     @State private var showTape=false
     @State private var column:WorkColumnDraft?
     @State private var editing:OrbitFormat?
+    init(example:Bool=false) {
+        _input=State(initialValue:example ? "200+10%":"")
+        _confirmed=State(initialValue:example ? 220:nil)
+    }
     private var active:OrbitFormat {editing ?? .current}
     private var decimalKey:String {active.numberLocale.decimalSeparator ?? "."}
     private var keys:[String] {

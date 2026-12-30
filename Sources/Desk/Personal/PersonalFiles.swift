@@ -460,11 +460,7 @@ struct PersonalClipboard: View {
     private var history: some View {
         let current = lines
         return VStack(spacing: 4) {
-            if tile.isPreview {
-                Text(orbitText("Son iki kopya", "Last two copies"))
-                    .font(.system(size:15,weight:.semibold))
-                    .frame(maxWidth:.infinity,minHeight:25,alignment:.leading)
-            } else { header }
+            header
             if current.isEmpty {
                 HStack(spacing: 10) {
                     UtilityArtwork(kind: .clipboard, side: 43)

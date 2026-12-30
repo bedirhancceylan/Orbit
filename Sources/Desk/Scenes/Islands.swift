@@ -263,7 +263,12 @@ struct IslandPresentation {
 private struct IslandPower: View {
     let presentation: IslandPresentation
     let live: Bool
-    @State private var power = ""
+    @State private var power: String
+    init(presentation: IslandPresentation, live: Bool, example: Bool) {
+        self.presentation = presentation
+        self.live = live
+        _power = State(initialValue: example ? orbitText("Pil %74","Battery 74%") + " ⚡︎" : "")
+    }
 
     var body: some View {
         Text(power).monospacedDigit()
@@ -308,9 +313,7 @@ struct IslandTile: View {
         notice = nil
     }
     var body: some View {
-        if tile.isPreview {
-            StudioScenePoster(kind:tile.kind,title:tile.title)
-        } else if tile.kind == .concert {
+        if tile.kind == .concert {
             StagePlayer(tile:tile,player:tile.musicSession)
         } else {
             island
@@ -369,7 +372,7 @@ struct IslandTile: View {
                         WidgetSlider(value: $lid, in: -0.5...1.53)
                             .accessibilityLabel(orbitText("Kapak açısı","Lid angle"))
                     }
-                    IslandPower(presentation:presentation, live:schedule.live)
+                    IslandPower(presentation:presentation, live:schedule.live, example:tile.isPreview)
                 }
             } else if k == .landscape {
                 HStack {

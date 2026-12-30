@@ -95,8 +95,8 @@ struct SensorTool: View {
             case .disks: SensorStorage(data: data, compact: false)
             case .ports: SensorDevices(data: data, compact: false, refresh: refresh)
             case .timeMachine: SensorBackup(backup: data.backup ?? .init())
-            case .appTime: SensorUsageFace(day: .init(now: .distantPast))
-            case .speedTest: SensorSpeedFace(state: .ready)
+            case .appTime: SensorUsageFace(day: CardSamples.usage, tracking: true)
+            case .speedTest: SensorSpeedFace(state: .complete(CardSamples.speed, .now))
             case .audio: SensorAudioPreview()
             default: EmptyView()
             }

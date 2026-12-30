@@ -60,7 +60,7 @@ final class ToolTime {
                 long[] last={Long.MIN_VALUE};
                 c.add(art((g,w,h)->{
                     double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
-                    LocalDateTime now=c.preview?Poster.NOW.toLocalDateTime():LocalDateTime.now();
+                    LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now();
                     if(c.kind.equals("clock")){
                         int x=70,y=h/2,r=Math.min(66,h/2-6);
                         g.setColor(new Color(4,12,31,125));g.fillOval(x-r,y-r,2*r,2*r);
@@ -115,7 +115,7 @@ final class ToolTime {
                             g.fillRoundRect(x-3,43,fm.stringWidth(digits.substring(start,stop))+6,68,16,16);
                         }
                         line(g,digits,w,77,56,white);
-                        line(g,(c.preview?Poster.NOW.getZone():ZoneId.systemDefault()).getId().replace('_',' '),w,h-16,13,faint);
+                        line(g,(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId().replace('_',' '),w,h-16,13,faint);
                     }
                 }));
                 if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,()->{
@@ -139,7 +139,7 @@ final class ToolTime {
         JPanel rows=grid(3,1);c.add(rows);
         String[] defaults={"Europe/Istanbul","America/New_York","Asia/Tokyo"};
         Runnable[] updates=new Runnable[3];
-        ZonedDateTime[] instant={c.preview?Poster.NOW:ZonedDateTime.now()};
+        ZonedDateTime[] instant={c.preview?Example.NOW:ZonedDateTime.now()};
         for(int i=0;i<3;i++){
             int n=i;String key="zone"+i;
             JLabel city=text("",15,white),timeLabel=result("",19,white),weekday=text("",12,faint);
@@ -174,7 +174,7 @@ final class ToolTime {
         c.tick(1000,()->{instant[0]=ZonedDateTime.now();for(Runnable f:updates)f.run();});
     }
     private static void calendar(Card c){
-        LocalDate[] picked={c.preview?Poster.NOW.toLocalDate():LocalDate.now()};JLabel title=text("",16,white),bottom=text("",13,blue);
+        LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now()};JLabel title=text("",16,white),bottom=text("",13,blue);
         bottom.setHorizontalAlignment(SwingConstants.CENTER);
         class Month extends JPanel {
             int from=-1,current=-1;
@@ -212,7 +212,7 @@ final class ToolTime {
                     b.setBackground(new Color(0,0,0,0));
                     b.setForeground(d.getMonth()==first.getMonth()?white:new Color(0x9199a7));
                     b.getAccessibleContext().setAccessibleName(Ui.date(d));
-                    if(d.equals(c.preview?Poster.NOW.toLocalDate():LocalDate.now()))CardStyle.accent(b,green);
+                    if(d.equals(c.preview?Example.NOW.toLocalDate():LocalDate.now()))CardStyle.accent(b,green);
                     if(d.equals(picked[0]))days.pick(i+7);
                     var slot=panel(new GridBagLayout());slot.add(b);days.add(slot);
                 }
@@ -241,7 +241,7 @@ final class ToolTime {
     private static void countdown(Card c){
         JLabel title=text("",16,white),left=result("",29,blue),when=center("",14,faint);
         left.setHorizontalAlignment(SwingConstants.CENTER);
-        String fallback=date.format((c.preview?Poster.NOW.toLocalDate():LocalDate.now()).plusYears(1).withDayOfYear(1).atStartOfDay());
+        String fallback=date.format((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusYears(1).withDayOfYear(1).atStartOfDay());
         Runnable update=()->{
             String name=c.get("label",Ui.t("Yeni yıl"));
             int labelSize=16;while(labelSize>12&&title.getFontMetrics(font(labelSize)).stringWidth(name)>235)labelSize--;
@@ -249,7 +249,7 @@ final class ToolTime {
             title.getAccessibleContext().setAccessibleName(name);title.setToolTipText(name.replace('<','‹'));
             try{
                 LocalDateTime goal=LocalDateTime.parse(c.get("target",fallback),date);when.setText(Ui.input(false).format(goal));
-                long t=goal.atZone(c.preview?Poster.NOW.getZone():ZoneId.systemDefault()).toEpochSecond()-(c.preview?Poster.NOW.toEpochSecond():Instant.now().getEpochSecond());
+                long t=goal.atZone(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).toEpochSecond()-(c.preview?Example.NOW.toEpochSecond():Instant.now().getEpochSecond());
                 String value=countdownText(t);
                 int size=34;
                 while(size>16&&left.getFontMetrics(font(size)).stringWidth(value)>315)size--;
@@ -296,7 +296,7 @@ final class ToolTime {
         select.run();
         if(!c.preview)c.foot(buttons);
         c.add(art((g,w,h)->{
-            var now=c.preview?Poster.NOW:ZonedDateTime.now();
+            var now=c.preview?Example.NOW:ZonedDateTime.now();
             int n=Math.floorMod(c.number("period",0),4);double ratio=progress(now,n);
             LocalDate end=nextPeriod(periodStart(now,n),n).minusDays(1);
             if(c.preview)h-=24;

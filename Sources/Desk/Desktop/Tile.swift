@@ -74,6 +74,9 @@ final class Tile: ObservableObject, Identifiable {
     @MainActor lazy var clipboardSession = ClipboardSession(tile:self)
     @Published var trackingClipboard = false
     let isPreview: Bool
+    /// Catalog examples only. These values are shown, never recorded.
+    let samples: [String: String]
+    let showsExample: Bool
     let panel: PanelID?
     var spot: ScreenSpot?
     @Published var followsStyle: Bool
@@ -108,9 +111,12 @@ final class Tile: ObservableObject, Identifiable {
     }
     var scaled: CGSize { CGSize(width: size.width * scale, height: size.height * scale) }
     var record: Record {
-        .init(id: id, kind: kind, origin: origin, compact: compact, locked: locked, floating: floating, finish: finish, accent: accent, label: label, timer: timer, options: options, scale: scale, panel: panel, spot: spot, followsStyle: followsStyle, followsScale: followsScale)
+        .init(id: id, kind: kind, origin: origin, compact: compact, locked: locked, floating: floating, finish: finish, accent: accent, label: label, timer: timer, options: samples.isEmpty ? options : options.filter { samples[$0.key] != $0.value }, scale: scale, panel: panel, spot: spot, followsStyle: followsStyle, followsScale: followsScale)
     }
-    init(_ row: Record, preview: Bool = false) {
+    init(_ row: Record, preview: Bool = false, example: Bool = false) {
+        showsExample = preview && example
+        // A panel or Ink face keeps its own example. Existing values always win.
+        samples = preview && example && row.panel == nil ? CardSamples.options(row.kind).filter { row.options[$0.key] == nil } : [:]
         id = row.id; kind = row.kind; isPreview = preview
         panel = row.kind == .timer ? .timer : row.panel
         spot = row.spot
@@ -118,7 +124,7 @@ final class Tile: ObservableObject, Identifiable {
         followsScale = row.followsScale ?? (row.panel != nil)
         origin = row.origin; compact = row.compact; locked = row.locked
         floating = row.floating; finish = row.finish; accent = row.accent
-        label = row.label; timer = row.timer; options = row.options
+        label = row.label; timer = row.timer; options = row.options.merging(samples) { own, _ in own }
         scale = min(2, max(0.65, row.scale))
     }
 
