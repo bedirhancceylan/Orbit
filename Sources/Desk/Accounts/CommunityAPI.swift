@@ -216,12 +216,20 @@ enum OrbitSessionVault {
         // Any build can change an item, but only the build that made it can
         // read it. Replace the item, so that it belongs to this build.
         let saved=quietly {
-            SecItemDelete(key(origin) as CFDictionary)
+            erase(origin)
             return SecItemAdd(key(origin).merging(attributes){_,new in new} as CFDictionary,nil)==errSecSuccess
         }
         return saved && fetch(origin) == .found(token)
     }
-    static func remove(_ origin:URL) {_=quietly{SecItemDelete(key(origin) as CFDictionary)}}
+    static func remove(_ origin:URL) {quietly{erase(origin)}}
+    /// SecItemDelete refuses an item of another build and would leave the
+    /// session behind. The item itself can always be deleted.
+    private static func erase(_ origin:URL) {
+        var q=key(origin);q[kSecReturnRef as String]=true
+        var found:CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary,&found)==errSecSuccess,let found else{return}
+        SecKeychainItemDelete(found as! SecKeychainItem)
+    }
 }
 
 @MainActor final class GoogleWindow:NSObject,ASWebAuthenticationPresentationContextProviding {
