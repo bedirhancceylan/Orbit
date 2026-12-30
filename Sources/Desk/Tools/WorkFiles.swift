@@ -18,6 +18,17 @@ enum WorkFileIndex {
             entries=items
         }
     }
+    // The shelf is JSON-backed. Build the shared-name index from the same
+    // snapshot as the visible rows, without decoding or scanning it per row.
+    static func repeatedNames(in entries:[Entry])->Set<String> {
+        guard entries.count>1 else{return []}
+        var seen=Set<String>(),repeated=Set<String>()
+        for entry in entries {
+            let name=URL(fileURLWithPath:entry.path).lastPathComponent
+            if !seen.insert(name).inserted {repeated.insert(name)}
+        }
+        return repeated
+    }
     static func folder(_ path:String)throws->[Entry] {
         guard path.hasPrefix("/") else {throw CocoaError(.fileReadInvalidFileName)}
         let urls=try FileManager.default.contentsOfDirectory(at:URL(fileURLWithPath:path),
@@ -290,7 +301,8 @@ struct WorkFiles:View {
                     }
                 }
             }
-            if entries.isEmpty {
+            let rows=entries
+            if rows.isEmpty {
                 Spacer()
                 if issue==nil {
                     WorkInputDrawing(kind:tile.kind,active:highlighted && !folder).frame(maxWidth:.infinity)
@@ -298,12 +310,13 @@ struct WorkFiles:View {
                 }
                 Spacer()
             } else {
+                let repeated=folder ? Set<String>():WorkFileIndex.repeatedNames(in:rows)
                 ScrollView {
                     LazyVStack(spacing:7) {
-                        ForEach(entries){entry in row(entry)}
+                        ForEach(rows){entry in row(entry,repeated:repeated)}
                     }.padding(.trailing,5)
                 }.widgetInput(scrollOnly:true)
-                Text(String(entries.count)+orbitText(" öğe",entries.count==1 ? " item":" items"))
+                Text(String(rows.count)+orbitText(" öğe",rows.count==1 ? " item":" items"))
                     .workType(13,WorkInk.gray).monospacedDigit()
             }
         }
@@ -356,9 +369,9 @@ struct WorkFiles:View {
         return apps ? orbitText("Uygulama ekle veya buraya bırak.","Add or drop an app here."):
             orbitText("Dosya ekle veya buraya bırak.","Add or drop files here.")
     }
-    private func row(_ entry:WorkFileIndex.Entry)->some View {
+    private func row(_ entry:WorkFileIndex.Entry,repeated:Set<String>)->some View {
         let path=entry.path,url=URL(fileURLWithPath:path)
-        let sameName = !folder && entries.lazy.filter{URL(fileURLWithPath:$0.path).lastPathComponent==url.lastPathComponent}.prefix(2).count>1
+        let sameName=repeated.contains(url.lastPathComponent)
         let recent=folder && listing.newPaths.contains(path)
         return HStack(spacing:6) {
             Button {open(path)} label:{
