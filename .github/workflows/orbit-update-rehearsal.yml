@@ -22,6 +22,9 @@ jobs:
           persist-credentials: false
       - name: Read a saved session with another build
         run: bash .github/update/vault.sh
+      - name: Compare one certificate across two builds
+        if: always()
+        run: bash .github/update/identity.sh
   update:
     if: github.repository == 'bedirhancceylan/Orbit'
     strategy:

@@ -11,6 +11,7 @@ security create-keychain -p vault "$chain"; security unlock-keychain -p vault "$
 security list-keychains -d user -s "$chain"; security default-keychain -d user -s "$chain"
 { echo 'import Foundation'; echo 'import Security'; sed -n '/^enum OrbitSessionVault {/,/^}/p' Sources/Desk/Accounts/CommunityAPI.swift; } > "$work/vault.swift"
 cat > "$work/main.swift" <<'S'
+import Foundation
 let origin = URL(string:"https://example.invalid")!
 let stamp = VERSION
 switch CommandLine.arguments[1] {
