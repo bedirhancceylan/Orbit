@@ -335,7 +335,7 @@ struct HeatStateFace: View {
     }
     private func color(_ level: Int, _ p: SystemPalette) -> Color {
         level == 3 ? HeatScale.critical(light: p.light)
-            : HeatScale.tone(HeatScale.anchors(.cpu)[level + 1], .cpu, light: p.light).color
+            : HeatScale.tone(HeatScale.anchors(.cpu)[[1, 3, 4][min(2, max(0, level))]], .cpu, light: p.light).color
     }
     private func note(_ level: Int?) -> String {
         switch level {
