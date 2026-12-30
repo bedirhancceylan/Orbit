@@ -60,6 +60,8 @@ struct InkQuota {
     var renewal:String?
     var window:Int?=nil
     var refreshing=false
+    var countdown:String?=nil
+    var age:String?=nil
 }
 
 enum InkState {
@@ -354,12 +356,18 @@ struct InkSurface: View {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
                     } else if showingReset,let reset=value.renewal {
                         VStack(spacing:4) {
-                            Text(orbitText("Yenileme","Reset")).font(.system(size:13))
+                            Text(orbitText("Yenileme","Reset")).font(.system(size:12))
+                            if let age=value.age {Text(age).font(.system(size:11)).monospacedDigit().opacity(0.82)}
                             Text(reset.replacingOccurrences(of:" · ",with:"\n"))
                                 .font(.system(size:16,weight:.semibold)).lineLimit(2).multilineTextAlignment(.center)
                         }
                     } else {
-                        Text(percentage).font(.system(size:30,weight:.semibold)).monospacedDigit()
+                        VStack(spacing:3) {
+                            Text(percentage).font(.system(size:30,weight:.semibold))
+                            if let countdown=value.countdown {
+                                Text(countdown).font(.system(size:12,weight:.semibold)).opacity(0.93)
+                            }
+                        }.monospacedDigit().shadow(color:.black.opacity(0.6),radius:2)
                     }
                 }.frame(width:104,height:110)
                     .background(C.black.opacity(showingReset ? 0.76:(value.remaining ?? 0)>35 ? 0.16:0),in:Circle())

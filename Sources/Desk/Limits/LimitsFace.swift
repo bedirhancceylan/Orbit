@@ -35,15 +35,19 @@ struct LimitsFace:View {
         self.session=session
     }
 
+    // This instance is never registered for refresh and cannot reach the CLI.
+    private static let illustration=LimitSession(runner:{_,_ in .init()})
+
     var body:some View {
-        if tile.isPreview {
-            // Reuse the same local reset times and remaining amounts as the grid.
-            // No account or native progress view is needed for this illustration.
-            CatalogStudyArt(entry:.panel(.limits)).scaleEffect(1.2)
-                .allowsHitTesting(false).accessibilityHidden(true)
-        } else {
-            ActiveLimitsFace(tile:tile,session:session ?? .shared)
-        }
+        ActiveLimitsFace(tile:tile,session:tile.isPreview ? Self.illustration:(session ?? .shared))
+            .allowsHitTesting(!tile.isPreview)
+    }
+
+    static func sample(at date:Date)->LimitReading {
+        LimitReading(windows:[
+            .init(minutes:300,remaining:68,reset:date+3*3600),
+            .init(minutes:10080,remaining:42,reset:date+2*86400)
+        ],date:date)
     }
 }
 
@@ -53,6 +57,14 @@ private struct ActiveLimitsFace:View {
     @State private var browserFailed=false
     @State private var confirmLogout=false
     @State private var refreshID=UUID()
+    @State private var visible=false
+    @Environment(\.catalogSampleTime) private var sampleTime
+    private var sample:Bool { tile.isPreview && provider == .codex }
+    private var reading:LimitReading? {
+        if sample {return LimitsFace.sample(at:sampleTime ?? .now)}
+        guard native && session.connected && warning?.involvesKeychain != true else{return nil}
+        return session.reading
+    }
     private var provider:LimitProvider {tile.limitProvider}
     private var native:Bool {provider == .codex && !tile.isPreview}
     private var warning:LimitFailure? {browserFailed ? .browser : native ? session.failure : nil}
@@ -63,9 +75,9 @@ private struct ActiveLimitsFace:View {
                 Image(systemName:"gauge.with.dots.needle.50percent").foregroundStyle(provider.tint)
                 Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.system(size:17,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
-                if native && session.connected {
+                if sample || (native && session.connected) {
                     Button {session.perform(.refresh)} label:{Image(systemName:"arrow.clockwise").frame(width:28,height:28).contentShape(Rectangle())}
-                        .disabled(session.busy).help(orbitText("Yenile","Refresh"))
+                        .disabled(session.busy || session.retryBlocked).help(orbitText("Yenile","Refresh"))
                         .accessibilityLabel(orbitText("Yenile","Refresh"))
                     Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:28,height:28).contentShape(Rectangle())}
                         .disabled(session.busy).help(orbitText("Orbit’teki Codex oturumunu kapat","Sign out of Codex in Orbit"))
@@ -89,41 +101,29 @@ private struct ActiveLimitsFace:View {
                     }.accessibilityAddTraits(option == provider ? .isSelected:[])
                 }
             }.padding(3).background(.white.opacity(0.08),in:Capsule()).disabled(native && session.busy)
-            if native,let reading=session.reading,session.connected,warning?.involvesKeychain != true {
-                TimelineView(.explicit(reading.displayDates())) { context in
-                    VStack(spacing:11) {
-                        HStack(spacing:9) {
-                            ForEach(reading.presentation(at:context.date)) { window in
-                                LimitGauge(window:window, tint:provider.tint,
-                                           current:warning == nil && !reading.isStale(at:context.date))
-                                    .id(window.label)
-                            }
-                        }
-                        HStack(spacing:6) {
-                            if session.busy {ProgressView().controlSize(.mini)}
-                            if let warning {
-                                Text(warning.message).foregroundStyle(.orange).lineLimit(2).help(warning.message)
-                                Spacer(minLength:2)
-                                Text(OrbitFormat.current.time(reading.date)).monospacedDigit().fixedSize()
-                            } else {
-                                Circle().fill(reading.isStale(at:context.date) ? Color.orange : Metrics.mint).frame(width:6,height:6)
-                                Text(reading.isStale(at:context.date) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
-                                Text(OrbitFormat.current.time(reading.date))
-                                Spacer()
-                                Text("Codex").fontWeight(.semibold)
-                            }
-                        }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.83))
+            if let reading {
+                if sample {
+                    gauges(reading,at:reading.date)
+                } else {
+                    InkReadings(minimumInterval:1,paused:!visible) { date in
+                        gauges(reading,at:date)
                     }
                 }
             } else {
-                intro
+                if native,let retry=session.retryAt {
+                    InkReadings(minimumInterval:1,paused:!visible) { date in
+                        intro(retry:LimitClock.retry(retry,at:date))
+                    }
+                } else {intro(retry:nil)}
             }
         }.padding(.horizontal,18).padding(.vertical,16).frame(width:386,height:252)
-          .buttonStyle(.plain).disabled(tile.isPreview)
+          .buttonStyle(.plain)
           .onChange(of:provider) { _,_ in browserFailed=false }
-          .onAppear {session.setVisible(refreshID,native)}
-          .onChange(of:native) { _,visible in session.setVisible(refreshID,visible) }
-          .onDisappear {session.setVisible(refreshID,false)}
+          .background {if native {MeterVisibility(visible:$visible).accessibilityHidden(true)}}
+          .onChange(of:native && visible,initial:true) { _,active in
+              if !tile.isPreview {session.setVisible(refreshID,active)}
+          }
+          .onDisappear {if native {session.setVisible(refreshID,false)}}
           .alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout) {
               Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
               Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
@@ -132,10 +132,36 @@ private struct ActiveLimitsFace:View {
           }
     }
 
+    private func gauges(_ reading:LimitReading,at now:Date)->some View {
+        VStack(spacing:11) {
+            HStack(spacing:9) {
+                ForEach(reading.presentation(at:now)) { window in
+                    LimitGauge(window:window, tint:provider.tint,
+                               current:warning == nil && !reading.isStale(at:now),now:now)
+                        .id(window.label)
+                }
+            }
+            HStack(spacing:6) {
+                if session.busy {ProgressView().controlSize(.mini)}
+                if let warning {
+                    Text(LimitClock.retry(session.retryAt,at:now) ?? warning.message).foregroundStyle(.orange).lineLimit(2).help(warning.message)
+                    Spacer(minLength:2)
+                    Text(orbitText("Son ölçüm ","Last reading ")+LimitClock.age(reading.date,at:now)).monospacedDigit().fixedSize()
+                } else {
+                    Circle().fill(reading.isStale(at:now) ? Color.orange : Metrics.mint).frame(width:6,height:6)
+                    Text(reading.isStale(at:now) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
+                    Text(LimitClock.age(reading.date,at:now)).monospacedDigit().help(OrbitFormat.current.time(reading.date))
+                    Spacer()
+                    Text("Codex").fontWeight(.semibold)
+                }
+            }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.83))
+        }
+    }
+
     private func dashboard() {
         browserFailed = !NSWorkspace.shared.open(provider.dashboard)
     }
-    private var intro:some View {
+    private func intro(retry:String?)->some View {
         let isWeb = provider != .codex || warning == .missingCLI
         let waiting = native && session.busy
         let keychain = warning?.involvesKeychain == true
@@ -167,10 +193,10 @@ private struct ActiveLimitsFace:View {
                 } label:{
                     HStack(spacing:7){
                         Image(systemName:waiting ? "xmark":isWeb ? "arrow.up.right":"lock.fill")
-                        Text(title)
+                        Text(retry ?? title)
                     }.font(.system(size:12,weight:.bold)).frame(maxWidth:.infinity).frame(height:35)
                         .foregroundStyle(Color.rgb(0x0A0C10)).background(provider.tint,in:Capsule())
-                }
+                }.disabled(retry != nil)
                 if !isWeb && !waiting {
                     Button {dashboard()} label:{
                         Label(orbitText("Web’de aç","Open web"),systemImage:"safari").font(.system(size:12,weight:.medium))
@@ -189,6 +215,7 @@ struct LimitGauge: View {
     let window: LimitWindowDisplay
     let tint: Color
     let current: Bool
+    var now:Date = .now
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     static func fraction(_ window: LimitWindowDisplay) -> Double? {
@@ -221,7 +248,8 @@ struct LimitGauge: View {
             }.frame(height: 8).accessibilityHidden(true)
             Group {
                 if let renewal = window.renewal {
-                    Label(renewal, systemImage:"arrow.clockwise")
+                    Label(LimitClock.remaining(until:window.reset,at:now) ?? renewal, systemImage:"arrow.clockwise")
+                        .monospacedDigit().help(renewal).accessibilityLabel(renewal)
                 } else { Text(orbitText("Zaman belirtilmedi","No reset time")) }
             }.font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(.white.opacity(0.82))
@@ -242,7 +270,7 @@ struct LimitSettings:View {
             }
         }
         if tile.limitProvider == .codex || (tile.inkDesign == .limits && tile.alternateLimit == .codex) {
-            Text(orbitText("Masaüstündeki karttan ChatGPT ile giriş yap. İmzalı Codex aracı, oturumu Orbit için ayrı olarak Anahtar Zinciri’nde saklar. Kart görünürken dakikada bir yenilenir.","Sign in with ChatGPT on the desktop card. The signed Codex tool stores a separate Orbit session in Keychain. Refreshes every minute while visible."))
+            Text(orbitText("Masaüstündeki karttan ChatGPT ile giriş yap. İmzalı Codex aracı, oturumu Orbit için ayrı olarak Anahtar Zinciri’nde saklar. Geri sayım saniyelik. Kart açıkken limitler bildirimle ve dakikalık kontrolle yenilenir.","Sign in with ChatGPT on the desktop card. The signed Codex tool stores a separate Orbit session in Keychain. The countdown ticks every second. Visible cards receive updates and check once a minute."))
         } else {
             Text(orbitText("Kullanım bilgileri sağlayıcının kendi sayfasında açılır. Giriş tarayıcıda yapılır. Orbit bu hesaba erişmez.","Usage opens on the provider’s website. You sign in in the browser. Orbit has no access to this account."))
         }

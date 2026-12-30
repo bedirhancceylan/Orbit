@@ -34,6 +34,8 @@ struct LimitWindow: Equatable, Sendable {
     let minutes: Int?
     let remaining: Double
     let reset: Date?
+    // A partial notification must not make another period appear freshly measured.
+    var measuredAt: Date? = nil
     func expired(at now: Date) -> Bool { reset.map { $0 <= now } ?? false }
     func title(_ index: Int) -> String { Self.title(minutes:minutes,index:index) }
     static func title(minutes:Int?,index:Int) -> String {
@@ -71,18 +73,22 @@ struct LimitReading: Equatable, Sendable {
         var firstIndex=0
         for (index,key) in ["primary","secondary"].enumerated() {
             guard let raw=bucket[key] as? Object else {continue}
-            let duration = (raw["windowDurationMins"] as? Int).flatMap { (1...525600).contains($0) ? $0:nil }
-            let seconds = raw["resetsAt"] as? Double
+            func number(_ key:String) -> Double? {
+                guard let value=raw[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+                      value.doubleValue.isFinite else {return nil}
+                return value.doubleValue
+            }
+            let duration = number("windowDurationMins").flatMap(Int.init(exactly:)).flatMap { (1...525600).contains($0) ? $0:nil }
+            let seconds = number("resetsAt")
             let reset = seconds.flatMap { (1..<253402300800).contains($0) ? Date(timeIntervalSince1970:$0) : nil }
-            guard let used = raw["usedPercent"] as? NSNumber, CFGetTypeID(used) != CFBooleanGetTypeID(),
-                  used.doubleValue.isFinite, used.doubleValue >= 0 else {
+            guard let used = number("usedPercent"), used >= 0 else {
                 if duration != nil || reset != nil {
                     unmeasured=Unmeasured(index:index,minutes:duration,reset:reset)
                 }
                 continue
             }
             if windows.isEmpty {firstIndex=index}
-            windows.append(LimitWindow(minutes:duration,remaining:max(0,100-used.doubleValue),reset:reset))
+            windows.append(LimitWindow(minutes:duration,remaining:max(0,100-used),reset:reset))
         }
         guard !windows.isEmpty else { throw LimitFailure.unavailable }
         return Self(windows:windows,date:now,unmeasured:unmeasured,firstIndex:firstIndex)
@@ -97,6 +103,7 @@ struct LimitWindowDisplay: Identifiable, Equatable {
     let remaining:Double?
     let renewal:String?
     var refreshing=false
+    var reset:Date?=nil
     var percentage:String { Self.percentage(remaining) }
 
     static func percentage(_ value:Double?)->String {
@@ -118,16 +125,18 @@ struct LimitWindowDisplay: Identifiable, Equatable {
 extension LimitReading {
     func presentation(at now:Date,zone:TimeZone = .autoupdatingCurrent)->[LimitWindowDisplay] {
         let format=OrbitFormat.current
-        func display(_ index:Int,_ minutes:Int?,_ remaining:Double?,_ reset:Date?)->LimitWindowDisplay {
+        func display(_ index:Int,_ minutes:Int?,_ remaining:Double?,_ reset:Date?,_ measured:Date?=nil)->LimitWindowDisplay {
+            let stamp=measured ?? date
+            let stale=now<stamp || now.timeIntervalSince(stamp)>=900
             let expired=reset.map{$0<=now} ?? false
             let renewal=expired ? orbitText("Yenileniyor","Refreshing"):reset.map {
                 format.date($0,zone:zone,template:"d MMM")+" · "+format.time($0,zone:zone)
             }
             return LimitWindowDisplay(id:index,label:LimitWindow.title(minutes:minutes,index:index),
-                                      remaining:expired ? nil:remaining,renewal:renewal,refreshing:expired)
+                                      remaining:expired || stale ? nil:remaining,renewal:renewal,refreshing:expired,reset:reset)
         }
         var values=windows.enumerated().map {index,w in
-            display(firstIndex+index,w.minutes,w.remaining,w.reset)
+            display(firstIndex+index,w.minutes,w.remaining,w.reset,w.measuredAt)
         }
         if let unmeasured {
             values.insert(display(unmeasured.index,unmeasured.minutes,nil,unmeasured.reset),at:unmeasured.index)
@@ -140,6 +149,7 @@ extension LimitReading {
     /// Redraw at a reset boundary without issuing a new provider request.
     func displayDates(from now:Date = .now)->[Date] {
         var dates=windows.compactMap(\.reset)+[date+900]
+        dates += windows.compactMap(\.measuredAt).map{$0+900}
         if let reset=unmeasured?.reset {dates.append(reset)}
         return [now]+Set(dates.filter{$0>now}).sorted()
     }
@@ -163,7 +173,10 @@ enum LimitFailure: Error, Equatable {
                     detail.contains("-25307") {return .missingKeychain}
                 if detail.contains("keyring") || detail.contains("keychain") ||
                     detail.contains("persist_failed") || detail.contains("failed to persist oauth") {return .keychain}
-            } else if value as? Int == -25307 {return .missingKeychain}
+                if ["invalid_grant","token_expired","invalid_token","not_authenticated","unauthorized",
+                    "not authenticated","authentication required","login required","refresh_token_expired"].contains(where:detail.contains) {return .signedOut}
+            } else if value as? Int == 401 {return .signedOut}
+            else if value as? Int == -25307 {return .missingKeychain}
             else if depth<3,let info=value as? [String:Any] {
                 var match:Self?
                 for key in ["message","error","code","data","detail","reason","additionalDetails"] {
@@ -201,6 +214,7 @@ struct LimitsRPC {
     let action: Action
     private(set) var nextID = 0
     private(set) var loginID: String?
+    private(set) var retryDelay:TimeInterval?
     private(set) var finished = false
     private(set) var authenticated = false
     private(set) var reading: LimitReading?
@@ -219,6 +233,11 @@ struct LimitsRPC {
               ["auth.openai.com","auth0.openai.com","chatgpt.com","auth.chatgpt.com"].contains(host) else{return nil}
         return u
     }
+    mutating func refreshRequest() -> Object {
+        precondition(authenticated && finished)
+        finished=false
+        return request("account/rateLimits/read")
+    }
     mutating func receive(_ message:Object) throws -> Step {
         guard !finished else {return .end}
         if message["method"] != nil {
@@ -234,6 +253,7 @@ struct LimitsRPC {
         }
         guard let id=message["id"] as? Int,id==nextID,loginID==nil else {return .wait}
         guard let result=message["result"] as? Object,message["error"]==nil else {
+            retryDelay=LimitSync.retryDelay(message["error"])
             throw LimitFailure.classify(message["error"],fallback:.service)
         }
         switch id {

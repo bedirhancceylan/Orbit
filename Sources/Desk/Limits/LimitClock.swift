@@ -1,0 +1,27 @@
+import Foundation
+
+/// Presentation only. Never advance a reading, replenish a quota, or poll
+/// the provider from a card's clock.
+enum LimitClock {
+    static func remaining(until end:Date?,at now:Date)->String? {
+        guard let seconds=end?.timeIntervalSince(now),seconds.isFinite,
+              seconds>0,seconds<253_402_300_800 else{return nil}
+        let total=Int(ceil(seconds)), days=total/86400
+        let clock=String(format:"%02ld:%02ld:%02ld",total/3600%24,total/60%60,total%60)
+        return days>0 ? String(days)+orbitText("g ","d ")+clock:clock
+    }
+
+    static func age(_ measured:Date,at now:Date)->String {
+        let seconds=now.timeIntervalSince(measured)
+        guard seconds.isFinite,seconds>=0 else{return "—"}
+        if seconds>=900 {return OrbitFormat.current.time(measured)}
+        let span=String(Int(seconds))
+        return orbitText(span+" sn önce",span+"s ago")
+    }
+
+    static func retry(_ end:Date?,at now:Date)->String? {
+        guard let seconds=end?.timeIntervalSince(now),seconds.isFinite,seconds>0 else{return nil}
+        let time=String(Int(ceil(min(seconds,86400))))
+        return orbitText(time+" sn sonra tekrar","Retry in "+time+"s")
+    }
+}

@@ -52,6 +52,9 @@ struct PairedLimits:View {
     let actionTitle:String?
     let live:Bool
     let select:(LimitProvider)->Void
+    var date:Date = .now
+    var retry:String?=nil
+    var measured:Date?=nil
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
         HStack(spacing:16) {
@@ -63,7 +66,7 @@ struct PairedLimits:View {
                     provider == .cursor ? orbitText("Harcama","Spending"):orbitText("Kredi","Credits")
                 let action=codex ? actionTitle:orbitText("Web’de aç","Open web")
                 let tint=provider.ringTint
-                Button {select(provider)} label:{
+                Button {if !codex || retry == nil {select(provider)}} label:{
                     VStack(spacing:2) {
                         ZStack {
                             if codex {
@@ -85,8 +88,13 @@ struct PairedLimits:View {
                             } else if value?.refreshing == true {
                                 Text(orbitText("Yenileniyor","Refreshing")).font(.system(size:14,weight:.semibold))
                             } else {
-                                Text(value?.percentage ?? "—").font(.system(size:29,weight:.bold,design:.rounded))
-                                    .monospacedDigit().frame(width:94).shadow(color:.black.opacity(0.65),radius:3)
+                                VStack(spacing:3) {
+                                    Text(value?.percentage ?? "—").font(.system(size:29,weight:.bold,design:.rounded))
+                                    if let retry {Text(retry).font(.system(size:11)).foregroundStyle(.orange)}
+                                    else if let clock=LimitClock.remaining(until:value?.reset,at:date) {
+                                        Text(clock).font(.system(size:12,weight:.semibold))
+                                    }
+                                }.monospacedDigit().frame(width:94).shadow(color:.black.opacity(0.65),radius:3)
                             }
                         }.frame(width:132,height:116)
                         Text(caption).font(.system(size:13,weight:.semibold)).foregroundStyle(tint)
@@ -95,7 +103,8 @@ struct PairedLimits:View {
                 }.buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(InkColor.white)
                 .accessibilityLabel(provider.name + ", " + caption)
                 .accessibilityValue(action ?? value?.percentage ?? orbitText("Ölçüm yok","No reading"))
-                .help(codex ? orbitText("Codex haftalık kalan hak","Codex weekly allowance remaining"):LimitProvider.usageAction)
+                .help(codex ? [orbitText("Codex haftalık kalan hak","Codex weekly allowance remaining"),value?.renewal,
+                                measured.map{LimitClock.age($0,at:date)}].compactMap{$0}.joined(separator:" · "):LimitProvider.usageAction)
             }
         }.frame(width:320,height:168).background(InkColor.black)
     }

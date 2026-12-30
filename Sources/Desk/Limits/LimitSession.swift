@@ -9,6 +9,7 @@ enum LimitTransport {
         var authenticated=false
         var reading:LimitReading?
         var failure:LimitFailure?
+        var retryDelay:TimeInterval?
     }
     static let arguments=["app-server","-c","cli_auth_credentials_store=\"keyring\"","-c","analytics.enabled=false"]
 
@@ -22,7 +23,7 @@ enum LimitTransport {
         return ["PATH":"/usr/bin:/bin","HOME":userHome.path,"CODEX_HOME":sessionHome.path,
                 "TMPDIR":temporaryDirectory.path,"LANG":"en_US.UTF-8"]
     }
-    static func run(_ action:LimitsRPC.Action, open:@escaping @MainActor (URL)->Bool) -> Response {
+    static func run(_ action:LimitsRPC.Action, open:@escaping @MainActor (URL)->Bool, stream:LimitStream?=nil) -> Response {
         var rpc=LimitsRPC(action)
         do {
             guard let cli=CodexExecutable.locate() else {throw LimitFailure.missingCLI}
@@ -57,17 +58,19 @@ enum LimitTransport {
                     if process.isRunning {process.terminate()}
                 }
             }
-            try exchange(rpc:&rpc,reader:reader,writer:writer,open:open)
-            return Response(authenticated:rpc.authenticated,reading:rpc.reading)
+            try exchange(rpc:&rpc,reader:reader,writer:writer,open:open,stream:stream)
+            // The stream already published a merged result. Never replace it
+            // with the original (possibly older) request on a clean EOF.
+            return Response(authenticated:rpc.authenticated,reading:stream == nil ? rpc.reading : nil)
         } catch {
-            return Response(authenticated:rpc.authenticated,failure:error as? LimitFailure ?? .service)
+            return Response(authenticated:rpc.authenticated,failure:error as? LimitFailure ?? .service,retryDelay:rpc.retryDelay)
         }
     }
 
     // A single request at a time, bounded input and deadlines even on a stalled CLI.
     // Only call from a detached task. Do not log stdout, URLs or provider errors.
     static func exchange(rpc:inout LimitsRPC,reader:FileHandle,writer:FileHandle,
-                         open:@escaping @MainActor (URL)->Bool, timeout:Double=20) throws {
+                         open:@escaping @MainActor (URL)->Bool, timeout:Double=20, stream:LimitStream?=nil) throws {
         func send(_ packet:LimitsRPC.Object) throws {
             var bytes=try JSONSerialization.data(withJSONObject:packet)
             bytes.append(10)
@@ -77,16 +80,24 @@ enum LimitTransport {
         var fd=pollfd(fd:reader.fileDescriptor,events:Int16(POLLIN),revents:0)
         var scratch=[UInt8](repeating:0,count:8192), pending=Data()
         try send(rpc.hello)
-        while !rpc.finished {
+        var sync=LimitSync()
+        while !rpc.finished || stream != nil {
             if Task.isCancelled || Date() >= deadline {
                 if let id=rpc.loginID {try? send(["method":"account/login/cancel","id":4,"params":["loginId":id]])}
                 throw LimitFailure.timeout
+            }
+            if rpc.finished,stream?.takeRequest()==true {
+                try send(rpc.refreshRequest())
+                deadline=Date().addingTimeInterval(timeout)
             }
             let ready=poll(&fd,1,200)
             if ready == 0 || (ready<0 && errno==EINTR) {continue}
             guard ready>0 else {throw LimitFailure.service}
             let length=Darwin.read(fd.fd,&scratch,scratch.count)
             if length < 0 && errno==EINTR {continue}
+            // A CLI that closes stdio after a complete read can still
+            // follow the shared minute cadence without a respawn loop.
+            if length==0,rpc.finished,stream != nil,pending.isEmpty {return}
             guard length>0,pending.count+length<=1024*1024 else {throw LimitFailure.service}
             pending.append(contentsOf:scratch.prefix(length))
             while let at=pending.firstIndex(of:10) {
@@ -94,6 +105,25 @@ enum LimitTransport {
                 pending.removeSubrange(...at)
                 guard !line.isEmpty else {continue}
                 guard let reply=try JSONSerialization.jsonObject(with:line) as? LimitsRPC.Object else {throw LimitFailure.service}
+                if let stream,rpc.authenticated,let method=reply["method"] as? String {
+                    let params=reply["params"] as? LimitsRPC.Object ?? [:]
+                    if method=="account/updated" {
+                        if params["authMode"] is NSNull {throw LimitFailure.signedOut}
+                        if sync.latest != nil {
+                            stream.publish(.accountChanged)
+                            return
+                        }
+                    }
+                    if method=="account/rateLimits/updated" {
+                        switch sync.notification(params,duringRead:!rpc.finished,now:.now) {
+                        case .unchanged: break
+                        case .updated(let value): stream.publish(.reading(value,reply:false))
+                        case .verify: stream.publish(.verify)
+                        }
+                        continue
+                    }
+                }
+                if rpc.finished {continue}
                 switch try rpc.receive(reply) {
                 case .send(let packets):
                     for packet in packets {try send(packet)}
@@ -102,7 +132,10 @@ enum LimitTransport {
                     guard !Task.isCancelled,DispatchQueue.main.sync(execute:{open(url)}) else {throw LimitFailure.browser}
                     deadline=Date().addingTimeInterval(180)
                 case .wait:break
-                case .end:return
+                case .end:
+                    guard let stream,let reading=rpc.reading else{return}
+                    stream.publish(.reading(sync.response(reading),reply:true))
+                    deadline = .distantFuture
                 }
             }
         }
@@ -120,90 +153,244 @@ enum LimitTransport {
     @Published private(set) var authorizing=false
     @Published private(set) var reading:LimitReading?
     @Published private(set) var failure:LimitFailure?
+    @Published private(set) var retryAt:Date?
+    var retryBlocked:Bool {retryAt.map{$0 > clock()} ?? false}
+    private var failures=0
     private var lastAttempt:Date?
     private var visibleCards=Set<UUID>()
     private var wakeup:Task<Void,Never>?
     var refreshScheduled:Bool {wakeup != nil}
     private var job:Task<LimitTransport.Response,Never>?
+    private var revision=0
+    private var stream:LimitStream?
+    private var wakeObserver:NSObjectProtocol?
+    private var sleepObserver:NSObjectProtocol?
+    private var sleeping=false
+    private var verificationPending=false
+    private var lastVerification:Date?
     private let defaults:UserDefaults
     typealias Runner = (LimitsRPC.Action, @escaping @MainActor (URL)->Bool) -> LimitTransport.Response
-    private let runner:Runner
-    init(defaults:UserDefaults = .standard,runner:@escaping Runner=LimitTransport.run) {
+    typealias Transport = (LimitsRPC.Action, @escaping @MainActor (URL)->Bool,LimitStream?) -> LimitTransport.Response
+    private let transport:Transport
+    private let supportsStream:Bool
+    private let clock:()->Date
+
+    convenience init(defaults:UserDefaults = .standard,runner:Runner?=nil) {
+        if let runner {
+            self.init(defaults:defaults,streaming:false,clock:{ Date() },transport:{ action,open,_ in runner(action,open) })
+        } else {
+            self.init(defaults:defaults,streaming:true,clock:{ Date() },transport:LimitTransport.run)
+        }
+    }
+    init(defaults:UserDefaults,streaming:Bool,clock:@escaping ()->Date,transport:@escaping Transport) {
         self.defaults=defaults
-        self.runner=runner
+        self.clock=clock
+        self.transport=transport
+        self.supportsStream=streaming
         connected=defaults.bool(forKey:Self.optIn)
     }
-    /// Each rendered card registers independently, including a second view of
-    /// the same tile. The last one leaving suspends the single refresh timer.
+    deinit {
+        wakeup?.cancel()
+        job?.cancel()
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+    }
     func setVisible(_ id:UUID,_ visible:Bool) {
         if visible {
-            if visibleCards.insert(id).inserted && visibleCards.count==1 {refreshIfDue()}
+            guard visibleCards.insert(id).inserted,visibleCards.count==1 else{return}
+            if supportsStream {
+                let center=NSWorkspace.shared.notificationCenter
+                wakeObserver=center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in
+                    Task { @MainActor in self?.resume() }
+                }
+                sleepObserver=center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in
+                    Task { @MainActor in self?.suspend() }
+                }
+                resume()
+            } else {refreshIfDue()}
         } else if visibleCards.remove(id) != nil && visibleCards.isEmpty {
+            if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+            if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
+            wakeObserver=nil
+            sleepObserver=nil
             cancelWakeup()
+            if stream != nil {stop()}
         }
+    }
+    func suspend() {
+        sleeping=true
+        cancelWakeup()
+        if stream != nil {stop()}
+    }
+    func resume() {
+        sleeping=false
+        guard !visibleCards.isEmpty,connected,!busy else{return}
+        perform(.refresh)
     }
     private func cancelWakeup() {
         wakeup?.cancel()
         wakeup=nil
     }
-    func refreshIfDue(now:Date = .now) {
-        guard connected,!busy else{return}
-        let elapsed=lastAttempt.map {now.timeIntervalSince($0)} ?? Self.refreshInterval
-        guard (0..<Self.refreshInterval).contains(elapsed) else {
-            perform(.refresh,now:now)
-            return
-        }
-        guard !visibleCards.isEmpty,wakeup==nil else{return}
-        let delay=Self.refreshInterval-elapsed
+    private func schedule(_ deadline:Date) {
+        cancelWakeup()
+        guard connected,!visibleCards.isEmpty,!sleeping,!busy else{return}
+        let delay=max(0,deadline.timeIntervalSince(clock()))
         wakeup=Task { [weak self] in
-            do {try await Task.sleep(for:.seconds(delay))} catch {return}
+            do {try await Task.sleep(for:.seconds(min(delay,86_400)))} catch {return}
             guard !Task.isCancelled,let self else{return}
             self.wakeup=nil
             self.refreshIfDue()
         }
     }
-    func cancel() {job?.cancel()}
-    func perform(_ action:LimitsRPC.Action,now:Date = .now) {
-        guard !busy,action == .connect || connected else{return}
+    private func nextRead(_ now:Date) -> Date {
+        if let retryAt {return retryAt}
+        guard let start=lastAttempt,now>=start else{return now}
+        let regular=start+Self.refreshInterval
+        // Never retry an already-expired period repeatedly. Its one check
+        // shares the first eligible read with all other visible cards.
+        let resets=(reading?.windows.compactMap(\.reset) ?? []) + [reading?.unmeasured?.reset].compactMap{$0}
+        return min(regular,resets.filter{$0>start}.min() ?? regular)
+    }
+    func refreshIfDue(now supplied:Date?=nil) {
+        guard connected,!busy,!sleeping else{return}
+        let now=supplied ?? clock()
+        let due=nextRead(now)
+        if due<=now {perform(.refresh,now:now)} else {schedule(due)}
+    }
+    private func stop() {
+        revision+=1
+        job?.cancel()
+        stream=nil
+        busy=false
+        authorizing=false
+        verificationPending=false
+        lastVerification=nil
         cancelWakeup()
-        // Clear the prior account snapshot before a newly visible request
-        // can hide a credential error or surface another session.
-        if action == .connect || action == .logout || failure?.involvesKeychain==true {reading=nil}
+    }
+    func cancel() {stop()}
+    private func authenticate() {
+        guard !connected else{return}
+        connected=true
+        defaults.set(true,forKey:Self.optIn)
+    }
+    private func clearAccount() {
+        connected=false
+        defaults.removeObject(forKey:Self.optIn)
+        reading=nil
+        retryAt=nil
+        lastAttempt=nil
+        failures=0
+    }
+    private func receive(_ event:LimitStream.Event, revision expected:Int) {
+        guard expected==revision,stream != nil,!sleeping,!visibleCards.isEmpty else{return}
+        let now=clock()
+        switch event {
+        case .accountChanged:
+            stop()
+            reading=nil
+            retryAt=nil
+            lastAttempt=nil
+            if connected {perform(.refresh)}
+        case .verify:
+            guard lastVerification.map({now.timeIntervalSince($0)>=5}) ?? true else{return}
+            lastVerification=now
+            if busy {verificationPending=true} else {perform(.refresh)}
+        case let .reading(fresh,reply):
+            if authorizing || !connected {lastAttempt=now}
+            authenticate()
+            authorizing=false
+            reading=fresh
+            failure=nil
+            failures=0
+            retryAt=nil
+            // A notification can arrive after a refresh click but before
+            // the child sees the mailbox. Only the reply releases busy.
+            if !reply {
+                if !busy {refreshIfDue()}
+                return
+            }
+            busy=false
+            if verificationPending {
+                verificationPending=false
+                perform(.refresh)
+            } else {refreshIfDue()}
+        }
+    }
+    func perform(_ action:LimitsRPC.Action,now supplied:Date?=nil) {
+        let now=supplied ?? clock()
+        guard !sleeping,action == .connect || connected else{return}
+        if action == .refresh {
+            guard !busy else{return}
+            if let retryAt,retryAt>now {schedule(retryAt);return}
+            retryAt=nil
+            if let stream {
+                cancelWakeup()
+                busy=true
+                lastAttempt=now
+                stream.request()
+                return
+            }
+        } else {
+            guard !authorizing || action == .logout else{return}
+            if busy && action == .connect {return}
+            stop()
+            if action == .logout {clearAccount()}
+            reading=nil
+            retryAt=nil
+            failures=0
+        }
+        cancelWakeup()
         busy=true
         failure=nil
         lastAttempt=now
-        let task=Task.detached(priority:.utility) { [runner, weak self] in
-            runner(action) { [weak self] url in
-                guard let self,self.job?.isCancelled==false else{return false}
+        revision+=1
+        let expected=revision
+        let channel:LimitStream? = supportsStream && action != .logout && !visibleCards.isEmpty ?
+            LimitStream { [weak self] event in self?.receive(event,revision:expected) } : nil
+        stream=channel
+        let previous=job
+        let task=Task.detached(priority:.utility) { [transport,weak self] () -> LimitTransport.Response in
+            // Serialize shutdown and replacement so even a rapid hide/show
+            // cannot let two readers race over the same Orbit-owned account.
+            if let previous {_=await previous.value}
+            guard !Task.isCancelled else{return .init(failure:.timeout)}
+            return transport(action,{ [weak self] url in
+                guard let self,self.revision==expected,self.job?.isCancelled==false else{return false}
                 self.authorizing=true
                 return NSWorkspace.shared.open(url)
-            }
+            },channel)
         }
         job=task
-        Task {
+        Task { [weak self] in
             let result=await task.value
-            busy=false
-            authorizing=false
-            job=nil
-            defer {
-                if !visibleCards.isEmpty {refreshIfDue()}
-            }
-            guard !task.isCancelled else{return}
-            if (action == .logout && result.failure==nil) || result.failure == .signedOut {
-                connected=false
-                defaults.removeObject(forKey:Self.optIn)
-                reading=nil
-            } else if result.authenticated {
-                // Browser sign-in can take longer than one polling interval.
-                if action == .connect {lastAttempt = .now}
-                if !connected {
-                    connected=true
-                    defaults.set(true,forKey:Self.optIn)
-                }
-            }
-            if connected,result.authenticated,let fresh=result.reading {reading=fresh}
-            if result.failure == .unavailable || result.failure == .unsupported || result.failure?.involvesKeychain==true {reading=nil}
-            failure=result.failure
+            guard let self,self.revision==expected,!task.isCancelled else{return}
+            self.complete(result,action:action)
         }
+    }
+    private func complete(_ result:LimitTransport.Response,action:LimitsRPC.Action) {
+        job=nil
+        stream=nil
+        busy=false
+        authorizing=false
+        verificationPending=false
+        let now=clock()
+        if (action == .logout && result.failure==nil) || result.failure == .signedOut {
+            clearAccount()
+        } else if action != .logout,result.authenticated {
+            if action == .connect {lastAttempt=now}
+            authenticate()
+        }
+        if connected,result.authenticated,let fresh=result.reading {reading=fresh}
+        if result.failure == .unavailable || result.failure == .unsupported || result.failure?.involvesKeychain==true {reading=nil}
+        failure=result.failure
+        if connected,let error=result.failure,(error == .service || error == .timeout || result.retryDelay != nil) {
+            failures=min(failures+1,7)
+            let seconds=min(300.0,5*pow(2.0,Double(failures-1)))
+            retryAt=now+max(seconds,result.retryDelay ?? 0)
+        } else {
+            retryAt=nil
+            failures=0
+        }
+        if connected,!visibleCards.isEmpty {refreshIfDue()}
     }
 }

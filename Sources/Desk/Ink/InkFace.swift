@@ -332,7 +332,8 @@ extension LimitReading {
             return .empty(.limits,orbitText("Güncel ölçüm yok","No current measurement"),action:orbitText("Yenile","Refresh"))
         }
         return .limits(presentation(at: date).map {
-            InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing)
+            InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
+                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date))
         })
     }
 }
@@ -348,6 +349,10 @@ private struct InkLimits:View {
     private func state(at date:Date)->InkState {
         if web {return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)}
         if let failure=session.failure {
+            if let retry=LimitClock.retry(session.retryAt,at:date) {
+                if let data=session.reading,!data.isStale(at:date) {return data.ink(at:date)}
+                return .empty(.limits,failure.message,action:retry)
+            }
             return .empty(.limits,failure.message,action:orbitText("Tekrar dene","Retry"))
         }
         if session.connected,let data=session.reading {return data.ink(at:date)}
@@ -369,19 +374,27 @@ private struct InkLimits:View {
         else {inspecting.toggle()}
     }
     @ViewBuilder private func face(at date:Date)->some View {
+        let retry=native ? LimitClock.retry(session.retryAt,at:date):nil
         if tile.ringProviders.count==2 && !inspecting {
             PairedLimits(providers:tile.ringProviders,weekly:session.reading?.weekly(at:date),
-                         actionTitle:primaryAction,live:visible,select:select)
+                         actionTitle:retry == nil ? primaryAction:nil,live:visible,select:select,
+                         date:date,retry:retry,measured:session.reading?.date)
         } else {
             InkMotion(state:state(at:date),visible:visible){_ in
-                select(native ? .codex:tile.limitProvider)
+                if retry==nil {select(native ? .codex:tile.limitProvider)}
+            }.overlay(alignment:.top) {
+                if let retry,let data=session.reading,!data.isStale(at:date) {
+                    Text(retry+" · "+LimitClock.age(data.date,at:date))
+                        .font(.system(size:11,weight:.medium)).monospacedDigit().foregroundStyle(.orange)
+                        .padding(.horizontal,7).padding(.vertical,2).background(InkColor.black,in:Capsule())
+                }
             }
         }
     }
     var body:some View {
         Group {
-            if visible,native,session.connected,let reading=session.reading {
-                TimelineView(.explicit(reading.displayDates())) {context in face(at:context.date)}
+            if native,session.connected,session.reading != nil || session.retryAt != nil {
+                InkReadings(minimumInterval:1,paused:!visible) {date in face(at:date)}
             } else {face(at:.now)}
         }.overlay(alignment:.topTrailing) {
             if inspecting {
@@ -392,7 +405,7 @@ private struct InkLimits:View {
                     RingSelection(tile:tile)
                     if native && session.connected {
                         Divider()
-                        Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy)
+                        Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy || session.retryBlocked)
                         Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
                     }
                 } label:{Image(systemName:"ellipsis").frame(width:26,height:26)}
@@ -406,7 +419,7 @@ private struct InkLimits:View {
                     .disabled(session.busy)
             }
             if native && session.connected {
-                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy)
+                Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy || session.retryBlocked)
                 Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
             }
         }.alert(orbitText("Codex oturumu kapatılsın mı?","Sign out of Codex?"),isPresented:$confirmLogout){
