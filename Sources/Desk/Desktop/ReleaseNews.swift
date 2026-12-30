@@ -6,6 +6,7 @@ import Foundation
 enum ReleaseNews {
     static let text = """
     Günün akışında hayvanlar nehre yürüyerek geliyor, su içiyor ve uzaklaşıyor | Animals walk to the river in Day Progress, drink and leave again
+    Müzik kartı şarkı geçişinde ve kısa kesintide hata göstermiyor, eksik kapakları alabiliyor | Music cards survive song changes and short interruptions, and can load missing covers
     Yeni sürüm bildirimi yenilikleri kartın içinde gösteriyor | The update notice shows what is new right in the card
     Bugünkü çalışmada saatler, haftanın toplamı ve günlük hedef | Hours, week totals and a daily goal in Study Today
     Kaset makaraları gerçek bir teyp gibi hızlanıyor, uzun atlamada sarıyor | Tape reels speed up like a real deck and wind through long jumps

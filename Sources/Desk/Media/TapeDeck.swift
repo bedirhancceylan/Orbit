@@ -175,6 +175,8 @@ struct TapeDeck: View {
     }
     var body: some View {
         let reduced=reduce || motionPaused
+        // The reels follow what is certain, the controls follow the player.
+        let track=example ? self.track:player.shown ?? self.track
         let same=transport.track?.identity == track.identity
         let frame=example ? (sample?.frame ?? TapeFrame.sample(track,turn:reduced ? 0:turn))
                           : (same ? transport.frame:TapeFrame.sample(track))
@@ -184,7 +186,8 @@ struct TapeDeck: View {
         ZStack {
             TapeDrawing(frame:frame,flowing:!reduced && (flowing || frame.holding),rush:example ? 0:transport.rush)
             TapeReadout(track:track,frame:frame,rejected:!example && player.seekRejected,
-                        cover:example ? nil:player.cover,example:example)
+                        cover:example ? nil:player.cover,example:example,note:example ? nil:player.link.note,
+                        request:!example && player.offersCover ? {player.setOnlineCovers(true)}:nil)
             if !example && track.target(fraction:0) != nil {
                 TapeControl(track:track,frame:frame,enabled:active && !player.pending && transport.awaiting == nil,input:input)
                     .frame(width:TapeGeometry.end-TapeGeometry.start+10,height:23)

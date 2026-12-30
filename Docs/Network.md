@@ -17,7 +17,7 @@ Mac’te masaüstüne eklediğin maç kartının altından **OpenLigaDB** sitesi
 ## İsteğe bağlı bağlantılar
 
 - [Şehir araması](Forecast.md) için arama metni yalnız **Ara** veya Return ile gönderilir. Hazır şehirlerden birini seçmek arama yapmaz.
-- [Now Playing](Personal.md) Apple Music’in sağladığı kapağı yerel olarak gösterir. Spotify kapaklarını etkinleştirirsen Orbit, oynatıcının verdiği kapak adresini `i.scdn.co` üzerinden açar. Bu sunucu kapak kimliğini ve IP adresini görür. Kapak verisi bellekte kalır.
+- [Now Playing](Personal.md) Apple Music’in sağladığı kapağı yerel olarak gösterir. Çevrimiçi kapakları etkinleştirirsen Spotify’ın verdiği adres `i.scdn.co` üzerinden, Müzik’te bulunmayan kapaklar `itunes.apple.com` araması ve `mzstatic.com` üzerinden alınır. Bu sunucular sorulan kapağı veya albümü ve IP adresini görür. Kapak verisi bellekte kalır.
 - [AI Limitleri](Limits.md) Codex bağlantısı için bu Mac’teki imzalı Codex aracını kullanır. Claude için de imzalı Claude Code çalışır. Giriş ve kota sorguları sağlayıcının kendi oturumunda yapılır. Diğer sağlayıcılarda tarayıcıdan kullanım sayfası açılır.
 - [Yerel hesap](Accounts.md) bu Mac’te çalışır. Arkadaş sunucusu ve Google için ayrı oturumlar kullanılır. İmzalı hesap istekleri anonim veri önbelleğine girmez. Başarılı giriş sonrası saklanan oturum bir sonraki açılışta arkadaş listesini alabilir. Durum paylaşımı her açılışta ayrıca onay gerektirir.
 

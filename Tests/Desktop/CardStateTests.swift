@@ -187,6 +187,51 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    @MainActor func testMusicStates() async throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let square = try XCTUnwrap(CGContext(data: nil, width: 300, height: 300, bitsPerComponent: 8, bytesPerRow: 1200,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        for i in 0..<30 {
+            square.setFillColor(CGColor(srgbRed: 0.1 + Double(i) / 40, green: 0.35, blue: 0.75 - Double(i) / 60, alpha: 1))
+            square.fill(CGRect(x: i * 10, y: 0, width: 10, height: 300 - i * 6))
+        }
+        let cover = square.makeImage()
+        typealias Answer = PersonalMusicEvents.Response
+        @MainActor func session(_ tile: Tile, _ title: String, _ artist: String, cover: CGImage?, then: PersonalMusicIssue? = nil) async throws {
+            nonisolated(unsafe) var asked = 0
+            tile.musicSession = PersonalMusicSession(tile: tile, artwork: { _ in cover }, expiry: .milliseconds(then == .unavailable ? 60 : 8000)) { source, _, _ in
+                asked += 1
+                if let then, asked > 1 || ![.unavailable, .stale].contains(then) { return .failure(then) }
+                return .success(.init(source: source, title: title, artist: artist, playing: true, elapsed: 76, duration: 209, id: "1", album: "Album"))
+            }
+            let player = tile.musicSession
+            player.display(UUID(), visible: true)
+            player.connect(.apple)
+            for _ in 0..<300 where player.pending || (cover != nil && player.cover == nil && then == nil) { try await Task.sleep(for: .milliseconds(10)) }
+            if then == .stale { player.nudge(.apple) }
+            for _ in 0..<60 where then != nil && player.link.moving { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            var cells: [(String, AnyView)] = []
+            for (name, record) in [("Controls", Record(kind: .music)), ("Now playing", PanelID.music.record())] {
+                for (state, title, artist, image, issue) in [
+                    ("cover", "Sunlit", "Mira West", cover, nil), ("no cover", "Sunlit", "Mira West", nil, nil),
+                    ("long names", "Bir Yaz Gecesinin Uzun Hikâyesi", "The Very Long Named Orchestra of Kadıköy", cover, nil),
+                    ("reconnecting", "Sunlit", "Mira West", cover, PersonalMusicIssue.unavailable), ("next song", "Sunlit", "Mira West", cover, .stale),
+                    ("closed", "", "", nil, .inactive), ("denied", "", "", nil, .denied)
+                ] as [(String, String, String, CGImage?, PersonalMusicIssue?)] {
+                    let tile = Tile(record)
+                    try await session(tile, title, artist, cover: image, then: issue)
+                    cells.append((name + ", " + state, AnyView(PersonalPlayer(tile: tile).scaleEffect(record.kind == .music ? 0.94 : WidgetSize.sheetZoom)
+                        .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+                }
+            }
+            try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
+        }
+    }
+
     @MainActor func testRiverStates() throws {
         func scene(_ hour: Int, minute: Int = 0, at time: Double) -> (String, AnyView) {
             let light = RiverLight(hour: hour, minute: minute)

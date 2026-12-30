@@ -141,7 +141,8 @@ extension PersonalMusicEvents {
             if let old, PersonalMusicTrack.clean(title) != old.title { changed = true }
             if !changed, old?.id.isEmpty == false, id.isEmpty { throw PersonalMusicIssue.unavailable }
 
-            let artist: String?, album: String?, duration: Double?, cover: URL?, metadataDate: Date
+            var artist: String?, album: String?, duration: Double?, cover: URL?
+            let metadataDate: Date
             if let previous, !changed, !id.isEmpty, (0..<30).contains(now().timeIntervalSince(previous.metadataSampled)) {
                 artist = previous.artist
                 album = previous.identity.album
@@ -155,13 +156,12 @@ extension PersonalMusicEvents {
                 let url = source == .spotify ? try field("aUrl", true)?.stringValue : nil
                 cover = url.flatMap(PlaybackArtwork.spotifyURL)
                 // A partial refresh is not evidence that known fields were
-                // deleted. Let the session's expiry bound that uncertainty.
-                if !changed, !id.isEmpty, let previous,
-                   (duration == nil && previous.duration != nil ||
-                    artist == nil && !previous.artist.isEmpty ||
-                    album == nil && !previous.identity.album.isEmpty ||
-                    url == nil && previous.artworkURL != nil) {
-                    throw PersonalMusicIssue.unavailable
+                // deleted. The same song keeps what it already said.
+                if !changed, !id.isEmpty, let previous {
+                    artist = artist ?? previous.artist
+                    album = album ?? previous.identity.album
+                    duration = duration ?? previous.duration.map { source == .spotify ? $0 * 1000 : $0 }
+                    if url == nil { cover = previous.artworkURL }
                 }
                 metadataDate = now()
             }

@@ -159,6 +159,8 @@ struct TapeReadout: View {
     let rejected: Bool
     let cover: CGImage?
     let example: Bool
+    var note: String? = nil
+    var request: (()->Void)? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -169,7 +171,7 @@ struct TapeReadout: View {
         let width=TapeLabelLayout.textWidth
         let center=162+(TapeLabelLayout.gap+TapeLabelLayout.side)/2
         if !track.title.isEmpty {
-            TapeSleeve(cover:cover,example:example)
+            TapeSleeve(cover:cover,example:example,request:request)
                 .position(x:162-(width+TapeLabelLayout.gap)/2,y:40)
         }
         let x=track.title.isEmpty ? 162:center
@@ -180,8 +182,8 @@ struct TapeReadout: View {
             .font(.system(size:TapeLabelLayout.pointSize(for:total),weight:.semibold,design:.rounded))
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.80)
             .frame(width:width,height:35).position(x:x,y:43)
-        Text(rejected ? PersonalMusicIssue.seekRejected.title:artist)
-            .foregroundStyle(rejected ? ink:Color.primary.opacity(0.80))
+        Text(rejected ? PersonalMusicIssue.seekRejected.title:note ?? artist)
+            .foregroundStyle(rejected ? ink:note == nil ? Color.primary.opacity(0.80):Color.rgb(scheme == .light ? 0x8a4b00:0xffc872))
             .font(.system(size:rejected ? 12:12.5,weight:.medium))
             .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.84)
             .help(rejected ? PersonalMusicIssue.seekRejected.title:artist)

@@ -272,9 +272,10 @@ private struct InkWeather: View {
 }
 
 extension PersonalMusicTrack {
-    func ink(at date:Date)->InkState {
-        let position=fraction(at:date)
-        return .music(title,artist,playing:playing && position != 1,position:position,canSeek:target(fraction:0) != nil)
+    /// `held` stands still while the player is silent. The button keeps its meaning.
+    func ink(at date:Date,held:PersonalMusicTrack?=nil,note:String?=nil)->InkState {
+        let position=(held ?? self).fraction(at:date)
+        return .music(title,note ?? artist,playing:playing && position != 1,position:position,canSeek:held == nil && target(fraction:0) != nil)
     }
 }
 
@@ -286,8 +287,9 @@ private struct InkMusic:View {
     var body:some View {
         Group {
             if let track=player.track,player.issue==nil,tile.musicSource==track.identity.source {
-                InkReadings(minimumInterval:1,paused:!visible || !track.playing){tick in
-                    InkMotion(state:track.ink(at:tick),visible:visible){event in
+                let still=player.link == .reconnecting
+                InkReadings(minimumInterval:1,paused:!visible || !track.playing || still){tick in
+                    InkMotion(state:track.ink(at:tick,held:still ? player.shown:nil,note:player.link.note),visible:visible){event in
                         switch event {
                         case .previous:player.send(.back)
                         case .next:player.send(.next)
@@ -297,9 +299,17 @@ private struct InkMusic:View {
                         }
                     }.disabled(player.pending)
                 }
+            } else if player.link == .changing {
+                // A song that streams takes a moment. The card keeps its shape.
+                InkMotion(state:.music(player.link.note ?? "",tile.musicSource?.rawValue ?? "",playing:true,position:nil,canSeek:false),visible:visible){event in
+                    if case .previous=event {player.send(.back)} else if case .next=event {player.send(.next)}
+                }.disabled(player.pending)
+            } else if let issue=player.issue,let source=tile.musicSource {
+                InkSurface(state:.empty(.music,issue.reason(source),action:issue.remedy(source))){_ in player.resolve()}
             } else {
-                let issue=player.issue?.title ?? (tile.musicSource == nil ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Parça bekleniyor","Waiting for playback"))
-                InkSurface(state:.empty(.music,issue,action:orbitText("Oynatıcı ayarları","Player settings"))){_ in tile.desktop?.show(tile)}
+                let none=tile.musicSource == nil
+                InkSurface(state:.empty(.music,none ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Bağlanıyor…","Connecting…"),
+                                        action:none ? orbitText("Oynatıcı seç","Choose a player"):nil)){_ in tile.desktop?.show(tile)}
             }
         }.onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
         .onChange(of:tile.musicSource){_,_ in player.display(client,visible:visible)}

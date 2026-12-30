@@ -122,7 +122,7 @@ final class PersonalSourceTests:XCTestCase {
         try await waitForRead(session)
         XCTAssertEqual(session.track?.playing,true)
         session.display(second,visible:false)
-        XCTAssertNil(session.track)
+        XCTAssertEqual(session.link,.reconnecting)
         XCTAssertEqual(tile.musicSource,.spotify)
         session.disconnect()
         XCTAssertTrue(tile.options.isEmpty)

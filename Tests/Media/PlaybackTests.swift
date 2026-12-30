@@ -121,8 +121,55 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(player.track?.elapsed,50)
         XCTAssertEqual(tile.options,["pMusicSource":"Music"])
         player.display(host,visible:false)
+        XCTAssertNotNil(player.track)
+        player.interrupt(.session,paused:true)
         XCTAssertNil(player.track)
         XCTAssertNil(player.cover)
+    }
+
+    @MainActor func testMusicAsksForAnOnlineCoverOnlyAfterConsentAndWhenItHasNone() async throws {
+        let tile = Tile(Record(kind:.music)), covers = PlaybackCovers()
+        let online = expectation(description:"The catalog is asked once")
+        let player = PersonalMusicSession(tile:tile,artwork:{ track in track.identity.id == "2" ? PlaybackFixture.image(12) : nil },
+                                          catalog:{ _ in online.fulfill(); return PlaybackFixture.image(30) },covers:covers) { source,command,_ in
+            .success(.init(source:source,title:"Song",artist:"Artist",playing:false,elapsed:1,duration:200,
+                           id:command == .next ? "2" : "1",album:command == .next ? "Local" : "Online"))
+        }
+        player.display(UUID(),visible:true)
+        player.connect(.apple)
+        try await waitFor { player.offersCover }
+        XCTAssertNil(player.cover)
+        player.setOnlineCovers(true)
+        try await waitFor { player.cover?.width == 30 }
+        XCTAssertFalse(player.offersCover)
+        XCTAssertEqual(tile.options["appleCovers"],"1")
+        player.send(.next)
+        try await waitFor { player.cover?.width == 12 }
+        // The album is known now. Neither the player nor the internet is asked.
+        player.send(.back)
+        try await waitFor { player.cover?.width == 30 }
+        await fulfillment(of:[online],timeout:1)
+        XCTAssertEqual(covers.count,2)
+        player.connect(.apple)
+        XCTAssertTrue(player.onlineCovers)
+        player.connect(.spotify)
+        XCTAssertFalse(player.onlineCovers)
+        player.disconnect()
+        XCTAssertTrue(tile.options.isEmpty)
+    }
+
+    @MainActor func testOnlyAFewCoversStayInMemory() {
+        let covers = PlaybackCovers()
+        func track(_ n: Int) -> PersonalMusicTrack { .init(source:.apple,title:"Song",artist:"Artist",playing:true,elapsed:1,duration:9,album:"Album \(n)") }
+        for n in 0..<40 {
+            covers[track(n)] = PlaybackFixture.image(n + 2)
+            XCTAssertEqual(covers[track(0)]?.width,2,"A cover in use stays")
+        }
+        XCTAssertEqual(covers.count,PlaybackCovers.limit)
+        XCTAssertNil(covers[track(1)])
+        XCTAssertEqual(covers[track(39)]?.width,41)
+        covers.removeAll()
+        XCTAssertEqual(covers.count,0)
     }
 
     @MainActor func testOnlineCoverRequiresExplicitConsentAndIsClearedOnChange() async throws {
@@ -133,20 +180,20 @@ final class PlaybackTests: XCTestCase {
         player.display(UUID(),visible:true)
         player.connect(.spotify)
         try await waitFor { !player.pending }
-        XCTAssertFalse(player.spotifyCovers)
+        XCTAssertFalse(player.onlineCovers)
         XCTAssertNil(player.cover)
-        player.setSpotifyCovers(true)
+        player.setOnlineCovers(true)
         try await waitFor { player.cover?.width == 15 }
         player.send(.next)
         XCTAssertNil(player.cover)
         try await waitFor { player.cover?.width == 24 }
-        player.setSpotifyCovers(false)
+        player.setOnlineCovers(false)
         XCTAssertNil(player.cover)
         player.disconnect()
         XCTAssertTrue(tile.options.isEmpty)
     }
 
-    @MainActor func testCassetteReadsOnlyTheCurrentAppleCoverAndDiscardsItWhenHidden() async throws {
+    @MainActor func testCassetteReadsOnlyTheCurrentAppleCoverAndDropsItForSomeoneElse() async throws {
         let tile=Tile(Record(kind:.music))
         XCTAssertTrue(tile.showsMusicArtwork)
         XCTAssertFalse(Tile(tile.record,preview:true).showsMusicArtwork)
@@ -175,6 +222,8 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(player.track?.identity.id,"2")
         XCTAssertEqual(player.cover?.width,27)
         player.display(host,visible:false)
+        XCTAssertEqual(player.cover?.width,27)
+        player.interrupt(.session,paused:true)
         XCTAssertNil(player.cover)
         XCTAssertNil(player.track)
         XCTAssertEqual(tile.options,["pMusicSource":"Music"])
@@ -189,9 +238,9 @@ final class PlaybackTests: XCTestCase {
         session.connect(.spotify,covers:false)
         try await waitFor {session.track != nil}
         XCTAssertNil(session.cover)
-        session.setSpotifyCovers(true)
+        session.setOnlineCovers(true)
         try await waitFor {session.cover?.width==39}
-        session.setSpotifyCovers(false)
+        session.setOnlineCovers(false)
         XCTAssertNil(session.cover)
         XCTAssertNotNil(session.track)
         session.disconnect()

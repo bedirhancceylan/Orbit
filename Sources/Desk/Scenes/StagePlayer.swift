@@ -57,8 +57,9 @@ struct StagePlayer: View {
         if let issue = player.issue {
             return issue == .denied ? .denied : .unavailable
         }
+        if player.link == .changing { return .track(player.link.note ?? "",source.rawValue,playing:false) }
         guard let track = player.track, track.identity.source == source else { return .waiting }
-        return track.title.isEmpty ? .empty : .track(track.title,track.artist,playing:track.playing)
+        return track.title.isEmpty ? .empty : .track(track.title,player.link.note ?? track.artist,playing:track.playing && player.link.moving)
     }
     private var active: Bool { visible && awake && unlocked && !preview }
     private var light: Bool {

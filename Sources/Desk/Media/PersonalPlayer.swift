@@ -27,7 +27,7 @@ struct PersonalPlayerSettings:View {
                 if let source = tile.musicSource {
                     HStack {
                         Image(systemName: player.issue == nil ? "waveform" : "exclamationmark.triangle")
-                        Text(player.issue?.title ?? (player.track == nil ? orbitText("Bekleniyor","Waiting") : orbitText("Bağlı","Connected")))
+                        Text(player.issue?.title ?? player.link.note ?? (player.track == nil ? orbitText("Bekleniyor","Waiting") : orbitText("Bağlı","Connected")))
                             .font(.callout)
                         Spacer()
                         Button(orbitText("Bağlantıyı kes","Disconnect")) { player.disconnect() }
@@ -37,12 +37,16 @@ struct PersonalPlayerSettings:View {
                                        "Check Orbit’s access to \(source.rawValue) in System Settings → Privacy & Security → Automation."))
                             .font(.caption).fixedSize(horizontal:false,vertical:true)
                     }
-                    if source == .spotify && tile.showsMusicArtwork {
-                        Toggle(orbitText("Spotify kapaklarını internetten al","Load artwork from Spotify online"),
-                               isOn: Binding(get: { player.spotifyCovers },set: player.setSpotifyCovers))
+                    if tile.showsMusicArtwork {
+                        Toggle(source == .spotify ? orbitText("Spotify kapaklarını internetten al","Load artwork from Spotify online") :
+                                orbitText("Eksik kapakları Apple’dan al","Load missing artwork from Apple"),
+                               isOn: Binding(get: { player.onlineCovers },set: player.setOnlineCovers))
                             .toggleStyle(.switch).controlSize(.small)
-                        Text(orbitText("Yalnızca Spotify’ın verdiği kapak adresi i.scdn.co üzerinden açılır. Orbit görseli diske kaydetmez.",
-                                       "Only Spotify’s cover URL on i.scdn.co is requested. Orbit keeps the image in memory."))
+                        Text(source == .spotify ?
+                             orbitText("Yalnızca Spotify’ın verdiği kapak adresi i.scdn.co üzerinden açılır. Orbit görseli diske kaydetmez.",
+                                       "Only Spotify’s cover URL on i.scdn.co is requested. Orbit keeps the image in memory.") :
+                             orbitText("Müzik kapağı vermezse albümün numarası veya sanatçı ve albüm adı itunes.apple.com’a sorulur. Orbit görseli diske kaydetmez.",
+                                       "If Music has no cover, itunes.apple.com is asked for the album number or the artist and album name. Orbit keeps the image in memory."))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
                     }
                     Text(orbitText("Karta dönüp çubuğa tıkla veya zaman seçmek için sürükle. Ok tuşları 5 saniye atlar.",
@@ -91,20 +95,22 @@ struct PersonalPlayer: View {
     private var sourceMenu: some View {
         Menu {
             Text(orbitText("Açık oynatıcıya bağlan · Otomasyon","Connect to an open player · Automation"))
-            Button("Apple Music") { player.connect(.apple) }
             if tile.showsMusicArtwork {
+                Button(orbitText("Apple Music ve çevrimiçi kapaklar","Apple Music with online covers")) { player.connect(.apple, covers:true) }
+                Button(orbitText("Apple Music · yalnızca yerel","Apple Music · local only")) { player.connect(.apple, covers:false) }
                 Button(orbitText("Spotify ve çevrimiçi kapaklar","Spotify with online covers")) {
                     player.connect(.spotify, covers:true)
                 }
                 Button(orbitText("Spotify · yalnızca yerel","Spotify · local only")) {player.connect(.spotify,covers:false)}
             } else {
+                Button("Apple Music") { player.connect(.apple) }
                 Button("Spotify"){player.connect(.spotify,covers:false)}
             }
             if tile.musicSource != nil {
                 Divider()
-                if tile.showsMusicArtwork && tile.musicSource == .spotify {
+                if tile.showsMusicArtwork {
                     Toggle(orbitText("Çevrimiçi kapaklar","Online artwork"),
-                           isOn: Binding(get:{ player.spotifyCovers },set:player.setSpotifyCovers))
+                           isOn: Binding(get:{ player.onlineCovers },set:player.setOnlineCovers))
                 }
                 Button(orbitText("Yenile","Refresh")) { player.send(.info) }.disabled(player.pending)
                 if player.issue == .denied {
@@ -131,7 +137,8 @@ struct PersonalPlayer: View {
         guard let track=player.track,player.issue==nil,tile.musicSource==track.identity.source else{return nil}
         return track
     }
-    private var moving:Bool {active && track?.playing==true && !tile.motionPaused}
+    private var moving:Bool {active && track?.playing==true && player.link.moving && !tile.motionPaused}
+    private var note:String? {example ? nil:player.link.note}
     private var artwork:some View {
         ZStack(alignment:.bottom) {
             PlaybackWheel(reel:false,moving:moving,cover:example ? nil:player.cover,example:example)
@@ -160,33 +167,46 @@ struct PersonalPlayer: View {
         VStack(alignment:.leading, spacing:0) {
             Text(title).font(.system(size:15.5,weight:.bold)).lineLimit(1)
                 .frame(maxWidth:.infinity,alignment:.leading).help(title)
-            Text(artist).font(.system(size:12.5,weight:.medium)).lineLimit(1)
-                .opacity(0.78).frame(maxWidth:.infinity,alignment:.leading)
+            Text(note ?? artist).font(.system(size:12.5,weight:.medium)).lineLimit(1)
+                .foregroundStyle(note == nil ? AnyShapeStyle(.foreground):AnyShapeStyle(Color.rgb(0xffc872)))
+                .opacity(note == nil ? 0.78:1).frame(maxWidth:.infinity,alignment:.leading)
                 .help([artist,track.identity.album].filter { !$0.isEmpty }.joined(separator:" · "))
             Spacer(minLength:0)
-            PlaybackPosition(track:track,player:player,example:example)
+            PlaybackPosition(track:example ? track:player.shown ?? track,player:player,example:example)
             Spacer(minLength:0)
             transport(track)
         }
     }
     private var connect: some View {
         VStack(alignment:.leading,spacing:6) {
-            Text(player.issue?.title ?? (tile.musicSource == nil ? orbitText("Oynatıcı seç","Choose player") : orbitText("Bağlanıyor…","Connecting…")))
+            Text(player.issue?.title ?? note ?? (tile.musicSource == nil ? orbitText("Oynatıcı seç","Choose player") : orbitText("Bağlanıyor…","Connecting…")))
                 .font(.system(size:15.5,weight:.bold)).minimumScaleFactor(0.77)
             if let issue = player.issue, let source = tile.musicSource {
-                Text(issue == .inactive ? orbitText("\(source.rawValue) uygulamasını aç","Open \(source.rawValue)") :
-                     issue == .unavailable ? orbitText("Oynatıcıyı kontrol et","Check the player") :
-                     orbitText("Otomasyon iznini kontrol et","Check Automation access"))
+                Text(issue.reason(source))
                     .font(.system(size:11.5)).opacity(0.8).lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                Button { player.send(.info) } label: {
-                    Text(orbitText("Yeniden dene","Retry")).font(.system(size:11.5,weight:.semibold))
+                Button { player.resolve() } label: {
+                    Text(issue.remedy(source)).font(.system(size:11.5,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         .padding(.horizontal,10).frame(height:28).background(.white.opacity(0.13),in:Capsule())
                 }.buttonStyle(.plain).disabled(player.pending)
             } else if tile.musicSource == nil {
                 Text("Music · Spotify").font(.system(size:12,weight:.medium)).opacity(0.86)
                 sourceMenu
+            } else if player.link == .changing {
+                Spacer(minLength:0)
+                skip
             } else { ProgressView().controlSize(.small) }
         }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+
+    /// The next song is still loading. Another press skips it as well.
+    private var skip:some View {
+        HStack(spacing:0) {
+            button("backward.fill",orbitText("Önceki","Previous"),.back)
+            Spacer(minLength:0)
+            ProgressView().controlSize(.small)
+            Spacer(minLength:0)
+            button("forward.fill",orbitText("Sonraki","Next"),.next)
+        }.disabled(player.pending)
     }
 
     private var record:some View {
@@ -210,11 +230,17 @@ struct PersonalPlayer: View {
                 } else {sourceMenu.position(x:42,y:121)}
             } else {
                 TapeDrawing(frame:TapeFrame())
-                if let issue=player.issue {
-                    Text(issue.title).font(.system(size:14,weight:.semibold))
-                        .multilineTextAlignment(.center).frame(width:142).lineLimit(3).position(x:162,y:40)
-                    Button(orbitText("Yeniden dene","Retry")){player.send(.info)}
-                        .disabled(player.pending).position(x:244,y:121)
+                if let issue=player.issue,let source=tile.musicSource {
+                    VStack(spacing:4) {
+                        Text(issue.title).font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(issue.reason(source)).font(.system(size:12)).opacity(0.8).multilineTextAlignment(.center).lineLimit(2)
+                    }.frame(width:142).position(x:162,y:43)
+                    Button(issue.remedy(source)){player.resolve()}.lineLimit(1)
+                        .disabled(player.pending).frame(maxWidth:150).position(x:228,y:121)
+                } else if player.link == .changing {
+                    Text(note ?? "").font(.system(size:17,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(width:146).position(x:162,y:43)
+                    skip.frame(width:130).position(x:162,y:121)
                 } else {
                     VStack(spacing:5) {
                         Text(tile.musicSource==nil ? orbitText("Oynatıcı seç","Choose player"):orbitText("Bağlanıyor…","Connecting…"))
@@ -222,7 +248,7 @@ struct PersonalPlayer: View {
                         Text("Music · Spotify").font(.system(size:13)).opacity(0.8)
                     }.frame(width:146).position(x:162,y:43)
                 }
-                sourceMenu.position(x:player.issue==nil ? 162:79,y:121)
+                sourceMenu.position(x:player.link == .changing ? 42:player.issue==nil ? 162:79,y:121)
             }
         }.frame(width:324,height:148)
     }

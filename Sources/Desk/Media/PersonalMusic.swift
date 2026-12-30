@@ -55,6 +55,16 @@ struct PersonalMusicTrack: Equatable {
             .joined(separator:" ").trimmingCharacters(in:.whitespacesAndNewlines)
     }
 
+    /// The same song at the last certain moment. Nothing runs on from here.
+    func held(at now: Date) -> Self {
+        let advance = playing ? min(8, max(0, now.timeIntervalSince(sampled))) : 0
+        let unit: Double = identity.source == .spotify ? 1000 : 1
+        return .init(source: identity.source, title: title, artist: artist, playing: false,
+                     elapsed: elapsed.map { min($0 + advance, duration ?? .infinity) }, duration: duration.map { $0 * unit },
+                     sampled: sampled, id: identity.id, album: identity.album, artworkURL: artworkURL,
+                     instance: identity.instance, metadataSampled: metadataSampled)
+    }
+
     func target(fraction:Double) -> Double? {
         guard fraction.isFinite, !title.isEmpty, elapsed != nil, let duration else {return nil}
         // The end of the bar must not advance to the next track.
@@ -78,6 +88,28 @@ enum PersonalMusicIssue:Error,Equatable {
         case .unavailable:return orbitText("Yanıt alınamadı","No response")
         case .stale:return orbitText("Parça değişti","Track changed")
         case .seekRejected:return orbitText("Konum değişmedi","Seek failed")
+        }
+    }
+}
+
+extension PersonalMusicIssue {
+    /// The real reason, in one short line.
+    func reason(_ source: PersonalMusicSource) -> String {
+        switch self {
+        case .inactive: return orbitText("\(source.rawValue) açık değil", "\(source.rawValue) is not open")
+        case .needsPermission: return orbitText("Orbit’in \(source.rawValue) için izni yok", "Orbit has no access to \(source.rawValue)")
+        case .denied: return orbitText("Otomasyon izni kapalı", "Automation access is off")
+        case .unavailable: return orbitText("\(source.rawValue) yanıt vermiyor", "\(source.rawValue) does not respond")
+        case .stale, .seekRejected: return title
+        }
+    }
+    /// The one step that solves it.
+    func remedy(_ source: PersonalMusicSource) -> String {
+        switch self {
+        case .inactive: return orbitText("\(source.rawValue) uygulamasını aç", "Open \(source.rawValue)")
+        case .needsPermission: return orbitText("İzin ver", "Allow access")
+        case .denied: return orbitText("Ayarları aç", "Open Settings")
+        case .unavailable, .stale, .seekRejected: return orbitText("Yeniden dene", "Retry")
         }
     }
 }
@@ -142,50 +174,72 @@ extension Tile {
     @Published private(set) var pending = false
     @Published private(set) var cover: CGImage?
     @Published private(set) var seekRejected = false
+    @Published private(set) var link: PlaybackLink = .off
+    /// What the clocks and the reels follow. While the player is silent the
+    /// song stands still, and the controls keep their meaning.
+    private var frozen: PersonalMusicTrack?
+    var shown: PersonalMusicTrack? { frozen ?? track }
     private weak var tile: Tile?
     private typealias Query = @Sendable (PersonalMusicSource, PersonalMusicCommand, Bool,
-                                         PersonalMusicTrack?, (PlaybackIdentity, Double)?) -> PersonalMusicEvents.Response
+                                         PersonalMusicTrack?, (PlaybackIdentity, Double)?,
+                                         PlaybackReader.Instant?) -> PersonalMusicEvents.Response
     typealias Delay = @Sendable (Duration) async throws -> Void
     private let query: Query
     private let delay: Delay
+    /// After `expiry` the position is no longer certain. After `patience`
+    /// the player is lost and the card says why.
     private let expiry: Duration
+    private let patience: Duration
     private var expiryTask: Task<Void, Never>?
+    /// The last moment the player answered, or the card began to ask.
+    private var heard = ContinuousClock.now
     private var sampleToken = 0
     enum Interruption: Hashable { case sleep, display, session }
     private var interruptions = Set<Interruption>()
     private var observations = Set<AnyCancellable>()
     private let loadCover: Artwork
+    private let catalogCover: Artwork
+    private let covers: PlaybackCovers?
     private var clients = Set<UUID>()
     private var poll: Task<Void,Never>?
     private var revision = 0
     private var current: PersonalMusicSource?
     private var imageTask: Task<Void,Never>?
     private var imageRevision = 0
-    private var imageAttempts = 0
+    @Published private var imageAttempts = 0
     private var retryImageAfter = Date.distantPast
 
     convenience init(tile: Tile) {
-        self.init(tile: tile, artwork: { await PlaybackArtwork.load($0) }, expiry: .seconds(8),
-                  delay: { try await Task.sleep(for: $0) }, query: { source, command, ask, previous, seek in
-            PersonalMusicEvents.read(source, command, ask, previous: previous, seek: seek)
+        self.init(tile: tile, artwork: { await PlaybackArtwork.load($0) }, catalog: { await AppleCatalog.load($0) }, covers: .shared,
+                  expiry: .seconds(8), patience: .seconds(45),
+                  delay: { try await Task.sleep(for: $0) }, query: { source, command, ask, previous, seek, since in
+            PlaybackReader.shared.read(source, since: since) { last in
+                PersonalMusicEvents.read(source, command, ask, previous: previous ?? last, seek: seek)
+            }
         })
         if !tile.isPreview { observeWorkspace() }
     }
     convenience init(tile: Tile, seek: @escaping Seek = { _,_ in .failure(.seekRejected) },
-                     artwork: @escaping Artwork = { _ in nil }, expiry: Duration = .seconds(8),
+                     artwork: @escaping Artwork = { _ in nil }, catalog: @escaping Artwork = { _ in nil }, covers: PlaybackCovers? = nil,
+                     expiry: Duration = .seconds(8), patience: Duration = .seconds(45),
                      delay: @escaping Delay = { try await Task.sleep(for: $0) }, request: @escaping Request) {
-        self.init(tile: tile, artwork: artwork, expiry: expiry, delay: delay) { source, command, ask, _, target in
+        self.init(tile: tile, artwork: artwork, catalog: catalog, covers: covers, expiry: expiry, patience: patience,
+                  delay: delay) { source, command, ask, _, target, _ in
             if let (identity, seconds) = target { return seek(identity, seconds) }
             return request(source, command, ask)
         }
     }
-    private init(tile: Tile, artwork: @escaping Artwork, expiry: Duration,
+    private init(tile: Tile, artwork: @escaping Artwork, catalog: @escaping Artwork, covers: PlaybackCovers?,
+                 expiry: Duration, patience: Duration,
                  delay: @escaping Delay, query: @escaping Query) {
         self.tile = tile
         self.query = query
         self.loadCover = artwork
+        self.catalogCover = catalog
+        self.covers = covers
         self.delay = delay
         self.expiry = expiry
+        self.patience = patience
     }
 
     private func observeWorkspace() {
@@ -202,47 +256,110 @@ extension Tile {
                 }.store(in: &observations)
             }
         }
+        // Both players announce a new song, a pause and a resume. The message
+        // only says when to look. What the card shows is always read.
+        for source in PersonalMusicSource.allCases {
+            DistributedNotificationCenter.default().publisher(for: source.announcement)
+                .handleEvents(receiveOutput: { note in if source == .apple { AppleCatalog.remember(note.userInfo) } })
+                .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
+                .sink { [weak self] _ in self?.nudge(source) }.store(in: &observations)
+        }
+        for (name, opened) in [(NSWorkspace.didLaunchApplicationNotification, true), (NSWorkspace.didTerminateApplicationNotification, false)] {
+            center.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] note in
+                let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                guard let source = PersonalMusicSource.allCases.first(where: { $0.id == id }) else { return }
+                if opened { self?.nudge(source) } else { self?.closed(source) }
+            }.store(in: &observations)
+        }
+    }
+
+    /// Looks again now instead of at the next beat. Never sends a command.
+    func nudge(_ source: PersonalMusicSource) {
+        guard current == source, tile?.musicSource == source, !pending, !clients.isEmpty else { return }
+        switch issue {
+        case .denied, .needsPermission: return
+        case .inactive, .unavailable:
+            discardTrack(nil)
+            heard = .now
+            settle(.connecting)
+        default: break
+        }
+        start(source, .info, ask: false, quiet: true)
+    }
+    func closed(_ source: PersonalMusicSource) {
+        guard current == source, !clients.isEmpty else { return }
+        discardTrack(.inactive)
+        start(source, .info, ask: false, quiet: true)
     }
 
     func interrupt(_ reason: Interruption, paused: Bool) {
         if paused {
-            if interruptions.insert(reason).inserted { clear() }
+            // Another person may sit down at a locked Mac. A dark display only rests.
+            if interruptions.insert(reason).inserted { if reason == .session { clear() } else { rest() } }
         } else if interruptions.remove(reason) != nil, interruptions.isEmpty,
                   !clients.isEmpty, let source = tile?.musicSource {
-            start(source, .info, ask: false)
+            start(source, .info, ask: false, quiet: track != nil)
         }
     }
 
-    var spotifyCovers: Bool { tile?.musicSource == .spotify && tile?.options["spotifyCovers"] == "1" }
-    func setSpotifyCovers(_ enabled: Bool) {
-        guard let tile, !tile.isPreview, tile.musicSource == .spotify else { return }
-        tile.options["spotifyCovers"] = enabled ? "1" : nil
+    /// Spotify never hands out a local picture. Music does for songs in the
+    /// library, and Apple's catalog has the rest. Both ask first.
+    private static func coverKey(_ source: PersonalMusicSource) -> String { source == .spotify ? "spotifyCovers" : "appleCovers" }
+    var onlineCovers: Bool {
+        guard let source = tile?.musicSource else { return false }
+        return tile?.options[Self.coverKey(source)] == "1"
+    }
+    /// A song whose cover can only come from the internet, and no answer yet.
+    var offersCover: Bool {
+        guard let track, cover == nil, !onlineCovers, tile?.showsMusicArtwork == true, !track.title.isEmpty else { return false }
+        return track.identity.source == .spotify ? track.artworkURL != nil : imageAttempts > 0 && !track.identity.album.isEmpty
+    }
+    func setOnlineCovers(_ enabled: Bool) {
+        guard let tile, !tile.isPreview, let source = tile.musicSource else { return }
+        tile.options[Self.coverKey(source)] = enabled ? "1" : nil
         clearCover()
         if let track { updateCover(track) }
+    }
+
+    /// Does what `remedy` promises on the card.
+    func resolve() {
+        guard let source = tile?.musicSource, tile?.isPreview == false else { return }
+        switch issue {
+        case .inactive:
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.id) else { return send(.info) }
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+        case .denied:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
+        default: send(.info)
+        }
     }
     func display(_ id: UUID, visible: Bool) {
         guard let tile, !tile.isPreview else { return }
         if visible { clients.insert(id) } else { clients.remove(id) }
-        guard !clients.isEmpty, let selection = tile.musicSource else { clear(); return }
-        if current != selection { clear(); start(selection, .info, ask: false) }
+        guard let selection = tile.musicSource else { clear(); return }
+        guard !clients.isEmpty else { rest(); return }
+        guard current != selection else { return }
+        if track?.identity.source != selection { clear() }
+        start(selection, .info, ask: false, quiet: track != nil)
     }
     func connect(_ selection: PersonalMusicSource, covers: Bool? = nil) {
         guard let tile, !tile.isPreview else { return }
         clear()
-        if selection != .spotify || tile.musicSource != selection { tile.options["spotifyCovers"] = nil }
-        if selection == .spotify, let covers { tile.options["spotifyCovers"] = covers ? "1" : nil }
+        let known = tile.musicSource == selection ? onlineCovers : false
+        for source in PersonalMusicSource.allCases { tile.options[Self.coverKey(source)] = nil }
+        if covers ?? known { tile.options[Self.coverKey(selection)] = "1" }
         tile.options["pMusicSource"] = selection.rawValue
         if !clients.isEmpty { start(selection, .info, ask: true) }
     }
     func disconnect() {
         guard let tile, !tile.isPreview else { return }
         clear()
-        tile.options["spotifyCovers"] = nil
+        for source in PersonalMusicSource.allCases { tile.options[Self.coverKey(source)] = nil }
         tile.options.removeValue(forKey: "pMusicSource")
     }
     func send(_ command: PersonalMusicCommand) {
         guard let source = tile?.musicSource, source == current, !clients.isEmpty, !pending,
-              command == .info || (track != nil && issue == nil) else { return }
+              command == .info || ((track != nil || link == .changing) && issue == nil) else { return }
         if command == .next || command == .back { clearCover() }
         start(source, command, ask: command == .info)
     }
@@ -264,38 +381,72 @@ extension Tile {
     private func updateCover(_ snapshot: PersonalMusicTrack) {
         guard tile?.showsMusicArtwork == true,
               !clients.isEmpty, !snapshot.title.isEmpty, current == snapshot.identity.source,
-              current == .apple || (spotifyCovers && snapshot.artworkURL != nil),
-              cover == nil, imageTask == nil, Date() >= retryImageAfter else { return }
+              current == .apple || (onlineCovers && snapshot.artworkURL != nil), cover == nil else { return }
+        if let known = covers?[snapshot] {
+            cover = known
+            return
+        }
+        guard imageTask == nil, Date() >= retryImageAfter else { return }
         let generation = imageRevision
-        let loader = loadCover
+        let loader = loadCover, catalog = onlineCovers && current == .apple ? catalogCover : nil
         imageTask = Task { [weak self] in
-            let job = Task.detached(priority: .utility) { await loader(snapshot) }
+            let job = Task.detached(priority: .utility) { () async -> CGImage? in
+                if let local = await loader(snapshot) { return local }
+                guard let catalog, !Task.isCancelled else { return nil }
+                return await catalog(snapshot)
+            }
             let image = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
             guard let self, !Task.isCancelled, imageRevision == generation,
                   tile?.musicSource == snapshot.identity.source, track?.identity == snapshot.identity, track?.artworkURL == snapshot.artworkURL else { return }
             imageTask = nil
-            if let image { cover = image }
-            else {
+            if let image {
+                covers?[snapshot] = image
+                cover = image
+            } else {
                 imageAttempts += 1
                 retryImageAfter = Date().addingTimeInterval(imageAttempts == 1 ? 4 : imageAttempts == 2 ? 20 : 120)
             }
         }
     }
+    private func settle(_ next: PlaybackLink) {
+        guard link != next else { return }
+        frozen = next == .reconnecting ? track?.held(at: .now) : nil
+        link = next
+    }
+
     private func discardTrack(_ problem: PersonalMusicIssue?) {
+        switch problem {
+        case .inactive: settle(.closed)
+        case .needsPermission: settle(.permission(denied: false))
+        case .denied: settle(.permission(denied: true))
+        case .none, .stale, .seekRejected: break
+        case .unavailable: settle(.lost)
+        }
         sampleToken &+= 1
         expiryTask?.cancel()
         expiryTask = nil
         clearCover()
+        frozen = nil
         if track != nil { track = nil }
         if seekRejected { seekRejected = false }
         if issue != problem { issue = problem }
     }
     private func clear() {
+        rest()
+        discardTrack(nil)
+        settle(.off)
+    }
+    /// Nobody can see the card. Asking stops, but what it showed stays, so a
+    /// window that covers the card for a moment does not empty it.
+    private func rest() {
         revision &+= 1
         poll?.cancel()
         poll = nil
         current = nil
-        discardTrack(nil)
+        sampleToken &+= 1
+        expiryTask?.cancel()
+        expiryTask = nil
+        if track != nil { settle(.reconnecting) }
         if pending { pending = false }
     }
 
@@ -305,6 +456,8 @@ extension Tile {
         if sample.identity != track?.identity || sample.artworkURL != track?.artworkURL { clearCover() }
         if issue != nil { issue = nil }
         if track != sample { track = sample }
+        settle(sample.playing ? .playing : .paused)
+        heard = .now
         updateCover(sample)
         sampleToken &+= 1
         let stamp = sampleToken
@@ -315,8 +468,21 @@ extension Tile {
         expiryTask?.cancel()
         expiryTask = Task { [weak self] in
             do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
-            guard self?.sampleToken == stamp, !Task.isCancelled else { return }
-            self?.discardTrack(.unavailable)
+            guard let self, sampleToken == stamp, !Task.isCancelled else { return }
+            if track != nil { settle(.reconnecting) }
+            do { try await Task.sleep(until: heard + patience, clock: .continuous) } catch { return }
+            guard sampleToken == stamp, !Task.isCancelled else { return }
+            discardTrack(.unavailable)
+        }
+    }
+
+    /// A song that streams may take a while to load, and Music does not answer
+    /// while it builds its window. Only a long silence is a lost player.
+    private func miss(_ failures: Int) {
+        if track != nil {
+            if failures >= 3 { settle(.reconnecting) }
+        } else if link == .changing ? ContinuousClock.now - heard >= patience : failures >= 5 {
+            discardTrack(.unavailable)
         }
     }
 
@@ -331,19 +497,32 @@ extension Tile {
     }
 
     private func start(_ source: PersonalMusicSource, _ command: PersonalMusicCommand, ask: Bool,
-                       target: (PlaybackIdentity, Double)? = nil) {
+                       target: (PlaybackIdentity, Double)? = nil, quiet: Bool = false) {
         guard interruptions.isEmpty else { return }
         poll?.cancel()
         revision &+= 1
-        current = source
+        if current != source {
+            current = source
+            heard = .now
+        }
         let token = revision, reader = query, sleep = delay, requested = Date()
-        pending = true
+        let exclusive = command != .info || target != nil || ask, began = ContinuousClock.now
+        if !quiet {
+            pending = true
+            if issue == .unavailable {
+                issue = nil
+                heard = .now
+            }
+            if track == nil, link != .changing { settle(.connecting) }
+        }
         if seekRejected { seekRejected = false }
         poll = Task { [weak self] in
             var initial = true
             var verifySeek = target
             var noticeUntil = Date.distantPast
             var failures = 0
+            // The event that asked for this look is a debounce older than now.
+            var since: PlaybackReader.Instant? = exclusive ? nil : began - .milliseconds(150)
             while !Task.isCancelled {
                 guard self?.revision == token, self?.tile?.musicSource == source else { return }
                 // A timeout does not tell us whether the player already
@@ -351,14 +530,14 @@ extension Tile {
                 let action: PersonalMusicCommand = initial ? command : .info
                 let position = initial ? target : nil
                 let canAsk = initial && ask
-                let previous = self?.track
+                let previous = self?.track, reach = since
                 let job = Task.detached(priority: initial ? .userInitiated : .utility) {
                     guard !Task.isCancelled else { return PersonalMusicEvents.Response.failure(.unavailable) }
-                    return reader(source, action, canAsk, previous, position)
+                    return reader(source, action, canAsk, previous, position, reach)
                 }
                 let response = await withTaskCancellationHandler(operation: { await job.value }, onCancel: { job.cancel() })
                 guard !Task.isCancelled, self?.revision == token, self?.tile?.musicSource == source else { return }
-                var wait: Duration = .seconds(2)
+                var wait: Duration = .seconds(3)
                 if initial { self?.pending = false }
                 let result = response.flatMap { sample -> PersonalMusicEvents.Response in
                     guard sample.identity.source == source else { return .failure(.stale) }
@@ -379,7 +558,7 @@ extension Tile {
                     }
                     self?.accept(snapshot)
                     if initial && (command != .info || target != nil) { wait = .milliseconds(350) }
-                    else if !snapshot.playing { wait = .seconds(4) }
+                    else if !snapshot.playing { wait = .seconds(5) }
                 case .failure(let error):
                     failures += 1
                     wait = Self.retryDelay(failures)
@@ -399,16 +578,19 @@ extension Tile {
                         if error == .stale || action == .next || action == .back {
                             verifySeek = nil
                             noticeUntil = .distantPast
-                            self?.discardTrack(failures < 3 ? nil : .unavailable)
-                        } else if self?.track == nil, failures >= 3 {
-                            self?.discardTrack(.unavailable)
+                            self?.discardTrack(nil)
+                            self?.settle(.changing)
                         }
+                        self?.miss(failures)
                     }
                 }
                 let notice = noticeUntil > Date() && self?.track != nil
                 if self?.seekRejected != notice { self?.seekRejected = notice }
+                let settled = !initial || !exclusive
                 initial = false
                 do { try await sleep(wait) } catch { return }
+                // After a command only a new reading can show its effect.
+                since = settled ? .now - PlaybackReader.reuse : .now
             }
         }
     }

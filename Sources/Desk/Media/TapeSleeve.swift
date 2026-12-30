@@ -19,6 +19,8 @@ enum TapeLabelLayout {
 struct TapeSleeve: View {
     let cover: CGImage?
     let example: Bool
+    /// Offered only while the cover exists online and nobody has said yes yet.
+    var request: (()->Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
@@ -26,23 +28,38 @@ struct TapeSleeve: View {
         ZStack {
             if example {
                 SunlitSleeve()
-            } else if let cover {
-                Image(decorative:cover,scale:2)
-                    .resizable().interpolation(.high).scaledToFit()
-                    .transition(reduced ? .identity:.asymmetric(insertion:.opacity,removal:.identity))
             } else {
                 shape.fill(LinearGradient(colors:[.rgb(0x493036),.rgb(0x271e28)],
                                             startPoint:.topLeading,endPoint:.bottomTrailing))
                 Image(systemName:"music.note").font(.system(size:20,weight:.medium))
                     .foregroundStyle(Color.rgb(0xffbcaf))
+                if let cover {
+                    // A new picture dissolves in above the old one. Its
+                    // identity is the image, so two songs never share it.
+                    Image(decorative:cover,scale:2)
+                        .resizable().interpolation(.high).scaledToFit()
+                        .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side).background(Color.rgb(0x271e28))
+                        .id(ObjectIdentifier(cover)).transition(.opacity)
+                }
             }
         }
         .frame(width:TapeLabelLayout.side,height:TapeLabelLayout.side)
         .background(Color.rgb(0x271e28),in:shape)
         .clipShape(shape)
         .overlay(shape.strokeBorder(.white.opacity(0.17),lineWidth:0.75))
-        .animation(reduced || cover == nil ? nil:.easeOut(duration:0.15),value:cover != nil)
+        .animation(reduced ? nil:.easeInOut(duration:0.32),value:cover.map(ObjectIdentifier.init))
         .allowsHitTesting(false).accessibilityHidden(true)
+        .overlay(alignment:.bottomTrailing) {
+            if let request {
+                Button(action:request) {
+                    Image(systemName:"arrow.down.circle.fill").font(.system(size:14,weight:.semibold))
+                        .symbolRenderingMode(.palette).foregroundStyle(.black,Color.rgb(0xffbcaf))
+                        .frame(width:22,height:22).contentShape(Rectangle())
+                }.buttonStyle(.plain).offset(x:4,y:4)
+                    .help(orbitText("Kapağı internetten al","Load the cover online"))
+                    .accessibilityLabel(orbitText("Kapağı internetten al","Load the cover online"))
+            }
+        }
     }
 }
 

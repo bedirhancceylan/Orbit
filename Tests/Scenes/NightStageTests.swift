@@ -62,7 +62,7 @@ extension NightStageTests {
         player.seek(0.3,identity:first)
         XCTAssertFalse(player.pending)
         player.display(client,visible:false)
-        XCTAssertNil(player.track)
+        XCTAssertFalse(player.link.moving)
         XCTAssertEqual(tile.musicSource,.spotify)
         player.disconnect()
         XCTAssertNil(tile.musicSource)

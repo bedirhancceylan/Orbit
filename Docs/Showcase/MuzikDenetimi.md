@@ -14,7 +14,7 @@ Parça çaldıkça bant sağ makaraya sarılır. Sevdiğin bölümü tekrar dinl
 2. Mac’te Music veya Spotify’ı aç. Kartta **Bağlan**’ı seçip oynatıcını belirt. macOS Otomasyon izni isteyebilir.
 3. **Oynat**’a bas. Zaman çizgisine tıkla veya beyaz noktayı sürükle. Çizgi seçiliyken **←** ile beş saniye geri, **→** ile beş saniye ileri git.
 
-Music’in verdiği albüm kapağı iki makaranın arasında, parça bilgilerinin solunda görünür. Spotify için çevrimiçi kapakları kartın oynatıcı menüsünden açabilirsin. Yerel modda ve görsel sağlanmadığında nota görünür. Kapak beklenirken de parçayı sarabilirsin.
+Albüm kapağı sol makara ile parça bilgilerinin arasında görünür ve parça değişince yumuşakça yenisine geçer. İnternetten çalan parçalarda oynatıcı görsel vermeyebilir. Bağlanırken **çevrimiçi kapaklar**’ı seç veya notanın köşesindeki indirme düğmesine tıkla. Kapak bulunamadığında nota kalır. Kapak beklenirken de parçayı sarabilirsin.
 
 Parça duraklatılmışken de bir an seçebilirsin. Hazır olduğunda **Oynat**’a bas. Oynatıcı süre veya konum bilgisi sağlamıyorsa sarma kullanılamaz.
 
@@ -22,9 +22,11 @@ Parça duraklatılmışken de bir an seçebilirsin. Hazır olduğunda **Oynat**�
 
 ## Oynatıcı geç yanıt verdiğinde
 
-**Şimdi çalıyor**, **Müzik denetimi** ve **Müzik** kartları kısa bir kesintide son doğrulanmış parçayı, kapağını ve denetimleri en fazla sekiz saniye korur. Örneğin **Sonraki**’ne bastığında yanıt gecikirse Orbit yalnızca güncel parça bilgisini sorar. Aynı komutu otomatik olarak ikinci kez göndermez.
+**Şimdi çalıyor**, **Müzik denetimi** ve **Müzik** kartları bir kesintide son parçayı, kapağını ve denetimleri korur. Sekiz saniye yanıt gelmezse süre durur ve sanatçı satırında **Yeniden bağlanıyor…** yazar. Yanıt döndüğünde kart kendiliğinden devam eder.
 
-Parça değiştiğinde eski kapak ve süre kaldırılır. Oynatıcı uzun süre yanıt vermezse kart eski bilgiyi gizler. Yanıt döndüğünde açık kart kendiliğinden güncellenir. Music veya Spotify’ı kapattıysan tekrar aç. Otomasyon iznini kaldırdıysan kartın oynatıcı ayarlarından erişimi yeniden etkinleştir.
+İnternetten çalan bir parçaya geçerken oynatıcı yeni parçayı hemen bildirmeyebilir. Kart eski kapağı ve süreyi kaldırır, **Sıradaki parça…** yazar ve bekler. Bu sırada **Sonraki**’ne yeniden basabilirsin. Orbit bir komutu kendiliğinden ikinci kez göndermez.
+
+Hata ekranı yalnızca gerçek bir sorunda çıkar ve çözümü tek düğmede sunar. Oynatıcı kapalıysa **Müzik uygulamasını aç**, izin eksikse **İzin ver** veya **Ayarları aç**, 45 saniye boyunca yanıt yoksa **Yeniden dene** görünür.
 
 
 ## English
@@ -33,15 +35,17 @@ Choose **Add a card…** from the Orbit menu, search for **Music Controls** and 
 
 Press **Play** to watch the tape wind onto the right reel. Drag the white dot left to wind it back onto the left reel. The time shows where you’ll land when you release. With the timeline focused, press **←** or **→** to skip five seconds. Seeking while paused keeps the track paused. Seeking requires both the track duration and its current position.
 
-The player’s artwork appears left of the track details, between the reels. Music supplies its artwork locally. Spotify artwork is opt-in in the player menu. A note fills its place when unavailable. You can seek while it loads.
+The cover sits between the left reel and the track details and dissolves into the next one. Songs that stream often come without a picture. Choose **with online covers** when you connect, or click the small download button on the note. You can seek while it loads.
 
 With **Reduce Motion** on, the amount of tape and the white dot update without spinning the reels. If the player reports **Seek failed**, the card returns to the confirmed time.
 
 ### When the player is slow to respond
 
-**Now Playing**, **Music Controls** and **Music Player** keep the last confirmed track, artwork and controls for up to eight seconds during a brief interruption. If you press **Next** and the reply is delayed, Orbit asks for the current track again. It never automatically repeats the command.
+**Now Playing**, **Music Controls** and **Music Player** keep the last track, cover and controls during an interruption. After eight seconds without an answer the time stands still and the artist line says **Reconnecting…**. The card continues by itself when the player responds.
 
-Changing tracks clears the old artwork and position. After a longer interruption, the card hides outdated information and updates automatically when the player responds. Reopen Music or Spotify if you closed it. If you revoked Automation access, reconnect from the card’s player settings.
+A song that streams may take a moment to load. The card removes the old cover and position, shows **Next track…** and waits. You can press **Next** again. Orbit never repeats a command on its own.
+
+An error appears only for a real problem, with the one step that solves it: **Open Music**, **Allow access**, **Open Settings**, or **Retry** after 45 seconds of silence.
 
 ---
 

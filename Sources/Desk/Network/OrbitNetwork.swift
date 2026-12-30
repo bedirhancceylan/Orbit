@@ -33,7 +33,7 @@ enum OrbitNetworkError: LocalizedError, Equatable {
 actor OrbitNetwork {
     static let shared = OrbitNetwork()
     enum Format: Hashable, Sendable {
-        case json, xml, radarPNG, coverImage, status
+        case json, xml, radarPNG, coverImage, status, catalog
         var limit:Int { self == .radarPNG ? 1_048_576 : 4_194_304 }
         func accepts(_ type:String) -> Bool {
             switch self {
@@ -42,6 +42,8 @@ actor OrbitNetwork {
             case .xml: return type == "text/xml" || type == "application/xml" || type.hasSuffix("+xml")
             case .radarPNG: return type == "image/png"
             case .coverImage: return type == "image/jpeg" || type == "image/png"
+            // The iTunes lookup labels its JSON as a script.
+            case .catalog: return type == "text/javascript" || type == "application/json"
             }
         }
     }

@@ -152,9 +152,10 @@ final class PlaybackProbeTests: XCTestCase {
         let track = try sample(fields)
         fields.duration = nil
         fields.image = nil
-        XCTAssertThrowsError(try sample(fields, track, offset: 31)) {
-            XCTAssertEqual($0 as? PersonalMusicIssue, .unavailable)
-        }
+        let refreshed = try sample(fields, track, offset: 31)
+        XCTAssertEqual(refreshed.identity, track.identity)
+        XCTAssertEqual(refreshed.duration, 200)
+        XCTAssertEqual(refreshed.artworkURL, track.artworkURL)
         let cold = try sample(fields, offset: 32)
         XCTAssertNil(cold.duration)
         XCTAssertNil(cold.artworkURL)

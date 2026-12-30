@@ -54,20 +54,25 @@ Pano takibi açıldığında önceki içerik okunmaz. 64 KiB üzerindeki metinle
 ## Now Playing’i bağlamak
 
 1. Mac’inde Müzik veya Spotify’ı aç ve bir parça seç. Orbit’in Now Playing kartını masaüstüne yerleştir. Katalogdaki tanıtım kartı oynatıcıya bağlanmaz.
-2. **Bağlan** menüsünden **Apple Music**, **Spotify ve çevrimiçi kapaklar** veya **Spotify · yalnızca yerel** seç. Apple Music’te kapak doğrudan Müzik uygulamasından alınır. Bazı parçalar ve canlı yayınlar kapak bilgisi vermeyebilir.
-3. macOS Otomasyon izni isterse seçimini yap. İzin reddedildiyse Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünden Orbit’in oynatıcı erişimini kontrol et. **Yeniden dene** ile tekrar bağlan.
+2. **Bağlan** menüsünden oynatıcını seç. Her oynatıcının **çevrimiçi kapaklar** ve **yalnızca yerel** seçeneği var. Apple Music’te kapak önce Müzik uygulamasından alınır. İnternetten çalan parçalarda Müzik çoğu zaman görsel vermez, çevrimiçi seçenek bu boşluğu doldurur. Canlı yayınların kapağı olmayabilir.
+3. macOS Otomasyon izni isterse seçimini yap. İzin reddedildiyse Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünden Orbit’in oynatıcı erişimini kontrol et. Karttaki düğme her sorunda tek adımı gösterir: **Müzik uygulamasını aç**, **İzin ver**, **Ayarları aç** veya **Yeniden dene**.
 4. Parçanın istediğin saniyesine gitmek için çubuğa tıkla veya sürükleyip bırak. Sürüklerken süre önizlemesi güncellenir. Bıraktığında tek bir konum komutu gönderilir. Çubuk odaktayken sağ ve sol oklar beş saniye ilerletir veya geri alır. Kartın konumu kilitliyken de kullanabilirsin. Kilit açıkken çubuk üzerinden kartı taşımak için ⌥ basılı tut.
 5. Kapak üzerindeki oynatıcı menüsünden kaynağı, kapak tercihini ve bağlantını yönet. **Bağlantıyı kes** çalan parçayı durdurmaz.
 
 ### Kapak ve gizlilik
 
-Spotify’da yerel bağlantıyı seçtiysen kapak alanındaki **Kapakları al** düğmesiyle çevrimiçi görselleri sonradan açabilirsin. [Spotify masaüstü uygulamasının sunduğu kapak adresi](https://gist.github.com/ibehnam/c4b6bdb4f01da6c7137e89922ac5a68c) yalnızca `https://i.scdn.co/image/…` biçimindeyse kabul edilir. Spotify bu istekte kapak kimliği ve IP adresini görür. Orbit parça adına göre arama yapmaz, yönlendirme izlemez, ses dosyası istemez ve çerez kullanmaz. Geçersiz, çok büyük veya erişilemeyen kapak durumunda nota simgesi görünür.
+Çevrimiçi kapakları seçmediysen ve kapak yalnızca internetten alınabiliyorsa **Müzik denetimi** kartında notanın köşesinde küçük bir indirme düğmesi görünür. Tercihini oynatıcı menüsünden de değiştirebilirsin.
 
-Yalnızca oynatıcı seçimi ve varsa Spotify kapak izni yerel düzende saklanır. Başlık, sanatçı ve kapak bellekte tutulur. Kaynak değişince veya son görünüm gizlenince eski görsel bırakılır ve sorgular durur. Kart ve Hub aynı oturumu paylaşır. Yeniden açılışta Orbit kendiliğinden Otomasyon izni istemez.
+- **Spotify** · [Masaüstü uygulamasının sunduğu kapak adresi](https://gist.github.com/ibehnam/c4b6bdb4f01da6c7137e89922ac5a68c) yalnızca `https://i.scdn.co/image/…` biçimindeyse açılır. Spotify bu istekte kapak kimliğini ve IP adresini görür. Parça adına göre arama yapılmaz.
+- **Apple Music** · Müzik kapağı verdiğinde internete çıkılmaz. Vermediğinde Apple’ın herkese açık [iTunes arama hizmetine](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/) albümün numarası, numara bilinmiyorsa sanatçı ve albüm adı sorulur. Yalnızca adı ve sanatçısı eşleşen albümün görseli `mzstatic.com` üzerinden alınır. Apple bu istekte sorulan albümü ve IP adresini görür.
+
+Orbit yönlendirme izlemez, ses dosyası istemez ve çerez kullanmaz. Geçersiz, çok büyük veya erişilemeyen kapak durumunda nota simgesi görünür.
+
+Yalnızca oynatıcı seçimi ve kapak izni yerel düzende saklanır. Başlık, sanatçı ve en fazla 16 kapak bellekte tutulur, diske yazılmaz. Aynı albümün sonraki parçasında kapak yeniden indirilmez. Kart görünmüyorken sorgular durur, son parça kartta kalır. Oturum başka bir kullanıcıya geçtiğinde veya bağlantıyı kestiğinde bilgiler silinir. Kart ve Hub aynı oturumu paylaşır. Yeniden açılışta Orbit kendiliğinden Otomasyon izni istemez.
 
 ### Çalma denetimi ve sınırlar
 
-[Apple Events](https://developer.apple.com/documentation/foundation/nsappleeventdescriptor) komutları yalnızca seçilen açık masaüstü uygulamasına gönderilir. Web oynatıcıları desteklenmez. Oynatma sırasında yaklaşık iki saniyede bir, duraklatıldığında dört saniyede bir bilgi alınır. Oynatıcı kapalıysa sekiz saniyede bir açık olup olmadığı kontrol edilir. Komutlar otomatik tekrarlanmaz. Geçici okuma hatalarından sonra yalnızca durum bilgisi yeniden istenir.
+[Apple Events](https://developer.apple.com/documentation/foundation/nsappleeventdescriptor) komutları yalnızca seçilen açık masaüstü uygulamasına gönderilir. Web oynatıcıları desteklenmez. Oynatma sırasında üç saniyede bir, duraklatıldığında beş saniyede bir bilgi alınır. Oynatıcı parça değişimini, duraklatmayı ve kapanmayı macOS üzerinden duyurduğunda kart beklemeden yeniden okur. Aynı oynatıcıya bağlı bütün kartlar tek okumayı paylaşır. Komutlar otomatik tekrarlanmaz. Geçici okuma hatalarından sonra yalnızca durum bilgisi yeniden istenir. Kart bu sırada son parçayı korur, süreyi durdurur ve **Yeniden bağlanıyor…** yazar. Yeni parça henüz yüklenmediyse **Sıradaki parça…** görünür. Hata ekranı ancak oynatıcı 45 saniye boyunca hiç yanıt vermezse çıkar.
 
 Süre ve konum bilgisi bulunmadığında ilerleme çubuğu gösterilmez. Spotify’da [süre milisaniye, konum saniye](https://community.spotify.com/forum/en/discussion/1041622/bring-back-applescript-support) olarak işlenir. Oynatıcı sürümü, yayın türü veya oynatma kısıtlaması konum değişikliğine engel olabilir. Orbit önce parçanın değişmediğini doğrular. Komut reddedilirse veya oynatıcı yeni konumu doğrulamazsa **Konum değişmedi** uyarısı çıkar.
 
@@ -75,4 +80,5 @@ Süre ve konum bilgisi bulunmadığında ilerleme çubuğu gösterilmez. Spotify
 
 - `Tests/Personal/PersonalSourceTests.swift` testleri ses çıkışı tercihlerini, boş dosya rafını, Apple Events nesne tanımını, süre dönüşümlerini, önizleme gizliliğini, iki görünümün paylaştığı oturumu ve izin reddini ele alır.
 - [PlaybackTests](../Tests/Media/PlaybackTests.swift) çubuğun tıklama ve sürükleme olaylarını, şarkı değişirken eski komutların iptalini, Apple Events nesnelerini, kapak erişim tercihini, geçersiz görselleri ve reddedilen konum değişikliğini kontrol eder.
+- [MusicRecoveryTests](../Tests/Media/MusicRecoveryTests.swift) ve [PlaybackReaderTests](../Tests/Media/PlaybackReaderTests.swift) geç yüklenen parçayı, kapanıp açılan oynatıcıyı, gizlenen kartı, aynı anda soran kartları ve yarım saatlik kesintili oynatmayı sahte yanıtlarla sınar.
 - Bu testler yapay veri kullanır. Kişisel dosya açma, gerçek pano okuma ve yazma, Otomasyon erişimini onaylama, gerçek parça denetimi ve donanım sesini değiştirme sınanmadı.

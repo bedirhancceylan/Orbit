@@ -37,7 +37,7 @@ private final class MusicScript: @unchecked Sendable {
             try await Task.sleep(for: .milliseconds(5))
         }
     }
-    @MainActor func session(_ tile: Tile, expiry: Duration = .seconds(8)) -> PersonalMusicSession {
+    @MainActor func session(_ tile: Tile, expiry: Duration = .seconds(8), patience: Duration = .seconds(45)) -> PersonalMusicSession {
         PersonalMusicSession(tile: tile, seek: { [self] id, seconds in
             lock.withLock { actions.append(seconds) }
             return onSeek(id, seconds)
@@ -45,7 +45,7 @@ private final class MusicScript: @unchecked Sendable {
             lock.withLock { images.append(item.identity) }
             return CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16,
                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
-        }, expiry: expiry, delay: { [self] duration in try await wait(duration) }) { [self] source, command, ask in
+        }, expiry: expiry, patience: patience, delay: { [self] duration in try await wait(duration) }) { [self] source, command, ask in
             let call = Call(source: source, command: command, ask: ask)
             let number = lock.withLock { reads.append(call); return reads.count }
             return reply(number, call)
@@ -83,15 +83,116 @@ final class MusicRecoveryTests: XCTestCase {
         XCTAssertTrue(player.cover === cover)
         XCTAssertNil(player.issue)
         XCTAssertFalse(player.pending)
-        XCTAssertEqual(script.waits, [.seconds(2), .milliseconds(250)])
+        XCTAssertEqual(player.link, .playing)
+        XCTAssertEqual(script.waits, [.seconds(3), .milliseconds(250)])
         script.step()
         try await until { player.track?.elapsed == 3 }
         XCTAssertTrue(player.cover === cover)
         XCTAssertEqual(script.covers.count, 1)
         XCTAssertEqual(script.calls.map(\.ask), [true, false, false])
+        // A window that covers the card must not empty it.
         player.display(host, visible: false)
-        XCTAssertNil(player.cover)
+        XCTAssertTrue(player.cover === cover)
+        XCTAssertEqual(player.track?.elapsed, 3)
+        XCTAssertEqual(player.link, .reconnecting)
+        XCTAssertEqual(player.shown?.playing, false)
+        try await Task.sleep(for: .milliseconds(20))
+        XCTAssertEqual(script.calls.count, 3)
+        player.display(host, visible: true)
+        XCTAssertFalse(player.pending)
+        try await until { player.track?.elapsed == 4 && player.link == .playing }
+        XCTAssertTrue(player.cover === cover)
+        player.disconnect()
+        XCTAssertNil(player.cover); XCTAssertNil(player.track)
+        XCTAssertEqual(player.link, .off)
+    }
+
+    /// The cause of "No response" while a song that streams was loading.
+    @MainActor func testASongThatLoadsSlowlyIsNeverAnError() async throws {
+        let tile = Tile(PanelID.music.record())
+        let script = MusicScript { n, _ in n == 1 ? MusicScript.track(at: 199) : n < 9 ? .failure(n % 2 == 0 ? .stale : .unavailable) : MusicScript.track("B", at: 0) }
+        let player = script.session(tile)
+        player.display(UUID(), visible: true); player.connect(.apple)
+        try await until { script.waits.count == 1 }
+        for count in 2...8 {
+            script.step()
+            try await until { script.waits.count == count }
+            XCTAssertNil(player.issue)
+            XCTAssertNil(player.track); XCTAssertNil(player.cover)
+            XCTAssertEqual(player.link, .changing)
+        }
+        XCTAssertNotNil(player.link.note)
+        // Skipping on is possible before the player has named the song.
+        player.send(.next)
+        try await until { player.track?.title == "B" }
+        XCTAssertEqual(script.calls.filter { $0.command == .next }.count, 1)
+        XCTAssertEqual(player.link, .playing)
+        player.disconnect()
+    }
+
+    @MainActor func testAnAnnouncementIsReadAtOnceAndDoesNotTouchTheControls() async throws {
+        let tile = Tile(PanelID.music.record())
+        let script = MusicScript { n, _ in n == 1 ? MusicScript.track() : MusicScript.track("B", at: 0) }
+        let player = script.session(tile)
+        player.nudge(.apple)
+        XCTAssertTrue(script.calls.isEmpty)
+        player.display(UUID(), visible: true); player.connect(.apple)
+        try await until { script.waits.count == 1 }
+        player.nudge(.spotify)
+        XCTAssertEqual(script.calls.count, 1)
+        player.nudge(.apple)
+        XCTAssertFalse(player.pending)
+        XCTAssertEqual(player.track?.title, "A")
+        try await until { player.track?.title == "B" }
+        XCTAssertEqual(script.calls.map(\.command), [.info, .info])
+        XCTAssertEqual(script.calls.map(\.ask), [true, false])
+        player.disconnect()
+    }
+
+    @MainActor func testAClosedPlayerIsNoticedAtOnceAndComesBack() async throws {
+        let tile = Tile(PanelID.music.record())
+        let script = MusicScript { n, _ in n == 2 || n == 3 ? .failure(n == 2 ? .inactive : .unavailable) : MusicScript.track() }
+        let player = script.session(tile)
+        player.display(UUID(), visible: true); player.connect(.apple)
+        try await until { script.waits.count == 1 }
+        player.closed(.apple)
+        XCTAssertEqual(player.issue, .inactive)
+        XCTAssertEqual(player.link, .closed)
         XCTAssertNil(player.track)
+        try await until { script.waits.count == 2 }
+        XCTAssertEqual(player.issue, .inactive)
+        // It is open again, but its window is still being built.
+        player.nudge(.apple)
+        XCTAssertNil(player.issue)
+        XCTAssertEqual(player.link, .connecting)
+        try await until { script.waits.count == 3 }
+        XCTAssertNil(player.issue)
+        script.step()
+        try await until { player.link == .playing }
+        player.disconnect()
+    }
+
+    /// Half an hour at three seconds a look, with a bad answer now and then.
+    @MainActor func testThirtyMinutesWithHiccupsNeverShowAnError() async throws {
+        let tile = Tile(PanelID.music.record())
+        let script = MusicScript { n, _ in
+            // Up to four misses in a row, and a new song every 60 looks.
+            n % 23 < 1 + (n / 23) % 5 && n > 1 ? .failure(n % 60 < 2 ? .stale : .unavailable) : MusicScript.track("Song \(n / 60)", at: Double(n % 60) * 3)
+        }
+        let player = script.session(tile)
+        player.display(UUID(), visible: true); player.connect(.apple)
+        var longest = 0, misses = 0
+        for n in 1...600 {
+            try await until { script.waits.count == n }
+            if player.issue != nil { XCTFail("Look \(n) shows \(String(describing: player.issue))"); break }
+            misses = script.waits.last == .seconds(3) && player.link == .playing ? 0 : misses + 1
+            longest = max(longest, misses)
+            XCTAssertTrue(player.track != nil || player.link == .changing, "Look \(n)")
+            script.step()
+        }
+        XCTAssertGreaterThanOrEqual(longest, 4)
+        XCTAssertTrue(script.calls.dropFirst().allSatisfy { $0.command == .info && !$0.ask })
+        player.disconnect()
     }
 
     @MainActor func testDeadlineDespiteBlockedPollThenAutomaticRecovery() async throws {
@@ -102,13 +203,24 @@ final class MusicRecoveryTests: XCTestCase {
             if n == 3 { return MusicScript.track("Expired", sampled: .now.addingTimeInterval(-25)) }
             return MusicScript.track("B", at: 1)
         }
-        let player = script.session(tile, expiry: .milliseconds(850))
+        let player = script.session(tile, expiry: .milliseconds(500), patience: .milliseconds(1100))
         player.display(UUID(), visible: true); player.connect(.apple)
         try await until { player.cover != nil && script.waits.count == 1 }
         script.step()
         try await until { script.waits.count == 2 }
+        // First the song stands still and stays readable.
+        try await until { player.link == .reconnecting }
+        XCTAssertNil(player.issue)
+        XCTAssertEqual(player.track?.title, "A"); XCTAssertNotNil(player.cover)
+        XCTAssertEqual(player.track?.playing, true)
+        let held = try XCTUnwrap(player.shown)
+        XCTAssertFalse(held.playing)
+        XCTAssertEqual(held.identity, player.track?.identity)
+        XCTAssertEqual(held.fraction(at: .now), held.fraction(at: .now.addingTimeInterval(60)))
+        // Only a long silence is a lost player.
         try await until { player.issue == .unavailable }
-        XCTAssertNil(player.track); XCTAssertNil(player.cover)
+        XCTAssertEqual(player.link, .lost)
+        XCTAssertNil(player.track); XCTAssertNil(player.cover); XCTAssertNil(player.shown)
         player.send(.play)
         XCTAssertFalse(player.pending)
         script.step()
@@ -128,8 +240,10 @@ final class MusicRecoveryTests: XCTestCase {
         let player = script.session(tile)
         player.display(UUID(), visible: true); player.connect(.apple)
         try await until { player.track != nil }
-        try await until { player.issue == .unavailable }
-        XCTAssertNil(player.track)
+        XCTAssertEqual(player.link, .playing)
+        try await until { player.link == .reconnecting }
+        XCTAssertNotNil(player.track)
+        XCTAssertNil(player.issue)
         XCTAssertEqual(script.calls.count, 1)
         player.disconnect()
     }
@@ -141,7 +255,8 @@ final class MusicRecoveryTests: XCTestCase {
         player.display(UUID(), visible: true); player.connect(.apple)
         for count in 1...6 {
             try await until { script.waits.count == count }
-            XCTAssertEqual(player.issue, count < 3 ? nil : .unavailable)
+            XCTAssertEqual(player.issue, count < 5 ? nil : .unavailable)
+            XCTAssertEqual(player.link, count < 5 ? .connecting : .lost)
             script.step()
         }
         try await until { player.track != nil }
@@ -250,6 +365,9 @@ final class MusicRecoveryTests: XCTestCase {
         try await until { player.cover != nil }
         player.interrupt(.sleep, paused: true)
         player.interrupt(.display, paused: true)
+        XCTAssertEqual(player.track?.title, "Sample 1")
+        XCTAssertEqual(player.link, .reconnecting)
+        // Someone else may be at the Mac now.
         player.interrupt(.session, paused: true)
         XCTAssertNil(player.track); XCTAssertNil(player.cover)
         player.interrupt(.display, paused: false)
@@ -266,6 +384,8 @@ final class MusicRecoveryTests: XCTestCase {
         player.interrupt(.sleep, paused: false)
         XCTAssertFalse(player.pending)
         XCTAssertEqual(script.calls.count, 2)
+        XCTAssertEqual(player.link, .reconnecting)
+        player.disconnect()
         XCTAssertNil(player.track)
     }
 
