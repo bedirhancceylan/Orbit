@@ -33,6 +33,7 @@ struct StudyNoticeSettings: View {
         }
     }
     private func enable(_ value:Bool) {
+        guard !tile.isPreview else { return }
         if !value {
             tile.options["timerNotify"] = nil
             tile.timerNoticeToken = nil
@@ -78,28 +79,28 @@ struct FocusFace: View {
             ZStack {
                 GaugeRing(value:timer.ringing ? 1 : timer.fraction(at:date),color:tint,width:2.5,track:.white.opacity(0.13))
                     .frame(width:59,height:59).position(x:42,y:42)
-                Button { tile.toggle() } label: {
+                Button { tile.toggleInstalledTimer() } label: {
                     Image(systemName:timer.running ? "pause.fill" : timer.ringing ? "stop.fill" : "play.fill")
                         .font(.system(size:16,weight:.semibold)).offset(x:timer.running || timer.ringing ? 0 : 1)
                         .frame(width:55,height:55).contentShape(Circle())
                 }.accessibilityLabel(action).help(action).position(x:42,y:42)
-                Button { details = true } label: {
+                Button { if !tile.isPreview { details = true } } label: {
                     VStack(alignment:.leading,spacing:2) {
                         Text(timer.display(at:date)).font(.system(size:29,weight:.semibold,design:.rounded))
-                            .monospacedDigit().lineLimit(1)
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
                         Text(caption).font(.system(size:12,weight:.medium))
-                            .lineLimit(1).truncationMode(.tail).foregroundStyle(.white.opacity(0.8))
-                    }.frame(width:123,height:56,alignment:.leading).contentShape(Rectangle())
+                            .lineLimit(2).minimumScaleFactor(0.84).foregroundStyle(.white.opacity(0.8))
+                    }.frame(width:123,height:64,alignment:.leading).contentShape(Rectangle())
                 }.popover(isPresented:$details) { FocusSettingsPanel(tile:tile) }
                     .help(tile.studyLabel + " · " + orbitText("Konu, süre ve geçmiş","Topic, duration and history")).position(x:144,y:41)
-                Button { tile.reset() } label: {
+                Button { if !tile.isPreview { tile.reset() } } label: {
                     Image(systemName:"arrow.counterclockwise").font(.system(size:16))
                     .frame(width:34,height:42).contentShape(Rectangle())
                 }.opacity(timer.phase == .ready ? 0.36 : 0.84)
                     .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:223,y:43)
                 HStack(spacing:6) {
                     if done {
-                        Button(action) { tile.toggle() }
+                        Button(action) { tile.toggleInstalledTimer() }
                             .font(.system(size:13,weight:.semibold,design:.rounded))
                             .frame(maxWidth:.infinity,minHeight:27)
                             .background(tint.opacity(0.32),in:Capsule())
@@ -111,7 +112,7 @@ struct FocusFace: View {
                     }
                 }.frame(width:226,height:28).position(x:126,y:92)
             }.frame(width:252,height:118)
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
     }
     private var action:String {
         if tile.timer.running { return orbitText("Duraklat","Pause") }

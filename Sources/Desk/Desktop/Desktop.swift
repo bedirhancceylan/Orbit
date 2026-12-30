@@ -467,13 +467,16 @@ final class DeskPanel: NSPanel {
             let size = m.child("Boyut")
             size.command("1 × 1",checked:tile.compact) { [weak tile] in tile?.compact = true }
             size.command("2 × 1",checked:!tile.compact) { [weak tile] in tile?.compact = false }
-            let presets = m.child("Süre")
+            let presets = m.child(orbitText("Süre","Duration"))
             presets.autoenablesItems = false
             for value in Countdown.presets + [90] {
-                let button = presets.command("\(value) dk",checked:tile.timer.duration == value*60) { [weak tile] in tile?.choosePreset(value) }
-                button.isEnabled = !tile.timer.running && !tile.timer.paused
+                let button = presets.command(OrbitFormat.current.minutes(value),checked:tile.timer.duration == value*60) { [weak tile] in tile?.choosePreset(value) }
+                button.isEnabled = !tile.timerPresetsLocked
             }
-            presets.command("Süreyi yaz…") { [weak self] in self?.edit() }
+            presets.command(orbitText("Süreyi yaz…","Enter duration…")) { [weak self] in
+                guard let self else{return}
+                desk?.openStoredCard(tile,duration:true)
+            }
         }
         if tile.kind.isTimer || tile.kind == .pomodoro {
             let sounds = m.child("Alarm sesi")
@@ -543,7 +546,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @Published private var sleeping=false
     let focus=FocusStore()
     var historyWindow:NSPanel?
-    var cardPanel:CardPanel?
+    var cardPanel:CardPanel? {
+        didSet {if cardPanel==nil {durationRequest=nil}}
+    }
     var hub:OrbitHubPanel?
     var hubIsVisible:Bool {hub?.isVisible==true}
     var prior:NSRunningApplication?

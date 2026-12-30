@@ -65,6 +65,7 @@ struct Inspector: View {
                         }
                         VStack(alignment:.leading,spacing:10){content}
                             .frame(maxWidth:.infinity,alignment:.leading)
+                            .environment(\.requestedDuration,local ? desk.durationRequest:nil)
                         Divider()
                         if tile.panel == nil && !tile.kind.isTimer && tile.kind != .pomodoro {display}
                         else {DisclosureGroup(orbitText("Görünüm ve konum","Appearance and position")) {

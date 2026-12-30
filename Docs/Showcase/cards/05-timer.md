@@ -10,6 +10,14 @@
 
 Sunum provasına 10 dakika ayır. Mac’te sayaç hazırken turuncu kadranı sağa veya sola sürükleyerek süreyi değiştir. Windows’ta karttan hazır sürelerden birini seç. Her sayaç için ayrı etiket ve alarm ayarlayabilirsin. Bilgisayar uyurken veya Orbit kapalıyken alarm sesi çalmaz.
 
+## Mac’te hazır süreli sayaç
+
+![Mac’te 7 dakika 30 saniyeye ayarlanmış sayaç ve hazır dakika düğmeleri](../assets/cards/05-hazir-sure.png)
+
+*macOS · Örnek verilerle hazır süreli sayaç. [Süre düzenleyicisi](../../Previews/Window-TimerEditor.png)*
+
+Sunumun için 7 dakika 30 saniye ayırmak istiyorsan masaüstündeki karta sağ tıkla. **Süre → Süreyi yaz…** ile açılan alana `7:30` yaz ve Return’a bas. Ardından sayacı başlat. Sayaç çalışırken veya duraklatılmışken yeni bir süre yazarsan bu değer mevcut tur bittikten ya da sıfırlandıktan sonra geçerli olur. Hazır dakika düğmeleri tur boyunca ve alarm çalarken kapalıdır.
+
 [Timer ve alarmlar](../../Focus.md) · [Windows’ta süre girişi](../../../Windows/README.md)
 
 ---

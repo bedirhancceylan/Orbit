@@ -36,7 +36,7 @@ struct FocusSettings:View {
     @State private var draftTopic:String?
     @State private var invalidWork=false
     @State private var invalidRest=false
-    private var desktop:Desktop? {tile.desktop ?? owner}
+    private var desktop:Desktop? {tile.isPreview ? nil : tile.desktop ?? owner}
     private var busy:Bool {tile.timer.running || tile.timer.paused || tile.timer.ringing}
     private var editingTurn:Bool {!tile.studyBreak && (tile.timer.running || tile.timer.paused)}
     private var accent:Color {Color.rgb(scheme == .dark ? 0xaaa4ff:0x5650c8)}
@@ -80,7 +80,7 @@ struct FocusSettings:View {
                     Button {
                         commitDraft()
                         editingTopic=false
-                        tile.toggle()
+                        tile.toggleInstalledTimer()
                     } label:{Label(action.0,systemImage:action.1)}
                         .buttonStyle(StudyActionStyle(primary:true))
                         .disabled(!busy && (invalidWork || invalidRest))
@@ -239,6 +239,7 @@ private struct RecentTopicsMenu:View {
 
 
 private struct FocusDurationBox:View {
+    @Environment(\.requestedDuration) private var request
     let title:String
     let symbol:String
     let color:Color
@@ -260,6 +261,9 @@ private struct FocusDurationBox:View {
                     TextField("25:00",text:$draft)
                         .multilineTextAlignment(.leading).textFieldStyle(.plain)
                         .focused($focused).accessibilityLabel(title)
+                        .onChange(of:request,initial:true) {_,id in
+                            if id != nil,!locked,symbol=="scope" {focused=true}
+                        }
                         .padding(.horizontal,5).frame(height:26)
                         .background(.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:6))
                         .overlay(RoundedRectangle(cornerRadius:6).strokeBorder(color.opacity(focused ? 0.9:0.22)).allowsHitTesting(false))
@@ -330,7 +334,7 @@ struct FocusAlarmBox:View {
                     ForEach(Tone.allCases,id:\.self) {tone in
                         Button {
                             tile.timer.tone=tone
-                            tile.previewTone(tone)
+                            if !tile.isPreview { tile.previewTone(tone) }
                         } label:{
                             if tile.timer.tone==tone {Label(tone.menuLabel,systemImage:"checkmark")}
                             else {Text(tone.menuLabel)}
@@ -356,8 +360,10 @@ struct FocusAlarmBox:View {
                     ForEach(RingLength.allCases,id:\.self) {length in Text(length.menuLabel).tag(length)}
                 }.labelsHidden().pickerStyle(.menu).buttonStyle(.borderless).fixedSize()
             }.frame(minHeight:37).disabled(tile.timer.ringing || tile.timer.tone == .silent)
-            Divider().padding(.leading,25)
-            StudyNoticeSettings(tile:tile,useSwitch:true).padding(.vertical,8)
+            if !tile.isPreview {
+                Divider().padding(.leading,25)
+                StudyNoticeSettings(tile:tile,useSwitch:true).padding(.vertical,8)
+            }
         }.font(.system(size:13,weight:.medium))
             .labelStyle(SoundLabel(accent:accent))
             .padding(.horizontal,13).padding(.vertical,2)

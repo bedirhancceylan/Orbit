@@ -15,7 +15,12 @@ extension RingLength {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var requestedDuration:UUID?=nil
+}
+
 struct DurationField: View {
+    @Environment(\.requestedDuration) private var request
     let name: String
     let seconds: Int
     var icon = "timer"
@@ -36,6 +41,9 @@ struct DurationField: View {
                 .textFieldStyle(.plain).multilineTextAlignment(.center)
                 .font(.system(size:16,weight:.semibold,design:.rounded)).monospacedDigit()
                 .focused($focused).frame(width:100,height:32)
+                .onChange(of:request,initial:true) {_,id in
+                    if id != nil,icon=="timer" {focused=true}
+                }
                 .background(.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
                 .overlay {
                     RoundedRectangle(cornerRadius:9).strokeBorder(error ? .red : focused ? tint : .primary.opacity(0.06),
@@ -207,7 +215,7 @@ struct TimerEditor: View {
                 HStack {
                     Button(orbitText("Sıfırla","Reset"),systemImage:"arrow.counterclockwise"){tile.reset()}
                     Spacer()
-                    Button(tile.timer.running ? orbitText("Duraklat","Pause"):orbitText("Devam et","Resume")){tile.toggle()}
+                    Button(tile.timerActionLabel){tile.toggleInstalledTimer()}
                 }
             }
             TimeCard {
@@ -249,8 +257,10 @@ struct TimerEditor: View {
 
     private func preset(_ minutes:Int) -> some View {
         let selected = tile.timer.duration == minutes*60
-        let label = "\(minutes) " + orbitText("dk","min")
-        return Button { configure(minutes*60) } label: {
+        let label = OrbitFormat.current.minutes(minutes)
+        return Button {
+            if !tile.timerPresetsLocked { configure(minutes*60) }
+        } label: {
             Text("\(minutes)").font(.system(size:13,weight:.semibold,design:.rounded)).monospacedDigit()
                 .frame(maxWidth:.infinity,minHeight:27)
                 .foregroundStyle(selected ? Color.white:.primary)
@@ -258,6 +268,7 @@ struct TimerEditor: View {
                 .contentShape(Capsule())
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
             .accessibilityAddTraits(selected ? .isSelected:[])
+            .disabled(tile.timerPresetsLocked)
     }
 }
 

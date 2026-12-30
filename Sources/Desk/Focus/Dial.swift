@@ -33,7 +33,9 @@ struct TimerFrames<Content:View>:View {
         self.content = content
     }
     var body:some View {
-        if tile.isPreview || tile.desktop == nil {
+        if tile.isPreview {
+            content(clock.date)
+        } else if tile.desktop == nil {
             TimelineView(.animation(minimumInterval:reduce ? 0.25 : 1/15,paused:!tile.timer.running && !tile.timer.ringing)) {
                 content($0.date)
             }
@@ -72,25 +74,32 @@ struct Dial: View {
                     .frame(width: miniature ? 75 : 69, height: miniature ? 75 : 69)
                     .shadow(color: .black.opacity(tile.finish.surface == .clear ? 0.04 : 0.20), radius: 1.6, y: 1.5)
                     .position(x: miniature ? 48 : 49, y: miniature ? 48 : 50)
-                Button { if timer.ringing { tile.acknowledge() } else { editing = true } } label: {
+                Button {
+                    guard !tile.isPreview else { return }
+                    if timer.ringing { tile.acknowledge() } else { editing = true }
+                } label: {
                     Text(timer.display(at: date))
                         .font(.system(size: digitSize, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).fixedSize()
+                        .lineLimit(1).minimumScaleFactor(0.8)
                         .shadow(color: .black.opacity(tile.finish.surface == .clear ? 0.08 : 0.21),radius: 2,y: 2)
                         .opacity(pulse)
                         .frame(width: miniature ? 67 : 143, height: miniature ? 22 : 41, alignment: miniature ? .center : .leading)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel(orbitText("Süreyi düzenle","Edit duration")).accessibilityValue(timer.display(at: date)).help(orbitText("Süre ve alarm","Duration and alarm"))
+                .accessibilityLabel(timer.ringing ? tile.timerActionLabel : orbitText("Süreyi düzenle","Edit duration"))
+                .accessibilityValue(timer.display(at: date))
+                .help(timer.ringing ? tile.timerActionLabel : orbitText("Süre ve alarm","Duration and alarm"))
                 .popover(isPresented: $editing) { TimeSettingsPanel { TimerEditor(tile:tile) } }
                 .position(x: miniature ? 48 : 167.5, y: miniature ? 36 : 40)
                 if !miniature {
-                    Text(subtitle).font(.system(size: 14.5, weight: .medium))
+                    Text(tile.timerSubtitle).font(.system(size: 14.5, weight: .medium))
                         .foregroundStyle(Metrics.white.opacity(0.74))
-                        .lineLimit(1).frame(width: 142, alignment: .leading)
+                        .lineLimit(2).minimumScaleFactor(0.82)
+                        .frame(width:142,height:32,alignment:.leading)
+                        .help(tile.timerSubtitle)
                         .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1.3)
-                        .position(x: 168,y: 70)
-                    Button { tile.reset() } label: {
+                        .position(x: 168,y: 74)
+                    Button { if !tile.isPreview { tile.reset() } } label: {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.system(size: 18,weight: .regular)).frame(width: 41,height: 44)
                             .contentShape(Rectangle())
@@ -102,11 +111,11 @@ struct Dial: View {
                         PresetChip(value: value, selected: value * 60 == timer.activeDuration) {
                             tile.choosePreset(value)
                         }
-                        .disabled(timer.running || timer.paused || timer.ringing)
+                        .disabled(tile.timerPresetsLocked)
                         .position(x: [38.0,92.5,148,203,257.5][offset], y: 108)
                     }
                 }
-                Button { tile.toggle() } label: {
+                Button { tile.toggleInstalledTimer() } label: {
                     Image(systemName: timer.ringing ? "stop.fill" : timer.running ? "pause.fill" : "play.fill")
                         .font(.system(size: miniature ? 9 : 20, weight: .semibold))
                         .offset(x: !timer.running && !timer.ringing ? (miniature ? 0.6 : 1.6) : 0)
@@ -114,7 +123,7 @@ struct Dial: View {
                         .background(.white.opacity(miniature ? 0.15 : 0),in:Circle())
                         .overlay(Circle().strokeBorder(.white.opacity(miniature ? 0.20 : 0),lineWidth:0.6))
                         .shadow(color: .black.opacity(0.34), radius: 2,y: 2).contentShape(Circle())
-                }.accessibilityLabel(timer.ringing ? orbitText("Alarmı durdur","Stop alarm") : timer.running ? orbitText("Duraklat","Pause") : timer.paused ? orbitText("Devam et","Resume") : orbitText("Başlat","Start"))
+                }.accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
                 .position(x: miniature ? 48 : 49, y: miniature ? 60 : 50)
                 if !reduce, case let .ringing(instant) = timer.phase {
                     Color.orange.opacity(max(0,1-date.timeIntervalSince(instant)/0.85)*0.32).allowsHitTesting(false)
@@ -122,6 +131,7 @@ struct Dial: View {
             }
             .frame(width: reference.width,height: reference.height)
             .buttonStyle(Feedback())
+            .allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
             .scaleEffect(tile.size.width / reference.width)
             .frame(width: tile.size.width, height: tile.size.height)
         }
@@ -130,12 +140,6 @@ struct Dial: View {
         if miniature { return timer.activeDuration >= 6000 ? 15 : 17.5 }
         return timer.activeDuration >= 60000 ? 30 : 34
     }
-    private var subtitle: String {
-        if timer.ringing { return orbitText("Sustur","Silence") }
-        if !tile.label.isEmpty { return tile.label }
-        let s = timer.activeDuration
-        return s % 60 == 0 ? "of \(s/60) min" : "of " + DurationText.display(s)
-    }
 }
 
 private struct PresetChip: View {
@@ -143,6 +147,7 @@ private struct PresetChip: View {
     let selected: Bool
     var action: () -> Void
     @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @FocusState private var focus: Bool
     var body: some View {
         Button(action: action) {
@@ -154,14 +159,36 @@ private struct PresetChip: View {
                 .clipShape(Capsule())
                 .shadow(color: .black.opacity(selected ? 0.24 : 0.04),radius: 2.1,y: 2.5)
                 .contentShape(Capsule())
-        }.onHover { hover = $0 }.focused($focus).animation(.easeOut(duration:0.13),value:hover)
+        }.onHover { hover = $0 }.focused($focus).animation(reduce ? nil : .easeOut(duration:0.13),value:hover)
             .accessibilityLabel(orbitText("\(value) dakika","\(value) minutes")).help(orbitText("\(value) dakika seç","Choose \(value) minutes"))
     }
 }
 
 extension Tile {
+    var timerSubtitle:String {
+        if timer.ringing { return orbitText("Sustur","Silence") }
+        if !label.isEmpty { return label }
+        let seconds = timer.activeDuration
+        let duration = seconds % 60 == 0 ? OrbitFormat.current.minutes(seconds/60) : DurationText.display(seconds)
+        return orbitText("Toplam ","of ") + duration
+    }
+
+    var timerActionLabel:String {
+        if timer.ringing { return orbitText("Alarmı durdur","Stop alarm") }
+        if timer.running { return orbitText("Duraklat","Pause") }
+        if timer.paused { return orbitText("Devam et","Resume") }
+        return orbitText("Başlat","Start")
+    }
+
+    func toggleInstalledTimer() {
+        guard !isPreview else { return }
+        toggle()
+    }
+
+    var timerPresetsLocked:Bool { timer.running || timer.paused || timer.ringing }
+
     func choosePreset(_ m: Int) {
-        guard !isStudyMode, !timer.running, !timer.paused, !timer.ringing else { return }
+        guard !isStudyMode, !timerPresetsLocked else { return }
         reset()
         timer.configure(minutes:m)
     }
