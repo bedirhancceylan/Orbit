@@ -25,3 +25,18 @@ Her halka farklı bir süreyi gösterir. Örnekte haftalık hak tükendiği içi
 ---
 
 ← [Kampüs servisi](10-kampus-servisi.md) · [Tüm kartlar](../README.md#kartlar) · [Ağ etkinliği](12-ag-etkinligi.md) →
+
+## Aynı kartta Chat ve Claude
+
+<img src="../assets/cards/chat-claude.png" width="320" alt="Chat ve Claude için iki haftalık halka. Codex’in örnek kalan hakkı yüzde 42. Claude kendi kullanım sayfasını açar.">
+<img src="../assets/cards/codex-halkalar.png" width="320" alt="Tek sağlayıcıyla beş saatlik ve haftalık Codex kullanım halkaları.">
+
+*macOS · Örnek değerler*
+
+**AI Limitleri · Halkalar** kartında sağ üstteki üç noktayı aç. Birinci ve ikinci sağlayıcıyı seç. Kartını tek sağlayıcıya döndürmek için ikinci seçimi **Yok** yap.
+
+- Soldaki **Chat**, ChatGPT ile bağlandığın Codex hesabının haftalık kalan hakkıdır. Codex’in açıkladığı diğer dönemler için bu halkayı seç. Okla iki sağlayıcılı görünüme dön.
+- Sağdaki **Claude** kendi kullanım sayfasını açar. Bu bağlantıda Orbit hesabına erişmez ve bir yüzde çizmez.
+- Codex’in bordo dalgası kalan oranı gösterir. Hareketi Azalt açıkken su çizgisi sabittir. Dönem yayımlanmadıysa **—** görürsün.
+
+**English** · Open the three dots on the rings card. Choose a provider and an optional second provider. **Chat** shows your weekly Codex allowance. **Claude** opens your usage page in the browser. Select **None** as the second provider to return to a single account.

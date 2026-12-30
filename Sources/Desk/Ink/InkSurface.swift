@@ -362,8 +362,8 @@ struct InkSurface: View {
                         Text(percentage).font(.system(size:30,weight:.semibold)).monospacedDigit()
                     }
                 }.frame(width:104,height:110)
-                    .background(C.black.opacity(showingReset ? 0.76:(value.remaining ?? 0)>35 ? 0.46:0),in:Circle())
-                Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(i==0 ? C.mint:C.sky)
+                    .background(C.black.opacity(showingReset ? 0.76:(value.remaining ?? 0)>35 ? 0.16:0),in:Circle())
+                Text(value.label).font(.system(size:16,weight:.semibold)).foregroundStyle(LimitProvider.codex.ringTint)
             }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}

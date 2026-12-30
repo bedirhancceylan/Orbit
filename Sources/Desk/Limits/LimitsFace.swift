@@ -3,7 +3,7 @@ import SwiftUI
 private extension LimitProvider {
     var tint:Color {
         switch self {
-        case .codex:return Color.rgb(0x81b6ff)
+        case .codex:return Color.rgb(0xe47793)
         case .claude:return Color.rgb(0xf6a47d)
         case .cursor:return Color.rgb(0xb1a6ff)
         case .copilot:return Color.rgb(0x73e9c6)
@@ -234,10 +234,14 @@ struct LimitGauge: View {
 struct LimitSettings:View {
     @ObservedObject var tile:Tile
     var body:some View {
-        Picker(orbitText("Sağlayıcı","Provider"),selection:$tile.limitProvider) {
-            ForEach(LimitProvider.allCases){ provider in Text(provider.name).tag(provider) }
+        if tile.inkDesign == .limits {
+            RingSelection(tile:tile)
+        } else {
+            Picker(orbitText("Sağlayıcı","Provider"),selection:$tile.limitProvider) {
+                ForEach(LimitProvider.allCases){ provider in Text(provider.name).tag(provider) }
+            }
         }
-        if tile.limitProvider == .codex {
+        if tile.limitProvider == .codex || (tile.inkDesign == .limits && tile.alternateLimit == .codex) {
             Text(orbitText("Masaüstündeki karttan ChatGPT ile giriş yap. İmzalı Codex aracı, oturumu Orbit için ayrı olarak Anahtar Zinciri’nde saklar. Kart görünürken dakikada bir yenilenir.","Sign in with ChatGPT on the desktop card. The signed Codex tool stores a separate Orbit session in Keychain. Refreshes every minute while visible."))
         } else {
             Text(orbitText("Kullanım bilgileri sağlayıcının kendi sayfasında açılır. Giriş tarayıcıda yapılır. Orbit bu hesaba erişmez.","Usage opens on the provider’s website. You sign in in the browser. Orbit has no access to this account."))

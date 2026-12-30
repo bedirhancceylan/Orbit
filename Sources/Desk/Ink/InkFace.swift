@@ -342,7 +342,8 @@ private struct InkLimits:View {
     let visible:Bool
     @State private var client=UUID()
     @State private var confirmLogout=false
-    private var native:Bool {tile.limitProvider == .codex}
+    @State private var inspecting=false
+    private var native:Bool {tile.ringProviders.contains(.codex)}
     private var web:Bool {!native || session.failure == .missingCLI}
     private func state(at date:Date)->InkState {
         if web {return .empty(.limits,tile.limitProvider.name,action:LimitProvider.usageAction)}
@@ -353,11 +354,28 @@ private struct InkLimits:View {
         let text=session.busy ? orbitText("Bağlanıyor…","Connecting…"):orbitText("Codex kullanımını görüntüle","View Codex usage")
         return .empty(.limits,text,action:session.busy ? orbitText("İptal","Cancel"):orbitText("ChatGPT ile bağlan","Connect ChatGPT"))
     }
-    private func face(at date:Date)->some View {
-        InkMotion(state:state(at:date),visible:visible){_ in
-            if web {_ = NSWorkspace.shared.open(tile.limitProvider.dashboard)}
-            else if session.busy {session.cancel()}
-            else {session.perform(session.connected ? .refresh:.connect)}
+    private var primaryAction:String? {
+        if session.busy && session.reading == nil {return orbitText("İptal","Cancel")}
+        if session.failure == .missingCLI {return LimitProvider.usageAction}
+        if session.failure != nil {return orbitText("Yenile","Refresh")}
+        return session.connected ? nil:orbitText("Bağlan","Connect")
+    }
+    private func select(_ provider:LimitProvider) {
+        if provider != .codex || session.failure == .missingCLI {
+            _=NSWorkspace.shared.open(provider.dashboard)
+        } else if session.busy && session.reading == nil {session.cancel()}
+        else if !session.connected {session.perform(.connect)}
+        else if tile.ringProviders.count == 1 || session.reading == nil || session.failure != nil || session.reading?.isStale(at:.now)==true {session.perform(.refresh)}
+        else {inspecting.toggle()}
+    }
+    @ViewBuilder private func face(at date:Date)->some View {
+        if tile.ringProviders.count==2 && !inspecting {
+            PairedLimits(providers:tile.ringProviders,weekly:session.reading?.weekly(at:date),
+                         actionTitle:primaryAction,live:visible,select:select)
+        } else {
+            InkMotion(state:state(at:date),visible:visible){_ in
+                select(native ? .codex:tile.limitProvider)
+            }
         }
     }
     var body:some View {
@@ -365,7 +383,24 @@ private struct InkLimits:View {
             if visible,native,session.connected,let reading=session.reading {
                 TimelineView(.explicit(reading.displayDates())) {context in face(at:context.date)}
             } else {face(at:.now)}
-        }.contextMenu {
+        }.overlay(alignment:.topTrailing) {
+            if inspecting {
+                Button {inspecting=false} label:{Image(systemName:"chevron.backward").frame(width:28,height:28)}
+                    .buttonStyle(.plain).accessibilityLabel(orbitText("Geri","Back")).padding(6)
+            } else {
+                Menu {
+                    RingSelection(tile:tile)
+                    if native && session.connected {
+                        Divider()
+                        Button(orbitText("Yenile","Refresh")){session.perform(.refresh)}.disabled(session.busy)
+                        Button(orbitText("Oturumu kapat","Sign out")){confirmLogout=true}.disabled(session.busy)
+                    }
+                } label:{Image(systemName:"ellipsis").frame(width:26,height:26)}
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel(orbitText("Sağlayıcılar","Providers")).padding(7)
+            }
+        }.onChange(of:tile.ringProviders){_,_ in inspecting=false}
+        .contextMenu {
             if native,session.failure == .missingCLI {
                 Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}
                     .disabled(session.busy)

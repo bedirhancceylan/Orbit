@@ -161,26 +161,32 @@ struct InkDrawing {
         InkArtwork.shuttle(&g,in:CGRect(x:9+191*progress,y:78,width:115.32,height:63.24),time:time,progress:progress)
     }
     func quota(x:Double,level:Double?,right:Bool) {
-        let tint=right ? C.sky:C.mint
-        dot(x,72,56,tint.opacity(0.46));dot(x,72,54,C.black);dot(x,72,52,C.hex(right ? 0x11273c:0x112c2d))
-        guard let level, level>0 else{return}
-        let y=124-104*min(level,1)
+        let tint=C.hex(0xe47793)
+        let shadow=C.hex(0x501226)
+        let body=C.hex(0x8b1e3f)
+        dot(x,72,56,tint.opacity(0.60));dot(x,72,54,C.black);dot(x,72,52,C.hex(0x24131b))
+        guard let level,level.isFinite,level>0 else{return}
+        let height=104*min(level,1)
+        let y=124-height
         var g=ctx
         let circle=Path(ellipseIn:.init(x:x-52,y:20,width:104,height:104))
         g.clip(to:circle)
-        for i in 0..<3 {
+        let amplitude=min(4.6,min(height,104-height)*0.66)
+        for i in 0..<2 {
             var wave=Path()
-            let band=Double(i)
-            for j in stride(from:-54.0,through:54.0,by:2) {
-                let z=j*0.057+time*2.08*(i==1 ? -1:1)+band*2.7
-                let pt=CGPoint(x:x+j,y:y+sin(z)*5+cos(0.7*z)*2+band*3-3)
-                if j == -54 {wave.move(to:pt)} else {wave.addLine(to:pt)}
+            let phase=(right ? 1.4:0) + time*(2*Double.pi)/(i == 0 ? -3.8:2.4)
+            for j in stride(from:-54.0,through:54.0,by:1.5) {
+                let z=j*Double.pi/52+phase
+                let dy=amplitude*(sin(z)+0.26*sin(z*2-0.9))
+                let point=CGPoint(x:x+j,y:y+dy)
+                if j == -54 {wave.move(to:point)} else {wave.addLine(to:point)}
             }
-            g.opacity=i==2 ? 1:0.42
-            g.stroke(wave,with:.color(tint),lineWidth:1)
-            wave.addLine(to:.init(x:x+55,y:127));wave.addLine(to:.init(x:x-55,y:127))
-            g.fill(wave,with:gradient(y-2,124,[tint,C.hex(right ? 0x1f70d6:0x14a999),C.hex(right ? 0x103684:0x006566)]))
+            g.opacity=i==0 ? 0.55:1
+            var fill=wave
+            fill.addLine(to:.init(x:x+55,y:127));fill.addLine(to:.init(x:x-55,y:127))
+            g.fill(fill,with:gradient(y-5,124,[tint,body,shadow]))
+            if amplitude>0 {g.stroke(wave,with:.color(C.hex(0xffb0bd)),lineWidth:i==0 ? 0.8:1.25)}
         }
-        g.fill(circle,with:gradient(40,104,[.clear,C.black.opacity(0.53),.clear]))
+        g.fill(circle,with:gradient(40,104,[.clear,C.black.opacity(0.42),.clear]))
     }
 }
