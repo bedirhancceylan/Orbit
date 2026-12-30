@@ -64,6 +64,12 @@ Aynı depoyu yenilediğinde ilk sayfaya hangi kayıtların geldiğini gör. Bir 
 
 Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir kez veya seçtiğin aralıkla çalıştır.
 
+### [Dosya rafı ve hızlı erişim kartları](DosyaRafi.md) · macOS
+
+[<img src="assets/screens/dosya-rafi.png" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg üç ayrı satırda listeleniyor.">](DosyaRafi.md)
+
+Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle.
+
 <a name="hareket"></a>
 
 ## Hareketli örnek
