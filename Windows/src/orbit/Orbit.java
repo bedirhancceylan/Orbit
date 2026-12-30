@@ -256,6 +256,7 @@ public final class Orbit implements Gallery.Host {
         if(closing)return;
         closing=true;desktop.cancel();desktop.finishArrange();
         try{
+            TimeCards.checkpoint();
             writer.schedule(board.snapshot());
             writer.finishPending();
             if(!TimeCards.flushHistory())throw new IOException(Ui.t("Çalışma geçmişi kaydedilemedi."));

@@ -482,7 +482,7 @@ final class WindowsDesktop implements AWTEventListener {
             DesktopLayout.setLocked(t.data,!t.data.locked,lastScreens);select(Set.of());owner.changed();
             if(!t.data.locked)placementSettingsChanged();
         });
-        if(t.data.kind.equals("timer")&&!TimeCards.editing(t.view))entry.accept(t.data.compact?"Geniş · 2 × 1":"Kare · 1 × 1",()->{
+        if(t.data.kind.equals("timer")&&!TimeCards.editing(t.view))entry.accept(t.data.compact?Ui.t("Geniş · 2 × 1"):Ui.t("Kare · 1 × 1"),()->{
             if(!DesktopLayout.resizeTimer(t.data,installedItems(),screens(),icons)){
                 Toolkit.getDefaultToolkit().beep();return;
             }
@@ -497,8 +497,15 @@ final class WindowsDesktop implements AWTEventListener {
         for(int i=0;i<3;i++){int style=i;styles.add(names[i]).addActionListener(ev->{t.data.content.remove(Ink.flag);Ink.apply(t.view,false);t.data.surface=style;t.surface.style=style;t.surface.repaint();owner.changed();});}
         entry.accept(Ui.t("Geri al"),this::undo);
         popup.addSeparator();
-        entry.accept("Kartı kaldır…",()->{
-            if(JOptionPane.showConfirmDialog(t.window,"Bu kart ve ayarları kaldırılsın mı?","Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+        entry.accept(Ui.t("Kartı kaldır…"),()->{
+            if(TimeCards.removeActive(t.view)){
+                String[] options={Ui.t("Bitir ve kaldır"),Ui.t("Vazgeç")};
+                if(JOptionPane.showOptionDialog(t.window,Ui.t("Onayladığında geçen çalışma süresi kaydedilecek."),"Orbit",
+                        JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,options,options[1])!=0)return;
+                if(!TimeCards.closeStudy(t.view)){
+                    JOptionPane.showMessageDialog(t.window,Ui.t("Süre kaydedilemedi. Tekrar dene."),"Orbit",JOptionPane.WARNING_MESSAGE);return;
+                }
+            }else if(JOptionPane.showConfirmDialog(t.window,Ui.t("Bu kart ve ayarları kaldırılsın mı?"),"Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
             tiles.remove(t.window);owner.board.items.remove(t.data);selection.remove(t);undo=null;
             Cards.dispose(t.data.kind,t.view);t.window.dispose();reflow();owner.changed();owner.gallery.refresh();
         });

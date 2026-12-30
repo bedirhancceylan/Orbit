@@ -69,17 +69,20 @@ final class Ink {
         }
         petal.dispose();
     }
-    static void dial(Graphics2D g,int x,int y,double left,long value){
+    static double dialAngle(double left){return 2*Math.PI*Math.max(0,Math.min(1,left));}
+    static int dialTick(double left){return (int)Math.round(dialAngle(left)*30/Math.PI);}
+    static void dial(Graphics2D g,int x,int y,double left){
         Graphics2D d=(Graphics2D)g.create();d.translate(x,y);
+        int last=dialTick(left);
         for(int i=0;i<60;i++){
             d.setStroke(new BasicStroke(i%5==0?3:2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            d.setColor(i<left*60?orange:new Color(0x404247));
+            d.setColor(left>0&&i<=last?orange:new Color(0x404247));
             d.drawLine(0,-54,0,i%5==0?-40:-46);
             d.rotate(Math.PI/30);
         }
         d.setColor(new Color(0x161719));d.fillOval(-30,-30,60,60);
-        d.rotate(-value%60000*Math.PI/30000);
-        d.setColor(Color.WHITE);d.drawLine(0,10,0,-42);
+        d.rotate(dialAngle(left));
+        d.setColor(Color.WHITE);d.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));d.draw(new Line2D.Float(0,10,0,-42));
         d.setColor(orange);d.fillOval(-5,-5,10,10);d.dispose();
     }
     static void vinyl(Graphics2D g,BufferedImage cover,double angle){

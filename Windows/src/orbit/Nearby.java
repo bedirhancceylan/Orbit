@@ -45,16 +45,22 @@ final class Nearby {
         installEvents();
         changed();
     }
+    private void privacyChanged(){
+        boolean protect=blocked||asleep;
+        sampled=-1;
+        TimeCards.privacy(protect);
+        changed();
+    }
     private void installEvents(){
         if(!Desktop.isDesktopSupported())return;
         Desktop d=Desktop.getDesktop();
         if(d.isSupported(Desktop.Action.APP_EVENT_USER_SESSION))d.addAppEventListener(new UserSessionListener(){
-            public void userSessionDeactivated(UserSessionEvent e){blocked=true;changed();}
-            public void userSessionActivated(UserSessionEvent e){blocked=false;changed();}
+            public void userSessionDeactivated(UserSessionEvent e){blocked=true;privacyChanged();}
+            public void userSessionActivated(UserSessionEvent e){blocked=false;privacyChanged();}
         });
         if(d.isSupported(Desktop.Action.APP_EVENT_SYSTEM_SLEEP))d.addAppEventListener(new SystemSleepListener(){
-            public void systemAboutToSleep(SystemSleepEvent e){asleep=true;changed();}
-            public void systemAwoke(SystemSleepEvent e){asleep=false;changed();}
+            public void systemAboutToSleep(SystemSleepEvent e){asleep=true;privacyChanged();}
+            public void systemAwoke(SystemSleepEvent e){asleep=false;privacyChanged();}
         });
     }
     static int sample(Board board,long now){

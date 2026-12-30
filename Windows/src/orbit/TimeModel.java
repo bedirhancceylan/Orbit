@@ -1,6 +1,8 @@
 package orbit;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +17,10 @@ final class TimeModel {
     final TimeHistory history;
     private long started, carried;
     private String segment;
+    // The countdown uses a wall-clock deadline. Its local study log additionally requires observed activity.
+    private long observedFrom,lastObservation;
+    private boolean observing,shielded;
+    private static final long MAX_GAP=5000L;
     private boolean running, done;
     private int phase;
     private final List<Long> laps=new ArrayList<>();
@@ -99,6 +105,9 @@ final class TimeModel {
     boolean done() {return done;}
     boolean active() {return running || (!done && carried>0);}
     int phase() {return phase;}
+    String displayTopic(){
+        return focus&&data.getProperty("time.label","").isBlank()?Ui.t("Odak"):topic();
+    }
     String stage() {return studying()?"Odak":phase==7?"Uzun mola":"Mola";}
     List<Long> laps() {return Collections.unmodifiableList(laps);}
     private long lastSplit() {return laps.isEmpty()?0:laps.get(laps.size()-1);}
@@ -118,15 +127,51 @@ final class TimeModel {
         if (running && studying()) data.setProperty("time.segment",segment);
         else data.remove("time.segment");
     }
+    private String segmentId(){
+        String session=data.getProperty("time.session","");
+        return (session.isEmpty()?"":session+"/")+UUID.randomUUID();
+    }
     private void start(long now) {
         if (done) {done=false;carried=0;}
         started=now;
         running=true;
-        if (studying()) segment=UUID.randomUUID().toString();
+        if (studying()) {
+            segment=segmentId();
+            observedFrom=lastObservation=now;
+        }
+    }
+    void attach(long now,boolean hidden){
+        if(!focus)return;
+        observing=true;shielded=hidden;lastObservation=now;
+        // A restored timer may still be counting down. Its previous process was not observing the gap.
+        observedFrom=Math.max(started,now);
+        if(running&&studying()&&history.contains(segment))rotateSegment();
+    }
+    private void rotateSegment(){
+        segment=segmentId();
+        data.setProperty("time.segment",segment);
+    }
+    void observe(long now,boolean hidden){
+        if(!observing)return;
+        if(hidden!=shielded||now<lastObservation||now-lastObservation>MAX_GAP){
+            checkpoint(now);
+            shielded=hidden;
+        }
+        lastObservation=now;
+    }
+    void checkpoint(long now){
+        if(!observing)return;
+        var entry=activeEntry(now);
+        if(entry!=null){history.save(entry);rotateSegment();}
+        observedFrom=Math.max(started,now);
+        lastObservation=now;
     }
     TimeHistory.Entry activeEntry(long now) {
-        if (!running || !studying() || started>=now) return null;
-        return new TimeHistory.Entry(segment,started,Math.min(now,deadline()),topic());
+        if (!running || !studying() || shielded) return null;
+        long from=observing?observedFrom:started;
+        long confirmed=observing && now-lastObservation>MAX_GAP?lastObservation:now;
+        long to=Math.min(confirmed,deadline());
+        return from<to?new TimeHistory.Entry(segment,from,to,topic()):null;
     }
     private void stop(long now) {
         if (!running) return;
@@ -179,13 +224,15 @@ final class TimeHistory {
     private final Path path;
     private final Map<String,Entry> entries=new LinkedHashMap<>();
     private final Set<String> pending=new LinkedHashSet<>();
-    private boolean readError;
+    private final NavigableMap<Long,List<Entry>> ending=new TreeMap<>();
+    private long earliest=Long.MAX_VALUE;
+    private boolean readError,recheck;
 
     TimeHistory(Path directory) {
         path=directory==null ? null:directory.resolve("focus-history.tsv");
         if (path==null) return;
         try {
-            if (Files.exists(path)) try (var lines=Files.newBufferedReader(path,StandardCharsets.UTF_8)) {
+            if (!Files.notExists(path)) try (var lines=Files.newBufferedReader(path,StandardCharsets.UTF_8)) {
                 String line;
                 while ((line=lines.readLine())!=null) {
                     try {
@@ -193,11 +240,24 @@ final class TimeHistory {
                         if (p.length!=4) {readError=true;continue;}
                         long from=Long.parseLong(p[1]), to=Long.parseLong(p[2]);
                         if (from<0 || to<=from || to-from>86400000L) {readError=true;continue;}
-                        entries.put(p[0],new Entry(p[0],from,to,p[3]));
+                        if(p[0].isBlank()){readError=true;continue;}
+                        Entry row=new Entry(p[0],from,to,p[3]);
+                        if(!index(row)&&!row.equals(entries.get(row.id())))readError=true;
                     } catch (NumberFormatException invalid) {readError=true;}
                 }
             }
         } catch (IOException | SecurityException ex) {readError=true;}
+    }
+    private boolean index(Entry entry){
+        if(entries.putIfAbsent(entry.id(),entry)!=null)return false;
+        earliest=Math.min(earliest,entry.from());
+        ending.computeIfAbsent(entry.to(),k->new ArrayList<>()).add(entry);
+        return true;
+    }
+    boolean contains(String id){return entries.containsKey(id);}
+    long earliest(){return earliest;}
+    List<Entry> endingAfter(long start){
+        return ending.tailMap(start,false).values().stream().flatMap(Collection::stream).toList();
     }
     List<String> recent() {
         LinkedHashSet<String> names=new LinkedHashSet<>();
@@ -207,24 +267,72 @@ final class TimeHistory {
         return list.subList(0,Math.min(20,list.size()));
     }
     boolean warning() {return readError || !pending.isEmpty();}
+    boolean unreadable(){return readError;}
+    boolean pending(){return !pending.isEmpty();}
+    long recorded(String session){
+        return entries.values().stream().filter(e->e.id().startsWith(session+"/")).mapToLong(e->e.to()-e.from()).sum();
+    }
+    Entry unsaved(String session){
+        for(String key:pending)if(key.startsWith(session+"/"))return entries.get(key);
+        return null;
+    }
+    // Replaying a task snapshot never replaces an existing history row.
+    void enqueue(Entry item){
+        if(index(item))pending.add(item.id());
+        recheck=true;
+    }
     void save(Entry item) {
-        if (entries.putIfAbsent(item.id(),item)==null) pending.add(item.id());
+        if(index(item))pending.add(item.id());
         flush();
+    }
+    // A previous write can have reached the file just before an I/O error
+    // or a stale workspace snapshot. Never append a second logged interval.
+    private boolean reconcile(){
+        var disk=new TimeHistory(path.getParent());
+        for(Entry entry:disk.entries.values()){
+            if(!pending.contains(entry.id())){index(entry);continue;}
+            var queued=entries.get(entry.id());
+            if(queued.from()!=entry.from()||queued.to()!=entry.to())return false;
+            pending.remove(entry.id());
+        }
+        recheck=false;return true;
+    }
+    private void append(String line)throws IOException{
+        // Keep even a valid last record without its trailing newline intact.
+        // Roll a short write back to the last good boundary before a retry.
+        try(var channel=FileChannel.open(path,StandardOpenOption.CREATE,StandardOpenOption.READ,StandardOpenOption.WRITE)){
+            long size=channel.size();
+            if(size>0){
+                var last=ByteBuffer.allocate(1);
+                if(channel.read(last,size-1)!=1)throw new IOException();
+                if(last.get(0)!='\n')line="\n"+line;
+            }
+            var bytes=StandardCharsets.UTF_8.encode(line);
+            channel.position(size);
+            try{
+                while(bytes.hasRemaining())if(channel.write(bytes)<=0)throw new IOException();
+                channel.force(true);
+            }catch(IOException ex){
+                if(channel.position()==channel.size())channel.truncate(size);
+                throw ex;
+            }
+        }
     }
     boolean flush() {
         if (pending.isEmpty()) return true;
         if (path==null) return false;
         try {
             Files.createDirectories(path.getParent());
+            if(recheck&&!reconcile())return false;
             Iterator<String> it=pending.iterator();
             while (it.hasNext()) {
                 Entry e=entries.get(it.next());
                 String topic=e.topic().replaceAll("[\\r\\n\\t]"," ");
                 String line=e.id()+"\t"+e.from()+"\t"+e.to()+"\t"+topic+"\n";
-                Files.writeString(path,line,StandardCharsets.UTF_8,StandardOpenOption.CREATE,StandardOpenOption.APPEND);
+                append(line);
                 it.remove();
             }
-        } catch (IOException | SecurityException ignored) { /* retain unsaved rows for retry */ }
+        } catch (IOException | SecurityException ignored) { recheck=true; }
         return pending.isEmpty();
     }
     Map<String,Long> totals(LocalDate day,ZoneId zone,Collection<TimeModel> live,long now) {
