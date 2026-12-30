@@ -19,7 +19,7 @@ jobs:
       matrix:
         mac: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,8 +54,8 @@ jobs:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         run: bash .github/cards.sh 330 CardLanguageTests
       - name: Draw the sheets
-        if: matrix.mac == 'macos-26'
-        timeout-minutes: 10
+        if: always()
+        timeout-minutes: 14
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         run: bash .github/cards.sh 480 CardSheetTests/testExportCatalogueAndDesktopPairs
