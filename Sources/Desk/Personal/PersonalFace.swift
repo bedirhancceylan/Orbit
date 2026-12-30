@@ -10,7 +10,7 @@ enum PersonalSamples {
     static let sunPosition = 0.35
     static let files = ["Invoice.pdf", "Lake.jpg", "Ideas.md"]
     static let clipboard = ["See you at 6 by the lake", "example.org"]
-    static let audio = ("AirPods Pro","Bluetooth",62)
+    static var audio:(String,String,Int) {(orbitText("Kulaklık","Headphones"),"Bluetooth",62)}
     static let rates = FinanceExamples.rates
     static var rising:PersonalStock { PersonalStock.reading(FinanceExamples.stock.reading)! }
     static let falling = PersonalStock(code: "EX", unit: "USD", price: 211.40, percent: -1.22,

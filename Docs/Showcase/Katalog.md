@@ -36,6 +36,8 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 **Maçlar** kartında Atlas’ın Bora’yı 2–1 yendiğini, Nova ile Arda’nın maçının 19.30’da başlayacağını görürsün. **Yağış radarı** örneği İstanbul’u gösterir. Bu örnekler için konumunu paylaşman gerekmez.
 
+**Ses çıkışı** kartındaki örnek kulaklığın sesi %62’dir. Önizlemeyi açmak, bağlı aygıtını veya müzik çalarını değiştirmez.
+
 ## Aynı kartın farklı görünümlerini bul
 
 **Sayaç** yazdığında **Hazır süreli sayaç** ve **Kadranlı sayaç** birlikte görünür. **Sayaç kadran** yazarak ikinci kartı öne alabilirsin. İki tasarımı ayrı ayrı favorilerine ekleyebilirsin. Dili değiştirdiğinde favorilerin ve yerleşimin korunur.

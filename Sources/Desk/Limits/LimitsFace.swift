@@ -37,21 +37,12 @@ struct LimitsFace:View {
 
     var body:some View {
         if tile.isPreview {
-            // A gallery example must not instantiate the shared session.
-            VStack(alignment:.leading,spacing:24) {
-                Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.headline)
-                example(orbitText("5 saatlik","5 hours"),68,Metrics.cyan)
-                example(orbitText("Haftalık","Weekly"),42,Metrics.mint)
-            }.padding(22).allowsHitTesting(false).accessibilityHidden(true)
+            // Reuse the same local reset times and remaining amounts as the grid.
+            // No account or native progress view is needed for this illustration.
+            CatalogStudyArt(entry:.panel(.limits)).scaleEffect(1.2)
+                .allowsHitTesting(false).accessibilityHidden(true)
         } else {
             ActiveLimitsFace(tile:tile,session:session ?? .shared)
-        }
-    }
-
-    private func example(_ label:String,_ number:Double,_ tint:Color)->some View {
-        VStack(alignment:.leading,spacing:8) {
-            HStack {Text(label);Spacer();Text(LimitWindowDisplay.percentage(number)).bold()}
-            ProgressView(value:number,total:100).tint(tint)
         }
     }
 }

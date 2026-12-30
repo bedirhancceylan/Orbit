@@ -31,33 +31,40 @@ struct CatalogPersonalArt: View {
     private var aqua:Color { .rgb(0x81f4d2) }
     private var mist:Color { .rgb(0xb7bfcd) }
     private var output:some View {
-        VStack(alignment:.leading,spacing:11) {
+        let (name,transport,volume)=PersonalSamples.audio
+        return VStack(alignment:.leading,spacing:11) {
             HStack(alignment:.firstTextBaseline,spacing:6) {
-                Text(OrbitFormat.current.percent(64)).font(.system(size:30,weight:.bold,design:.rounded))
+                Text(OrbitFormat.current.percent(Double(volume))).font(.system(size:30,weight:.bold,design:.rounded))
                     .foregroundStyle(aqua)
                 Spacer()
-                Text(orbitText("Kulaklık","Headphones")).font(.system(size:15,weight:.semibold))
+                Text(name).font(.system(size:15,weight:.semibold))
             }
             Canvas { c,size in
                 let count=25
+                let filled=CGFloat(count)*CGFloat(volume)/100
                 let step=size.width/CGFloat(count)
                 for i in 0..<count {
                     let x=step*CGFloat(i)+1.5
                     let height=11+42*CGFloat(i)/24
                     let tone=Color(hue:0.52-0.116*Double(i)/24,saturation:0.64,brightness:0.97)
                     let mark=Path(roundedRect:CGRect(x:x,y:size.height-height,width:step-3,height:height),cornerRadius:3.8)
-                    if i<16 {
-                        c.fill(mark,with:.linearGradient(Gradient(colors:[tone, tone.opacity(0.68)]),
+                    let fraction=filled-CGFloat(i)
+                    if fraction>0 {
+                        var bar=c
+                        if fraction<1 {
+                            bar.clip(to:Path(CGRect(x:x,y:0,width:(step-3)*fraction,height:size.height)))
+                        }
+                        bar.fill(mark,with:.linearGradient(Gradient(colors:[tone, tone.opacity(0.68)]),
                             startPoint:.init(x:x,y:size.height-height),endPoint:.init(x:x,y:size.height)))
                     } else { c.stroke(mark,with:.color(Color.rgb(0x48565b)),lineWidth:1.2) }
-                    if i==15 {c.stroke(mark,with:.color(.white.opacity(0.78+Double(pulse)*0.22)),lineWidth:1+1.2*pulse)}
+                    if fraction>0 && fraction<=1 {c.stroke(mark,with:.color(.white.opacity(0.78+Double(pulse)*0.22)),lineWidth:1+1.2*pulse)}
                 }
             }.frame(height:56)
             HStack {
                 Image(systemName:"speaker.fill")
                 Spacer()
                 Image(systemName:"speaker.wave.3.fill")
-            }.font(.system(size:13,weight:.semibold)).foregroundStyle(mist)
+            }.overlay {Text(transport)}.font(.system(size:13,weight:.semibold)).foregroundStyle(mist)
         }.frame(width:276,height:138).frame(width:320,height:168)
     }
 
@@ -144,7 +151,6 @@ struct CatalogPersonalArt: View {
             switch variant {
             case .stage:
                 VStack(alignment:.leading,spacing:5) {
-                    Text("Music").font(.system(size:13,weight:.semibold)).foregroundStyle(aqua)
                     Text("Sunlit").font(.system(size:25,weight:.bold))
                     Text("Mira West").font(.system(size:15,weight:.medium)).foregroundStyle(mist)
                     HStack(spacing:17) {
@@ -782,17 +788,17 @@ struct StudioScenePoster: View {
     private var secondary: Color { .rgb(0xbcc7d7) }
 
     var body: some View {
+        let player=kind == .music || kind == .concert
         VStack(spacing:0) {
-            HStack(alignment:.firstTextBaseline) {
-                Text(title).font(.system(size:18,weight:.semibold))
-                Spacer()
-                if kind == .music || kind == .concert {
-                    Text("Music").font(.system(size:14,weight:.semibold)).foregroundStyle(mint)
-                }
-            }.frame(width:298,height:43)
+            if !player {
+                HStack(alignment:.firstTextBaseline) {
+                    Text(title).font(.system(size:18,weight:.semibold))
+                    Spacer()
+                }.frame(width:298,height:43)
+            }
             Group {
                 if kind == .music {
-                    PlayerSleeve().frame(width:190,height:190)
+                    PlayerSleeve().frame(width:210,height:210)
                         .clipShape(RoundedRectangle(cornerRadius:23,style:.continuous))
                 } else {
                     Canvas { ctx, size in
@@ -809,7 +815,7 @@ struct StudioScenePoster: View {
                         }
                     }
                 }
-            }.frame(width:324,height:kind == .landscape ? 238 : 202)
+            }.frame(width:324,height:kind == .landscape || player ? 238 : 202)
             switch kind {
             case .hourglass:
                 HStack(spacing:12) {

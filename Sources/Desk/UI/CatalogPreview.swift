@@ -25,9 +25,7 @@ struct CatalogPreview:View {
         case .shelf:return orbitText("Dosyalarını bırak ve önizle.","Drop files here to preview them.")
         case .lens:return orbitText("Bir görseldeki veya PDF’deki metni kopyala.","Copy text from an image or a PDF.")
         case .overlap:return orbitText("İki şehrin ortak çalışma saatini bul.","Find shared working hours in two cities.")
-        default:
-            if tile.panel == .limits {return orbitText("Kullanımını görmek için sağlayıcı hesabınla giriş yap.","Sign in to your provider to see your usage.")}
-            return nil
+        default:return nil
         }
     }
     private var header:some View {
