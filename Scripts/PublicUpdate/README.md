@@ -4,7 +4,11 @@ Orbit açıldığında ve altı saatte bir GitHub Releases kanalını denetler. 
 
 ## GitHub ile teslim
 
-[Orbit signed releases şablonunu](../Packaging/orbit-release.yml) iş akışlarını düzenlemeye yetkili bir hesapla `.github/workflows/orbit-release.yml` konumuna ekle. Şablon kendi başına yayın yapmaz. İş akışı yalnızca bu deponun `main` dalında çalışır. Kanal varsayılan olarak kapalıdır. Etkinleştirmeden önce iki platformda ilk güvenilen paketin dağıtımını planla. Eski sürümler yeni kanalı kendiliğinden edinemez.
+[Orbit signed releases](../../.github/workflows/orbit-release.yml) iş akışı, bu deponun `main` dalında uygulama veya paketleme kodu değiştiğinde çalışır. [Son çalıştırmaları](https://github.com/bedirhancceylan/Orbit/actions/workflows/orbit-release.yml) ve [yayınlanan paketleri](https://github.com/bedirhancceylan/Orbit/releases/latest) GitHub üzerinden inceleyebilirsin. `Scripts/Packaging` altındaki örnek dosya çalıştırılmaz.
+
+Eski sürümler yeni kanalı kendiliğinden edinemez. Bu sürümlerden geçişte ilk imzalı kanal paketini elle kur. Sonraki sürümleri Orbit içinden yükleyebilirsin.
+
+### Kanalı yeni bir ortamda yapılandırma
 
 1. Aynı Ed25519 anahtar çiftini iki platform için kullan. Depo değişkeni `ORBIT_UPDATE_PUBLIC_KEY` açık anahtarın Base64 karşılığıdır. `orbit-release` ortamının korumalı `ORBIT_UPDATE_SIGNING_KEY` sırrına 32 ham özel anahtar baytının Base64 karşılığını koy. Anahtarı repoya, pakete ya da günlüğe ekleme. Ortamı yalnızca güvenilir `main` sürümlerine aç.
 2. Depo değişkeni `ORBIT_RELEASE_ENABLED` değerini ancak kararlı yayınları etkinleştirirken `true` yap. Kod veya paketleme değiştiğinde, aynı çalıştırma numarasından iki platform için artan bir build üretilir. Windows ve Mac doğrulaması, imzalama ve güncel commit kontrolü başarılı olursa beş dosya tek bir GitHub Release olarak yayımlanır. Eski bir çalıştırma en son sürümün yerini alamaz.

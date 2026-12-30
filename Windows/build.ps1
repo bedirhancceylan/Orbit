@@ -72,6 +72,24 @@ function Test-OrbitImage([string] $App, [string] $Sandbox) {
     } finally { $child.Dispose() }
 }
 
+# jpackage and the extracted launcher can leave read-only files or short-lived
+# Windows handles. Only remove this run's private staging folders. Cleanup
+# must not mask an earlier compiler, test, or archive verification error.
+function Remove-OrbitBuildDirectory([string] $Directory) {
+    foreach ($delay in @(0, 250, 500, 1000, 2000, 4000)) {
+        if (-not [IO.Directory]::Exists($Directory)) { return }
+        if ($delay -gt 0) { Start-Sleep -Milliseconds $delay }
+        try {
+            Remove-Item -LiteralPath $Directory -Recurse -Force -ErrorAction Stop
+            return
+        } catch {
+            if ($delay -eq 4000 -and [IO.Directory]::Exists($Directory)) {
+                Write-Warning "Windows still holds a temporary Orbit build file after cleanup retries."
+            }
+        }
+    }
+}
+
 $work = Join-Path ([IO.Path]::GetTempPath()) ('Orbit-' + [Guid]::NewGuid().ToString('N'))
 [void](New-Item -ItemType Directory -Path $work)
 try {
@@ -145,9 +163,9 @@ try {
         if ([IO.File]::Exists($target)) {
             [IO.File]::Replace($candidate, $target, (Join-Path $stage 'old.zip'))
         } else { [IO.File]::Move($candidate, $target) }
-    } finally { [IO.Directory]::Delete($stage, $true) }
+    } finally { Remove-OrbitBuildDirectory $stage }
     Write-Host "Orbit $version - $count test programs and packaged self-test passed."
     Write-Host "dist/Orbit-Windows.zip  SHA256 $((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash)"
 } finally {
-    [IO.Directory]::Delete($work, $true)
+    Remove-OrbitBuildDirectory $work
 }
