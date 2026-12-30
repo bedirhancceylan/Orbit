@@ -39,6 +39,9 @@ enum ShelfMedia {
         guard let data=try? handle.read(upToCount:Int(info.st_size)+1),data.count==info.st_size else{throw Issue.invalid}
         return data
     }
+    static func acceptsPixels(width:Int,height:Int)->Bool {
+        width>0 && height>0 && width<=pixels/height && max(width,height)<=32_768
+    }
     static func image(_ data:Data,maxSide:Int)throws->CGImage {
         guard data.count<=fileLimit,maxSide>0,maxSide<=2400,
               let source=CGImageSourceCreateWithData(data as CFData,[kCGImageSourceShouldCache:false] as CFDictionary),
@@ -47,7 +50,7 @@ enum ShelfMedia {
               let metadata=CGImageSourceCopyPropertiesAtIndex(source,0,nil) as? [CFString:Any],
               let w=metadata[kCGImagePropertyPixelWidth] as? Int,let h=metadata[kCGImagePropertyPixelHeight] as? Int,
               w>0,h>0 else{throw Issue.invalid}
-        guard w<=pixels/h,max(w,h)<=32_768 else{throw Issue.size}
+        guard acceptsPixels(width:w,height:h) else{throw Issue.size}
         let options:[CFString:Any]=[kCGImageSourceCreateThumbnailFromImageAlways:true,
             kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceThumbnailMaxPixelSize:min(max(w,h),maxSide)]
         guard let result=CGImageSourceCreateThumbnailAtIndex(source,0,options as CFDictionary) else{throw Issue.invalid}
@@ -63,6 +66,7 @@ enum ShelfPacket {
         let data:Data
         let pages:Int
         let thumbnail:CGImage?
+        var lastThumbnail:CGImage?=nil
         var issue:Issue?
         var id:URL {url}
         var isPDF:Bool {url.pathExtension.lowercased()=="pdf"}
@@ -72,10 +76,11 @@ enum ShelfPacket {
     }
     static func scan(_ urls:[URL])->[Entry] {
         var result=[Entry](), remaining=byteLimit, count=0
-        for url in urls.prefix(ShelfItems.limit) where supports(url) {
+        for url in urls.prefix(ShelfItems.limit) {
             if Task.isCancelled {break}
             let row:Entry=autoreleasepool {
                 do {
+                    guard supports(url) else{throw Issue.unsupported}
                     guard count<documentLimit else{throw Issue.tooMany}
                     let data=try ShelfMedia.read(url,limit:remaining)
                     let record=try inspect(url:url,data:data)
@@ -98,15 +103,20 @@ enum ShelfPacket {
             return Entry(url:url,data:data,pages:1,thumbnail:try ShelfMedia.image(data,maxSide:100))
         }
         let doc=try pdf(data)
-        guard let page=doc.page(at:1) else{throw Issue.invalid}
-        let bounds=try box(page)
-        let ratio=100/max(bounds.width,bounds.height)
-        let preview=CGRect(x:0,y:0,width:bounds.width*ratio,height:bounds.height*ratio).integral
-        guard let ctx=CGContext(data:nil,width:Int(preview.width),height:Int(preview.height),bitsPerComponent:8,
-              bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{throw Issue.invalid}
-        ctx.setFillColor(CGColor(gray:1,alpha:1));ctx.fill(preview)
-        draw(page,on:ctx,in:preview)
-        return Entry(url:url,data:data,pages:doc.numberOfPages,thumbnail:ctx.makeImage())
+        func thumbnail(_ number:Int)throws->CGImage {
+            guard let page=doc.page(at:number) else{throw Issue.invalid}
+            let bounds=try box(page)
+            let ratio=180/max(bounds.width,bounds.height)
+            let preview=CGRect(x:0,y:0,width:bounds.width*ratio,height:bounds.height*ratio).integral
+            guard let ctx=CGContext(data:nil,width:Int(preview.width),height:Int(preview.height),bitsPerComponent:8,
+                  bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{throw Issue.invalid}
+            ctx.setFillColor(CGColor(gray:1,alpha:1));ctx.fill(preview)
+            draw(page,on:ctx,in:preview)
+            guard let image=ctx.makeImage() else{throw Issue.invalid}
+            return image
+        }
+        return try Entry(url:url,data:data,pages:doc.numberOfPages,thumbnail:thumbnail(1),
+                         lastThumbnail:doc.numberOfPages==1 ? nil:thumbnail(doc.numberOfPages))
     }
     private static func pdf(_ data:Data)throws->CGPDFDocument {
         guard let provider=CGDataProvider(data:data as CFData),let doc=CGPDFDocument(provider) else{throw Issue.invalid}
@@ -135,7 +145,8 @@ enum ShelfPacket {
         ctx.endPDFPage()
     }
     static func assemble(_ entries:[Entry])throws->Data {
-        guard !entries.isEmpty,entries.count<=documentLimit,entries.allSatisfy({$0.issue==nil && (1...pageLimit).contains($0.pages)}),
+        guard !entries.isEmpty,entries.count<=documentLimit,
+              entries.allSatisfy({$0.issue==nil && (1...pageLimit).contains($0.pages) && $0.data.count<=ShelfMedia.fileLimit}),
               entries.reduce(0,{$0+$1.pages})<=pageLimit,entries.reduce(0,{$0+$1.data.count})<=byteLimit else{throw Issue.tooMany}
         let sink=PacketSink()
         guard let consumer=sink.consumer(),let ctx=CGContext(consumer:consumer,mediaBox:nil,nil) else{throw Issue.invalid}
@@ -167,8 +178,10 @@ enum ShelfPacket {
               let check=CGPDFDocument(provider), check.numberOfPages==entries.reduce(0,{$0+$1.pages}) else{throw Issue.invalid}
         return sink.data
     }
-    static func writeNew(_ data:Data,to url:URL,sources:[URL])throws {
-        guard url.isFileURL,url.pathExtension.lowercased()=="pdf",ShelfItems.valid(url) != nil,
+    static func writeNew(_ data:Data,to url:URL,sources:[URL],
+                         write:(FileHandle,Data)throws->Void={try $0.write(contentsOf:$1)})throws {
+        try Task.checkCancellation()
+        guard !data.isEmpty,url.isFileURL,url.pathExtension.lowercased()=="pdf",ShelfItems.valid(url) != nil,
               !sources.contains(where:{$0.standardizedFileURL==url.standardizedFileURL}) else{throw Issue.destination}
         let folder=url.deletingLastPathComponent(),temporary=folder.appendingPathComponent(".orbit-"+UUID().uuidString)
         // Stage a private complete file. The final rename is exclusive even if
@@ -179,8 +192,11 @@ enum ShelfPacket {
         guard fd>=0 else{throw Issue.destination}
         let handle=FileHandle(fileDescriptor:fd,closeOnDealloc:true)
         do {
-            try handle.write(contentsOf:data)
+            try write(handle,data)
+            guard try handle.offset()==UInt64(data.count) else{throw Issue.destination}
+            try handle.synchronize()
             try handle.close()
+            try Task.checkCancellation()
             let status=temporary.withUnsafeFileSystemRepresentation {from in
                 url.withUnsafeFileSystemRepresentation {to -> Int32 in
                     guard let from,let to else{return -1}
@@ -213,5 +229,65 @@ private final class PacketSink {
         let result=CGDataConsumer(info:retained.toOpaque(),cbks:&callbacks)
         if result==nil {retained.release()}
         return result
+    }
+}
+
+extension ShelfPacket {
+    /// Selection and order belong to this review, never to the dock. Each
+    /// row is an immutable source snapshot. Reordering needs no disk access.
+    struct Review {
+        let rows:[Entry]
+        private(set) var included=[Entry]()
+        private(set) var focusID:URL?
+        private(set) var acknowledged=false
+
+        init(_ entries:[Entry]) {
+            rows=entries
+            for entry in entries where mayInclude(entry) {included.append(entry)}
+            focusID=included.first?.id
+        }
+        var pages:Int {included.reduce(0){$0+$1.pages}}
+        var excluded:[Entry] {rows.filter{entry in !included.contains(where:{$0.id==entry.id})}}
+        var focused:Entry? {included.first{$0.id==focusID}}
+        var ready:Bool {!included.isEmpty && (excluded.isEmpty || acknowledged)}
+        func mayInclude(_ entry:Entry)->Bool {
+            entry.issue==nil && (1...pageLimit).contains(entry.pages) && pages+entry.pages<=pageLimit &&
+                (1...ShelfMedia.fileLimit).contains(entry.data.count) &&
+                included.reduce(0,{$0+$1.data.count})+entry.data.count<=byteLimit &&
+                included.count<documentLimit && !included.contains(where:{$0.id==entry.id})
+        }
+        func range(for id:URL)->ClosedRange<Int>? {
+            var first=1
+            for entry in included {
+                if entry.id==id {return first...(first+entry.pages-1)}
+                first+=entry.pages
+            }
+            return nil
+        }
+        mutating func focus(_ id:URL) {
+            guard included.contains(where:{$0.id==id}) else{return}
+            focusID=id
+        }
+        mutating func toggle(_ id:URL) {
+            if let index=included.firstIndex(where:{$0.id==id}) {
+                included.remove(at:index)
+                if focusID==id {focusID=included.first?.id}
+            } else if let entry=rows.first(where:{$0.id==id}),mayInclude(entry) {
+                included.append(entry)
+                focusID=entry.id
+            } else {return}
+            acknowledged=false
+        }
+        func canMove(by direction:Int)->Bool {
+            guard direction==1 || direction == -1,
+                  let index=included.firstIndex(where:{$0.id==focusID}) else{return false}
+            return included.indices.contains(index+direction)
+        }
+        mutating func move(by direction:Int) {
+            guard canMove(by:direction),let index=included.firstIndex(where:{$0.id==focusID}) else{return}
+            included.swapAt(index,index+direction)
+            acknowledged=false
+        }
+        mutating func acceptExclusions() {acknowledged = !included.isEmpty && !excluded.isEmpty}
     }
 }

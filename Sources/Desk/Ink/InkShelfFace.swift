@@ -118,7 +118,7 @@ struct InkShelfFace:View {
             if let current,ShelfMedia.isImage(current) {
                 Button(orbitText("Palet","Palette")) {action(.palette)}
             }
-            if items.urls.contains(where:ShelfPacket.supports) {
+            if !items.urls.isEmpty {
                 Button(orbitText("PDF Paketi…","PDF Packet…")) {action(.packet)}
             }
             if items.urls.count>1 {
