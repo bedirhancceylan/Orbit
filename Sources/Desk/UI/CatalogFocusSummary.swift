@@ -143,8 +143,8 @@ struct CatalogFocusSummary: View {
 
     // Keep the catalogue's waning gibbous view. The next new and full moons
     // share the illustration's reference day and Istanbul time zone.
-    private static let lunarInstant = Date(timeIntervalSince1970: 1_798_406_340)
-    private static let phase = ClockMoon(lunarInstant).phase
+    private static let lunarInstant = CatalogMoonExample.instant
+    private static let phase = CatalogMoonExample.phase
     private static let upcomingNew = ClockMoon.next(0, after: lunarInstant)
     private static let upcomingFull = ClockMoon.next(0.5, after: lunarInstant)
 
@@ -157,7 +157,7 @@ struct CatalogFocusSummary: View {
     }
 
     private var moon: some View {
-        let light = (1 - cos(2 * Double.pi * Self.phase)) * 50
+        let light = CatalogMoonExample.illuminated
         return VStack(spacing: 9) {
             HStack(spacing: 15) {
                 SummaryMoon(fraction: Self.phase, south: false)
@@ -304,17 +304,7 @@ struct CatalogFocusSummary: View {
     }
 
     private var lens: some View {
-        HStack(spacing: 16) {
-            SummaryScan()
-            VStack(alignment: .leading, spacing: 7) {
-                Text(orbitText("47 kelime", "47 words"))
-                    .font(.system(size: 23, weight: .semibold)).foregroundStyle(rose)
-                Text(orbitText("Tasarım taslağı", "Design draft"))
-                    .font(.system(size: 16, weight: .medium))
-                Text(orbitText("Yarın ", "Tomorrow ") + format.time(Date(timeIntervalSince1970: 36_000), zone: .gmt))
-                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(muted)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }
+        CatalogScanResult()
     }
 
     // MARK: - Time windows
@@ -684,7 +674,9 @@ private struct SummaryLandscape:View {
 
 // CatalogInkArt’s optical scanner. No document is opened or read.
 private struct SummaryScan: View {
-    private let center: CGFloat = 83
+    @Environment(\.catalogPulse) private var pulse
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var center: CGFloat { reduceMotion ? 83 : 83 - 35 * pulse }
     private let light=Color.rgb(0xff829d)
     var body:some View {
         ZStack {
@@ -790,5 +782,31 @@ private struct SummarySharedTrack: View {
             canvas.fill(shape, with: .color(mint.opacity(0.25)))
             canvas.stroke(shape, with: .color(.white.opacity(0.78)), lineWidth: 1.5)
         }.accessibilityHidden(true)
+    }
+}
+
+enum CatalogMoonExample {
+    static let instant = Date(timeIntervalSince1970: 1_798_406_340)
+    static let phase = ClockMoon(instant).phase
+    static let illuminated = (1 - cos(2 * Double.pi * phase)) * 50
+}
+
+/// The text and page belong to a fixed OCR sample. No reminder is scheduled.
+struct CatalogScanResult: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            SummaryScan()
+            VStack(alignment: .leading, spacing: 6) {
+                Text(orbitText("Tasarım taslağı", "Design draft"))
+                    .font(.system(size: 16, weight: .semibold))
+                Text(orbitText("1. sayfa", "Page 1"))
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Color.rgb(0xbbc2cf))
+                Text(orbitText("47 kelime", "47 words"))
+                    .font(.system(size: 23, weight: .semibold)).foregroundStyle(Color.rgb(0xff839d))
+                    .padding(.vertical, 2)
+                Text(orbitText("“Yarın 10.00”", "“Tomorrow 10 AM”"))
+                    .font(.system(size: 14, weight: .medium))
+            }.lineLimit(1).minimumScaleFactor(0.9).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }

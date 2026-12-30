@@ -114,8 +114,8 @@ extension CatalogSummaryGroup {
             return orbitText("30 dakika boş. Odak süresi 25 dakika.",
                              "30 minutes free. The focus session lasts 25 minutes.")
         case "ink.lens":
-            return orbitText("47 kelime okundu. Tasarım taslağı. Yarın saat 10.00.",
-                             "47 words recognized. Design draft. Tomorrow at 10 AM.")
+            return orbitText("Tasarım taslağı, 1. sayfa. 47 kelime okundu. Metinde “Yarın saat 10.00” yazıyor.",
+                             "Design draft, page 1. 47 words recognized. The text reads “Tomorrow at 10 AM”.")
         case "ink.overlap":
             return orbitText("İstanbul’da 17.30 ile 18.00, Londra’da 14.30 ile 15.00. Ortak süre 30 dakika.",
                              "5:30 to 6 PM in Istanbul and 2:30 to 3 PM in London. A 30-minute overlap.")

@@ -31,11 +31,11 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 Uzun bir indirme için süre ayır. Mac’in boşta uykuya geçmesini geçici olarak önle. Gerektiğinde süreyi uzat veya durdur.
 
-### [Kart ekle · 96 örnek görünüm](KatalogOrnekleri.md) · macOS
+### [Kart ekle · 116 Mac ve 47 Windows görünümü](KartGorunumleri.md)
 
-[<img src="assets/screens/katalog-ornek-m079-tr.webp" width="320" alt="2,50 avro örnek kurla 2,85 ABD doları ediyor.">](KatalogOrnekleri.md)
+[<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Boşluğum · Kullanılabilir pencere, seçilen odak ve derse kalan pay">](KartGorunumleri.md) [<img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">](KartGorunumleri.md)
 
-*Türkçe ve İngilizce · [Kartları örnek verilerle karşılaştır](KatalogOrnekleri.md)*
+*SwiftUI ve Swing · Örnek veriler · [96 Mac ayrıntısı](KatalogOrnekleri.md)*
 
 ## [Yakınlar](cards/yakinlar.md) · macOS ve Windows
 

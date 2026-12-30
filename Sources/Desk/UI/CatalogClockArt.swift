@@ -5,11 +5,12 @@ import SwiftUI
 struct CatalogClockArt:View {
     let entry:CatalogEntry
     @Environment(\.catalogPulse) private var pulse
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var body:some View {
         switch entry {
         case .tool(let kind):
             let format=OrbitFormat.current
-            let emphasis=pulse
+            let emphasis=kind == .moon && reduceMotion ? 0 : pulse
             Canvas {context,_ in
                 ClockIllustration(canvas:context,format:format,pulse:emphasis).draw(kind)
             }.frame(width:320,height:168).accessibilityHidden(true).allowsHitTesting(false)
@@ -450,19 +451,23 @@ private struct ClockIllustration {
               297,138,22,coral,.medium,.trailing)
     }
     private func moon() {
-        let instant=fixture(28)
-        let phase=ClockMoon(instant).phase
+        let phase=CatalogMoonExample.phase
         let r=55.0
-        glow(81,84,80,muted.opacity(0.24+0.12*Double(pulse)))
+        glow(81,84,80,muted.opacity(0.24))
         var c=canvas
         c.translateBy(x:81,y:84)
         if phase>0.5 {c.scaleBy(x:-1,y:1)}
         c.fill(Path(ellipseIn:CGRect(x:-r,y:-r,width:2*r,height:2*r)),with:.color(.rgb(0x272e45)))
         var lit=Path()
         lit.addArc(center:.zero,radius:r,startAngle:.degrees(-90),endAngle:.degrees(90),clockwise:false)
+        var terminator=Path()
         for n in 0...98 {
             let a=Double(n)*Double.pi/98
-            lit.addLine(to:.init(x:r*sin(a)*cos(phase*2*Double.pi),y:r*cos(a)))
+            let boundary=CGPoint(x:r*sin(a)*cos(phase*2*Double.pi),y:r*cos(a))
+            lit.addLine(to:boundary)
+            if pulse>0 {
+                if n==0 {terminator.move(to:boundary)} else {terminator.addLine(to:boundary)}
+            }
         }
         lit.closeSubpath()
         c.fill(lit,with:.linearGradient(Gradient(colors:[light,.rgb(0xd9d6bb)]),
@@ -473,8 +478,21 @@ private struct ClockIllustration {
             let radius=Double(i%7+1)*1.6
             c.fill(Path(ellipseIn:CGRect(x:x-radius,y:y-radius,width:2*radius,height:2*radius)),with:.color(.gray.opacity(0.17)))
         }
+        if pulse>0 {
+            // Reuse the exact terminator, clipped to the illuminated side.
+            let band=terminator.trimmedPath(from:0.035,to:0.965)
+            let core=terminator.trimmedPath(from:0.08,to:0.92)
+            let alpha=Double(min(1,pulse))
+            let violet=Color.rgb(0x7663bf)
+            c.stroke(band,with:.color(violet.opacity(0.13*alpha)),
+                     style:.init(lineWidth:16,lineCap:.round,lineJoin:.round))
+            c.stroke(core,with:.color(violet.opacity(0.27*alpha)),
+                     style:.init(lineWidth:8,lineCap:.round,lineJoin:.round))
+            c.stroke(core,with:.color(.white.opacity(0.96*alpha)),
+                     style:.init(lineWidth:3.5,lineCap:.round,lineJoin:.round))
+        }
         label(tr("Küçülen şişkin ay","Waning gibbous"),153,39,15,muted,.medium,maxWidth:149)
-        label(format.percent((1-cos(2*Double.pi*phase))*50,digits:1),151,78,38,light,.medium,maxWidth:150)
+        label(format.percent(CatalogMoonExample.illuminated,digits:1),151,78,38,light,.medium,maxWidth:150)
         label(tr("İstanbul","Istanbul"),153,122,16,violet,.medium,maxWidth:144)
     }
     private func sun() {

@@ -103,6 +103,19 @@ final class CatalogSummaryTests:XCTestCase {
         }
     }
 
+    @MainActor func testMoonIlluminationAndScanExcerptMatchTheVisibleResult() {
+        XCTAssertEqual(CatalogMoonExample.illuminated,80,accuracy:0.049)
+        let saved=OrbitLanguage.english
+        defer { OrbitLanguage.english=saved }
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            let scan=CatalogSummaryGroup.spokenResult(.ink(.lens))
+            let phrases=english ? ["Design draft","page 1","47 words","Tomorrow at 10 AM"]
+                                : ["Tasarım taslağı","1. sayfa","47 kelime","Yarın saat 10.00"]
+            for phrase in phrases { XCTAssertTrue(scan.contains(phrase),scan) }
+        }
+    }
+
     @MainActor func testTimerShuttleAndClockExamplesUseTheDisplayedValues() throws {
         let saved=OrbitLanguage.english
         defer {OrbitLanguage.english=saved}

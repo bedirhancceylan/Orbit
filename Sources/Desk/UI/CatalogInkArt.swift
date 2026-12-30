@@ -458,31 +458,7 @@ struct CatalogInkArt: View {
     }
 
     private var lens: some View {
-        ZStack {
-            CatalogLensSheet().position(x: 70, y: 84)
-            VStack(alignment: .leading, spacing: 15) {
-                Text(orbitText("Metin Merceği", "Text Lens")).foregroundStyle(C.hex(0xffafbb))
-                    .font(.system(size: 15, weight: .semibold))
-                Text(orbitText("47 kelime", "47 words")).font(.system(size: 26, weight: .semibold))
-                HStack(spacing: 7) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "doc.on.doc")
-                        Text(orbitText("Kopyala", "Copy"))
-                    }.foregroundStyle(C.black).frame(width: 114, height: 34)
-                        .background(C.hex(0xffafbb), in: Capsule())
-                    Image(systemName: "eye.fill").frame(width: 34, height: 34)
-                        .background(C.hex(0x242529), in: Circle())
-                }.font(.system(size: 15, weight: .semibold)).padding(.top, 12)
-            }.lineLimit(1).minimumScaleFactor(0.74)
-                .frame(width: 164, alignment: .leading).position(x: 218, y: 82)
-        }.overlay {
-            Text(orbitText("Not", "Note")).font(.system(size: 11.5, weight: .semibold, design: .serif))
-                    .foregroundStyle(C.hex(0x542335))
-                    .frame(width: 38, height: 16).background(C.gold.opacity(0.17 + 0.53 * emphasis), in: RoundedRectangle(cornerRadius: 3))
-                    .background(C.hex(0xffd8ca), in: RoundedRectangle(cornerRadius: 3))
-                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(C.hex(0xd34b70).opacity(0.16 + 0.84 * emphasis), lineWidth: 1 + pulse))
-                    .rotationEffect(.degrees(7)).position(x: 67, y: 77)
-            }
+        CatalogScanResult().padding(.horizontal, 20)
     }
 }
 
@@ -642,59 +618,6 @@ private struct CatalogLandscape:View {
 }
 
 
-
-private struct CatalogLensSheet: View {
-    private let center: CGFloat = 83
-    private let light=Color.rgb(0xff829d)
-    var body:some View {
-        ZStack {
-            RoundedRectangle(cornerRadius:11)
-                .fill(LinearGradient(colors:[Color.rgb(0xf66284),Color.rgb(0x803764),Color.rgb(0x310f39)],
-                                     startPoint:.topLeading,endPoint:.bottomTrailing))
-                .frame(width:76,height:95).rotationEffect(.degrees(-13)).offset(x:-3,y:3)
-            RoundedRectangle(cornerRadius:10)
-                .fill(LinearGradient(colors:[Color.rgb(0xfff9ed),Color.rgb(0xffd8ca),Color.rgb(0xcf637b)],
-                                     startPoint:.topLeading,endPoint:.bottomTrailing))
-                .overlay(alignment:.topLeading){
-                    VStack(alignment:.leading,spacing:6){
-                        HStack(alignment:.top,spacing:6){
-                            Text("Aa").font(.system(size:21,weight:.bold,design:.serif)).tracking(-1)
-                            VStack(alignment:.leading,spacing:4){
-                                Capsule().frame(width:19,height:3)
-                                Capsule().frame(width:16,height:3)
-                            }.padding(.top,7)
-                        }
-                        ForEach(0..<6,id:\.self){index in
-                            Capsule().frame(width:[53,49,36,53,46,31][index],height:3.3)
-                        }
-                    }.foregroundStyle(Color.rgb(0x542335)).padding(11)
-                }
-                .frame(width:77,height:104)
-                .shadow(color:.black.opacity(0.34),radius:5,y:3).rotationEffect(.degrees(7)).offset(x:4)
-            Canvas{ctx,size in
-                for i in [0,1] { for j in [0,1] {
-                    var corner=ctx
-                    corner.translateBy(x:i==0 ? 3:109,y:j==0 ? 4:128)
-                    corner.scaleBy(x:i==0 ? 1:-1,y:j==0 ? 1:-1)
-                    var p=Path();p.move(to:CGPoint(x:0,y:15))
-                    p.addLine(to:CGPoint(x:0,y:7))
-                    p.addQuadCurve(to:CGPoint(x:7,y:0),control:CGPoint.zero)
-                    p.addLine(to:CGPoint(x:15,y:0))
-                    corner.stroke(p,with:.color(light),style:StrokeStyle(lineWidth:3,lineCap:.round))
-                }}
-            }
-            ZStack {
-                LinearGradient(colors:[.clear,light.opacity(0.68),.clear],startPoint:.top,endPoint:.bottom)
-                    .frame(width:116,height:32)
-                    .mask(LinearGradient(colors:[.clear,.white,.white,.white,.clear],startPoint:.leading,endPoint:.trailing))
-                    .blendMode(.plusLighter)
-                Capsule().fill(.white).frame(width:105,height:2)
-                    .shadow(color:.red,radius:2).shadow(color:light,radius:6)
-                Circle().fill(.white).frame(width:5).offset(x:-51)
-            }.position(x:56,y:center)
-        }.frame(width:112,height:132)
-    }
-}
 
 private struct CatalogSharedTrack: View {
     let day: OverlapDay

@@ -1,12 +1,18 @@
 # Kart ekle · Örnek veriler
 
-**macOS · Kart önizlemeleri** · [Kart dizini](README.md#kartlar) · [English](#english)
+**macOS** · [Kart dizini](README.md#kartlar) · [Mac ve Windows görünümleri](KartGorunumleri.md) · [English](#english)
 
 <img src="assets/screens/katalog-ornek-m008-tr.webp" width="320" alt="1 avro, 1,1389 ABD doları, 0,8552 sterlin veya 0,9284 İsviçre frangı."> <img src="assets/screens/katalog-ornek-m079-tr.webp" width="320" alt="18 Aralık kuru ile 2,50 avro, 2,85 ABD doları.">
 
-*Bu rehberde 96 kartın Türkçe ve İngilizce önizlemeleri yer alıyor. Görseller örnek verilerle hazırlandı.*
+*SwiftUI görsellerinde örnek veriler kullanıldı. Önizleme gerçek bir işlem başlatmaz.*
 
 Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronun üç para birimindeki karşılığını gör. **Döviz çevir** aynı kurla 2,50 avroyu **2,85 ABD dolarına** çevirir.
+
+## İlk bakışta
+
+Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi Azalt** açıkken aynı sonucu sabit görürsün. Yeni kartlar koyu görünümle başlar. Kaydettiğin görünüm korunur.
+
+**Boşluğum** örneğinde 14.00 ile 14.30 arasında 25 dakika odaklanabilirsin. 14.32’deki dersten önce iki dakika hazırlık payı ayrılmıştır. **Mola hatırlatıcısı** göz molasını 20 dakikada bir, ayağa kalkmayı 50 dakikada bir hatırlatır. **Uyku seçenekleri** örneğinde Mac 30 dakika uyanık kalırken ekran uyuyabilir.
 
 ## Bir site, iki farklı sonuç
 
@@ -112,7 +118,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Dünya haritası · Ay evreleri**
 
-<img src="assets/screens/katalog-ornek-m096-tr.webp" width="320" alt="İstanbul’da saat 05.39. New York’ta bir önceki gün 21.39."> <img src="assets/screens/katalog-ornek-m097-tr.webp" width="320" alt="İstanbul’da 7 Ocak yeni ay, 22 Ocak dolunay.">
+<img src="assets/screens/katalog-ornek-m096-tr.webp" width="320" alt="İstanbul’da saat 05.39. New York’ta bir önceki gün 21.39."> <img src="assets/screens/katalog-ornek-m097-tr.webp" width="320" alt="İstanbul’da küçülen şişkin ay, yüzde 80 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay.">
 
 **Güneş saatleri · Bugünün Üçü · kitaplar**
 
@@ -128,7 +134,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Boşluğum · Metin Merceği**
 
-<img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="30 dakika boş. Odak süresi 25 dakika."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="47 kelime okundu. Tasarım taslağı. Yarın saat 10.00.">
+<img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="30 dakika boş. Odak süresi 25 dakika."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="Tasarım taslağı, 1. sayfa. 47 kelime okundu. Metinde “Yarın 10.00” yazıyor.">
 
 **Ortak Saat**
 
@@ -158,7 +164,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Hava özeti · Hava kirleticileri**
 
-<img src="assets/screens/katalog-ornek-m030-tr.webp" width="320" alt="Rettenberg, 28 derece. Hissedilen sıcaklık 26 derece."> <img src="assets/screens/katalog-ornek-m031-tr.webp" width="320" alt="Rettenberg’de Avrupa hava kalitesi endeksi 34.">
+<img src="assets/screens/katalog-ornek-m030-tr.webp" width="320" alt="Rettenberg, 28 derece. Hissedilen sıcaklık 26 derece."> <img src="assets/screens/katalog-ornek-m031-tr.webp" width="320" alt="Rettenberg’de saat 10.00. Avrupa hava kalitesi endeksi 34. PM 2,5 metreküpte 10 mikrogram. PM 10 metreküpte 16 mikrogram.">
 
 **Radar geçmişi · Yerel sunucular**
 
@@ -166,7 +172,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Ağ özeti · Polen tahmini**
 
-<img src="assets/screens/katalog-ornek-m069-tr.webp" width="320" alt="Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor."> <img src="assets/screens/katalog-ornek-m078-tr.webp" width="320" alt="Rettenberg’de huş poleni, 25 Aralık’ta metreküpte 38, 26 Aralık’ta 34, 27 Aralık’ta 22 tane.">
+<img src="assets/screens/katalog-ornek-m069-tr.webp" width="320" alt="Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor."> <img src="assets/screens/katalog-ornek-m078-tr.webp" width="320" alt="Rettenberg’de metreküp başına en yüksek polen sayıları. 25 Aralık’ta huş 38, çimen 6, kızılağaç 0. 26 Aralık’ta huş 34, çimen 4, kızılağaç 0. 27 Aralık’ta huş 22, çimen 8, kızılağaç 0.">
 
 **Seans grafiği · Kripto fiyatı**
 
@@ -254,9 +260,15 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 <img src="assets/screens/katalog-ornek-m008-en.webp" width="320" alt="1 euro equals 1.1389 US dollars, 0.8552 British pounds or 0.9284 Swiss francs."> <img src="assets/screens/katalog-ornek-m079-en.webp" width="320" alt="At the December 18 exchange rate, 2 euros and 50 cents is 2 US dollars and 85 cents.">
 
-*This guide shows 96 card previews in Turkish and English. The images use sample data.*
+*These SwiftUI previews use sample data. Viewing one does not start an action.*
 
 Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro buys in three currencies. **Currency Converter** uses the same rate to convert 2.50 euros to **2.85 US dollars**.
+
+### At a glance
+
+When a card comes into view, its indicator moves once and settles. **Reduce Motion** shows the same result immediately. New cards start with a dark appearance. Your saved choices stay in place.
+
+In **Focus Window**, a 25-minute session fits between 2:00 and 2:30 PM. Two minutes are set aside before the 2:32 PM class. **Break Reminder** shows the intervals for eye and standing breaks. In **Sleep Controls**, the Mac can stay awake for 30 minutes while the screen is allowed to sleep.
 
 ### One site, two different results
 
@@ -362,7 +374,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 **World Map · Moon Phases**
 
-<img src="assets/screens/katalog-ornek-m096-en.webp" width="320" alt="5:39 AM in Istanbul. 9:39 PM the previous day in New York."> <img src="assets/screens/katalog-ornek-m097-en.webp" width="320" alt="Istanbul, new moon on January 7 and full moon on January 22.">
+<img src="assets/screens/katalog-ornek-m096-en.webp" width="320" alt="5:39 AM in Istanbul. 9:39 PM the previous day in New York."> <img src="assets/screens/katalog-ornek-m097-en.webp" width="320" alt="Istanbul, waning gibbous, 80 percent illuminated. New moon on January 7 and full moon on January 22.">
 
 **Sunrise & Sunset · Today’s Three · Books**
 
@@ -378,7 +390,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 **Focus Window · Text Lens**
 
-<img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="30 minutes free. The focus session lasts 25 minutes."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="47 words recognized. Design draft. Tomorrow at 10 AM.">
+<img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="30 minutes free. The focus session lasts 25 minutes."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="Design draft, page 1. 47 words recognized. The text reads “Tomorrow 10 AM”.">
 
 **Shared Hours**
 
@@ -408,7 +420,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 **Weather Summary · Air Pollutants**
 
-<img src="assets/screens/katalog-ornek-m030-en.webp" width="320" alt="Rettenberg, 28 degrees Celsius. Feels like 26."> <img src="assets/screens/katalog-ornek-m031-en.webp" width="320" alt="European air quality index for Rettenberg, 34.">
+<img src="assets/screens/katalog-ornek-m030-en.webp" width="320" alt="Rettenberg, 28 degrees Celsius. Feels like 26."> <img src="assets/screens/katalog-ornek-m031-en.webp" width="320" alt="Rettenberg at 10 AM. European air quality index 34. PM 2.5 is 10 micrograms per cubic meter. PM 10 is 16 micrograms per cubic meter.">
 
 **Radar History · Local Servers**
 
@@ -416,7 +428,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 **Network Summary · Pollen Forecast**
 
-<img src="assets/screens/katalog-ornek-m069-en.webp" width="320" alt="Receiving 1 megabyte per second and sending 0.3 megabytes per second."> <img src="assets/screens/katalog-ornek-m078-en.webp" width="320" alt="Rettenberg birch pollen, 38 grains per cubic meter on December 25, 34 on December 26 and 22 on December 27.">
+<img src="assets/screens/katalog-ornek-m069-en.webp" width="320" alt="Receiving 1 megabyte per second and sending 0.3 megabytes per second."> <img src="assets/screens/katalog-ornek-m078-en.webp" width="320" alt="Peak pollen counts in Rettenberg, in grains per cubic meter. December 25, birch 38, grass 6, alder 0. December 26, birch 34, grass 4, alder 0. December 27, birch 22, grass 8, alder 0.">
 
 **Trading Session · Crypto Price**
 
