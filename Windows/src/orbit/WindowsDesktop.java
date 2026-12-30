@@ -40,6 +40,9 @@ final class WindowsDesktop implements AWTEventListener {
     private Rectangle ghostScreen;
     private Point ghostCursor;
     private FreePlacement ghostMap;
+    private final CardAlignment.Overlay guides=new CardAlignment.Overlay();
+    /** Ctrl holds the lines back for a free position. */
+    private boolean freely;
     private boolean pendingLayout,hiddenCards,closed,awaitingScreens;
     record Tile(Board.Item data,JDialog window,Cards.Surface surface,JComponent view){}
     WindowsDesktop(Orbit owner){
@@ -94,6 +97,13 @@ final class WindowsDesktop implements AWTEventListener {
             if(active){cancel();finishArrange();select(Set.of());}return active;
         });
         for(Board.Item item:owner.board.items)if(Cards.list.contains(item.kind))install(item);
+        if(!owner.board.sized){
+            var known=screens();
+            if(!known.isEmpty()){
+                DesktopLayout.spread(installedItems(),known);
+                owner.board.sized=true;owner.changed();
+            }
+        }
         var paused=TimerGate.recover(System.currentTimeMillis());
         if(!paused.isEmpty()){
             owner.changed();
@@ -316,11 +326,20 @@ final class WindowsDesktop implements AWTEventListener {
         if(!monitor.equals(ghostScreen)){
             ghostScreen=monitor;ghostMap=new FreePlacement(monitor,size,taken(List.of()),List.of());
         }
-        Point point=ghostMap.nearest(proposed(where,size));
+        Point point=aligned(ghostMap,ghostMap.nearest(proposed(where,size)),size,List.of(),monitor);
         if(point!=null)ghost.setLocation(point);ghost.setVisible(point!=null);
+    }
+    private Point aligned(FreePlacement map,Point loose,Dimension size,Collection<Tile> except,Rectangle monitor){
+        if(loose==null||freely){guides.close();return loose;}
+        var cards=new ArrayList<Rectangle>();
+        for(Tile t:tiles.values())if(!except.contains(t)&&t.window.isVisible())cards.add(t.window.getBounds());
+        var result=CardAlignment.place(map,loose,size,cards,monitor);
+        guides.show(result.guides());
+        return result.origin();
     }
     void cancel(){
         owner.gallery.cancelPointer();
+        guides.close();
         if(ghost!=null){
             stability.gestureEnded(System.nanoTime());
             ghost.dispose();ghost=null;ghostScreen=null;ghostCursor=null;ghostMap=null;ghostKind=null;owner.frame.setOpacity(1f);
@@ -337,7 +356,9 @@ final class WindowsDesktop implements AWTEventListener {
         Rectangle desk=screen(where==null?center(owner.frame.getBounds()):where,lastScreens);
         Dimension size=Cards.size(kind);
         Point p=where==null?new Point(desk.x+20,desk.y+20):proposed(where,size);
-        Point available=new FreePlacement(desk,size,taken(List.of()),List.of()).nearest(p);
+        var map=new FreePlacement(desk,size,taken(List.of()),List.of());
+        Point available=aligned(map,map.nearest(p),size,List.of(),desk);
+        guides.close();
         if(available==null){owner.status(Ui.t("Bu ekranda yeterli boş alan yok."));return;}
         stability.gestureEnded(System.nanoTime());
         var item=Ink.item(kind,available);
@@ -445,11 +466,12 @@ final class WindowsDesktop implements AWTEventListener {
                 monitor=screen(cursor,lastScreens);
                 map=new FreePlacement(monitor,box.getSize(),taken(moving),members);
             }
-            at=map.nearest(new Point(box.x+cursor.x-anchor.x,box.y+cursor.y-anchor.y));
+            at=aligned(map,map.nearest(new Point(box.x+cursor.x-anchor.x,box.y+cursor.y-anchor.y)),box.getSize(),moving,monitor);
             Point result=at==null?box.getLocation():at;
             for(Tile t:moving)t.window.setLocation(origins.translated(t.data,result.x-box.x,result.y-box.y));
         }
         void finish(boolean commit) {
+            guides.close();
             stability.gestureEnded(System.nanoTime());
             if(commit&&at!=null&&origins.commit(at.x-box.x,at.y-box.y)){undo=origins;owner.changed();}
             for(Tile t:moving){
@@ -473,6 +495,7 @@ final class WindowsDesktop implements AWTEventListener {
             press=tile;anchor=e.getLocationOnScreen();pressedButton=component instanceof AbstractButton b?b:null;
         } else if(press==tile && e.getID()==MouseEvent.MOUSE_DRAGGED){
             Point p=e.getLocationOnScreen();
+            freely=e.isControlDown();
             if(drag==null && p.distance(anchor)>=5){drag=new Move(press);selectionQueue.dragged();}
             if(drag!=null){
                 disarm();
@@ -482,7 +505,8 @@ final class WindowsDesktop implements AWTEventListener {
             if(drag!=null){
                 disarm();
                 if(!checkScreens())return;
-                drag.update(e.getLocationOnScreen());drag.finish(true);drag=null;e.consume();
+                freely=e.isControlDown();
+                drag.update(e.getLocationOnScreen());drag.finish(true);drag=null;freely=false;e.consume();
                 if(hiddenCards)pendingLayout=true;
             }
             press=null;pressedButton=null;anchor=null;if(pendingLayout)reflow();

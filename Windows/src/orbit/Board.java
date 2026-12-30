@@ -37,6 +37,8 @@ final class Board implements AutoCloseable {
     boolean protectIcons=true;
     boolean autoShift;
     boolean reduceMotion;
+    /** False once for a workspace from the time of smaller cards. */
+    boolean sized=true;
     Ui.Mode language=Ui.Mode.SYSTEM;
     Board(Path home) throws IOException {
         Files.createDirectories(home);
@@ -61,6 +63,7 @@ final class Board implements AutoCloseable {
         reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
+        sized=Integer.toString(WidgetSize.WIDTH).equals(root.getProperty("cards"));
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
         Set<UUID> seen=new HashSet<>();
         for(String id:root.getProperty("order","").split(",")){
@@ -84,6 +87,7 @@ final class Board implements AutoCloseable {
         root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));
         root.setProperty("autoShift",Boolean.toString(autoShift));
+        if(sized)root.setProperty("cards",Integer.toString(WidgetSize.WIDTH));
         StringJoiner order=new StringJoiner(",");
         for(Item item:items) {
             order.add(item.id.toString());

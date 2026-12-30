@@ -31,6 +31,72 @@ public final class PlacementTest {
         equal(before,frames(board.items));
     }
 
+    private static Rectangle card(int x,int y,WidgetSize size){return new Rectangle(new Point(x,y),size.size());}
+    /** Edges, the usual distance, a kept distance and the edge of the screen. */
+    private static void alignment(){
+        var area=new Rectangle(0,0,1600,1000);
+        var fixed=card(400,300,WidgetSize.WIDE);
+        equal(new Point(400,480),CardAlignment.align(card(406,487,WidgetSize.WIDE),List.of(fixed),area).origin());
+        equal(new Point(732,300),CardAlignment.align(card(737,294,WidgetSize.WIDE),List.of(fixed),area).origin());
+        equal(new Point(68,300),CardAlignment.align(card(60,307,WidgetSize.WIDE),List.of(fixed),area).origin());
+        equal(new Point(732,300),CardAlignment.align(card(735,305,WidgetSize.SQUARE),List.of(fixed),area).origin());
+        var loose=CardAlignment.align(card(900,700,WidgetSize.WIDE),List.of(fixed),area);
+        equal(new Point(900,700),loose.origin());check(loose.guides().isEmpty(),"No line without a neighbour");
+        var second=card(750,300,WidgetSize.WIDE);
+        var third=CardAlignment.align(card(1106,303,WidgetSize.WIDE),List.of(fixed,second),area);
+        equal(new Point(1100,300),third.origin());
+        check(third.guides().stream().anyMatch(g->g.distance()&&g.x2()-g.x1()==30),"Equal distance");
+        equal(new Point(12,820),CardAlignment.align(card(7,824,WidgetSize.WIDE),List.of(),area).origin());
+        var random=new Random(42);
+        for(int i=0;i<3000;i++){
+            var cards=new ArrayList<Rectangle>();
+            for(int n=0;n<5;n++)cards.add(card(random.nextInt(1280),random.nextInt(680),random.nextBoolean()?WidgetSize.WIDE:WidgetSize.SQUARE));
+            var map=new FreePlacement(area,WidgetSize.WIDE.size(),cards,List.of());
+            Point free=map.nearest(new Point(random.nextInt(1280),random.nextInt(830)));
+            if(free==null)continue;
+            var result=CardAlignment.place(map,free,WidgetSize.WIDE.size(),cards,area);
+            var frame=new Rectangle(result.origin(),WidgetSize.WIDE.size());
+            check(area.contains(frame)&&cards.stream().noneMatch(c->c.intersects(frame)),"Aligned onto another card "+frame);
+            check(Math.abs(result.origin().x-free.x)<=CardAlignment.REACH&&Math.abs(result.origin().y-free.y)<=CardAlignment.REACH,"Pulled too far");
+        }
+    }
+    /** A profile from the time of smaller cards opens without overlaps, and
+     * every card, its content and its order are still there. */
+    private static void olderSizes(Path home)throws Exception{
+        try(Board board=new Board(home)){
+            for(int i=0;i<12;i++){
+                var item=new Board.Item(i%3==0?"timer":i%3==1?"stopwatch":"calendar",new Point(20+190*(i%6),20+190*(i/6)));
+                item.compact=i%2==0;item.locked=i==4;
+                item.content.setProperty("time.label","Card "+i);
+                board.items.add(item);
+            }
+            var ids=board.items.stream().map(i->i.id).toList();
+            var pinned=board.items.get(4).frame();
+            Properties old=board.snapshot();
+            old.remove("cards");board.save(old);
+            check(!DesktopLayout.spread(board.items,SCREEN).isEmpty(),"Nothing moved");
+            equal(pinned,board.items.get(4).preferredFrame());
+            equal(Set.copyOf(board.items),DesktopLayout.fitScreens(board.items,SCREEN));
+            var settled=frames(board.items);
+            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN));
+            equal(settled,frames(board.items));
+            var frames=frames(board.items);
+            for(int a=0;a<frames.size();a++){
+                check(WidgetSize.WIDTH==frames.get(a).width&&(frames.get(a).height==168||frames.get(a).height==320),"Old size "+frames.get(a));
+                check(SCREEN.get(0).contains(frames.get(a)),"Outside the screen");
+                for(int b=0;b<a;b++)check(!frames.get(a).intersects(frames.get(b)),"Overlap "+a+" "+b);
+            }
+            equal(ids,board.items.stream().map(i->i.id).toList());
+            for(int i=0;i<12;i++)equal("Card "+i,board.items.get(i).content.getProperty("time.label"));
+            check(board.items.get(4).locked,"Lost lock");
+        }
+        try(Board board=new Board(home)){
+            check(!board.sized&&!board.snapshot().containsKey("cards"),"An older workspace asks for the change");
+            board.sized=true;board.save(board.snapshot());
+        }
+        try(Board board=new Board(home)){check(board.sized,"The change runs once");}
+    }
+
     private static void defaultLayout(Path home)throws Exception{
         try(Board board=new Board(home)){
             check(board.protectIcons&&!board.autoShift,"Default placement settings");
@@ -349,12 +415,13 @@ public final class PlacementTest {
 
 
     public static void main(String[] args)throws Exception{
-        stability();monitors();moves();reservations();
+        stability();monitors();moves();reservations();alignment();
         Path root=Files.createTempDirectory("orbit-layout-");
         try{
             defaultLayout(root.resolve("legacy"));
             optIn(root.resolve("first"),root.resolve("second"));
             locks(root.resolve("locks"));
+            olderSizes(root.resolve("sizes"));
         }finally{
             try(var files=Files.walk(root)){
                 for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);

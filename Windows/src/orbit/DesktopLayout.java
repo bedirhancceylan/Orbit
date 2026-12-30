@@ -50,6 +50,35 @@ final class DesktopLayout {
         if(!visible.equals(base))blocked.add(visible);
     }
 
+    /** Cards that grew to the shared size may cover each other. Every card
+     * that still has its place keeps it, locked ones first. The others take
+     * the nearest free place, and that becomes their own. Runs once. */
+    static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens){
+        List<Board.Item> order=new ArrayList<>(items);
+        order.sort(Comparator.comparing((Board.Item item)->!item.locked));
+        List<Rectangle> taken=new ArrayList<>();
+        List<Board.Item> homeless=new ArrayList<>();
+        Set<Board.Item> moved=new LinkedHashSet<>();
+        for(var item:order){
+            Rectangle home=item.preferredFrame();
+            // A card of a screen that is not connected waits for its screen.
+            boolean known=screens.stream().anyMatch(s->s.contains(home.x,home.y));
+            if(!known)continue;
+            if(fits(home,screens)&&taken.stream().noneMatch(home::intersects))taken.add(home);
+            else homeless.add(item);
+        }
+        for(var item:homeless){
+            Point home=item.preferredFrame().getLocation(),best=null;
+            for(Rectangle area:screens){
+                Point p=new FreePlacement(area,item.size(),taken,List.of()).nearest(home);
+                if(p!=null&&(best==null||p.distanceSq(home)<best.distanceSq(home)))best=p;
+            }
+            if(best==null)continue;
+            item.place(best);taken.add(item.preferredFrame());moved.add(item);
+        }
+        return moved;
+    }
+
     /** Restore saved homes together. Old layouts may have overlaps or gaps
      * smaller than today's minimum. Only another card's temporary position
      * can block a return, never its already saved home. */
