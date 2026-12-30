@@ -20,6 +20,18 @@ Katalogdaki örnek değerler masaüstüne taşınmaz. Önizlemeyi açmak konumun
 
 **Dosya alanı** ve [Dosya İskelesi](cards/dosya-iskelesi.md) kartlarında dosyaların kısa hareketini görebilirsin. Kataloğu kaydırırken animasyonlar durur. Düşük Güç Modu’nda saniyede en fazla 30 kare gösterilir.
 
+## Eklediğinde ne göreceğini karşılaştır
+
+Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork sayılarıyla birlikte bir issue gösterir. **Açık PR’lar** bölümünde ise #48 açık, #46 taslaktır.
+
+| GitHub deposu | Açık PR’lar |
+| :---: | :---: |
+| <img src="assets/cards/preview-github-tr.png" width="320" alt="studio/atlas deposu, main dalı, 128 yıldız, 16 fork ve 37 numaralı iş"> | <img src="assets/cards/preview-pulls-tr.png" width="320" alt="Hafta görünümü açık, Saat dilimi taslak"> |
+
+**Geliştirme**’yi açıp her iki kartın görseline sırayla tıkla. Bu iki örneği incelemek için GitHub’a bağlanman gerekmez. İstediğin kartı **Masaüstüne ekle** ile yerleştirip kendi deponu seçebilirsin.
+
+29 kartın ayrıntısında artık örnek bir sonuç görebilirsin. Örneğin, **CSV gelir özeti** için önce bir dosya seçmen gerekmez. Kartı eklediğinde kendi verinle başlarsın. **Ayna** için kamera kapalı kalır, **Pano geçmişi** için izlemeyi sen başlatırsın.
+
 ## 12 kategoriyi incele
 
 116 farklı kart var. Aynı kartı birkaç kategoride bulabilirsin. Örneğin [Boşluğum](cards/boslugum.md) hem Ders hem de Saat ve sayaç altında yer alır. Aşağıdaki bağlantılar her kategoriden bir ekran görüntüsü açar.
@@ -35,6 +47,10 @@ Katalogdaki örnek değerler masaüstüne taşınmaz. Önizlemeyi açmak konumun
 **Choose cards by sight.** Preview a design and add it to your desktop. Adjust it right on the card.
 
 <img src="assets/screens/katalog-en.webp" width="800" alt="Orbit on macOS showing a Focus Window search result, a star to save it and a plus button to add it.">
+
+**Compare two views of a repository.** Under **Development**, open the previews for **GitHub Repository** and **Open Pull Requests**. The first shows stars, forks and an issue. The second shows an open pull request and a draft. These examples work offline. Choose **Add to desktop** to set up your own repository.
+
+<img src="assets/cards/preview-github-en.png" width="280" alt="Repository overview with stars, forks and an issue"> <img src="assets/cards/preview-pulls-en.png" width="280" alt="Week view is open and Time zone is a draft">
 
 </details>
 

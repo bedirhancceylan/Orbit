@@ -4,15 +4,20 @@ import SwiftUI
 /// places and samples are fixtures. No desktop, timer or provider is created.
 struct CatalogToolArt:View {
     let entry:CatalogEntry
+    var detail=false
     @Environment(\.catalogPulse) private var pulse
     @ViewBuilder var body:some View {
         switch entry {
         case .tool(let kind):
             let format=OrbitFormat.current
             let emphasis=pulse
+            let page=detail && kind == .web
             Canvas {context,_ in
-                ToolIllustration(canvas:context,format:format,pulse:emphasis).draw(kind)
-            }.frame(width:320,height:168).accessibilityHidden(true).allowsHitTesting(false)
+                let art=ToolIllustration(canvas:context,format:format,pulse:emphasis)
+                if page {art.webPage()}
+                else {art.draw(kind,detail:detail)}
+            }.frame(width:page ? 352:320,height:page ? 352:168)
+                .accessibilityHidden(true).allowsHitTesting(false)
         default:EmptyView()
         }
     }
@@ -76,7 +81,7 @@ private struct ToolIllustration {
         canvas.stroke(p,with:.color(color),style:.init(lineWidth:width,lineCap:.round))
     }
 
-    func draw(_ kind:Kind) {
+    func draw(_ kind:Kind,detail:Bool) {
         switch kind {
         case .note:note()
         case .quote:quote()
@@ -93,7 +98,7 @@ private struct ToolIllustration {
         case .calculator:calculator()
         case .convert:convert()
         case .password:password()
-        case .dropTools:dropTools()
+        case .dropTools:dropTools(detail:detail)
         case .terminal:terminal()
         case .compare:compare()
         case .reminders:reminders()
@@ -328,6 +333,17 @@ private struct ToolIllustration {
     private func traceAt(_ center:CGPoint,_ inner:Double,_ outer:Double,_ degrees:Double,_ tint:Color) {
         line(polar(center,inner,degrees),polar(center,outer,degrees),1.55,tint)
     }
+    func webPage() {
+        place(20,24,clip:box(0,0,312,304,22)){c in
+            c.rect(0,0,312,304,0,dim)
+            for i in 0..<3 {c.circle(18+Double(i)*13,23,4,[rose,gold,mint][i])}
+            c.label("example.org",156,23,15,light,.semibold,.center)
+            c.place(0,46){$0.landscape(312,198)}
+            c.rect(0,207,312,97,0,dim)
+            c.label(tr("Kıyı atölyesi","Coast studio"),20,238,24,light,.bold)
+            c.label(format.date(fixture(),zone:.gmt,template:"MMMM y"),20,272,16,muted,.medium)
+        }
+    }
     private func web() {
         place(19,17,clip:box(0,0,282,134,17)){c in
             c.rect(0,0,282,134,0,dim)
@@ -501,11 +517,9 @@ private struct ToolIllustration {
         paint(basket,[muted.opacity(0.66),light.opacity(0.61),muted.opacity(0.33),light.opacity(0.58),blue.opacity(0.33)],horizontal:true)
         outline(basket,muted,1.4)
         for i in 0...8 {trace([(34+Double(i)*10,59),(42+Double(i)*8,131)],light.opacity(0.31),0.9)}
-        label("12",151,65,59,light,.bold)
-        label(tr("öğe","items"),228,81,18,muted)
-        rect(147,103,151,28,7,blue.opacity(0.14*Double(pulse)))
-        label(tr("Finder’da aç","Open in Finder"),152,117,14,blue)
-        label("↗",285,117,17,blue,.medium,.center)
+        glow(200,84,72,blue.opacity(0.05+Double(pulse)*0.18))
+        label("12",149,84,59,light,.bold)
+        label(tr("öğe","items"),226,92,18,muted)
     }
 
     // Development sources use fixture values and invented identifiers only.
@@ -682,19 +696,19 @@ private struct ToolIllustration {
         }
         label(tr("20 karakter","20 characters"),127,41,18,light,.semibold,maxWidth:165)
         for i in 0..<20 {circle(131+Double(i%10)*12,74+Double(i/10)*16,2.6,gold)}
-        var eye=Path()
-        eye.move(to:.init(x:270,y:81));eye.addQuadCurve(to:.init(x:293,y:81),control:.init(x:281,y:68))
-        eye.addQuadCurve(to:.init(x:270,y:81),control:.init(x:281,y:94))
-        outline(eye,muted);ring(.init(x:281.5,y:81),3.6,0,360,1.5,muted)
         trace([(129,124),(134,129),(143,118)],mint)
         label(tr("Sembol","Symbols"),151,123,14,muted)
     }
-    private func dropTools() {
+    private func dropTools(detail:Bool) {
         place(21,24){$0.landscape(114,87,r:10)}
         place(199,40){$0.landscape(96,72,r:10)}
         trace([(151,70),(171,70)],blue,2.2)
         trace([(163,62),(171,70),(163,78)],blue,2.2)
         mark(171,70,blue)
+        if !detail {
+            label(tr("Ölçek","Scale"),161,43,12,muted,.medium,.center,maxWidth:48)
+            label(tr("%50","50%"),161,96,14,blue,.bold,.center,maxWidth:48)
+        }
         label("2400 × 1800",78,133,14,muted,.semibold,.center)
         label("1200 × 900",247,133,14,aqua,.semibold,.center)
     }

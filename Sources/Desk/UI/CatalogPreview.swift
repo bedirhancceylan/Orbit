@@ -55,6 +55,8 @@ struct CatalogPreview:View {
                     // Ink is the same 320 × 168 design in both presentations.
                     // Never create another timer, menu or permission surface.
                     CatalogArtwork(entry:entry)
+                } else if tile.isPreview, CatalogDetailSample.supports(entry) {
+                    CatalogDetailSample(entry:entry,kind:tile.kind,size:tile.size,radius:tile.cardRadius)
                 } else {
                     Card(tile:tile,shadow:false)
                 }
