@@ -11,7 +11,7 @@ final class CardStyle {
     static final Color FG=new Color(0xf7f9fc),SUB=new Color(0xbbc2cf),MINT=new Color(0x91f5d2),
         ON=new Color(0x0d211c),BLUE=new Color(0x87b9ff),VIOLET=new Color(0xc0a8ff),
         CYAN=new Color(0x65e7e1),GOLD=new Color(0xffbe70),ROSE=new Color(0xff98a0),
-        FIELD=new Color(0x222936),TRACK=new Color(0x333b4b),EDGE=new Color(255,255,255,26);
+        FIELD=new Color(0x1c222c),TRACK=new Color(0x333b4b),EDGE=new Color(255,255,255,26);
     private static final String FACE=System.getProperty("os.name","").startsWith("Windows")?"Segoe UI":Font.DIALOG;
     static Font font(int weight,int size){return new Font(FACE,weight,size);}
     static String fit(FontMetrics metrics,String original,int width){
@@ -58,18 +58,24 @@ final class CardStyle {
             setFont(font(Font.BOLD,13));setBorder(BorderFactory.createEmptyBorder(5,9,5,9));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             getModel().addChangeListener(e->{
-                float next=getModel().isPressed()?1f:getModel().isRollover()?.52f:0;
+                float next=!isEnabled()?0:getModel().isPressed()?1f:getModel().isRollover()?.52f:0;
                 if(target==next)return;
                 target=next;
-                if(Ink.reduced||!isShowing()){value=target;repaint();return;}
+                if(next==1||!isEnabled()||Ink.reduced||TimeCards.locked()||!isShowing()){
+                    if(transition!=null)transition.stop();value=target;repaint();return;
+                }
                 since=System.nanoTime();start=value;
                 if(transition==null)transition=new Timer(16,event->step());
                 transition.restart();
             });
         }
+        @Override public Dimension getPreferredSize(){
+            Dimension d=new Dimension(super.getPreferredSize());
+            d.height=Math.max(28,d.height);d.width=Math.max(28,d.width);return d;
+        }
         private void step(){
-            float p=(System.nanoTime()-since)/(target==1?90_000_000f:130_000_000f);
-            if(!isShowing()||Ink.reduced||p>=1){transition.stop();value=target;}
+            float p=(System.nanoTime()-since)/165_000_000f;
+            if(!isShowing()||Ink.reduced||TimeCards.locked()||p>=1){transition.stop();value=target;}
             else value=target+(start-target)*(1-p)*(1-p);
             repaint();
         }
@@ -77,14 +83,22 @@ final class CardStyle {
         @Override protected void paintComponent(Graphics source){
             var g=(Graphics2D)source.create();Cards.quality(g);
             int w=getWidth(),h=getHeight();
-            if(!isEnabled())g.setComposite(AlphaComposite.SrcOver.derive(.58f));
+            if(!isEnabled())g.setComposite(AlphaComposite.SrcOver.derive(.87f));
             g.setColor(getBackground());g.fillRoundRect(0,0,w,h,18,18);
             if(value>0){g.setColor(new Color(255,255,255,Math.round(value*45)));g.fillRoundRect(0,0,w,h,18,18);}
             if(isFocusOwner()){
                 g.setColor(getForeground().equals(ON)?ON:CYAN);g.setStroke(new BasicStroke(2));
                 g.drawRoundRect(1,1,w-2,h-2,17,17);
             }
-            super.paintComponent(g);g.dispose();
+            if(Boolean.TRUE.equals(getClientProperty("orbit.reading"))&&getClientProperty(ResultMotion.KEY) instanceof ResultMotion entry&&entry.running())
+                g.translate(0,-3*entry.rest());
+            if(!isEnabled()&&getIcon()==null&&getText()!=null){
+                g.setFont(getFont());g.setColor(SUB);
+                FontMetrics m=g.getFontMetrics();
+                String label=fit(m,getText(),w-6);
+                g.drawString(label,(w-m.stringWidth(label))/2,(h+m.getAscent()-m.getDescent())/2);
+            }else super.paintComponent(g);
+            g.dispose();
         }
     }
 }

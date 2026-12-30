@@ -113,7 +113,12 @@ public final class Orbit implements Gallery.Host {
             public void windowGainedFocus(WindowEvent event){gallery.foreground(true);}
             public void windowLostFocus(WindowEvent event){gallery.foreground(false);}
         });
-        writer=new Writer(board,()->status(Ui.t("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et.")));
+        writer=new Writer(board,()->status(Ui.t("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et.")),
+            (snapshot,ok)->{
+                if(!closing&&desktop!=null)for(var tile:desktop.tiles.values()){
+                    if(tile.view() instanceof Tools.Card card)card.written(snapshot,tile.data().id,ok);
+                }
+            });
         desktop=new WindowsDesktop(this);
         tray=installTray();
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::shortcut);
@@ -292,12 +297,16 @@ public final class Orbit implements Gallery.Host {
     static final class Writer implements AutoCloseable {
         private final Board board;
         private final Runnable failed;
+        private final java.util.function.BiConsumer<Properties,Boolean> completed;
         private final ScheduledThreadPoolExecutor queue=new ScheduledThreadPoolExecutor(1,r->{
             Thread t=new Thread(r,"Orbit • çalışma alanı");t.setDaemon(true);return t;
         });
         private ScheduledFuture<?> pending;
         private Properties latest;
-        Writer(Board board,Runnable failed){this.board=board;this.failed=failed;queue.setRemoveOnCancelPolicy(true);}
+        Writer(Board board,Runnable failed){this(board,failed,null);}
+        Writer(Board board,Runnable failed,java.util.function.BiConsumer<Properties,Boolean> completed){
+            this.board=board;this.failed=failed;this.completed=completed;queue.setRemoveOnCancelPolicy(true);
+        }
         synchronized void schedule(Properties snapshot){
             if(queue.isShutdown())return;
             latest=snapshot;
@@ -307,8 +316,13 @@ public final class Orbit implements Gallery.Host {
             },240,TimeUnit.MILLISECONDS);
         }
         private void write(Properties data)throws IOException{
-            board.save(data);
+            try{board.save(data);}
+            catch(IOException|RuntimeException failure){
+                if(completed!=null)EventQueue.invokeLater(()->completed.accept(data,false));
+                throw failure;
+            }
             synchronized(this){if(latest==data)latest=null;}
+            if(completed!=null)EventQueue.invokeLater(()->completed.accept(data,true));
         }
         void finishPending()throws Exception{
             Future<?> task;

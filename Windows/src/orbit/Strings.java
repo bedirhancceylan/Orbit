@@ -258,6 +258,7 @@ final class Strings {
         labels.put("Kataloğu gizle","Hide catalog");
         labels.put("Kataloğu kapat","Close catalog");
         labels.put("Kategoriler","Categories");
+        labels.put("Kaydedildi","Saved");
         labels.put("Kaydedilemedi","Couldn’t save");
         labels.put("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et.","Couldn’t save. Check available space and folder permissions.");
         labels.put("Kaydedilemeyen süre var. Günlüğü yeniden açarak dene.","Unsaved time. Reopen history to retry.");
@@ -321,6 +322,7 @@ final class Strings {
         labels.put("Nem","Humidity");
         labels.put("Net süre","Net time");
         labels.put("Not","Note");
+        labels.put("Notunu yaz","Write a note");
         labels.put("Odak","Focus");
         labels.put("Odaklan","Focus");
         labels.put("Okuma listesi","Reading list");
@@ -533,6 +535,9 @@ final class Strings {
         labels.put("Çıkış","Sign out");
         labels.put("Ödev taslağı.docx","Assignment draft.docx");
         labels.put("Ölçüm bekleniyor","Waiting for data");
+        labels.put("7 gün · En çok","7-day high");
+        labels.put("Erişim izni yok","Access denied");
+        labels.put("Ölçüm alınamadı","No reading");
         labels.put("Önceki","Previous");
         labels.put("Önceki ay","Previous month");
         labels.put("Önceki konum dolu veya kart kilitli.","The previous position is occupied or this card is locked.");

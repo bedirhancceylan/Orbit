@@ -16,7 +16,7 @@ final class Poster extends JComponent {
     private final String key;
     private final JComponent[] glasses=new JComponent[2];
     private final boolean ink;
-    private static final Set<String> WIDE=Set.of("timer","pomodoro","stopwatch","note","units","epoch","checksum","stars","cube","breathe","countdown");
+    private static final Set<String> WIDE=Set.of("ink.timer","ink.pomodoro","timer","pomodoro","stopwatch","note","units","epoch","checksum","stars","cube","breathe","countdown");
     static Cards.Surface surface(String key){
         var view=Cards.size(key).height>H||WIDE.contains(key)?new Poster(key):Cards.create(key,new Properties(),()->{},true);
         var surface=new Cards.Surface(view,2);
@@ -43,13 +43,33 @@ final class Poster extends JComponent {
         long ms=watch?186510:focus?715000:202000;
         double share=watch?(ms%60000)/60000.:ms/(focus?1500000.:300000.);
         Color hue=watch?BLUE:focus?MINT:GOLD;
+        if(ink){
+            Color shade=focus?Ink.lime:Ink.orange;
+            text(g,Ui.t(focus?"Odak":"Zamanlayıcı"),23,47,164,18,shade);
+            text(g,TimeModel.clock(ms,false),20,112,178,52,FG);
+            text(g,focus?"1 / 4":"5"+Ui.t(" dk"),22,148,153,16,SUB);
+            var art=(Graphics2D)g.create();art.translate(258,91);
+            if(focus){
+                double open=1-share;
+                art.rotate(.055*Ink.demoTime(this)/480.);
+                art.scale(1.18,1.18);Ink.flower(art,0,0,open);
+            }else{
+                art.scale(1.2,1.2);Ink.dial(art,0,0,share);
+            }
+            art.dispose();return;
+        }
         g.setStroke(new BasicStroke(7,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         g.setColor(FIELD);g.drawOval(25,36,112,112);
         g.setPaint(new GradientPaint(60,36,hue,100,147,hue.darker()));
         g.draw(new Arc2D.Double(25,36,112,112,90,-360*share,Arc2D.OPEN));
         double angle=2*Math.PI*share;
         g.setColor(hue);g.fill(new Ellipse2D.Double(76+56*Math.sin(angle),87-56*Math.cos(angle),10,10));
-        g.setColor(hue);g.fillRoundRect(69,78,8,28,8,8);g.fillRoundRect(85,78,8,28,8,8);
+        for(int mark=0;mark<60;mark++){
+            double a=mark*Math.PI/30,r=mark%5==0?35:40;
+            g.setColor(mark%5==0?hue:TRACK);
+            g.setStroke(new BasicStroke(mark%5==0?2.5f:1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.draw(new Line2D.Double(81+r*Math.sin(a),92-r*Math.cos(a),81+44*Math.sin(a),92-44*Math.cos(a)));
+        }
         String value=TimeModel.clock(ms,watch);
         int dot=value.indexOf('.');
         text(g,Ui.t(watch?"Kronometre":focus?"Odak":"Zamanlayıcı"),161,55,178,16,hue);
@@ -160,11 +180,14 @@ final class Poster extends JComponent {
             default->new String[]{"notepad.exe","calc.exe","mspaint.exe"};
         };
         text(g,Tools.name(key),22,33,205,17,FG);
-        String top=task?"1 / "+rows.length:spending?"445 ₺":Ui.t("+ Ekle");
+        String top=task?"1 / "+rows.length:spending?"445 ₺":rows.length+Ui.t(" kayıt");
         if(spending){
             g.setColor(GOLD);g.fillRoundRect(229,10,99,31,17,17);
             Tools.label(g,top,278,26,18,ON);
-        }else tag(g,top,327,32,ink?Ink.lime:MINT);
+        }else{
+            var metrics=g.getFontMetrics(font(Font.PLAIN,14));
+            text(g,top,327-metrics.stringWidth(top),32,118,14,ink?Ink.lime:MINT);
+        }
         for(int i=0;i<3;i++){
             int y=63+i*42;
             if(i>0)line(g,y-23);
@@ -185,19 +208,10 @@ final class Poster extends JComponent {
                 chain.setStroke(new BasicStroke(2));chain.setColor(tint);
                 chain.drawRoundRect(-12,-5,14,10,9,9);chain.drawRoundRect(-2,-5,14,10,9,9);chain.dispose();
             }else if(!spending)appIcon(g,i,y);
-            if(task&&i>0){
-                g.setColor(new Color(0x182735));g.fillOval(299,y-15,26,26);
-                g.setColor(ink?Ink.lime:BLUE);g.setStroke(new BasicStroke(1.3f));
-                g.drawOval(302,y-12,20,20);
-                g.fillPolygon(new int[]{310,310,317},new int[]{y-7,y+3,y-2},3);
-            }
             text(g,rows[i],spending?22:58,y+4,task?238:225,15,task&&i==0?MINT:FG);
             if(spending){
                 String amount=new String[]{"120 ₺","85 ₺","240 ₺"}[i];
                 text(g,amount,329-g.getFontMetrics(font(Font.BOLD,15)).stringWidth(amount),y+4,70,15,GOLD);
-            }else if(!task){
-                g.setColor(SUB);g.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.drawPolyline(new int[]{319,325,319},new int[]{y-8,y-2,y+4},3);
             }
         }
     }
@@ -268,7 +282,7 @@ final class Poster extends JComponent {
     // sample is static and a single emphasis is painted on its measured part.
     static void motion(JComponent sample,String key,double amount){
         boolean moves=switch(key){
-            case "ink.pomodoro","ink.music","files","word","weather","digital","cube","stars"->true;
+            case "ink.pomodoro","ink.music","files","word","weather","digital","cube","stars","water"->true;
             default->false;
         };
         sample.putClientProperty("ink.demo",moves&&!Ink.reduced?(long)(amount*480):0L);
@@ -296,8 +310,8 @@ final class Poster extends JComponent {
             case "ink.pomodoro","ink.music","files","word","weather","digital","cube","stars"->{}
             case "ink.timer"->{
                 double a=Ink.dialAngle(202./300);
-                g.draw(new Line2D.Double(258+39*Math.sin(a),67-41*Math.cos(a),
-                    258+56*Math.sin(a),67-59*Math.cos(a)));
+                g.draw(new Line2D.Double(258+47*Math.sin(a),91-49*Math.cos(a),
+                    258+67*Math.sin(a),91-70*Math.cos(a)));
             }
             case "ink.cpu"->g.drawLine(319,81,332,81);
             case "ink.tasks"->halo(g,43,68,10);
@@ -310,13 +324,13 @@ final class Poster extends JComponent {
             case "limits"->g.drawRoundRect(222,78,10,17,5,5);
             case "music"->halo(g,151+177*61./180,85,5);
             case "nearby"->halo(g,35,74,13);
-            case "clock"->halo(g,84+54*Math.sin(2*Math.PI/3),119,5);
+            case "clock"->halo(g,88+54*Math.sin(2*Math.PI/3),119,5);
             case "flip"->{
                 for(int x:new int[]{18,126,234}){
                     g.drawLine(x,70,x+6,70);g.drawLine(x+94,70,x+100,70);
                 }
             }
-            case "world"->band(g,158,23,113,30);
+            case "world"->band(g,232,23,103,30);
             case "countdown"->band(g,17,127,202,29);
             case "progress"->halo(g,20+312*ToolTime.progress(NOW,0),117,7);
             case "calendar"->{
@@ -337,7 +351,7 @@ final class Poster extends JComponent {
             case "cpu"->g.drawLine(328,125,338,125);
             case "ram"->halo(g,14+324*9.8/16,154,7);
             case "disks"->halo(g,95,154,7);
-            case "water"->g.drawPolygon(new int[]{179,212,208,183},new int[]{51,51,136,136},4);
+            case "water"->{}
             case "breathe"->halo(g,88,92,60);
             case "budget"->g.drawRoundRect(226,7,105,37,19,19);
             case "rates"->band(g,30,48,78,29);
@@ -348,8 +362,8 @@ final class Poster extends JComponent {
             case "codec"->band(g,15,115,148,40);
             case "epoch"->band(g,16,106,302,34);
             case "checksum"->g.drawRoundRect(14,62,322,76,18,18);
-            case "moon"->halo(g,72,75,48);
-            case "photo"->g.drawRoundRect(4,4,344,177,46,46);
+            case "moon"->halo(g,76,92,49);
+            case "photo"->halo(g,249,62,27+amount*4);
             case "rhythm"->g.drawLine(304,81,324,81);
             default->throw new IllegalArgumentException(key);
         }

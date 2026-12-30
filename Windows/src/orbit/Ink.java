@@ -106,7 +106,7 @@ final class Ink {
         arm.setColor(new Color(0xeb6159));arm.setStroke(new BasicStroke(7));arm.drawLine(112,115,105,124);arm.dispose();
     }
     // A sequence of real CPU samples, never an invented per-core breakdown.
-    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples){
+    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples,double step,double oldMemory){
         Color violet=new Color(0xc3a1ff);
         g.setFont(Tools.font(15));g.setColor(violet);g.drawString("CPU",10,23);
         g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Ui.percent(Math.round(state[0]*100)),8,68);
@@ -114,15 +114,16 @@ final class Ink {
         for(int i=0;i<12;i++){
             double n=samples[samples.length-12+i];
             if(n<0)continue;
-            int xx=x+i*14,y=h-57;double bar=Math.max(3,Math.min(1,n)*(h-70));
+            double xx=x+(i+1-step)*14;int y=h-57;double bar=Math.max(3,Math.min(1,n)*(h-70));
             g.setPaint(new GradientPaint(0,(float)(y-bar),violet,0,y,new Color(0x5831ac)));
             g.fill(new RoundRectangle2D.Double(xx,y-bar,11,bar,4,4));
             g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
         }
         g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
-        g.drawString(state[1]<0?"RAM   —":"RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
+        g.drawString(state[1]<0?ToolVisual.denied(state,1)?"RAM   ·   "+Ui.t("Erişim izni yok"):"RAM   —":
+            "RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
         for(int i=0;i<38;i++){
-            g.setColor(i<Math.round(state[1]*38)?violet:new Color(0x32283c));
+            g.setColor(i<Math.round(ResultMotion.between(oldMemory,state[1],step)*38)?violet:new Color(0x32283c));
             g.fillRoundRect(10+i*(w-20)/38,h-21,6,12,3,3);
         }
     }
@@ -140,16 +141,21 @@ final class Ink {
         };
     }
     static JComponent quota(JComponent source,String period,double percent,String reset,boolean expired,Color color){
+        return quota(source,period,percent,reset,expired,color,()->percent);
+    }
+    static JComponent quota(JComponent source,String period,double percent,String reset,boolean expired,Color color,
+                            java.util.function.DoubleSupplier fill){
         JButton face=new JButton(){
             @Override protected void paintComponent(Graphics graphics){
                 Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
                 int w=getWidth(),h=getHeight(),r=Math.min(53,Math.min(w/2-1,(h-(reset.isEmpty()?21:37))/2)),x=w/2,y=r+2;
                 Shape circle=new Ellipse2D.Double(x-r,y-r,2*r,2*r);
                 g.setColor(color.darker().darker().darker());g.fill(circle);
-                g.setColor(color);g.draw(circle);
+                g.setColor(color);g.setStroke(new BasicStroke(isFocusOwner()?2.5f:1f));g.draw(circle);
                 if(!expired) {
                     Graphics2D fluid=(Graphics2D)g.create();fluid.clip(circle);
-                    double level=2*r*percent/100.,t=demoTime(source)/1150.;
+                    double level=2*r*fill.getAsDouble()/100.,t=demoTime(source)/410.;
+                    if(!reset.isEmpty())t+=ResultMotion.of(this).rest()*1.5;
                     double amplitude=Math.min(3.6,Math.min(level,2*r-level));
                     for(int layer=0;layer<2;layer++){
                         Path2D path=new Path2D.Double();path.moveTo(x-r,y+r);
@@ -184,7 +190,8 @@ final class Ink {
         };
         face.setContentAreaFilled(false);face.setBorderPainted(false);face.setToolTipText(reset.isEmpty()?null:reset);
         face.getAccessibleContext().setAccessibleName(period+" "+(expired?Ui.t("Yenileniyor"):UsageCard.percent(percent))+" "+reset);
-        face.addActionListener(e->face.setSelected(!face.isSelected()));
+        face.setFocusable(!reset.isEmpty());face.setEnabled(!reset.isEmpty());
+        if(!reset.isEmpty())face.addActionListener(e->{face.setSelected(!face.isSelected());ResultMotion.of(face).start();});
         return face;
     }
 }

@@ -35,9 +35,10 @@ final class ToolWork {
             default->throw new IllegalArgumentException(c.kind);
         }
     }
-    private static void copy(Card c,String value){
-        if(!c.preview)try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value),null);}
-        catch(RuntimeException ex){c.error(Ui.t("Pano şu anda kullanılamıyor."));}
+    private static boolean copy(Card c,String value){
+        if(c.preview||c.closed()||value.isEmpty())return false;
+        try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value),null);return true;}
+        catch(RuntimeException ex){c.error(Ui.t("Pano şu anda kullanılamıyor."));return false;}
     }
     static int wordCount(String text){
         int count=0;boolean space=true;
@@ -50,15 +51,32 @@ final class ToolWork {
         return count;
     }
     private static void note(Card c){
-        JTextArea input=area(c.preview?Ui.t("Bugün için kısa notlar")+"\n\n"+Ui.t("Proje taslağını tamamla."):c.get("text",""));
+        JTextArea input=area(c.preview?Ui.t("Bugün için kısa notlar")+"\n\n"+Ui.t("Proje taslağını tamamla."):c.get("text",""),c.kind.equals("words")?"Kaynak metin":"Notunu yaz");
         input.setFont(CardStyle.font(Font.PLAIN,16));input.setBorder(BorderFactory.createEmptyBorder(11,11,11,11));
         Ui.accessible(input,Tools.originalName(c.kind));
-        JLabel status=text("",12,blue);c.add(scroll(input));c.head(Tools.originalName(c.kind),button("Kopyala",()->copy(c,input.getText())));
+        JLabel status=result("",13,blue);c.add(scroll(input));
+        var copy=button("Kopyala",()->{if(copy(c,input.getText()))ResultMotion.of(input).start();});
+        copy.setEnabled(!input.getText().isEmpty());
+        if(c.kind.equals("words"))c.head(Tools.originalName(c.kind),copy);
+        else c.top(row(text("Not",16,white),row(status,copy)));
         Runnable update=()->{
-            String s=input.getText();if(!s.equals(c.get("text","")))c.put("text",s);
+            String s=input.getText();copy.setEnabled(!s.isEmpty());
+            if(!s.equals(c.get("text",""))){
+                if(c.kind.equals("note")){
+                    status.setText("");
+                    c.onWrite(ok->{
+                        status.setForeground(ok?green:coral);
+                        status.setText(Ui.t(ok?"Kaydedildi":"Kaydedilemedi"));
+                    });
+                }
+                c.put("text",s);
+            }
             if(c.kind.equals("words"))status.setText(counts(s,input.getLineCount()));
         };
         if(c.kind.equals("words"))c.foot(status);
+        else Ui.on(c,()->{
+            if(!status.getText().isEmpty())status.setText(Ui.t(status.getForeground().equals(green)?"Kaydedildi":"Kaydedilemedi"));
+        });
         listen(input,update);if(c.kind.equals("words")){
             update.run();Ui.on(c,()->status.setText(counts(input.getText(),input.getLineCount())));
         }
@@ -131,7 +149,15 @@ final class ToolWork {
                     value=f.getAbsolutePath();
                 }
                 int i=count();c.data.setProperty(prefix()+i,value);c.put(prefix()+"size",""+(i+1));
-                draft.setText("");refresh();if(reading)draft.requestFocusInWindow();
+                draft.setText("");refresh();
+                if(reading){
+                    draft.requestFocusInWindow();
+                    c.onWrite(ok->{
+                        if(!ok){status.setText(Ui.t("Kaydedilemedi"));return;}
+                        if(2*i<body.getComponentCount()&&body.getComponent(2*i) instanceof JPanel line
+                                &&line.getComponent(0) instanceof JButton item)ResultMotion.of(item).start();
+                    });
+                }
             }
             void open(int index,String item){
                 if(c.preview||c.closed())return;
@@ -150,8 +176,8 @@ final class ToolWork {
                         else display=new File(item).getName();
                     }catch(IllegalArgumentException ex){display=Ui.t("Kayıt okunamadı");}
                     JButton open=button("",()->{if(k.equals(prefix()))open(index,item);else refresh();});
-                    open.putClientProperty("html.disable",true);open.setHorizontalAlignment(SwingConstants.LEFT);
-                    open.setIcon(new Glyph(reading?"Bağlantı":"Dosya",15));open.setIconTextGap(7);
+                    open.putClientProperty("html.disable",true);open.putClientProperty("orbit.reading",reading);open.setHorizontalAlignment(SwingConstants.LEFT);
+                    open.setIcon(new Glyph(reading?"Bağlantı":"Uygulamalar",17));open.setIconTextGap(7);
                     var metrics=open.getFontMetrics(open.getFont());
                     if(reading)open.setText(linkText(metrics,display,224));
                     else{
@@ -220,10 +246,10 @@ final class ToolWork {
         }catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
     }
     private static void compare(Card c){
-        JTextArea a=area(c.preview?"func next() { return 24 }":""),b=area(c.preview?"func next() { return 54 }":"");
+        JTextArea a=area(c.preview?"func next() { return 24 }":"","İlk metin"),b=area(c.preview?"func next() { return 54 }":"","İkinci metin");
         Ui.accessible(a,"İlk metin");Ui.accessible(b,"İkinci metin");
         for(var t:new JTextArea[]{a,b})t.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
-        JLabel diff=text("İki metni yapıştır",13,faint);
+        JLabel diff=result("İki metni yapıştır",13,faint);
         c.head("Metin karşılaştır",null);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
         Runnable update=()->{
             String x=a.getText(),y=b.getText();
@@ -235,10 +261,18 @@ final class ToolWork {
         Ui.on(c,update);listen(a,update);listen(b,update);if(c.preview)update.run();
     }
     private static void color(Card c){
-        JLabel val=center("",21,white),rgb=center("",14,faint);JPanel swatch=new JPanel(){
+        JLabel val=center("",23,white),rgb=center("",14,faint);
+        var tint=ResultMotion.of(c);
+        Color[] prior={null};
+        JPanel swatch=new JPanel(){
             @Override protected void paintComponent(Graphics graphics){
                 var g=(Graphics2D)graphics.create();Cards.quality(g);
                 g.setColor(getBackground());g.fillRoundRect(1,1,getWidth()-2,getHeight()-2,26,26);
+                if(prior[0]!=null&&tint.running()){
+                    g.setComposite(AlphaComposite.SrcOver.derive((float)tint.rest()));
+                    g.setColor(prior[0]);g.fillRoundRect(1,1,getWidth()-2,getHeight()-2,26,26);
+                    g.setComposite(AlphaComposite.SrcOver);
+                }
                 g.setColor(CardStyle.EDGE);g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,26,26);g.dispose();
             }
         };swatch.setOpaque(false);swatch.setPreferredSize(new Dimension(105,100));
@@ -248,9 +282,9 @@ final class ToolWork {
             rgb.setText("RGB  "+color.getRed()+"   "+color.getGreen()+"   "+color.getBlue());
         };
         c.add(swatch,BorderLayout.WEST);c.add(grid(2,1,val,rgb));update.run();
-        c.foot(grid(1,2,button("Renk seç",()->{
+        if(!c.preview)c.foot(grid(1,2,button("Renk seç",()->{
             if(c.preview)return;Color color=JColorChooser.showDialog(c,Ui.t("Renk seç"),swatch.getBackground());
-            if(color!=null){c.put("rgb",""+color.getRGB());update.run();}
+            if(color!=null&&!color.equals(swatch.getBackground())){prior[0]=swatch.getBackground();c.put("rgb",""+color.getRGB());update.run();tint.start();}
         }),button("HEX kopyala",()->copy(c,val.getText()))));
     }
     private static Image readPhoto(File file) throws IOException{
@@ -306,7 +340,7 @@ final class ToolWork {
         return new Rectangle((w-x)/2,(h-y)/2,x,y);
     }
     private static void photo(Card c){
-        Image[] img={null};JLabel msg=text("Fotoğraf",15,white);
+        Image[] img={null};var reveal=ResultMotion.of(c);JLabel msg=text("Fotoğraf",15,white);
         var canvas=art((g,w,h)->{
             Image image=img[0];g.clip(new RoundRectangle2D.Double(0,0,w,h,25,25));
             if(image==null){
@@ -324,16 +358,17 @@ final class ToolWork {
             boolean fill=c.get("fit","").equals("fill");
             Rectangle bounds=photoBounds(w,h,a,b,fill);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            if(reveal.running())g.setComposite(AlphaComposite.SrcOver.derive((float)(1-.23*reveal.rest())));
             g.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height,null);
         });
         c.add(canvas);
         var mode=button("",()->{});mode.setVisible(false);
         Runnable sync=()->{mode.setText(c.get("fit","").equals("fill")?Ui.t("Sığdır"):Ui.t("Doldur"));canvas.repaint();};
-        Ui.on(c,sync);mode.addActionListener(e->{c.put("fit",c.get("fit","").equals("fill")?"fit":"fill");sync.run();});
+        Ui.on(c,sync);mode.addActionListener(e->{c.put("fit",c.get("fit","").equals("fill")?"fit":"fill");sync.run();reveal.start();});
         java.util.function.Consumer<File> load=f->{
             if(c.busy())return;
             msg.setText(Ui.t("Yükleniyor…"));c.async(()->readPhoto(f),image->{
-                img[0]=image;c.put("path",f.getAbsolutePath());msg.setText(Ui.t("Fotoğraf"));mode.setVisible(true);sync.run();
+                img[0]=image;c.put("path",f.getAbsolutePath());msg.setText(Ui.t("Fotoğraf"));mode.setVisible(true);sync.run();reveal.start();
             },()->msg.setText(Ui.t("Fotoğraf okunamadı")));
         };
         var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,false);if(f!=null)load.accept(f);}});
@@ -350,19 +385,22 @@ final class ToolWork {
     }
     static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
-        JTextArea out=area(c.preview?SAMPLE_HASH:"");
+        JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
         out.setEditable(false);out.setWrapStyleWord(false);out.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
         out.getAccessibleContext().setAccessibleName("SHA-256");
         JButton copy=button("Kopyala",()->copy(c,out.getText()));copy.setEnabled(c.preview);
-        c.add(scroll(out));c.head("SHA-256 özeti",copy);
+        var heading=text("SHA-256 özeti",16,white);
+        c.add(scroll(out));c.top(row(heading,copy));
         JButton select=button("Dosya seç",()->{});CardStyle.accent(select,blue);
         select.addActionListener(e->{
             if(c.busy()||c.closed())return;
             File f=pick(c,false);if(f==null)return;
             copy.setEnabled(false);select.setEnabled(false);out.setText(Ui.t("Hesaplanıyor…"));
+            heading.setText(FileShelf.fitName(heading.getFontMetrics(heading.getFont()),f.getName(),211));
+            heading.getAccessibleContext().setAccessibleName(f.getName());heading.setToolTipText(" "+f.getName());
             c.async(()->{
                 try(InputStream input=Files.newInputStream(f.toPath())){return digest(input);}
-            },result->{out.setText(result);select.setEnabled(true);copy.setEnabled(true);},
+            },result->{out.setText(result);out.setCaretPosition(0);ResultMotion.of(out).start();select.setEnabled(true);copy.setEnabled(true);},
             ()->{out.setText(Ui.t("Dosya okunamadı."));select.setEnabled(true);});
         });
         c.foot(select);
@@ -373,7 +411,7 @@ final class ToolWork {
         return decode?new String(Base64.getDecoder().decode(value.strip()),charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
     }
     private static void codec(Card c){
-        JTextArea input=area(c.preview?"Orbit":""),output=area(c.preview?encode("Orbit",false,false):"");
+        JTextArea input=area(c.preview?"Orbit":"","Kaynak metin"),output=area(c.preview?encode("Orbit",false,false):"","Sonuç");
         output.setEditable(false);
         Ui.accessible(input,"Kaynak metin");
         Ui.accessible(output,"Sonuç");
@@ -386,7 +424,8 @@ final class ToolWork {
             String caption=(url?"URL":"Base64")+(decode?" çöz":" kodla");
             ops.add(button(caption,()->{
                 try{
-                    output.setText(encode(input.getText(),url,decode));output.setForeground(white);copy.setEnabled(!output.getText().isEmpty());
+                    output.setText(encode(input.getText(),url,decode));output.setForeground(white);output.setCaretPosition(0);
+                    copy.setEnabled(!output.getText().isEmpty());if(copy.isEnabled())ResultMotion.of(output).start();
                 }catch(IllegalArgumentException e){output.setText(Ui.t("Geçersiz kodlama"));output.setForeground(coral);copy.setEnabled(false);}
             }));
         }
@@ -397,19 +436,20 @@ final class ToolWork {
         return value.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
     }
     private static void epoch(Card c){
-        JTextField input=input(""+(c.preview?Poster.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=center("",16,blue);
+        JTextField input=input(""+(c.preview?Poster.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel unit=text("",13,faint);
         var editing=new java.time.format.DateTimeFormatter[]{Ui.input(false)};
         Runnable update=()->{
             try{
                 String s=input.getText().strip();if(s.isEmpty())editing[0]=Ui.input(false);
                 if(s.matches("-?[0-9]+")){
-                    Instant i=epochInstant(s);
+                    Instant i=epochInstant(s);unit.setText(s.replace("-","").length()>10?"ms":"s");
                     out.setText(Ui.input(true).format(i.atZone(c.preview?Poster.NOW.getZone():ZoneId.systemDefault())));
-                }else out.setText(""+LocalDateTime.parse(s,editing[0]).atZone(ZoneId.systemDefault()).toEpochSecond());
-            }catch(RuntimeException e){out.setText(Ui.t("Saniye, ms veya ")+editing[0].format(LocalDateTime.of(2027,12,31,18,0)));}
+                }else{unit.setText("");out.setText(LocalDateTime.parse(s,editing[0]).atZone(ZoneId.systemDefault()).toEpochSecond()+" s");}
+            }catch(RuntimeException e){unit.setText("");out.setText(Ui.t("Saniye, ms veya ")+editing[0].format(LocalDateTime.of(2027,12,31,18,0)));}
         };
         input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
-        Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,input,out));
+        Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,row(input,unit),out));
         c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now().getEpochSecond())));
         c.foot(center((c.preview?Poster.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
     }
@@ -420,24 +460,26 @@ final class ToolWork {
     static double evaluate(String raw){return Expressions.evaluate(raw,tr).doubleValue();}
     private static void calculator(Card c){
         JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(22));field.setHorizontalAlignment(SwingConstants.RIGHT);
-        JLabel result=text("Hesap makinesi",14,faint);
+        JLabel result=result("Hesap makinesi",18,faint);
         Locale[] editing={Ui.format()};
         Runnable preview=()->{
             String raw=field.getText();
-            if(raw.isBlank()){editing[0]=Ui.format();result.setText(Ui.t("Hesap makinesi"));result.setForeground(faint);return;}
+            if(raw.isBlank()){editing[0]=Ui.format();result.setFont(font(18));result.setToolTipText(null);result.setText(Ui.t("Hesap makinesi"));result.setForeground(faint);return;}
             try{
-                result.setText("= "+Expressions.display(Expressions.evaluate(raw,editing[0]),Ui.format()));
+                String computed="= "+Expressions.display(Expressions.evaluate(raw,editing[0]),Ui.format());
+                int size=25;while(size>13&&field.getFontMetrics(font(size)).stringWidth(computed)>310)size--;
+                result.setFont(font(size));result.setText(computed);result.setToolTipText(computed);
                 result.setForeground(green);
-            }catch(IllegalArgumentException ex){result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+            }catch(IllegalArgumentException ex){result.setToolTipText(null);result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
         };
         JButton eq=button("=",()->{
             try{
                 BigDecimal value=Expressions.evaluate(field.getText(),editing[0]);
                 editing[0]=Ui.format();
-                field.setText(Expressions.display(value,editing[0]));result.setText(Ui.t("Sonuç"));
-            }catch(IllegalArgumentException e){result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+                field.setText(Expressions.display(value,editing[0]));ResultMotion.of(result).start();
+            }catch(IllegalArgumentException e){result.setToolTipText(null);result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
         });
-        JPanel top=panel(new BorderLayout(0,6));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
+        JPanel top=panel(new BorderLayout(0,6));result.setPreferredSize(new Dimension(310,31));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
         field.addActionListener(e->eq.doClick(0));
         Ui.on(c,preview);listen(field,preview);preview.run();
         JPanel keys=grid(5,4);
@@ -465,7 +507,7 @@ final class ToolWork {
     private static void units(Card c){
         Locale[] editing={Ui.format()};
         int[] unit={c.preview?3:Math.floorMod(c.number("unit",0),pairs.length)};boolean[] reverse={false};
-        JLabel out=text("",17,green),source=text("",13,faint);JTextField in=input(c.preview?"100":"1","Sayı");
+        JLabel out=result("",17,green),source=text("",13,faint);JTextField in=input(c.preview?"100":"1","Sayı");
         Runnable update=()->{
             if(in.getText().isBlank())editing[0]=Ui.format();
             String[] names=Ui.t(pairs[unit[0]]).split(" / ");source.setText(names[reverse[0]?1:0]);
@@ -494,7 +536,7 @@ final class ToolWork {
         swap.setFont(font(20));Ui.accessible(swap,"Yönü değiştir");
         swap.setPreferredSize(new Dimension(42,36));
         var pair=panel(new BorderLayout(7,0));pair.add(swap,BorderLayout.CENTER);
-        var from=row(in,source);from.setPreferredSize(new Dimension(130,42));pair.add(from,BorderLayout.WEST);
+        var from=row(in,source);from.setPreferredSize(new Dimension(126,42));pair.add(from,BorderLayout.WEST);
         out.setHorizontalAlignment(SwingConstants.CENTER);out.setPreferredSize(new Dimension(130,42));
         pair.add(out,BorderLayout.EAST);var line=panel(new GridBagLayout());line.add(pair);c.add(line);
         Ui.on(c,update);listen(in,update);update.run();

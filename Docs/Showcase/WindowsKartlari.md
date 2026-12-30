@@ -4,6 +4,8 @@
 
 Görseller, Orbit Design Studio’nun örnek verilerle hazırladığı Windows kart tasarımlarıdır. Gerçek cihazdaki görünüm ekran ölçeğine ve ayarlarına göre değişebilir.
 
+Karttaki bir sonuç değiştiğinde kısa bir geçiş yeni değeri gösterir. Örneğin bir sayı girdiğinde hesap sonucunu, yeni bir ölçüm geldiğinde grafiğin son değerini takip edebilirsin.
+
 ## Dil ve biçimler
 
 <img src="assets/windows-kartlari/odak-tr.png" width="286" alt="Türkçe örnekte Fizik başlığı altında 25 dakika ve Odak etiketi görünüyor."> <img src="assets/windows-kartlari/odak-en.png" width="286" alt="İngilizce örnekte aynı süre Physics başlığı ve Focus etiketiyle gösteriliyor.">
@@ -24,13 +26,13 @@ Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **
 
 Son yedi yerel takvim gününden birini seç. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
 
-**0** o gün çalışma süresi olmadığını, **—** o güne ait kayıt bulunmadığını gösterir. İstersen günlük hedef belirle.
+**0** o gün çalışma süresi olmadığını, **—** o güne ait kayıt bulunmadığını gösterir. Günlük hedef belirlemediysen grafik son yedi günün en uzun çalışma süresine göre ölçeklenir. Örneğin en uzun günün 35 dakikaysa en yüksek sütun 35 dakikayı gösterir. Bir dakikadan kısa bir çalışma **<1 dk** olarak görünür.
 
 ## Görevden odak turu başlatma
 
 <img src="assets/windows-kartlari/gorevler.png" width="320" alt="Sunumu bitir ve Notları düzenle görevlerinin yanında odak düğmeleri var. Deneyi tekrarla tamamlanmış.">
 
-“Sunumu bitir” yazıp **Enter**’a bas. Görevin yanındaki **Odaklan**’ı seç, 25 veya 50 dakika belirle ve **Başlat**’a tıkla. 25 dakikalık turu 10 dakika sonra duraklatırsan **Sürdür**’e bastığında 15 dakika kalır.
+“Sunumu bitir” yazıp **Enter**’a bas. Görevin yanındaki **Odaklan**’ı seç, 25 veya 50 dakika belirle ve **Başlat**’a tıkla. 25 dakikalık turu 10 dakika sonra duraklatırsan **Sürdür**’e bastığında 15 dakika kalır. Listede bu görevin üstündeki başka bir satırı kaldırırsan odak turu yine “Sunumu bitir” görevine bağlı kalır.
 
 Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön. Görev sen satıra tıklayana kadar açık kalır. Süre kaydedilemezse kartı açık tutup **Tekrar dene**’yi seç. Kart açıkken yeniden denersen Orbit süreyi görev adıyla birlikte kaydetmeye çalışır. Uygulamayı yeniden açtıysan bekleyen süre görev adı olmadan **Odak** altında görünebilir. Hem çalışma günlüğü hem kart kaydı yazılamadıysa son bölüm kaybolabilir.
 

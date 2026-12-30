@@ -144,6 +144,7 @@ final class ToolOnline {
         c.top(c.preview?title:row(title,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
         class Fetch{
             ForecastStrip strip;
+            final java.util.List<JLabel> ratesShown=new java.util.ArrayList<>();
             void show(){
                 int point=strip==null?0:strip.selected();
                 body.removeAll();
@@ -175,8 +176,13 @@ final class ToolOnline {
                         body.add(center("TRY  ·  USD  ·  GBP",18,blue));
                         body.revalidate();body.repaint();return;
                     }
-                    JPanel cols=grid(1,3);
-                    for(String code:new String[]{"TRY","USD","GBP"})cols.add(grid(2,1,center(code,13,blue),center(number(c.get(code,"—")),c.get(code,"").length()>8?15:18,white)));
+                    JPanel cols=grid(1,3);ratesShown.clear();
+                    for(String code:new String[]{"TRY","USD","GBP"}){
+                        String value=number(c.get(code,"—"));
+                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>99)size--;
+                        var rate=result(value,size,white);rate.setHorizontalAlignment(SwingConstants.CENTER);
+                        ratesShown.add(rate);cols.add(grid(2,1,center(code,13,blue),rate));
+                    }
                     body.add(cols);
                 }
                 body.revalidate();body.repaint();
@@ -226,7 +232,12 @@ final class ToolOnline {
         action.addActionListener(e->{
             if(weather)f.search();
             else f.run(()->rates(read("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml")),data->{
+                var before=f.ratesShown.stream().map(JLabel::getText).toList();
                 saveRates(c,data,System.currentTimeMillis());f.show();
+                for(int i=0;i<f.ratesShown.size();i++){
+                    var rate=f.ratesShown.get(i);
+                    if(i>=before.size()||!Objects.equals(before.get(i),rate.getText()))ResultMotion.of(rate).start();
+                }
             });
         });
         reload.addActionListener(e->{

@@ -128,6 +128,13 @@ final class TaskFocus {
         if(card.preview||card.closed()||concealed||stage!=Stage.LIST)return;
         stage=Stage.DRAFT;row=index;redraw.run();
     }
+    // Positions are local to this list. Removing a preceding row moves its
+    // successor, not the attached session. Matching names do not imply identity.
+    void removed(int index){
+        if(index<0)return;
+        if(index==row)detach();
+        else if(index<row)row--;
+    }
     void detach(){
         row=-1;
         if(stage==Stage.DRAFT){stage=Stage.LIST;redraw.run();}

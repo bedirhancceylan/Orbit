@@ -529,7 +529,7 @@ final class Gallery extends JPanel {
         var back=button("‹ Geri",this::back);
         var add=button("+ Masaüstüne ekle",()->host.addCard(cover.key,null));add.setForeground(mint);
         var actions=plain(new BorderLayout(18,0));actions.add(back,BorderLayout.WEST);actions.add(add,BorderLayout.EAST);
-        var size=Cards.size(cover.key);double scale=Math.min(1.5,Math.max(.85,(catalog.getViewport().getHeight()-82.)/size.height));
+        var size=new Dimension(Poster.W,Poster.H);double scale=Math.min(1.5,Math.max(.85,(catalog.getViewport().getHeight()-82.)/size.height));
         detail.setPreferredSize(new Dimension((int)Math.round(size.width*scale),(int)Math.round(size.height*scale)));
         stack.add(detail);stack.add(actions,BorderLayout.SOUTH);body.add(stack);
         title.setText(Ink.title(cover.key));hint.setText(Ui.t("Önizleme"));
@@ -581,7 +581,7 @@ final class Gallery extends JPanel {
             reset();
         }
         @Override protected void paintComponent(Graphics context){
-            if(demo==null)demo=expanded?Cards.sample(key):Poster.surface(key);
+            if(demo==null)demo=Poster.surface(key);
             JComponent sample=(JComponent)demo.getComponent(0);
             Poster.motion(sample,key,glow);
             Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
@@ -591,7 +591,7 @@ final class Gallery extends JPanel {
             if(fade<1)g.setComposite(AlphaComposite.SrcOver.derive((float)fade));
             g.translate((w-ratio*demo.getWidth())/2,(h-ratio*demo.getHeight())/2);
             g.scale(ratio,ratio);demo.printAll(g);
-            if(!expanded)Poster.accent(g,key,glow);
+            Poster.accent(g,key,glow);
             if(isFocusOwner()||hover||lift>0){
                 g.setColor(new Color(162,234,213,isFocusOwner()?255:Ink.reduced?130:(int)(153*lift)));
                 g.setStroke(new BasicStroke(isFocusOwner()?2.5f:1.5f));g.draw(demo.outline(1.6));

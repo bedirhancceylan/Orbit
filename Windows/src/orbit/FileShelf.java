@@ -14,13 +14,23 @@ final class FileShelf {
     private final Card card;
     private final JPanel rows=panel(null);
     private final JLabel status=text("",12,faint);
-    private final JLabel heading=text("Dosya rafı",16,white);
+    private final JLabel heading=result("Dosya rafı",16,white);
+    private final javax.swing.Timer dragExit=new javax.swing.Timer(280,e->drop(false));
+    private boolean drop;
+    private void drop(boolean active){
+        if(drop==active)return;
+        drop=active;
+        heading.setIcon(active?new Glyph("Klasör",19):null);heading.setForeground(active?green:white);
+        if(active)ResultMotion.of(heading).start();
+        else ResultMotion.of(heading).stop();
+        heading.repaint();
+    }
     private final JTextField filter=input("","Rafta ara");
     private final JButton undo=button("Geri al",this::restore);
     private String removed;
     private int slot;
     FileShelf(Card card){
-        this.card=card;
+        this.card=card;dragExit.setRepeats(false);
         if(card.preview){
             String[] names={Ui.t("Araştırma notları.pdf"),Ui.t("Sunum.pptx"),Ui.t("Kapak.png"),Ui.t("Proje dosyaları")};
             for(int i=0;i<names.length;i++)card.data.setProperty("item."+i,names[i]);
@@ -55,10 +65,12 @@ final class FileShelf {
                 if(card.closed() || !transfer.isDrop() || !accepts(transfer.getSourceDropActions()) ||
                         !transfer.isDataFlavorSupported(DataFlavor.javaFileListFlavor))return false;
                 transfer.setDropAction(COPY);
+                if(card.isShowing()){drop(true);dragExit.restart();}
                 return true;
             }
             public boolean importData(TransferSupport transfer){
                 if(!canImport(transfer))return false;
+                dragExit.stop();drop(false);
                 try{
                     Object input=transfer.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
                     if(input instanceof List<?> files)return append(files);
@@ -145,7 +157,11 @@ final class FileShelf {
             if(name.isBlank())name=path;
             if(!needle.isEmpty()&&!Gallery.normalized(name).contains(needle))continue;
             var open=button("",()->launch(path,false));
-            open.putClientProperty("html.disable",true);open.setText(fitName(open.getFontMetrics(open.getFont()),name,157));
+            var parent=new File(path).getParentFile();
+            String nearby=parent==null?"":parent.getName();
+            String contextual=nearby.isBlank()?name:name+"   ·   "+nearby;
+            open.putClientProperty("html.disable",true);var metrics=open.getFontMetrics(open.getFont());
+            open.setText(metrics.stringWidth(contextual)<169?contextual:fitName(metrics,name,169));
             open.setToolTipText(" "+path);open.getAccessibleContext().setAccessibleName(name);
             open.setHorizontalAlignment(SwingConstants.LEADING);
             open.setIconTextGap(9);open.setIcon(new Glyph("Dosya",16));
@@ -153,6 +169,7 @@ final class FileShelf {
             show.setToolTipText(Ui.t("Klasörde göster"));show.getAccessibleContext().setAccessibleName(Ui.t("Klasörde göster"));
             var remove=button("",()->remove(index));remove.setIcon(new Glyph("Kaldır",16));remove.setForeground(faint);
             remove.setToolTipText(Ui.t("Raftan kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Raftan kaldır"));
+            show.setIconTextGap(0);remove.setIconTextGap(0);
             var strip=row(open,grid(1,2,show,remove));
             open.setPreferredSize(new Dimension(180,37));open.setMinimumSize(new Dimension(0,37));
             strip.setMaximumSize(new Dimension(Integer.MAX_VALUE,37));strip.setAlignmentX(0);rows.add(strip);

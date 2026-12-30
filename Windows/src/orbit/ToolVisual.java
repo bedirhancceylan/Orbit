@@ -22,7 +22,9 @@ final class ToolVisual {
     private static void bar(Graphics2D g,int y,int w,double pct,Color tint){
         g.setColor(new Color(255,255,255,33));g.fillRoundRect(0,y,w,9,9,9);
         if(!(pct>0&&pct<=1))return;
-        g.setColor(tint);g.fillRoundRect(0,y,(int)Math.round(pct*w),9,9,9);
+        double width=pct*w;
+        g.setPaint(new GradientPaint(0,y,tint.darker(),(float)width,y,tint));
+        g.fill(new RoundRectangle2D.Double(0,y,width,9,9,9));
     }
     // One unavailable counter must not blank the other two. A negative value is unknown, zero is a valid sample.
     record Capacity(long total,long free){
@@ -73,28 +75,33 @@ final class ToolVisual {
             try{
                 var store=Files.getFileStore(Drive.root);
                 return new Capacity(store.getTotalSpace(),store.getUnallocatedSpace());
-            }catch(IOException unavailable){return new Capacity(-1,-1);}
+            }catch(AccessDeniedException forbidden){throw new SecurityException(forbidden);}
+            catch(IOException unavailable){return new Capacity(-1,-1);}
         }
     };
     static double[] sample(String kind){return sample(kind,local);}
     static double[] sample(String kind,Metrics source){
-        double[] out={-1,-1,-1,-1,-1,-1,-1};
+        // Entry 7 carries permission failure bits, distinct from an unavailable sample.
+        double[] out={-1,-1,-1,-1,-1,-1,-1,0};
         if(!kind.equals("disks")&&!kind.equals("ram"))try{
             double n=source.cpu();
             if(n>=0&&n<=1)out[0]=n;
-        }catch(RuntimeException|LinkageError unavailable){/* unsupported counter */}
+        }catch(SecurityException denied){out[7]+=1;}
+        catch(RuntimeException|LinkageError unavailable){/* unsupported counter */}
         if(!kind.equals("disks")&&!kind.equals("cpu"))try{
             Capacity m=source.memory();
             if(m.valid()){
                 out[1]=m.used();out[3]=(m.total-m.free)/1073741824.0;out[4]=m.total/1073741824.0;
             }
-        }catch(RuntimeException|LinkageError unavailable){/* unsupported memory source */}
+        }catch(SecurityException denied){out[7]+=2;}
+        catch(RuntimeException|LinkageError unavailable){/* unsupported memory source */}
         if(kind.equals("disks")||kind.equals("system"))try{
             Capacity d=source.disk();
             if(d.valid()){
                 out[2]=d.used();out[5]=d.free/1073741824.0;out[6]=d.total/1073741824.0;
             }
-        }catch(RuntimeException unavailable){/* unavailable drive */}
+        }catch(SecurityException denied){out[7]+=4;}
+        catch(RuntimeException unavailable){/* unavailable drive */}
         return out;
     }
     static void append(double[] history,double next){
@@ -113,25 +120,41 @@ final class ToolVisual {
         }
         return samples;
     }
+    static boolean denied(double[] data,int index){return data.length>7&&(((int)data[7]>>index)&1)==1;}
+    static String unavailable(double[] data,int index,boolean attempted){
+        if(!attempted)return Ui.t("Ölçüm bekleniyor");
+        if(denied(data,index))return Ui.t("Erişim izni yok");
+        return Ui.t(index==2?"Disk okunamadı":"Ölçüm alınamadı");
+    }
     private static void monitor(Card c){
+        monitor(c,c.preview?"Disk C:":c.kind.equals("system")||c.kind.equals("disks")?Drive.label():"Disk");
+    }
+    static void monitor(Card c,String drive){
         boolean all=c.kind.equals("system");
         int index=switch(c.kind){case "ram"->1;case "disks"->2;default->0;};
-        String drive=c.preview?"Disk C:":(all||index==2)?Drive.label():"Disk";
         Color[] tones={blue,violet,green};
         boolean[] measured={c.preview};
         double[][] state={c.preview?new double[]{0.38,9.8/16,0.75,9.8,16,128,512}:new double[]{-1,-1,-1,-1,-1,-1,-1}};
         double[] samples=history(c.preview,state[0][0]);
+        double[][] previous={state[0]};
+        var change=ResultMotion.of(c);
         var chart=art((g,w,h)->{
+            double step=change.fraction();
             double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
-            if(Ink.active(c) && c.kind.equals("cpu")){Ink.monitor(g,w,h,data,samples);return;}
+            if(Ink.active(c)&&c.kind.equals("cpu")){
+                Ink.monitor(g,w,h,data,samples,step,previous[0][1]);
+                if(data[0]<0)label(g,unavailable(data,0,measured[0]),w-88,30,13,faint);
+                return;
+            }
             String[] names={all?Ui.t("İşlemci"):Ui.t("İşlemci yükü"),Ui.t("Bellek"),diskHeading(drive,all)};
             if(all){
                 for(int i=0;i<3;i++){
                     int y=i*(h/3);g.setColor(white);
                     double share=i==2?diskShare(data[5],data[6],true):data[i];
-                    g.drawString(i==2&&measured[0]&&share<0?Ui.t("Disk okunamadı"):names[i],0,y+18);
-                    g.setColor(tones[i]);String value=percent(share);
-                    g.drawString(value,w-g.getFontMetrics().stringWidth(value),y+18);bar(g,y+29,w,share,tones[i]);
+                    g.drawString(names[i],0,y+18);
+                    g.setColor(tones[i]);String value=share<0&&(measured[0]||i==0)?unavailable(data,i,measured[0]):percent(share);
+                    g.setFont(font(14).deriveFont(Font.BOLD));
+                    g.drawString(value,w-g.getFontMetrics().stringWidth(value),y+18);bar(g,y+29,w,ResultMotion.between(previous[0][i],share,step),tones[i]);
                 }
             }else{
                 g.setColor(white);g.setFont(font(16));g.drawString(names[index],0,21);g.setColor(tones[index]);g.setFont(font(27));
@@ -139,67 +162,62 @@ final class ToolVisual {
                 String current=percent(share);
                 g.drawString(current,w-g.getFontMetrics().stringWidth(current),25);
                 if(index==0){
+                    if(data[0]<0)label(g,unavailable(data,0,measured[0]),w/2,45,14,faint);
                     for(int i=0;i<samples.length;i++){
                         if(samples[i]<0)continue;
                         double bh=Math.max(2,samples[i]*(h-45));
                         Color tone=i==samples.length-1?green:samples[i]>.85?coral:blue;
                         g.setPaint(new GradientPaint(0,h-4,tone.darker(),0,(float)(h-bh-4),tone));
-                        g.fill(new RoundRectangle2D.Double(i*(w/40.),h-bh-4,5.5,bh,5,5));
+                        g.fill(new RoundRectangle2D.Double((i+1-step)*(w/40.),h-bh-4,5.5,bh,5,5));
                     }
                 }else{
-                    String value=index==2?driveStatus(share,data[5],measured[0]):
-                        share<0?Ui.t("Ölçüm bekleniyor"):capacityText(data[3],data[4]);
+                    String value=share<0?unavailable(data,index,measured[0]):index==2?
+                        driveStatus(share,data[5],true):capacityText(data[3],data[4]);
                     int size=28;
                     while(size>14&&g.getFontMetrics(font(size)).stringWidth(value)>w-4)size--;
                     label(g,value,w/2,64,size,white);
                     if(share>=0)label(g,index==2?String.format(Ui.format(),Ui.t("Toplam %.1f GiB"),data[6]):Ui.t("Kullanılan / Toplam"),w/2,97,13,faint);
-                    bar(g,h-21,w,share,tones[index]);
+                    double before=index==2?diskShare(previous[0][5],previous[0][6],false):previous[0][1];
+                    bar(g,h-21,w,ResultMotion.between(before,share,step),tones[index]);
                 }
             }
         });
         c.add(chart);
         MetricHub.shared.watch(c,new MetricHub.Target(){
             public void measured(double[] data){
-                measured[0]=true;state[0]=data;append(samples,data[0]);
+                previous[0]=state[0];state[0]=data;
+                if(denied(data,0))Arrays.fill(samples,-1);else append(samples,data[0]);
+                boolean adjacent=measured[0]&&(index==0&&data[0]>=0&&previous[0][0]>=0);
+                boolean modified=false;
+                for(int i=0;i<3;i++)if((i==index||all)&&previous[0][i]>=0&&data[i]>=0&&data[i]!=previous[0][i])modified=true;
+                if(adjacent||modified)change.start();else change.stop();
+                measured[0]=true;
                 if(all||index==2)chart.setToolTipText(data[2]>=0&&drive.equals("Disk")?Ui.t("Tek sürücü ölçüldü"):null);
                 c.repaint();
             }
             public void reset(){
-                measured[0]=false;chart.setToolTipText(null);
+                change.stop();measured[0]=false;chart.setToolTipText(null);
                 state[0]=new double[]{-1,-1,-1,-1,-1,-1,-1};Arrays.fill(samples,-1);c.repaint();
             }
         });
     }
     private static void water(Card c){
         JLabel title=text("",16,white);int[] n={0},target={0};
-        class Pour{
-            int previous;long start;
-            final javax.swing.Timer animation=c.tick(16,this::advance);
-            Pour(){c.running(animation,false);}
-            void advance(){if(Ink.reduced||System.nanoTime()-start>=440_000_000L)c.running(animation,false);c.repaint();}
-            void begin(int value){
-                if(Ink.reduced||value==n[0])return;
-                start=System.nanoTime();previous=value;c.running(animation,true);
-            }
-            double displayed(){
-                double f=Math.min(1,Math.max(0,(System.nanoTime()-start)/440_000_000.));
-                return start==0||Ink.reduced?n[0]:previous+(n[0]-previous)*(.5-.5*Math.cos(Math.PI*f));
-            }
-        }
-        Pour pour=new Pour();
+        var pour=ResultMotion.of(c);
+        double[] prior={0};
         Runnable update=()->{
             n[0]=c.preview?5:c.get("day","").equals(LocalDate.now().toString())?Math.max(0,c.number("cups",0)):0;
             target[0]=Math.max(1,Math.min(40,c.number("goal",8)));title.setText(Ui.t("Bugün  ·  ")+n[0]+" / "+target[0]+Ui.t(" bardak"));c.repaint();
         };
         Ui.on(c,update);
-        c.top(row(title,button("Hedef",()->{
+        c.top(c.preview?title:row(title,button("Hedef",()->{
             String value=c.ask(Ui.t("Günlük bardak hedefi (1–40)"),""+target[0]);if(value==null)return;
             try{int i=Integer.parseInt(value);if(i<1||i>40)throw new NumberFormatException();c.put("goal",""+i);update.run();}
             catch(NumberFormatException ex){c.error(Ui.t("1 ile 40 arasında tam sayı gir."));}
         })));
         c.add(art((g,w,h)->{
             int cols=Math.min(12,target[0]),rows=(target[0]+cols-1)/cols;
-            double cw=w/(double)cols,ch=h/(double)rows,level=pour.displayed();
+            double cw=w/(double)cols,ch=h/(double)rows,level=ResultMotion.between(prior[0],n[0],pour.fraction());
             double phase=c.preview?Ink.demoTime(c)/630.:(level-n[0])*3;
             for(int i=0;i<target[0];i++){
                 double b=ch-4,a=Math.min(cw-7,Math.max(11,b*.68)),x=i%cols*cw+(cw-a)/2,y=i/cols*ch+2;
@@ -227,10 +245,13 @@ final class ToolVisual {
         JPanel actions=grid(1,2);
         for(int step:new int[]{-1,1})actions.add(button(step<0?"− Geri al":"+ Bardak",()->{
             if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now().toString());
-            c.data.setProperty("cups",""+Math.min(999,Math.max(0,n[0]+step)));c.changed.run();update.run();pour.begin(previous);
+            c.data.setProperty("cups",""+Math.min(999,Math.max(0,n[0]+step)));c.changed.run();update.run();
+            if(previous!=n[0]){
+                prior[0]=ResultMotion.between(prior[0],previous,pour.fraction());pour.start();
+            }
         }));
         CardStyle.accent((JButton)actions.getComponent(1),blue);
-        c.foot(actions);update.run();c.tick(30000,update);
+        if(!c.preview)c.foot(actions);update.run();c.tick(30000,update);
     }
     static double moonPhase(Instant instant){
         double cycles=(instant.getEpochSecond()-947182440.0)/86400/29.530588853;
@@ -238,9 +259,22 @@ final class ToolVisual {
     }
     static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
     private static void moon(Card c){
-        int[] offset={0};
+        int[] offset={0},prior={0};
+        var phaseShift=ResultMotion.of(c);
+        java.util.function.IntConsumer move=to->{
+            if(offset[0]==to)return;
+            prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
+        };
         c.add(art((g,w,h)->{
-            double phase=moonPhase(moonDay(c.preview?Poster.NOW:ZonedDateTime.now(),offset[0]));
+            var now=c.preview?Poster.NOW:ZonedDateTime.now();
+            double target=moonPhase(moonDay(now,offset[0]));
+            double phase=target;
+            if(phaseShift.running()){
+                double from=moonPhase(moonDay(now,prior[0]));
+                double distance=Math.IEEEremainder(target-from,1);
+                phase=target-distance*phaseShift.rest();
+                phase-=Math.floor(phase);
+            }
             double k=Math.cos(phase*2*Math.PI);int x=58,y=h/2,r=47;
             g.setColor(new Color(34,39,68));g.fillOval(x-r,y-r,2*r,2*r);g.setColor(new Color(251,239,200));
             Path2D light=new Path2D.Double();
@@ -265,14 +299,15 @@ final class ToolVisual {
                     y+Math.sin(i*19.3)*i*1.2-crater/2,crater,crater));
             }
             texture.dispose();
-            label(g,Ui.percent(Math.round((1-k)*50))+Ui.t(" aydınlık"),218,33,20,white);
-            label(g,(phase<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
+            if(c.preview)g.translate(0,18);
+            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),218,33,20,white);
+            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
             String date=Ui.date((c.preview?Poster.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
             int textSize=13;while(textSize>10&&g.getFontMetrics(font(textSize)).stringWidth(date)>202)textSize--;
             label(g,date,218,85,textSize,blue);
         }));
-        c.foot(grid(1,3,button("‹ Dün",()->{offset[0]--;c.repaint();}),button("Bugün",()->{offset[0]=0;c.repaint();}),
-            button("Yarın ›",()->{offset[0]++;c.repaint();})));c.tick(60000,c::repaint);
+        if(!c.preview)c.foot(grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),
+            button("Yarın ›",()->move.accept(offset[0]+1))));c.tick(60000,c::repaint);
     }
     private static final String MOTION="orbit.motion";
     static final class Motion {

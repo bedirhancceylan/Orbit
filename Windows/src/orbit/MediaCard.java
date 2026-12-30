@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 /** Explicitly connected Windows 10 1809+ System Media Transport Controls.
  * Only a numeric command travels to the fixed worker, never media metadata.
  * One local process per connected card. No executable, URL or file supplied by a track. */
-public final class MediaCard extends JComponent implements CardGestures.DragRegion {
+public final class MediaCard extends JComponent implements CardGestures.DragRegion, CardGestures.PressRegion {
     private static final long serialVersionUID=1L;
     private static final String WORKER="""
         $ErrorActionPreference='Stop'
@@ -219,6 +219,43 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     private Snapshot current;
     private Channel worker;
     private boolean busy,disposed,failed;
+    private final java.util.function.Supplier<Channel> connector;
+    private int pressed=-1;
+    private void perform(int cmd){
+        if(catalogPreview||disposed||protectedSession)return;
+        if(cmd==5&&worker==null){
+            worker=connector.get();failed=false;
+            if(isShowing())ticker.start();request("0");
+        }else if(cmd==6&&worker!=null)disconnect();
+        else if(!busy&&current!=null&&cmd>0&&cmd<4&&current.enabled(cmd))request(Integer.toString(cmd));
+    }
+    private int command(int x,int y){
+        if(worker==null)return x>=138&&x<=337&&y>=89&&y<=145?5:0;
+        if(x>=305&&y<=42)return 6;
+        return current==null?0:action(x,y);
+    }
+    private final class MediaAccess extends AccessibleJComponent implements javax.accessibility.AccessibleAction{
+        @Override public javax.accessibility.AccessibleAction getAccessibleAction(){return this;}
+        private int[] actions(){
+            if(catalogPreview||disposed||protectedSession)return new int[0];
+            if(worker==null)return new int[]{5};
+            if(busy||current==null)return new int[]{6};
+            return java.util.stream.IntStream.of(2,1,3,6).filter(v->v==6||current.enabled(v)).toArray();
+        }
+        public int getAccessibleActionCount(){return actions().length;}
+        public String getAccessibleActionDescription(int index){
+            int[] available=actions();if(index<0||index>=available.length)return null;
+            return Ui.t(switch(available[index]){
+                case 1->"Önceki";case 2->"Oynat / duraklat";case 3->"Sonraki";case 5->"Bağlan";default->"Bağlantıyı kes";
+            });
+        }
+        public boolean doAccessibleAction(int index){
+            int[] available=actions();if(index<0||index>=available.length)return false;
+            int cmd=available[index];
+            if(SwingUtilities.isEventDispatchThread())perform(cmd);else SwingUtilities.invokeLater(()->perform(cmd));
+            return true;
+        }
+    }
     private boolean scrubbing,queuedSeek,barPress;
     private int thumb=-1;
     private static final Set<MediaCard> live=Collections.newSetFromMap(new WeakHashMap<>());
@@ -226,7 +263,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     private long updated,nextPoll;
     private boolean pendingRefresh;
     @Override public javax.accessibility.AccessibleContext getAccessibleContext(){
-        if(accessibleContext==null)accessibleContext=new AccessibleJComponent(){};
+        if(accessibleContext==null)accessibleContext=new MediaAccess();
         return accessibleContext;
     }
     static void privacy(boolean locked){
@@ -247,17 +284,20 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         if (card instanceof MediaCard m) {live.remove(m);m.disposed=true;m.disconnect();}
     }
     MediaCard(boolean preview,java.util.function.Supplier<Channel> connect) {
-        catalogPreview=preview;
+        catalogPreview=preview;connector=connect;
         setOpaque(false);setPreferredSize(new Dimension(352,176));
         ticker=new Timer(500,e->{
             if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
             boolean rolling=current!=null && current.playing();
             // Display cadence is independent of the media service poll deadline.
-            int interval=rolling && Ink.active(this) && !Ink.reduced?16:500;
+            int interval=rolling&&!Ink.reduced?(Ink.active(this)?16:50):500;
             if(((Timer)e.getSource()).getDelay()!=interval)((Timer)e.getSource()).setDelay(interval);
             if(rolling)repaint();
         });
         if (preview) return;
+        setFocusable(true);
+        for(String key:new String[]{"SPACE","ENTER"})
+            registerKeyboardAction(e->perform(worker==null?5:2),KeyStroke.getKeyStroke(key),WHEN_FOCUSED);
         Runnable caption=()->{
             if(!disposed&&current==null)getAccessibleContext().setAccessibleName(Ui.t("Müzik"));
         };
@@ -276,7 +316,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         MouseAdapter mouse=new MouseAdapter(){
             @Override public void mousePressed(MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e) || disposed) return;
-                barPress=tracksDrag(e.getPoint());
+                pressed=command(e.getX(),e.getY());barPress=pressed==4;repaint();
                 if (!barPress || !current.enabled(4)) return;
                 scrubbing=true;
                 queuedSeek=false;
@@ -289,6 +329,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 repaint();
             }
             @Override public void mouseReleased(MouseEvent e) {
+                if(pressed!=-1){pressed=-1;repaint();}
                 if (!scrubbing || !SwingUtilities.isLeftMouseButton(e)) return;
                 scrubbing=false;
                 thumb=fraction(e.getX());
@@ -298,31 +339,24 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 repaint();
             }
             @Override public void mouseMoved(MouseEvent e) {
-                boolean available=tracksDrag(e.getPoint()) && current.enabled(4);
+                int k=command(e.getX(),e.getY());
+                boolean available=k>=5||current!=null&&current.enabled(k);
                 setCursor(Cursor.getPredefinedCursor(available?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
             }
             @Override public void mouseClicked(MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount()!=1 || e.isConsumed() || disposed
                         || e.isControlDown() || e.isShiftDown() || barPress) return;
-                int x=e.getX(),y=e.getY();
-                if (worker==null) {
-                    if (x>=138 && y>=89 && y<=145) {
-                        worker=connect.get();failed=false;
-                        if (isShowing()) ticker.start();
-                        request("0");
-                    }
-                } else if (x>=305 && y<=42) disconnect();
-                else if (!busy && current!=null) {
-                    int a=action(x,y);
-                    if (a!=4 && current.enabled(a)) request(Integer.toString(a));
-                }
+                requestFocusInWindow();perform(command(e.getX(),e.getY()));
             }
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
     }
     @Override public boolean tracksDrag(Point local) {
-        return current!=null && action(local.x,local.y)==4;
+        return current!=null&&action(local.x,local.y)==4;
+    }
+    @Override public boolean tracksPress(Point local){
+        return command(local.x,local.y)!=0;
     }
     boolean cancelScrub() {
         if (!scrubbing && !queuedSeek) return false;
@@ -416,13 +450,19 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            if(isFocusOwner()){
+                g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,341,165,60,60);
+            }
             Shape old=g.getClip();
             boolean ink=Ink.active(this);
             Snapshot shown=current;
             if(catalogPreview)shown=new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,false,true,null,1);
             if(ink) {
                 double position=shown==null?0:shown.position;
-                if(!catalogPreview && shown!=null && shown.playing)position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
+                if(!catalogPreview&&shown!=null&&shown.playing){
+                    position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
+                    if(shown.length>0)position=Math.min(shown.length,position);
+                }
                 Ink.vinyl(g,shown==null?null:shown.art,Ink.reduced&&!catalogPreview?0:(position+(catalogPreview&&!Ink.reduced?Ink.demoTime(this):0))*Math.PI/7200);
             } else {
             g.clip(new RoundRectangle2D.Double(15,26,122,122,26,26));
@@ -448,17 +488,18 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 label(g,Ui.t("Müzik"),151,48,153,20,WHITE);
                 label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),151,75,194,14,SOFT);
                 if (worker==null) {
-                    g.setColor(CardStyle.MINT);g.fillRoundRect(149,96,174,37,28,28);
+                    g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(149,96,174,37,28,28);
                     label(g,failed?Ui.t("Tekrar dene"):Ui.t("Bağlan"),failed?191:209,120,116,15,CardStyle.ON);
                 } else label(g,Ui.t("Oynatıcıda medya başlat."),151,119,193,12,SOFT);
                 return;
             }
             Snapshot s=shown;
+            if(catalogPreview)g.translate(0,17);
             label(g,s.title.isBlank()?Ui.t("Windows medya"):s.title,151,42,156,17,WHITE);
             label(g,s.artist,151,65,181,13,SOFT);
             long elapsed=s.playing&&!catalogPreview?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
             long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):Math.min(s.length,s.position+elapsed);
-            int progress=s.length==0?0:(int)Math.round(177.0*pos/s.length);
+            double progress=s.length==0?0:177.0*pos/s.length;
             int height=scrubbing?7:5,top=scrubbing?82:83;
             if(s.length>0){
             if(ink){
@@ -469,14 +510,20 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 }
             }else{
             g.setColor(new Color(255,255,255,66));g.fillRoundRect(151,top,177,height,height,height);
-            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fillRoundRect(151,top,progress,height,height,height);
+            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fill(new RoundRectangle2D.Double(151,top,progress,height,height,height));
             }
             int radius=scrubbing?6:4;
-            if (s.enabled(4)) g.fillOval(151+progress-radius,85-radius,radius*2+1,radius*2+1);
-                label(g,mmss(pos),151,104,90,11,SOFT);label(g,mmss(s.length),287,104,56,11,SOFT);
+            g.setColor(scrubbing?new Color(0x89d5ff):WHITE);
+            if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(151+progress-radius,85-radius,radius*2+1,radius*2+1));
+                label(g,mmss(pos),151,105,90,12,SOFT);
+                String remaining="−"+mmss(Math.max(0,s.length-pos));
+                int start=328-g.getFontMetrics(CardStyle.font(Font.PLAIN,12)).stringWidth(remaining);
+                label(g,remaining,start,105,100,12,SOFT);
             }
+            if(catalogPreview)return;
             for (int a=1;a<=3;a++) {
                 int x=240+(a-2)*60;
+                if(pressed==a&&s.enabled(a)){g.setColor(CardStyle.TRACK);g.fillOval(x-23,107,46,46);}
                 g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
                 if(a==2 && s.enabled(a) && !busy){
                     g.setColor(ink?new Color(0xff715d):CardStyle.FG);g.fillOval(x-20,110,40,40);g.setColor(Ink.black);

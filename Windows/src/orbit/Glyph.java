@@ -27,7 +27,7 @@ record Glyph(String name,int size) implements Icon {
                 g.draw(line(10,3,12.5,9.5,19,12,12.5,14.5,10,21,7.5,14.5,1,12,7.5,9.5,10,3));
                 g.drawLine(19,2,19,7);g.drawLine(16,5,22,5);
             }
-            case "Tümü" -> {
+            case "Tümü","Uygulamalar" -> {
                 for(int a:new int[]{3,14})for(int b:new int[]{3,14})g.drawRoundRect(a,b,7,7,2,2);
             }
             case "Favoriler","Yıldız" -> {

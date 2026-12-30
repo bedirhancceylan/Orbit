@@ -28,7 +28,11 @@ public final class PreviewDataTest {
             var view=Poster.surface(key);
             var img=new BufferedImage(352,185,BufferedImage.TYPE_INT_RGB);
             var g=img.createGraphics();view.printAll(g);g.dispose();
-            check(img.getRGB(311,103)==img.getRGB(311,145)&&img.getRGB(311,103)!=img.getRGB(311,61),"two open markers");
+            // The right edge is the delete target on the placed card. No
+            // inert play buttons there, or any other pretend controls.
+            for(int yy:new int[]{103,145})for(int y=yy-9;y<=yy+9;y++)for(int x=302;x<=320;x++)
+                check(img.getRGB(x,y)==img.getRGB(311,61),"inert task preview");
+            check(view.getComponent(0) instanceof Poster,"no live action in task poster");
             Cards.dispose(key,(JComponent)view.getComponent(0));
             var data=new Properties();data.setProperty("item.size","2");
             data.setProperty("item.0","1A");data.setProperty("item.1","0B");

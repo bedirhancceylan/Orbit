@@ -55,7 +55,7 @@ public final class TaskFocusTest {
             check(row.preferredFrame().getLocation().equals(new Point(210,80))&&before.equals(other.content),"no layout or timer change");
             list.choose(1);list.start();advance(t,2);
             find(card,JButton.class,"×").doClick(0);
-            check(t.running()&&!t.selected(0)&&!t.selected(1),"duplicate title, shifted row detached");
+            check(t.running()&&t.selected(0)&&!t.selected(1)&&list.subject.getText().equals("Ödev"),"shifted selection keeps its identity");
             Ink.apply(card,!ink);check(t.running(),"appearance");
             TimeCards.privacy(true);check(t.hidden()&&!t.running()&&t.worked()==2000,"lock");
             now+=800000;TimeCards.privacy(false);check(!t.running()&&t.worked()==2000,"unlock");

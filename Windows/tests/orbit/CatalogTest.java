@@ -143,26 +143,26 @@ public final class CatalogTest {
         var cards=java.util.stream.IntStream.range(0,12).boxed().toList();
         sequence.visible(cards,-1,0,false);
         var seen=new HashSet<Integer>();
-        for(long now=0;now<3000;now+=16){
+        for(long now=0;now<4500;now+=16){
             sequence.update(now);
             for(var index:cards)if(sequence.value(index,now)>0)seen.add(index);
             check(sequence.count()<=3,"three simultaneous bodies");
         }
         check(seen.size()==12,"all visible posters took a turn");
-        check(sequence.count()==0&&sequence.update(3010)>4000,"idle delay");
-        sequence.visible(List.of(21,22),-1,3011,true);sequence.update(3130);
+        check(sequence.count()==0&&sequence.update(4510)==0&&sequence.update(64000)==0,"idle is stopped");
+        sequence.visible(List.of(21,22),-1,65011,true);sequence.update(65130);
         check(sequence.count()==0,"scroll settle");
-        sequence.update(3131);check(sequence.count()==1,"resume");
-        sequence.visible(List.of(21,22),22,3140,false);sequence.update(3310);
-        check(sequence.count()==1&&sequence.value(22,3310)>0,"user priority");
-        sequence.stop();check(sequence.update(64000)==0&&sequence.count()==0,"no hidden repeats");
+        sequence.update(65131);check(sequence.count()==1,"resume");
+        sequence.visible(List.of(21,22),22,65140,false);sequence.update(65310);
+        check(sequence.count()==2&&sequence.value(22,65310)>0,"user priority");
+        sequence.stop();check(sequence.update(70000)==0&&sequence.count()==0,"no hidden repeats");
     }
     public static void main(String[] args)throws Exception{
         schedule();
         SwingUtilities.invokeAndWait(()->{
             for(String key:Ink.catalog){
                 var surface=Poster.surface(key);
-                check(((java.awt.geom.RoundRectangle2D)surface.outline(0)).getArcWidth()==52,"poster arc "+key);
+                check(((java.awt.geom.RoundRectangle2D)surface.outline(0)).getArcWidth()==70,"poster arc "+key);
                 Cards.dispose(key,(JComponent)surface.getComponent(0));
             }
         });

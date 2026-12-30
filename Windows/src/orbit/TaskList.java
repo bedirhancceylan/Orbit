@@ -13,11 +13,12 @@ final class TaskList {
     private final JPanel body=panel(null),footer=panel(new BorderLayout(0,5)),head=panel(new BorderLayout(7,0));
     private final JScrollPane list=scroll(body);
     final JTextField draft=input("","Yeni görev"),subject=input("","Çalışma konusu");
-    private final JLabel duration=center("",17,green),summary=text("",12,faint),message=text("",12,faint);
+    private final JLabel duration=center("",17,green),summary=text("",12,green),message=text("",12,faint);
     private final JPanel inputRow;
     private final java.util.List<JButton> focusActions=new java.util.ArrayList<>();
     final TaskFocus focus;
     private boolean adding;
+
     private int minutes=25;
 
     static String[] sampleRows(){
@@ -73,14 +74,17 @@ final class TaskList {
         if(focus.selected(index)){focus.detach();subject.setText("");}
         card.put(key(index),(value.startsWith("1")?"0":"1")+value.substring(1));
         rows();controls();
+        if(2*index<body.getComponentCount()&&body.getComponent(index*2) instanceof JPanel line&&line.getComponent(0) instanceof JButton target){
+            target.requestFocusInWindow();
+            ResultMotion.of(target).start();
+        }
     }
     private void remove(int index){
         if(card.preview||card.closed()||focus.hidden()||index>=count())return;
         int n=count();
-        for(int i=index;i<n;i++){
-            if(focus.selected(i)){focus.detach();subject.setText("");}
-            if(i<n-1)card.data.setProperty(key(i),entry(i+1));
-        }
+        if(focus.selected(index))subject.setText("");
+        focus.removed(index);
+        for(int i=index;i<n-1;i++)card.data.setProperty(key(i),entry(i+1));
         card.data.remove(key(n-1));card.put("item.size",""+(n-1));
         rows();controls();
     }
@@ -94,7 +98,10 @@ final class TaskList {
                     x+=icon.getIconWidth()+2;
                 }
                 g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.setColor(checked?green:faint);g.drawOval(x,mid-7,14,14);
+                var shift=c.getClientProperty(ResultMotion.KEY);
+                double bounce=shift instanceof ResultMotion m?m.rest():0;
+                double r=7+bounce*2.5;
+                g.setColor(checked?green:faint);g.draw(new java.awt.geom.Ellipse2D.Double(x+7-r,mid-r,r*2,r*2));
                 if(checked)g.drawPolyline(new int[]{x+3,x+6,x+11},new int[]{mid,mid+3,mid-3},3);
                 x+=21;
                 int width=c.getWidth()-x-7;
@@ -142,10 +149,11 @@ final class TaskList {
             var line=row(open,actions);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,52));
             line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(5));
         }
-        summary.setText(done+" / "+count()+Ui.t(" tamamlandı"));
+        summary.setText(count()==0?"":done+" / "+count()+Ui.t(" tamamlandı"));
         if(count()==0){
             body.add(Box.createVerticalStrut(45));
-            body.add(text("İlk görevini ekle",16,faint));
+            var hint=text("İlk görevini ekle",16,faint);
+            hint.setAlignmentX(0);body.add(hint);
         }
         body.revalidate();body.repaint();
         list.getVerticalScrollBar().setValue(scroll);

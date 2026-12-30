@@ -21,6 +21,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
     private final List<Hour> values;
     private final double min,max;
     private int index;
+    private final ResultMotion selection=ResultMotion.of(this);
     private static final int MARGIN=10;
     static String pack(List<Hour> hours){
         var text=new StringBuilder();
@@ -80,7 +81,9 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         return Ui.input(false).format(hour.time())+"   ·   "+Math.round(hour.temperature())+"°   ·   "+Ui.t("Yağış")+" "+Ui.percent(hour.probability());
     }
     void select(int i){
-        index=Math.max(0,Math.min(values.size()-1,i));
+        int next=Math.max(0,Math.min(values.size()-1,i));
+        if(index!=next&&!card.preview)selection.start();
+        index=next;
         var hour=values.get(index);
         getAccessibleContext().setAccessibleName(hour.label()+"   "+Math.round(hour.temperature)+"°   "+Ui.t("Yağış")+" "+Ui.percent(hour.probability));
         repaint();
@@ -90,6 +93,7 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
     @Override protected void paintComponent(Graphics context){
         Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
         int w=getWidth(),h=getHeight(),n=values.size();
+        double accent=card.preview?Ink.demoTime(card)/480.:selection.rest();
         double cursor=card.preview?Math.round((n-1)*.45):index;
         int chosen=(int)Math.round(cursor);
         var hour=values.get(chosen);
@@ -100,7 +104,8 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         for(int i=0;i<n;i++){
             double bar=2+14*values.get(i).probability/100.;
             g.setColor(i==chosen?Tools.blue:new Color(81,179,255,92));
-            g.fill(new RoundRectangle2D.Double(x(i)-2.5,h-1-bar,5,bar,5,5));
+            double width=i==chosen?6+3*accent:5;
+            g.fill(new RoundRectangle2D.Double(x(i)-width/2,h-1-bar,width,bar,5,5));
         }
         Path2D curve=new Path2D.Double();curve.moveTo(x(0),y(0));
         for(int i=1;i<n;i++)curve.curveTo(x(i-.5),y(i-1),x(i-.5),y(i),x(i),y(i));
@@ -112,9 +117,9 @@ final class ForecastStrip extends JComponent implements CardGestures.DragRegion 
         double t=cursor-left,blend=t*t*(3-2*t);
         double x=x(left)+(x(right)-x(left))*(1.5*t-1.5*t*t+t*t*t),y=y(left)+(y(right)-y(left))*blend;
         g.setColor(new Color(171,255,230,49));g.fill(new Ellipse2D.Double(x-7,y-7,14,14));
-        if(Ink.demoTime(card)>0){
-            g.setColor(new Color(130,245,212,(int)(Ink.demoTime(card)/3)));
-            g.setStroke(new BasicStroke(1.8f));g.draw(new Ellipse2D.Double(x-9,y-9,18,18));
+        if(accent>0){
+            g.setColor(new Color(130,245,212,(int)(accent*176)));
+            g.setStroke(new BasicStroke(1.8f));double radius=7+4*accent;g.draw(new Ellipse2D.Double(x-radius,y-radius,radius*2,radius*2));
         }
         g.setColor(Tools.white);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));
         if(isFocusOwner()){g.setColor(Tools.blue);g.drawRoundRect(1,1,w-3,h-3,12,12);}

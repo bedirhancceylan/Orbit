@@ -294,7 +294,7 @@ final class WindowsDesktop implements AWTEventListener {
                 }
             });
             ghost.setSize(size);
-            int arc=Ink.pick(kind)?68:46;
+            int arc=70;
             corners(ghost,new java.awt.geom.RoundRectangle2D.Double(0,0,size.width,size.height,arc,arc));
             ghostKind=kind;
             if(owner.frame.getGraphicsConfiguration().getDevice().isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT))owner.frame.setOpacity(.08f);
@@ -461,7 +461,7 @@ final class WindowsDesktop implements AWTEventListener {
             if(SwingUtilities.isRightMouseButton(e)){menu(tile,e);return;}
             if(!SwingUtilities.isLeftMouseButton(e)||tile.data.locked)return;
             // A selected group must not steal a control's drag.
-            if(CardGestures.owns(e))return;
+            if(CardGestures.blocksMove(e))return;
             if(!selection.contains(tile))select(Set.of());
             press=tile;anchor=e.getLocationOnScreen();pressedButton=component instanceof AbstractButton b?b:null;
         } else if(press==tile && e.getID()==MouseEvent.MOUSE_DRAGGED){

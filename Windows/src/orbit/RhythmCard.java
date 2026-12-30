@@ -142,8 +142,13 @@ final class RhythmCard extends JPanel {
         if(zone.getRules().getValidOffsets(local.toLocalDateTime()).size()<2)return time;
         return time+" "+local.getOffset().getId().replaceFirst(":00$","");
     }
-    private long top(){
-        return Math.max(1,Math.max(currentGoal*60000L,week.days().stream().mapToLong(Rhythm.Day::net).max().orElse(0)));
+    static long scale(Rhythm.Week week,int goalMinutes){
+        long highest=week.days().stream().filter(Rhythm.Day::known).mapToLong(Rhythm.Day::net).max().orElse(0);
+        return Math.max(1,Math.max(goalMinutes*60000L,highest));
+    }
+    private long top(){return scale(week,currentGoal);}
+    private String scaleCaption(){
+        return Ui.t("7 gün · En çok ")+amount(top());
     }
     private void updateHeadline(Rhythm.Day today){
         int width=0;
@@ -152,6 +157,7 @@ final class RhythmCard extends JPanel {
                 label.setText(duration(today));width=label.getPreferredSize().width+2;
                 label.setBounds(17,39,width,39);
             }else if("caption".equals(component.getName()))label.setBounds(27+width,53,308-width,22);
+            else if("scale".equals(component.getName()))label.setText(scaleCaption());
         }
     }
     private void headline(Rhythm.Day day,String caption){
@@ -201,7 +207,7 @@ final class RhythmCard extends JPanel {
     private void summary(){
         put(text("Çalışma ritmi",15,true,FG),"title",17,11,176,28);
         boolean locked=week.status()==Rhythm.Status.LOCKED;
-        if(!locked){
+        if(!locked&&!host.preview){
             String label=goalError?Ui.t("Hedefi düzelt"):currentGoal==0?Ui.t("Hedef belirle"):currentGoal+Ui.t(" dk");
             int w=getFontMetrics(face(12,true)).stringWidth(label)+(currentGoal==0?22:46);
             JButton change=action(label,"edit",335-w,12,w,()->{mode=Mode.EDIT;rebuild();focus("minutes");});
@@ -216,6 +222,10 @@ final class RhythmCard extends JPanel {
             put(state,"status",17,43,318,104);return;
         }
         headline(week.today(),Ui.t("Bugün"));
+        if(currentGoal==0&&!host.preview){
+            var limit=text(scaleCaption(),12,false,SUB);limit.setHorizontalAlignment(SwingConstants.RIGHT);
+            put(limit,"scale",164,53,169,22);
+        }
         long top=top();
         Rhythm.Day picked=chosen();
         for(int i=0;i<7;i++){
@@ -231,12 +241,21 @@ final class RhythmCard extends JPanel {
         private final int index;
         private final boolean today,picked;
         private long max;
+        private final ResultMotion level=ResultMotion.of(this);
+        private double previous;
         private Rhythm.Day day;
         Column(int index,boolean picked,long max){
             this.index=index;this.today=index==6;this.picked=picked;style(this);update(max);
         }
         void update(long max){
-            this.max=max;this.day=week.days().get(index);
+            var next=week.days().get(index);
+            if(day!=null&&day.net()>0&&next.net()>0&&this.max>0&&max>0){
+                double from=(double)day.net()/this.max,to=(double)next.net()/max;
+                if(Math.abs(from-to)>.000001){
+                    previous=ResultMotion.between(previous,from,level.fraction());level.start();
+                }
+            }else level.stop();
+            this.max=max;this.day=next;
             String title=full(day)+" · "+duration(day);
             setToolTipText(title);getAccessibleContext().setAccessibleName(title);
         }
@@ -246,7 +265,7 @@ final class RhythmCard extends JPanel {
             if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,44,87,12,12);}
             g.setColor(LINE);g.fillRect(0,63,46,1);
             if(day.net()>0){
-                double h=63.*day.net()/max,y=63-h;
+                double h=63.*ResultMotion.between(previous,(double)day.net()/max,level.fraction()),y=63-h;
                 g.setPaint(today?ACCENT:new GradientPaint(0,(float)y,BAR,0,63,END));
                 double r=Math.min(5,h);
                 Path2D bar=new Path2D.Double();

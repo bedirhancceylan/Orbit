@@ -16,7 +16,7 @@ final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
     private final JPanel rows=panel(null);
-    private final JLabel month=text("",14,faint),total=text("",23,green),status=text("",12,faint);
+    private final JLabel month=text("",14,faint),total=result("",23,CardStyle.GOLD),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private YearMonth selected;

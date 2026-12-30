@@ -121,6 +121,7 @@ final class MetricHub {
         if(need.disk){
             double[] disk=diskDue||cached==null?reader.apply("disks"):cached;
             result[2]=disk[2];result[5]=disk[5];result[6]=disk[6];
+            if(result.length>7)result[7]=((int)result[7]&3)|(ToolVisual.denied(disk,2)?4:0);
         }
         return result;
     }

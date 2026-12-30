@@ -56,6 +56,18 @@ public final class UsageCard extends JPanel {
     private boolean closed;
     private Provider provider = Provider.CODEX;
     private boolean browserError;
+    private final ResultMotion transition=ResultMotion.of(this);
+    private List<Window> previous=List.of();
+    private java.util.function.DoubleSupplier fill(Window window,long now){
+        for(var prior:previous){
+            if(prior.minutes()==window.minutes()&&prior.resetSeconds()==window.resetSeconds()
+                    &&!expired(window,now)&&prior.remaining()!=window.remaining()){
+                transition.start();
+                return ()->ResultMotion.between(prior.remaining(),window.remaining(),transition.fraction());
+            }
+        }
+        return window::remaining;
+    }
     // A reset may fall between two account reads. Redraw locally without starting another request.
     private final Timer expiry = new Timer(0, e -> {
         if (!closed && isShowing()) drawCard();
@@ -66,7 +78,7 @@ public final class UsageCard extends JPanel {
     }
     public static void dispose(JComponent view) {
         if (view instanceof UsageCard card) {
-            card.closed = true;
+            card.closed = true;card.previous=List.of();card.transition.stop();
             card.expiry.stop();
             SESSION.visible(card, false);
         }
@@ -80,7 +92,7 @@ public final class UsageCard extends JPanel {
         expiry.setRepeats(false);
         setPreferredSize(new Dimension(352,220));
         setOpaque(false);
-        setBorder(BorderFactory.createEmptyBorder(14,14,14,14));
+        setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
         if (!preview) {
             try { provider = Provider.valueOf(data.getProperty("limitsProvider", "CODEX")); }
             catch (IllegalArgumentException ignored) { }
@@ -200,16 +212,18 @@ public final class UsageCard extends JPanel {
             body=row(1,0);
             int i=0;
             for(Window w:windows)body.add(Ink.quota(this,period(w),w.remaining(),reset(w,now),expired(w,now),
-                    new Color(i++==0?0x68efd1:0x72bcff)));
+                    new Color(i++==0?0x68efd1:0x72bcff),fill(w,now)));
         }else{
-            for(Window w:windows)body.add(meter(w,now));
+            for(Window w:windows)body.add(meter(w,now,fill(w,now)));
         }
+        if(!busy||!connected)previous=List.copyOf(windows);
         add(body,BorderLayout.CENTER);
         if(!preview)add(actions,BorderLayout.SOUTH);
         revalidate();
         repaint();
     }
-    static JPanel meter(Window w, long now) {
+    static JPanel meter(Window w,long now){return meter(w,now,w::remaining);}
+    private static JPanel meter(Window w,long now,java.util.function.DoubleSupplier fill){
         boolean expired = expired(w, now);
         String period = period(w);
         String reset = reset(w,now);
@@ -219,10 +233,10 @@ public final class UsageCard extends JPanel {
         line.add(label(reset,12,MUTED),BorderLayout.EAST);
         JComponent bar = new JComponent() {
             @Override protected void paintComponent(Graphics g) {
-                g.setColor(CardStyle.TRACK);
+                Cards.quality((Graphics2D)g);g.setColor(CardStyle.TRACK);
                 g.fillRoundRect(0,0,getWidth(),5,5,5);
                 g.setColor(w.remaining() > 20 ? GREEN : w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
-                if (!expired) g.fillRoundRect(0,0,(int)Math.round(getWidth()*w.remaining()/100),5,5,5);
+                if(!expired)((Graphics2D)g).fill(new java.awt.geom.RoundRectangle2D.Double(0,0,getWidth()*fill.getAsDouble()/100,5,5,5));
             }
         };
         bar.setPreferredSize(new Dimension(1,7));

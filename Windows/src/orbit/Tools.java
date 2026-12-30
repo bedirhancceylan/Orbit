@@ -71,7 +71,13 @@ public final class Tools {
         JPanel p=panel(new BorderLayout(8,0));p.add(main);p.add(end,BorderLayout.EAST);return p;
     }
     static JLabel text(String value,int size,Color color){
-        JLabel l=new JLabel();l.putClientProperty("html.disable",true);l.setText(value);Ui.bind(l,value);
+        return setup(new JLabel(),value,size,color);
+    }
+    static JLabel result(String value,int size,Color color){
+        return setup(new ResultMotion.Value(),value,size,color);
+    }
+    private static JLabel setup(JLabel l,String value,int size,Color color){
+        l.putClientProperty("html.disable",true);l.setText(value);Ui.bind(l,value);
         l.setFont(font(size));l.setForeground(color);return l;
     }
     static JLabel center(String value,int size,Color color){
@@ -111,7 +117,30 @@ public final class Tools {
         field.setSelectionColor(new Color(55,92,149));field.setSelectedTextColor(white);field.setFont(font(14));
         field.setBorder(BorderFactory.createEmptyBorder(6,8,6,8));return field;
     }
-    static JTextArea area(String value){JTextArea a=edit(new JTextArea(value));a.setLineWrap(true);a.setWrapStyleWord(true);return a;}
+    static JTextArea area(String value,String hint){
+        var a=edit(new JTextArea(value){
+            @Override protected void paintComponent(Graphics original){
+                Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
+                g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),19,19);
+                double changed=ResultMotion.of(this).rest();
+                if(changed>0||isFocusOwner()){
+                    g.setColor(changed>0?CardStyle.CYAN:blue);
+                    g.setStroke(new BasicStroke(1.4f));g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,17,17);
+                }
+                if(getDocument().getLength()==0&&!isFocusOwner()){
+                    g.setFont(font(13));g.setColor(faint);g.drawString(Ui.t(hint),10,23);
+                }
+                if(changed>0&&!isEditable())g.translate(0,2.5*changed);
+                super.paintComponent(g);g.dispose();
+            }
+        });
+        a.setOpaque(false);a.setLineWrap(true);a.setWrapStyleWord(true);
+        a.addFocusListener(new java.awt.event.FocusAdapter(){
+            public void focusGained(java.awt.event.FocusEvent e){a.repaint();}
+            public void focusLost(java.awt.event.FocusEvent e){a.repaint();}
+        });
+        return a;
+    }
     static JScrollPane scroll(Component body){
         JScrollPane p=new JScrollPane(body);p.setBorder(null);p.setOpaque(false);p.getViewport().setOpaque(false);
         p.getVerticalScrollBar().setUnitIncrement(22);p.getVerticalScrollBar().setPreferredSize(new Dimension(10,0));CardStyle.scrollbar(p);
@@ -149,9 +178,19 @@ public final class Tools {
         private SwingWorker<?,?> job;
         private final Set<Timer> paused=new HashSet<>();
         private boolean closed;
+        private Consumer<Boolean> receipt;
+        void onWrite(Consumer<Boolean> result){receipt=result;}
+        // Do not acknowledge a stale snapshot or retain another widget's data.
+        void written(Properties snapshot,UUID id,boolean ok){
+            if(closed||preview||receipt==null)return;
+            String prefix=id+".d.";
+            for(String key:data.stringPropertyNames())
+                if(!Objects.equals(snapshot.getProperty(prefix+key),data.getProperty(key)))return;
+            var done=receipt;receipt=null;done.accept(ok);
+        }
         Card(String kind,Properties data,Runnable changed,boolean preview){
             super(new BorderLayout(9,8));this.kind=kind;this.data=data;this.changed=changed;this.preview=preview;
-            setOpaque(false);setBorder(BorderFactory.createEmptyBorder(14,14,14,14));setPreferredSize(Tools.size(kind));
+            setOpaque(false);setBorder(BorderFactory.createEmptyBorder(14,18,14,18));setPreferredSize(Tools.size(kind));
             if(!preview)addHierarchyListener(e->{
                 if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0)
                     for(Timer t:pulses){if(isShowing()&&!closed&&!paused.contains(t))t.restart();else t.stop();}
@@ -176,9 +215,9 @@ public final class Tools {
             Timer t=new Timer(16,e->{
                 if(closed || !isShowing())return;
                 Timer clock=(Timer)e.getSource();
-                int interval=Ink.reduced?500:16;
+                int interval=Ink.reduced||TimeCards.locked()?500:16;
                 if(clock.getDelay()!=interval){clock.setDelay(interval);repaint();}
-                if(!Ink.reduced||timeSensitive)repaint();
+                if(!TimeCards.locked()&&(!Ink.reduced||timeSensitive))repaint();
             });
             t.setCoalesce(true);t.setInitialDelay(0);pulses.add(t);if(isShowing())t.start();return t;
         }
@@ -199,7 +238,7 @@ public final class Tools {
         }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
-        void dispose(){closed=true;TaskFocus.dispose(this);MetricHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
+        void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         String ask(String prompt,String initial){
             if(preview||closed)return null;
             return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);

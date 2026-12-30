@@ -31,6 +31,7 @@ final class Cards {
         return Tools.create(k,data,changed,preview);
     }
     static void dispose(String k,JComponent card) {
+        ResultMotion.dispose(card);
         k=Ink.base(k);
         if(time.contains(k))TimeCards.dispose(card);
         else if(k.equals("music"))MediaCard.dispose(card);
@@ -46,10 +47,10 @@ final class Cards {
         int style;
         boolean selected,poster;
         Surface(JComponent child,int style) {super(new BorderLayout());this.style=style;setOpaque(false);add(child);}
-        private static final Color[] top={new Color(0x181d27),new Color(34,48,74,181),new Color(17,18,28)};
-        private static final Color[] bottom={new Color(0x131821),new Color(19,22,42,185),new Color(11,12,19)};
+        private static final Color[] top={new Color(0x0d1016),new Color(13,19,29,222),new Color(17,18,28)};
+        private static final Color[] bottom={new Color(0x090b10),new Color(11,15,24,224),new Color(11,12,19)};
         Shape outline(double margin){
-            double arc=(poster?52:Ink.active(getComponent(0))?68:46)-2*margin;
+            double arc=(getWidth()<200?56:70)-2*margin;
             return new RoundRectangle2D.Double(margin,margin,getWidth()-margin*2,getHeight()-margin*2,arc,arc);
         }
         @Override protected void paintComponent(Graphics graphics) {
@@ -70,7 +71,7 @@ final class Cards {
             if(selected){
                 g.setColor(new Color(67,145,255,38));g.fill(outline(1));
                 g.setStroke(new BasicStroke(3));g.setColor(new Color(80,175,255));g.draw(outline(2));
-            } else if(poster||!Ink.active(getComponent(0))){
+            } else if(!poster&&style!=0&&!Ink.active(getComponent(0))){
                 g.setColor(new Color(255,255,255,30));g.draw(outline(1));
             }
             g.dispose();

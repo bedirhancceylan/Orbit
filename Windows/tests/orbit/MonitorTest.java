@@ -52,6 +52,9 @@ public final class MonitorTest {
         check(parts[0]==-1&&parts[1]==.625&&parts[2]==.75&&parts[5]==128&&parts[6]==512);
         source.supported=true;source.drive=false;
         parts=ToolVisual.sample("system",source);check(parts[0]==.625&&parts[1]==.625&&parts[2]==-1);
+        check(ToolVisual.denied(parts,2)&&!ToolVisual.denied(parts,1)&&!ToolVisual.denied(parts,0));
+        check(ToolVisual.unavailable(parts,2,true).equals("Erişim izni yok"));
+        check(ToolVisual.unavailable(parts,0,true).equals("Ölçüm alınamadı"));
         for(var ram:new ToolVisual.Capacity[]{new ToolVisual.Capacity(0,0),new ToolVisual.Capacity(1,2),new ToolVisual.Capacity(1,-1)}){
             source.ram=ram;parts=ToolVisual.sample("ram",source);check(parts[1]==-1&&parts[3]==-1&&parts[4]==-1);
         }

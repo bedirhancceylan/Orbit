@@ -70,7 +70,8 @@ public final class GestureTest {
         }
         for(Component c:new Component[]{new JTextField(),new JSpinner(),new JList<>(),new JComboBox<>(),scrollbar})
             check(CardGestures.owns(event(c,MOUSE_PRESSED,0,60)),"Control not protected");
-        check(!CardGestures.owns(event(new JButton(),MOUSE_PRESSED,0,60)),"Ordinary button should allow dragging");
+        check(!CardGestures.owns(event(new JButton(),MOUSE_PRESSED,0,60)),"Ctrl/Shift selection precedes ordinary buttons");
+        check(CardGestures.blocksMove(event(new JButton(),MOUSE_PRESSED,0,60)),"A button press must not move the widget");
         check(!CardGestures.owns(new MouseEvent(card,MOUSE_PRESSED,1,0,12,5,1,false,BUTTON1)),"Background should allow dragging");
         var queue=new SelectionQueue(c->{throw new AssertionError("Control triggered group selection");});
         click(queue,card,CTRL_DOWN_MASK);

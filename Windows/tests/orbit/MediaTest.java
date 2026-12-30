@@ -44,6 +44,8 @@ public final class MediaTest {
             check(ready.get());
             SwingUtilities.invokeAndWait(()->{
                 check(!CardGestures.owns(event(card,MOUSE_PRESSED,230,130)));
+                check(CardGestures.blocksMove(event(card,MOUSE_PRESSED,230,130)));
+                check(!CardGestures.owns(event(card,MOUSE_PRESSED,55,70)));
                 card.dispatchEvent(event(card,MOUSE_PRESSED,152,85));
                 for(int i=160;i<300;i++)card.dispatchEvent(event(card,MOUSE_DRAGGED,i,120));
                 BufferedImage image=new BufferedImage(352,176,BufferedImage.TYPE_INT_ARGB);
