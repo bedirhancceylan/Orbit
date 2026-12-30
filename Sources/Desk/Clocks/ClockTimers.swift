@@ -44,7 +44,7 @@ struct ClockLaps {
         splits=intervals
     }
     var csv:String {
-        var result="Tur,Süre (sn),Toplam (sn)\n"
+        var result=orbitText("Tur,Süre (sn),Toplam (sn)","Lap,Split (s),Total (s)")+"\n"
         for i in totals.indices {
             result += String(format:"%d,%.2f,%.2f\n",i+1,splits[i],totals[i])
         }

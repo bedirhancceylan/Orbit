@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 import AppKit
+import Vision
 @testable import Desk
 
 /// States that the catalog does not show, side by side for review. Runs only
@@ -120,5 +121,56 @@ final class CardStateTests: XCTestCase {
         let line = "SENSORS \(String(describing: reading)) first \(first) next \(again.duration(to: .now))\n"
         let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"])
         try line.write(toFile: folder + "/sensors.txt", atomically: true, encoding: .utf8)
+    }
+}
+
+/// Reads every card of the catalog the way a person does and looks for words
+/// of the other language. Names, places and typed examples stay as they are.
+final class CardLanguageTests: XCTestCase {
+    private static func read(_ image: CGImage) throws -> [String] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["tr-TR", "en-US"]
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first }.filter { $0.confidence > 0.4 }.map(\.string)
+    }
+
+    /// Everyday words of each interface that do not exist in the other one.
+    private static let turkish: Set<String> = ["ve", "ile", "bugün", "yarın", "dün", "gün", "saat", "dakika", "saniye", "dk", "sn", "sa", "mola", "odak",
+        "tur", "başlat", "duraklat", "sürdür", "bitir", "bitiş", "kaldı", "geçti", "ekle", "seç", "kapat", "tamam", "yenile", "bağlan", "giriş", "çıkış",
+        "ağ", "pil", "bellek", "işlemci", "grafik", "sistem", "boş", "dolu", "örnek", "veri", "yok", "açık", "kapalı", "hedef", "haftalık",
+        "pzt", "sal", "çar", "per", "cum", "cmt", "paz", "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık",
+        "alınan", "gönderilen", "toplam", "ortalama", "tepe", "sıcaklık", "yağış", "bulutlu", "güneşli", "çalışma", "görev", "not", "dosya", "uygulama"]
+    private static let english: Set<String> = ["the", "and", "with", "today", "tomorrow", "yesterday", "days", "hour", "hours", "minutes", "min", "seconds", "break", "round",
+        "start", "pause", "resume", "finish", "ends", "left", "elapsed", "add", "choose", "close", "refresh", "connect", "sign", "battery", "memory", "graphics",
+        "empty", "full", "sample", "weekly", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "january", "february", "march", "april", "june", "july", "august",
+        "september", "october", "november", "december", "received", "sent", "total", "average", "peak", "temperature", "cloudy", "sunny", "study", "tasks", "files"]
+
+    @MainActor func testCardsSpeakOneLanguage() throws {
+        guard let path = ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else { throw XCTSkip("Set ORBIT_CARD_SHEETS to read every card.") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        var rows = ["language\tcard\tsuspicious\tall words"]
+        let scenes: Set<CatalogEntry> = [.tool(.hourglass), .tool(.landscape), .tool(.mac), .tool(.concert)]
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for entry in desk.catalog("", group: .all) where !scenes.contains(entry) {
+                try autoreleasepool {
+                    let tile = entry.draft(in: desk), size = CatalogArtwork.footprint(tile.size)
+                    let picture = try CardSheetTests.image(CatalogArtwork(tile: tile).background(Color.black), size, scale: 3)
+                    let words = try Self.read(try XCTUnwrap(picture.cgImage))
+                    let locale = Locale(identifier: english ? "tr" : "en")
+                    let other = english ? Self.turkish : Self.english
+                    let found = words.flatMap { $0.lowercased(with: locale).split { !$0.isLetter } }.map(String.init).filter { other.contains($0) }
+                    let letters = english ? words.filter { $0.contains { "ğışĞİŞ".contains($0) } } : []
+                    rows.append([english ? "en" : "tr", entry.dragKey, (found + letters).joined(separator: ", "), words.joined(separator: " / ")].joined(separator: "\t"))
+                }
+            }
+        }
+        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("languages.tsv"), atomically: true, encoding: .utf8)
     }
 }

@@ -47,6 +47,12 @@ jobs:
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         run: bash .github/cards.sh 150 CardStateTests
+      - name: Read the words on every card
+        if: always()
+        timeout-minutes: 7
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 330 CardLanguageTests
       - name: Draw the sheets
         if: matrix.mac == 'macos-26'
         timeout-minutes: 10

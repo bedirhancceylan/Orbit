@@ -75,7 +75,7 @@ final class ClockLanguageTests:XCTestCase {
         XCTAssertTrue(laps.csv.hasPrefix("Tur,Süre (sn),Toplam (sn)\n"))
         XCTAssertTrue(laps.csv.hasSuffix("3,0.75,2.50\n"))
         OrbitLanguage.snapshot=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
-        XCTAssertTrue(laps.csv.hasPrefix("Tur,Süre (sn),Toplam (sn)\n"))
+        XCTAssertTrue(laps.csv.hasPrefix("Lap,Split (s),Total (s)\n"))
         XCTAssertTrue(laps.csv.hasSuffix("3,0.75,2.50\n"))
     }
 }
