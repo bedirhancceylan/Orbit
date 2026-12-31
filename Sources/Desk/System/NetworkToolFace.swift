@@ -112,9 +112,7 @@ struct NetworkToolFace: View {
             }.frame(height: 22).padding(.top, 4)
             Group {
                 if shown.hasHistory {
-                    NetworkHistory(frame: shown, colors: colors, compact: true, cursor: shown.historyEdge, motion: NetworkPlotMotion(shown))
-                        .id(shown.window)
-                        .animation(shown.revealDuration(live: interactive, reduced: reduced || still).map { .linear(duration: $0) }, value: frame.now)
+                    NetworkTraceView(shown: shown, colors: colors, compact: true, moving: interactive && !reduced && !still)
                 } else { Color.clear }
             }.frame(height: Self.graph).padding(.top, 3)
             HStack {
