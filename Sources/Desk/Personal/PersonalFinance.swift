@@ -18,7 +18,7 @@ struct PersonalStock: Codable, Equatable {
             let ticks = reading.ticks
             guard !ticks.isEmpty, ticks.map(\.price) == prices else { return nil }
             let dates = ticks.compactMap { $0.date?.timeIntervalSinceReferenceDate }
-            // Match MarketPlot. Never mix wall-clock seconds with sequence numbers.
+            // Match SourceMarket. Never mix wall-clock seconds with sequence numbers.
             let timed = dates.count == ticks.count
             let axis = timed ? dates : ticks.map { Double($0.id) }
             guard validAxis(axis) else { return nil }
@@ -153,63 +153,78 @@ struct FinanceDates {
     }
 }
 
-/// One share: the price, its change against the previous close and the session
-/// as a picture. The detailed chart is a card of its own.
+/// Formatting is explicit because Orbit's selected language can differ from the Mac's.
+struct FinanceFormat {
+    let english: Bool
+    var locale: Locale { Locale(identifier: english ? "en_US" : "tr_TR") }
+
+    func number(_ value: Double, places: Int) -> String {
+        guard value.isFinite else { return "—" }
+        // Preserve the first significant digits for fractional quotes. Never display a
+        // nonzero sub-cent value as zero, or silently truncate a very long price.
+        let magnitude = abs(value)
+        if magnitude >= 10_000_000 || (magnitude > 0 && magnitude < 0.0001) {
+            return value.formatted(.number.locale(locale).notation(.scientific).precision(.significantDigits(4)))
+        }
+        let decimals = magnitude > 0 && magnitude < 0.01 ? max(places, 6) : places
+        return value.formatted(.number.locale(locale).precision(.fractionLength(decimals)))
+    }
+    func change(_ value: Double) -> String {
+        let sign = value == 0 ? "" : value < 0 ? "−" : "+"
+        let figure = number(abs(value), places: 2)
+        return sign + (english ? figure+"%" : "%"+figure)
+    }
+    func price(_ value: Double, unit: String) -> String {
+        let figure = number(value, places: 2)
+        guard let symbol = ["USD":"$", "EUR":"€", "GBP":"£", "TRY":"₺"][unit] else {
+            return figure + " " + unit
+        }
+        return symbol + figure
+    }
+}
+
 struct PersonalPrice: View {
     @ObservedObject var tile: Tile
-    @State private var phase = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        MarketCard(tile: tile) {
+        MarketCard(tile: tile) { phase in
             if tile.isPreview {
-                face(tile.options["pDecline"] == "1" ? PersonalSamples.falling : PersonalSamples.rising)
+                chart(tile.options["pDecline"] == "1" ? PersonalSamples.falling : PersonalSamples.rising, phase: phase)
             } else if let quote = tile.personalData(PersonalStock.self, "pQuote") {
-                face(quote)
+                chart(quote, phase: phase)
             }
-        }
-        .onChange(of: tile.options["pQuote"]) { old, new in
-            // Fetching the same quote again must not look like a trade.
-            guard let old, let new,
-                  let a = try? JSONDecoder().decode(PersonalStock.self, from: Data(old.utf8)),
-                  let b = try? JSONDecoder().decode(PersonalStock.self, from: Data(new.utf8)),
-                  a.code == b.code, a.unit == b.unit, a.price != b.price || a.samples != b.samples else { return }
-            guard !tile.isPreview, !tile.motionPaused, !reduced, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { phase = phase == 0 ? 1 : 0 }
         }
     }
 
-    /// $24,20 and 24,20 SEK. A long price gives up its decimals before its size.
-    static func steps(_ price: Double, unit: String, _ format: OrbitFormat = .current) -> MoneyText.Steps {
-        let sign = ["USD": "$", "EUR": "€", "GBP": "£", "TRY": "₺"][unit]
-        return MoneyText.steps(price, MoneyText.price(price, format), format).map { figure in sign.map { $0 + figure } ?? figure + " " + unit }
-    }
+    private func chart(_ model: PersonalStock, phase: Double) -> some View {
+        let tone = FinanceTone(percent: model.changeUnavailable == true ? 0 : model.percent)
+        let format = FinanceFormat(english: OrbitLanguage.english)
+        let price = format.price(model.price, unit: model.unit)
+        let missing = model.changeUnavailable == true
+        let movement = missing ? "—" : format.change(model.percent)
+        return HStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: model.code)
+                    .font(.system(size: 14, weight: .bold)).tracking(0.45)
+                    .minimumScaleFactor(0.65).truncationMode(.middle)
 
-    private func face(_ model: PersonalStock) -> some View {
-        let known = model.changeUnavailable != true, percent = MoneyText.shown(model.percent), tone = FinanceTone(percent: known ? percent : 0)
-        let steps = Self.steps(model.price, unit: model.unit), exact = MoneyText.exact(model.price) + " " + model.unit
-        let reference = known ? orbitText("önceki kapanışa göre", "vs. previous close") : orbitText("önceki kapanış yok", "no previous close")
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.code).workType(15, WorkInk.white, .semibold, minimum: 1).truncationMode(.middle).frame(height: 20).help(model.code)
-                HStack(alignment: .top, spacing: 8) {
-                    MoneyFigure(steps: steps, size: 34).frame(maxWidth: .infinity, alignment: .leading).frame(height: 42).help(exact)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        HStack(spacing: 4) {
-                            if known {
-                                Image(systemName: tone.symbol).font(.system(size: 13, weight: .bold))
-                                Text(verbatim: MoneyText.change(percent)).font(.system(size: 17, weight: .semibold)).monospacedDigit().lineLimit(1).workReading(percent)
-                            }
-                        }.foregroundStyle(tone.ink).frame(height: 22)
-                        Text(verbatim: reference).workType(11, WorkInk.gray, minimum: 1)
-                    }.fixedSize(horizontal: true, vertical: false)
-                }
-            }
-            .accessibilityElement(children: .ignore).accessibilityLabel(model.code)
-            .accessibilityValue(exact + ", " + (known ? MoneyText.spoken(model.percent, day: false) : reference))
-            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil, timeline: model.timeline)
-                .frame(height: 44).padding(.top, 4).allowsHitTesting(false)
+                Text(verbatim: price)
+                    .font(.system(size: 27, weight: .semibold, design: .rounded))
+                    .monospacedDigit().minimumScaleFactor(0.48)
+                HStack(spacing: 4) {
+                    if !missing { Image(systemName: tone.symbol).font(.system(size: 12, weight: .bold)) }
+                    Text(verbatim: movement).font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .monospacedDigit().minimumScaleFactor(0.65)
+                }.foregroundStyle(tone.bright)
+            }.frame(width: 108, alignment: .leading)
+            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil,
+                         timeline: model.timeline)
+                .frame(width: 114, height: 77).allowsHitTesting(false)
         }
+        .frame(width: 224, height: 78).padding(.top, 5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(model.code), \(model.unit)"))
+        .accessibilityValue(Text(verbatim: "\(price), \(movement)"))
     }
 }
 
@@ -225,78 +240,57 @@ struct PersonalCurrency:View {
         }.prefix(3))
     }
     var body: some View {
-        MarketCard(tile: tile) {
+        MarketCard(tile: tile) { phase in
             if tile.isPreview {
-                display(base == "TRY" ? PersonalSamples.rates.merging(["TRY": 45]) { current, _ in current } : PersonalSamples.rates)
+                let rates = tile.options["pBase"] == "TRY"
+                    ? PersonalSamples.rates.merging(["TRY": 45]) { current, _ in current }
+                    : PersonalSamples.rates
+                display(rates, phase: phase)
             } else if let rates = tile.personalData([String:Double].self, "pRates") {
-                display(rates)
+                display(rates, phase: phase)
             }
         }
     }
-    private var base: String { tile.options["pBase"] ?? "EUR" }
 
-    /// The first currency is the answer, the other two stand below it.
-    private func display(_ rates: [String:Double]) -> some View {
+    private func display(_ rates: [String:Double], phase: Double) -> some View {
+        let base = tile.options["pBase"] ?? "EUR"
         let quotes = Self.conversions(rates, base: base)
-        return HStack(alignment: .top, spacing: 16) {
-            MoneyBase(code: base, fixed: tile.isPreview) { tile.options["pBase"] = $0 }
+        let format = FinanceFormat(english: OrbitLanguage.english)
+        let label = "1 \(base) ="
+        let row: CGFloat = 26
+        return HStack(spacing: 10) {
+            VStack(spacing: 2) {
+                FinanceCoin(code: base, phase: phase)
+                    .frame(width: 56, height: 56)
+                Text(verbatim: label)
+                    .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                    .minimumScaleFactor(0.85)
+            }.frame(width: 70)
             VStack(spacing: 0) {
                 ForEach(quotes.indices, id: \.self) { index in
                     let quote = quotes[index]
-                    row(quote.0, quote.1, first: index == 0)
-                    if index == 0 { Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 5).padding(.bottom, 6).accessibilityHidden(true) }
+                    let value = format.number(quote.1, places: 4)
+                    HStack(spacing: 6) {
+                        PersonalFlag(code: quote.0)
+                        Text(verbatim: quote.0).font(.system(size: 12.5, weight: .semibold))
+                            .opacity(0.85).fixedSize()
+                        Spacer(minLength: 0)
+                        Text(verbatim: value)
+                            .font(.system(size: 18.5, weight: .medium, design: .rounded))
+                            .monospacedDigit().minimumScaleFactor(0.64)
+                            .readingChange(value, numbers: true)
+                            .id(base + ":" + quote.0)
+                    }
+                    .frame(width: 144, height: row)
+                    .overlay(alignment: .bottom) {
+                        if index < quotes.count - 1 {
+                            Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5)
+                        }
+                    }
                 }
             }
-        }
-    }
-    private func row(_ code: String, _ rate: Double, first: Bool) -> some View {
-        let value = MoneyText.rate(rate)
-        return HStack(spacing: 6) {
-            PersonalFlag(code: code)
-            Text(verbatim: code).workType(first ? 15 : 14, first ? WorkInk.white : WorkInk.gray, first ? .semibold : .medium, minimum: 1).fixedSize()
-            Text(verbatim: value).clockType(first ? 34 : 18, WorkInk.white, first ? .semibold : .medium, minimum: 0.83)
-                .workReading(value).id(base + ":" + code).frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .frame(height: first ? 44 : 26).help(MoneyPair.name(code))
-        .accessibilityElement(children: .ignore).accessibilityLabel(code).accessibilityValue(value)
-    }
-}
-
-/// The coin is the way to another base currency. That is worked out on this
-/// Mac, so no choice here asks the network.
-private struct MoneyBase: View {
-    let code: String
-    /// A picture in the catalog has no menu.
-    let fixed: Bool
-    let choose: (String) -> Void
-    @State private var over = false
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        if fixed { picture.accessibilityElement(children: .ignore).accessibilityLabel("1 " + code) } else {
-            Menu {
-                WorkCommandList(commands: PersonalCurrency.currencies.map { item in
-                    WorkCommand(MoneyPair.entry(item), checked: item == code) { choose(item) }
-                })
-            } label: { Color.clear.frame(width: 72, height: 104).contentShape(Rectangle()) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 72, height: 104)
-                .focused($focused)
-                .overlay { picture.allowsHitTesting(false).accessibilityHidden(true) }
-                .widgetInput().onHover { over = $0 }
-                .accessibilityLabel(orbitText("Baz para", "Base currency")).accessibilityValue(code + ", " + MoneyPair.name(code))
-                .help(orbitText("Baz para", "Base currency") + " · " + MoneyPair.name(code))
-        }
-    }
-    private var picture: some View {
-        VStack(spacing: 6) {
-            FinanceCoin(code: code).frame(width: 64, height: 64)
-            HStack(spacing: 4) {
-                Text(verbatim: "1 " + code).workType(15, WorkInk.white, .semibold, minimum: 1)
-                if !fixed { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
-            }
-            .frame(width: 72, height: 24).background(over ? WorkInk.track : .clear, in: Capsule())
-            .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0) }
-        }.padding(.top, 4).frame(width: 72, height: 104, alignment: .top)
+        }.frame(width: 224, height: 3 * row).padding(.top, 5)
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -304,10 +298,7 @@ private struct MoneyBase: View {
 private struct PersonalFlag:View {
     let code:String
     var body:some View {
-        Canvas { sheet,size in
-            // Drawn in units of 15 x 10 at the size it has, so its edges stay sharp.
-            var context=sheet
-            context.scaleBy(x:size.width/(code == "CHF" ? 10:15),y:size.height/10)
+        Canvas { context,size in
             let red = Color.rgb(0xe44258), blue = Color.rgb(0x204eaa)
             func rect(_ c:Color,_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat) {
                 context.fill(Path(CGRect(x:x,y:y,width:w,height:h)),with:.color(c))
@@ -351,7 +342,8 @@ private struct PersonalFlag:View {
                     rect(.yellow,7 + 3.2*cos(a),4.5 + 3.2*sin(a),0.85,0.85)
                 }
             }
-        }.frame(width:code == "CHF" ? 14:20,height:14)
-            .clipShape(RoundedRectangle(cornerRadius:2)).frame(width:20,height:14).accessibilityHidden(true)
+        }.frame(width:code == "CHF" ? 10 : 15,height:10)
+            .clipShape(RoundedRectangle(cornerRadius:1)).shadow(color:.black.opacity(0.32),radius:1.1,y:1)
+            .scaleEffect(1.2).frame(width:18,height:12).accessibilityHidden(true)
     }
 }

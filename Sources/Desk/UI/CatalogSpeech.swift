@@ -133,11 +133,11 @@ enum CatalogSpeech {
             return orbitText("Münih, saat 09.40 radar görüntüsü.",
                              "Munich radar image at 9:40 AM.")
         case "tool.servers":
-            return orbitText("Node, yerel 3000 numaralı bağlantı noktası. Python 8080, Postgres 5432.",
-                             "Node on local port 3000. Python on port 8080 and Postgres on port 5432.")
+            return orbitText("Üç yerel sunucu. Node 3000, Postgres 5432, Python 8080 numaralı bağlantı noktasında. Üçüne de yalnız bu Mac ulaşır.",
+                             "Three local servers. Node on port 3000, Postgres on port 5432, Python on port 8080. Only this Mac reaches them.")
         case "tool.network":
-            return orbitText("Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
-                             "Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
+            return orbitText("Wi‑Fi bağlı. Bu Mac’in ağ adresi 192.0.2.18. Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
+                             "Connected by Wi‑Fi. This Mac’s network address is 192.0.2.18. Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
         case "tool.pollen":
             return orbitText("Rettenberg’de metreküp başına en yüksek polen sayıları. " +
                              "25 Aralık’ta huş 38, çimen 6, kızılağaç 0. 26 Aralık’ta huş 34, çimen 4, kızılağaç 0. " +
@@ -146,11 +146,11 @@ enum CatalogSpeech {
                              "December 25, birch 38, grass 6, alder 0. December 26, birch 34, grass 4, alder 0. " +
                              "December 27, birch 22, grass 8, alder 0.")
         case "tool.currencies":
-            return orbitText("Örnek kurla 2,50 avro yaklaşık 2,85 ABD doları. 1 avro, 1,1389 ABD doları.",
-                             "At the example rate, 2 euros and 50 cents is about 2.85 US dollars. 1 euro is 1.1389 US dollars.")
+            return orbitText("18 Aralık kuru ile 2,50 avro, 2,84725 ABD doları.",
+                             "At the December 18 exchange rate, 2 euros and 50 cents is 2.84725 US dollars.")
         case "tool.stocks":
-            return orbitText("EX, 24,20 ABD doları. Önceki kapanışa göre yüzde 5,22 artış. Seans grafiği 10.00 ile 16.00 arasını gösteriyor.",
-                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close. The chart runs from 10 AM to 4 PM.")
+            return orbitText("EX, 24,20 ABD doları. Önceki kapanıştan bu yana yüzde 5,22 artış.",
+                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close.")
         case "tool.crypto":
             return orbitText("EX-USD, 26,40 ABD doları. Son 24 saatte yüzde 10 artış.",
                              "EX-USD, 26 dollars and 40 cents. Up 10 percent in 24 hours.")
@@ -158,8 +158,8 @@ enum CatalogSpeech {
             return orbitText("1 metre yaklaşık 3,281 fit.",
                              "1 meter is approximately 3.281 feet.")
         case "tool.football":
-            return orbitText("Atlas, Bora’yı 2’ye 1 yendi. Nova ile Arda saat 19.30’da oynuyor.",
-                             "Atlas beat Bora 2 to 1. Nova plays Arda at 7:30 PM.")
+            return orbitText("Bundesliga, 15. hafta. Atlas, Bora’yı 2’ye 1 yendi. Mira ile Deniz 1’e 1 berabere kaldı. Nova ile Arda cuma saat 19.30’da oynuyor.",
+                             "Bundesliga, matchday 15. Atlas beat Bora 2 to 1. Mira and Deniz drew 1 to 1. Nova plays Arda on Friday at 7:30 PM.")
         case "tool.quote":
             return orbitText("Bugün neyi biraz daha iyi anlayabilirsin?",
                              "What could you understand a little better today?")
@@ -266,14 +266,14 @@ enum CatalogSpeech {
             return orbitText("feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.",
                              "On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.")
         case "tool.uptime":
-            return orbitText("example.org yanıtı HTTP 200, 120 milisaniye. Boşluklar kontrol olmadığını gösterir.",
-                             "example.org answered HTTP 200 in 120 milliseconds. Gaps indicate missing checks.")
+            return orbitText("example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. Son 24 aralıkta 22 kontrol yapıldı, biri hatalı.",
+                             "example.org is responding and answered in 120 milliseconds. 22 checks in the last 24 intervals, 1 failed.")
         case "tool.terminal":
             return orbitText("cal komutunun son çıktısı. Ocak 2027 takvimi.",
                              "Last output from cal. January 2027 calendar.")
         case "tool.revenue":
-            return orbitText("Net gelir 75 lira. Brüt 100, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.",
-                             "Net revenue 75 Turkish lira. 100 gross, 25 refunded. The columns run from December 3 to December 17.")
+            return orbitText("Aralık 2026. 100 lira brüt, 25 lira iade, 75 lira net.",
+                             "December 2026. 100 Turkish lira gross, 25 refunded and 75 net.")
         case "25":
             return orbitText("Üç görevden biri tamamlandı. Sırada CC ve TM notlarını bitirmek var.",
                              "One of three tasks complete. Next, finish the CC and TM notes.")

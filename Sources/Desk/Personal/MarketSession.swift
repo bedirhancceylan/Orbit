@@ -11,8 +11,7 @@ import SwiftUI
     private var retryAfter:Date?
     private let network:OrbitNetwork
     @Published private(set) var loading=false
-    @Published private(set) var problem:SourceIssue?
-    var issue:String? {problem?.message}
+    @Published private(set) var issue:String?
     init(tile:Tile, network:OrbitNetwork = .shared) {self.tile=tile;self.network=network}
     var currency:Bool {tile?.panel == .currency}
     var code:String {currency ? "EUR" : Self.normalize(tile?.options["pCode"] ?? "AAPL")}
@@ -34,22 +33,6 @@ import SwiftUI
         }
         guard let quote=tile.personalData(PersonalStock.self,"pQuote") else{return false}
         return quote.code == code && quote.price>0 && !quote.samples.isEmpty
-    }
-    /// What the lower edge of the card says about the numbers above it.
-    func state(_ now:Date) -> MoneyNote.State {
-        if let problem {return problem.isOffline ? .offline:.failed}
-        guard connected else {return .saved}
-        guard let downloaded else {return .old}
-        return (0..<interval).contains(now.timeIntervalSince(downloaded)) ? .fresh:.old
-    }
-    /// The day of a rate or the time of a price, as the source gave it. It is
-    /// never replaced by the time of the download.
-    func moment(_ now:Date) -> String? {
-        guard let source=tile?.options["pMarketDate"],!source.isEmpty else {return nil}
-        if let day=SourceFormatting.day(source) {return MoneyText.day(day,now:now)}
-        if let price=ISO8601DateFormatter().date(from:source) {return MoneyText.moment(price,now:now)}
-        // Old records hold a written date instead of a moment.
-        return source.count<40 && !source.contains("\n") ? source:nil
     }
     var status:String {
         if loading {return orbitText("Yenileniyor","Refreshing")}
@@ -78,7 +61,7 @@ import SwiftUI
     }
     func reset(symbol:String?=nil) {
         stop()
-        retryAfter=nil;problem=nil
+        retryAfter=nil;issue=nil
         guard let tile else{return}
         var options=tile.options
         for key in ["pSync","pQuote","pRates","pDownload","pMarketDate","pDecline"] {options.removeValue(forKey:key)}
@@ -87,10 +70,10 @@ import SwiftUI
     }
     func connect(recurring:Bool) {
         guard let tile, !loading, tile.panel == .stock || tile.panel == .currency else{return}
-        guard Self.valid(code) else{problem = .input(.symbol);return}
+        guard Self.valid(code) else{issue=SourceProblem.symbol.localizedDescription;return}
         if !currency { tile.options["pCode"]=code }
         tile.options["pSync"]=recurring ? code:nil
-        retryAfter=nil;problem=nil
+        retryAfter=nil;issue=nil
         if !tile.isPreview {refresh()}
     }
     private func schedule() {
@@ -110,10 +93,10 @@ import SwiftUI
     func refresh() {
         guard let tile, !tile.isPreview, !loading, (tile.panel == .stock || tile.panel == .currency) else{return}
         let input=code
-        guard Self.valid(input) else {problem = .input(.symbol);return}
+        guard Self.valid(input) else {issue=SourceProblem.symbol.localizedDescription;return}
         let isFX=currency
         wake?.cancel();wake=nil
-        loading=true;problem=nil;token=UUID()
+        loading=true;issue=nil;token=UUID()
         let ticket=token, transport=network
         pending=Task { @MainActor [weak self,weak tile] in
             do {
@@ -138,104 +121,117 @@ import SwiftUI
                 self.finish(nil)
             } catch {
                 guard let self,!Task.isCancelled,self.token==ticket else{return}
-                self.finish(SourceIssue(error))
+                self.finish(error.localizedDescription)
             }
         }
     }
-    private func finish(_ error:SourceIssue?) {
-        problem=error;pending=nil;loading=false
+    private func finish(_ error:String?) {
+        issue=error;pending=nil;loading=false
         retryAfter=error==nil ? nil:Date().addingTimeInterval(min(interval,900))
         schedule()
     }
     deinit {pending?.cancel();wake?.cancel()}
 }
 
-/// The frame that the exchange rates and the share price have in common: the
-/// first start, the line at the lower edge and the one round button.
-struct MarketCard<Content: View>: View {
-    @ObservedObject var tile: Tile
-    @ObservedObject var session: MarketSession
-    @State private var visible = false
-    @State private var client = UUID()
-    let content: () -> Content
-
-    init(tile: Tile, @ViewBuilder content: @escaping () -> Content) {
-        self.tile = tile
-        session = tile.market
-        self.content = content
+struct MarketCard<Content:View>:View {
+    @ObservedObject var tile:Tile
+    @ObservedObject var session:MarketSession
+    @State private var visible=false
+    @State private var client=UUID()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var phase = 0.0
+    let content: (Double) -> Content
+    init(tile:Tile, @ViewBuilder content: @escaping (Double) -> Content) {
+        self.tile=tile;session=tile.market;self.content=content
     }
-
-    var body: some View {
-        Group {
-            if tile.isPreview || session.hasData { face } else { intro }
-        }
-        .padding(WidgetSize.inset)
-        .frame(width: WidgetSize.wide.size.width, height: WidgetSize.wide.size.height)
-        .background {
-            // Glass lets the desktop through, so it needs a darker ground.
-            if tile.finish.surface == .liquid {
-                LinearGradient(colors: [.rgb(0x070a11).opacity(0.46), .rgb(0x05070b).opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    private static var sampleDates: FinanceDates {
+        FinanceDates(source: FinanceExamples.day, downloaded: FinanceExamples.midnight.addingTimeInterval(16*3600),
+                     english: OrbitLanguage.english, zone: .gmt)
+    }
+    private var accent: Color { session.currency ? .rgb(0xffda81) : .rgb(0x76f1cf) }
+    private var artworkPhase: Double { reduced || !visible ? 0 : phase }
+    private func gleam() {
+        guard visible, !reduced, !tile.isPreview, !session.currency, session.hasData else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { phase = phase == 0 ? 1 : 0 }
+    }
+    var body:some View {
+        ZStack {
+            if tile.isPreview || session.hasData {
+                content(artworkPhase).frame(width:252, height:100).position(x:126, y:54)
+                VStack {
+                    Spacer()
+                    HStack(spacing:4) {
+                        if !tile.isPreview && (session.issue != nil || !session.connected) {
+                            Image(systemName:"clock.arrow.circlepath").foregroundStyle(.yellow)
+                        }
+                        let dates = tile.isPreview ? Self.sampleDates : session.dates
+                        let provider = tile.isPreview ? orbitText("Örnek","Example") : session.provider
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: provider + " · " + dates.market)
+                            Text(verbatim: dates.received).opacity(contrast == .increased ? 1 : 0.83)
+                        }
+                        .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.82)
+                        .monospacedDigit().accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
+                        Button {session.connect(recurring:true)} label:{
+                            if session.loading {ProgressView().controlSize(.mini)}
+                            else {Image(systemName:session.connected || tile.isPreview ? "arrow.clockwise":"link").frame(width:22,height:20)}
+                        }.help(session.issue ?? (session.connected ? orbitText("Yenile","Refresh"):orbitText("Otomatik bağlan","Connect automatically")))
+                    }.font(.system(size:10.5,weight:.medium))
+                }.padding(.horizontal,15).padding(.bottom,6)
+            } else {
+                VStack(alignment:.leading,spacing:6) {
+                    HStack {
+                        Image(systemName:session.currency ? "banknote":"chart.line.uptrend.xyaxis").foregroundStyle(accent)
+                        Text(session.currency ? orbitText("Döviz kurları","Exchange rates"):session.code).font(.system(size:16,weight:.semibold)).minimumScaleFactor(0.64).truncationMode(.middle)
+                        Spacer()
+                        Text(session.provider).font(.system(size:11,weight:.medium)).opacity(0.8).fixedSize()
+                    }
+                    Text(session.issue ?? (session.currency ? orbitText("Günlük referans kurları · 6 saatte bir","Daily reference rates · every 6 hours") :
+                        orbitText("\(session.code) kodu 15 dk arayla gönderilir.","Sends \(session.code) every 15 minutes.")))
+                        .font(.system(size:12)).lineLimit(2).minimumScaleFactor(0.85)
+                        .foregroundStyle(session.issue == nil ? .white.opacity(0.84) : Color.rgb(0xffc393))
+                        .frame(height:32,alignment:.leading)
+                    HStack {
+                        Button {session.connect(recurring:true)} label:{
+                            HStack(spacing:5) {
+                                if session.loading {ProgressView().controlSize(.mini)}
+                                Text(session.loading ? orbitText("Alınıyor","Loading"):session.issue == nil ? orbitText("Bağlan","Connect"):orbitText("Yeniden dene","Retry"))
+                            }.font(.system(size:12,weight:.semibold)).padding(.horizontal,14).frame(height:27)
+                                .foregroundStyle(.black).background(accent,in:Capsule())
+                        }.disabled(session.loading)
+                        Spacer()
+                        Button {tile.desktop?.show(tile)} label:{Image(systemName:"slider.horizontal.3").frame(width:30,height:25)}
+                            .accessibilityLabel(orbitText("Kart ayarları","Card settings"))
+                    }
+                }.padding(.horizontal,16)
             }
-            if !tile.isPreview { MeterVisibility(visible: $visible).accessibilityHidden(true) }
         }
-        .workMotion(tile).environment(\.workWide, true)
-        .onChange(of: visible, initial: true) { _, next in
-            if !tile.isPreview { session.observe(client, visible: next) }
+        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
+        .background {
+            if tile.finish.surface != .clear {
+                let dark = tile.finish.surface == .dusk
+                LinearGradient(colors: [.rgb(0x070a11).opacity(dark ? 0.24 : 0.46),
+                                        .rgb(0x05070b).opacity(dark ? 0.46 : 0.55)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            if !tile.isPreview { MeterVisibility(visible:$visible).accessibilityHidden(true) }
+        }
+        .onChange(of:visible,initial:true) { _, next in
+            if !tile.isPreview { session.observe(client,visible:next) }
+        }
+        .onChange(of:tile.options["pQuote"]) { old, new in
+            // Re-fetching an unchanged quote must not look like a trade.
+            guard let old, let new,
+                  let a = try? JSONDecoder().decode(PersonalStock.self, from: Data(old.utf8)),
+                  let b = try? JSONDecoder().decode(PersonalStock.self, from: Data(new.utf8)),
+                  a.code == b.code, a.unit == b.unit, a.price != b.price || a.samples != b.samples else { return }
+            gleam()
         }
         .onDisappear {
             visible = false
-            if !tile.isPreview { session.observe(client, visible: false) }
+            if !tile.isPreview { session.observe(client,visible:false) }
         }
-    }
-
-    private var face: some View {
-        VStack(spacing: 0) {
-            content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            HStack(spacing: 8) {
-                MoneyFooter(example: tile.isPreview, note: note)
-                Color.clear.frame(width: 28, height: 20)
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            // Connected: the same button fetches now. A saved number gets its connection back.
-            let linked = session.connected || tile.isPreview
-            WorkButton(linked ? orbitText("Yenile", "Refresh") : orbitText("Otomatik bağlan", "Connect automatically"), symbol: linked ? "arrow.clockwise" : "link",
-                       iconOnly: true, size: .small, busy: session.loading) { session.connect(recurring: true) }
-        }
-    }
-    private func note(_ now: Date) -> MoneyNote {
-        let rates = session.currency, word = rates ? orbitText("ECB kuru", "ECB rate") : orbitText("Fiyat", "Price")
-        let moment = session.moment(now)
-        guard tile.isPreview || rates || moment != nil else {
-            return MoneyNote(session.state(now), source: session.provider, word: orbitText("Fiyat zamanı yok", "No price time"), moment: "", help: [session.issue, session.dates.received])
-        }
-        return MoneyNote(tile.isPreview ? .example : session.state(now), source: rates ? word : session.provider, word: word, moment: moment,
-                         help: tile.isPreview ? [] : [session.issue, session.dates.received])
-    }
-
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: session.problem == nil ? (session.currency ? "eurosign" : "chart.line.uptrend.xyaxis") : session.problem?.isOffline == true ? "wifi.slash" : "exclamationmark.triangle")
-                    .font(.system(size: 20, weight: .medium)).foregroundStyle(session.problem == nil ? tile.tint : WorkInk.ember).frame(width: 28).accessibilityHidden(true)
-                Text(verbatim: session.currency ? orbitText("Döviz kurları", "Exchange rates") : session.code).workType(17, WorkInk.white, .semibold, minimum: 0.9)
-                    .truncationMode(.middle).help(session.code).accessibilityAddTraits(.isHeader)
-            }.frame(height: 26)
-            Text(verbatim: session.problem?.line(session.currency ? .currencies : .stocks) ?? disclosure)
-                .font(.system(size: 13, weight: .medium)).lineSpacing(1.5).foregroundStyle(session.problem == nil ? WorkInk.gray : WorkInk.ember)
-                .lineLimit(3).minimumScaleFactor(0.9).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).help(session.issue ?? "")
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                WorkButton(orbitText("Kart ayarları", "Card settings"), symbol: "slider.horizontal.3", iconOnly: true, size: .regular) { tile.desktop?.show(tile) }
-                WorkButton(session.loading ? orbitText("Alınıyor", "Loading") : session.problem == nil ? orbitText("Bağlan", "Connect") : orbitText("Tekrar dene", "Retry"),
-                           WorkInk.ice, size: .regular, busy: session.loading) { session.connect(recurring: true) }
-            }
-        }
-    }
-    private var disclosure: String {
-        session.currency ? orbitText("Günlük ECB referans kurları. 6 saatte bir kontrol edilir.", "Daily ECB reference rates. Checked every 6 hours.")
-            : orbitText("\(session.code) kodu Yahoo Finance’e 15 dakikada bir gönderilir. Fiyat gecikebilir.",
-                        "Sends \(session.code) to Yahoo Finance every 15 minutes. Quotes may be delayed.")
     }
 }

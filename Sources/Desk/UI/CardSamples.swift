@@ -95,9 +95,6 @@ enum CardSamples {
                 .init(id:"2",title:orbitText("Çiçekleri sula","Water the plants"),due:due(1,18,30),list:list,priority:0,readOnly:false),
                 .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false)]
     }
-    static var revenueRead:Date {
-        Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:19,minute:11)) ?? .distantPast
-    }
     static var revenue:LocalRevenue {
         let calendar=Calendar(identifier:.gregorian)
         func row(_ day:Int,_ amount:Decimal)->LocalRevenue.Entry {
