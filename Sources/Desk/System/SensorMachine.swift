@@ -417,7 +417,7 @@ struct SensorActivity: View {
             let stamp = orbitText("Son ölçüm \(date)", "Sample at \(date)")
             if compact {
                 SystemProgramIcon(name: sample.program.name, side: 46)
-                Text(sample.program.name).font(.system(size: 18, weight: .bold))
+                Text(sample.program.name).font(.system(size: 18, weight: .bold)).help(sample.program.name)
                 Text(sample.value + (sample.memory ? " RAM" : " CPU")).font(.system(size: 21, weight: .bold)).foregroundStyle(p.aqua)
                 Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
                 if !sample.memory { Text(ProcessSample.scale).font(.system(size: 12)).foregroundStyle(p.sub) }
@@ -425,7 +425,7 @@ struct SensorActivity: View {
                 HStack(spacing: 16) {
                     SystemProgramIcon(name: sample.program.name, side: 58)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(sample.program.name).font(.system(size: 20, weight: .bold))
+                        Text(sample.program.name).font(.system(size: 20, weight: .bold)).help(sample.program.name)
                         Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
                     }
                     Spacer(minLength: 0)
