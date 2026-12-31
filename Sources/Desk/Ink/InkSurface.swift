@@ -49,7 +49,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .music:return MusicPresentation.inkSample
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
-        case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
+        case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true,note:CampusPlan.Window.departs(CampusClock.date(2026,12,28,18,30)))
         case .limits:
             return .limits([
                 .init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:nil,countdown:"00:39:10"),
@@ -83,6 +83,7 @@ enum InkState {
     case rain([String],[Double?],selected:Int)
     case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
     case cpu(Double,[Double],String,Double?,frozen:Bool)
+    /// Route with the time to leave, what is left until then, and the departure of the timetable or why it changed.
     case shuttle(String,String,Double,scheduled:Bool,note:String?=nil)
     case limits([InkQuota])
     case network(NetworkTrafficFrame)

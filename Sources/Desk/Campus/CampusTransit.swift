@@ -35,6 +35,8 @@ extension CampusPlan.Window {
         if state == .expired,let route { return [Self.lastDay(route)] }
         return [missedText,nextIsLater ? Self.noMoreToday:nil].compactMap { $0 }
     }
+    /// The departure of the timetable. The time beside the route is the time to leave.
+    static func departs(_ time:Date) -> String { orbitText("Sefer ","Departs ")+CampusClock.format(time,"HH:mm") }
     /// The one short remark that fits beside the countdown.
     var remark:String? {
         if nextIsLater { return orbitText("Bugün başka sefer yok","No more today") }
