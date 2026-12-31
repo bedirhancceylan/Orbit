@@ -82,15 +82,15 @@ struct StudyPalette: Equatable {
             names[label] = made
             return made
         }
-        var seen: [(start: Date, end: Date, id: String)] = []
+        var seen: [(start: Date, end: Date, id: String)] = [], waiting: [(id: String, time: Date)] = []
         for row in archive.sessions.values {
             for index in row.spans.indices {
                 let topic = id(row.topic(at: index))
                 if !topic.isEmpty { seen.append((row.spans[index].start, row.spans[index].end, topic)) }
             }
-            // A topic that has just been chosen has no recorded time yet.
+            // A topic that was only chosen sees its colour, but it takes none before it is studied.
             let topic = id(row.label), last = row.spans.last?.end ?? row.started
-            if !topic.isEmpty { seen.append((last, last, topic)) }
+            if !row.completed, !topic.isEmpty, row.spans.indices.last.map({ id(row.topic(at: $0)) }) != topic { waiting.append((topic, last)) }
         }
         for item in seen.sorted(by: { ($0.start, $0.id) < ($1.start, $1.id) }) {
             let slot = slot(item.id, at: item.start)
@@ -98,6 +98,7 @@ struct StudyPalette: Equatable {
             owners[slot] = item.id
             used[slot] = max(used[slot] ?? .distantPast, item.end)
         }
+        for item in waiting { slots[item.id] = slot(item.id, at: item.time) }
     }
     private func slot(_ id: String, at time: Date) -> Int {
         // Somebody else may have received the colour during a long rest.
@@ -126,6 +127,20 @@ struct StudyShare: Equatable, Identifiable {
         }
         return result
     }
+    /// Labels show whole minutes below their sum. Rounding each one down would
+    /// lose a minute or two, so the parts closest to a full minute receive them.
+    static func rounded(_ shares: [StudyShare]) -> [StudyShare] {
+        var minutes = shares.map { Int(max(0, $0.seconds)) / 60 }
+        let missing = Int(shares.reduce(0) { $0 + max(0, $1.seconds) }) / 60 - minutes.reduce(0, +)
+        let rest = shares.indices.map { shares[$0].seconds - Double(minutes[$0] * 60) }
+        for index in shares.indices.sorted(by: { (rest[$1], $0) < (rest[$0], $1) }).prefix(max(0, missing)) { minutes[index] += 1 }
+        return shares.indices.map { minutes[$0] > 0 ? .init(topic: shares[$0].topic, seconds: Double(minutes[$0] * 60)) : shares[$0] }
+    }
+    /// The labels of a day. Without any topic there is nothing to tell apart.
+    static func labels(_ pieces: [StudyPiece]) -> [StudyShare] { pieces.contains { $0.topic != nil } ? rounded(of(pieces)) : [] }
+    /// A chosen topic stands out as long as its label is in sight. It returns
+    /// with the next day that shows it, so nothing stays dim without a way back.
+    static func shown(_ chosen: String?, in labels: [StudyShare]) -> String? { labels.contains { $0.id == chosen } ? chosen : nil }
 }
 
 extension Tile {
@@ -135,16 +150,25 @@ extension Tile {
     static let gapTopicRest: TimeInterval = 2 * 3600
 
     func gapTopic(at now: Date) -> String? {
+        // What was chosen after its last minute never belonged to an ended session.
+        if timer.phase == .finished || timer.ringing, let row = desktop?.focus.gapEntry(self) { return StudyTopic.named(row.label) }
         // Before this field existed, a name written in the settings was used.
-        if timer.phase != .ready || options["gapTopicSeen"] == nil { return StudyTopic.named(label) }
-        guard let text = options["gapTopic"].flatMap(StudyTopic.named), let stamp = options["gapTopicAt"].flatMap(Double.init),
-              (-60...Self.gapTopicRest).contains(now.timeIntervalSince1970 - stamp) else { return nil }
-        return text
+        guard timer.phase == .ready, let stamp = gapTopicStamp else { return StudyTopic.named(label) }
+        guard (-60...Self.gapTopicRest).contains(now.timeIntervalSince1970 - stamp) else { return nil }
+        return options["gapTopic"].flatMap(StudyTopic.named)
     }
+    /// The moment of the last choice, also of the choice to have no topic.
+    private var gapTopicStamp: Double? { options["gapTopicAt"].flatMap(Double.init) }
     func rememberGapTopic(_ topic: String?, at now: Date) {
         options["gapTopic"] = topic
-        options["gapTopicAt"] = topic == nil ? nil : String(now.timeIntervalSince1970)
-        options["gapTopicSeen"] = "1"
+        options["gapTopicAt"] = String(now.timeIntervalSince1970)
+    }
+    /// The next session offers the last choice, also one that was made after the
+    /// last minute. An older one gives way to the record, which may have been
+    /// corrected since.
+    func keepGapTopic(of record: FocusEntry?, at now: Date) {
+        let end = record?.spans.last?.end ?? now
+        if (gapTopicStamp ?? 0) < end.timeIntervalSince1970 { rememberGapTopic(gapTopic(at: now), at: end) }
     }
 }
 
@@ -153,16 +177,21 @@ extension Desktop {
     /// session is split at this moment, and the time before keeps its name.
     @MainActor @discardableResult func setGapTopic(_ tile: Tile, _ text: String) -> Bool {
         guard writable, !quitting, !tile.isPreview, tile.inkDesign == .gap, tile.desktop === self, item(tile.id) === tile else { return false }
-        let topic = StudyTopic.named(text), now = focus.now()
+        let topic = StudyTopic.named(text)
+        var chosen = focus.now()
         if tile.timer.running || tile.timer.paused {
             focus.setTopic(topic ?? InkDesign.gap.name, for: tile)
         } else if tile.timer.phase == .ready {
-            tile.label = topic ?? ""
+            // The choice waits in the options. An older Orbit would give a label
+            // to every later session.
+            tile.label = ""
         } else {
             guard let run = tile.timer.runID, focus.rename(run, to: topic ?? InkDesign.gap.name) else { return false }
             tile.label = topic ?? InkDesign.gap.name
+            // From here on the record holds the name, also after a correction.
+            chosen = Date(timeIntervalSince1970: 0)
         }
-        tile.rememberGapTopic(topic, at: now)
+        tile.rememberGapTopic(topic, at: chosen)
         if hasStarted { save() }
         return true
     }

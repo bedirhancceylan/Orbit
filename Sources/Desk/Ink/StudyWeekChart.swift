@@ -47,8 +47,9 @@ struct StudyWeekChart: View {
     let page: StudyPage
     let selection: Date
     var palette = StudyPalette()
-    /// Everything else steps back while one topic is chosen.
+    /// Everything but this topic steps back while a single one is followed.
     var chosen: String?
+    var single = false
     let select: (Date) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -99,7 +100,7 @@ struct StudyWeekChart: View {
     }
 
     /// The part of the bar at a height above the ground.
-    static func piece(at rise: CGFloat, of day: StudyColumn, scale: StudyWeekScale) -> StudyPiece? {
+    nonisolated static func piece(at rise: CGFloat, of day: StudyColumn, scale: StudyWeekScale) -> StudyPiece? {
         guard rise >= 0, day.pieces.contains(where: { $0.topic != nil }) else { return nil }
         var top: CGFloat = 0
         for piece in day.pieces {
@@ -108,10 +109,8 @@ struct StudyWeekChart: View {
         }
         return nil
     }
-    static func brief(_ piece: StudyPiece, zone: TimeZone) -> String {
-        let format = OrbitFormat.current
-        return StudyTopic.title(piece.topic) + " · " + StudyTime.text(piece.seconds) + " · " +
-            format.time(piece.start, zone: zone) + "–" + format.time(piece.end, zone: zone)
+    static func brief(_ piece: StudyPiece, zone: TimeZone) -> [StudyBubble.Part] {
+        [.name(StudyTopic.title(piece.topic)), .figure(" · " + StudyTime.text(piece.seconds) + " · " + OrbitFormat.current.range(piece.start, piece.end, zone: zone))]
     }
 
     @MainActor struct DayReading {
@@ -141,7 +140,7 @@ struct StudyWeekChart: View {
         let direction: CGFloat = scale.monday < (prior?.monday ?? scale.monday) ? -1 : 1
         let language = OrbitFormat.current
         ZStack {
-            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, english: language.english,
+            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, single: single, english: language.english,
                           reduced: reduced, increasedContrast: contrast == .increased)
                 .id(scale.monday)
                 .transition(.asymmetric(
@@ -205,7 +204,7 @@ struct StudyWeekChart: View {
             if let hovered, page.days.indices.contains(hovered) {
                 let day = page.days[hovered], zone = page.calendar.timeZone
                 let piece = height.flatMap { Self.piece(at: $0, of: day, scale: scale) }
-                StudyBubble(text: piece.map { Self.brief($0, zone: zone) } ?? Self.brief(day, zone: zone),
+                StudyBubble(parts: piece.map { Self.brief($0, zone: zone) } ?? [.figure(Self.brief(day, zone: zone))],
                             mark: piece.map { StudyDot(slot: palette[$0.topic], size: 7) },
                             center: Self.size.width / 7 * (CGFloat(hovered) + 0.5)).offset(y: -9)
             }
@@ -239,6 +238,7 @@ private struct StudyWeekPlot: View {
     let selected: Int
     let palette: StudyPalette
     let chosen: String?
+    let single: Bool
     let english: Bool
     let reduced: Bool
     let increasedContrast: Bool
@@ -290,9 +290,9 @@ private struct StudyWeekPlot: View {
                     ZStack {
                         StudyWeekBar(level: level, future: day.future, missing: day.total == nil,
                                      contrast: increasedContrast, parts: StudyPart.of(day.pieces, palette: palette, chosen: chosen),
-                                     focus: chosen == nil ? 0 : 1)
+                                     focus: single ? 1 : 0)
                             .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: level)
-                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: chosen)
+                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: single)
 
                         Text(verbatim: StudyWeekChart.weekday(index, english: english))
                             .font(.system(size: 11, weight: active ? .bold : .medium))
@@ -362,7 +362,10 @@ private struct StudyWeekBar: View, Animatable {
             let hull = Path(roundedRect: rect, cornerRadius: min(7, height / 2), style: .continuous)
             let extra = height > net
             let glow = extra ? Color.rgb(0xD8C7FF) : StudyTopicInk.light(parts.last?.slot)
+            // The upper edge shines, unless it belongs to something that steps back.
+            let shine = !extra && parts.last?.chosen != false ? 1 : 1 - focus
             var light = context
+            light.opacity = shine
             light.addFilter(.shadow(color: glow.opacity(0.32 * min(1, height / 10)), radius: 4))
             light.fill(Path(roundedRect: CGRect(x: x - 6, y: top, width: 12, height: min(2, height)),
                             cornerRadius: 1), with: .color(glow))
@@ -372,25 +375,16 @@ private struct StudyWeekBar: View, Animatable {
             }
             if extra {
                 var cap = context
-                cap.clip(to: Path(CGRect(x: left, y: top, width: 22, height: height - net)))
-                cap.fill(Path(rect), with: .linearGradient(
-                    Gradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0xAB94F5)]),
-                    startPoint: CGPoint(x: x, y: top), endPoint: CGPoint(x: x, y: split)))
-                var stripes = Path()
-                for d in stride(from: split + 22, through: top, by: -5) {
-                    stripes.move(to: CGPoint(x: left, y: d))
-                    stripes.addLine(to: CGPoint(x: left + 22, y: d - 22))
-                }
-                cap.stroke(stripes, with: .color(Color.rgb(0x5D42A3).opacity(contrast ? 1 : 0.72)),
-                           lineWidth: contrast ? 2 : 1.5)
+                cap.opacity = 1 - 0.76 * focus
+                StudyTopicInk.others(in: CGRect(x: left, y: top, width: 22, height: height - net), contrast: contrast, with: cap)
                 if net > 0 {
-                    cap.fill(Path(CGRect(x: left, y: split - 1, width: 22, height: 1)),
-                             with: .color(Color.rgb(0x151B3B)))
+                    context.fill(Path(CGRect(x: left, y: split - 1, width: 22, height: 1)),
+                                 with: .color(Color.rgb(0x151B3B)))
                 }
             }
             context.stroke(hull, with: .color(.white.opacity(0.27)), lineWidth: 1)
             context.fill(Path(CGRect(x: left, y: top, width: 22, height: 1.5)),
-                         with: .color(glow.opacity(0.95)))
+                         with: .color(glow.opacity(0.95 * shine)))
         }
     }
 }

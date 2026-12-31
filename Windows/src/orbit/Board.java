@@ -37,6 +37,8 @@ final class Board implements AutoCloseable {
     boolean protectIcons=true;
     boolean autoShift;
     boolean reduceMotion;
+    /** False once a person has left the count of active installations. Read by its thread. */
+    volatile boolean activeCount=true;
     /** False once for a workspace from the time of smaller cards. */
     boolean sized=true;
     Ui.Mode language=Ui.Mode.SYSTEM;
@@ -63,6 +65,7 @@ final class Board implements AutoCloseable {
         reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
+        activeCount=Boolean.parseBoolean(root.getProperty("activeCount","true"));
         sized=Integer.toString(WidgetSize.WIDTH).equals(root.getProperty("cards"));
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
         Set<UUID> seen=new HashSet<>();
@@ -87,6 +90,7 @@ final class Board implements AutoCloseable {
         root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));
         root.setProperty("autoShift",Boolean.toString(autoShift));
+        root.setProperty("activeCount",Boolean.toString(activeCount));
         if(sized)root.setProperty("cards",Integer.toString(WidgetSize.WIDTH));
         StringJoiner order=new StringJoiner(",");
         for(Item item:items) {

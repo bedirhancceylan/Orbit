@@ -643,8 +643,9 @@ final class FocusStore: ObservableObject {
         guard !name.isEmpty,!active(id),var row=archive.sessions[id],
               !row.hasTopicHistory,!hasPendingTopic(row) else{return false}
         if let tile=suspended[id]?.tile,tile.timer.runID==id,tile.timer.paused {
-            tile.label=name
-            tile.options["studyLabel"]=name
+            // Without a topic the card keeps its own words, in the language of the moment.
+            tile.label=StudyTopic.named(name) ?? ""
+            tile.options["studyLabel"]=tile.label
         }
         // All recorded spans belong to the same normalized topic, even if
         // switching case or whitespace previously froze some spellings.
@@ -671,8 +672,8 @@ final class FocusStore: ObservableObject {
         guard edited.sessions[id]?.spans.allSatisfy({$0.end<=instant})==true else {return false}
         if let tile = suspended[id]?.tile, tile.timer.runID == id, tile.timer.paused {
             tile.timer.checkpoint(remaining:Double(tile.timer.activeDuration-seconds))
-            tile.options["studyLabel"] = label
-            tile.label=label
+            tile.label=StudyTopic.named(label) ?? ""
+            tile.options["studyLabel"] = tile.label
         }
         archive=edited
         onChange?()

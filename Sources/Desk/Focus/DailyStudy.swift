@@ -49,6 +49,12 @@ enum StudyTime {
     static func spoken(_ seconds:Double,exact:Bool=false)->String {
         subsecond(seconds) ? orbitText("Bir saniyeden az","Less than one second"):text(seconds,exact:exact)
     }
+    /// For small labels. Turkish units are short already.
+    static func short(_ seconds:Double)->String {
+        let minutes=Int(max(0,seconds))/60
+        guard OrbitFormat.current.english,minutes>0 else{return text(seconds)}
+        return [minutes/60>0 ? "\(minutes/60)h":nil,minutes%60>0 ? "\(minutes%60)m":nil].compactMap{$0}.joined(separator:" ")
+    }
     // A positive fraction is a display hint. Leaving the field untouched
     // commits a name-only change without serializing the rounded duration.
     static func input(_ seconds:Double)->String {
@@ -170,7 +176,8 @@ struct FocusHistory:View {
         let maximum=max(1,values.max() ?? 0)
         let total=totals.values.reduce(0,+)
         let now=store.now(),palette=store.palette()
-        let spans=StudyPage.topics(store.report(),from:page.dates.first ?? date,to:now)
+        let first=page.dates.first ?? date
+        let spans=StudyPage.topics(store.report(),from:first,to:min(now,calendar.date(byAdding:.day,value:7,to:first) ?? now))
         let topics=totals.keys.filter{StudyTopic.named($0) != nil}.count
         return VStack(spacing:12) {
             HStack(alignment:.center) {
@@ -399,9 +406,10 @@ private struct FocusSessionRow:View {
 private extension FocusEntry {
     var historyTitle:String {historyLabel(spoken:false)}
     func historyLabel(spoken:Bool)->String {
-        let count=historyTopicCount
-        guard count>1 else{return StudyTopic.shown(recordedTopic)}
-        return orbitText("\(count) konu","\(count) topics")+" · "+(spoken ? StudyTime.spoken(seconds):StudyTime.text(seconds))
+        guard historyTopicCount>1 else{return StudyTopic.shown(recordedTopic)}
+        // Time without a topic is a part of the session, but not another topic.
+        let count=Set(spans.indices.compactMap{StudyTopic.named(topic(at:$0)).map(StudyTopic.key)}).count
+        return orbitText("\(count) konu",count==1 ? "1 topic":"\(count) topics")+" · "+(spoken ? StudyTime.spoken(seconds):StudyTime.text(seconds))
     }
     func dayRange(zone:TimeZone)->String {
         let first=spans.first?.start ?? started,last=spans.last?.end ?? started

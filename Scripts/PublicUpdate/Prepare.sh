@@ -10,7 +10,7 @@ out="$2"
 cd "$(dirname "$0")/../.."
 [[ "${app##*/}" == Orbit.app && -d "$app" && ! -L "$app" && ! -e "$out" && ! -L "$out" ]]
 codesign --verify --deep --strict --all-architectures "$app"
-for binary in MacOS/Orbit Helpers/OrbitRelease Helpers/OrbitBusy; do
+for binary in MacOS/Orbit Helpers/OrbitRelease Helpers/OrbitBusy PlugIns/OrbitWidgets.appex/Contents/MacOS/OrbitWidgets; do
     file="$app/Contents/$binary"
     [[ -x "$file" && ! -L "$file" ]]
     for arch in arm64 x86_64; do xcrun lipo "$file" -verify_arch "$arch"; done

@@ -2,6 +2,15 @@ import XCTest
 @testable import Desk
 
 final class StudyTopicTests: XCTestCase {
+    func testSmallLabelsUseShortEnglishUnits() {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        OrbitLanguage.english = true
+        XCTAssertEqual([0, 0.5, 45, 60, 3420, 3600, 5700].map { StudyTime.short($0) }, ["0 sec", "<1 sec", "45 sec", "1m", "57m", "1h", "1h 35m"])
+        OrbitLanguage.english = false
+        XCTAssertEqual([45, 3420, 3600, 5700].map { StudyTime.short($0) }, ["45 sn", "57 dk", "1 saat", "1 sa 35 dk"])
+    }
+
     private let day = Date(timeIntervalSince1970: 1_798_416_000)
     private func archive(_ rows: [(hour: Double, minutes: Double, topic: String)]) -> FocusArchive {
         var archive = FocusArchive(timeZone: "GMT")
@@ -29,6 +38,7 @@ final class StudyTopicTests: XCTestCase {
         let palette = StudyPalette(archive([(8, 10, "CS 301"), (9, 10, "CS301"), (10, 10, "  CS   301 "), (11, 10, "CS 310"), (12, 10, "cs 301")]))
         let first = try XCTUnwrap(palette["CS 301"])
         XCTAssertEqual(palette[StudyTopic.clean("  CS   301 ")], first)
+        XCTAssertEqual(palette["cs 301"], first, "Capital letters make no other topic")
         XCTAssertNotEqual(palette["CS301"], first)
         XCTAssertNotEqual(palette["CS 310"], first)
         XCTAssertNil(palette["Unknown"])
@@ -134,6 +144,34 @@ final class StudyTopicTests: XCTestCase {
     }
 
     /// Two months of rest free a colour, one second less does not.
+    /// The numbers of the rule, not only that the code agrees with itself.
+    func testTheRuleHasSixteenPlacesAndSixtyDays() {
+        XCTAssertEqual(StudyPalette.size, 16)
+        XCTAssertEqual(StudyPalette.rest, 60 * 86400)
+        XCTAssertEqual(Set(["Sınır", "SINIR", "sinir", "SİNİR"].map(StudyTopic.key)).count, 1, "I belongs to ı and to i")
+        XCTAssertEqual(Set(["CS 301", "CS301", "CS  301", "CS-301"].map(StudyTopic.key)).count, 4)
+    }
+
+    /// The hours of a day stop at the same reset as its bar.
+    func testAResetAlsoCutsTheHours() {
+        var rows = archive([(9, 30, "A"), (11, 60, "B")])
+        var ledger = StudyLedger(since: day)
+        ledger.cutoffs[day] = [day + 11.5 * 3600]
+        rows.ledger = ledger
+        let hours = StudyPage.hours(of: day, at: day + 20 * 3600, archive: rows, live: [])
+        XCTAssertEqual(hours.flatMap(\.pieces).map(\.topic), ["B"])
+        XCTAssertEqual(hours.flatMap(\.pieces).reduce(0) { $0 + $1.seconds }, 1800)
+        XCTAssertEqual(hours.reduce(0) { $0 + $1.study }, 1800)
+        XCTAssertEqual(column(rows).pieces.map(\.seconds), [1800])
+    }
+
+    /// Two counters that start together: the first name keeps the moment, a
+    /// time without a name comes before all others. Windows does the same.
+    func testACommonStartIsSettledByTheName() {
+        XCTAssertEqual(column(archive([(9, 30, "B"), (9, 60, "A")])).pieces.map(\.topic), ["A"])
+        XCTAssertEqual(column(archive([(9, 60, "A"), (9, 30, "Nova")])).pieces.map(\.topic), [nil, "A"])
+    }
+
     func testARestOfSixtyDaysFreesAColour() {
         let end = day + 9.5 * 3600
         for (rest, slot) in [(StudyPalette.rest - 1, 1), (StudyPalette.rest, 0)] {
@@ -182,6 +220,59 @@ final class StudyTopicTests: XCTestCase {
         let id = UUID()
         rows.sessions[id] = FocusEntry(id: id, widget: id, label: "Yeni", started: day)
         XCTAssertEqual(StudyPalette(rows)["Yeni"], 0)
+    }
+
+    /// Choosing a name is not studying it. Another topic may come first.
+    func testAChosenTopicTakesNoColourBeforeItIsStudied() {
+        var rows = FocusArchive(timeZone: "GMT")
+        let nova = UUID(), other = UUID()
+        rows.sessions[nova] = FocusEntry(id: nova, widget: nova, label: "Fizik", started: day, spans: [.init(start: day, end: day + 1200)], spanTopics: [0: "CS 301"])
+        XCTAssertEqual(rows.sessions[nova]?.pieces.map(\.topic), ["CS 301"])
+        XCTAssertEqual([StudyPalette(rows)["CS 301"], StudyPalette(rows)["Fizik"]], [0, 1])
+        rows.sessions[other] = FocusEntry(id: other, widget: other, label: "CS 310", started: day + 1800, spans: [.init(start: day + 1800, end: day + 3300)], completed: true)
+        XCTAssertEqual([StudyPalette(rows)["CS 310"], StudyPalette(rows)["Fizik"]], [1, 2])
+        // Its first minute gives it the next one. Nobody else moves.
+        rows.sessions[nova]?.spans.append(.init(start: day + 3600, end: day + 3700))
+        rows.sessions[nova]?.spanTopics = [0: "CS 301", 1: "Fizik"]
+        XCTAssertEqual(["CS 301", "CS 310", "Fizik"].map { StudyPalette(rows)[$0] }, [0, 1, 2])
+        // The ended session never had it, so nothing remains of the choice.
+        rows.sessions[nova]?.spans.removeLast()
+        rows.sessions[nova]?.spanTopics = [0: "CS 301"]
+        rows.sessions[nova]?.completed = true
+        XCTAssertNil(StudyPalette(rows)["Fizik"])
+    }
+
+    /// The small minutes below a total add up to it.
+    func testLabelsAddUpToTheirSum() {
+        func minutes(_ seconds: [Double]) -> [Double] {
+            StudyShare.rounded(seconds.enumerated().map { .init(topic: "T\($0.offset)", seconds: $0.element) }).map { $0.seconds / 60 }
+        }
+        XCTAssertEqual(minutes([601, 899]), [10, 15], "25 minutes, not 24")
+        XCTAssertEqual(minutes([59, 59, 62]), [1, 1, 1])
+        XCTAssertEqual(minutes([1200, 300]), [20, 5])
+        XCTAssertEqual(minutes([]), [])
+        XCTAssertEqual(StudyShare.rounded([.init(topic: "A", seconds: 45)]).map(\.seconds), [45], "Less than a minute stays in seconds")
+        var random = SystemRandomNumberGenerator()
+        for _ in 0..<500 {
+            let parts = (0..<Int.random(in: 1...9, using: &random)).map { _ in Double.random(in: 0...5000, using: &random) }
+            let shown = minutes(parts), whole = Int(parts.reduce(0, +)) / 60
+            XCTAssertEqual(shown.filter { $0 >= 1 }.reduce(0, +), Double(whole))
+            XCTAssertTrue(zip(shown, parts).allSatisfy { abs($0 * 60 - $1) < 60 })
+        }
+    }
+
+    /// A choice without its label could not be taken back.
+    func testAChoiceLastsWhileItsLabelIsInSight() {
+        func piece(_ topic: String?, _ seconds: Double) -> StudyPiece { .init(topic: topic, start: day, end: day + seconds, seconds: seconds) }
+        let plain = StudyShare.labels([piece(nil, 600)])
+        XCTAssertTrue(plain.isEmpty, "A day without a topic keeps its two buttons")
+        XCTAssertNil(StudyShare.shown("", in: plain), "Its unclassified time has no label either")
+        let labels = StudyShare.labels([piece("A", 60), piece(nil, 30), piece("A", 60)])
+        XCTAssertEqual(labels, [.init(topic: "A", seconds: 120), .init(topic: nil, seconds: 30)])
+        XCTAssertEqual(StudyShare.shown(StudyTopic.id("A"), in: labels), StudyTopic.id("A"))
+        XCTAssertEqual(StudyShare.shown("", in: labels), "")
+        XCTAssertNil(StudyShare.shown(StudyTopic.id("B"), in: labels))
+        XCTAssertNil(StudyShare.shown(nil, in: labels))
     }
 
     func testThePointerFindsThePartUnderIt() {
