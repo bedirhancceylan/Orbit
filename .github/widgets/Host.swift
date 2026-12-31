@@ -36,9 +36,16 @@ import AppKit
         publish()
     }
 }
+/// What macOS tells the app after a click beside the buttons.
+@MainActor final class Clicks: NSObject, NSApplicationDelegate {
+    func application(_ application: NSApplication, open urls: [URL]) { host?.note("opened with \(urls.map(\.absoluteString)), kind \(urls.first.flatMap(SystemWidget.init(link:))?.rawValue ?? "none")") }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { host?.note("reopened"); return true }
+}
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 OrbitLanguage.snapshot = OrbitFormat(choice: ProcessInfo.processInfo.arguments.contains("--english") ? .english : .turkish)
 let host = MainActor.assumeIsolated { Host() }
 if host == nil { print("no widgets in this app"); exit(3) }
+let clicks = MainActor.assumeIsolated { Clicks() }
+app.delegate = clicks
 app.run()

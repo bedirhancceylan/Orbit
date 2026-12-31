@@ -139,6 +139,14 @@ extension WidgetFeed {
 enum SystemWidget: String, CaseIterable, Codable {
     case study, nova, tasks, limits, countdown, day
 
+    /// A click beside the buttons brings Orbit forward with this address. macOS
+    /// hands it to the app of the widget. No other app can open it.
+    var link: URL { URL(string: "orbit-widget:" + rawValue)! }
+    init?(link: URL) {
+        guard link.scheme == "orbit-widget", let kind = Self(rawValue: String(link.absoluteString.dropFirst("orbit-widget:".count))) else { return nil }
+        self = kind
+    }
+
     /// Whether it would draw the same picture from both feeds. Two readings of a
     /// clock differ by moments, that alone is no reason for a new picture.
     func same(_ old: WidgetFeed?, _ new: WidgetFeed) -> Bool {

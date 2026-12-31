@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import WidgetKit
 
 /// Large figures share one voice on every widget.
 private struct Figure: View {
@@ -47,14 +48,18 @@ private struct Pill<Order: AppIntent>: View {
     let title: String
     let symbol: String
     let order: Order
+    @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
+        // Behind another app macOS draws a widget in one colour. A filled shape
+        // would swallow its own label there.
+        let filled = mode == .fullColor
         Button(intent: order) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .bold))
                 Text(verbatim: title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(Color.rgb(0x06211C)).frame(maxWidth: .infinity).frame(height: 32)
-            .background(WidgetInk.nova, in: Capsule())
+            .foregroundStyle(filled ? Color.rgb(0x06211C) : .white).frame(maxWidth: .infinity).frame(height: 32)
+            .background(filled ? WidgetInk.nova : .white.opacity(0.2), in: Capsule())
         }.buttonStyle(.plain)
     }
 }
@@ -473,11 +478,16 @@ struct DayWidgetFace: View {
                 Text(verbatim: format.date(now, zone: zone, template: "d MMM")).font(.system(size: 12, weight: .medium))
             }.lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            Figure(format.percent((share * 100).rounded(.down)), space == .large ? 40 : 28)
-            Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left")).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            // One line below the animals, on the dark end of the scene.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Figure(format.percent((share * 100).rounded(.down)), space == .large ? 34 : 23).layoutPriority(1)
+                Spacer(minLength: 0)
+                Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left"))
+                    .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+            }
             Capsule().fill(.white.opacity(0.28)).frame(height: 3).overlay(alignment: .leading) {
                 GeometryReader { room in Capsule().fill(.white).frame(width: max(3, room.size.width * share)) }
-            }.padding(.top, 7)
+            }.padding(.top, 5)
         }.foregroundStyle(.white)
     }
 }

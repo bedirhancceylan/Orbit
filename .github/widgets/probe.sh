@@ -35,13 +35,19 @@ gallery(){ # NAME: the fourth line of the menu of the desktop
     echo 'the gallery did not open'; return 1
 }
 search(){ local place; place="$(look NotificationCenter find AXSearchField)" && hand click $place; sleep 1; hand type Orbit; sleep 4; }
-add(){ # KIND FAMILY
-    local name="$id.widgets:$1:$2" place
-    look NotificationCenter show "$name"; sleep 1; place="$(look NotificationCenter find "$name")" || { echo "not offered: $1 $2"; return; }
-    hand click $place; sleep 2; echo "added $1 $2 at $place"
+add(){ # KIND FAMILY: scrolls until the picture is in sight, then clicks it
+    local name="$id.widgets:$1:$2" place y n
+    for n in 1 2 3 4 5 6 7 8 9; do
+        place="$(look NotificationCenter find "$name")" || { look NotificationCenter show "$name" || hand wheel 1070 800 -6; sleep 1; continue; }
+        y="${place#* }"
+        if (( y < 600 )); then hand wheel 1070 800 5; elif (( y > 970 )); then hand wheel 1070 800 -5
+        else hand click $place; sleep 1; echo "added $1 $2 at $place"; return; fi
+        sleep 0.5
+    done
+    echo "not in sight: $1 $2 at ${place:-nowhere}"
 }
 close(){ look NotificationCenter press widget-add-sheet-done || hand key 53; sleep 4; }
-press(){ local place; place="$(look NotificationCenter find "$1")" && hand click $place || echo "no button $1"; sleep 4; }
+press(){ local place; place="$(look NotificationCenter button "$1")" && hand click $place || echo "no button $1"; sleep 3; }
 
 step build; build 1 || exit 1; build 2 || exit 1
 find "$work/1/Orbit.app/Contents/PlugIns" -type f | sed "s|$work/1/||"; strings -a "$work/1/Orbit.app/Contents/PlugIns/OrbitWidgets.appex/Contents/Resources/Metadata.appintents/extract.actionsdata" | grep -c "$HOME" || true
@@ -54,8 +60,9 @@ look NotificationCenter dump > "$out/02-search.txt" 2>&1; grep -o "$id.widgets:[
 look NotificationCenter show "$id.widgets:day:systemSmall"; sleep 1; shot 03-search-end
 step add; for item in 'study systemMedium' 'nova systemMedium' 'tasks systemMedium' 'limits systemMedium' 'day systemSmall' 'countdown systemSmall' 'nova systemSmall' 'study systemSmall' 'limits systemSmall' 'study systemLarge' 'day systemLarge'; do add $item; done
 shot 04-added; close; shot 05-desktop; look NotificationCenter dump > "$out/05-desktop.txt" 2>&1
-step 'buttons'; press 'CS 310'; shot 06-started; press Duraklat; shot 07-paused; press 'Sürdür'; press Tamamla; shot 08-resumed; cat "$diary"
-step 'behind a window'; open -a TextEdit; sleep 4; shot 09-behind; pkill -x TextEdit; osascript -e 'tell application "Finder" to activate'; sleep 2
+step 'buttons'; press 'CS 310'; shot 06-started; press Duraklat; shot 07-paused; press 'Sürdür'; press Tamamla; shot 08-resumed
+step 'a click beside the buttons'; place="$(look NotificationCenter find 'Tez savunması')" || place="$(look NotificationCenter find 'Bitirme sunumu')"; hand click $place; sleep 3; cat "$diary"
+step 'behind a window'; open -a TextEdit; sleep 3; osascript -e 'tell application "TextEdit" to set bounds of front window to {1250, 120, 1860, 520}'; sleep 3; shot 09-behind; pkill -x TextEdit; osascript -e 'tell application "Finder" to activate'; sleep 2
 step 'an update in English'; install 2 --english; sleep 3; killall chronod; sleep 9; shot 10-english; look NotificationCenter dump > "$out/10-english.txt" 2>&1; grep -ciE 'Today|Resume|Pause' "$out/10-english.txt"
 step 'without Orbit'; pkill -x Orbit; sleep 1; press Pause; shot 11-closed
 step 'a downloaded app, already allowed'

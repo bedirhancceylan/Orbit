@@ -36,6 +36,7 @@ struct OrbitProvider: TimelineProvider {
 }
 
 private struct OrbitSheet<Face: View, Ground: View>: View {
+    let kind: SystemWidget
     let entry: OrbitEntry
     @ViewBuilder let face: (WidgetFeed, WidgetSpace) -> Face
     @ViewBuilder let ground: () -> Ground
@@ -48,7 +49,10 @@ private struct OrbitSheet<Face: View, Ground: View>: View {
             } else { WidgetWelcome() }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark)
+        // A date that counts by itself would speak the language of the Mac.
+        .environment(\.locale, OrbitFormat.current.locale)
         .containerBackground(for: .widget) { ground() }
+        .widgetURL(kind.link)
     }
 }
 
@@ -76,7 +80,7 @@ extension SystemWidget {
     @MainActor func configuration<Face: View, Ground: View>(_ families: [WidgetFamily], @ViewBuilder face: @escaping (WidgetFeed, Date, WidgetSpace) -> Face,
                                                             @ViewBuilder ground: @escaping (WidgetFeed?, Date) -> Ground) -> some WidgetConfiguration {
         StaticConfiguration(kind: rawValue, provider: OrbitProvider(kind: self)) { entry in
-            OrbitSheet(entry: entry, face: { face($0, entry.date, $1) }, ground: { ground(entry.feed, entry.date) })
+            OrbitSheet(kind: self, entry: entry, face: { face($0, entry.date, $1) }, ground: { ground(entry.feed, entry.date) })
         }
         .configurationDisplayName(title).description(about).supportedFamilies(families)
     }

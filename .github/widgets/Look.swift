@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-// look PROCESS dump | find TEXT | press TEXT | show TEXT. Prints what accessibility knows
+// look PROCESS dump | find TEXT | button TEXT | press TEXT | show TEXT. Prints what accessibility knows
 // about one process, with places. For a disposable Mac only.
 let arguments = CommandLine.arguments
 guard arguments.count >= 3 else { exit(2) }
@@ -49,10 +49,11 @@ case "show":
         return AXUIElementPerformAction(element, "AXScrollToVisible" as CFString) == .success
     }
     exit(found ? 0 : 4)
-case "find", "press":
+case "find", "press", "button":
     let wanted = arguments[3], press = arguments[2] == "press"
     let found = walk(root, 0) { element, _ in
-        guard words(element).localizedCaseInsensitiveContains(wanted), frame(element).width > 4 else { return false }
+        guard words(element).localizedCaseInsensitiveContains(wanted), frame(element).width > 4,
+              arguments[2] != "button" || value(element, kAXRoleAttribute) as? String == kAXButtonRole else { return false }
         if press {
             var names: CFArray?
             AXUIElementCopyActionNames(element, &names)
