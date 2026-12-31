@@ -407,6 +407,8 @@ struct SensorEnergy: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         let p = SystemPalette(scheme)
+        // Temperatures share these readings and keep five minutes of them.
+        let timeline = self.timeline.recent(60)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(orbitText("Pil gücü", "Battery power")).font(.system(size: 16, weight: .bold))
