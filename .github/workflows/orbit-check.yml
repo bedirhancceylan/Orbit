@@ -1,7 +1,8 @@
 # Tries a change on GitHub's own Macs and Windows before it reaches main.
 # Read-only. It never signs, publishes or changes a release. Marks in the
-# commit title ask for more: [intel], [sheets], [words], [package], [windows]
-# or [windows only].
+# commit title ask for more: [intel] adds an Intel Mac, [intel only] and [27]
+# replace the Mac, [sheets], [words] and [package] add steps, [windows] and
+# [windows only] try Windows.
 name: Orbit check
 on:
   push:
@@ -17,7 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
+        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
+          || contains(github.event.head_commit.message, '[intel only]') && '["macos-26-intel"]'
+          || contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:

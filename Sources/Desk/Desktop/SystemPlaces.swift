@@ -21,7 +21,7 @@ enum SystemPlaces {
             return CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
         }
     }
-    @MainActor static func current() -> [CGRect] {
+    static func current() -> [CGRect] {
         guard let owner = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.notificationcenterui").first?.processIdentifier,
               let height = NSScreen.screens.first?.frame.maxY,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }

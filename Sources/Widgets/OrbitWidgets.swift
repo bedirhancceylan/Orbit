@@ -57,16 +57,6 @@ private struct OrbitSheet<Face: View, Ground: View>: View {
 }
 
 extension SystemWidget {
-    var title: String {
-        switch self {
-        case .study: return orbitText("Bugünkü çalışma", "Study Today")
-        case .nova: return "Nova"
-        case .tasks: return orbitText("Bugünün Üçü", "Today’s Three")
-        case .limits: return orbitText("AI limitleri", "AI Limits")
-        case .countdown: return orbitText("Geri sayım", "Countdown")
-        case .day: return orbitText("Günün akışı", "Day Progress")
-        }
-    }
     var about: String {
         switch self {
         case .study: return orbitText("Bugünün çalışma süresi, haftan ve konularının renkleri.", "Today’s study time, your week and the colors of your topics.")

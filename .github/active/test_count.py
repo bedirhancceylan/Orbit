@@ -23,12 +23,11 @@ class GitHub:
             return ""
         if args[:2] == ("release", "upload"):
             files = args[3:args.index("--repo")]
-            assert 0 < len(files) <= count.BATCH and "--clobber" in args
+            assert 0 < len(files) <= count.BATCH and "--clobber" not in args, "a number must never be replaced"
             for path in map(Path, files):
                 assert path.name not in self.releases[args[2]]["assets"], path.name
                 assert path.stat().st_size < 16
                 self.releases[args[2]]["assets"][path.name] = 0
-                self.broken.discard(path.name)
             self.uploads.append(len(files))
             return ""
         if args[:2] == ("release", "edit"):
@@ -38,10 +37,17 @@ class GitHub:
         if "/releases/tags/" in path:
             release = self.releases.get(path.rsplit("/", 1)[1])
             return release["id"] + "\n" if release else None
-        assert 'select(.state == "uploaded")' in args[-1]
+        if "DELETE" in args:
+            name = path.rsplit("/", 1)[1]
+            assert name in self.broken, "only a broken upload is deleted"
+            self.broken.discard(name)
+            for release in self.releases.values():
+                release["assets"].pop(name, None)
+            return ""
         number = path.split("/releases/")[1].split("/")[0]
         release = next(row for row in self.releases.values() if row["id"] == number)
-        return "".join(f"{name}\t{value}\n" for name, value in release["assets"].items() if name not in self.broken)
+        # The name stands in for the number of the file.
+        return "".join(f"{name}\t{'starter' if name in self.broken else 'uploaded'}\t{name}\t{value}\n" for name, value in release["assets"].items())
 
 
 class Clock(dt.datetime):
@@ -84,7 +90,6 @@ def main():
 
     # A file whose upload broke off is sent once more, all others stay.
     assert "releases/tag/orbit-active-2026" in github.releases["orbit-active-2027"]["notes"], "the page of the next year leads here"
-    del new["month-2027-02"]
     github.broken.add("month-2027-02")
     run(github, (2026, 12, 31))
     assert github.uploads[-1] == 1 and not github.broken and new["month-2027-02"] == 0 and old["day-2026-12-31"] == 12

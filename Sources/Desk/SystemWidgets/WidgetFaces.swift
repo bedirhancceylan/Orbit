@@ -479,11 +479,11 @@ struct DayWidgetFace: View {
             }.lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             // One line below the animals, on the dark end of the scene.
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Figure(format.percent((share * 100).rounded(.down)), space == .large ? 34 : 23).layoutPriority(1)
-                Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Figure(format.percent((share * 100).rounded(.down)), space == .large ? 34 : 22).layoutPriority(1)
                 Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left"))
-                    .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                    .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             Capsule().fill(.white.opacity(0.28)).frame(height: 3).overlay(alignment: .leading) {
                 GeometryReader { room in Capsule().fill(.white).frame(width: max(3, room.size.width * share)) }

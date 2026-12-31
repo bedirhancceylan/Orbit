@@ -98,7 +98,8 @@ final class ReleaseMenu {
     /** Always in sight below the choice, also for a person who uses only the keyboard. */
     static JLabel countNote(){
         var note=new JLabel();
-        note.setBorder(BorderFactory.createEmptyBorder(4,14,10,14));
+        note.setBorder(BorderFactory.createEmptyBorder(4,20,10,14));
+        note.setAlignmentX(.5f);
         Runnable words=()->note.setText("<html><div style='width:230px'>"+countHelp()+"</div></html>");
         words.run();Ui.on(note,words);
         return note;

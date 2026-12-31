@@ -10,6 +10,10 @@ extension Desktop {
         }
         widgets = bridge
         refreshWidgets()
+        if let kind = widgetToOpen {
+            widgetToOpen = nil
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.open(kind) } }
+        }
     }
     @MainActor func refreshWidgets() {
         guard let widgets, hasStarted, !quitting, failure == nil else { return }
@@ -28,6 +32,29 @@ extension Desktop {
     @MainActor private var widgetTasks: Tile? {
         let cards = items.filter { $0.panel == .three && !$0.isPreview }
         return cards.first { current.contains($0.id) } ?? cards.first
+    }
+
+    /// The card behind a widget, if there is one.
+    @MainActor func card(for kind: SystemWidget) -> Tile? {
+        let shown = items.filter { !$0.isPreview }.sorted { current.contains($0.id) && !current.contains($1.id) }
+        switch kind {
+        case .study: return shown.first { $0.inkDesign == .today }
+        case .nova: return widgetNova
+        case .tasks: return widgetTasks
+        case .limits: return shown.first { $0.inkDesign == .limits || $0.kind == .aiLimits }
+        case .countdown: return shown.first { $0.kind == .countdown }
+        case .day: return shown.first { $0.kind == .day }
+        }
+    }
+    /// A click beside the buttons of a widget opens what stands behind it: the
+    /// history of today, the card, or the place in the catalog to add it.
+    @MainActor func open(_ kind: SystemWidget) {
+        guard hasStarted else { widgetToOpen = kind; return }
+        guard !quitting else { return }
+        if let admissionWindow { admissionWindow.makeKeyAndOrderFront(nil); return }
+        if kind == .study { showFocusHistory(on: focus.now()) }
+        else if let card = card(for: kind) { if kind == .nova { revealInkFocus(card) } else { show(card) } }
+        else { query = kind.title; show(preserveSelection: true) }
     }
 
     @MainActor func widgetFeed(at now: Date) -> WidgetFeed {

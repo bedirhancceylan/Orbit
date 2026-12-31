@@ -134,6 +134,36 @@ final class SystemWidgetTests: XCTestCase {
         XCTAssertTrue(s.tile.timer.running, "A read-only desktop changes nothing")
     }
 
+    /// Without its card a widget leads to the catalog, which knows the same name.
+    @MainActor func testEveryWidgetFindsItsCardInTheCatalog() {
+        let desk = Desktop(file: LayoutFile(url: folder())), previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for kind in SystemWidget.allCases {
+                XCTAssertFalse(desk.catalog(kind.title, group: .all).isEmpty, kind.title)
+                XCTAssertNil(desk.card(for: kind))
+            }
+        }
+        let s = GapWindowTests.Scenario(), tasks = Tile(PanelID.three.record()), day = Tile(PanelID.day.record()), date = Tile(PanelID.countdown.record()), limits = Tile(PanelID.limits.record())
+        [tasks, day, date, limits].forEach(s.register)
+        XCTAssertTrue(s.desk.card(for: .nova) === s.tile)
+        XCTAssertTrue(s.desk.card(for: .tasks) === tasks)
+        XCTAssertTrue(s.desk.card(for: .day) === day)
+        XCTAssertTrue(s.desk.card(for: .countdown) === date)
+        XCTAssertTrue(s.desk.card(for: .limits) === limits)
+        // Before the desktop is ready the click waits.
+        s.desk.open(.day)
+        XCTAssertEqual(s.desk.widgetToOpen, .day)
+    }
+
+    func testOnlyTheAddressOfAWidgetIsUnderstood() {
+        for kind in SystemWidget.allCases { XCTAssertEqual(SystemWidget(link: kind.link), kind) }
+        for text in ["orbit-widget:", "orbit-widget:all", "orbit-widget:study/x", "https://study", "study", "orbit-widget:study?x=1"] {
+            XCTAssertNil(SystemWidget(link: URL(string: text)!), text)
+        }
+    }
+
     /// Two displays: the list counts from the top of the main one, windows from its bottom.
     func testPlacesOfTheWidgetsOfMacOS() {
         func row(_ owner: pid_t, _ level: Int, _ x: Double, _ y: Double, _ w: Double, _ h: Double) -> [String: Any] {

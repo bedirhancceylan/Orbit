@@ -139,6 +139,17 @@ extension WidgetFeed {
 enum SystemWidget: String, CaseIterable, Codable {
     case study, nova, tasks, limits, countdown, day
 
+    /// The same name in the gallery of macOS and in the catalog of Orbit.
+    var title: String {
+        switch self {
+        case .study: return orbitText("Bugünkü çalışma", "Study Today")
+        case .nova: return "Nova"
+        case .tasks: return orbitText("Bugünün Üçü", "Today’s Three")
+        case .limits: return orbitText("AI limitleri", "AI Limits")
+        case .countdown: return orbitText("Geri sayım", "Countdown")
+        case .day: return orbitText("Günün akışı", "Day Progress")
+        }
+    }
     /// A click beside the buttons brings Orbit forward with this address. macOS
     /// hands it to the app of the widget. No other app can open it.
     var link: URL { URL(string: "orbit-widget:" + rawValue)! }

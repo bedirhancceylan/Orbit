@@ -99,7 +99,7 @@ final class StudyDay extends JPanel {
         if(same)return;
         date.setText(Ui.pattern(Ui.monthFirst()?"MMMM d":"d MMMM").format(day));
         weekday.setText(Ui.pattern("EEEE · uuuu").format(day));
-        var shares=StudyTopics.shares(data.pieces()).stream().sorted(Comparator.comparingLong(StudyTopics.Share::net).reversed()).toList();
+        var shares=StudyTopics.rounded(StudyTopics.shares(data.pieces())).stream().sorted(Comparator.comparingLong(StudyTopics.Share::net).reversed()).toList();
         long topics=shares.stream().filter(share->share.topic()!=null).count();
         boolean none=shares.isEmpty();
         total.setText(amount(data.net()));

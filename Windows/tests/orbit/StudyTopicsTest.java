@@ -9,6 +9,7 @@ import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import java.util.List;
+import java.util.stream.LongStream;
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicHTML;
 
@@ -135,6 +136,16 @@ public final class StudyTopicsTest {
         same(2,back.slot("T1"),"a new place after its return");same(1,back.slot("New"),"the new owner stays");
         same(2,more.preview("T1",18*DAY),"the row shows that place before the start");
         same(3,more.preview("T3",18*DAY),"a topic with a place");same(-1,more.preview(null,18*DAY),"no topic");
+        same(List.of(10L,15L),minutes(601,899),"25 minutes, not 24");
+        same(List.of(1L,1L,1L),minutes(59,59,62),"three minutes in three parts");
+        same(List.of(20L,5L),minutes(1200,300),"whole minutes stay");
+        same(45_000L,StudyTopics.rounded(List.of(new StudyTopics.Share("A",45_000))).get(0).net(),"less than a minute stays");
+        var parts=new Random(7);
+        for(int run=0;run<500;run++){
+            long[] seconds=parts.longs(1+parts.nextInt(9),0,5000).toArray();
+            var shown=minutes(seconds);
+            check(shown.stream().mapToLong(Long::longValue).sum()==LongStream.of(seconds).sum()/60,"labels add up to their sum");
+        }
         long rest=60*DAY;
         same(0,palette(0,MIN,"A",MIN+rest,MIN+rest+1,"B").slot("B"),"rested for exactly 60 days");
         same(1,palette(0,MIN,"A",MIN+rest-1,MIN+rest,"B").slot("B"),"one millisecond less");
@@ -441,6 +452,11 @@ public final class StudyTopicsTest {
         host.dispose();
     }
     /** After 60 days the first colour is free again. The row and the editor show it before the start. */
+    /** What the labels say. Less than a minute counts as none. */
+    private static List<Long> minutes(long... seconds){
+        var shares=LongStream.of(seconds).mapToObj(value->new StudyTopics.Share("T"+value,value*1000)).toList();
+        return StudyTopics.rounded(shares).stream().map(share->share.net()/60000).toList();
+    }
     private static void previews(Path home){
         TimeCards.initialize(home);long now=System.currentTimeMillis();
         log(TimeCards.history(),now-61*DAY,20,"Eski");log(TimeCards.history(),now-DAY,20,"Fizik");

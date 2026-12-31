@@ -79,10 +79,15 @@ extension FocusStore {
     func recentTopics() -> [String] {
         if let cached=recentNames {return cached}
         var newest=[String:(Date,String)]()
+        // A long history repeats few names.
+        var known=[String:(key:String,name:String)?]()
         func include(_ label:String,at time:Date) {
-            let name=StudyTopic.clean(label)
-            let key=StudyTopic.key(name)
-            guard StudyTopic.named(name) != nil else{return}
+            let topic=known[label] ?? {
+                let made=StudyTopic.named(label).map{(key:StudyTopic.key($0),name:$0)}
+                known[label] = .some(made)
+                return made
+            }()
+            guard let (key,name)=topic else{return}
             if let last=newest[key],last.0>time || (last.0==time && last.1<=name) {return}
             newest[key]=(time,name)
         }

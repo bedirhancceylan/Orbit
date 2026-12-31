@@ -260,6 +260,17 @@ final class GapWindowTests:XCTestCase {
         XCTAssertTrue(plain.desk.focus.rename(try XCTUnwrap(plain.tile.timer.runID),to:"Kimya"))
         XCTAssertTrue(plain.desk.resetGap(plain.tile))
         XCTAssertEqual(plain.tile.gapTopic(at:plain.now),"Kimya")
+        // Named on the ended card, then corrected or cleared in the history.
+        for (corrected,offered) in [("CS 301","CS 301"),(StudyTopic.name(""),nil)] as [(String,String?)] {
+            let late=Scenario()
+            late.start();late.advance(1500);late.update()
+            late.tile.acknowledge()
+            XCTAssertTrue(late.desk.setGapTopic(late.tile,"CS301"))
+            late.advance(60)
+            XCTAssertTrue(late.desk.focus.rename(try XCTUnwrap(late.tile.timer.runID),to:corrected))
+            XCTAssertTrue(late.desk.resetGap(late.tile))
+            XCTAssertEqual(late.tile.gapTopic(at:late.now),offered)
+        }
     }
 
     /// Emptying the topic of a paused card in the history writes no word into it.

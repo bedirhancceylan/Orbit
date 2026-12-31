@@ -596,6 +596,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var hasStarted=false
     /// The widgets in the gallery of macOS, if this build has them.
     var widgets:WidgetBridge?
+    /// Orbit was started by a click on a widget.
+    var widgetToOpen:SystemWidget?
     var sequence=0
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
@@ -811,6 +813,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let admissionWindow {admissionWindow.makeKeyAndOrderFront(nil)} else {bringBackCatalog()}
         return true
+    }
+    func application(_ application:NSApplication,open urls:[URL]) {
+        if let kind=urls.first.flatMap(SystemWidget.init(link:)) {MainActor.assumeIsolated {open(kind)}}
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
@@ -1265,7 +1270,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             failure=issue.saveMessage
         } else {
             if failure != nil {failure=nil}
-            refreshWidgets()
+            MainActor.assumeIsolated {refreshWidgets()}
         }
     }
     @discardableResult func commitLayout(_ archive:LayoutFile.Archive)->Bool {
