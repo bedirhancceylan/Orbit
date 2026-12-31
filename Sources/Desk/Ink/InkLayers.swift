@@ -209,12 +209,10 @@ struct InkLayers:NSViewRepresentable {
 
 private extension InkLayerHost {
     func rain(_ values:[Double?]) {
-        let high=max(0.1,values.compactMap{$0}.max() ?? 0)
         for (i,value) in values.enumerated() {
-            guard let v=value,v>0 else {continue}
-            let n=Int(ceil(9*v/high))
-            guard n<8 else{continue}
-            let x=17+286*(Double(i)+0.5)/Double(values.count)
+            let n=RainScale.blocks(value)
+            guard (1..<8).contains(n) else{continue}
+            let x=RainScale.center(i,of:values.count)
             let h=54-Double(n)*6.6
             let box=CALayer()
             box.frame=CGRect(x:x-3,y:58,width:6,height:h)
