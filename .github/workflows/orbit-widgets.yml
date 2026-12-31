@@ -1,9 +1,15 @@
-# Asks a disposable Mac what the system widget gallery accepts. Read-only.
+# Shows Orbit's widgets in the real gallery of a disposable Mac. Publishes nothing.
 name: Orbit widget gallery
 on:
   push:
     branches: [main, 'check/**']
-    paths: ['.github/widgets/**', '.github/workflows/orbit-widgets.yml']
+    paths:
+      - '.github/widgets/**'
+      - '.github/workflows/orbit-widgets.yml'
+      - 'Resources/Widgets.*'
+      - 'Scripts/widgets.sh'
+      - 'Sources/Desk/SystemWidgets/**'
+      - 'Sources/Widgets/**'
   workflow_dispatch:
 permissions:
   contents: read
