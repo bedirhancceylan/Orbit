@@ -1,12 +1,124 @@
 package orbit;
 
 import java.awt.*;
+import java.awt.event.*;
 import java.nio.file.*;
-import java.util.Arrays;
+import java.util.*;
 import javax.swing.*;
 
 /** Opt-in smoke test. New temporary profile, no Explorer scan or account. */
 public final class DesktopSmoke {
+    private static Orbit app;
+    interface Step {void run() throws Exception;}
+    /** One step on the event thread, then whatever it has started. */
+    private static void step(Step step) throws Exception {
+        EventQueue.invokeAndWait(()->{try{step.run();}catch(RuntimeException e){throw e;}catch(Exception e){throw new RuntimeException(e);}});
+        for(int i=0;i<3;i++)EventQueue.invokeAndWait(()->{});
+    }
+    private static void check(boolean ok,String issue){if(!ok)throw new AssertionError(issue);}
+    /** A new card with its data and the window that carries it. */
+    private static WindowsDesktop.Tile tile(String kind,String... data) throws Exception {
+        var made=new WindowsDesktop.Tile[1];
+        step(()->{
+            var item=Ink.item(kind,WindowsDesktop.center(WindowsDesktop.screens().get(0)));
+            for(int i=0;i<data.length;i+=2)item.content.setProperty(data[i],data[i+1]);
+            app.board.items.add(item);made[0]=app.desktop.install(item);app.desktop.show(made[0]);made[0].window().requestFocus();
+        });
+        for(int i=0;i<50&&!made[0].window().isFocused();i++)Thread.sleep(20);
+        return made[0];
+    }
+    /** Where the keyboard is, or will be as soon as the window is the active one. */
+    private static Component keyboard(WindowsDesktop.Tile tile){
+        return tile.window().isFocused()?KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner():tile.window().getMostRecentFocusOwner();
+    }
+    /** The desktop answers a request for the keyboard a moment later. */
+    private static void keyboard(WindowsDesktop.Tile tile,java.util.function.Predicate<Component> wanted,String issue) throws Exception {
+        boolean[] there={false};String[] now={""};
+        for(int i=0;i<100&&!there[0];i++){step(()->{var at=keyboard(tile);there[0]=at!=null&&wanted.test(at);now[0]=at==null?"nowhere":named(at);});if(!there[0])Thread.sleep(20);}
+        check(there[0],issue+", the keyboard is at "+now[0]);
+    }
+    private static String named(Component part){return part instanceof JComponent c?c.getAccessibleContext().getAccessibleName():String.valueOf(part);}
+    private static <T> java.util.List<T> all(Container root,Class<T> type){
+        var found=new ArrayList<T>();
+        for(var child:root.getComponents())if(child.isVisible()){if(type.isInstance(child))found.add(type.cast(child));if(child instanceof Container box)found.addAll(all(box,type));}
+        return found;
+    }
+    private static JButton button(WindowsDesktop.Tile tile,String name){
+        return all(tile.surface(),JButton.class).stream().filter(b->name.equals(b.getText())||name.equals(named(b))).findFirst().orElseThrow(()->new AssertionError("no "+name));
+    }
+    private static void remove(WindowsDesktop.Tile tile) throws Exception {
+        step(()->app.desktop.menu(tile,new MouseEvent(tile.surface(),MouseEvent.MOUSE_PRESSED,0,0,20,20,1,true,MouseEvent.BUTTON3)));
+        step(()->{
+            var path=MenuSelectionManager.defaultManager().getSelectedPath();
+            for(var part:((JPopupMenu)path[0]).getComponents())if(part instanceof JMenuItem entry&&entry.getText().equals(Ui.t("Kartı kaldır…"))){MenuSelectionManager.defaultManager().clearSelectedPath();entry.doClick(0);return;}
+            throw new AssertionError("no entry");
+        });
+    }
+    /** What only a real window can show: the keyboard, long lists and pages that lie above a card. */
+    private static void pages() throws Exception {
+        step(()->app.language(Ui.Mode.TR));
+        var count=tile("countdown");step(()->button(count,"Düzenle").doClick(0));
+        step(()->check(!app.updateIdle(),"An update would lose a form on a card"));
+        step(()->{var date=all(count.view(),JTextField.class).get(1);date.setText("31.04.2027 10:00");date.postActionEvent();});
+        keyboard(count,at->at==all(count.view(),JTextField.class).get(1),"A wrong date");
+        step(()->button(count,"Vazgeç").doClick(0));step(()->check(app.updateIdle(),"A closed form still holds back an update"));
+        step(()->CardSheet.tell((Tools.Card)count.view(),"Pano şu anda kullanılamıyor."));
+        keyboard(count,at->at==button(count,"Tamam"),"A message");step(()->button(count,"Tamam").doClick(0));
+
+        var world=tile("world");step(()->button(world,"Şehir seç").doClick(0));
+        for(String typed:new String[]{"a","t","","i",""}){
+            long began=System.nanoTime();step(()->all(world.view(),JTextField.class).get(0).setText(typed));
+            long spent=(System.nanoTime()-began)/1_000_000;check(spent<1500,"One letter in the city search took "+spent+" ms");
+        }
+        step(()->CardSheet.leave((JComponent)world.view()));
+
+        var tasks=tile("tasks","item.0","0Bir","item.1","0İki","item.size","2");step(()->button(tasks,"Listeden kaldır").doClick(0));
+        keyboard(tasks,at->at==button(tasks,"Geri al"),"A removed task");
+        step(()->button(tasks,"Geri al").doClick(0));keyboard(tasks,at->"Bir".equals(named(at)),"A task that came back");
+
+        var links=new ArrayList<String>();for(int i=0;i<10;i++)links.addAll(java.util.List.of("item."+i,"https://example.org/"+i));links.addAll(java.util.List.of("item.size","10"));
+        var reading=tile("reading",links.toArray(String[]::new));
+        step(()->all(reading.view(),JButton.class).stream().filter(b->"Okundu say".equals(named(b))).skip(1).findFirst().orElseThrow().doClick(0));
+        keyboard(reading,at->at==button(reading,"Okunmadı say"),"A marked link");
+        step(()->{var draft=all(reading.view(),JTextField.class).get(0);draft.setText("example.org/yeni");draft.postActionEvent();});
+        step(()->{
+            var row=all(reading.view(),JButton.class).stream().filter(b->"example.org/yeni".equals(named(b))).findFirst().orElseThrow();
+            check(!row.getVisibleRect().isEmpty(),"A new link is out of sight");
+        });
+
+        var files=tile("files","item.0","C:\\rapor1.txt","item.1","C:\\kapak.txt","item.2","C:\\rapor2.txt","item.3","C:\\rapor3.txt","item.size","4");
+        step(()->all(files.view(),JButton.class).stream().filter(b->"Ara".equals(b.getText())).findFirst().orElseThrow().doClick(0));
+        step(()->all(files.view(),JTextField.class).get(0).setText("rapor"));
+        step(()->all(files.view(),JButton.class).stream().filter(b->"Raftan kaldır".equals(named(b))).skip(1).findFirst().orElseThrow().doClick(0));
+        step(()->button(files,"Geri al").doClick(0));
+        keyboard(files,at->at instanceof JButton row&&row.getToolTipText()!=null&&row.getToolTipText().contains("rapor2"),"A file that came back");
+        step(()->button(files,"+ Ekle").doClick(0));
+        step(()->{
+            var path=MenuSelectionManager.defaultManager().getSelectedPath();
+            check(path.length>0&&((JPopupMenu)path[0]).getComponentCount()==2,"Files and folders");MenuSelectionManager.defaultManager().clearSelectedPath();
+        });
+
+        var watch=tile("stopwatch");step(()->CardSheet.show(watch.surface(),"Tur süreleri",new JLabel()));
+        remove(watch);step(()->check(CardSheet.waiting(watch.view()),"No question above an open page"));
+        // A press at the place of the entry that was chosen just before does not answer.
+        var place=new Point[1];
+        step(()->{var yes=button(watch,"Kaldır");place[0]=SwingUtilities.convertPoint(yes,yes.getWidth()/2,yes.getHeight()/2,watch.window());});
+        click(watch,place[0],true);check(app.desktop.tiles.containsKey(watch.window()),"A double click removed the card");
+        Thread.sleep(500);click(watch,place[0],false);check(!app.desktop.tiles.containsKey(watch.window()),"A click of its own does not count");
+    }
+    /** Through the queue of the system, like Windows. Late is the second half of a double click that began in the menu. */
+    private static void click(WindowsDesktop.Tile tile,Point at,boolean late) throws Exception {
+        var queue=Toolkit.getDefaultToolkit().getSystemEventQueue();var origin=tile.window().getLocationOnScreen();long now=System.currentTimeMillis();
+        if(late){
+            var menu=app.frame;var home=menu.getLocationOnScreen();
+            for(int id:new int[]{MouseEvent.MOUSE_PRESSED,MouseEvent.MOUSE_RELEASED})
+                queue.postEvent(new MouseEvent(menu,id,now,id==MouseEvent.MOUSE_PRESSED?InputEvent.BUTTON1_DOWN_MASK:0,origin.x+at.x-home.x,origin.y+at.y-home.y,origin.x+at.x,origin.y+at.y,1,false,MouseEvent.BUTTON1));
+            now+=120;
+        }
+        for(int id:new int[]{MouseEvent.MOUSE_PRESSED,MouseEvent.MOUSE_RELEASED,MouseEvent.MOUSE_CLICKED})
+            queue.postEvent(new MouseEvent(tile.window(),id,now,id==MouseEvent.MOUSE_PRESSED?InputEvent.BUTTON1_DOWN_MASK:0,at.x,at.y,origin.x+at.x,origin.y+at.y,1,false,MouseEvent.BUTTON1));
+        step(()->{});
+    }
     public static void main(String[] args) throws Exception {
         if (GraphicsEnvironment.isHeadless()) throw new IllegalStateException("Interactive desktop required");
         Path root=Files.createTempDirectory("orbit-desktop-");
@@ -22,7 +134,7 @@ public final class DesktopSmoke {
         watchdog.start();
         EventQueue.invokeAndWait(()->{
             try {
-                Orbit app=new Orbit(board);
+                app=new Orbit(board);
                 app.start(root);
                 if(!app.frame.isShowing())throw new AssertionError("Catalog hidden");
                 Rectangle screen=WindowsDesktop.screens().get(0);
@@ -57,12 +169,13 @@ public final class DesktopSmoke {
                 if(!app.updateIdle()||!screen.contains(notice.getBounds()))throw new AssertionError("Update notice "+notice.getBounds());
                 notice.close();
                 app.silence();
-                System.out.println("Desktop smoke: catalog, two live timer windows, collisions and model positions passed.");
-                app.exit();
             }catch(Throwable failure){
                 failure.printStackTrace();
                 System.exit(1);
             }
         });
+        try{pages();}catch(Throwable failure){failure.printStackTrace();System.exit(1);}
+        System.out.println("Desktop smoke: catalog, two live timer windows, collisions, model positions, pages and the keyboard passed.");
+        EventQueue.invokeAndWait(app::exit);
     }
 }

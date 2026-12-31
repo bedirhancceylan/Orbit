@@ -20,7 +20,7 @@ public final class Orbit implements Gallery.Host {
     final Board board;
     final Gallery gallery;
     JFrame frame;
-    private WindowsDesktop desktop;
+    WindowsDesktop desktop;
     private TrayIcon tray;
     private Nearby nearby;
     private Writer writer;

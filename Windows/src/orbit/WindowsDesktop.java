@@ -281,7 +281,7 @@ final class WindowsDesktop implements AWTEventListener {
         show(tile);
         if(owner.board.autoShift)readIcons();
     }
-    private Tile install(Board.Item item) {
+    Tile install(Board.Item item) {
         JDialog w=new JDialog((Window)null,Dialog.ModalityType.MODELESS);
         w.setUndecorated(true);w.setType(Window.Type.UTILITY);w.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         transparent(w);w.setAutoRequestFocus(false);
