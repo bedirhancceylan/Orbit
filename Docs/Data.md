@@ -17,9 +17,11 @@ SceneKit sahneleri uygulamanın içinde geometriden üretilir. Üstteki kaydır�
 
 *Hisse fiyatı kartının iki örnek görünümü · Temsili veriler*
 
-**Hisse fiyatı** kartına bir sembol girip fiyatı getir. **Seans grafiği** kartında bir işlem seansındaki beş dakikalık kapanışları inceleyebilirsin. Önceki kapanış gelmezse değişim yüzdesi gösterilmez.
+**Hisse fiyatı** kartı fiyatı, önceki kapanışa göre değişimi ve seansın çizgisini gösterir. **Seans grafiği** kartında bir işlem seansındaki beş dakikalık kapanışları inceleyebilirsin. Kesikli çizgi önceki kapanıştır. İmleci grafiğin üzerinde gezdir veya grafiği seçip ok tuşlarını kullan, ölçümün saati ve fiyatı değişim satırında görünür. Önceki kapanış gelmezse değişim yüzdesi gösterilmez.
 
-Örneğin 10.00 ve 10.10 ölçümleri gelirken 10.05 eksikse çizgi arada kesilir. Tek bir ölçüm nokta olarak kalır. **Kripto fiyatı** kartında 24 saatlik değişim için aradaki saatlik ölçümlerin de eksiksiz olması gerekir.
+**Kripto fiyatı** grafiğinde küçük halka son 24 saatin başlangıcını gösterir. Daha eski ölçümler soluk çizilir. Yüzde yalnızca parlak bölüme aittir.
+
+Örneğin 10.00 ve 10.10 ölçümleri gelirken 10.05 eksikse çizgi arada kesilir. Tek bir ölçüm nokta olarak kalır. Kripto kartında 24 saatlik değişim için aradaki saatlik ölçümlerin de eksiksiz olması gerekir.
 
 ## Çevrimiçi veriler
 
@@ -27,16 +29,14 @@ Bu tablodaki kartlar önizlemede veya başlangıçta istek yapmaz. Önce kartı 
 
 Kaynaklar IP adresini ve gönderdiğin sorguyu görebilir. Özel bilgi, parola veya anahtar girme. Son yazılan sorgu bu Mac’teki düzene kaydedilir. Alınan sonuçlar oturum belleğinde kalır. **Oto** seçeneği o oturum boyunca 15 dakikada bir yeniler. **Kapat** yenilemeyi durdurur. Başarısız yenilemede eski bir sonuç görünüyorsa üstteki saat son başarılı indirmeyi gösterir.
 
-Hava özeti, Hava kirleticileri, Polen tahmini ve Radar geçmişi kartlarında üstteki şehir adı ayarları açar. Şehri orada değiştirir, 15 dakikada bir yenilemeyi açar ve **Bağlantıyı kes** ile sonucu kaldırırsın. Seçtiğin şehir kayıtlı kalır. Kart görünmüyorken yenileme sırasını atlar. Alttaki satır verinin ne zaman alındığını yazar. Bir saatten eski veri, radarda 20 dakikadan eski görüntü ve yenilenemeyen sonuç altın renkle işaretlenir. Eski değerler kartta kalır.
-
 | Kart | Girdi ve kaynak | Gösterilenler ve sınırlar |
 | --- | --- | --- |
-| Hava özeti | Şehir seçimi · [Open-Meteo Forecast](https://open-meteo.com/en/docs) | Anlık sıcaklık, gökyüzü, hissedilen, önümüzdeki 12 saatin eğrisi ve üç günün en düşük, en yüksek sıcaklığı ile en yüksek yağış olasılığı. Saat değerleri gelmezse yerlerini yedi güne kadar tahmin alır. Yağış bildirimi yok. |
-| Hava kirleticileri | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Avrupa hava kalitesi endeksi, düzeyi ve PM₂.₅, PM₁₀, O₃, NO₂ ile UV için değer ve 24 saatlik eğri. Eğriler sıfırdan başlar, her biri kendi en yüksek değerine göre çizilir. Sensör yerine model çıktısıdır. |
-| Polen tahmini | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Günün en yüksek bitkisi ve altı bitkinin üç günlük en yüksek tahminleri. Yalnızca Avrupa’yı ve polen mevsimini kapsar. Gelmeyen değer sıfır sayılmaz, çizgiyle gösterilir. |
-| Radar geçmişi | Şehir seçimi · [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Son altı görüntüyü zaman çizgisinden seç veya bir kez oynat. Halkalar şehre uzaklığı kilometre olarak gösterir. Eksik görüntünün yeri boş kalır, önceki görüntü tekrarlanmaz. Kapsama dışı alan ile yağış olmayan alan aynı görünebilir. Altlık haritası, ileri tahmin veya resmî uyarı yok. |
-| Döviz çevir | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Tutarı üst kutuda değiştir. ECB’ye tutar ve baz para gönderilmez. |
-| Seans grafiği | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
+| Hava durumu | Şehir seçimi · [Open-Meteo Forecast](https://open-meteo.com/en/docs) | Anlık sıcaklık, hissedilen, hava simgesi, günlük en düşük ve yüksek değerler ile mevcutsa en yüksek yağış olasılığı. Yağış bildirimi yok. Tarih sırası ay ve gün. |
+| Hava kirleticileri | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | EU AQI ve mevcutsa PM₂.₅, PM₁₀, O₃, NO₂ ve UV. Sensör yerine model çıktısıdır. |
+| Polen tahmini | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Altı bitki türünün üç günlük en yüksek tahminleri. Bölge veya mevsim için veri gelmezse boş değerler sıfır sayılmaz. |
+| Radar geçmişi | Şehir seçimi · [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Son altı ölçüm zamanını incele. Eksik karelerde önceki görüntü tekrarlanmaz. Ölçek seviyesi 7. Kapsama dışı alan ile yağış olmayan alan aynı görünebilir. Altlık haritası, ileri tahmin veya resmî uyarı yok. |
+| Döviz çevir | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Üstteki tutara tıklayıp değiştir, iki para birimini yanındaki menülerden seç, ortadaki düğmeyle yerlerini değiştir. Kaynak ve hedef para birimi kartta kalır, değişiklik yeni istek göndermez. ECB’ye tutar ve para birimi gönderilmez. |
+| Seans grafiği | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Kodu ve yenileme aralığını değiştirmek için karttaki kodun üzerine tıkla. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
 | Kripto fiyatı | Örnek `BTC-USD` · [Coinbase Exchange](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | En fazla 168 saatlik mum. Son 25 kapanışın her biri birer saat arayla kaydedildiyse 24 saatlik değişim gösterilir. |
 | Maçlar | Örnek `bl1` · [OpenLigaDB](https://www.openligadb.de/) | Seçili ligde maçın durumunu, varsa skoru veya yerel başlangıç zamanını gör. Ertelenen maçların ve henüz açıklanmayan skorların durumu ayrı gösterilir. Puan tablosu ve favori sıralaması yok. |
 

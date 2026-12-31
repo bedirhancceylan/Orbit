@@ -2,7 +2,7 @@
 
 Kartların bağlantısını sen başlatırsın. Yayımlanan sürümlerde yeni sürüm denetimi ve [etkin kurulum sayımı](#etkin-kurulum-sayımı) kendiliğinden GitHub’a bağlanır. Önizleme ağa bağlanmaz. Hava kartlarında koordinatlar yalnız açık bağlantı ile gönderilir. Radar altlığı için MapKit, Apple Haritalar’a seçilen bölgeyi iletir. Open-Meteo, CAMS ve RainViewer seçilen koordinatları, Yahoo Finance hisse sembolünü, Coinbase işlem çiftini, OpenLigaDB lig kodunu, GitHub herkese açık depo adını alır. ECB XML döviz listesi indirilirken baz para ve tutar bu Mac'te kalır. RSS ve uptime yalnız kullanıcının girdiği HTTPS adresini kullanır. İstek alan sunucu IP adresini görebilir. Üçüncü tarafların erişilebilirliği, kapsamı veya veri güncelliği garanti edilmez.
 
-**Polen tahmini.** Bir gün seçtiğinde üstteki satır o günün en yüksek bitkisini yazar. Bir bitkiye tıkladığında o bitkinin en yüksek gününü görürsün. İkinci tıklama güne döner. **Hava özeti** eğrisinde bir saatin üzerine gelince o saatin sıcaklığı görünür. Değeri olmayan saatte çizgi kesilir. Aynı saati tıklayarak veya ok tuşlarıyla da seçebilirsin.
+**Polen tahmini.** Bir gün seçtiğinde o günün ölçümleri birlikte vurgulanır. Örneğin huş ve çimen değerlerini aynı sütundan karşılaştırabilirsin. Sıcaklık grafiğinde değeri olmayan bir saat boş kalır.
 
 ## Maç ve radar verilerinin kaynağı
 
