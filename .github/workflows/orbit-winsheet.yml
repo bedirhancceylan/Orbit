@@ -16,7 +16,7 @@ jobs:
       - shell: pwsh
         run: |
           $java = "$env:JAVA_HOME_21_X64\bin"
-          $files = @(Get-ChildItem Windows/src -Recurse -Filter *.java | ForEach-Object FullName) + @(Get-ChildItem .github/winsheet -Filter *.java | ForEach-Object FullName)
+          $files = @(Get-ChildItem Windows/src -Recurse -Filter *.java | ForEach-Object FullName) + @(Get-ChildItem Windows/tests -Recurse -Filter *.java | ForEach-Object FullName) + @(Get-ChildItem .github/winsheet -Filter *.java | ForEach-Object FullName)
           & "$java\javac" -encoding UTF-8 -nowarn -d "$env:RUNNER_TEMP\out" $files
           if (Test-Path Windows/resources) { Copy-Item Windows/resources/* "$env:RUNNER_TEMP\out" -Recurse -Force }
           $env:LOCALAPPDATA = "$env:RUNNER_TEMP\data"; New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
@@ -24,6 +24,7 @@ jobs:
             & "$java\java" "-Dfile.encoding=UTF-8" "-Dsun.java2d.uiScale=$scale" -cp "$env:RUNNER_TEMP\out" orbit.Sheet "$env:RUNNER_TEMP\sheets\$scale"
           }
           & "$java\java" "-Dfile.encoding=UTF-8" -cp "$env:RUNNER_TEMP\out" orbit.Pages "$env:RUNNER_TEMP\sheets\pages"
+          & "$java\java" "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" -cp "$env:RUNNER_TEMP\out" orbit.CardWordsTest list | Out-File -Encoding utf8 "$env:RUNNER_TEMP\sheets\words.txt"
           foreach ($scale in '1.0', '1.5') {
             & "$java\java" "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" "-Dsun.java2d.uiScale=$scale" -cp "$env:RUNNER_TEMP\out" orbit.Ruler "$env:RUNNER_TEMP\sheets\ruler-$scale"
           }

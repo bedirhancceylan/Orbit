@@ -24,7 +24,7 @@ Düğmeler Orbit’e yalnızca bir ad gönderir. Örneğin `local.kiyi.desktop.w
 
 macOS, sandbox içindeki eklentinin başka bir uygulamayı başlatmasına izin vermiyor. Orbit bu yüzden kapanırken özete kapandığını yazar. Widget’ın düğmeleri o zaman Orbit’i aynı komutla açan bağlantılara dönüşür, örneğin `orbit-widget:start`. Küçük boyda tek bağlantıya yer olduğu için widget’ın tamamı bu bağlantıdır. Orbit kataloğu açmadan masaüstünü kurar ve komutu yerine getirir. Bu adres sisteme bir bağlantı türü olarak kaydedilmez.
 
-Orbit beklenmedik biçimde kapandıysa ilk basış 1,5 saniye yanıtsız kalır. Widget bunu fark eder ve bağlantılı görünümüne geçer, ikinci basış Orbit’i açar.
+Orbit beklenmedik biçimde kapandıysa ilk basış 1,5 saniye yanıtsız kalır. Widget bunu fark eder ve bağlantılı görünümüne geçer, sonraki basış Orbit’i açar. Yavaş bir Mac’te geçiş birkaç saniye sürebilir.
 
 Orbit bir sonraki açılışta yerel parolanı soracaksa kapanırken özeti siler. Widget’lar parolayı yazana kadar hiçbir iş, konu veya tarih göstermez.
 
@@ -56,7 +56,7 @@ GitHub’ın geçici Mac’lerinde gerçek galeri açıldı, widget’lar eklend
 | macOS 26.7.3 · Apple silicon | Listelendi, üç widget eklendi. Başlat, Duraklat, Sürdür ve iş işaretleme aynı saniyede ulaştı. Kapatılan Orbit, widget’taki **Başlat** ile açıldı ve oturumu başlattı. |
 | macOS 27.0.1 · Apple silicon | Listelendi, üç widget eklendi, düğmeler aynı saniyede ulaştı. Kapatılan Orbit, widget’taki **Başlat** ile açıldı ve oturumu başlattı. |
 
-Zorla kapatılan Orbit, üç sistemde de aynı düğmeye ikinci basışta açıldı.
+Zorla kapatılan Orbit, üç sistemde de aynı düğmeye yeniden basınca açıldı. Çoğunda ikinci basış yetti, Intel’de bir denemede üçüncüsü gerekti.
 
 Galerideki adlar Orbit’in dilindedir. macOS bu adları saklar ve dil değişince hemen yeniden sormaz. Denemede yeni adlar bir sonraki sürüm kurulunca geldi, widget’ların kendisi hemen değişti.
 
