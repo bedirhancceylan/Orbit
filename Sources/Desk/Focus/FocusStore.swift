@@ -37,13 +37,13 @@ struct FocusEntry: Codable, Equatable, Identifiable {
 extension FocusEntry {
     var historyTopicCount:Int {
         guard spanTopics?.isEmpty == false else{return spans.isEmpty ? 0:1}
-        return Set(spans.indices.map{StudyTopic.key(StudyTopic.name(topic(at:$0)))}).count
+        return Set(spans.indices.map{StudyTopic.id(StudyTopic.named(topic(at:$0)))}).count
     }
     var hasTopicHistory:Bool {historyTopicCount>1}
     var recordedTopic:String {StudyTopic.name(spans.isEmpty ? label:topic(at:0))}
     var hasQueuedTopic:Bool {
         !completed && !spans.isEmpty && spanTopics?.count==spans.count && !hasTopicHistory &&
-            StudyTopic.key(recordedTopic) != StudyTopic.key(StudyTopic.name(label))
+            StudyTopic.id(StudyTopic.named(recordedTopic)) != StudyTopic.id(StudyTopic.named(label))
     }
 
     fileprivate func withHistory(_ kept:[StudySpan],renaming index:Int?=nil,to name:String="")->Self {
@@ -160,7 +160,10 @@ struct FocusArchive: Codable, Equatable {
                 guard span.end>start,span.start<date else {return nil}
                 return (span.start,min(date,span.end),row.topic(at:index))
             }
-        }.sorted { a,b in a.0 == b.0 ? a.2 < b.2 : a.0 < b.0 }
+        }.sorted { a,b in
+            // The chart settles a common start in the same way.
+            a.0 == b.0 ? (StudyTopic.named(a.2) ?? "",a.1) < (StudyTopic.named(b.2) ?? "",b.1) : a.0 < b.0
+        }
         var cursor = start
         var totals: [String:Double] = [:]
         for (from,to,name) in slices where to > cursor {
@@ -185,7 +188,7 @@ struct ClockReading {
 /// The desktop owns exactly one clock authority. Views only read or submit actions.
 final class FocusStore: ObservableObject {
     @Published var archive = FocusArchive() {
-        didSet { summaryBase=nil;weekPage=nil;recentNames=nil }
+        didSet { summaryBase=nil;weekPage=nil;recentNames=nil;colors=nil }
     }
     @Published var historyDate:Date?
     @Published private(set) var light = StudyLight.idle
@@ -236,6 +239,14 @@ final class FocusStore: ObservableObject {
     private var summaryBase:SummaryBase?
     var weekPage:FocusWeek?
     var recentNames:[String]?
+    private var colors:StudyPalette?
+    /// Made once per change of the archive, not once per second.
+    func palette()->StudyPalette {
+        if let colors {return colors}
+        let made=StudyPalette(archive)
+        colors=made
+        return made
+    }
 
     func restore(_ saved:FocusArchive) {
         anchors.removeAll()
