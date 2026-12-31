@@ -766,6 +766,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         guard saveIssue==nil else {return}
         do {
             if let archive=try file.load() {
+                let leftOut=file.leftOut
                 // Verify migration before display-dependent placement, clock reconciliation or
                 // reading an old timer could change a single field in the recovered records.
                 if archive.version == 1 && archive.quarantine == nil {
@@ -777,7 +778,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                     }
                 }
                 loadArchive(archive)
-                if writable && !timed.isEmpty {scheduleSave()}
+                if writable && !leftOut.isEmpty {
+                    message=orbitText("Bu Orbit düzenin bazı parçalarını okuyamadı ve ayırdı: \(LayoutPart.list(leftOut)). Geri kalan her şey açıldı. Özgün dosya aynı klasörde, adı layout.json.unread ile başlayan bir kopyada kalır.",
+                                      "This Orbit could not read some parts of the layout and set them aside: \(LayoutPart.list(leftOut)). Everything else is open. The original file stays in the same folder as a copy whose name starts with layout.json.unread.")
+                }
+                if writable && (!timed.isEmpty || !leftOut.isEmpty) {scheduleSave()}
             } else {
                 // A vanished source is not permission to replace unreadable data.
                 guard failure==nil else {return}
@@ -813,7 +818,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         focus.restore(archive.focus ?? FocusArchive())
         recoveredCount=archive.quarantine?.count ?? 0
         writable = !readingOnly && recoveredCount==0
-        failure=writable ? nil : orbitText("Ayrılan kayıt sayısı · ","Isolated records · ")+String(recoveredCount)
+        failure=writable ? nil : orbitText("Okunamayan kart sayısı: \(recoveredCount). Dosya olduğu gibi duruyor ve değişiklikler kaydedilmiyor. Orbit’i güncellemek yardımcı olabilir.",
+                                             "Cards that cannot be read: \(recoveredCount). The file stays as it is and changes are not saved. Updating Orbit may help.")
         let restoredAt=focus.now()
         let running=archive.items.filter { row in
             if row.kind.isTimer {return row.timer.running && (row.timer.remaining(at:restoredAt)>0 || row.options["orbitMode"]=="focus")}
@@ -1298,6 +1304,17 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {closeSessions()}
         editing=nil
         saveIssue=nil;failure=nil
+        restore()
+        tick()
+        return nil
+    }
+    /// Only offered while the layout cannot be opened for editing.
+    func useBackup(_ backup:LayoutFile.Backup)->LayoutFile.Problem? {
+        guard isReadOnly,!quitting,saveIssue==nil else{return nil}
+        do {try file.adopt(backup)}
+        catch {return error as? LayoutFile.Problem ?? .temporary}
+        MainActor.assumeIsolated {closeSessions()}
+        failure=nil
         restore()
         tick()
         return nil

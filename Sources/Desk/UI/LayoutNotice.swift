@@ -6,9 +6,10 @@ struct LayoutNotice:View {
     @ObservedObject var desk:Desktop
     @Environment(\.colorScheme) private var scheme
     @State private var reviewing=false
-    @State private var verified:LayoutFile.Archive?
+    @State private var verified:LayoutFile.Backup?
     @State private var checked=false
     @State private var choosing=false
+    @State private var replacing=false
     @State private var refused:LayoutFile.Problem?
     private var style:ShellStyle {ShellStyle(scheme)}
     private var readOnly:String {orbitText("Salt okunur","Read-only")}
@@ -22,14 +23,14 @@ struct LayoutNotice:View {
         return orbitText("Değişiklikler kaydedilemedi","Changes not saved")
     }
     private var reason:String {
-        if desk.isReadOnly && checked && verified==nil {
-            return orbitText("Doğrulanmış yedek yok.","No verified backup.")
-        }
-        if let refused,desk.saveIssue == .conflict {
+        if let refused,desk.isReadOnly || desk.saveIssue == .conflict {
             return orbitText("Seçim uygulanamadı, hiçbir şey değişmedi. ","Your choice could not be applied and nothing changed. ")+refused.localizedDescription
         }
         if let issue=desk.saveIssue {return issue.localizedDescription}
-        return desk.failure ?? ""
+        let problem=desk.failure ?? ""
+        guard desk.isReadOnly,checked else {return problem}
+        return problem+" "+(verified==nil ? orbitText("Doğrulanmış yedek yok.","No verified backup.")
+                                          : orbitText("Son yedekle devam edebilirsin.","You can continue with the last backup."))
     }
     var body:some View {
         let color=desk.isReadOnly ? style.warning:style.danger
@@ -46,7 +47,7 @@ struct LayoutNotice:View {
             checked=false
             guard needsBackup else {return}
             let file=desk.file
-            let value=await Task.detached(priority:.utility) {try? file.inspectBackup()}.value
+            let value=await Task.detached(priority:.utility) {try? file.findBackup()}.value
             guard !Task.isCancelled else{return}
             verified=value
             checked=true
@@ -78,7 +79,7 @@ struct LayoutNotice:View {
     private var actions:some View {
         HStack(spacing:7) {
             if needsBackup && (verified != nil || desk.isReadOnly) {
-                Button(desk.isReadOnly ? orbitText("Yedeği incele","Review backup"):orbitText("Kurtarma seçenekleri","Recovery options")) {
+                Button(desk.isReadOnly ? orbitText("Yedeği incele…","Review backup…"):orbitText("Kurtarma seçenekleri","Recovery options")) {
                     guard verified != nil else{return}
                     reviewing=true
                 }.buttonStyle(ShellButton(.quiet)).disabled(verified==nil)
@@ -88,25 +89,28 @@ struct LayoutNotice:View {
             }
             if desk.isReadOnly || desk.saveIssue?.canRetry==true {
                 Button(orbitText("Yeniden dene","Retry")) {
-                    if desk.isReadOnly {desk.restore()} else {desk.retrySave()}
+                    if desk.isReadOnly {refused=nil;desk.restore()} else {desk.retrySave()}
                 }.buttonStyle(ShellButton()).disabled(desk.retryingSave)
             }
         }
     }
     /// A failed save can have a live timer and an unsaved draft. Inspect
     /// backup titles without swapping out the active board or mounting cards.
-    private func review(_ archive:LayoutFile.Archive)->some View {
+    private func review(_ backup:LayoutFile.Backup)->some View {
         VStack(alignment:.leading,spacing:14) {
             HStack {
                 Text(orbitText("Yedeği incele","Review backup")).font(ShellStyle.section)
                 Spacer()
                 Label(readOnly,systemImage:"lock").foregroundStyle(style.warning)
             }
+            if let date=backup.date {
+                Text(OrbitFormat.current.date(date,template:"dMMMMy")+" · "+OrbitFormat.current.time(date))
+            }
             Text(orbitText("İnceleme sırasında dosyaya yazılmaz.","Reviewing will not write to the file."))
                 .foregroundStyle(style.muted)
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:10) {
-                    ForEach(archive.items,id:\.id) {row in
+                    ForEach(backup.archive.items,id:\.id) {row in
                         let tile=Tile(row,preview:true)
                         Label(tile.modeTitle,systemImage:row.kind.icon).font(ShellStyle.action)
                         Card(tile:tile,shadow:false)
@@ -116,7 +120,20 @@ struct LayoutNotice:View {
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }
-            HStack {Spacer();Button(orbitText("Kapat","Close")){reviewing=false}.keyboardShortcut(.cancelAction)}
+            HStack {
+                Spacer()
+                Button(orbitText("Kapat","Close")){reviewing=false}.keyboardShortcut(.cancelAction)
+                if desk.isReadOnly {
+                    Button(orbitText("Bu yedeği kullan…","Use this backup…")) {replacing=true}.buttonStyle(ShellButton())
+                }
+            }
+            .confirmationDialog(orbitText("Bu yedekle devam edilsin mi?","Continue with this backup?"),isPresented:$replacing) {
+                Button(orbitText("Yedeği kullan","Use backup")) {reviewing=false;refused=desk.useBackup(backup)}
+                Button(orbitText("Vazgeç","Cancel"),role:.cancel) {}
+            } message:{
+                Text(orbitText("Kartların, ayarların ve çalışma geçmişin yedekteki hâline döner. Şimdiki dosya silinmez. Aynı klasörde, adı layout.json.unread ile başlayan bir kopyada kalır.",
+                               "Your cards, settings and study history return to the state in the backup. The present file is not deleted. It stays in the same folder as a copy whose name starts with layout.json.unread."))
+            }
         }.padding(22).frame(width:422,height:358).background(style.window)
     }
 }
