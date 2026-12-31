@@ -196,7 +196,7 @@
 
 **macOS** · **Desk** kartındaki küçük ekrana seçtiğin bir pencereyi yansıt. **Kum saati** ile kalan süreyi, **Mac’im** ile desteklenen cihazlarda pil durumunu izle. **Kır evi** günün saatine göre aydınlanır. **Müzik sahnesi** üzerinden Music veya Spotify’a bağlanıp müziğini yönetebilirsin. Sahne ses analizi yapmaz. Pencere yansıtmayı durdurduğunda Desk kendi çizimine döner.
 
-**Kum saati** görünmediğinde çizim durur. Kartı yeniden gösterdiğinde sayaç kalan süreyi kendi bitiş saatinden hesaplar. **Mac’im** kartında üç boyutlu sahne kullanılamıyorsa sabit görünümde kapak sürgüsü gizlenir. Pil düzeyi okunamıyorsa yüzde yerine çizgi görürsün.
+**Kum saati** görünmediğinde çizim durur. Kartı yeniden gösterdiğinde sayaç kalan süreyi kendi bitiş saatinden hesaplar. **Mac’im** kartında üç boyutlu sahne kullanılamıyorsa sabit bir simge görürsün ve sürgüler gizlenir. Pil düzeyi okunamıyorsa yüzde yerine çizgi görürsün.
 
 [Desk ve pencere seçimi](../Desk.md) · [3B kartlar](../Data.md)
 
