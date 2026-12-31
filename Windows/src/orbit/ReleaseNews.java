@@ -12,7 +12,9 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
-        Her sürümün artık kendi numarası var, güncelleme kurulamazsa Orbit nedenini söylüyor | Every version now has a number of its own, and Orbit tells you why if an update could not be installed
+        Windows’ta dosya rafı her dosyanın kendi simgesini gösteriyor ve yerinde olmayanı söylüyor | On Windows, the file shelf shows the icon of every file and tells you which one is no longer in its place
+        Windows’ta Metin karşılaştır bütün farkları buluyor, oklarla birinden diğerine geçiyorsun | On Windows, Compare text finds every difference and the arrows take you from one to the next
+        Windows’ta şehir, renk, birim ve tarih kartın üstünde seçiliyor, listeden kaldırdığını Geri al ile geri getirebiliyorsun | On Windows you choose cities, colors, units and dates on the card itself, and Undo brings back what you removed from a list
         Windows’ta emoji ve Japonca, Korece, Çince adlar boş kutu yerine doğru görünüyor, harfler her ekran ölçeğinde düzgün aralıklı | On Windows, emoji and Japanese, Korean or Chinese names appear instead of empty boxes, and letters are evenly spaced at every display scale
         Mac’te Orbit artık macOS’un widget galerisinde, Nova’yı masaüstündeki widget’tan da başlatabilirsin | On the Mac, Orbit is now in the widget gallery of macOS and Nova also starts from a widget on the desktop
         Çalıştığın konuyu yaz, haftalık grafikte her gün konularının renklerine ayrılsın | Say what you work on and each day of the study chart splits into the colors of its topics

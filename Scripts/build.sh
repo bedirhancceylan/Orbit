@@ -72,11 +72,6 @@ if [[ ${1:-} != --developer ]]; then
     if [[ -n ${ORBIT_BUILD_NUMBER:-} ]]; then
         [[ "$ORBIT_BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] || exit 2
         plutil -replace CFBundleVersion -string "$ORBIT_BUILD_NUMBER" "$app/Contents/Info.plist"
-        # Every release has a name of its own. With one name for all of them nobody
-        # can see that an update has arrived.
-        name="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-        [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
-        plutil -replace CFBundleShortVersionString -string "${name%.*}.$ORBIT_BUILD_NUMBER" "$app/Contents/Info.plist"
     fi
     bash Scripts/PublicUpdate/Embed.sh "$app" "${ORBIT_UPDATE_PUBLIC_KEY:-}" "$identity"
     bash Scripts/widgets.sh "$app" "$identity" arm64 x86_64

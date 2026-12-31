@@ -27,43 +27,6 @@ private struct Deferred: Error, CustomStringConvertible {
     init(_ message:String) {description=message}
 }
 
-/// macOS keeps one app from changing another until the person allows it.
-private struct Refused: Error, CustomStringConvertible {
-    let description = "macOS uygulamanın değiştirilmesine izin vermedi."
-}
-
-#if ORBIT_RELEASE_UPDATE
-/// The last attempt, step by step, and one word about why it ended. Orbit reads
-/// the word when it opens again. Build numbers only, nothing about the person.
-private enum Report {
-    static let reasonKey = "Orbit.Release.Reason"
-    #if ORBIT_UPDATE_TESTS
-    static let file = PublicInstall.root.appendingPathComponent("update.log")
-    static func reason(_ word:String?) { note("reason \(word ?? "none")") }
-    #else
-    static let file = URL.libraryDirectory.appendingPathComponent("Logs/Orbit-Update.log")
-    static func reason(_ word:String?) {
-        note("reason \(word ?? "none")")
-        let defaults = UserDefaults(suiteName:identifier)
-        defaults?.set(word,forKey:reasonKey)
-        defaults?.synchronize()
-    }
-    #endif
-    private static var lines = ""
-    static func note(_ text:String) {
-        lines += Date().ISO8601Format() + " " + text + "\n"
-        try? Data(lines.utf8).write(to:file,options:.atomic)
-    }
-}
-#endif
-
-private func note(_ text:String) {
-    print(text)
-    #if ORBIT_RELEASE_UPDATE
-    Report.note(text)
-    #endif
-}
-
 // The agent supplies its installed helper and private journal directory.
 // Recovery must also work after the checkout and its dist directory are gone.
 private struct Developer {
@@ -152,14 +115,8 @@ private func running() throws -> NSRunningApplication? {
 }
 
 private func swap(_ other: URL) throws {
-    #if ORBIT_UPDATE_TESTS
-    if ProcessInfo.processInfo.environment["ORBIT_TEST_SWAP"] == "refuse" { throw Refused() }
-    #endif
     guard renamex_np(target.path, other.path, UInt32(RENAME_SWAP)) == 0 else {
-        let code = errno
-        note("swap failed, errno \(code)")
-        if code == EPERM || code == EACCES { throw Refused() }
-        throw Failure("Atomik değişim yapılamadı. " + String(cString:strerror(code)))
+        throw Failure("Atomik değişim yapılamadı. " + String(cString:strerror(errno)))
     }
 }
 
@@ -172,31 +129,19 @@ private func launch() throws {
     let offer = session.flatMap { SessionRelay.Offer($0,in:PublicInstall.root) }
     defer { withExtendedLifetime(offer) {} }
     #endif
-    // Right after a quit macOS can still take Orbit for running and refuse to open
-    // it. That passes. Only a version that never stays open is put back.
-    let deadline = Date().addingTimeInterval(30)
-    var asked = 0, seen = 0
+    try command("/usr/bin/open","-g",target.path)
+    let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
-        if (try? running()) == nil {
-            if seen > 1 {break}
-            asked += 1
-            do {try command("/usr/bin/open","-g",target.path)}
-            catch {note("open \(asked) refused")}
-        }
-        let wait = Date().addingTimeInterval(3)
-        while Date() < wait {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            guard let current = try running() else {continue}
-            seen += 1
-            // A system question can hold the first launch until somebody answers it.
-            RunLoop.main.run(until: Date().addingTimeInterval(current.isFinishedLaunching ? 2 : 6))
-            if !current.isTerminated {note("open after \(asked) requests"); return}
-            note("closed again, start \(seen)")
-            break
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if let current = try running(), current.isFinishedLaunching {
+            RunLoop.main.run(until: Date().addingTimeInterval(2))
+            if !current.isTerminated {return}
         }
     }
+    // A system question can hold the first launch until somebody answers it.
+    // The app is open. Going back to the old one would only undo the update.
     if try running() != nil {return}
-    throw Failure(seen > 0 ? "Yeni Orbit açılır açılmaz kapandı." : "Orbit’in açıldığı doğrulanamadı.")
+    throw Failure("Orbit’in açıldığı doğrulanamadı.")
 }
 
 // A legacy process cannot veto termination based on an unsaved edit, drag or
@@ -292,7 +237,7 @@ private func update(_ developer:Developer?,check:Bool) throws {
     let new = try validate(source)
     guard developer?.requested == true ? new > old : new >= old else {throw Failure("Daha eski bir pakete dönülmedi.")}
     _ = try running()
-    note("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
+    print("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
     if fm.contentsEqual(atPath:source.path, andPath:target.path) {
         print("Orbit zaten güncel.")
         return
@@ -334,19 +279,11 @@ private func update(_ developer:Developer?,check:Bool) throws {
     try developer?.requireIdle()
     if let developer {try JSONEncoder().encode(transaction).write(to:developer.journal,options:.atomic)}
     do {
-        #if ORBIT_RELEASE_UPDATE
-        // There and back while Orbit is still open. If macOS refuses, nobody loses
-        // the open desk for an update that cannot happen.
-        try swap(other)
-        try swap(other)
-        note("replacing is allowed")
-        #endif
         if let active {
             #if ORBIT_RELEASE_UPDATE
             guard try Transaction.identity(target)==original, try validate(target)==old else {throw Failure("Orbit değişti.")}
             #endif
             try closeNormally(active, developer:developer)
-            note("closed")
             // Orbit flushes the latest timer and focus state on normal exit.
             try developer?.requireIdle()
         }
@@ -365,13 +302,9 @@ private func update(_ developer:Developer?,check:Bool) throws {
         try command("/usr/bin/diff","-rq",source.path,target.path)
         if active != nil {try launch()}
         if let developer {try fm.removeItem(at:developer.journal)}
-        note(active == nil ? "Orbit güncellendi." : "Orbit güncellendi ve yeniden açıldı.")
+        print(active == nil ? "Orbit güncellendi." : "Orbit güncellendi ve yeniden açıldı.")
     } catch {
         keepBackup=true
-        #if ORBIT_RELEASE_UPDATE
-        note("stopped · \(error)")
-        Report.reason(error is Refused ? "refused" : error is Deferred ? "busy" : (try? Transaction.identity(target)) == transaction.replacement ? "start" : "changed")
-        #endif
         try transaction.rollback(developer)
         if let developer {try fm.removeItem(at:developer.journal)}
         keepBackup=false
@@ -387,7 +320,6 @@ private func run() throws -> Int32 {
     }
     if args.count == 2 {session = try FileHandle.standardInput.readToEnd()}
     try PublicInstall.requireContext(target)
-    Report.reason(nil)
     #if !ORBIT_UPDATE_TESTS
     guard try running()?.processIdentifier == getppid() else {throw Deferred("Orbit değişti.")}
     defer {
@@ -428,8 +360,5 @@ private func run() throws -> Int32 {
 
 do {exit(try run())} catch {
     FileHandle.standardError.write(Data("Orbit · \(error)\n".utf8))
-    #if ORBIT_RELEASE_UPDATE
-    Report.note("ended · \(error)")
-    #endif
-    exit(error is Refused ? 77:error is Deferred ? 75:1)
+    exit(error is Deferred ? 75:1)
 }

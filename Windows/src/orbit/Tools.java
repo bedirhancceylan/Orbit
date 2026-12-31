@@ -88,6 +88,21 @@ public final class Tools {
         JButton b=new CardStyle.Button(title);
         b.addActionListener(e->action.run());return b;
     }
+    /** A quiet sign without a plate, for what is needed rarely. */
+    static JButton small(String glyph,String tip,Runnable action){
+        var b=button("",action);b.setIcon(new Glyph(glyph,15));b.setBackground(new Color(0,0,0,0));b.setForeground(faint);
+        b.setBorder(null);b.setIconTextGap(0);b.setPreferredSize(new Dimension(30,30));Ui.tip(b,tip);return b;
+    }
+    /** A sign instead of a word on the plate of a button. */
+    static <B extends AbstractButton> B sign(B button,String glyph,int size){button.setText("");button.setIcon(new Glyph(glyph,size));button.setIconTextGap(0);return button;}
+    /** The picker of Windows itself. Kinds are endings like "png". */
+    static java.io.File[] files(Component owner,String title,boolean many,String... kinds){
+        var window=SwingUtilities.getWindowAncestor(owner);
+        var picker=window instanceof Dialog d?new FileDialog(d,Ui.t(title),FileDialog.LOAD):new FileDialog((Frame)window,Ui.t(title),FileDialog.LOAD);
+        picker.setMultipleMode(many);
+        if(kinds.length>0)picker.setFile("*."+String.join(";*.",kinds));
+        try{picker.setVisible(true);return picker.getFiles();}finally{picker.dispose();}
+    }
     static JTextField input(String value,String placeholder){
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
@@ -236,12 +251,6 @@ public final class Tools {
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
         void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
-        String ask(String prompt,String initial){
-            if(preview||closed)return null;
-            return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
-        }
-        void error(String message){
-            if(!preview&&!closed)JOptionPane.showMessageDialog(this,Ui.t(message),Tools.name(kind),JOptionPane.WARNING_MESSAGE);
-        }
+        void error(String message){CardSheet.tell(this,message);}
     }
 }

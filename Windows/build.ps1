@@ -38,11 +38,6 @@ try {
 $node = $plist.SelectSingleNode('/plist/dict/key[.="CFBundleShortVersionString"]/following-sibling::*[1][self::string]')
 if (-not $node -or $node.InnerText -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid CFBundleShortVersionString.' }
 $version = $node.InnerText
-# Every release has a name of its own, the same one as on the Mac.
-if ($env:ORBIT_BUILD_NUMBER) {
-    if ($env:ORBIT_BUILD_NUMBER -notmatch '^[1-9][0-9]{0,4}$') { throw 'Invalid ORBIT_BUILD_NUMBER.' }
-    $version = ($version -replace '\.\d+$', '') + '.' + $env:ORBIT_BUILD_NUMBER
-}
 
 function Test-OrbitImage([string] $App, [string] $Sandbox) {
     foreach ($file in 'Orbit.exe', 'app\Orbit.jar', 'app\Orbit.cfg', 'runtime\bin\server\jvm.dll', 'runtime\bin\javaw.exe') {

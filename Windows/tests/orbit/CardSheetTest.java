@@ -1,0 +1,146 @@
+package orbit;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.time.*;
+import java.util.*;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.*;
+import static orbit.ToolsTest.*;
+
+/** Pages on the card, cities by their names, and nothing that is lost by one wrong click. */
+public final class CardSheetTest {
+    private static Tools.Card card(String kind,Properties data){
+        var view=(Tools.Card)Tools.create(kind,data,()->{},false);
+        var surface=new Cards.Surface(view,0);surface.setSize(Cards.size(kind));Cards.layout(surface);Cards.layout(surface);return view;
+    }
+    private static <T> List<T> all(Container root,Class<T> type){
+        var found=new ArrayList<T>();
+        for(var child:root.getComponents()){
+            if(!child.isVisible())continue;
+            if(type.isInstance(child))found.add(type.cast(child));
+            if(child instanceof Container box)found.addAll(all(box,type));
+        }
+        return found;
+    }
+    private static void press(JComponent owner,String key){
+        var stroke=KeyStroke.getKeyStroke(key);
+        for(int when:new int[]{JComponent.WHEN_FOCUSED,JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT}){
+            var name=owner.getInputMap(when).get(stroke);if(name==null)continue;
+            owner.getActionMap().get(name).actionPerformed(new ActionEvent(owner,ActionEvent.ACTION_PERFORMED,""));return;
+        }
+        throw new AssertionError("no key "+key);
+    }
+    private static boolean says(Container root,String words){return all(root,JLabel.class).stream().anyMatch(l->words.equals(l.getText()));}
+    private static JButton button(Container root,String words){return all(root,JButton.class).stream().filter(b->words.equals(b.getText())||words.equals(b.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();}
+
+    private static void form(){
+        var data=new Properties();data.setProperty("target","01.01.2030 09:30");data.setProperty("label","Mezuniyet");
+        var card=card("countdown",data);var parts=card.getComponents();var middle=((BorderLayout)card.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        button(card,"Düzenle").doClick(0);
+        var fields=all(card,JTextField.class);check(fields.size()==2&&fields.get(0).getText().equals("Mezuniyet")&&fields.get(1).getText().equals("01.01.2030 09:30"),"what is stored stands in the fields");
+        check(Arrays.stream(parts).noneMatch(Component::isVisible)&&CardSheet.open(card),"the card waits below");
+        // The 31st of April does not exist and never becomes the 1st of May.
+        fields.get(1).setText("31.04.2031 10:00");button(card,"Kaydet").doClick(0);
+        check(CardSheet.open(card)&&all(card,JLabel.class).stream().anyMatch(l->l.getText().startsWith("Geçerli bir tarih gir."))&&data.getProperty("target").equals("01.01.2030 09:30"),"a wrong date stays on the page");
+        press(all(card,CardSheet.class).get(0),"ESCAPE");
+        check(!CardSheet.open(card)&&Arrays.stream(parts).allMatch(Component::isVisible)&&data.getProperty("label").equals("Mezuniyet"),"Escape changes nothing");
+        check(((BorderLayout)card.getLayout()).getLayoutComponent(BorderLayout.CENTER)==middle&&card.getComponentCount()==parts.length,"the face is whole again");
+        button(card,"Düzenle").doClick(0);fields=all(card,JTextField.class);
+        fields.get(0).setText(" Gezi ");fields.get(1).setText("02.05.2031 10:15");fields.get(1).postActionEvent();
+        check(!CardSheet.open(card)&&data.getProperty("label").equals("Gezi")&&data.getProperty("target").equals("02.05.2031 10:15"),"Enter saves both");
+        Tools.dispose(card);
+    }
+    private static void cities(){
+        var data=new Properties();var card=card("world",data);
+        all(card,JButton.class).get(1).doClick(0);
+        var search=all(card,JTextField.class).get(0);@SuppressWarnings("unchecked") JList<Integer> list=all(card,JList.class).get(0);
+        int whole=list.getModel().getSize();check(whole>300,"every city "+whole);
+        search.setText("buenos");check(list.getModel().getSize()==1,"one Buenos Aires "+list.getModel().getSize());
+        search.setText("saraybosna");check(list.getModel().getSize()==1,"Turkish name");
+        search.setText("sarajevo");check(list.getModel().getSize()==1,"name of the database");
+        search.setText("ISTANBUL");check(list.getModel().getSize()>=1,"without dots");
+        search.setText("america new");int few=list.getModel().getSize();check(few>1&&few<20,"region "+few);
+        press(search,"DOWN");check(list.getSelectedIndex()==1,"arrow in the field");press(search,"UP");
+        search.setText("sidney");search.postActionEvent();
+        check(!CardSheet.open(card)&&data.getProperty("zone1").equals("Australia/Sydney"),"Enter takes the city");
+        check(all(card,JLabel.class).stream().anyMatch(l->"Sidney".equals(l.getText())),"and shows it");
+        all(card,JButton.class).get(1).doClick(0);button(card,"Yukarı taşı").doClick(0);
+        check(!CardSheet.open(card)&&data.getProperty("zone0").equals("Australia/Sydney")&&data.getProperty("zone1").equals("Europe/Istanbul"),"moved up");
+        all(card,JButton.class).get(2).doClick(0);check(!button(card,"Aşağı taşı").isEnabled(),"the last one stays last");button(card,"Vazgeç").doClick(0);
+        Tools.dispose(card);
+        var at=Instant.parse("2026-12-29T11:05:20Z");
+        check(Zones.here(ZoneId.of("Europe/Istanbul"),at).equals("İstanbul  ·  UTC+3")&&Zones.here(ZoneId.of("Etc/UTC"),at).equals("UTC"),"own clock");
+        check(Zones.offset(ZoneId.of("Asia/Kathmandu"),at).equals("UTC+5:45")&&Zones.offset(ZoneId.of("America/New_York"),at).equals("UTC−5"),"offsets");
+        check(Zones.offset(ZoneId.of("Europe/London"),Instant.parse("2026-07-01T00:00:00Z")).equals("UTC+1"),"summer time");
+        for(var id:Zones.all())ZoneId.of(id);
+    }
+    private static void back(String kind,String first,String second,String third){
+        var data=new Properties();data.setProperty("item.0",first);data.setProperty("item.1",second);data.setProperty("item.2",third);data.setProperty("item.size","3");
+        var card=card(kind,data);
+        for(int place=0;place<3;place++){
+            var remove=all(card,JButton.class).stream().filter(b->List.of("Listeden kaldır","Raftan kaldır").contains(b.getAccessibleContext().getAccessibleName())).toList();
+            check(remove.size()==3,kind+" rows "+remove.size());remove.get(place).doClick(0);
+            check(data.getProperty("item.size").equals("2")&&!data.containsKey("item.2"),kind+" removed");
+            button(card,"Geri al").doClick(0);
+            check(data.getProperty("item.0").equals(first)&&data.getProperty("item.1").equals(second)&&data.getProperty("item.2").equals(third)&&data.getProperty("item.size").equals("3"),kind+" back at "+place);
+        }
+        Tools.dispose(card);
+    }
+    private static void reading(){
+        var data=new Properties();data.setProperty("item.0","https://example.org/a");data.setProperty("item.size","1");
+        var card=card("reading",data);
+        button(card,"Okundu say").doClick(0);button(card,"Okunmadı say").doClick(0);button(card,"Okundu say");
+        var field=all(card,JTextField.class).get(0);field.setText("example.com/kitap");button(card,"+ Ekle").doClick(0);
+        check(data.getProperty("item.1").equals("https://example.com/kitap"),"the beginning is added");
+        field.setText("http://example.com");button(card,"+ Ekle").doClick(0);
+        check(data.getProperty("item.size").equals("2")&&says(card,"Geçerli bir HTTPS bağlantısı gir."),"only https");
+        Tools.dispose(card);
+        check(LinkList.appName("C:\\Program Files\\Orbit\\notepad.exe").equals("Notepad")&&LinkList.appName("C:\\Menü\\Visual Studio Code.lnk").equals("Visual Studio Code"),"names of apps");
+    }
+    private static void colors(){
+        check(ToolWork.parseColor("#7C6CFA").equals(new Color(124,108,250))&&ToolWork.parseColor("7c6cfa").equals(ToolWork.parseColor("124 108 250")),"both spellings");
+        check(ToolWork.parseColor("rgb(124, 108, 250)").equals(ToolWork.parseColor("124;108;250"))&&ToolWork.parseColor("#0f8").equals(new Color(0,255,136)),"more spellings");
+        for(String wrong:List.of("","#12","256 0 0","1 2","kırmızı","12 13 14 15","-1 2 3"))check(ToolWork.parseColor(wrong)==null,"refused "+wrong);
+        var data=new Properties();data.setProperty("rgb",""+new Color(1,2,3).getRGB());var card=card("color",data);
+        button(card,"Renk seç").doClick(0);var field=all(card,JTextField.class).get(0);check(field.getText().equals("#010203"),"starts with the present color");
+        field.setText("mavi");button(card,"Kullan").doClick(0);
+        check(CardSheet.open(card)&&says(card,"HEX veya RGB değerini kontrol et.")&&data.getProperty("rgb").equals(""+new Color(1,2,3).getRGB()),"a wrong code keeps the last color");
+        field.setText("10 20 30");button(card,"Kullan").doClick(0);
+        check(data.getProperty("rgb").equals(""+new Color(10,20,30).getRGB())&&says(card,"#0A141E"),"RGB is shown as HEX");Tools.dispose(card);
+    }
+    private static void goal(){
+        var data=new Properties();var card=card("water",data);
+        for(String wrong:List.of("0","41","3,5","")){
+            button(card,"Hedef").doClick(0);var field=all(card,JTextField.class).get(0);field.setText(wrong);button(card,"Kaydet").doClick(0);
+            check(CardSheet.open(card)&&data.getProperty("goal")==null,"refused "+wrong);button(card,"Vazgeç").doClick(0);
+        }
+        button(card,"Hedef").doClick(0);all(card,JTextField.class).get(0).setText("40");button(card,"Kaydet").doClick(0);check("40".equals(data.getProperty("goal")),"goal");Tools.dispose(card);
+    }
+    private static void units(){
+        var data=new Properties();var card=card("units",data);
+        button(card,"Birim seç").doClick(0);var list=all(card,JList.class).get(0);check(list.getModel().getSize()==8&&list.getSelectedIndex()==0,"families");
+        list.setSelectedIndex(3);press(list,"ENTER");check("3".equals(data.getProperty("unit"))&&!CardSheet.open(card),"temperature");
+        var field=all(card,JTextField.class).get(0);field.setText("100");check(says(card,"212 °F"),"forward");
+        button(card,"Yönü değiştir").doClick(0);field.setText("212");check(says(card,"100 °C"),"and back");Tools.dispose(card);
+    }
+    private static void question(){
+        var data=new Properties();var card=card("water",data);var asked=new AtomicInteger();
+        CardSheet.ask(card,"Bu program açılsın mı?","C:\\a.exe","Aç",asked::incrementAndGet);
+        button(card,"Vazgeç").doClick(0);check(asked.get()==0&&!CardSheet.open(card),"no");
+        CardSheet.ask(card,"Bu program açılsın mı?","C:\\a.exe","Aç",asked::incrementAndGet);button(card,"Aç").doClick(0);check(asked.get()==1,"yes");
+        CardSheet.tell(card,"Pano şu anda kullanılamıyor.");button(card,"Tamam").doClick(0);check(!CardSheet.open(card),"read");
+        Tools.dispose(card);CardSheet.tell(card,"x");check(!CardSheet.open(card),"a closed card stays silent");
+    }
+    public static void main(String[] args) throws Exception {
+        SwingUtilities.invokeAndWait(()->{
+            Ui.activate(Ui.Mode.TR);
+            form();cities();reading();colors();goal();units();question();
+            back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
+            back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
+            Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");
+        });
+        System.out.println("Sheets · dates, cities, colors, goals, units, questions and undo in four lists passed");
+    }
+}
