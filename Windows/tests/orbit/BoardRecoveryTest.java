@@ -241,6 +241,44 @@ public final class BoardRecoveryTest {
         desk(deep);check(deep.toString().length()>300,"long path");
         try(var board=new Board(deep)){board.stars.add("x");board.save(board.snapshot());check(names(deep).size()==2,"copy in a long path");}
     }
+    /** A file put back by hand or by a sync program while Orbit is open. */
+    private static void replaced()throws Exception{
+        Path home=folder();desk(home);Path file=home.resolve(NAME);byte[] first=bytes(home,NAME);
+        var time=Files.getLastModifiedTime(file);
+        try(var board=new Board(home)){
+            // The same size and the same time, only another place.
+            byte[] other=new String(first,StandardCharsets.UTF_8).replace(">368<",">369<").getBytes(StandardCharsets.UTF_8);
+            check(other.length==first.length&&!Arrays.equals(other,first),"another desk");
+            Files.write(file,other);Files.setLastModifiedTime(file,time);
+            board.stars.add("a");board.save(board.snapshot());byte[] mine=bytes(home,NAME);
+            var kept=board.kept();
+            check(kept.size()==1&&kept.get(0).reason()==Board.Reason.REPLACED&&Arrays.equals(other,bytes(home,kept.get(0).name())),"other file kept");
+            check(Arrays.equals(first,bytes(home,NAME+".last-good")),"a foreign file is not the last good state");
+            check(new BoardFile(mine).root.equals(board.snapshot()),"the desk on the screen is saved");
+            // Also without a change here, and for something that is no desk at all.
+            Files.write(file,new byte[]{1,2,3});board.save(board.snapshot());
+            check(board.kept().get(0).name().equals(NAME+".kept-2")&&Arrays.equals(mine,bytes(home,NAME)),"any foreign bytes");
+            // The same file again and again is kept once.
+            for(int i=0;i<3;i++){Files.write(file,other);board.stars.add("b"+i);board.save(board.snapshot());check(board.kept().size()==1,"told each time");}
+            check(names(home).size()==4,"one copy "+names(home));
+            // Taking the file away, or writing what Orbit is about to write, loses nothing.
+            Files.delete(file);board.save(board.snapshot());check(Files.exists(file)&&board.kept().isEmpty(),"written again");
+            board.stars.add("c");Files.write(file,xml(board.snapshot()));board.save(board.snapshot());check(board.kept().isEmpty(),"the same content");
+            // What cannot be read cannot be kept, so it has to stay where it is.
+            Files.delete(file);Files.createDirectory(file);board.stars.add("d");
+            try{board.save(board.snapshot());throw new AssertionError("unread file replaced");}catch(IOException expected){}
+            check(Files.isDirectory(file),"what cannot be read is not replaced");Files.delete(file);board.save(board.snapshot());
+        }
+        // Damaged and then replaced before the first save. Both are kept.
+        home=folder();var data=desk(home);data.setProperty("note","\uffff");byte[] broken=xml(data);file=home.resolve(NAME);Files.write(file,broken);
+        try(var board=new Board(home)){
+            byte[] other=new String(first,StandardCharsets.UTF_8).replace(">368<",">369<").getBytes(StandardCharsets.UTF_8);
+            Files.write(file,other);board.save(board.snapshot());
+            check(board.kept().stream().map(Board.Kept::reason).toList().equals(List.of(Board.Reason.REPAIRED,Board.Reason.REPLACED)),"both reasons");
+            check(Arrays.equals(broken,bytes(home,NAME+".kept-1"))&&Arrays.equals(other,bytes(home,NAME+".kept-2")),"both files");
+        }
+        try(var board=new Board(home)){check(!board.recovered()&&board.items.size()==6,"opens cleanly");}
+    }
     private static void words(){
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);var texts=new HashSet<String>();
@@ -258,9 +296,9 @@ public final class BoardRecoveryTest {
     public static void main(String[] args)throws Exception{
         root=Files.createTempDirectory("orbit-recovery-");
         try{
-            characters();character();places();cuts();nothing();copies();
+            characters();character();places();cuts();nothing();copies();replaced();
             SwingUtilities.invokeAndWait(BoardRecoveryTest::words);
-            System.out.println("Board recovery · "+checks+" checks passed, every character, places, cuts, copies, long paths and TR/EN");
+            System.out.println("Board recovery · "+checks+" checks passed, every character, places, cuts, copies, replaced files, long paths and TR/EN");
         }finally{
             try(Stream<Path> all=Files.walk(root)){for(Path p:all.sorted(Comparator.reverseOrder()).toList())Files.delete(p);}
         }

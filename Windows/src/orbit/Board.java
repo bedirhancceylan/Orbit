@@ -35,7 +35,7 @@ final class Board implements AutoCloseable {
         Unreadable(){super("Çalışma alanı okunamadı. Mevcut dosya korunuyor.");}
     }
     /** Why a file was kept under another name. */
-    enum Reason { REPAIRED, BACKUP, EMPTY, MISSING }
+    enum Reason { REPAIRED, BACKUP, EMPTY, MISSING, REPLACED }
     record Kept(Reason reason,String name,FileTime since){}
     final List<Item> items=new ArrayList<>();
     final Set<String> stars=new LinkedHashSet<>();
@@ -146,17 +146,22 @@ final class Board implements AutoCloseable {
         data.storeToXML(out,"Orbit");
         byte[] next=out.toByteArray();
         if(!new BoardFile(next).sound)throw new IOException("Kart düzeni geri okunamıyor.");
-        if(due==null&&Arrays.equals(next,known)&&!Files.notExists(path))return;
+        // The lock keeps out a second Orbit, not a person or a program that puts another file here.
+        // Content decides, since a restored file may carry the size and the time of the old one.
+        byte[] disk=Files.notExists(path)?null:Files.readAllBytes(path);
+        boolean foreign=disk!=null&&!Arrays.equals(disk,known)&&!Arrays.equals(disk,next);
+        if(due==null&&Arrays.equals(next,known)&&Arrays.equals(disk,known))return;
         // A full disk ends here, with every earlier file still in its place.
         Path tmp=staged(next);
         try {
-            String aside=due==null?null:aside(known);
+            String aside=due==null?null:aside(known),other=foreign?aside(disk):null;
             if(due==null&&known!=null)try{
                 Path copy=staged(known);
                 try{replace(copy,backup);}finally{Files.deleteIfExists(copy);}
             }catch(IOException busy){/* The older good copy stays. The desk itself matters more. */}
             replace(tmp,path);
             if(aside!=null)told(new Kept(due,aside,since));
+            if(other!=null)told(new Kept(Reason.REPLACED,other,null));
             known=next;due=null;
         } finally {Files.deleteIfExists(tmp);}
     }
