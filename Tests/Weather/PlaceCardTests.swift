@@ -247,6 +247,20 @@ final class PlaceCardTests: XCTestCase {
         XCTAssertEqual(track.relation(2, format: en).first, "20 min earlier")
     }
 
+    func testATimeThatTheSourceLeavesOutIsAGap() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func track(_ slots: [Double]) -> RadarTrack { RadarTrack(slots.map { (time: start.addingTimeInterval($0 * 600), available: true) }) }
+        let hole = track([0, 1, 2, 4, 5])
+        XCTAssertEqual(hole.steps.map(\.available), [true, true, true, false, true, true])
+        XCTAssertEqual(hole.steps[3].time, start.addingTimeInterval(1800))
+        XCTAssertEqual([hole.after(2), hole.before(4), hole.shown(3)], [4, 2, 5])
+        XCTAssertEqual(hole.count, 5)
+        XCTAssertEqual(track([0, 1, 2]).steps.count, 3)
+        // A stamp a little off the clock is no gap, and a long one does not fill the row.
+        XCTAssertEqual(track([0, 1.2, 2]).steps.count, 3)
+        XCTAssertEqual(track([0, 500]).steps.count, 8)
+    }
+
     func testEmptyPictureIsNotCalledUnreadable() throws {
         func picture(_ pixel: Bool) throws -> RadarPicture {
             let context = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32, space: CGColorSpaceCreateDeviceRGB(),
