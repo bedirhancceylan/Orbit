@@ -119,6 +119,8 @@ final class CardStyle {
             setRolloverEnabled(true);setForeground(FG);setBackground(FIELD);
             setFont(font(Font.BOLD,13));setBorder(BorderFactory.createEmptyBorder(5,9,5,9));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            // Enter presses the button that has the keyboard, like the space bar and everywhere in Windows.
+            getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"pressed");getInputMap().put(KeyStroke.getKeyStroke("released ENTER"),"released");
             getModel().addChangeListener(e->{
                 float next=!isEnabled()?0:getModel().isPressed()?1f:getModel().isRollover()?.52f:0;
                 if(target==next)return;
