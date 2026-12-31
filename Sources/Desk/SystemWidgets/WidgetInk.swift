@@ -1,8 +1,17 @@
 import SwiftUI
 
-/// Room inside a system widget. macOS decides the exact points of each family.
-enum WidgetSpace: String, CaseIterable {
-    case small, medium, large
+/// How a widget gives an order to Orbit: with buttons while Orbit runs, else with
+/// links that open it. A small widget is one link as a whole.
+enum WidgetWay {
+    case buttons, links, whole
+    static func of(_ feed: WidgetFeed, _ space: WidgetSpace) -> WidgetWay { feed.closed != true ? .buttons : space == .small ? .whole : .links }
+}
+private struct WidgetWayKey: EnvironmentKey { static let defaultValue = WidgetWay.buttons }
+extension EnvironmentValues {
+    var widgetWay: WidgetWay {
+        get { self[WidgetWayKey.self] }
+        set { self[WidgetWayKey.self] = newValue }
+    }
 }
 
 enum WidgetInk {
