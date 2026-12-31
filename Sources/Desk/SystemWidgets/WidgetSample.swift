@@ -17,8 +17,8 @@ extension WidgetFeed {
         feed.tasks = [.init(id: UUID(), title: orbitText("İndeks sorularını çöz", "Solve the index exercises"), course: "CS 306", done: true, own: true),
                       .init(id: UUID(), title: orbitText("Proje özetini hazırla", "Draft the project summary"), course: "CS 310", done: false, own: true),
                       .init(id: UUID(), title: orbitText("Kitabı iade et", "Return the book"), course: "", done: false, own: true)]
-        feed.limits = [.init(name: "Codex", windows: [.init(minutes: 300, left: 68, reset: now + 11_400), .init(minutes: 10080, left: 42, reset: now + 190_000)], read: now),
-                       .init(name: "Claude", windows: [.init(minutes: 300, left: 81, reset: now + 7_300), .init(minutes: 10080, left: 27, reset: now + 98_000)], read: now)]
+        feed.limits = [.init(name: "Codex", windows: [.init(title: orbitText("5 saatlik", "5 hours"), left: 68, reset: now + 11_400), .init(title: orbitText("Haftalık", "Weekly"), left: 42, reset: now + 190_000)], read: now),
+                       .init(name: "Claude", windows: [.init(title: orbitText("Oturum", "Session"), left: 81, reset: now + 7_300), .init(title: orbitText("Haftalık", "Weekly"), left: 27, reset: now + 98_000)], read: now)]
         feed.targets = [.init(title: orbitText("Bitirme sunumu", "Thesis defense"), date: today + 12 * 86400 + 14 * 3600),
                         .init(title: orbitText("Gezi", "Trip"), date: today + 25 * 86400 + 9 * 3600), .init(title: orbitText("Mezuniyet", "Graduation"), date: today + 61 * 86400 + 17 * 3600)]
         return feed

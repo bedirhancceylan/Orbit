@@ -127,7 +127,7 @@ public final class Orbit implements Gallery.Host {
         showCatalog();
         desktop.start();
         nearby=new Nearby(board,home);
-        releases.start();
+        releases.start(home);
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));
@@ -275,6 +275,7 @@ public final class Orbit implements Gallery.Host {
         if(!closing){writer.schedule(board.snapshot());if(nearby!=null)nearby.changed();}
     }
     @Override public void updates(JPopupMenu menu){releases.settings(menu);}
+    @Override public void privacy(JPopupMenu menu){releases.privacy(menu);}
     boolean updateIdle(){
         if(closing||TimeCards.busyForUpdate()||UpdateGuard.busy(board)||TimeCards.history().unreadable())return false;
         // Cards are dialogs of their own and do not hold back an update.

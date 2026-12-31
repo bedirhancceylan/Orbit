@@ -27,6 +27,12 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 [Dosya İskelesi](cards/dosya-iskelesi.md) üzerindeki görselleri ve korumasız PDF’leri yeni bir PDF olarak kaydet. Palet’te bir renk seçip HEX değerini kopyala.
 
+### [macOS widget’ları](MacosWidgetlari.md) · macOS
+
+[<img src="assets/screens/macos-widgetlari.png" width="620" alt="Altı Orbit widget’ı. Bugünkü çalışma, Nova, Bugünün Üçü, AI limitleri, Geri sayım ve Günün akışı">](MacosWidgetlari.md)
+
+Masaüstüne sağ tıkla, **Widget’ları Düzenle**’yi seç ve **Orbit** yaz. Nova’yı widget’tan başlatabilir, bugünün işlerini oradan işaretleyebilirsin.
+
 ### [Uyanık tut ve Uyku seçenekleri](Uyanik.md) · macOS
 
 [<img src="assets/screens/uyanik.png" width="252" alt="Uyanık tut kartında 22 dakika 30 saniye kalmış, bitiş saati 15:30">](Uyanik.md)

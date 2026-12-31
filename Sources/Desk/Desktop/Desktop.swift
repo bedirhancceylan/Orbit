@@ -493,7 +493,9 @@ final class DeskPanel: NSPanel {
             }
             m.command(orbitText("Sıfırla","Reset")) { [weak tile] in
                 guard let tile else { return }
-                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) } else { tile.reset() }
+                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) }
+                // An ended Nova keeps its topic for the next session, like its own button.
+                else if tile.desktop?.resetGap(tile) != true { tile.reset() }
             }
         }
         let styles = m.child(orbitText("Görünüm","Appearance"))
@@ -849,6 +851,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         if !discardOnQuit {flush()}
+        MainActor.assumeIsolated {closeWidgets()}
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()

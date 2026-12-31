@@ -40,15 +40,21 @@ Kartı sağ tıklayıp **Görünüm** menüsünden Ink 01 veya klasik bir tema s
 
 ## Kartlar
 
-**Çalışma ritmi.** Ders bölümünden ekle. Bugün dahil son yedi yerel takvim gününü gösterir. Bir güne basarak konu ve çalışma aralıklarını incele. Aynı anda süren dersler net süreye bir kez girer. İlk kayıt öncesi günlerde çizgi, doğrulanmış boş günlerde sıfır görünür. Mola, normal zamanlayıcı ve uygulamanın kapalı olduğu aralıklar sayılmaz. **Hedef belirle** ile 1–1.440 tam dakika girip **Kaydet** seç. Hedefi değiştirmek veya silmek çalışma kayıtlarını değiştirmez. Hedef ve konular Yakınlar’a gönderilmez.
+**Çalışma ritmi.** Ders bölümünden ekle. Bugün dahil son yedi yerel takvim gününü gösterir. Bir gün CS 301, sonra CS 310 ve yine CS 301 çalıştıysan o günün çubuğu aynı sırayla üç parçaya bölünür. İki CS 301 parçası aynı renktedir. Konusuz süre mavi kalır. Bir çubuğun üzerinde bekleyince konular ve süreleri, çubuğa basınca saat aralıkları görünür. Aynı anda süren dersler net süreye bir kez girer. İlk kayıt öncesi günlerde çizgi, doğrulanmış boş günlerde sıfır görünür. Mola, normal zamanlayıcı ve uygulamanın kapalı olduğu aralıklar sayılmaz. **Hedef belirle** ile 1–1.440 tam dakika girip **Kaydet** seç. Hedefi değiştirmek veya silmek çalışma kayıtlarını değiştirmez. Hedef ve konular Yakınlar’a gönderilmez.
 
 **Tek çalışan sayaç.** Zamanlayıcı, Kronometre, Ders odağı ve Görevler’den başlatılan odak aynı bilgisayarda sırayla çalışır. Akan mola da bu süreye dahildir. Başka bir sayaç çalışıyorsa adını ve kalan süresini görürsün. **Duraklat** onu bulunduğun yerden durdurur, **Karta git** kaynağı açar. Ardından istediğin sayacı kendin başlat veya sürdür. Duraklatılan süre, tur ve etiket korunur. Hedef tarihli geri sayım, Nefes ve önizlemeler bu kuralın dışındadır.
 
 Eski bir düzende birden fazla sayaç çalışıyorsa açılışta süreleri korunarak duraklatılır. Listeden birini seçip **Sürdür**’e bas veya **Duraklatılmış bırak** ile hepsini beklet.
 
-**Zaman ve çalışma.** Zamanlayıcıda veya Ders odağında süreye tıkla. Klavyeyle Enter da aynı düzenleyiciyi açar. Karttan ayrılmadan toplam süreyi, konuyu veya etiketi ve alarmı değiştir. **+1** ile bir dakika ekleyip **Uygula** seç. Etkin tur devam eder, duraklatılmış tur bekler. Geçen süre korunur. Yeni toplam süre geçmiş süreden uzun olmalı. Odak turunda kısa ve uzun molaları ayrı ayarlayabilirsin. **Vazgeç** veya Esc değişiklikleri atar.
+**Zaman ve çalışma.** Zamanlayıcıda veya Ders odağında süreye tıkla. Klavyeyle Enter da aynı düzenleyiciyi açar. Karttan ayrılmadan toplam süreyi, konuyu veya etiketi ve alarmı değiştir. Ders odağının **Otomatik geçiş** ayarı **Ses** sekmesindedir. **+1** ile bir dakika ekleyip **Uygula** seç. Etkin tur devam eder, duraklatılmış tur bekler. Geçen süre korunur. Yeni toplam süre geçmiş süreden uzun olmalı. Odak turunda kısa ve uzun molaları ayrı ayarlayabilirsin. **Vazgeç** veya Esc değişiklikleri atar.
 
- `90`, `90:00` ve `1:30:00` aynı 90 dakikayı verir. En kısa süre 1 saniye, en uzun 24 saattir. Sağ tıkla kare veya geniş görünüm seç. Cam, Yumuşak, Dijital, Çan ve Sessiz seçenekleri bulunur. Çalma süresini bir kez, 10 saniye, 30 saniye veya durdurana kadar olarak ayarlayabilirsin. Ders odağında konuyu kaydet ve **Günlük** ile geçmişini incele. Uyurken veya uygulama kapalıyken ses çıkmaz. Zamanında çalışmayan alarm, Zamanlayıcı için en çok 60 saniye, Ders odağı için 5 saniye gecikmeyle çalışabilir. Uzun kesintiden sonra gözetimsiz çalışma turları eklenmez.
+ `90`, `90:00` ve `1:30:00` aynı 90 dakikayı verir. En kısa süre 1 saniye, en uzun 24 saattir. Cam, Yumuşak, Dijital, Çan ve Sessiz seçenekleri bulunur. Çalma süresini bir kez, 10 saniye, 30 saniye veya durdurana kadar olarak ayarlayabilirsin. Uyurken veya uygulama kapalıyken ses çıkmaz. Zamanında çalışmayan alarm, Zamanlayıcı için en çok 60 saniye, Ders odağı için 5 saniye gecikmeyle çalışabilir. Uzun kesintiden sonra gözetimsiz çalışma turları eklenmez.
+
+**Çalışma konusu.** Ders odağında sürenin üstündeki **Konu ekle** alanına tıkla veya **F2** tuşuna bas. Ne için çalıştığını yazıp Enter’a bas ya da son konularından birini seç. Sayaç çalışırken de değiştirebilirsin. Önceki süre eski konuda kalır, sonrası yeni konuya yazılır, geri sayım değişmez. **Konusuz** seçersen sonraki süre konusuz sayılır. Konu yazmak zorunda değilsin. Konusuz süre listelerde **Sınıflandırılmamış** adıyla görünür.
+
+Aynı ad her yerde aynı rengi alır. Büyük ve küçük harf fark etmez, baştaki, sondaki ve fazladan boşluklar silinir. Bunun dışındaki her fark yeni bir konudur. `CS 301` ile `cs 301` aynı, `CS301` ayrı konudur. Sekiz renk ve bunların sekiz çerçeveli hâli vardır. Hepsi doluysa yeni konu, 60 gündür çalışılmayan veya en uzun süredir bekleyen konunun rengini alır. Odak, Focus ve Nova gibi genel adlar konusuz sayılır.
+
+Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü konulara göre açar. Üstteki çubuk çalışma sıranı, satırlar her konunun toplamını gösterir. **‹**, **Bugün** ve **›** düğmeleriyle veya sol ve sağ ok tuşlarıyla gün değiştir, Esc ile kapat.
 
 **Sıcaklık.** Ekran kartının sıcaklığını ve fan hızını sürücüden, bilgisayarın ısıl bölgesini Windows’tan okur. Windows normal kullanıcıya işlemci sıcaklığını vermediği için kart onu göstermez. Sıcaklık paylaşılmıyorsa işlemci yükü görünür. Kart ekrandayken arka planda gizli bir PowerShell süreci çalışır, kart kapanınca o da kapanır.
 
@@ -84,6 +90,12 @@ Bu seçenek imzalı güncelleme kanalı içeren Windows paketlerinde görünür.
 
 **English** · Open **Settings → Check for updates** or right-click Orbit in the notification area. A small card opens in the corner when there is a new version. **What’s new** lists the changes, **Update now** installs the newest version and **Later** keeps the card away for a day. Running and paused timers continue in the new version. End a task session and save your edits first. If saving, verification or folder access fails, your update waits. Keep the recovery folder beside the app if reopening fails. Only packages with a trusted update key show this option.
 
+### Etkin kurulum sayımı
+
+Orbit günde, haftada ve ayda bir kez adı o dönem olan küçük bir dosyayı GitHub’dan ister. GitHub isteği sayar, proje sahibi yalnızca toplam sayıyı görür. Ad, hesap, cihaz kimliği, sürüm veya ayar gönderilmez. GitHub, her indirmede olduğu gibi isteğin IP adresini görür. Son sayılan üç ad ve seçimin `%LOCALAPPDATA%\Orbit\active-count.txt` dosyasında durur. **Ayarlar → Gizlilik → Etkin kurulum sayımına katıl** seçeneğinden kapatabilirsin. [Ne gönderilir, ne gönderilmez?](../Docs/Network.md#etkin-kurulum-sayımı)
+
+**English** · Once a day, a week and a month Orbit asks GitHub for a small file, and GitHub counts the request. No name, account, device number, version or setting is sent. GitHub sees the IP address of the request, as with every download. Turn it off in **Settings → Privacy → Take part in the count of active installations**.
+
 ## Yakınlar
 
 Sistem tepsisinden, **Arkadaşlar** menüsünden veya **Yakınlar → Yönet** ile eşleşme ekranına ulaşabilirsin. Yakınlar’da **Kodumu paylaş** ile davet oluştur veya **Daveti al** ile arkadaşının kodunu gir. İki cihazdaki doğrulama kodunu başka bir kanaldan karşılaştırıp eşleşmeyi onayla. Paylaşım her arkadaş için başlangıçta kapalıdır.
@@ -99,6 +111,7 @@ Kaynak kodundaki `Windows/tests/orbit` klasörü yerleşim, etkileşim, katalog 
 - Yerel testler kayıt kilidini, 40 ardışık düzenlemeyi, bozuk veri korumasını, 1.280 yerleştirme isteğini, farklı ekran ölçeklerini, klasörün ortaya taşınmasını, kaydırıcı ve süre çubuğu hareketlerini, çalışma geçmişini, medya ve kota yanıtlarını, 35 araç için 70 çizimi ve 41 kartın katalog önizlemesini sınar. `PlacementTest` 10 kartta 100 klasör hareketini, 50 dosya eklenmesini, geç veya eksik simge yanıtlarını, kilitleri, monitör değişimini, grup taşıma ve geri alma işlemlerini, farklı profillerde kayıtların yeniden açılmasını yapay verilerle sınar.
 - `InteractionTest` çalışan ve duraklatılmış sayaçları, raf işlemlerini, kart içi metin girişini ve saatlik tahminleri yapay verilerle sınar. `StudioTest` 48 görünümün köşelerini dört ölçekte, kategori düzenini beş pencere genişliğinde, hareketli önizlemeleri ve Windows simgesinin dokuz çözünürlüğünü denetler.
 - `RhythmTest` gece yarısını, yaz saati geçişini, iki çakışan çalışma aralığını, duraklamayı ve hedefin kaydedilememesini ayrı ayrı sınar. Uykuda ya da kilitliyken geçen süre, sistem olayı sağlanırsa dışarıda tutulur. Beş saniyeden uzun gözlem boşlukları da net süreye eklenmez. Zorla kapatmada kaydedilmemiş açık bölüm eksik kalabilir.
+- `StudyTopicsTest` konu adlarını, gün içindeki sırayı, renklerin dağıtımını, çalışırken konu değiştirmeyi, konu satırını ve günlük listeyi iki dilde sınar.
 - JAR’ın kendi kontrolü için `java -jar .\Orbit.jar --self-test .\kontrol.ok` çalıştır. Hedef dosya önceden var olmamalı. Başarılı çalışmada `OK` yazar. Bu test Windows görev çubuğunu, canlı Explorer oturumunu, gerçek alarm çıkışını, müzik oynatıcısını, dış servisleri veya gerçek hesap girişini sınamaz.
 
 

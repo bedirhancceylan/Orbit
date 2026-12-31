@@ -58,6 +58,11 @@ public final class TimeTest {
         b.reset(14000);
         check(b.laps().isEmpty() && b.value(15000)==0,"clear laps");
     }
+    /** Recorded and running time of one topic on one day. */
+    private static long net(TimeHistory history,LocalDate day,Collection<TimeModel> live,long now,String topic) {
+        return Rhythm.day(history,live,ZoneId.of("Europe/Istanbul"),day,now).pieces().stream()
+            .filter(p->topic.equals(p.topic())).mapToLong(StudyTopics.Piece::net).sum();
+    }
     private static void study(Path path) {
         TimeHistory history=new TimeHistory(path);
         Properties p=new Properties();
@@ -68,20 +73,20 @@ public final class TimeTest {
         long now=day.atTime(23,59).atZone(zone).toInstant().toEpochMilli();
         TimeModel focus=new TimeModel("pomodoro",p,history);
         focus.toggle(now);
-        check(history.totals(day,zone,List.of(focus),now+1000).get(focus.topic())==1000,"live history");
+        check(net(history,day,List.of(focus),now+1000,focus.topic())==1000,"live history");
         focus.toggle(now+30000);
         focus.toggle(now+40000);
         TimeModel restored=new TimeModel("pomodoro",p,history);
         check(restored.expire(now+130000).isPresent() && !restored.studying() && restored.running(),"auto-break");
-        check(history.totals(day,zone,List.of(),now).get(focus.topic())==50000,"midnight previous day");
+        check(net(history,day,List.of(),now+1000000,focus.topic())==50000,"midnight previous day");
         TimeHistory reloaded=new TimeHistory(path);
-        check(reloaded.totals(day.plusDays(1),zone,List.of(),now).get(focus.topic())==70000,"midnight next day");
+        check(net(reloaded,day.plusDays(1),List.of(),now+1000000,focus.topic())==70000,"midnight next day");
         check(reloaded.recent().equals(List.of("Bilgisayar ağları")),"subject persisted");
         restored.skip(now+140000);
         check(restored.studying() && restored.running(),"skip break");
         restored.expire(now+960000);
         check(!restored.running() && restored.phase()==3,"sleep does not invent hours");
-        check(history.totals(day.plusDays(1),zone,List.of(),now).get(focus.topic())==190000,"focus only");
+        check(net(history,day.plusDays(1),List.of(),now+1000000,focus.topic())==190000,"focus only");
         for(int i=0;i<4;i++) restored.skip(now+970000);
         check(restored.phase()==7 && restored.length()==900000,"long break");
         restored.skip(now+970000);
