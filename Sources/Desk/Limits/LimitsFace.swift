@@ -130,7 +130,9 @@ private struct ActiveLimitsFace:View {
           .onChange(of:native && visible,initial:true) { _,active in
               if !tile.isPreview {session.setVisible(refreshID,active)}
           }
-          .onDisappear {if native {session.setVisible(refreshID,false)}}
+          // The provider has already changed here. Asking it whether it is live
+          // would leave this session reading for a card that is gone.
+          .onDisappear {if !tile.isPreview {session.setVisible(refreshID,false)}}
           .alert(provider.signOutQuestion,isPresented:$confirmLogout) {
               Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
               Button(orbitText("Çıkış yap","Sign out"),role:.destructive){session.perform(.logout)}
