@@ -162,6 +162,9 @@ struct InkGapSettings:View {
             action(orbitText("Elle ekle","Add manually"),icon:"plus",primary:true) {begin()}
             action(orbitText("Takvim bağla","Connect calendar"),icon:"calendar") {page = .calendar}
         }
+        if let source=tile.desktop?.gapCopy(for:tile,at:now)?.card {
+            CampusCopyRow(tile:source,session:source.campus,now:now,warning:colors.warning,ink:colors.ink)
+        }
         if let problem {
             error(problem)
             Toggle(orbitText("Yalnız elle girdiklerim","Use manual entries only"),isOn:manualBinding)

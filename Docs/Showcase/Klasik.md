@@ -10,19 +10,19 @@
 
 | Saat ve sayaç | Geliştirme |
 | :---: | :---: |
-| <img src="assets/screens/katalog-saat-ve-sayac.webp" width="382" alt="Kronometre, Timer, Pomodoro ve saat görünümleri"> | <img src="assets/screens/katalog-gelistirme.webp" width="382" alt="Git, GitHub ve geliştirme araçları"> |
+| <img src="assets/screens/kart-gorunumu-m035.webp" width="320" alt="Kronometrede üç tur. Toplam 31,42 saniye."> | <img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Yerel Git durumu. feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya."> |
 
-*macOS · Katalogda saat ve geliştirme araçları · [Güncel görünüm listesi](../Catalog.md)*
+*macOS · Kronometre ve Yerel Git durumu · Örnek veriler · [Güncel görünüm listesi](../Catalog.md)*
 
 <a name="zaman"></a>
 
-**İnci ve Gece** · Kum saati, Mac’im ve Kır evi gibi kartların başlıkları ile müzik örneğindeki parça bilgileri kartın rengine uyar. Örneğin açık renkli bir kart seçtiğinde macOS koyu modda kalsa bile başlığı koyu renkte okuyabilirsin.
+**İnci ve Gece** · Kum saati, Mac’im, Kır evi ve Müzik sahnesi yazılarının rengini kartın görünümünden alır. **İnci**’de başlık, sayılar ve parça adı koyu, **Gece**’de açık renktedir. macOS’un açık veya koyu modu bunu değiştirmez.
 
 **Dünya haritası** · Yerel saatle başka bir şehrin saatini karşılaştır. İstanbul’da pazartesi sabahı New York’ta hâlâ pazar günüyse New York’un yanında **Dün** görünür. Erişilebilirlik etiketi günün tam tarihini içerir.
 
 ## Saatler ve çalışma
 
-<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç">
+<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç 5 dakikaya ayarlı. Altta 1, 3, 5, 10 ve 25 dakika düğmeleri var.">
 
 **Timer · macOS** · Sayaç hazırken süreye tıklayıp dakikayı ve alarmı ayarla. Örneğin 10 dakikalık bir tur sürerken **Sonraki süreyi düzenle** ile 5 dakika seçebilirsin. O anki geri sayım korunur. Sıfırladığında veya tur bittiğinde sonraki süre 5 dakika olur.
 

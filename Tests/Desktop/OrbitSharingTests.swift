@@ -117,7 +117,8 @@ final class OrbitSharingTests: XCTestCase {
         session.request(desktop,kind:.batteries,enabled:true,preview:false)
         session.request(hub,kind:.batteries,enabled:true,preview:false)
         await fulfillment(of:[first],timeout:2)
-        try await Task.sleep(for:.milliseconds(40))
+        // The sample is on its way to the main thread. A busy Mac needs more than a moment.
+        for _ in 0..<200 where session.snapshot == nil {try await Task.sleep(for:.milliseconds(10))}
         XCTAssertEqual(session.snapshot?.power.count,3)
         session.request(hub,kind:.batteries,enabled:false,preview:false)
         XCTAssertTrue(session.running)

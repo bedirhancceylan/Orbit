@@ -139,12 +139,8 @@ enum CatalogSpeech {
             return orbitText("Wi‑Fi bağlı. Bu Mac’in ağ adresi 192.0.2.18. Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
                              "Connected by Wi‑Fi. This Mac’s network address is 192.0.2.18. Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
         case "tool.pollen":
-            return orbitText("Rettenberg’de metreküp başına en yüksek polen sayıları. " +
-                             "25 Aralık’ta huş 38, çimen 6, kızılağaç 0. 26 Aralık’ta huş 34, çimen 4, kızılağaç 0. " +
-                             "27 Aralık’ta huş 22, çimen 8, kızılağaç 0.",
-                             "Peak pollen counts in Rettenberg, in grains per cubic meter. " +
-                             "December 25, birch 38, grass 6, alder 0. December 26, birch 34, grass 4, alder 0. " +
-                             "December 27, birch 22, grass 8, alder 0.")
+            return orbitText("Rettenberg’de metreküp başına en yüksek polen sayıları. ",
+                             "Peak pollen counts in Rettenberg, in grains per cubic meter. ")+pollen(format)
         case "tool.currencies":
             return orbitText("Örnek kurla 2,50 avro yaklaşık 2,85 ABD doları. 1 avro, 1,1389 ABD doları.",
                              "At the example rate, 2 euros and 50 cents is about 2.85 US dollars. 1 euro is 1.1389 US dollars.")
@@ -194,8 +190,9 @@ enum CatalogSpeech {
             return orbitText("Günün ne kadarı geçti. Saat "+time+".",
                              "How much of the day has passed. It is "+time+".")
         case "tool.breathe":
-            return orbitText("Kutu nefesi. Son 7 günde 11 dakika.",
-                             "Box breathing. 11 minutes in the last 7 days.")
+            let minutes=ClockMath.week(date).reduce(0){$0+CardSamples.count(.breathe,on:$1,at:date)}/60
+            return orbitText("Kutu nefesi. Son 7 günde \(minutes) dakika.",
+                             "Box breathing. \(minutes) minutes in the last 7 days.")
         case "ink.upcoming":
             return orbitText("Fizik dersi saat 14.30’da. 30 dakika kaldı.",
                              "Physics at 2:30 PM. 30 minutes left.")
@@ -227,8 +224,10 @@ enum CatalogSpeech {
             return orbitText("Adaptör 65 watt. Ekran 2560 çarpı 1440. USB çoğaltıcı saniyede 5 gigabit.",
                              "65-watt adapter, 2560 by 1440 display and 5-gigabit-per-second USB hub.")
         case "tool.timeMachine":
-            return orbitText("Time Machine son yedeği 29 Aralık saat 14.32’de aldı. Yeni yedeklemenin yüzde 63’ü tamamlandı.",
-                             "Last Time Machine backup on December 29 at 2:32 PM. Current backup 63 percent complete.")
+            guard let last=SystemPreview.sample(at:date).backup?.last else{return ""}
+            let stamp=format.date(last,template:"d MMMM")
+            return orbitText("Son Time Machine yedeği "+stamp+", saat "+format.time(last)+". Yeni yedeklemenin yüzde 63’ü tamamlandı.",
+                             "Last Time Machine backup on "+stamp+" at "+format.time(last)+". Current backup 63 percent complete.")
         case "tool.speedTest":
             return orbitText("İndirme hızı saniyede 82,4 megabit, yükleme hızı 18,7 megabit. Gecikme 16 milisaniye.",
                              "Download speed 82.4 megabits per second. Upload speed 18.7 megabits per second. Latency 16 milliseconds.")
@@ -269,8 +268,8 @@ enum CatalogSpeech {
             return orbitText("example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. Son 24 aralıkta 22 kontrol yapıldı, biri hatalı.",
                              "example.org is responding and answered in 120 milliseconds. 22 checks in the last 24 intervals, 1 failed.")
         case "tool.terminal":
-            return orbitText("Takvim, Ocak 2027.",
-                             "Calendar for January 2027.")
+            return orbitText("Takvim, Aralık 2026.",
+                             "Calendar for December 2026.")
         case "tool.revenue":
             return orbitText("Net gelir 75 lira. Brüt 100, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.",
                              "Net revenue 75 Turkish lira. 100 gross, 25 refunded. The columns run from December 3 to December 17.")
@@ -293,8 +292,8 @@ enum CatalogSpeech {
             return orbitText("Üç dosya. Taslak.pdf, Deney.csv ve Kıyı.jpg.",
                              "Three files. Draft.pdf, Data.csv and Coast.jpg.")
         case "tool.dropTools":
-            return orbitText("Yüzde 50 ölçekte 2400 çarpı 1800 pikselden 1200 çarpı 900 piksele.",
-                             "At 50 percent scale, 2400 by 1800 pixels becomes 1200 by 900.")
+            return orbitText("Uzun kenar 1200 piksele iniyor. Görsel 2400 çarpı 1800 pikselken 1200 çarpı 900 oluyor.",
+                             "The longer side becomes 1200 pixels. The image goes from 2400 by 1800 to 1200 by 900.")
         case "tool.photos":
             return orbitText("12 fotoğrafın üçüncüsü. Gün batımında gölde bir yelkenli.",
                              "Photo 3 of 12. A sailboat on a lake at sunset.")
@@ -340,8 +339,10 @@ enum CatalogSpeech {
             return orbitText("Bugün toplam 2 saat 15 dakika. Draft 1 saat 12 dakika, Sketch 45 dakika, Read 18 dakika.",
                              "2 hours and 15 minutes today. Draft, 1 hour and 12 minutes. Sketch, 45 minutes. Read, 18 minutes.")
         case "tool.water":
-            return orbitText("Bugün 5 bardak su kaydedildi.",
-                             "5 glasses of water logged today.")
+            let glasses=CardSamples.count(.water,on:date,at:date)
+            let goal=CardSamples.options(.water,now:date)["goal"] ?? ""
+            return orbitText("Bugün \(glasses) bardak su kaydedildi. Hedef \(goal) bardak.",
+                             "\(glasses) glasses of water logged today. The goal is \(goal) glasses.")
         case "tool.calculator":
             return orbitText("200’e yüzde 10 eklenince sonuç 220.",
                              "Adding 10 percent to 200 gives 220.")
@@ -362,5 +363,19 @@ enum CatalogSpeech {
                              "68 percent of the five-hour allowance and 42 percent of the seven-day allowance remain.")
         default:return ""
         }
+    }
+
+    /// The days and the first three plants of the table, from its own values.
+    private static func pollen(_ format:OrbitFormat)->String {
+        guard let reading=SourceExamples.reading(.pollen) else{return ""}
+        let today=PlaceDay.today(PlaceExample.moment,in:reading.zone)
+        return reading.plantDays.indices.map{column->String in
+            let name=PlaceDay.name(reading.plantDays[column],first:reading.plantDays.first,today:today,long:true,format:format)
+            let counts=reading.plants.prefix(3).compactMap{plant->String? in
+                guard let amount=plant.amounts[column] else{return nil}
+                return (format.english ? plant.labelEN:plant.labelTR).lowercased(with:format.locale)+" "+format.number(amount)
+            }
+            return name+(format.english ? ", ":" ")+counts.joined(separator:", ")+"."
+        }.joined(separator:" ")
     }
 }

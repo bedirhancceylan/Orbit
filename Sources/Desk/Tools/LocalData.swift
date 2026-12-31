@@ -97,18 +97,30 @@ struct LocalRevenue {
         let usesUTC=date.map {fields[$0]=="created (utc)"} ?? false
         timestamp.timeZone=usesUTC ? .gmt:calendar.timeZone
         timestamp.dateFormat="yyyy-MM-dd HH:mm:ss"
+        // 1,234 in this file can be 1234 or 1.234. Another amount such as 12,50
+        // proves the sign, otherwise the line is reported and never guessed.
+        let sign = separator == ";" ? "." : ","
+        func matches(_ text:String,_ pattern:String)->Bool {text.range(of:pattern,options:.regularExpression) != nil}
+        let proven = rows.dropFirst().contains {record in
+            guard record.fields.indices.contains(amount) else{return false}
+            return matches(record.fields[amount].trimmingCharacters(in:.whitespacesAndNewlines),
+                           "^[+-]?(0|[0-9]{4,18})[\(sign)][0-9]{1,8}$|^[+-]?[0-9]{1,3}[\(sign)]([0-9]{1,2}|[0-9]{4,8})$")
+        }
+        let thousandths:Set<String> = ["BHD","IQD","JOD","KWD","LYD","OMR","TND"]
         for record in rows.dropFirst() {
             let row=record.fields
             func cell(_ i:Int?) -> String {
                 guard let i, row.indices.contains(i) else { return "" }
                 return row[i].trimmingCharacters(in:.whitespacesAndNewlines)
             }
-            let source = cell(amount).replacingOccurrences(of:",",with:".")
+            let written = cell(amount)
+            let source = written.replacingOccurrences(of:",",with:".")
             let code = cell(currency).uppercased()
+            let unclear = !proven && !thousandths.contains(code) && matches(written,"^[+-]?[1-9][0-9]{0,2}[\(sign)][0-9]{3}$")
             let rawDate=cell(date)
             let day=rawDate.isEmpty ? nil:internet.date(from:rawDate) ?? precise.date(from:rawDate)
                 ?? (rawDate.count==10 ? format.date(from:rawDate):timestamp.date(from:rawDate))
-            guard rawDate.isEmpty || day != nil,row.count<=fields.count,source.range(of:#"^[+-]?[0-9]{1,18}(\.[0-9]{1,8})?$"#,options:.regularExpression) != nil,
+            guard !unclear,rawDate.isEmpty || day != nil,row.count<=fields.count,source.range(of:#"^[+-]?[0-9]{1,18}(\.[0-9]{1,8})?$"#,options:.regularExpression) != nil,
                   code.isEmpty || code.range(of:#"^[A-Z]{3}$"#,options:.regularExpression) != nil,
                   let number = Decimal(string:source,locale:locale) else {
                 if result.firstIssue==nil {result.firstIssue=record.line}

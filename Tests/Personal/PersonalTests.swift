@@ -16,6 +16,28 @@ final class PersonalTests:XCTestCase {
         XCTAssertNotEqual(model.progress,model.sun)
     }
 
+    @MainActor func testDayAndClockCardsKeepTheChosenCity() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        for id in [PanelID.day, .clock] {
+            let card = desk.draft(id)
+            card.dayPlace.wrappedValue = "Asia/Shanghai#Beijing"
+            XCTAssertEqual(card.options["pZone"], "Asia/Shanghai")
+            let reopened = Tile(card.record)
+            XCTAssertEqual(reopened.dayPlace.wrappedValue, "Asia/Shanghai#Beijing")
+            let model = PersonalDateModel(date: PersonalSamples.target, preview: false, options: reopened.options)
+            XCTAssertEqual(model.calendar.timeZone.identifier, "Asia/Shanghai")
+            OrbitLanguage.english = false
+            XCTAssertEqual(model.zoneLabel, "Pekin")
+            OrbitLanguage.english = true
+            XCTAssertEqual(model.zoneLabel, "Beijing")
+            reopened.dayPlace.wrappedValue = ""
+            XCTAssertNil(reopened.options["pZone"])
+            XCTAssertNil(reopened.options["pCity"])
+        }
+    }
+
     func testClockDateRolloverAndEnd() {
         let current = PersonalSamples.target
         let model = PersonalDateModel(date:current, preview:false,options:["pZone":"America/New_York","12h":"1","pTarget":String(current.timeIntervalSince1970)])

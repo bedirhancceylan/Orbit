@@ -12,7 +12,7 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 
 [Ders Odak](Showcase/cards/02-ders-odak.md) · [Timer ayarları](Showcase/Arayuz.md)
 
-<img src="Showcase/assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak kartında fizik çalışmasının bitmesine 14 dakika 36 saniye var.">
+<img src="Showcase/assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak kartında serbest odak için 25 dakika hazır. Altta Başlat düğmesi var.">
 
 ## Konular ve geçmiş
 

@@ -38,4 +38,15 @@ final class ClockMapDayTests:XCTestCase {
         XCTAssertNil(ClockMapDay(at:summer,in:newYork,relativeTo:.gmt).badge)
         XCTAssertEqual(ClockMapDay(at:winter,in:newYork,relativeTo:.gmt).difference,-1)
     }
+
+    /// Rows of dots once ran across the oceans wherever a corner of a coast lay on a row.
+    func testTheOceansStayEmpty() {
+        let land = Set(ClockEarth.land.map { [$0.0,$0.1] })
+        for sea in [[32,-40],[20,-40],[8,-32],[-16,-20],[-16,-120],[20,-152],[-32,-120],[8,60]] {
+            XCTAssertFalse(land.contains(sea),"\(sea)")
+        }
+        for shore in [[40,32],[52,12],[40,-100],[-24,132],[-12,-60],[8,20],[36,136]] {
+            XCTAssertTrue(land.contains(shore),"\(shore)")
+        }
+    }
 }

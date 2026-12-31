@@ -64,7 +64,7 @@ final class DeskPanel: NSPanel {
     private weak var trackingSlider:DeskSlider?
     private var ownsSliderGesture=false
     private func slider(at point:CGPoint)->DeskSlider? {
-        inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
+        tile.covered ? nil:inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
     }
     let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
     let commandAreas=NSHashTable<WorkCommandArea>.weakObjects()
@@ -146,6 +146,26 @@ final class DeskPanel: NSPanel {
         if let shade { removeChildWindow(shade); shade.orderOut(nil); shade.contentView=nil; shade.close(); self.shade = nil }
         contentView = nil
         close()
+    }
+    /// Popovers and questions of a card are windows of their own. They stay open
+    /// but out of sight, so a text that is half written there is not lost.
+    private let coveredWindows=NSHashTable<NSWindow>.weakObjects()
+    func refreshCover() {
+        if tile.covered {
+            func own(_ window:NSWindow)->[NSWindow] {
+                ((window.childWindows ?? [])+window.sheets).filter{$0 !== shade}.flatMap{[$0]+own($0)}
+            }
+            let open=own(self)
+            // What is typed from now on must not land in one of them.
+            if open.contains(where:\.isKeyWindow) {makeKey()}
+            open.forEach {coveredWindows.add($0)}
+        }
+        for window in coveredWindows.allObjects {
+            window.alphaValue=tile.covered ? 0:1
+            window.ignoresMouseEvents=tile.covered
+            window.setAccessibilityHidden(tile.covered)
+        }
+        if !tile.covered {coveredWindows.removeAllObjects()}
     }
     // Use a non-interactive child only for the feathered pixels outside the hit box.
     private func updateShadow() {
@@ -286,6 +306,7 @@ final class DeskPanel: NSPanel {
     /// A drag across an ordinary button moves the card. Native controls whose
     /// value itself is dragged must receive their mouse-down immediately.
     private func tracksContent(_ event:NSEvent)->Bool {
+        if tile.covered {return false}
         let scroll=event.type == .scrollWheel
         // These modifiers are explicit instructions to move/select the widget.
         // A previous selection on its own must never steal input from a control.
@@ -365,6 +386,8 @@ final class DeskPanel: NSPanel {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
             return
+        // A field below the cover may still have the focus.
+        case .keyDown where tile.covered:return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
             abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
             desk?.stack(for:tile.id) != nil && !tracksContent(event):
@@ -428,6 +451,13 @@ final class DeskPanel: NSPanel {
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {
         let m = NSMenu()
+        if tile.covered {
+            m.command(orbitText("Kişisel kartları geri getir","Show private cards"),symbol:"rectangle.on.rectangle") { [weak self] in self?.desk?.setCovering(false) }
+            addCoverChoice(m)
+            m.addItem(.separator())
+            m.command(orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")) { [weak self] in self?.desk?.toggleVisibility() }
+            return m
+        }
         if let point,desk?.writable != false,
            let area=commandAreas.allObjects.filter({$0.window === self && $0.contains(point)}).min(by:{$0.bounds.height*$0.bounds.width<$1.bounds.height*$1.bounds.width}) {
             m.autoenablesItems=false
@@ -461,6 +491,7 @@ final class DeskPanel: NSPanel {
             guard let self else{return}
             desk?.setPositionLocked(tile,!tile.locked)
         }
+        addCoverChoice(m)
         if let (mode,title)=tile.availableMode {
             let modes=m.child(orbitText("Mod","Mode"))
             modes.autoenablesItems=false
@@ -520,6 +551,13 @@ final class DeskPanel: NSPanel {
         m.command(orbitText("Her yerden sil…","Delete from all profiles…")) { [weak self] in if let self { desk?.remove(tile) } }
         return m
     }
+    private func addCoverChoice(_ menu:NSMenu) {
+        guard !tile.isPreview else{return}
+        menu.command(orbitText("Sunumda ört","Cover while presenting"),checked:tile.coversWhilePresenting) { [weak self] in
+            guard let self else{return}
+            desk?.setCovers(tile,!tile.coversWhilePresenting)
+        }
+    }
     func edit() { desk?.show(tile) }
     func moveTile() { desk?.beginPlacement(tile) }
 }
@@ -554,6 +592,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @MainActor private var community:Community? {
         didSet {
             oldValue?.circle.resampleCounters=nil
+            community?.hidesNames={ [weak self] in self?.isCovering == true }
             community?.circle.resampleCounters={ [weak self] in
                 guard let self,!self.quitting,!self.isDesktopIdle else{return}
                 // Read the tracked set once, including hidden stopwatches. Do
@@ -588,6 +627,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var hubIsVisible:Bool {hub?.isVisible==true}
     var prior:NSRunningApplication?
     let hotkeys=OrbitKeys()
+    let coverKeys=OrbitKeys(0x4F524243)
     var itemsByID=[UUID:Tile]()
     var timed=[UUID:Tile]()
     var editStart:OrbitProfile?
@@ -766,6 +806,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         guard saveIssue==nil else {return}
         do {
             if let archive=try file.load() {
+                let leftOut=file.leftOut,newer=file.savedByNewerBuild
                 // Verify migration before display-dependent placement, clock reconciliation or
                 // reading an old timer could change a single field in the recovered records.
                 if archive.version == 1 && archive.quarantine == nil {
@@ -777,7 +818,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                     }
                 }
                 loadArchive(archive)
-                if writable && !timed.isEmpty {scheduleSave()}
+                if writable && !leftOut.isEmpty {
+                    message=orbitText("Bu Orbit düzenin bazı parçalarını okuyamadı ve ayırdı: \(LayoutPart.list(leftOut)). Geri kalan her şey açıldı. Özgün dosya aynı klasörde, adı layout.json.unread ile başlayan bir kopyada kalır.",
+                                      "This Orbit could not read some parts of the layout and set them aside: \(LayoutPart.list(leftOut)). Everything else is open. The original file stays in the same folder as a copy whose name starts with layout.json.unread.")
+                }
+                else if writable && newer {
+                    message=orbitText("Bu düzeni daha yeni bir Orbit kaydetti. Bu sürümün tanımadığı ayarlar yeni kayıtlarda yer almaz. Özgün dosya aynı klasörde, adı layout.json.newer ile başlayan bir kopyada kalır.",
+                                      "A newer Orbit saved this layout. Settings that this version does not know will be missing from new saves. The original file stays in the same folder as a copy whose name starts with layout.json.newer.")
+                }
+                if writable && (!timed.isEmpty || !leftOut.isEmpty) {scheduleSave()}
             } else {
                 // A vanished source is not permission to replace unreadable data.
                 guard failure==nil else {return}
@@ -804,7 +853,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         items.removeAll();itemsByID.removeAll();timed.removeAll()
         // A legacy archive without preferences inherited glass at creation.
         // Only genuinely new boards use the new dark default.
+        let covering=isCovering
         preferences=archive.preferences ?? Preferences(style:.liquid)
+        // Reading the file again is no command to show what is covered.
+        if covering {preferences.coverPrivate=true}
         if protectDesktopColumns && preferences.avoidDesktopIcons == false {
             iconProtection.configureColumns(preferences.reserveColumns != false,displays:NSScreen.screens.map(\.visibleFrame))
         }
@@ -813,7 +865,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         focus.restore(archive.focus ?? FocusArchive())
         recoveredCount=archive.quarantine?.count ?? 0
         writable = !readingOnly && recoveredCount==0
-        failure=writable ? nil : orbitText("Ayrılan kayıt sayısı · ","Isolated records · ")+String(recoveredCount)
+        failure=writable ? nil : orbitText("Okunamayan kart sayısı: \(recoveredCount). Dosya olduğu gibi duruyor ve değişiklikler kaydedilmiyor. Orbit’i güncellemek yardımcı olabilir.",
+                                             "Cards that cannot be read: \(recoveredCount). The file stays as it is and changes are not saved. Updating Orbit may help.")
         let restoredAt=focus.now()
         let running=archive.items.filter { row in
             if row.kind.isTimer {return row.timer.running && (row.timer.remaining(at:restoredAt)>0 || row.options["orbitMode"]=="focus")}
@@ -863,21 +916,24 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         DistributedNotificationCenter.default().removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
-        hotkeys.stop()
+        hotkeys.stop();coverKeys.stop()
         displayRetry?.cancel();ticker?.invalidate()
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         if !discardOnQuit {flush()}
         MainActor.assumeIsolated {closeWidgets()}
+        MainActor.assumeIsolated {closeSessions()}
+        closeHub()
+        panels.values.forEach{$0.dispose()}
+        if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if let status {NSStatusBar.system.removeStatusItem(status)}
+    }
+    @MainActor private func closeSessions() {
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()
             if tile.panel == .three {tile.studySession.shutdown()}
         }
-        closeHub()
-        panels.values.forEach{$0.dispose()}
-        if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        if let status {NSStatusBar.system.removeStatusItem(status)}
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -933,6 +989,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         })
         windowMenu.addItem(.separator())
         windowMenu.command(orbitText("Orbit kataloğu","Orbit catalog")) { [weak self] in self?.bringBackCatalog() }
+        let cover=windowMenu.command(orbitText("Kişisel kartları ört veya geri getir","Cover or show private cards")) { [weak self] in self?.toggleCovering() }
+        cover.keyEquivalent="p"
+        cover.keyEquivalentModifierMask=[.command,.shift]
         windowMenu.command(orbitText("Açılışı yeniden oynat","Replay introduction")) { [weak self] in
             self?.show(preserveSelection:true,animateLaunch:true)
         }
@@ -965,14 +1024,16 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
         if !items.isEmpty {
             let list=menu.child(orbitText("Kart ayarları","Card settings"))
+            list.autoenablesItems=false
             for item in items {
                 let suffix=item.kind.isTimer ? "   "+item.timer.display(at:.now):""
-                list.command(item.modeTitle+suffix,symbol:item.kind.icon){[weak self] in self?.show(item)}
+                list.command(item.shownTitle+suffix,symbol:item.kind.icon){[weak self] in self?.show(item)}.isEnabled = !item.covered
             }
         }
         menu.command(arranging ? orbitText("Bitti","Done"):orbitText("Masaüstünü düzenle","Edit desktop"),symbol:"rectangle.dashed") { [weak self] in self?.toggleEditing() }
         if board.undo != nil {menu.command(orbitText("Son düzeni geri al","Undo layout")) { [weak self] in self?.undoLayout() }}
         menu.command(preferences.hidden ? orbitText("Kartları göster","Show cards"):orbitText("Kartları gizle","Hide cards"),symbol:preferences.hidden ? "eye":"eye.slash"){ [weak self] in self?.toggleVisibility() }
+        addCoverCommands(to:menu)
         let appearance=menu.child(orbitText("Görünüm","Appearance"))
         let style = appearance.child(orbitText("Varsayılan stil","Default style"))
         for value in Finish.surfaces {
@@ -1159,6 +1220,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func track(_ tile:Tile,restoring:Bool) {
         if !restoring { applyConnectionDefaults(tile) }
         tile.desktop=self
+        // Before its window exists, so not even the first picture shows it.
+        tile.covered=mustCover(tile)
         itemsByID[tile.id]=tile
         if tile.kind.isSessionCounter {timed[tile.id]=tile}
         items.append(tile)
@@ -1166,6 +1229,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         var lastLocked=tile.locked
         changes[tile.id]=tile.objectWillChange.debounce(for:.milliseconds(3),scheduler:DispatchQueue.main).sink { [weak self,weak tile] _ in
             guard let self,let tile,hasStarted,!quitting,item(tile.id) === tile else{return}
+            // Another view of the card can be a private one.
+            refreshCover(tile)
             let lockChanged=lastLocked != tile.locked
             lastLocked=tile.locked
             if let panel=panels[tile.id],panel.needsLayoutUpdate,!panel.partOfDrag,!panel.hasDrag {
@@ -1277,6 +1342,39 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         retryingSave=true
         save()
     }
+    private var mayChoose:Bool {writable && hasStarted && !quitting && !discardOnQuit && writerTicket==nil && saveIssue == .conflict}
+    /// After a conflict only the person knows which desk is the right one.
+    /// This one keeps the desk on screen, the changed file stays as a copy.
+    func keepScreen() {
+        guard mayChoose else{return}
+        do {try file.overrule(snapshot());finishWrite(nil)}
+        catch {finishWrite(error as? LayoutFile.Problem ?? .temporary)}
+    }
+    /// The other choice. The desk on screen is written as a copy before the
+    /// changed file takes its place. Without that copy nothing happens.
+    func openChangedFile()->LayoutFile.Problem? {
+        guard mayChoose else{return nil}
+        finishEditing(cancel:false)
+        do {try file.keepBeside(snapshot())}
+        catch {return error as? LayoutFile.Problem ?? .temporary}
+        MainActor.assumeIsolated {closeSessions()}
+        editing=nil
+        saveIssue=nil;failure=nil
+        restore()
+        tick()
+        return nil
+    }
+    /// Only offered while the layout cannot be opened for editing.
+    func useBackup(_ backup:LayoutFile.Backup)->LayoutFile.Problem? {
+        guard isReadOnly,!quitting,saveIssue==nil else{return nil}
+        do {try file.adopt(backup)}
+        catch {return error as? LayoutFile.Problem ?? .temporary}
+        MainActor.assumeIsolated {closeSessions()}
+        failure=nil
+        restore()
+        tick()
+        return nil
+    }
     private func finishWrite(_ issue:LayoutFile.Problem?) {
         // A completed focus card must see the last writer finish even when
         // there was no preceding error or retry to publish a change.
@@ -1309,7 +1407,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
 
     func approveExit(discard:()->Bool)->Bool {
         guard writable,hasStarted else{return true}
-        if saveIssue==nil || retryingSave {flush()}
+        // The reason of an earlier failure may be gone. Try before asking.
+        flush()
         guard saveIssue != nil else{return true}
         guard discard() else{return false}
         discardOnQuit=true
@@ -1317,17 +1416,23 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
 
     @MainActor private func confirmDiscardOnExit()->Bool {
-        let alert=NSAlert()
+        let alert=NSAlert(),undecided=saveIssue == .conflict
         alert.alertStyle = .warning
         alert.messageText=orbitText("Değişiklikler kaydedilemedi","Changes not saved")
-        alert.informativeText=orbitText("Çıkarsan son kayıttan sonraki değişiklikler kaybolacak.",
-                                        "If you quit, changes since the last save will be lost.")
+        alert.informativeText=undecided
+            ? orbitText("Düzen dosyası başka bir yerde değişti. Hangi düzenin kalacağını seçmek için geri dön. Şimdi çıkarsan ekrandaki değişiklikler kaybolacak.",
+                        "The layout file changed elsewhere. Go back to choose which desk stays. If you quit now, the changes on screen will be lost.")
+            : orbitText("Çıkarsan son kayıttan sonraki değişiklikler kaybolacak.",
+                        "If you quit, changes since the last save will be lost.")
         let cancel=alert.addButton(withTitle:orbitText("Geri dön","Go back"))
         cancel.keyEquivalent="\r"
         let discard=alert.addButton(withTitle:orbitText("Kaydetmeden çık","Quit without saving"))
         discard.hasDestructiveAction=true
         discard.keyEquivalent=""
-        return alert.runModal() == .alertSecondButtonReturn
+        if alert.runModal() == .alertSecondButtonReturn {return true}
+        // The choice is in the catalog, which may be closed.
+        if undecided {bringBackCatalog()}
+        return false
     }
 }
 

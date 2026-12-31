@@ -15,6 +15,10 @@ struct ClockRun {
         ClockMath.duration(offset + max(0, anchor.map { now.timeIntervalSince1970 - $0 } ?? 0))
     }
 
+    /// Whole seconds for a card that is drawn once a second. The late start of a
+    /// tick must not skip one of them, because a reminder can stand on it.
+    func seconds(_ now: Date) -> Int { Int(elapsed(ClockMath.second(now))) }
+
     func toggle(_ now: Date, options: inout [String: String]) {
         options["elapsed"] = String(elapsed(now))
         options["anchor"] = running ? nil : String(now.timeIntervalSince1970)
@@ -67,6 +71,9 @@ enum ClockMath {
         (0...1e12).contains(seconds) ? seconds : 0
     }
 
+    /// The start of this second.
+    static func second(_ date: Date) -> Date { Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)) }
+
     static func timestamp(_ raw: String?) -> TimeInterval? {
         guard let raw, let stamp = Double(raw),
               (-62_135_596_800...253_402_300_799).contains(stamp) else { return nil }
@@ -78,8 +85,13 @@ enum ClockMath {
         return date.timeIntervalSince(interval.start) / interval.duration
     }
 
+    /// Whole hundredths that have passed. A stored 0.29 is 28.999… after the multiplication.
+    static func hundredths(_ seconds: TimeInterval) -> Int {
+        Int((duration(seconds) * 100 + 0.000_1).rounded(.down))
+    }
+
     static func stopwatch(_ seconds: TimeInterval) -> String {
-        let cs = Int((duration(seconds) * 100).rounded(.down))
+        let cs = hundredths(seconds)
         return String(format: "%02ld:%02ld.%02ld", cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
@@ -142,6 +154,10 @@ struct ClockSun {
         let halfDay = acos(value) / Self.degree * 240
         return DateInterval(start: noon.addingTimeInterval(-halfDay), duration: halfDay * 2)
     }
+
+    /// For a date without sunrise. The same height as above decides, because
+    /// at the edge of the polar day the midnight sun stands just below zero.
+    func staysUp(_ lat: Double, _ lon: Double) -> Bool { elevation(lat, lon) > -0.833 }
 }
 
 struct ClockBreath {

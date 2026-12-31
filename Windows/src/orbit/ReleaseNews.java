@@ -12,7 +12,12 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
-        Mac’te Ağ trafiği, Geri sayım ve Boşluğum kartları aynı hareketi çok daha az işlemciyle çiziyor | On the Mac, Network Traffic, Countdown and Focus Window draw the same motion with far less processor time
+        Mac’te görevine tahmini süre yaz, Nova boş zamanına sığanı ya da uzun işin ilk bölümünü önersin | On the Mac, give a task an estimated time and Nova offers what fits your free time, or the first part of a longer one
+        Mac’te kampüs servisi yetişemeyeceğin sefer yerine sıradakini gösteriyor | On the Mac, the campus shuttle skips a departure that you can no longer reach
+        Mac’te yedi günden eski takvim dosyası Sıradaki kartında tarihiyle görünüyor, basınca yenisini seçiyorsun | On the Mac, Upcoming shows the date of a calendar file older than seven days, and a press lets you choose the new one
+        Mac’te Dünya saatleri, Günün akışı ve Ortak Saat, Windows’ta Dünya saati Ankara, Pekin, Münih gibi şehirleri kendi adıyla buluyor | The world clock, and on the Mac Day Progress and Time Overlap too, find cities like Ankara, Beijing or Munich by their own names
+        Mac’te hava, borsa, haber, not, dosya ve geliştirici kartları baştan çizildi, en önemli bilgi ilk bakışta okunuyor | On the Mac, the weather, money, news, note, file and developer cards are drawn anew, and what matters most is read at a glance
+        Mac’te kartlar aynı hareketi çok daha az işlemciyle çiziyor, en çok Ağ trafiği, Nova, Geri sayım ve AI limitleri | On the Mac, cards draw the same motion with far less processor time, most of all Network Traffic, Nova, Countdown and AI limits
         Windows’ta dosya rafı her dosyanın kendi simgesini gösteriyor ve yerinde olmayanı söylüyor | On Windows, the file shelf shows the icon of every file and tells you which one is no longer in its place
         Windows’ta Metin karşılaştır bütün farkları buluyor, oklarla birinden diğerine geçiyorsun | On Windows, Compare text finds every difference and the arrows take you from one to the next
         Windows’ta şehir, renk, birim ve tarih kartın üstünde seçiliyor, listeden kaldırdığını Geri al ile geri getirebiliyorsun | On Windows you choose cities, colors, units and dates on the card itself, and Undo brings back what you removed from a list

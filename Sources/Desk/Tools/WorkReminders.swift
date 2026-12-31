@@ -49,9 +49,11 @@ struct WorkReminders:View {
     @State private var token:Any?
     @State private var generation=UUID()
     @State private var now=Date.now
+    @Environment(\.catalogSampleTime) private var sampleTime
 
     var body:some View {
-        ReminderFace(phase:example ? .open:phase ?? .closed(access),items:example ? CardSamples.reminders():items,now:now,example:example,
+        let shown=example ? sampleTime ?? now:now
+        ReminderFace(phase:example ? .open:phase ?? .closed(access),items:example ? CardSamples.reminders(now:shown):items,now:shown,example:example,
                      // macOS can still be asking the person. Nothing is read until the answer.
                      loading:loading && store != nil,question:question,chosen:$chosen,byPriority:$byPriority,notice:$notice,act:perform)
             .listMoment($now,next:ReminderOrder.nextMoment(items,after:now),live:!example && store != nil)

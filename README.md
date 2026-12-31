@@ -25,7 +25,7 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/boslugum.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m114.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova — Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat."></picture></a><br>
+      <a href="Docs/Showcase/cards/boslugum.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m114.webp" width="352" alt="Nova — Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat."></a><br>
       <strong><a href="Docs/Showcase/cards/boslugum.md">Nova</a></strong><br>
       Takviminde boş kalan süreyi gör ve o aralığa sığan bir tur başlat.
     </td>
@@ -54,12 +54,12 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/MuzikDenetimi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m088.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m088.webp" width="352" alt="Müzik denetimi — Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle."></picture></a><br>
+      <a href="Docs/Showcase/MuzikDenetimi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m088.webp" width="352" alt="Müzik denetimi — Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle."></a><br>
       <strong><a href="Docs/Showcase/MuzikDenetimi.md">Müzik denetimi</a></strong><br>
       Parçayı ileri veya geri sararken bandın makaralar arasında geçişini izle.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/cards/metin-mercegi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m115.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m115.webp" width="352" alt="Metin Merceği — Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala."></picture></a><br>
+      <a href="Docs/Showcase/cards/metin-mercegi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m115.webp" width="352" alt="Metin Merceği — Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala."></a><br>
       <strong><a href="Docs/Showcase/cards/metin-mercegi.md">Metin Merceği</a></strong><br>
       Mac’inde taranmış bir PDF’den istediğin paragrafı yeniden yazmadan kopyala.
     </td>
@@ -136,7 +136,7 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
 <table>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/GununAkisi.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m006.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör."></picture></a><br>
+      <a href="Docs/Showcase/GununAkisi.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m006.webp" width="352" alt="Günün akışı — Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör."></a><br>
       <strong><a href="Docs/Showcase/GununAkisi.md">Günün akışı</a></strong><br>
       Gün boyunca değişen nehir manzarasında gece yarısına kalan süreyi gör.
     </td>
@@ -148,7 +148,7 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Clock.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m097.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></picture></a><br>
+      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></a><br>
       <strong><a href="Docs/Clock.md">Ay evreleri</a></strong><br>
       Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör.
     </td>

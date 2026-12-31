@@ -95,17 +95,18 @@ struct SiteChecks {
 
     let samples: [DevSiteHistory.Sample?]
     private let good: [Int]
+    let lastGood: Date?
 
     init(_ history: DevSiteHistory) {
         samples = history.samples
         good = history.samples.compactMap { $0 }.filter(\.success).compactMap(\.latency)
+        lastGood = history.lastSuccess
     }
 
     /// A check that this Mac could not send is no check of the site.
     private var answers: [SiteAnswer] { samples.compactMap { $0.map(SiteAnswer.init) }.filter { $0.tone != .unchecked } }
     var count: Int { answers.count }
     var failed: Int { answers.filter { $0.tone == .bad }.count }
-    var lastGood: Date? { samples.compactMap { $0 }.last(where: \.success)?.date }
 
     /// The usual time, from three answers on.
     var usual: Int? { good.count < 3 ? nil : Self.median(good) }

@@ -31,7 +31,7 @@ struct DevUptimeTile: View {
         .task(id: session.id) { await watch() }
         .onChange(of: session.history.latest.map { SiteAnswer($0).word }) { old, new in
             // A check without news is not read aloud.
-            guard !tile.isPreview, old != nil, let new else { return }
+            guard !tile.isPreview, !tile.covered, old != nil, let new else { return }
             AccessibilityNotification.Announcement(SiteFace.host(session.source) + ", " + new).post()
         }
     }

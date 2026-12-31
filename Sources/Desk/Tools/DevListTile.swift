@@ -10,6 +10,7 @@ struct DevListTile: View {
     /// Only in memory, until something is typed or the card closes.
     @State private var forgotten: String?
     @State private var now = Date.now
+    @Environment(\.catalogSampleTime) private var sampleTime
 
     init(tile: Tile) {
         self.tile = tile
@@ -17,8 +18,14 @@ struct DevListTile: View {
     }
     private var saved: String? { tile.options["publicSource"] }
 
+    /// The days of an example count back from the moment of the catalog.
+    private var example: DevListState? {
+        guard tile.showsExample, let sampleTime else { return nil }
+        return DevListState(tile.kind, example: CardSamples.source(tile.kind, now: sampleTime))
+    }
+
     var body: some View {
-        DevListFace(state: state, now: now, example: tile.showsExample, address: $address, saved: saved != nil, error: problem?.errorDescription,
+        DevListFace(state: example ?? state, now: example == nil ? now : sampleTime ?? now, example: tile.showsExample, address: $address, saved: saved != nil, error: problem?.errorDescription,
                     forgotten: forgotten != nil, act: perform)
             .tint(WorkInk.ice)
             .disabled(tile.desktop?.writable == false)

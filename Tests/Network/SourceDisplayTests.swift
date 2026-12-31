@@ -90,6 +90,17 @@ final class SourceDisplayTests:XCTestCase {
         XCTAssertThrowsError(try Feed.parse(.football,input:"bl1",Data("[]".utf8)))
     }
 
+    /// Goals are typed in by people, so an earlier one can stand at the end.
+    func testARunningScoreIsTheHighestAndNotTheLastEntry() throws {
+        func score(_ goals:String) throws -> String? {
+            let body=#"[{"team1":{"teamName":"A"},"team2":{"teamName":"B"},"matchIsFinished":false,"goals":[\#(goals)]}]"#
+            return try Feed.parse(.football,input:"bl1",Data(body.utf8)).matches.first?.score
+        }
+        let first=#"{"scoreTeam1":1,"scoreTeam2":0}"#,second=#"{"scoreTeam1":1,"scoreTeam2":1}"#,third=#"{"scoreTeam1":2,"scoreTeam2":1}"#
+        XCTAssertEqual(try score([first,second,third].joined(separator:",")),"2 - 1")
+        XCTAssertEqual(try score([third,first,second].joined(separator:",")),"2 - 1")
+        XCTAssertNil(try score(""))
+    }
     func testRadarKeepsHolesInItsSixMostRecentSourceTimes() async throws {
         let context=try XCTUnwrap(CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:1024,
             space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))

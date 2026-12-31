@@ -156,7 +156,10 @@ final class DevFeed: NSObject, XMLParserDelegate {
     private var entries: [DevEntry] = []
     private var stack: [String] = []
     private var itemDepth = 0
-    private var title = "", target = "", date = ""
+    private var title = "", target = ""
+    private var dates = [String: String]()
+    /// The day of publication first. An entry can also say when it was changed.
+    private static let days = ["pubdate", "published", "dc:date", "updated"]
     private var sourceTitle = ""
     private var rootKnown = false
     private let base: URL
@@ -186,7 +189,7 @@ final class DevFeed: NSObject, XMLParserDelegate {
         stack.append(name)
         if itemDepth == 0 && ["item", "entry"].contains(name) {
             itemDepth = stack.count
-            title = ""; target = ""; date = ""
+            title = ""; target = ""; dates = [:]
         } else if itemDepth > 0 && stack.count == itemDepth + 1 && name == "link",
                   let href = attributeDict["href"], ["alternate", nil].contains(attributeDict["rel"]) {
             target = href
@@ -201,7 +204,7 @@ final class DevFeed: NSObject, XMLParserDelegate {
         switch stack.last {
         case "title": title += string
         case "link": target += string
-        case "pubdate", "updated", "dc:date": date += string
+        case let name? where Self.days.contains(name): dates[name, default: ""] += string
         default: break
         }
     }
@@ -221,8 +224,9 @@ final class DevFeed: NSObject, XMLParserDelegate {
            (1...65535).contains(candidate.port ?? 443) {
             link = candidate
         }
-        entries.append(.init(title: String(title.prefix(400)), detail: date.isEmpty ? nil : String(date.prefix(64)), url: link,
-                             publicationDate:Self.published(date)))
+        let written = Self.days.compactMap { dates[$0] }.filter { !$0.isEmpty }
+        entries.append(.init(title: String(title.prefix(400)), detail: written.first.map { String($0.prefix(64)) }, url: link,
+                             publicationDate:written.lazy.compactMap(Self.published).first))
     }
 
     private static func published(_ raw:String)->Date? {
@@ -232,7 +236,8 @@ final class DevFeed: NSObject, XMLParserDelegate {
         let reader=DateFormatter()
         reader.locale=Locale(identifier:"en_US_POSIX")
         reader.timeZone = .gmt
-        for pattern in ["EEE, d MMM yyyy HH:mm:ss Z","d MMM yyyy HH:mm:ss Z","yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"] {
+        // Two letters read a year of two and of four digits.
+        for pattern in ["EEE, d MMM yy HH:mm:ss Z","d MMM yy HH:mm:ss Z","EEE, d MMM yy HH:mm Z","d MMM yy HH:mm Z","yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX"] {
             reader.dateFormat=pattern
             if let date=reader.date(from:value) {return date}
         }

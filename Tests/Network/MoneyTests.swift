@@ -185,9 +185,9 @@ final class MoneyTests: XCTestCase {
             MarketPlot(reading(prices(Array(repeating: 1, count: count), step: step, start: midnight)), crypto: true, size: size).times(.gmt, format)
         }
         XCTAssertEqual(times(5, 3600, tr), ["00:00", "02:00", "04:00"])
-        XCTAssertEqual(times(25, 3600, tr), ["18 Ara 00:00", "19 Ara 00:00"])
-        XCTAssertEqual(times(168, 3600, tr), ["18 Ara", "21 Ara", "24 Ara"])
-        XCTAssertEqual(times(168, 3600, en).first, "Dec 18")
+        XCTAssertEqual(times(25, 3600, tr), ["28 Ara 00:00", "29 Ara 00:00"])
+        XCTAssertEqual(times(168, 3600, tr), ["28 Ara", "31 Ara", "3 Oca"])
+        XCTAssertEqual(times(168, 3600, en).first, "Dec 28")
         XCTAssertEqual(times(1, 3600, tr), ["00:00"])
         XCTAssertEqual(times(2, 60, tr), ["00:00", "00:01"])
         var untimed = reading([PriceSample(id: 0, segment: 0, price: 1, date: nil), PriceSample(id: 1, segment: 0, price: 2, date: nil)])

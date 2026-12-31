@@ -143,14 +143,14 @@ final class ToolTime {
         ZonedDateTime[] instant={c.preview?Example.NOW:ZonedDateTime.now(Tools.time)};
         // An identifier that this computer does not know falls back to the first choice of its row.
         java.util.function.IntFunction<ZoneId> stored=row->{try{return ZoneId.of(c.get("zone"+row,defaults[row]));}catch(DateTimeException e){return null;}};
-        java.util.function.IntFunction<String> shown=row->{var zone=stored.apply(row);return zone==null?defaults[row]:zone.getId();};
+        java.util.function.IntFunction<Zones.Place> shown=row->{var zone=stored.apply(row);return zone==null?new Zones.Place(defaults[row]):new Zones.Place(zone.getId(),c.data.getProperty("city"+row));};
         for(int i=0;i<3;i++){
-            int n=i;String key="zone"+i;
+            int n=i;
             JLabel city=text("",15,white),timeLabel=result("",19,white),weekday=text("",12,faint);
             updates[i]=()->{
                 boolean fallback=stored.apply(n)==null;
-                ZoneId z=ZoneId.of(shown.apply(n));
-                String name=Zones.city(z.getId());
+                var here=shown.apply(n);ZoneId z=ZoneId.of(here.zone());
+                String name=here.name();
                 ZonedDateTime now=instant[0].withZoneSameInstant(z);
                 weekday.setText(now.format(Ui.pattern("EEE")));timeLabel.setText(Ui.clock(now));
                 // The day stands beside the name, the name takes what the time leaves.
@@ -159,7 +159,7 @@ final class ToolTime {
                 while(size>12&&city.getFontMetrics(font(size)).stringWidth(caption)>room)size--;
                 if(size!=city.getFont().getSize())city.setFont(font(size));
                 city.setText(CardStyle.fit(city.getFontMetrics(city.getFont()),caption,room));
-                city.setToolTipText((fallback?Ui.t("Varsayılan · "):"")+Zones.here(z,now.toInstant()));city.getAccessibleContext().setAccessibleName(caption+", "+Ui.date(now)+", "+Ui.clock(now));
+                city.setToolTipText((fallback?Ui.t("Varsayılan · "):"")+Zones.here(here,now.toInstant()));city.getAccessibleContext().setAccessibleName(caption+", "+Ui.date(now)+", "+Ui.clock(now));
             };
             JButton pick=small("Ara","Şehir seç",()->{
                 if(c.preview)return;
@@ -167,8 +167,10 @@ final class ToolTime {
                 var zones=Zones.sorted(shown.apply(n),shown.apply((n+1)%3),shown.apply((n+2)%3));var now=Instant.now(Tools.time);
                 var up=small("Yukarı","Yukarı taşı",()->swap(c,defaults,n,n-1,updates));up.setEnabled(n>0);
                 var down=small("Aşağı","Aşağı taşı",()->swap(c,defaults,n,n+1,updates));down.setEnabled(n<2);
-                CardSheet.choose(c,"Şehir ara",zones.stream().map(id->Zones.choice(id,now)).toList(),zones.indexOf(shown.apply(n)),choice->{
-                    c.put(key,zones.get(choice));instant[0]=ZonedDateTime.now(Tools.time);for(Runnable update:updates)update.run();
+                CardSheet.choose(c,"Şehir ara",zones.stream().map(place->place.choice(now)).toList(),zones.indexOf(shown.apply(n)),choice->{
+                    var place=zones.get(choice);
+                    if(!c.closed()&&store(c,n,place.zone(),place.town()))c.changed.run();
+                    instant[0]=ZonedDateTime.now(Tools.time);for(Runnable update:updates)update.run();
                 },up,down);
             });
             var place=panel(new FlowLayout(FlowLayout.LEFT,0,0));weekday.setBorder(BorderFactory.createEmptyBorder(0,8,0,0));
@@ -180,9 +182,17 @@ final class ToolTime {
         }
         c.tick(1000,()->{instant[0]=ZonedDateTime.now(Tools.time);for(Runnable f:updates)f.run();});
     }
+    /** The zone stands alone, as it always did, so an earlier version keeps the clock without knowing the town. */
+    private static boolean store(Card c,int row,String zone,String town){
+        Object before=c.data.setProperty("zone"+row,zone),named=town==null?c.data.remove("city"+row):c.data.setProperty("city"+row,town);
+        return !zone.equals(before)||!java.util.Objects.equals(town,named);
+    }
     private static void swap(Card c,String[] defaults,int from,int to,Runnable[] updates){
         String first=c.get("zone"+from,defaults[from]),second=c.get("zone"+to,defaults[to]);
-        c.data.setProperty("zone"+from,second);c.put("zone"+to,first);for(var update:updates)update.run();
+        String town=c.data.getProperty("city"+from);
+        boolean moved=store(c,from,second,c.data.getProperty("city"+to));
+        if(store(c,to,first,town)||moved)c.changed.run();
+        for(var update:updates)update.run();
     }
     private static void calendar(Card c){
         LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)};JLabel title=text("",16,white),bottom=text("",13,blue);

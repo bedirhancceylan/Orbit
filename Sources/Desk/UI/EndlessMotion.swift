@@ -1,0 +1,71 @@
+import AppKit
+import QuartzCore
+
+/// Motions that repeat for as long as a card is seen. Core Animation plays them, so
+/// Orbit itself sleeps between two changes. The first value also becomes the state of
+/// the layer. A still picture of it then shows the moment at which it was built.
+@MainActor enum EndlessMotion {
+    /// One instant on both clocks. A test holds it, so a slow Mac draws the same picture.
+    struct Moment {
+        var media = CACurrentMediaTime()
+        var date = Date.timeIntervalSinceReferenceDate
+    }
+    static var held: Moment?
+    static var moment: Moment { held ?? Moment() }
+
+    /// Samples one round. `began` is the media time at which `value(0)` was due.
+    static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
+                     steps: Int, _ value: (Double) -> Any) {
+        let motion = CAKeyframeAnimation(keyPath: key)
+        motion.values = (0...steps).map { value(Double($0) / Double(steps)) }
+        run(motion, on: layer, key, period, began, frames)
+        let passed = (moment.media - began) / period
+        layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
+    }
+    /// A straight way, for a wave that is one period longer than what is seen.
+    static func slide(_ layer: CALayer, from start: CGFloat, to end: CGFloat, every period: TimeInterval, began: TimeInterval,
+                      frames: Double = Cadence.scene) {
+        let motion = CABasicAnimation(keyPath: "position.x")
+        motion.fromValue = start
+        motion.toValue = end
+        run(motion, on: layer, "position.x", period, began, frames)
+        let passed = (moment.media - began) / period
+        layer.position.x = start + (end - start) * (passed - passed.rounded(.down))
+    }
+    private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double) {
+        motion.duration = period
+        motion.repeatCount = .infinity
+        motion.beginTime = began
+        motion.isRemovedOnCompletion = false
+        let pace = Float(1 / Cadence.interval(frames))
+        motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
+        layer.add(motion, forKey: key)
+    }
+}
+
+/// Holds layers that are laid out from the top and never take a click.
+class LayerStage: NSView {
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    func compose() {}
+    /// Rebuilds without the implicit fades of new layers.
+    final func rebuild() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        compose()
+        let scale = window?.backingScaleFactor ?? 2
+        func sharpen(_ layer: CALayer) {
+            layer.contentsScale = scale
+            layer.sublayers?.forEach(sharpen)
+            layer.mask.map(sharpen)
+        }
+        layer?.sublayers?.forEach(sharpen)
+        CATransaction.commit()
+    }
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); rebuild() }
+}

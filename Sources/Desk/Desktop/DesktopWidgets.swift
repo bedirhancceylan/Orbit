@@ -83,6 +83,8 @@ extension Desktop {
     @MainActor func open(_ kind: SystemWidget) {
         guard !quitting else { return }
         if let admissionWindow { admissionWindow.makeKeyAndOrderFront(nil); return }
+        // What is covered does not open by a click beside it either.
+        if widgets?.feed?.covers(kind) == true { return }
         if kind == .study { showFocusHistory(on: focus.now()) }
         else if let card = card(for: kind) { if kind == .nova { bringForward(card) } else { show(card) } }
         else {
@@ -101,10 +103,9 @@ extension Desktop {
         guard tile.kind == .countdown, !tile.isPreview else { return nil }
         let name: String, date: Date
         if tile.panel == .countdown {
-            let heading = tile.options["pHeading"] ?? ""
-            name = heading.isEmpty ? orbitText("Yılbaşı", "New Year") : heading
             guard let year = Calendar.autoupdatingCurrent.dateInterval(of: .year, for: now)?.end else { return nil }
             date = ClockMath.timestamp(tile.options["pTarget"]).map { Date(timeIntervalSince1970: $0) } ?? year
+            name = PersonalDateModel.heading(tile.options["pHeading"] ?? "", target: date, calendar: Calendar(identifier: .gregorian), english: OrbitLanguage.english)
         } else {
             guard tile.panel == nil, let target = ClockDeadline.target(tile.options, now: now, preview: false) else { return nil }
             let title = (tile.options["title"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -145,15 +146,16 @@ extension Desktop {
             let name = session.provider.name
             guard let reading = session.reading else {
                 // An account is read while its card is visible. Until then the last values stay, with their time.
-                let old = widgets?.feed ?? widgets?.remembered
+                let old = widgets?.uncovered ?? widgets?.remembered
                 return (old?.english == feed.english ? old?.limits.first { $0.name == name } : nil) ?? .init(name: name, windows: [], read: .distantPast)
             }
             return .init(name: name, windows: reading.windows.enumerated().map { .init(title: $1.title(reading.firstIndex + $0), left: $1.remaining, reset: $1.reset) }, read: reading.date)
         }
         // A date of today stays until midnight, so that the widget can say that it has come.
         let today = Calendar.autoupdatingCurrent.startOfDay(for: now)
-        feed.targets = Array(items.compactMap { widgetTarget($0, at: now) }.filter { $0.date > today }.sorted { $0.date < $1.date }.prefix(6))
+        feed.targets = Array(items.filter { !$0.covered }.compactMap { widgetTarget($0, at: now) }.filter { $0.date > today }.sorted { $0.date < $1.date }.prefix(6))
         feed.place = card(for: .day)?.options["pZone"].flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
+        feed.cover(coveredWidgets(session: widgetSession, nova: widgetNova, tasks: widgetTasks))
         return feed
     }
 

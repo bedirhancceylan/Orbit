@@ -78,6 +78,19 @@ final class WorkCalculationTests:XCTestCase {
             value=units[1].convert(units[0].convert(value,to:units[1]),to:units[0])
         }
         XCTAssertEqual(value,original,accuracy:1e-14)
+        // Celsius, Fahrenheit and Kelvin keep whole and typed values in both directions.
+        let degrees=WorkUnit.sets[2].1
+        func shown(_ value:Double,_ from:Int,_ to:Int)->String? {
+            WorkConversion(WorkUnit.degrees(degrees[from].convert(value,to:degrees[to])),format:en)?.full
+        }
+        XCTAssertEqual(shown(0,0,1),"32")
+        XCTAssertEqual(shown(32,1,0),"0")
+        XCTAssertEqual(shown(-20,0,1),"-4")
+        XCTAssertEqual(shown(200,0,1),"392")
+        XCTAssertEqual(shown(0.1,2,2),"0.1")
+        for value in stride(from:-100.0,through:400,by:1) {
+            XCTAssertEqual(shown(value,1,1),WorkConversion(value,format:en)?.full)
+        }
         XCTAssertNil(WorkConversion(.infinity,format:tr))
         XCTAssertEqual(WorkConversion(32,format:en)?.short,"32")
     }

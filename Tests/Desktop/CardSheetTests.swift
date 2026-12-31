@@ -25,6 +25,13 @@ final class CardSheetTests:XCTestCase {
         defer {window.contentView=nil;window.close()}
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until:.now+settle)
+        // Icons come from a service of the Mac. A slow one gets time, a dead one five seconds.
+        if FileIcons.busy {
+            let limit=Date.now+5
+            while FileIcons.busy,Date.now<limit {RunLoop.main.run(until:.now+0.02)}
+            // The last one still fades in.
+            RunLoop.main.run(until:.now+0.3)
+        }
         host.layoutSubtreeIfNeeded()
         let bitmap=try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(size.width*scale),pixelsHigh:Int(size.height*scale),
             bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0))
@@ -146,6 +153,22 @@ final class CardSheetTests:XCTestCase {
             }
         }
         XCTAssertTrue(desk.items.isEmpty)
+    }
+
+    /// These examples name a day or a time. Drawn for another month they must
+    /// name another one, whatever the clock of this Mac says.
+    @MainActor func testDatedExamplesFollowTheMomentOfTheCatalog() throws {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let moment=Date(timeIntervalSince1970:1_798_542_320)
+        for kind in [Kind.speedTest,.timeMachine,.news,.reminders] {
+            let entry=CatalogEntry.tool(kind)
+            @MainActor func picture(_ date:Date) throws->NSBitmapImageRep {
+                try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,date),CatalogArtwork.footprint(entry.size),settle:0.3)
+            }
+            let first=try picture(moment),again=try picture(moment),later=try picture(moment+40*86_400)
+            XCTAssertEqual(try Difference(first,again).changed,0,accuracy:0.0005,entry.dragKey)
+            XCTAssertGreaterThan(try Difference(first,later).changed,0.0005,entry.dragKey)
+        }
     }
 
     @MainActor func testExportCatalogueAndDesktopPairs() throws {

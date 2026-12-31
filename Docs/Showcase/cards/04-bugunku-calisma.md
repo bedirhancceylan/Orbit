@@ -2,14 +2,14 @@
 
 [Ink 01](../README.md#kartlar) · **macOS** · 320 × 320 pt
 
-<img width="320" src="../assets/cards/04-bugunku-calisma.png" alt="3 Ocak Pazar seçili. Sütunu CS 301 için turuncu, CS 310 için mor. Net ders 1 sa 35 dk, tüm sayaçlar 2 sa 5 dk.">
+<img width="320" src="../assets/cards/04-bugunku-calisma.png" alt="Pazar günü seçili. Sütunu CS 301 için turuncu, CS 310 için mor. Net ders 1 sa 35 dk, tüm sayaçlar 2 sa 5 dk.">
 <img width="320" src="../assets/cards/04-bugunku-calisma-saatler.png" alt="Saatler görünümü. CS 301 saat 09’da, CS 310 saat 13’te çalışılmış. İnce çizgi şu anki saati gösteriyor.">
 
-*SwiftUI kartı, örnek veriler · [Sıfırlama ve geri alma](../assets/cards/04-bugunku-calisma.webp) · [Önizleme kapsamı](../../Validation.md)*
+*SwiftUI kartı, örnek veriler · [Önizleme kapsamı](../../Validation.md)*
 
 Pazartesiden pazara bir gün seç. Gün adına, tarihe veya sütuna tıklayabilir, sol ve sağ oklarla gün değiştirebilirsin. Çerçeve seçtiğin günü, ışıklı nokta bugünü gösterir. **Bugün** ile güncel haftaya dön.
 
-Örnekte 3 Ocak’ın turuncu ve mor bölümleri birlikte **1 sa 35 dk net dersi**, taralı bölüm diğer sayaçların eklediği **30 dakikayı** gösteriyor. **Tüm sayaçlar** toplamı 2 sa 5 dk. Çakışan süreler bir kez sayılır. **Eksik geçmiş** görürsen bilinen ders süresi görünür, bilinmeyen toplam çizgiyle gösterilir.
+Örnekte pazar gününün turuncu ve mor bölümleri birlikte **1 sa 35 dk net dersi**, taralı bölüm diğer sayaçların eklediği **30 dakikayı** gösteriyor. **Tüm sayaçlar** toplamı 2 sa 5 dk. Çakışan süreler bir kez sayılır. **Eksik geçmiş** görürsen bilinen ders süresi görünür, bilinmeyen toplam çizgiyle gösterilir.
 
 **Hafta** görünümü günleri, **Saatler** görünümü seçtiğin günün hangi saatlerinde çalıştığını gösterir. Saatlerde dolu bir sütun tam bir saattir. İmleci bir sütunun üstüne getirince süresi yazar.
 
@@ -33,7 +33,7 @@ Alttaki şeritte haftanın toplamı, günlük ortalaması ve en verimli günü v
 
 ### Study Today
 
-[Still image](../assets/cards/04-bugunku-calisma-en.png) · [Hours](../assets/cards/04-bugunku-calisma-saatler-en.png) · [One topic](../assets/cards/04-bugunku-calisma-konu-en.png) · [Reset and undo](../assets/cards/04-bugunku-calisma-en.webp)
+[Still image](../assets/cards/04-bugunku-calisma-en.png) · [Hours](../assets/cards/04-bugunku-calisma-saatler-en.png) · [One topic](../assets/cards/04-bugunku-calisma-konu-en.png)
 
 Pick a day from Monday to Sunday, or switch to **Hours** to see when you worked. Click the ring to set a **daily goal**. The strip shows the total, the daily average and the best day of the week. The striped section adds only the extra time from other timers. On Sunday, 95 minutes of study and 30 additional minutes make 2 hours and 5 minutes in all. **Reset day** affects only that day’s card totals. Your sessions stay in **History**. **Undo** keeps any time added since the reset.
 

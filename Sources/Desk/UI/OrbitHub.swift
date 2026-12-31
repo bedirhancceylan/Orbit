@@ -151,8 +151,10 @@ struct OrbitHub:View {
                             ForEach(shown){ t in HubTile(desk:desk,tile:t) }
                         }
                     }
-                    Divider()
-                    FocusSummary(store:desk.focus,open:desk.showFocusHistory)
+                    if !desk.isCovering {
+                        Divider()
+                        FocusSummary(store:desk.focus,open:desk.showFocusHistory)
+                    }
                 }.padding(.horizontal,16).padding(.vertical,14)
             }
         }.background(scheme == .dark ? Color.rgb(0x1c1f21):Color.rgb(0xf7f9f7)).background(.regularMaterial)
@@ -169,13 +171,14 @@ private struct HubTile: View {
         let fit=min(1,320/tile.size.width,238/tile.size.height)
         VStack(spacing:5){
             HStack{
-                Text(tile.modeTitle).font(.callout.weight(.medium)).lineLimit(1)
+                Text(tile.shownTitle).font(.callout.weight(.medium)).lineLimit(1)
                 Spacer()
                 Button{desk.togglePin(tile)}label:{Image(systemName:desk.board.pinned.contains(tile.id) ? "pin.fill":"pin").frame(minWidth:28,minHeight:28).contentShape(Rectangle())}
                     .help(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
                     .accessibilityLabel(desk.board.pinned.contains(tile.id) ? orbitText("Sabitlemeyi kaldır","Unpin from Hub"):orbitText("Hızlı erişime sabitle","Pin to Hub"))
                 Button{desk.show(tile)}label:{Image(systemName:"slider.horizontal.3").frame(minWidth:28,minHeight:28).contentShape(Rectangle())}
                     .help(orbitText("Ayrıntılar","Details")).accessibilityLabel(orbitText("Ayrıntılar","Details"))
+                    .disabled(tile.covered)
             }.padding(.horizontal,4).buttonStyle(.borderless)
             Card(tile:tile,shadow:false).scaleEffect(fit)
                 .frame(width:tile.size.width*fit,height:tile.size.height*fit)

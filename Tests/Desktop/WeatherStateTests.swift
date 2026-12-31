@@ -178,7 +178,7 @@ extension CardStateTests {
     func example(_ kind: Kind) throws -> AnyView {
         let reading = try XCTUnwrap(SourceExamples.reading(kind))
         return surface(.dusk, PlaceCard(kind: kind, reading: reading, place: PlaceExample.place(kind), tint: tint, age: WorkAge(example: true),
-                                        preview: true, moment: PlaceExample.moment(kind)))
+                                        preview: true, moment: PlaceExample.moment))
     }
     func card(_ kind: Kind, _ reading: Reading, _ age: WorkAge? = nil, place: ForecastPlace? = nil, busy: Bool = false, automatic: Bool = false,
               notice: WorkNotice? = nil, finish: Finish = .dusk) -> AnyView {

@@ -32,16 +32,28 @@ struct ClockPhaseHint {
 struct ClockLaps {
     let totals:[TimeInterval]
     let splits:[TimeInterval]
+    /// Nobody runs a lap in less. It is the second click of a double click.
+    static let shortest:TimeInterval=0.3
     init(_ raw:String) {
-        var clean=[TimeInterval](),intervals=[TimeInterval]()
+        var clean=[TimeInterval](),intervals=[TimeInterval](),last=0.0,mark=0
         for part in raw.split(separator:",") {
-            let last=clean.last ?? 0
             guard let value=Double(part),value.isFinite,(last...1e12).contains(value) else{continue}
-            clean.append(value)
-            intervals.append(value-last)
+            // The card shows whole hundredths. The splits lie between the shown
+            // totals, so the rows add up and the export says the same.
+            let next=ClockMath.hundredths(value)
+            clean.append(Double(next)/100)
+            intervals.append(Double(next-mark)/100)
+            last=value
+            mark=next
         }
         totals=clean
         splits=intervals
+    }
+    /// The list with one more lap, or nil if the button was only bounced.
+    static func adding(_ total:TimeInterval,to raw:String)->String? {
+        let last=raw.split(separator:",").compactMap{Double($0)}.last ?? 0
+        guard total.isFinite,total-last>=shortest else{return nil}
+        return raw+(raw.isEmpty ? "":",")+String(total)
     }
     var csv:String {
         var result=orbitText("Tur,Süre (sn),Toplam (sn)","Lap,Split (s),Total (s)")+"\n"
@@ -117,10 +129,8 @@ extension ClockTile {
                 Spacer()
                 Button {
                     guard live,run.running else{return}
-                    let total=run.elapsed(.now)
-                    guard total >= (laps.totals.last ?? 0) else{return}
-                    let previous=tile.options["laps"] ?? ""
-                    tile.options["laps"]=previous+(previous.isEmpty ? "":",")+String(total)
+                    guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
+                    tile.options["laps"]=next
                 } label:{
                     Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
                         .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
@@ -314,7 +324,7 @@ extension ClockTile {
     }
 
     func day(_ now:Date)->some View {
-        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:tile.options["pZone"],twelveHour:tile.options["12h"]))
+        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:ClockTowns.day(tile.options),twelveHour:tile.options["12h"]))
     }
 }
 

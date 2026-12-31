@@ -24,7 +24,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 <img src="assets/next/orbit-amber.png" width="105" alt="Orbit uygulama simgesi">
 
-**[İlk düzenini kur](Baslangic.md)** · [Hareketli tasarım örneği](README.md#hareket)
+**[İlk düzenini kur](Baslangic.md)**
 
 ## Mac · Kart ayarları
 

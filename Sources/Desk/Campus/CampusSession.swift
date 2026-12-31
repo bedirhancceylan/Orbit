@@ -116,6 +116,8 @@ final class CampusSession: ObservableObject {
     @Published private(set) var reading = false
     @Published private(set) var importBusy = false
     @Published private(set) var importFailed = false
+    /// The copy whose last new reading failed. Its events and its date stay.
+    @Published private(set) var failedCopy:String?
     @Published private(set) var alertBusy = false
     private var selected:String?
     private var readTask:Task<Void,Never>?
@@ -213,11 +215,21 @@ final class CampusSession: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         if let type = UTType(filenameExtension:"ics") { panel.allowedContentTypes = [type] }
+        if replacing != nil {
+            panel.message = orbitText("Yeni indirdiğin takvim dosyasını seç. Orbit kopyasını bu dosyadan günceller.",
+                                      "Choose the calendar file you downloaded again. Orbit updates its copy from it.")
+        }
         guard panel.runModal() == .OK, let url = panel.url,url.isFileURL else { return }
+        read(url,for:tile,replacing:replacing)
+    }
+    @MainActor func read(_ url:URL,for tile:Tile,replacing:String?=nil) {
+        guard !importBusy,!badAgenda,!tile.isPreview else { return }
         importBusy = true
         importFailed = false
+        failedCopy = nil
         noteMessage = nil
         let source = replacing ?? CampusEvent.digest(url.standardizedFileURL.path)
+        let known = tile.campusAgenda.imported[source] != nil
         fileTask = Task { @MainActor [weak self,weak tile] in
             defer { self?.importBusy = false }
             do {
@@ -245,7 +257,9 @@ final class CampusSession: ObservableObject {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.importFailed=true
+                // An earlier copy is still there and says how old it is. Only a
+                // file that never arrived leaves the plans unknown.
+                if known {self?.failedCopy=source} else {self?.importFailed=true}
                 if let reason = error as? CampusICS.Failure {
                     switch reason {
                     case .size: self?.noteMessage = { orbitText("Takvim sınırı aşıldı. Önceki kayıtlar korundu.","Calendar limit reached. Existing entries were kept.") }
@@ -277,9 +291,30 @@ final class CampusSession: ObservableObject {
         let plan = tile.campusPlan
         if badPlan {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:[alertID(tile)])
-        } else if let alarm = plan.alarm, alarm > Date(), plan.window(at:.now).alertDate != alarm {
+        } else if let alarm = plan.alarm, alarm > Date(), !plan.keeps(alarm:alarm) {
             cancelAlert(tile)
             tile.campusPlan.alarm = nil
+        }
+    }
+    /// A covered card says that it is time, not for which shuttle.
+    static func alertBody(_ trip:CampusPlan.Window,covered:Bool) -> String? {
+        trip.alertText.map { covered ? orbitText("Çıkış zamanı","Time to leave") : $0 }
+    }
+    /// The words of an alert that waits already follow the cover. Its time stays.
+    @MainActor func refreshAlert(_ tile:Tile) {
+        guard packaged, !tile.isPreview, tile.campusPlan.alarm != nil else { return }
+        let key = alertID(tile)
+        Task { @MainActor [weak tile] in
+            let center = UNUserNotificationCenter.current()
+            if tile?.covered == true { center.removeDeliveredNotifications(withIdentifiers:[key]) }
+            guard let waiting = await center.pendingNotificationRequests().first(where:{ $0.identifier == key }),
+                  let tile, let alarm = tile.campusPlan.alarm else { return }
+            let trip = tile.campusPlan.window(at:.now)
+            guard trip.alertDate == alarm, let body = Self.alertBody(trip,covered:tile.covered) else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Orbit"
+            content.body = body
+            try? await center.add(.init(identifier:key,content:content,trigger:waiting.trigger))
         }
     }
     @MainActor func notify(_ tile:Tile) {
@@ -302,10 +337,13 @@ final class CampusSession: ObservableObject {
                     self?.noteMessage = { orbitText("Bildirim izni kapalı. Sistem Ayarları → Bildirimler → Orbit.","Alerts disabled. System Settings → Notifications → Orbit.") }
                     return
                 }
-                guard let tile,tile.campusPlan.window(at:.now).alertDate == when else { return }
+                guard let tile else { return }
+                let trip = tile.campusPlan.window(at:.now)
+                guard trip.alertDate == when,let body = Self.alertBody(trip,covered:tile.covered) else { return }
                 let content = UNMutableNotificationContent()
                 content.title = "Orbit"
-                content.body = orbitText("Servis için çıkış zamanı. Resmî tarifeyi kontrol et.","Time to leave for the shuttle. Check the official timetable.")
+                // The time stays true if a sleeping Mac shows the alert late.
+                content.body = body
                 let components = CampusClock.istanbul.dateComponents([.timeZone,.year,.month,.day,.hour,.minute],from:when)
                 let trigger = UNCalendarNotificationTrigger(dateMatching:components,repeats:false)
                 try await center.add(.init(identifier:key,content:content,trigger:trigger))

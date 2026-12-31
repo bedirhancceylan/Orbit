@@ -16,10 +16,19 @@ struct ServersTile: View {
 
     var body: some View {
         ServersFace(reading: reading, everything: Binding(get: { tile.options["serverScope"] == "all" }, set: { tile.options["serverScope"] = $0 ? "all" : nil }),
-                    example: tile.isPreview)
+                    example: tile.isPreview, open: open)
             .disabled(tile.desktop?.writable == false).inert(tile)
             .background { if !tile.isPreview { MeterVisibility(visible: $visible) } }
             .task(id: visible) { await watch() }
+    }
+
+    /// The list is up to ten seconds old, so the port is asked for its program once more.
+    private func open(_ server: LocalServer) {
+        guard !tile.isPreview, let url = server.url else { return }
+        Task {
+            let rows = await Task.detached(priority: .userInitiated) { SystemReadings.ownListeners() }.value
+            if ServerReading.holds(server, in: rows) { NSWorkspace.shared.open(url) } else { reading.take(rows) }
+        }
     }
 
     /// A covered card reads nothing. It reads at once when it returns, but never
@@ -42,6 +51,7 @@ struct ServersFace: View {
     @Binding var everything: Bool
     var example = false
     @State var page = 0
+    var open: (LocalServer) -> Void = { _ in }
     private static let most = 3
 
     var body: some View {
@@ -95,9 +105,9 @@ struct ServersFace: View {
     @ViewBuilder private func columns(_ servers: [LocalServer], of count: Int) -> some View {
         if count == 1, let server = servers.first {
             HStack(spacing: 12) {
-                ServerColumn(server: server, size: 40, opens: false)
+                ServerColumn(server: server, size: 40, opens: false, open: open)
                 if server.browsable, let url = server.url {
-                    WorkButton(orbitText("Aç", "Open"), WorkInk.ice, symbol: "arrow.up.right", size: .regular, hint: Self.hint(url)) { NSWorkspace.shared.open(url) }
+                    WorkButton(orbitText("Aç", "Open"), WorkInk.ice, symbol: "arrow.up.right", size: .regular, hint: Self.hint(url)) { open(server) }
                 }
             }
         } else {
@@ -105,7 +115,7 @@ struct ServersFace: View {
             let width = (288 - gap * CGFloat(slots - 1)) / CGFloat(slots)
             HStack(spacing: gap) {
                 ForEach(servers) { server in
-                    ServerColumn(server: server, size: slots == 2 ? 34 : 28, opens: server.browsable).frame(width: width)
+                    ServerColumn(server: server, size: slots == 2 ? 34 : 28, opens: server.browsable, open: open).frame(width: width)
                         .overlay(alignment: .leading) {
                             if server.id != servers.first?.id { Rectangle().fill(WorkInk.track).frame(width: 1).offset(x: -gap / 2) }
                         }.transition(.opacity)
@@ -123,13 +133,14 @@ private struct ServerColumn: View {
     let size: CGFloat
     /// The whole column opens the browser.
     let opens: Bool
+    let open: (LocalServer) -> Void
     @State private var over = false
     @FocusState private var focused: Bool
 
     var body: some View {
         if opens, let url = server.url {
             // The fill leaves four points of air around the words. The words keep their place.
-            Button { NSWorkspace.shared.open(url) } label: { words.padding(.vertical, 4).contentShape(Rectangle()) }
+            Button { open(server) } label: { words.padding(.vertical, 4).contentShape(Rectangle()) }
                 .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
                 .accessibilityLabel(server.spoken)
                 .workHover($over, inset: 4)

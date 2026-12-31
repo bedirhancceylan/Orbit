@@ -51,7 +51,7 @@ struct InkTaskList:View {
         VStack(spacing:0){
             if rows.isEmpty {
                 InkPrompt(title:orbitText("Bugün ne yapalım?","What shall we do today?"),
-                          detail:orbitText("Bir iş ekleyin veya serbest başlayın.","Add a task or start a free focus session."),
+                          detail:orbitText("Bir iş ekle veya serbest başla.","Add a task or start a free focus session."),
                           button:orbitText("İş ekle","Add task"),action:action)
             }
             ForEach(0..<(rows.isEmpty ? 0:min(3,rows.count+1)),id:\.self){i in

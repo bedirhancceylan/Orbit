@@ -162,16 +162,20 @@ final class CardSheet extends JPanel {
         };
         frame.setOpaque(false);frame.add(pane);
         var sheet=new CardSheet(card,Tools.row(many?search:Tools.text(title,15,Tools.white),leave),frame,"",true);
+        // The rows never change while the page is open, so their letters are folded once and not at every key.
+        var names=all.stream().map(row->Gallery.normalized(row.name)).toList();
+        var known=all.stream().map(row->Gallery.normalized(row.name+" "+row.detail+" "+row.words)).toList();
         Runnable filter=()->{
-            // A name that begins with what was typed comes before the rows that only contain it.
-            String needle=Gallery.normalized(search.getText());var first=new ArrayList<Integer>();var found=new ArrayList<Integer>();
+            // The whole name first, so Enter after Bali never takes Balıkesir, then names that begin with
+            // what was typed, then other words that do, like Napoli for Naples, then the rows that contain it.
+            String needle=Gallery.normalized(search.getText());var parts=List.of(needle.split(" +"));
+            var found=List.of(new ArrayList<Integer>(),new ArrayList<Integer>(),new ArrayList<Integer>(),new ArrayList<Integer>());
             for(int i=0;i<all.size();i++){
-                var row=all.get(i);
-                String name=Gallery.normalized(row.name),words=name+" "+Gallery.normalized(row.detail+" "+row.words);
-                if(Arrays.stream(needle.split(" +")).allMatch(words::contains))(name.startsWith(needle)?first:found).add(i);
+                String name=names.get(i),words=known.get(i);
+                if(parts.stream().allMatch(words::contains))found.get(name.equals(needle)?0:name.startsWith(needle)?1:words.contains(" "+needle)?2:3).add(i);
             }
-            first.addAll(found);model.clear();model.addAll(first);frame.repaint();
-            search.getAccessibleContext().setAccessibleDescription(first.isEmpty()?Ui.t(NONE):null);
+            model.clear();model.addAll(found.stream().flatMap(List::stream).toList());frame.repaint();
+            search.getAccessibleContext().setAccessibleDescription(model.isEmpty()?Ui.t(NONE):null);
             list.setSelectedIndex(needle.isEmpty()?Math.max(0,current):0);
             if(list.getSelectedIndex()>=0)SwingUtilities.invokeLater(()->list.ensureIndexIsVisible(list.getSelectedIndex()));
         };

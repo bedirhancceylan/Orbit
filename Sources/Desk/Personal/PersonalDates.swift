@@ -47,7 +47,8 @@ struct PersonalDateModel {
         self.date = now
         let override = options["12h"] ?? (referenceDefaults ? "0" : nil)
         twelve = format.usesTwelveHour(override)
-        let reading = ClockDayReading(date: now, calendar: cal, twelveHour: override)
+        let reading = ClockDayReading(date: now, calendar: cal, twelveHour: override,
+                                      town: ClockTowns.day(options).flatMap(ClockTowns.town))
         dayReading = reading
         if !preview, let place, place.isValid {
             let solar = ClockSun(now)
@@ -84,9 +85,17 @@ struct PersonalDateModel {
         }
         let end = saved("pTarget") ?? (preview ? PersonalSamples.target : cal.dateInterval(of: .year, for: now)!.end)
         target = end
-        let name = options["pHeading"] ?? ""
-        heading = name.isEmpty ? (format.english ? "New Year" : "Yılbaşı") : name
+        heading = Self.heading(options["pHeading"] ?? "", target: end, calendar: cal, english: format.english)
         selection = saved("pSelection") ?? now
+    }
+
+    /// A date without a name is only called New Year if it is one. The turn of the
+    /// year may have been saved in another time zone.
+    static func heading(_ typed: String, target: Date, calendar: Calendar, english: Bool) -> String {
+        guard typed.isEmpty else { return typed }
+        let turn = calendar.dateInterval(of: .year, for: target.addingTimeInterval(86400))?.start
+        if let turn, abs(target.timeIntervalSince(turn)) <= 14 * 3600 { return english ? "New Year" : "Yılbaşı" }
+        return english ? "Countdown" : "Geri sayım"
     }
 
     var remaining: [Int] {
