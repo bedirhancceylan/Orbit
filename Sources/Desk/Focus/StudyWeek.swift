@@ -73,6 +73,8 @@ struct StudyColumn:Equatable,Identifiable {
     let reset:Bool
     /// The study time in the order of the day. Together they make `study`.
     var pieces:[StudyPiece]=[]
+    /// Other counters ran beside the study time. They are the striped part of a bar.
+    var hasOthers:Bool {!future && (total ?? study)-study>=1}
     var nonempty:Bool {!future && (total ?? study)>0}
 }
 

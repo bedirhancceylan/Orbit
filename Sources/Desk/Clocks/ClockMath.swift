@@ -24,8 +24,31 @@ struct ClockRun {
         options["anchor"] = running ? nil : String(now.timeIntervalSince1970)
     }
 
+    /// What a reset took away. It can come back until something else is measured.
+    struct Past: Equatable {
+        let options: [String: String]
+        let elapsed: TimeInterval
+
+        /// The clock goes on as if it had never been reset. Paused, it stands at
+        /// the time of the reset, because only one counter may run.
+        func restore(_ current: inout [String: String], paused: Bool) -> Bool {
+            guard ClockRun.keys.allSatisfy({ current[$0] == nil }) else { return false }
+            var next = current.merging(options) { _, old in old }
+            if paused, next.removeValue(forKey: "anchor") != nil { next["elapsed"] = String(elapsed) }
+            current = next
+            return true
+        }
+    }
+    private static let keys = ["elapsed", "anchor", "laps"] + ClockSnooze.keys
+
     static func reset(_ options: inout [String: String]) {
-        for key in ["elapsed", "anchor", "laps"] { options.removeValue(forKey: key) }
+        for key in keys { options.removeValue(forKey: key) }
+    }
+    /// The same reset with a way back. Nil if there was nothing to take away.
+    static func clear(_ options: inout [String: String], at now: Date) -> Past? {
+        let elapsed = ClockRun(options).elapsed(now), old = options.filter { keys.contains($0.key) }
+        reset(&options)
+        return elapsed > 0 || old["anchor"] != nil || !(old["laps"] ?? "").isEmpty ? Past(options: old, elapsed: elapsed) : nil
     }
 }
 
@@ -59,6 +82,12 @@ struct ClockCycle {
         length = focus ? work : (round + 1 < rounds ? rest : pause)
         remaining = length - (focus ? position : position - work)
         step = Int(elapsed / total) * rounds * 2 + round * 2 + (focus ? 0 : 1)
+    }
+
+    /// How much of the focus of a round is done, from 0 to 1. Its break adds nothing.
+    func done(_ index: Int) -> Double {
+        guard index == round else { return index < round ? 1 : 0 }
+        return focus ? min(1, max(0, 1 - remaining / length)) : 1
     }
 }
 
@@ -110,6 +139,23 @@ enum ClockMath {
     }
 
     static let lunation = 29.530588853 * 86400
+
+    /// The four main phases are moments. They keep their name for half a day on
+    /// each side, the rest of the month is a crescent or a gibbous moon.
+    static func moonName(_ phase: Double) -> String {
+        let place = (phase - floor(phase)) * 4, near = place.rounded()
+        let main = abs(place - near) / 4 <= 0.5 * 86400 / lunation
+        switch main ? Int(near) % 4 * 2 : min(3, Int(place)) * 2 + 1 {
+        case 0: return orbitText("Yeni ay", "New moon")
+        case 1: return orbitText("Büyüyen hilal", "Waxing crescent")
+        case 2: return orbitText("İlk dördün", "First quarter")
+        case 3: return orbitText("Büyüyen şişkin ay", "Waxing gibbous")
+        case 4: return orbitText("Dolunay", "Full moon")
+        case 5: return orbitText("Küçülen şişkin ay", "Waning gibbous")
+        case 6: return orbitText("Son dördün", "Last quarter")
+        default: return orbitText("Küçülen hilal", "Waning crescent")
+        }
+    }
 
 }
 

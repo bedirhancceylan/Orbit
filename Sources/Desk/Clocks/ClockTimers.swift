@@ -69,14 +69,15 @@ extension ClockTile {
 
     func toggleRun() {
         guard live else{return}
-        tile.toggleClockRun()
+        if tile.toggleClockRun() {notice=nil}
     }
 
     func resetRun() {
         guard live else{return}
         lastStep=nil
         reminder=nil
-        ClockRun.reset(&tile.options)
+        guard let past=tile.resetClockRun(),tile.kind == .stopwatch else{return}
+        notice = .undo(orbitText("Kronometre sıfırlandı","Stopwatch reset")) {tile.restoreClockRun(past)}
     }
 
     func controls(_ accent:Color=C.mint,size:CGFloat=36)->some View {
@@ -106,15 +107,21 @@ extension ClockTile {
     func stopwatch()->some View {
         let laps=ClockLaps(tile.options["laps"] ?? "")
         return VStack(spacing:laps.totals.isEmpty ? 10:7) {
-            HStack {
-                Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
-                Spacer()
-                Button {exportLaps(laps)} label:{
-                    Label("CSV",systemImage:"square.and.arrow.up")
-                        .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
-                        .background(C.plate,in:Capsule())
-                }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
-            }
+            ZStack {
+                if let notice {
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                } else {
+                    HStack {
+                        Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
+                        Spacer()
+                        Button {exportLaps(laps)} label:{
+                            Label("CSV",systemImage:"square.and.arrow.up")
+                                .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
+                                .background(C.plate,in:Capsule())
+                        }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
+                    }
+                }
+            }.frame(height:29)
             TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
                 let elapsed=run.elapsed(instant ?? frame.date)
                 VStack(spacing:10) {
@@ -232,7 +239,7 @@ extension ClockTile {
                 }
                 HStack(spacing:5) {
                     ForEach(0..<current.rounds,id:\.self) {i in
-                        Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
+                        PhaseRound(done:current.done(i),current:i==current.round,accent:accent).frame(height:6)
                     }
                 }.accessibilityHidden(true)
                 HStack(spacing:5) {
@@ -422,6 +429,23 @@ private struct ClockPeriodRow:View {
     }
     private func date(_ instant:Date)->String {
         OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
+    }
+}
+
+/// The outline names the current round, only its passed focus time fills it.
+private struct PhaseRound:View {
+    let done:Double
+    let current:Bool
+    let accent:Color
+    var body:some View {
+        GeometryReader {room in
+            ZStack(alignment:.leading) {
+                Rectangle().fill(ClockInk.track)
+                Rectangle().fill(accent).frame(width:room.size.width*CGFloat(done))
+            }
+        }
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(current ? accent:Color.clear,lineWidth:1))
     }
 }
 

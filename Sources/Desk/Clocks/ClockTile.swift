@@ -14,6 +14,8 @@ struct ClockTile: View {
     @State var reminder:ClockBreakReminder?
     @State var exportError:String?
     @State var breathStart:Date?
+    /// Stands in the place of the header while something can come back.
+    @State var notice:WorkNotice?
     @State private var onScreen=false
     @State private var shield=Set<String>()
     var visible:Bool {onScreen && shield.isEmpty}

@@ -37,7 +37,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Yağış radarı · İşlemci ve bellek**
 
-<img src="assets/screens/katalog-ornek-m017-tr.webp" width="320" alt="İstanbul için güncel yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/katalog-ornek-m019-tr.webp" width="320" alt="İşlemci yükü %76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda. İşlemciyi en çok %82 ile Draft kullanıyor.">
+<img src="assets/screens/katalog-ornek-m017-tr.webp" width="320" alt="Örnek bir şehrin çizilmiş yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/katalog-ornek-m019-tr.webp" width="320" alt="İşlemci yükü %76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda. İşlemciyi en çok %82 ile Draft kullanıyor.">
 
 **Son iki kopya · Uyanık tut**
 
@@ -295,7 +295,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **Rain Radar · CPU & Memory · Apps**
 
-<img src="assets/screens/katalog-ornek-m017-en.webp" width="320" alt="Current rainfall over Istanbul. The last frame of the timeline is selected."> <img src="assets/screens/katalog-ornek-m019-en.webp" width="320" alt="CPU load 76 percent. Using 9.8 of 16 gibibytes of memory. Draft uses the most CPU at 82 percent.">
+<img src="assets/screens/katalog-ornek-m017-en.webp" width="320" alt="Drawn rainfall over an example city. The latest frame of the timeline is selected."> <img src="assets/screens/katalog-ornek-m019-en.webp" width="320" alt="CPU load 76 percent. Using 9.8 of 16 gibibytes of memory. Draft uses the most CPU at 82 percent.">
 
 **Recent Clipboard · Keep Awake**
 

@@ -558,6 +558,17 @@ final class Strings {
         labels.put("Çalışma alanı açılamadı.","Couldn’t open workspace.");
         labels.put("Son sürümü indir","Download the latest version");
         labels.put("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.","Couldn’t open workspace. Existing files are safe. Check your local application data folder.");
+        labels.put("Boş masaüstüyle başla","Start with an empty desktop");
+        labels.put("Kart düzeni dosyası okunamadı, sağlam bir kopyası da yok.","The card layout file can’t be read and there is no good copy.");
+        labels.put("Boş masaüstüyle başlarsan okunamayan dosya aynı klasörde saklanır.","If you start with an empty desktop, the unreadable file is kept in the same folder.");
+        labels.put("Kart düzeni dosyasının bir bölümü okunamadı. Okunabilen her şey açıldı.","Part of the card layout file couldn’t be read. Everything readable was opened.");
+        labels.put("Kart düzeni dosyası okunamadı. Şu tarihli son sağlam kopya açıldı:","The card layout file couldn’t be read. Opened the last good copy, dated");
+        labels.put("Kart düzeni dosyası okunamadı. Boş masaüstü açıldı.","The card layout file couldn’t be read. Opened an empty desktop.");
+        labels.put("Kart düzeni dosyası bulunamadı. Boş masaüstü açıldı.","The card layout file is missing. Opened an empty desktop.");
+        labels.put("Kart düzeni dosyası Orbit açıkken değiştirildi. Ekrandaki düzen kaydedildi.","The card layout file was changed while Orbit was open. The layout on screen was saved.");
+        labels.put("Öteki dosya şu adla duruyor:","The other file is kept as");
+        labels.put("Dosyanın ilk hâli şu adla duruyor:","The original file is kept as");
+        labels.put("Son sağlam kopya şu adla duruyor:","The last good copy is kept as");
         labels.put("Çalışma geçmişi kaydedilemedi.","Couldn’t save study history.");
         labels.put("Çalışma konusu","Study topic");
         labels.put("Çalışma ritmi","Study rhythm");

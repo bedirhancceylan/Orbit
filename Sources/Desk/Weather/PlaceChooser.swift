@@ -15,6 +15,8 @@ struct PlaceChooser: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(capsule ? .white : Color.accentColor)
                 Text(current?.displayName ?? orbitText("Şehir seç", "Choose city"))
                     .lineLimit(1).truncationMode(.tail)
+                    // A card can hand down white, which is unreadable on the light surface.
+                    .foregroundStyle(capsule ? Color.white : Color.primary)
                 Spacer(minLength: 2)
                 Image(systemName: "chevron.down").font(.caption.weight(.medium)).opacity(0.7)
             }

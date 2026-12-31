@@ -6,7 +6,7 @@ Katalogda **Geliştirme → AI Limitleri** kartını masaüstüne ekle. Üstte s
 
 1. **ChatGPT ile giriş yap** düğmesine bas. [Kullanım dönemlerini karşılaştır](Showcase/cards/11-ai-limitleri.md). Orbit önce Codex uygulamasını, ardından `/Applications` veya `~/Applications` içindeki ChatGPT uygulamasıyla gelen Codex CLI’ı arar. Bazı bağımsız CLI kurulumları ve VS Code’un resmi uzantısı da desteklenir. Yalnızca OpenAI imzası doğrulanan program çalıştırılır. Uygun program bulunamazsa tarayıcı seçeneği kalır.
 2. Tarayıcıdaki [ChatGPT oturumunu](https://learn.chatgpt.com/docs/auth) tamamla. Giriş akışını Codex yönetir. Orbit parolanı istemez ve API anahtarı almaz. Bu işlem sağlayıcıya bağlanır.
-3. Kartta her dönem için kalan yüzdeyi görürsün. Sağlayıcı bir yenilenme zamanı bildirirse geri sayım her saniye ilerler. Yüzde yalnızca yeni bir ölçüm geldiğinde değişir. Süre dolunca ilgili dönemde **Yenileniyor** görünür. Diğer dönemi izlemeye devam edebilirsin.
+3. Kartta her dönem için kalan yüzdeyi görürsün. Bütün çubuklar sağlayıcının rengindedir. Yalnız %15’in altına inen dönem uyarı rengine geçer, listedeki yeri rengini değiştirmez. Sağlayıcı bir yenilenme zamanı bildirirse geri sayım her saniye ilerler. Yüzde yalnızca yeni bir ölçüm geldiğinde değişir. Süre dolunca ilgili dönemde **Yenileniyor** görünür. Diğer dönemi izlemeye devam edebilirsin.
 
 ### Mac’te eşzamanlama
 

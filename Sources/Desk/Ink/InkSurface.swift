@@ -61,6 +61,11 @@ enum InkDesign: String, CaseIterable, Identifiable {
 }
 
 struct InkQuota {
+    /// The provider, the period and which way the share counts.
+    var spoken:String {
+        let share:String? = refreshing ? nil:LimitWindowDisplay.left(remaining) ?? LimitWindowDisplay.percentage(remaining)
+        return [provider.name,label,share,renewal].compactMap{$0}.joined(separator:", ")
+    }
     var label:String
     var remaining:Double?
     var renewal:String?
@@ -177,7 +182,7 @@ struct InkSurface: View {
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
                 } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
-            case let .rain(_,values,selected):d.rain(values,selected:selected,drops:animatedAt == nil,highlight:!transitions)
+            case let .rain(_,values,selected):d.rain(values,selected:selected,highlight:!transitions)
             case let .music(_,_,playing,position,_):
                 if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
                 d.waveform(position)
@@ -324,24 +329,27 @@ struct InkSurface: View {
                     .accessibilityLabel(orbitText("Tahmin kaynağı, Open-Meteo","Forecast source, Open-Meteo"))
                     .widgetInput().position(x:160,y:154)
             }
-            let step=286.0/Double(values.count)
+            let step=RainScale.step(values.count),strength=RainScale.strength(values[selected])
+            ForEach(RainScale.Strength.allCases,id:\.self){part in
+                label(part.name,RainScale.names,RainScale.middle(part),53,11,part==strength ? C.white:C.gray)
+            }.accessibilityHidden(true)
             ForEach(values.indices,id:\.self){i in
-                let x=17+step*(Double(i)+0.5)
+                let x=RainScale.center(i,of:values.count)
                 if values[i] == nil {label("–",x-10,110,20,16,C.gray,.center)}
                 if i%2==0 {
                     label(RainWindow.tick(labels[i]),x-16,134,32,12,i==selected ? C.white:C.gray,.center)
                 }
             }
-            Color.clear.frame(width:286,height:82).contentShape(Rectangle())
+            Color.clear.frame(width:RainScale.width,height:82).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onChanged{action(.hour(min(values.count-1,max(0,Int($0.location.x/step)))))})
                 .focusable().onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) { key in
                     let next=key.key == .home ? 0:key.key == .end ? values.count-1:selected+(key.key == .leftArrow ? -1:1)
                     action(.hour(max(0,min(values.count-1,next))));return .handled
                 }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
-                .accessibilityValue(time+" · "+amount)
+                .accessibilityValue([time,amount,strength?.name].compactMap{$0}.joined(separator:" · "))
                 .accessibilityHint(summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().position(x:160,y:99)
+                .widgetInput().position(x:RainScale.left+RainScale.width/2,y:99)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {
@@ -364,16 +372,22 @@ struct InkSurface: View {
         let percentage=LimitWindowDisplay.percentage(value.remaining)
         let pending=value.refreshing
         let showingReset = !pending && (revealed.contains(window) || hoveredQuota==window) && value.renewal != nil
-        let content=VStack(spacing:8) {
+        let content=VStack(spacing:0) {
                 Group {
                     if pending {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
                     } else if showingReset {
-                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,session:nil,age:value.age).transition(.opacity)
+                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,age:value.age).transition(.opacity)
                     } else {
+                        // The word stands closer to the number than the countdown does.
                         VStack(spacing:5) {
-                            Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
-                                .readingChange(percentage,numbers:true)
+                            VStack(spacing:0) {
+                                Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
+                                    .readingChange(percentage,numbers:true)
+                                if LimitWindowDisplay.left(value.remaining) != nil {
+                                    Text(LimitWindowDisplay.leftWord).font(.system(size:12,weight:.semibold))
+                                }
+                            }
                             if let countdown=value.countdown {
                                 Text(countdown).font(.system(size:12,weight:.semibold))
                             }
@@ -384,7 +398,8 @@ struct InkSurface: View {
                         QuotaLegibility(detail:showingReset)
                     }
                 Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(value.provider.ringTint)
-            }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
+                Text(value.provider.name).font(.system(size:12,weight:.semibold))
+            }.padding(.top,9).frame(width:133,height:154,alignment:.top).lineLimit(1).minimumScaleFactor(0.65)
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
             else {
@@ -397,6 +412,6 @@ struct InkSurface: View {
                     }
                 }
             }
-        }.accessibilityLabel([value.label,pending ? nil:percentage,value.renewal].compactMap{$0}.joined(separator:", "))
+        }.accessibilityLabel(value.spoken)
     }
 }
