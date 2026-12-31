@@ -170,6 +170,85 @@ final class LayoutSaveTests:XCTestCase {
         }
     }
 
+    /// Two desks after a change from outside: C on screen, D in the file.
+    @MainActor private func conflict() throws -> (Desktop,Tile,Data) {
+        let (desk,tile)=try fixture()
+        let other=LayoutFile(url:desk.file.url)
+        var external=try XCTUnwrap(other.load())
+        external.items[0].label="D"
+        try other.commit(external)
+        tile.label="C"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        return (desk,tile,try Data(contentsOf:desk.file.url))
+    }
+
+    @MainActor func testKeepingTheScreenAfterAConflictLeavesTheOtherDeskAsACopy() throws {
+        let (desk,tile,other)=try conflict()
+        let old=Data("older".utf8)
+        try old.write(to:desk.file.contested)
+        desk.keepScreen()
+        XCTAssertNil(desk.saveIssue)
+        XCTAssertNil(desk.failure)
+        XCTAssertTrue(desk.item(tile.id) === tile)
+        XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"C")
+        XCTAssertEqual(try Data(contentsOf:desk.file.contested),old)
+        XCTAssertEqual(try Data(contentsOf:URL(fileURLWithPath:desk.file.contested.path+"-2")),other)
+        tile.label="E"
+        desk.flush()
+        XCTAssertNil(desk.saveIssue)
+        XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"E")
+    }
+
+    @MainActor func testTakingTheChangedFileLeavesTheScreenAsACopy() throws {
+        let (desk,tile,other)=try conflict()
+        XCTAssertNil(desk.openChangedFile())
+        XCTAssertNil(desk.saveIssue)
+        XCTAssertNil(desk.failure)
+        XCTAssertTrue(desk.writable)
+        XCTAssertEqual(desk.item(tile.id)?.label,"D")
+        XCTAssertEqual(try Data(contentsOf:desk.file.url),other)
+        XCTAssertEqual(try LayoutFile.decode(Data(contentsOf:desk.file.contested)).items.first?.label,"C")
+        desk.item(tile.id)?.label="F"
+        desk.flush()
+        XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"F")
+    }
+
+    @MainActor func testAChoiceThatCannotBeAppliedChangesNothing() throws {
+        let (desk,tile,_)=try conflict()
+        let broken=Data("{".utf8)
+        try broken.write(to:desk.file.url)
+        XCTAssertEqual(desk.openChangedFile(),.corrupt)
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        XCTAssertTrue(desk.item(tile.id) === tile)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:desk.file.contested.path))
+        desk.file.inject={_ in throw LayoutFile.Problem.full}
+        desk.keepScreen()
+        XCTAssertEqual(desk.saveIssue,.full)
+        XCTAssertEqual(try Data(contentsOf:desk.file.url),broken)
+        desk.file.inject=nil
+        // The question comes back, because nobody has settled it yet.
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        desk.keepScreen()
+        XCTAssertNil(desk.saveIssue)
+        XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"C")
+        XCTAssertEqual(try Data(contentsOf:desk.file.contested),broken)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:desk.file.contested.path+"-2"))
+    }
+
+    @MainActor func testKeepingTheScreenRestoresADeletedFile() throws {
+        let (desk,tile)=try fixture()
+        try FileManager.default.removeItem(at:desk.file.url)
+        tile.label="B"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        XCTAssertEqual(desk.openChangedFile(),.unreadable)
+        desk.keepScreen()
+        XCTAssertNil(desk.saveIssue)
+        XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"B")
+    }
+
     @MainActor func testExitCancellationDoesNotStopTimerOrDismissDraft() throws {
         let (desk,tile)=try fixture()
         let before=try Data(contentsOf:desk.file.url)

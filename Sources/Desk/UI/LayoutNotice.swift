@@ -8,6 +8,8 @@ struct LayoutNotice:View {
     @State private var reviewing=false
     @State private var verified:LayoutFile.Archive?
     @State private var checked=false
+    @State private var choosing=false
+    @State private var refused:LayoutFile.Problem?
     private var style:ShellStyle {ShellStyle(scheme)}
     private var readOnly:String {orbitText("Salt okunur","Read-only")}
     private var needsBackup:Bool {
@@ -22,6 +24,9 @@ struct LayoutNotice:View {
     private var reason:String {
         if desk.isReadOnly && checked && verified==nil {
             return orbitText("Doğrulanmış yedek yok.","No verified backup.")
+        }
+        if let refused,desk.saveIssue == .conflict {
+            return orbitText("Seçim uygulanamadı, hiçbir şey değişmedi. ","Your choice could not be applied and nothing changed. ")+refused.localizedDescription
         }
         if let issue=desk.saveIssue {return issue.localizedDescription}
         return desk.failure ?? ""
@@ -46,6 +51,14 @@ struct LayoutNotice:View {
             verified=value
             checked=true
         }
+        .confirmationDialog(orbitText("Hangi düzenle devam edilsin?","Which desk do you want to keep?"),isPresented:$choosing) {
+            Button(orbitText("Ekrandaki düzen","The desk on screen")) {refused=nil;desk.keepScreen()}
+            Button(orbitText("Dosyadaki düzen","The desk in the file")) {refused=desk.openChangedFile()}
+            Button(orbitText("Vazgeç","Cancel"),role:.cancel) {}
+        } message:{
+            Text(orbitText("Seçmediğin düzen silinmez. Aynı klasörde, adı layout.json.conflict ile başlayan bir kopyada kalır.",
+                           "The other desk is not deleted. It stays in the same folder as a copy whose name starts with layout.json.conflict."))
+        }
         .sheet(isPresented:$reviewing) {
             if let verified {review(verified)}
         }
@@ -69,6 +82,9 @@ struct LayoutNotice:View {
                     guard verified != nil else{return}
                     reviewing=true
                 }.buttonStyle(ShellButton(.quiet)).disabled(verified==nil)
+            }
+            if desk.saveIssue == .conflict {
+                Button(orbitText("Düzeni seç…","Choose a desk…")) {choosing=true}.buttonStyle(ShellButton())
             }
             if desk.isReadOnly || desk.saveIssue?.canRetry==true {
                 Button(orbitText("Yeniden dene","Retry")) {

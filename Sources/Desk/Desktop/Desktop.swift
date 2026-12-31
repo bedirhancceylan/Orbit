@@ -869,15 +869,18 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         focus.sleep(items)
         if !discardOnQuit {flush()}
         MainActor.assumeIsolated {closeWidgets()}
+        MainActor.assumeIsolated {closeSessions()}
+        closeHub()
+        panels.values.forEach{$0.dispose()}
+        if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if let status {NSStatusBar.system.removeStatusItem(status)}
+    }
+    @MainActor private func closeSessions() {
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()
             if tile.panel == .three {tile.studySession.shutdown()}
         }
-        closeHub()
-        panels.values.forEach{$0.dispose()}
-        if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        if let status {NSStatusBar.system.removeStatusItem(status)}
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
@@ -1277,6 +1280,28 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         retryingSave=true
         save()
     }
+    private var mayChoose:Bool {writable && hasStarted && !quitting && !discardOnQuit && writerTicket==nil && saveIssue == .conflict}
+    /// After a conflict only the person knows which desk is the right one.
+    /// This one keeps the desk on screen, the changed file stays as a copy.
+    func keepScreen() {
+        guard mayChoose else{return}
+        do {try file.overrule(snapshot());finishWrite(nil)}
+        catch {finishWrite(error as? LayoutFile.Problem ?? .temporary)}
+    }
+    /// The other choice. The desk on screen is written as a copy before the
+    /// changed file takes its place. Without that copy nothing happens.
+    func openChangedFile()->LayoutFile.Problem? {
+        guard mayChoose else{return nil}
+        finishEditing(cancel:false)
+        do {try file.keepBeside(snapshot())}
+        catch {return error as? LayoutFile.Problem ?? .temporary}
+        MainActor.assumeIsolated {closeSessions()}
+        editing=nil
+        saveIssue=nil;failure=nil
+        restore()
+        tick()
+        return nil
+    }
     private func finishWrite(_ issue:LayoutFile.Problem?) {
         // A completed focus card must see the last writer finish even when
         // there was no preceding error or retry to publish a change.
@@ -1318,17 +1343,23 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
 
     @MainActor private func confirmDiscardOnExit()->Bool {
-        let alert=NSAlert()
+        let alert=NSAlert(),undecided=saveIssue == .conflict
         alert.alertStyle = .warning
         alert.messageText=orbitText("Değişiklikler kaydedilemedi","Changes not saved")
-        alert.informativeText=orbitText("Çıkarsan son kayıttan sonraki değişiklikler kaybolacak.",
-                                        "If you quit, changes since the last save will be lost.")
+        alert.informativeText=undecided
+            ? orbitText("Düzen dosyası başka bir yerde değişti. Hangi düzenin kalacağını seçmek için geri dön. Şimdi çıkarsan ekrandaki değişiklikler kaybolacak.",
+                        "The layout file changed elsewhere. Go back to choose which desk stays. If you quit now, the changes on screen will be lost.")
+            : orbitText("Çıkarsan son kayıttan sonraki değişiklikler kaybolacak.",
+                        "If you quit, changes since the last save will be lost.")
         let cancel=alert.addButton(withTitle:orbitText("Geri dön","Go back"))
         cancel.keyEquivalent="\r"
         let discard=alert.addButton(withTitle:orbitText("Kaydetmeden çık","Quit without saving"))
         discard.hasDestructiveAction=true
         discard.keyEquivalent=""
-        return alert.runModal() == .alertSecondButtonReturn
+        if alert.runModal() == .alertSecondButtonReturn {return true}
+        // The choice is in the catalog, which may be closed.
+        if undecided {bringBackCatalog()}
+        return false
     }
 }
 
