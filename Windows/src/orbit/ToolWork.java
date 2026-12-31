@@ -193,8 +193,10 @@ final class ToolWork {
         c.add(swatch,BorderLayout.WEST);c.add(grid(2,1,val,rgb));update.run();
         if(!c.preview)c.foot(grid(1,2,button("Renk seç",()->{
             var code=input(val.getText(),"HEX veya RGB");var map=new Spectrum(swatch.getBackground());
-            map.picked=color->code.setText("#%06X".formatted(color.getRGB()&0xffffff));
-            listen(code,()->{Color typed=parseColor(code.getText());if(typed!=null&&!map.isFocusOwner())map.show(typed);});
+            // White and black have no hue, so a place on the map is never read back from its code.
+            boolean[] pointing={false};
+            map.picked=color->{pointing[0]=true;code.setText("#%06X".formatted(color.getRGB()&0xffffff));pointing[0]=false;};
+            listen(code,()->{Color typed=parseColor(code.getText());if(typed!=null&&!pointing[0])map.show(typed);});
             code.setPreferredSize(new Dimension(118,34));
             var body=panel(new BorderLayout(10,0));var side=panel(new GridBagLayout());side.add(code);body.add(side,BorderLayout.WEST);body.add(map);
             CardSheet.form(c,"Renk seç",body,"#7C6CFA veya 124 108 250","Kullan",code,()->{
