@@ -92,3 +92,30 @@ final class CardGuideTests: XCTestCase {
         }
     }
 }
+
+/// Every card of the catalog on its own, for the pages that show them all.
+final class CardGalleryPictureTests: XCTestCase {
+    @MainActor func testEveryCardInBothLanguages() throws {
+        guard let path = ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else {
+            throw XCTSkip("Set ORBIT_CARD_SHEETS to draw every card for the guides.")
+        }
+        let folder = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("gallery")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let moment = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 14, minute: 5, second: 20)))
+        let shape = RoundedRectangle(cornerRadius: WidgetSize.radius, style: .continuous), previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for entry in desk.catalog("", group: .all) {
+                try autoreleasepool {
+                    let tile = entry.draft(in: desk)
+                    let bitmap = try CardSheetTests.image(Card(tile: tile, shadow: false).environment(\.catalogSampleTime, moment).clipShape(shape),
+                                                          tile.size, scale: 2, settle: 0.2)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                        .write(to: folder.appendingPathComponent(entry.dragKey + (english ? "-en.png" : "-tr.png")))
+                }
+            }
+        }
+    }
+}
