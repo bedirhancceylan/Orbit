@@ -10,10 +10,8 @@ using System;using System.Drawing;using System.Drawing.Imaging;using System.Runt
 public static class Hand{
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
-    public static void Click(int x,int y){
-        SetCursorPos(x,y);System.Threading.Thread.Sleep(150);
-        mouse_event(2,0,0,0,UIntPtr.Zero);System.Threading.Thread.Sleep(60);mouse_event(4,0,0,0,UIntPtr.Zero);
-    }
+    public static void Move(int x,int y){SetCursorPos(x,y);}
+    public static void Button(bool down){mouse_event(down?2u:4u,0,0,0,UIntPtr.Zero);}
     /// Left, top, right, bottom and number of the pixels of one color inside an area.
     public static int[] Find(Bitmap image,int rgb,Rectangle area){
         int left=int.MaxValue,top=int.MaxValue,right=-1,bottom=-1,count=0;
@@ -35,6 +33,7 @@ $app=Join-Path $root 'Orbit';$jar=Join-Path $app 'app\Orbit.jar'
 $java=Join-Path $env:JAVA_HOME_21_X64 'bin'
 $screen=[Windows.Forms.Screen]::PrimaryScreen.Bounds
 $script:failed=0
+function Click($x,$y){[Hand]::Move($x,$y);Start-Sleep -Milliseconds 200;[Hand]::Button($true);Start-Sleep -Milliseconds 80;[Hand]::Button($false)}
 function Check($right,$text){if($right){"PASS $text"}else{"FAIL $text";$script:failed++}}
 function Shot($name){
     $image=[Drawing.Bitmap]::new($screen.Width,$screen.Height,[Drawing.Imaging.PixelFormat]::Format32bppRgb)
@@ -82,7 +81,7 @@ Check ($null -ne $offer) 'the notice appears in the corner'
 if($offer){
     "button $($offer -join ' ')"
     $before=Profile "$work\old.jar" 'before'
-    [Hand]::Click(($offer[0]+$offer[2])/2,($offer[1]+$offer[3])/2)
+    Click (($offer[0]+$offer[2])/2) (($offer[1]+$offer[3])/2)
     $start=Get-Date;$asked=$false;$gap=0
     foreach($n in 1..60){
         Start-Sleep 1
