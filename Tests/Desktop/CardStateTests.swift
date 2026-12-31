@@ -50,7 +50,7 @@ final class CardStateTests: XCTestCase {
             let detail = AnyView(ZStack {
                 InkColor.black
                 QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
-                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: orbitText("5 saatlik %68", "5 h 68%"), age: LimitClock.age(now - 20, at: now))
+                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, age: LimitClock.age(now - 20, at: now))
                     .background { QuotaLegibility(detail: true) }
             })
             try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [

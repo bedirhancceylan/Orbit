@@ -61,6 +61,11 @@ enum InkDesign: String, CaseIterable, Identifiable {
 }
 
 struct InkQuota {
+    /// The provider, the period and which way the share counts.
+    var spoken:String {
+        let share:String? = refreshing ? nil:LimitWindowDisplay.left(remaining) ?? LimitWindowDisplay.percentage(remaining)
+        return [provider.name,label,share,renewal].compactMap{$0}.joined(separator:", ")
+    }
     var label:String
     var remaining:Double?
     var renewal:String?
@@ -364,16 +369,22 @@ struct InkSurface: View {
         let percentage=LimitWindowDisplay.percentage(value.remaining)
         let pending=value.refreshing
         let showingReset = !pending && (revealed.contains(window) || hoveredQuota==window) && value.renewal != nil
-        let content=VStack(spacing:8) {
+        let content=VStack(spacing:0) {
                 Group {
                     if pending {
                         Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
                     } else if showingReset {
-                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,session:nil,age:value.age).transition(.opacity)
+                        QuotaDetail(remaining:value.remaining,renewal:value.renewal,age:value.age).transition(.opacity)
                     } else {
+                        // The word stands closer to the number than the countdown does.
                         VStack(spacing:5) {
-                            Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
-                                .readingChange(percentage,numbers:true)
+                            VStack(spacing:0) {
+                                Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
+                                    .readingChange(percentage,numbers:true)
+                                if LimitWindowDisplay.left(value.remaining) != nil {
+                                    Text(LimitWindowDisplay.leftWord).font(.system(size:12,weight:.semibold))
+                                }
+                            }
                             if let countdown=value.countdown {
                                 Text(countdown).font(.system(size:12,weight:.semibold))
                             }
@@ -384,7 +395,8 @@ struct InkSurface: View {
                         QuotaLegibility(detail:showingReset)
                     }
                 Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(value.provider.ringTint)
-            }.frame(width:133,height:154).lineLimit(1).minimumScaleFactor(0.65)
+                Text(value.provider.name).font(.system(size:12,weight:.semibold))
+            }.padding(.top,9).frame(width:133,height:154,alignment:.top).lineLimit(1).minimumScaleFactor(0.65)
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
             else {
@@ -397,6 +409,6 @@ struct InkSurface: View {
                     }
                 }
             }
-        }.accessibilityLabel([value.label,pending ? nil:percentage,value.renewal].compactMap{$0}.joined(separator:", "))
+        }.accessibilityLabel(value.spoken)
     }
 }

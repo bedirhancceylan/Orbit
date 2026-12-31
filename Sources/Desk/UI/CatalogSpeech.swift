@@ -359,8 +359,8 @@ enum CatalogSpeech {
             return orbitText("Tarifeye göre Kadıköy servisi için çıkışa 12 dakika kaldı.",
                              "Scheduled time to leave for the Kadıköy shuttle is in 12 minutes.")
         case "ink.limits":
-            return orbitText("Beş saatlik hakkın yüzde 68’i, yedi günlük hakkın yüzde 42’si kaldı.",
-                             "68 percent of the five-hour allowance and 42 percent of the seven-day allowance remain.")
+            return orbitText("Codex’te beş saatlik hakkın yüzde 68’i, haftalık hakkın yüzde 42’si kaldı.",
+                             "Codex has 68 percent of the five-hour allowance and 42 percent of the weekly allowance left.")
         default:return ""
         }
     }

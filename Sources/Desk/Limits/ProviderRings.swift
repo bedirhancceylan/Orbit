@@ -98,8 +98,8 @@ struct PairedLimits: View {
     /// The shorter allowance of the same reading, under the provider's name.
     private func session(_ provider: LimitProvider) -> String? {
         guard provider.live, let entry = data[provider], entry.current(at: date),
-              let window = entry.session, !window.refreshing, window.remaining != nil else { return nil }
-        return window.label + " " + window.percentage
+              let window = entry.session, !window.refreshing, let left = LimitWindowDisplay.left(window.remaining) else { return nil }
+        return window.label + " " + left
     }
 
     var rings: [QuotaRing] {
@@ -154,7 +154,6 @@ struct PairedLimits: View {
         let tint = provider.ringTint
         let value = weekly(provider), entry = data[provider]
         let caption = period(provider), brief = session(provider)
-        let name = provider == .codex ? "Chat" : provider.name
         let soft = provider == .codex ? InkColor.hex(0xFFADC3) : provider == .claude ? InkColor.hex(0xFFCBB2) : tint
         let help = [label(provider), reading(provider), entry?.measured.map { LimitClock.age($0, at: date) }]
             .compactMap { $0 }.joined(separator: " · ")
@@ -171,7 +170,7 @@ struct PairedLimits: View {
                     Text(action).font(.system(size: 12, weight: .semibold))
                         .frame(width: 88).position(x: 66, y: 86)
                 } else if hovered == provider, let value, value.remaining != nil, !value.refreshing {
-                    QuotaDetail(remaining: value.remaining, renewal: value.renewal, session: session(provider),
+                    QuotaDetail(remaining: value.remaining, renewal: value.renewal,
                                 age: entry?.measured.map { LimitClock.age($0, at: date) })
                         .background { QuotaLegibility(detail: true) }
                         .position(x: 66, y: 66).transition(.opacity)
@@ -182,14 +181,17 @@ struct PairedLimits: View {
                     let clock = LimitClock.remaining(until: value?.reset, at: date)
                     Text(value?.percentage ?? "—").font(.system(size: 29, weight: .bold, design: .rounded))
                         .readingChange(value?.percentage, numbers: true)
-                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: 59)
+                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: value?.remaining == nil ? 59 : 56)
+                    if value?.remaining != nil {
+                        Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .semibold)).position(x: 66, y: 77)
+                    }
                     if let text = entry?.retry ?? clock {
                         Text(text).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(entry?.retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
-                            .frame(width: 88).position(x: 66, y: 88)
+                            .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: value?.remaining == nil ? 88 : 92)
                     }
                 }
-                Text(name).font(.system(size: 15, weight: .bold)).position(x: 66, y: brief == nil ? 143 : 135)
+                Text(provider.name).font(.system(size: 15, weight: .bold)).position(x: 66, y: brief == nil ? 143 : 135)
                 if let brief {
                     Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(soft)
                         .frame(width: 128).position(x: 66, y: 152)

@@ -273,7 +273,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **AI sınırları · halkalar · Ağ trafiği · bit**
 
-<img src="assets/screens/kart-gorunumu-m111.webp" width="320" alt="AI sınırları · halkalar · Beş saatlik hakkın %68’i, haftalık hakkın %42’si kaldı."> <img src="assets/screens/kart-gorunumu-m112.webp" width="320" alt="Ağ trafiği · bit · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Son 30 saniyenin tepesi 8 megabit.">
+<img src="assets/screens/kart-gorunumu-m111.webp" width="320" alt="AI sınırları · halkalar · Codex’te beş saatlik hakkın %68’i, haftalık hakkın %42’si kaldı."> <img src="assets/screens/kart-gorunumu-m112.webp" width="320" alt="Ağ trafiği · bit · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Son 30 saniyenin tepesi 8 megabit.">
 
 **Dosya İskelesi · Nova**
 
