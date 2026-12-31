@@ -785,6 +785,35 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(s.tile.inkDesign,.gap)
     }
 
+    @MainActor func testAChosenShuttleOutOfReachIsNamedAndNeverPlannedAround() async throws {
+        let s=Scenario(),bus=s.shuttle()
+        let ride=try XCTUnwrap(s.tile.gapDeparture?.departure)
+        s.advance(23*60)
+        XCTAssertNil(s.plan.missed)
+        XCTAssertNotNil(s.plan.limits.departure)
+        s.advance(60)
+        XCTAssertEqual(s.plan.missed,ride)
+        XCTAssertNil(s.plan.limits.departure)
+        XCTAssertNil(s.plan.slot)
+        XCTAssertFalse(s.start(5))
+        s.tile.gapDeparture=GapDeparture(card:bus.id,plan:bus.campusPlan,at:s.now)
+        XCTAssertEqual(s.tile.gapDeparture?.departure,CampusClock.date(2026,12,28,15,42))
+        XCTAssertNil(s.plan.missed)
+        XCTAssertTrue(s.start(5))
+    }
+
+    @MainActor func testAPausedSessionKeepsItsPlanWhenTheShuttleSlipsAway() async throws {
+        let s=Scenario()
+        _=s.shuttle()
+        XCTAssertTrue(s.start(18))
+        s.advance(300)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(19*60)
+        XCTAssertNil(s.plan.missed)
+        XCTAssertNotNil(s.plan.limits.departure)
+        XCTAssertNotNil(s.tile.gapRun)
+    }
+
     @MainActor func testRetimedBusAndCancellationDoNotSelectTheFollowingDeparture() async throws {
         for delta in [-15,15] {
             let s=Scenario(),bus=s.shuttle()

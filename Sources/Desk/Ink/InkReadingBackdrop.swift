@@ -40,7 +40,7 @@ struct InkReadingBackdrop:View {
                 .frame(width:max(1,step-2),height:68)
                 .position(x:17+step*(Double(selected)+0.5),y:92)
                 .animation(.easeOut(duration:0.16),value:selected)
-        case let .shuttle(route,_,progress,scheduled):
+        case let .shuttle(route,_,progress,scheduled,_):
             Vehicle(progress:progress,time:time)
                 .animation(live && scheduled ? .easeInOut(duration:0.2):nil,value:progress)
                 .id(route)

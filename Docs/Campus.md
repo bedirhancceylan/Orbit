@@ -22,9 +22,11 @@ Etkinlik kaynaktan kaldırılsa da oluşturduğun görev kalır. **Orbit’te ta
 
 Karta tıkla, favori güzergâhı ve yönünü seç. Kalkış durağını, tarife dönemini ve son kontrolü ayrıntılardan doğrula. **Yönü değiştir** aynı güzergâhın varsa ters yönünü yükler. Çıkış anı, kalkıştan yürüyüş süresi ile güvenlik payının çıkarılmasıyla hesaplanır. Saatler Europe/Istanbul bölgesine bağlıdır. Ara durak varışlarını kalkış gibi kullanma.
 
+Güvenlik payı bittiğinde kart **Payın azaldı** der. Yürüyüş süresi de artık yetmiyorsa yetişebileceğin sıradaki sefere geçer ve öncekine yetişemeyeceğini saatiyle yazar. O gün yetişebileceğin başka sefer kalmadıysa **Bugün başka sefer yok** ifadesini görürsün. [Nova](Showcase/cards/boslugum.md) için seçtiğin sefer kaçıyorsa Nova bunu söyler, senin yerine başka bir sefer seçmez.
+
 Gömülü dönem kopyası [Sabancı Üniversitesi’nin resmî servis tarifesinden](https://www.sabanciuniv.edu/tr/kampus-shuttle-seferleri) 28 Aralık 2026’da kontrol edildi. 30 Ekim–30 Aralık 2026 aralığı için 4. Levent, Kadıköy, Kurtköy Metro, Viaport, İçmeler Marmaray ve Çekmeköy yönleri kayıtlıdır. Gece seferlerinin rezervasyon koşullarını ve olası duyuruları üniversitenin sayfasından kontrol et. Uygulama araç takibi, bilet veya rezervasyon işlemi yapmaz.
 
-- Dönem bittikten sonra otomatik tahmin veya uyarı yapılmaz. Resmî bağlantıdan doğrulanan tarihleri ve kalkışları **Elle tarife ekle** ile gir. Saatleri boşlukla ayır, sefer olmayan günleri boş bırak.
+- Dönem bittikten sonra otomatik tahmin veya uyarı yapılmaz. Kart son geçerli günü yazar, **Güncel saatleri bul** ayarları açar ve resmî bağlantı en üstte durur. Resmî bağlantıdan doğrulanan tarihleri ve kalkışları **Elle tarife ekle** ile gir. Saatleri boşlukla ayır, sefer olmayan günleri boş bırak.
 - **Tatil veya özel gün** seçilen tarihte haftalık programın yerine geçer. Boş liste o gün servisi kapatır. **Geri al** haftalık tarifeyi geri getirir. Değişiklikler yereldir. Sunucudan otomatik tarife ve tatil güncellemesi yoktur.
 - **Bu sefer için çıkışta bir kez bildir** seçeneği paketlenmiş Orbit.app içinde sistem bildirim izniyle çalışır. Tekrarsız ve sessizdir. Düzenleme, kartı kaldırma veya **Kapat** bekleyen uyarıyı iptal eder. Sonraki seferler için tekrar seçmek gerekir.
 

@@ -321,13 +321,14 @@ extension CampusPlan {
     func ink(at date:Date)->InkState {
         let trip=window(at:date)
         guard let route=current,let leave=trip.leave else {
-            let action = trip.state == .choose ? orbitText("Hat seç","Choose route"):orbitText("Tarifeyi aç","View schedule")
-            return .empty(.shuttle,trip.headline,action:action)
+            let notes=trip.notes(current)
+            let message=notes.isEmpty ? trip.headline:([trip.headline]+notes).joined(separator:". ")+"."
+            return .empty(.shuttle,message,action:trip.remedy)
         }
         let seconds=leave.timeIntervalSince(date)
         let stamp=CampusClock.format(leave,CampusClock.istanbul.isDate(leave,inSameDayAs:date) ? "HH:mm":"d MMM HH:mm")
         let remaining=seconds>0 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):trip.headline
-        return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true)
+        return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true,note:trip.remark)
     }
 }
 private struct InkShuttle:View {

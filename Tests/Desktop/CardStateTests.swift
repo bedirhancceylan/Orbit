@@ -143,6 +143,26 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// The shuttle while one slips away, at the end of the day and after the term.
+    @MainActor func testShuttleStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let example = CampusPlan.example, term = CampusPlan(favorite: "levent-out")
+        let moments: [(String, CampusPlan, Date)] = [
+            ("In time", example, CampusPlan.exampleMoment), ("Buffer used up", example, CampusClock.date(2026, 12, 28, 18, 20)),
+            ("18:30 out of reach", example, CampusClock.date(2026, 12, 28, 18, 24)),
+            ("Last one out of reach", example, CampusClock.date(2026, 12, 28, 19, 24)),
+            ("Friday, next on Sunday", term, CampusClock.date(2026, 12, 25, 19, 35)),
+            ("After the term", term, CampusClock.date(2026, 12, 31, 18, 24))
+        ]
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let classic = moments.map { name, plan, now in (name, AnyView(ShuttleFace(tile: Tile(PanelID.shuttle.record())).face(plan, at: now).background(Color(white: 0.12)))) }
+            let ink = moments.map { name, plan, now in (name, AnyView(InkSurface(state: plan.ink(at: now)))) }
+            try export("shuttle-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), classic + ink)
+        }
+    }
+
     /// Nova from the first look to the end of a session, with and without a topic.
     @MainActor func testNovaTopicStates() throws {
         let previous = OrbitLanguage.snapshot
