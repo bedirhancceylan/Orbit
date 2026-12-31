@@ -2,15 +2,15 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/web-kaynaklari.png" width="352" alt="Örnek GitHub deposunun ilk sayfasında 53, 51 ve 50 numaralı kayıtlar var. Yalnızca 53 numaralı kayıtta Bu listede yeni yazıyor.">
+<img src="assets/cards/depo-yeni.webp" width="320" alt="atlas deposunda 37, 35 ve 31 numaralı açık issue’lar var. Yalnızca 37 numaralı kayıtta Yeni yazıyor.">
 
-*Orbit Design Studio · Örnek depo ve kayıtlarla hazırlanmış macOS kart tasarımı.*
+*Orbit’in macOS kartı · Örnek depo ve kayıtlar.*
 
 ## Son bakıştan beri hangi kayıtlar listeye girdi?
 
 1. Katalogdan **GitHub deposu** veya **Açık PR’lar** kartını ekle. Herkese açık bir depoyu `sahip/depo` biçiminde yaz ve **Bağlan**’a tıkla. Depo adı GitHub’a gönderilir.
 2. **GitHub deposu** kartında yıldız ve fork sayısını, ana dalı ve en yeni açık issue’ları görürsün. **Açık PR’lar** kartı kaç pull request’in açık, kaçının hazır, kaçının taslak olduğunu söyler ve en yenileri sıralar. İçi boş halka taslağı gösterir. GitHub’dan yalnızca ilk 30 kayıt okunur. Daha fazlası olabilirse sayının yanında **+** görünür.
-3. Aynı kartı kapatmadan **Yenile**’ye tıkla. Örnekte ilk listede 51, 50 ve 49 vardı. Yenilemeden sonra 53, 51 ve 50 görünüyor. Yalnızca 53 **Yeni** işaretini taşır.
+3. Aynı kartı kapatmadan **Yenile**’ye tıkla. Örnekte ilk listede 35 ve 31 vardı. Yenilemeden sonra 37, 35 ve 31 görünüyor. Yalnızca 37 **Yeni** işaretini taşır.
 
 İşaret yalnızca ilk sayfadaki değişimi gösterir. Kaydın ne zaman açıldığını ya da listeden çıkan bir işin kapanıp kapanmadığını buradan anlayamazsın. Sıralama değiştiğinde işaret eklenmez. Eksik bir yanıt, son başarılı karşılaştırma listesini silmez. Kartı kapatınca, depoyu değiştirince veya ekranı kilitleyince karşılaştırma geçmişi silinir.
 

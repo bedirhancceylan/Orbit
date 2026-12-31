@@ -20,7 +20,7 @@ Mac’te turu duraklattığında çalıştığın konu kartta kalır. **Duraklat
 
 ![Tek turda 15 dakika Matematik ve 10 dakika Fizik, toplam 25 dakika](../assets/cards/02-konu-gecisi.png)
 
-[Mac’te Ders Odak](../../Focus.md) · [Windows’ta sayaçlar](../../../Windows/README.md) · [Ders Odak ayarları](../assets/screens/ders-odak.webp)
+[Mac’te Ders Odak](../../Focus.md) · [Windows’ta sayaçlar](../../../Windows/README.md)
 
 ---
 

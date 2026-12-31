@@ -39,7 +39,7 @@ Bir görselin veya kopyalamaya izin veren bir PDF’nin yazısını almak için 
 
 ## Döviz ve hisseler
 
-<img src="Showcase/assets/cards/ornek-kur-tr.png" width="320" alt="2,50 EUR örnek kurla 2,85 USD eder."> <img src="Showcase/assets/cards/ornek-hisse-tr.png" width="320" alt="EX hissesinin 24,20 USD kapanışı ve veri olmayan aralıkta kesilen örnek çizgi.">
+<img src="Showcase/assets/screens/kart-gorunumu-m079.webp" width="320" alt="2,50 EUR örnek kurla 2,85 USD eder."> <img src="Showcase/assets/screens/kart-gorunumu-m080.webp" width="320" alt="EX hissesinin 24,20 USD kapanışı ve veri olmayan aralıkta kesilen örnek çizgi.">
 
 Katalogdaki **Çapraz kurlar** ve **Döviz çevir** aynı örnek kuru kullanır. 1 EUR için 1,1389 USD üzerinden hesaplanan 2,50 EUR, iki ondalık basamakla 2,85 USD görünür. **EX** ve **EX-USD** kurgusal örneklerdir. Hisse grafiğindeki kesinti, o aralıkta fiyat olmadığı anlamına gelir. Kendi verilerini görmek için kartı ekleyip bağlantıyı aç.
 

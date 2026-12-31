@@ -2,7 +2,7 @@
 
 **macOS ve Windows** · [Kart dizini](README.md#kartlar) · [96 Mac ayrıntısı](KatalogOrnekleri.md)
 
-<picture><source media="(prefers-reduced-motion: no-preference)" srcset="assets/screens/kart-hareketi-m114.webp"><img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 01.12’ye kadar 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."></picture> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
+<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
 
 *Solda Mac’te Nova, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örnekleri macOS üzerinde çizildi.*
 
@@ -14,7 +14,7 @@
 
 ## Hareket hangi bilgiyi gösteriyor?
 
-<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da son dördün, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <picture><source media="(prefers-reduced-motion: no-preference)" srcset="assets/screens/kart-hareketi-m115.webp"><img src="assets/screens/kart-gorunumu-m115.webp" width="320" alt="Metin Merceği · 47 kelime okundu. Altta Kopyala düğmesi var."></picture>
+<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da son dördün, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <img src="assets/screens/kart-gorunumu-m115.webp" width="320" alt="Metin Merceği · 47 kelime okundu. Altta Kopyala düğmesi var.">
 
 **Metin Merceği** bir belgeyi okurken tarama çizgisi sayfanın üzerinden geçer. Örnekte 47 kelime okundu. **Ay evreleri** kartı hareketsizdir. İstanbul örneğinde Ay’ın %62,8’i aydınlık, sonraki dolunay 22 Ocak’ta.
 
@@ -159,7 +159,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Site yanıtı · Sistem komutları**
 
-<img src="assets/screens/kart-gorunumu-m059.webp" width="320" alt="Site yanıtı · example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. 22 kontrolden biri hatalı. İki boş aralık var."> <img src="assets/screens/kart-gorunumu-m060.webp" width="320" alt="Sistem komutları · Takvim komutunun çıktısı. Ocak 2027.">
+<img src="assets/screens/kart-gorunumu-m059.webp" width="320" alt="Site yanıtı · example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. 22 kontrolden biri hatalı. İki boş aralık var."> <img src="assets/screens/kart-gorunumu-m060.webp" width="320" alt="Sistem komutları · Takvim komutunun çıktısı. Bir ayın günleri.">
 
 **Metin farkı · Sistem ayrıntıları**
 
@@ -183,7 +183,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **USB ve ekranlar · Son yedek**
 
-<img src="assets/screens/kart-gorunumu-m071.webp" width="320" alt="USB ve ekranlar · Adaptör 65 watt. Ekran 2560 çarpı 1440. USB çoğaltıcı saniyede 5 gigabit."> <img src="assets/screens/kart-gorunumu-m072.webp" width="320" alt="Son yedek · Son yedek 29 Aralık saat 14.32’de alındı. Yeni yedeklemenin %63’ü tamamlandı.">
+<img src="assets/screens/kart-gorunumu-m071.webp" width="320" alt="USB ve ekranlar · Adaptör 65 watt. Ekran 2560 çarpı 1440. USB çoğaltıcı saniyede 5 gigabit."> <img src="assets/screens/kart-gorunumu-m072.webp" width="320" alt="Son yedek · Son yedek 29 Aralık’ta alındı. Yeni yedeklemenin %63’ü tamamlandı.">
 
 **Uygulama süresi · Hız testi**
 
@@ -191,11 +191,11 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Mola hatırlatıcısı · Nefes ritmi**
 
-<img src="assets/screens/kart-gorunumu-m075.webp" width="320" alt="Mola hatırlatıcısı · Göz molası 20 dakikada bir, ayağa kalkma hatırlatıcısı 50 dakikada bir. Sayaç başlamaya hazır."> <img src="assets/screens/kart-gorunumu-m076.webp" width="320" alt="Nefes ritmi · Nefes oturumu başlamaya hazır. Son 7 günde 8 dakika.">
+<img src="assets/screens/kart-gorunumu-m075.webp" width="320" alt="Mola hatırlatıcısı · Göz molası 20 dakikada bir, ayağa kalkma hatırlatıcısı 50 dakikada bir. Sayaç başlamaya hazır."> <img src="assets/screens/kart-gorunumu-m076.webp" width="320" alt="Nefes ritmi · Nefes oturumu başlamaya hazır. Sütunlar son 7 günü gösteriyor.">
 
 **Su takibi · Polen tahmini**
 
-<img src="assets/screens/kart-gorunumu-m077.webp" width="320" alt="Su takibi · Günlük 8 bardak su hedefi tamamlandı. Sütunlar son 7 günü gösteriyor."> <img src="assets/screens/kart-gorunumu-m078.webp" width="320" alt="Polen tahmini · Rettenberg’de bugün, yarın ve pazar günü metreküp başına polen sayıları. Huş sırasıyla 38, 34 ve 22. Çimen 6, 4 ve 8. Kızılağaç üç gün de 0.">
+<img src="assets/screens/kart-gorunumu-m077.webp" width="320" alt="Su takibi · Günlük hedef 8 bardak. Sütunlar son 7 günü gösteriyor."> <img src="assets/screens/kart-gorunumu-m078.webp" width="320" alt="Polen tahmini · Rettenberg’de bugün, yarın ve sonraki gün metreküp başına polen sayıları. Huş sırasıyla 38, 34 ve 22. Çimen 6, 4 ve 8. Kızılağaç üç gün de 0.">
 
 </details>
 
@@ -257,7 +257,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Sıradaki ve teslimler · Bugünkü çalışma**
 
-<img src="assets/screens/kart-gorunumu-m103.webp" width="320" alt="Sıradaki ve teslimler · Fizik dersi saat 14.30’da. 30 dakika kaldı. Üç kaydın ilki."> <img src="assets/screens/kart-gorunumu-m104.webp" width="320" alt="Bugünkü çalışma · 3 Ocak Pazar seçili. Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika.">
+<img src="assets/screens/kart-gorunumu-m103.webp" width="320" alt="Sıradaki ve teslimler · Fizik dersi saat 14.30’da. 30 dakika kaldı. Üç kaydın ilki."> <img src="assets/screens/kart-gorunumu-m104.webp" width="320" alt="Bugünkü çalışma · Pazar günü seçili. Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika.">
 
 **Kadranlı sayaç · Pil**
 
@@ -277,7 +277,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Dosya İskelesi · Nova**
 
-<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 01.12’ye kadar 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili.">
+<img src="assets/screens/kart-gorunumu-m113.webp" width="320" alt="Dosya İskelesi · Üç dosyanın ikincisi, Zirve.heic. Altta Önizle düğmesi var."> <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili.">
 
 **Metin Merceği · Ortak Saat**
 

@@ -2,18 +2,20 @@
 
 **macOS** · [Kart dizini](README.md#kartlar) · [English](#english)
 
-<img src="assets/screens/gunun-akisi.webp" width="620" alt="Nehir kıyısında dört an. Sabah dokuzda su içen geyik, on birde aslanlar, akşam sekizde puhu ve gece yarısında timsah.">
+<img src="assets/screens/kart-gorunumu-m006.webp" width="320" alt="28 Aralık Pazartesi. Geyik ve yavrusu nehir kıyısında. Günün %39’u geçti, 14 saat 40 dakika kaldı.">
 
-[Sabah nehir kıyısında · Hareketli örnek](assets/screens/kart-hareketi-m006.webp)
+*Orbit’in macOS kartı · 28 Aralık 2026, saat 09.20 · Örnek veriler ve konumsuz ışık düzeni.*
 
-*Orbit’in macOS kartı · 28 Aralık 2026 · Örnek saatler ve konumsuz ışık düzeni. Görsel günün dört anını bir araya getirir.*
+<img src="assets/screens/gunun-akisi.webp" width="516" alt="Nehir kıyısında dört an. Sabah dokuzda yavrusuyla su içen geyik, on birde aslanlar, akşam sekizde puhu ve gece yarısında timsah.">
+
+*Aynı manzaranın dört saati. Tarih ve kalan süre bu görsele alınmadı.*
 
 Her saatin bir misafiri var. Sabah dokuzda geyik, yavrusuyla ağacın altından yürüyerek gelir, suya eğilir ve burnunun ucunda halkalar belirir. Bir süre çevreye bakar, sonra uzaklaşır ve bir buçuk dakikalık turun sonunda yeniden gelir. Öğleye yaklaşırken aslanlar, öğleden sonra yavrusuyla fil gelir. Gün batınca nehirde yüzen timsahı, dalda başını çeviren baykuşu ara. Saat başında kıyı boşalır, sıradaki misafir boş kıyıya gelir.
 
 Çevre de durmaz. Gün doğmadan nehre sis iner. Gündüz kuşlar geçer, karşı kıyıda sürü ilerler, arada bir balık sıçrar. Gece yıldızlar titrer, sazların arasında ateş böcekleri yanıp söner.
 
 1. Orbit menüsünden **Kart ekle…** seçeneğini aç. **⌘F** ile **Günün akışı** kartını bul ve **Masaüstüne ekle**’yi seç.
-2. Alt satırda gece yarısına kalan süreyi gör. Örnekte sabah 09.00’da günün **%38’i** geçti, **15 saat** kaldı.
+2. Alt satırda gece yarısına kalan süreyi gör. Örnekte saat 09.20. Günün **%39’u** geçti, **14 saat 40 dakika** kaldı.
 3. Başka bir saat dilimini takip etmek için kartın üstündeki tarihe tıkla. Mac’in saatine dönmek için **Mac ile aynı** seçeneğini kullan.
 
 Konum eklemeden başlayabilirsin. Işık kartın saatine göre değişir. Profilinde kayıtlı bir yer varsa güneş ve gölgeler o yere göre hareket eder. Tarihe tıklayıp **Gün ışığı** bölümünde kullanılan yeri görebilirsin. Saat dilimini değiştirdiğinde bu yer aynı kalır.

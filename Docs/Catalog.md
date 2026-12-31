@@ -34,9 +34,9 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | Ders | Pomodoro, Kronometre, Kum saati, Not, Okuma listesi, Anımsatıcılar, Molalar, Hesap makinesi |
 | Kampüs | Anımsatıcılar, Takvim, Dünya haritası, Polen, Not |
 | Günlük | Takvim, Anımsatıcılar, Hava durumu, Hava kalitesi, Yağış radarı, Haberler, Akıllı ev |
-| [Saat ve sayaç](Showcase/assets/screens/katalog-saat-ve-sayac.webp) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
+| Saat ve sayaç | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
-| [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Site yanıtı, Terminal, Metin karşılaştır |
+| Geliştirme | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Site yanıtı, Terminal, Metin karşılaştır |
 | Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |

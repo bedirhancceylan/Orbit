@@ -82,22 +82,21 @@ Kart en fazla 2.000 satır okur. Boş satırları atlar ve diğer satırların �
 
 ```csv
 date,currency,amount
-2026-03-21,TRY,125.25
-2026-03-21,TRY,-5.25
-2026-03-22,EUR,8.00
+2026-12-03,TRY,40
+2026-12-09,TRY,35
+2026-12-14,TRY,25
+2026-12-17,TRY,-25
 ```
 
-<img src="Showcase/assets/cards/csv-gelir.png" width="340" alt="TRY seçili. Bir ödeme 125,25 TL, bir iade 5,25 TL. Net tutar 120 TL.">
+<img src="Showcase/assets/screens/kart-gorunumu-m082.webp" width="320" alt="Net gelir 75 lira. Brüt 100 lira, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.">
 
-*Örnek dosyanın TRY özeti · [İngilizce görünüm](Showcase/assets/cards/csv-gelir-en.png)*
+*Örnek dosyanın özeti · [İngilizce görünüm](Showcase/assets/screens/katalog-ornek-m082-en.webp)*
 
-**Tümü** seçiliyken TRY ile 125,25 TL brüt ve 5,25 TL iade görürsün. Net tutar 120 TL’dir. Para birimini EUR olarak değiştirince yalnızca 8 avroluk işlem görünür. Gün ve ay düğmelerinde dosyanın okunduğu tarih görünür. Örneğin bu dosyada **22 Mar**’ı seçersen o gün TRY işlemi bulunmaz. **Mar 2026**’yı seçersen aylık toplamı görürsün.
+**Tümü** seçiliyken üç ödemenin toplamı olan 100 TL brüt ve 25 TL iade görürsün. Net tutar 75 TL’dir. Dosyada ikinci bir para birimi varsa üstte para birimi menüsü çıkar. Gün ve ay düğmelerinde dosyanın okunduğu tarih görünür. Bu dosyayı aralığın son günlerinde açıp gün düğmesini seçersen o gün işlem bulunmaz. **Ara 2026**’yı seçersen aylık toplamı görürsün.
 
 ### Ay değiştiğinde
 
-<img src="Showcase/assets/cards/csv-aralik.png" width="308" alt="31 Aralık 2026 saat 23.59’da dosya okundu. Aralık toplamı 75 TL."> <img src="Showcase/assets/cards/csv-ocak.png" width="308" alt="1 Ocak 2027 saat 00.00.10’da aynı dosya yeniden okundu. Ocak toplamı 7 TL.">
-
-Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
+Aynı dosyada 1 Ocak tarihli 7 TL’lik bir işlem daha olduğunu ve dosyayı 31 Aralık’ta açtığını düşün. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
 
 Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 

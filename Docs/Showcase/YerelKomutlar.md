@@ -2,15 +2,15 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/yerel-komutlar.png" width="320" alt="Örnek feature/atlas dalında üç staged dosya, iki untracked dosya ve bir çakışma görünüyor.">
+<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Çakışma yok. Altta son commit’ler sıralanıyor.">
 
-*Orbit Design Studio · Örnek verilerle hazırlanmış macOS katalog tasarımı.*
+*Orbit’in macOS kartı · Örnek veriler.*
 
 ## Commit öncesi dalı kontrol et
 
 1. **Yerel Git durumu** kartını ekle. **Klasör seç** ile güvendiğin bir yerel Git deposunu aç.
-2. Dal adını, değişiklikleri ve son dört commit’i incele. Örnekte `feature/atlas` dalında commit için hazırlanmış üç dosya, Git’in izlemediği iki dosya ve bir çakışma var.
-3. Çakışmayı kendi düzenleyicinde gider. Karta dönüp **Yenile**’yi seç.
+2. Dal adını, değişiklikleri ve son commit’leri incele. Örnekte `feature/atlas` dalında commit için hazırlanmış üç dosya, hazırlanmamış bir değişiklik ve Git’in izlemediği iki dosya var.
+3. Çakışma sayısı sıfır değilse çakışmayı kendi düzenleyicinde gider. Karta dönüp **Yenile**’yi seç.
 
 Kart uzak depoya bağlanmaz. Uzak dalla ilgili sayılar varsa yerel referanslara dayanır. **Kısmi sonuç** uyarısı gördüğünde tüm değişikliklerin listelendiğini varsayma.
 

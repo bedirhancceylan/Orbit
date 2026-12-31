@@ -14,7 +14,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Nova**, **Ortak Saat** ve **Müzik denetimi** göründüğünde kısa bir hareket yapar ve durur. **Hareketi Azalt** açıkken bu hareket olmaz. Yeni kartlar koyu görünümle başlar. Kaydettiğin görünüm korunur.
 
-**Nova** örneğinde saat 00.19, 01.12’ye kadar 52 dakika boş. Bu sürenin 25 dakikası odak için seçili. **Mola hatırlatıcısı** göz molasını 20 dakikada bir, ayağa kalkmayı 50 dakikada bir hatırlatır. **Uyku seçenekleri** örneğinde süre 30 dakika. **Ekran da açık kalsın** kapalı olduğu için ekran uyuyabilir.
+**Nova** örneğinde 52 dakika boş. Bu sürenin 25 dakikası odak için seçili. **Mola hatırlatıcısı** göz molasını 20 dakikada bir, ayağa kalkmayı 50 dakikada bir hatırlatır. **Uyku seçenekleri** örneğinde süre 30 dakika. **Ekran da açık kalsın** kapalı olduğu için ekran uyuyabilir.
 
 ## Bir site, iki farklı sonuç
 
@@ -78,11 +78,11 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Nefes ritmi · Sıradaki ve teslimler**
 
-<img src="assets/screens/katalog-ornek-m076-tr.webp" width="320" alt="Nefes oturumu başlamaya hazır. Son 7 günde 8 dakika."> <img src="assets/screens/katalog-ornek-m103-tr.webp" width="320" alt="Fizik dersi saat 14.30’da. 30 dakika kaldı. Üç kaydın ilki.">
+<img src="assets/screens/katalog-ornek-m076-tr.webp" width="320" alt="Nefes oturumu başlamaya hazır. Sütunlar son 7 günü gösteriyor."> <img src="assets/screens/katalog-ornek-m103-tr.webp" width="320" alt="Fizik dersi saat 14.30’da. 30 dakika kaldı. Üç kaydın ilki.">
 
 **Bugünkü çalışma · Yağış tahmini**
 
-<img src="assets/screens/katalog-ornek-m104-tr.webp" width="320" alt="3 Ocak Pazar seçili. Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika."> <img src="assets/screens/katalog-ornek-m107-tr.webp" width="320" alt="İlk yağış tahmini 13.00’te 0,4 milimetre. Saat 14.00’te 1,2 milimetre bekleniyor.">
+<img src="assets/screens/katalog-ornek-m104-tr.webp" width="320" alt="Pazar günü seçili. Net ders süresi 1 saat 35 dakika. Tüm sayaçlarda 2 saat 5 dakika."> <img src="assets/screens/katalog-ornek-m107-tr.webp" width="320" alt="İlk yağış tahmini 13.00’te 0,4 milimetre. Saat 14.00’te 1,2 milimetre bekleniyor.">
 
 </details>
 
@@ -136,7 +136,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Nova · Metin Merceği**
 
-<img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="01.12’ye kadar 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="47 kelime okundu. Altta Kopyala düğmesi var.">
+<img src="assets/screens/katalog-ornek-m114-tr.webp" width="320" alt="52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/katalog-ornek-m115-tr.webp" width="320" alt="47 kelime okundu. Altta Kopyala düğmesi var.">
 
 **Ortak Saat**
 
@@ -157,7 +157,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Sistem komutları · CSV gelir özeti**
 
-<img src="assets/screens/katalog-ornek-m060-tr.webp" width="320" alt="Takvim komutunun çıktısı. Ocak 2027."> <img src="assets/screens/katalog-ornek-m082-tr.webp" width="320" alt="Net gelir 75 lira. Brüt 100 lira, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.">
+<img src="assets/screens/katalog-ornek-m060-tr.webp" width="320" alt="Takvim komutunun çıktısı. Bir ayın günleri."> <img src="assets/screens/katalog-ornek-m082-tr.webp" width="320" alt="Net gelir 75 lira. Brüt 100 lira, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.">
 
 </details>
 
@@ -174,7 +174,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Ağ özeti · Polen tahmini**
 
-<img src="assets/screens/katalog-ornek-m069-tr.webp" width="320" alt="Wi-Fi bağlı. Bu Mac’in ağ adresi 192.0.2.18. Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor."> <img src="assets/screens/katalog-ornek-m078-tr.webp" width="320" alt="Rettenberg’de bugün, yarın ve pazar günü metreküp başına polen sayıları. Huş sırasıyla 38, 34 ve 22. Çimen 6, 4 ve 8. Kızılağaç üç gün de 0.">
+<img src="assets/screens/katalog-ornek-m069-tr.webp" width="320" alt="Wi-Fi bağlı. Bu Mac’in ağ adresi 192.0.2.18. Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor."> <img src="assets/screens/katalog-ornek-m078-tr.webp" width="320" alt="Rettenberg’de bugün, yarın ve sonraki gün metreküp başına polen sayıları. Huş sırasıyla 38, 34 ve 22. Çimen 6, 4 ve 8. Kızılağaç üç gün de 0.">
 
 **Seans grafiği · Kripto fiyatı**
 
@@ -207,7 +207,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **USB ve ekranlar · Son yedek**
 
-<img src="assets/screens/katalog-ornek-m071-tr.webp" width="320" alt="Adaptör 65 watt. Ekran 2560 çarpı 1440. USB çoğaltıcı saniyede 5 gigabit."> <img src="assets/screens/katalog-ornek-m072-tr.webp" width="320" alt="Son yedek 29 Aralık saat 14.32’de alındı. Yeni yedeklemenin %63’ü tamamlandı.">
+<img src="assets/screens/katalog-ornek-m071-tr.webp" width="320" alt="Adaptör 65 watt. Ekran 2560 çarpı 1440. USB çoğaltıcı saniyede 5 gigabit."> <img src="assets/screens/katalog-ornek-m072-tr.webp" width="320" alt="Son yedek 29 Aralık’ta alındı. Yeni yedeklemenin %63’ü tamamlandı.">
 
 **Hız testi · Ses giriş ve çıkışı**
 
@@ -272,7 +272,7 @@ Choose **Add card** from the Orbit menu. **Exchange Rates** shows what one euro 
 
 **Nova**, **Shared Hours** and **Music Controls** move briefly when they come into view, then stop. With **Reduce Motion** on, they stay still. New cards start with a dark appearance. Your saved choices stay in place.
 
-In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute session is selected. **Break Reminder** shows the intervals for eye and standing breaks. In **Sleep Controls**, the time is 30 minutes. **Keep display on** is off, so the display can sleep.
+In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Reminder** shows the intervals for eye and standing breaks. In **Sleep Controls**, the time is 30 minutes. **Keep display on** is off, so the display can sleep.
 
 ### One site, two different results
 
@@ -336,11 +336,11 @@ In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute s
 
 **Breathing Pace · Upcoming & Deadlines**
 
-<img src="assets/screens/katalog-ornek-m076-en.webp" width="320" alt="A breathing session, ready to start. 8 minutes in the last 7 days."> <img src="assets/screens/katalog-ornek-m103-en.webp" width="320" alt="Physics at 2:30 PM. 30 minutes left.">
+<img src="assets/screens/katalog-ornek-m076-en.webp" width="320" alt="A breathing session, ready to start. The columns show the last 7 days."> <img src="assets/screens/katalog-ornek-m103-en.webp" width="320" alt="Physics at 2:30 PM. 30 minutes left.">
 
 **Study Today · Rain Forecast**
 
-<img src="assets/screens/katalog-ornek-m104-en.webp" width="320" alt="Sunday, January 3 is selected. 1 hour and 35 minutes of study. 2 hours and 5 minutes across all timers."> <img src="assets/screens/katalog-ornek-m107-en.webp" width="320" alt="First rain expected at 1 PM, 0.4 millimeters. 1.2 millimeters expected at 2 PM.">
+<img src="assets/screens/katalog-ornek-m104-en.webp" width="320" alt="Sunday is selected. 1 hour and 35 minutes of study. 2 hours and 5 minutes across all timers."> <img src="assets/screens/katalog-ornek-m107-en.webp" width="320" alt="First rain expected at 1 PM, 0.4 millimeters. 1.2 millimeters expected at 2 PM.">
 
 </details>
 
@@ -394,7 +394,7 @@ In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute s
 
 **Nova · Text Lens**
 
-<img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="52 minutes free until 1:12 AM. A 25-minute session and the topic CS 310 are selected."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="47 words recognized. The Copy button is below.">
+<img src="assets/screens/katalog-ornek-m114-en.webp" width="320" alt="52 minutes free. A 25-minute session and the topic CS 310 are selected."> <img src="assets/screens/katalog-ornek-m115-en.webp" width="320" alt="47 words recognized. The Copy button is below.">
 
 **Shared Hours**
 
@@ -415,7 +415,7 @@ In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute s
 
 **System Commands · CSV Revenue**
 
-<img src="assets/screens/katalog-ornek-m060-en.webp" width="320" alt="Output of the calendar command. January 2027."> <img src="assets/screens/katalog-ornek-m082-en.webp" width="320" alt="Net revenue 75 Turkish lira. 100 gross and 25 refunded. The columns run from December 3 to December 17.">
+<img src="assets/screens/katalog-ornek-m060-en.webp" width="320" alt="Output of the calendar command. The days of one month."> <img src="assets/screens/katalog-ornek-m082-en.webp" width="320" alt="Net revenue 75 Turkish lira. 100 gross and 25 refunded. The columns run from December 3 to December 17.">
 
 </details>
 
@@ -432,7 +432,7 @@ In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute s
 
 **Network Summary · Pollen Forecast**
 
-<img src="assets/screens/katalog-ornek-m069-en.webp" width="320" alt="Connected by Wi-Fi. This Mac’s network address is 192.0.2.18. Receiving 1 megabyte per second and sending 0.3 megabytes per second."> <img src="assets/screens/katalog-ornek-m078-en.webp" width="320" alt="Pollen counts in Rettenberg for today, tomorrow and Sunday, in grains per cubic meter. Birch 38, 34 and 22. Grass 6, 4 and 8. Alder 0 on all three days.">
+<img src="assets/screens/katalog-ornek-m069-en.webp" width="320" alt="Connected by Wi-Fi. This Mac’s network address is 192.0.2.18. Receiving 1 megabyte per second and sending 0.3 megabytes per second."> <img src="assets/screens/katalog-ornek-m078-en.webp" width="320" alt="Pollen counts in Rettenberg for today, tomorrow and the day after, in grains per cubic meter. Birch 38, 34 and 22. Grass 6, 4 and 8. Alder 0 on all three days.">
 
 **Trading Session · Crypto Price**
 
@@ -465,7 +465,7 @@ In **Nova**, it is 12:19 AM and 52 minutes are free until 1:12 AM. A 25-minute s
 
 **USB & Displays · Last Backup**
 
-<img src="assets/screens/katalog-ornek-m071-en.webp" width="320" alt="65-watt adapter, 2560 by 1440 display and 5-gigabit-per-second USB hub."> <img src="assets/screens/katalog-ornek-m072-en.webp" width="320" alt="Last Time Machine backup on December 29 at 2:32 PM. Current backup 63 percent complete.">
+<img src="assets/screens/katalog-ornek-m071-en.webp" width="320" alt="65-watt adapter, 2560 by 1440 display and 5-gigabit-per-second USB hub."> <img src="assets/screens/katalog-ornek-m072-en.webp" width="320" alt="Last Time Machine backup on December 29. Current backup 63 percent complete.">
 
 **Speed Test · Audio Devices**
 
