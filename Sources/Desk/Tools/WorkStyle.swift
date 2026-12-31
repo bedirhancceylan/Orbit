@@ -5,6 +5,17 @@ import AppKit
 // existing widget families. LegacyFace provides the sole outer background.
 typealias WorkInk=ClockInk
 
+// The tool cards share these roles. The room is 288 x 288 or 288 x 136.
+// Title: 17 bold on square cards, 16 bold on wide ones. The quiet name of an
+// object or a place: 15 semibold.
+// Main value: clockType with 56, 40, 34 or 28. A value never becomes smaller
+// than 28, its unit is 17 medium and gray on the same baseline.
+// Row: title 15 semibold, detail 12 medium and gray. Table: 13 medium and 13 semibold.
+// Running text: 13 medium and gray. Footer and axis: 11 medium and gray. Nothing is smaller than 11.
+// ice: the one main action, focus, selection, drop target and a neutral measure.
+// mint: good, running, new. gold: caution and old data. ember: failed or late.
+// pink: taken away. violet: reading and quotes.
+
 extension View {
     func workType(_ size:CGFloat,_ color:Color=WorkInk.white,_ weight:Font.Weight = .medium,
                   minimum:CGFloat=0.74)->some View {
@@ -19,28 +30,75 @@ extension View {
 }
 
 struct WorkButton:View {
+    /// Regular: 32 points high. Small: a circle of 24 in a row or a cell. The
+    /// first cards still use the classic size.
+    enum Size {
+        case classic,regular,small
+        var side:CGFloat {self == .classic ? 30:self == .regular ? WidgetSize.buttonHeight:28}
+        var drawn:CGFloat {self == .small ? 24:side}
+        var symbol:CGFloat {self == .regular ? WidgetSize.symbol:13}
+    }
     let title:String
     let color:Color?
     let symbol:String?
     let iconOnly:Bool
+    let size:Size
+    /// Words without a plate, for the rarest action of a card.
+    let quiet:Bool
+    /// The plate on a tinted block, where the usual one would disappear.
+    let plate:Color
+    let busy:Bool
+    /// Refreshes by itself every 15 minutes.
+    let automatic:Bool
+    let hint:String?
     let action:()->Void
-    init(_ title:String,_ color:Color?=nil,symbol:String?=nil,iconOnly:Bool=false,
-         action:@escaping ()->Void) {
+    @State private var over=false
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    init(_ title:String,_ color:Color?=nil,symbol:String?=nil,iconOnly:Bool=false,size:Size = .classic,
+         quiet:Bool=false,plate:Color=WorkInk.plate,busy:Bool=false,automatic:Bool=false,hint:String?=nil,action:@escaping ()->Void) {
         self.title=title
         self.color=color
         self.symbol=symbol
         self.iconOnly=iconOnly
+        self.size=size
+        self.quiet=quiet
+        self.plate=plate
+        self.busy=busy
+        self.automatic=automatic
+        self.hint=hint
         self.action=action
+    }
+    private var ink:Color {
+        if color != nil {return WorkInk.black}
+        return quiet && !over ? WorkInk.gray:WorkInk.white
+    }
+    private var ground:Color {
+        if let color {return color}
+        if quiet {return .clear}
+        return over && size != .classic ? WorkInk.track:plate
     }
     var body:some View {
         Button(action:action) {
             HStack(spacing:5) {
-                if let symbol {Image(systemName:symbol)}
+                if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
+                else if let symbol {
+                    Image(systemName:symbol).font(.system(size:iconOnly ? size.symbol:13,weight:.semibold))
+                        .offset(x:iconOnly && symbol=="play.fill" ? 1:0)
+                }
                 if !iconOnly {Text(title)}
-            }.workType(13,color==nil ? WorkInk.white:WorkInk.black,.semibold)
-                .padding(.horizontal,iconOnly ? 0:11).frame(minWidth:30,minHeight:30)
-                .background(color ?? WorkInk.plate,in:Capsule()).contentShape(Capsule())
-        }.buttonStyle(ClockPressure()).accessibilityLabel(title).help(title)
+            }.workType(13,ink,.semibold)
+                .padding(.horizontal,iconOnly ? 0:quiet ? 0:size == .classic ? 11:12)
+                .frame(minWidth:size.drawn,minHeight:size.drawn)
+                .background(ground,in:Capsule())
+                .overlay(alignment:.topTrailing) {
+                    if automatic {Circle().fill(WorkInk.ice).frame(width:6,height:6).padding(2)}
+                }
+                .frame(minWidth:size.side,minHeight:size.side).contentShape(Capsule())
+                .animation(still || reduced ? nil:.easeOut(duration:0.12),value:over)
+        }.buttonStyle(ClockPressure()).disabled(busy).accessibilityLabel(title)
+            .help(hint ?? (automatic ? title+" · "+orbitText("15 dakikada bir","every 15 minutes"):title))
+            .onHover {over=$0}
     }
 }
 
@@ -55,8 +113,10 @@ enum WorkPrivatePasteboard {
 // Key the introduction by a non-sensitive identifier, never by the contents.
 // There is no outgoing transition when a photo, clipboard row or mask is hidden.
 private struct WorkArrival:ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workStill) private var still
     @State private var settled=false
+    private var reduced:Bool {reduceMotion || still}
     func body(content:Content)->some View {
         content.opacity(reduced || settled ? 1:0.76)
             .onAppear {
@@ -75,7 +135,9 @@ extension View {
 // Scope motion to the result. An editor, a secret and the surrounding controls
 // must never be retained by a transition on their container.
 private struct WorkReadingChange<Value:Equatable>:ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workStill) private var still
+    private var reduced:Bool {reduceMotion || still}
     let value:Value
     let numeric:Bool
 
@@ -95,7 +157,9 @@ extension View {
 // permission or successful check is implied. The only moving part follows an
 // actual drag target. It never anticipates successful access or import.
 struct WorkInputDrawing:View {
-    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workStill) private var still
+    private var reduced:Bool {reduceMotion || still}
     let kind:Kind
     var active=false
     var height:CGFloat=96
