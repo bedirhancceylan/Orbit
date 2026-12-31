@@ -1,0 +1,52 @@
+package orbit;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.image.BufferedImage;
+import java.time.*;
+import java.util.*;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.swing.*;
+import static orbit.ToolsTest.*;
+
+/** What a card says and keeps while days, zones, sensors and the keyboard change around it. */
+public final class CardStateTest {
+    private static final ZoneId HOME=ZoneId.of("Europe/Istanbul");
+    private static void at(String local){Tools.time=Clock.fixed(LocalDateTime.parse(local).atZone(HOME).toInstant(),HOME);}
+    private static Tools.Card card(String kind,String... data){
+        var state=new Properties();for(int i=0;i<data.length;i+=2)state.setProperty(data[i],data[i+1]);
+        var card=(Tools.Card)Tools.create(kind,state,()->{},false);card.setSize(Tools.size(kind));Cards.layout(card);Cards.layout(card);return card;
+    }
+    private static List<WordRecorder.Word> words(JComponent card){
+        var g=new BufferedImage(card.getWidth(),card.getHeight(),BufferedImage.TYPE_INT_ARGB).createGraphics();
+        var recorder=new WordRecorder(g);card.printAll(recorder);g.dispose();return recorder.words;
+    }
+    private static boolean shows(JComponent card,String text){return words(card).stream().anyMatch(w->w.text().contains(text));}
+    private static void key(JComponent owner,String stroke){
+        for(int when:new int[]{JComponent.WHEN_FOCUSED,JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT}){
+            var name=owner.getInputMap(when).get(KeyStroke.getKeyStroke(stroke));if(name==null)continue;
+            owner.getActionMap().get(name).actionPerformed(new ActionEvent(owner,ActionEvent.ACTION_PERFORMED,""));return;
+        }
+        throw new AssertionError("no key "+stroke);
+    }
+    private static void heat(){
+        long now=System.currentTimeMillis();HeatHub.shared.accept(new HeatHub.Reading(56,87,0,41,-1),now);
+        var card=card("heat");var button=find(card,JButton.class,"Sistem sensörünü göster");
+        for(String[] turn:new String[][]{{"Sistem sensörü","41"},{"Grafik işlemci","56"}}){
+            button.doClick(0);String said=card.getAccessibleContext().getAccessibleName();
+            check(said.startsWith(turn[0]+" "+turn[1])&&shows(card,turn[0])&&shows(card,turn[1]),"the name and the number of one sensor "+said);
+        }
+        Tools.dispose(card);
+        var rows=List.of(new HeatHub.Sample(now,HeatHub.shared.latest()));
+        check(HeatCard.old(rows,false,now+5000)==null&&HeatCard.old(List.of(),true,now)==null,"a present reading");
+        check(HeatCard.old(rows,false,now+60_000).startsWith("Son ölçüm ")&&HeatCard.old(rows,true,now).contains("tıkla"),"an old reading says so");
+    }
+    public static void main(String[] args)throws Exception{
+        SwingUtilities.invokeAndWait(()->{
+            Ui.activate(Ui.Mode.TR);
+            try{heat();}finally{Tools.time=Clock.systemDefaultZone();}
+        });
+        System.out.println("Card states · old sensors passed");
+    }
+}
