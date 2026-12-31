@@ -140,6 +140,23 @@ enum ClockMath {
 
     static let lunation = 29.530588853 * 86400
 
+    /// The four main phases are moments. They keep their name for half a day on
+    /// each side, the rest of the month is a crescent or a gibbous moon.
+    static func moonName(_ phase: Double) -> String {
+        let place = (phase - floor(phase)) * 4, near = place.rounded()
+        let main = abs(place - near) / 4 <= 0.5 * 86400 / lunation
+        switch main ? Int(near) % 4 * 2 : min(3, Int(place)) * 2 + 1 {
+        case 0: return orbitText("Yeni ay", "New moon")
+        case 1: return orbitText("Büyüyen hilal", "Waxing crescent")
+        case 2: return orbitText("İlk dördün", "First quarter")
+        case 3: return orbitText("Büyüyen şişkin ay", "Waxing gibbous")
+        case 4: return orbitText("Dolunay", "Full moon")
+        case 5: return orbitText("Küçülen şişkin ay", "Waning gibbous")
+        case 6: return orbitText("Son dördün", "Last quarter")
+        default: return orbitText("Küçülen hilal", "Waning crescent")
+        }
+    }
+
 }
 
 /// NOAA fractional-year approximation. Longitudes positive east; no location service needed.
