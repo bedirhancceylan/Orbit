@@ -95,7 +95,16 @@ final class ForecastSession:ObservableObject {
     var error:String {issue?.message ?? ""}
     @Published var loading=false
     @Published var updated:Date?
-    var stamp:String {updated.map { OrbitFormat.current.time($0) } ?? ""}
+    var stamp:String {updated.map { Self.stamp($0) } ?? ""}
+    /// The card has room for one of the two.
+    var badge:String {updated.map { Self.stamp($0,short:true) } ?? ""}
+    /// A reading from another day carries its date, so it is never taken for one of today.
+    static func stamp(_ date:Date,short:Bool=false,now:Date = .now,calendar:Calendar = .current,format:OrbitFormat = .current)->String {
+        let time=format.time(date,zone:calendar.timeZone)
+        if calendar.isDate(date,inSameDayAs:now) {return time}
+        let day=format.date(date,zone:calendar.timeZone,template:"d MMM")
+        return short ? day:day+" "+time
+    }
     var request:Task<Void,Never>?
     var generation=UUID()
     var location=""
