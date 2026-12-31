@@ -6,10 +6,14 @@ import WidgetKit
 private struct Figure: View {
     let text: Text
     let size: CGFloat
-    init(_ value: String, _ size: CGFloat) { text = Text(verbatim: value); self.size = size }
-    init(_ text: Text, _ size: CGFloat) { self.text = text; self.size = size }
+    /// A running time keeps its width. A number that stands still begins where
+    /// the words below it begin.
+    let steady: Bool
+    init(_ value: String, _ size: CGFloat, steady: Bool = true) { self.init(Text(verbatim: value), size, steady: steady) }
+    init(_ text: Text, _ size: CGFloat, steady: Bool = true) { self.text = text; self.size = size; self.steady = steady }
     var body: some View {
-        text.font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+        let font = Font.system(size: size, weight: .bold, design: .rounded)
+        text.font(steady ? font.monospacedDigit() : font).lineLimit(1).minimumScaleFactor(0.55)
     }
 }
 
@@ -163,8 +167,8 @@ struct StudyWidgetFace: View {
                     }
                     Spacer(minLength: 8)
                     if let share = feed.share(now) {
-                        RingShare(share: share, line: 6).frame(width: 50, height: 50)
-                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13) }
+                        RingShare(share: share, line: 5).frame(width: 56, height: 56)
+                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13).padding(.horizontal, 9) }
                     }
                 }
                 WeekBars(feed: feed, now: now).padding(.top, 12)
@@ -441,7 +445,7 @@ struct CountdownWidgetFace: View {
             Text(verbatim: target.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(WidgetInk.sand).lineLimit(2).minimumScaleFactor(0.85)
             Spacer(minLength: 4)
             if days(target) > 0 {
-                Figure("\(days(target))", 50)
+                Figure("\(days(target))", 50, steady: false)
                 Text(verbatim: orbitText("gün", days(target) == 1 ? "day" : "days") + " " + hours(target)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             } else {
                 Figure(Text(timerInterval: now...target.date, countsDown: true), 32)
