@@ -102,9 +102,9 @@ struct GapCatalogArtwork:View {
     private let colors=GapPalette(dark:true)
     static let example:GapPlan = {
         let calendar=Calendar(identifier:.gregorian)
-        let date=DateComponents(year:2026,month:12,day:28,hour:0,minute:19,second:3)
+        let date=DateComponents(year:2026,month:12,day:28,hour:14,minute:19,second:3)
         let now=calendar.date(from:date)!
-        let event=calendar.date(bySettingHour:1,minute:14,second:0,of:now)!
+        let event=calendar.date(bySettingHour:15,minute:14,second:0,of:now)!
         return GapPlan(at:now,events:[CampusEvent(id:"example",title:"",kind:.meeting,start:event,end:event+60)])
     }()
     var body:some View {
