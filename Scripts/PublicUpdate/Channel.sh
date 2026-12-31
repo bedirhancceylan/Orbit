@@ -55,8 +55,7 @@ notes=(--generate-notes)
 # Other releases of this repository, like the count of installations, never
 # become the beginning of the list of changes.
 if (( since > 0 )); then notes+=(--notes-start-tag "orbit-mac-$since"); fi
-# The empty line keeps the link of GitHub out of the last line of the list.
-news="$(bash "$(dirname "$0")/News.sh")" && notes+=(--notes "$news"$'\n') || echo "Published without the list of changes." >&2
+news="$(bash "$(dirname "$0")/News.sh")" && notes+=(--notes "$news") || echo "Published without the list of changes." >&2
 gh release create "$tag" "${assets[@]}" --draft --repo "$GITHUB_REPOSITORY" \
     --target "$GITHUB_SHA" --title "Orbit · $ORBIT_BUILD_NUMBER" "${notes[@]}"
 current || { echo "Superseded. Draft left unpublished." >&2; exit 4; }

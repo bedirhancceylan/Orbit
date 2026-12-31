@@ -72,7 +72,7 @@ public final class Tools {
         JPanel p=panel(new BorderLayout(8,0));p.add(main);p.add(end,BorderLayout.EAST);return p;
     }
     static JLabel text(String value,int size,Color color){
-        return setup(new JLabel(),value,size,color);
+        return setup(new CardStyle.Words(),value,size,color);
     }
     static JLabel result(String value,int size,Color color){
         return setup(new ResultMotion.Value(),value,size,color);
@@ -88,8 +88,21 @@ public final class Tools {
         JButton b=new CardStyle.Button(title);
         b.addActionListener(e->action.run());return b;
     }
+    /** A quiet sign without a plate, for what is needed rarely. */
+    static JButton small(String glyph,String tip,Runnable action){
+        var b=button("",action);b.setIcon(new Glyph(glyph,15));b.setBackground(new Color(0,0,0,0));b.setForeground(faint);
+        b.setBorder(null);b.setIconTextGap(0);b.setPreferredSize(new Dimension(30,30));Ui.tip(b,tip);return b;
+    }
+    /** The picker of Windows itself. Kinds are endings like "png". */
+    static java.io.File[] files(Component owner,String title,boolean many,String... kinds){
+        var window=SwingUtilities.getWindowAncestor(owner);
+        var picker=window instanceof Dialog d?new FileDialog(d,Ui.t(title),FileDialog.LOAD):new FileDialog((Frame)window,Ui.t(title),FileDialog.LOAD);
+        picker.setMultipleMode(many);
+        if(kinds.length>0)picker.setFile("*."+String.join(";*.",kinds));
+        try{picker.setVisible(true);return picker.getFiles();}finally{picker.dispose();}
+    }
     static JTextField input(String value,String placeholder){
-        var field=new JTextField(value){
+        var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
                 var g=(Graphics2D)context.create();Cards.quality(g);
                 g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
@@ -119,7 +132,7 @@ public final class Tools {
         field.setBorder(BorderFactory.createEmptyBorder(6,8,6,8));return field;
     }
     static JTextArea area(String value,String hint){
-        var a=edit(new JTextArea(value){
+        var a=edit(new CardStyle.Area(value){
             @Override protected void paintComponent(Graphics original){
                 Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
                 g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),19,19);
@@ -154,15 +167,11 @@ public final class Tools {
             public void changedUpdate(DocumentEvent e){action.run();}
         });
     }
-    static void smooth(Graphics2D g){
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    }
     interface Paint {void draw(Graphics2D g,int w,int h);}
     static JComponent art(Paint draw){
         return new JComponent(){
             protected void paintComponent(Graphics context){
-                Graphics2D g=(Graphics2D)context.create();smooth(g);draw.draw(g,getWidth(),getHeight());g.dispose();
+                Graphics2D g=(Graphics2D)context.create();Cards.quality(g);draw.draw(g,getWidth(),getHeight());g.dispose();
             }
         };
     }
@@ -240,12 +249,6 @@ public final class Tools {
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
         void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
-        String ask(String prompt,String initial){
-            if(preview||closed)return null;
-            return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
-        }
-        void error(String message){
-            if(!preview&&!closed)JOptionPane.showMessageDialog(this,Ui.t(message),Tools.name(kind),JOptionPane.WARNING_MESSAGE);
-        }
+        void error(String message){CardSheet.tell(this,message);}
     }
 }

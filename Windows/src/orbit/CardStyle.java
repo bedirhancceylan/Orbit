@@ -1,19 +1,63 @@
 package orbit;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.text.BreakIterator;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
+import javax.swing.text.StyleContext;
 
-/** Shared vector controls, unscaled logical fonts and durable surface colors. */
+/** Shared vector controls, unscaled fonts and durable surface colors. */
 final class CardStyle {
     static final Color FG=new Color(0xf7f9fc),SUB=new Color(0xbbc2cf),MINT=new Color(0x91f5d2),
         ON=new Color(0x0d211c),BLUE=new Color(0x87b9ff),VIOLET=new Color(0xc0a8ff),
         CYAN=new Color(0x65e7e1),GOLD=new Color(0xffbe70),ROSE=new Color(0xff98a0),
         FIELD=new Color(0x1c222c),TRACK=new Color(0x333b4b),EDGE=new Color(255,255,255,26);
-    private static final String FACE=System.getProperty("os.name","").startsWith("Windows")?"Segoe UI":Font.DIALOG;
-    static Font font(int weight,int size){return new Font(FACE,weight,size);}
+    private static final boolean WINDOWS=System.getProperty("os.name","").startsWith("Windows");
+    private static final Font[] words={face(WINDOWS?"Segoe UI":Font.DIALOG,Font.PLAIN),face(WINDOWS?"Segoe UI":Font.DIALOG,Font.BOLD)};
+    private static final Font code=face(WINDOWS?"Consolas":Font.MONOSPACED,Font.PLAIN);
+    /** A font from a style context knows where to find the letters it does not have
+     * itself. Plain "Segoe UI" draws an empty box for an emoji, for a song from Japan
+     * and even for a check mark. */
+    private static Font face(String family,int weight){return new StyleContext().getFont(family,weight,14);}
+    static Font font(int weight,int size){return words[weight&Font.BOLD].deriveFont((float)size);}
+    static Font mono(int size){return code.deriveFont((float)size);}
+    private static final Map<Double,Graphics2D> rulers=new ConcurrentHashMap<>();
+    /** The widths that Cards.quality paints with. Rounded ones pull the letters of a word
+     * apart at 125 or 150 % and move the caret away from its letter. */
+    static FontMetrics metrics(Component owner,Font font){
+        var screen=owner.getGraphicsConfiguration();
+        var ruler=rulers.computeIfAbsent(screen==null?1:screen.getDefaultTransform().getScaleX(),scale->{
+            var g=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB).createGraphics();
+            g.scale(scale,scale);Cards.quality(g);return g;
+        });
+        synchronized(ruler){return ruler.getFontMetrics(font);}
+    }
+    static class Words extends JLabel {
+        Words(){}
+        Words(String text){super(text);}
+        @Override public FontMetrics getFontMetrics(Font font){return metrics(this,font);}
+        @Override protected void paintComponent(Graphics source){
+            var g=(Graphics2D)source.create();Cards.quality(g);super.paintComponent(g);g.dispose();
+        }
+    }
+    static class Field extends JTextField {
+        Field(String text){super(text);}
+        @Override public FontMetrics getFontMetrics(Font font){return metrics(this,font);}
+        @Override protected void paintComponent(Graphics source){
+            var g=(Graphics2D)source.create();Cards.quality(g);super.paintComponent(g);g.dispose();
+        }
+    }
+    static class Area extends JTextArea {
+        Area(String text){super(text);}
+        @Override public FontMetrics getFontMetrics(Font font){return metrics(this,font);}
+        @Override protected void paintComponent(Graphics source){
+            var g=(Graphics2D)source.create();Cards.quality(g);super.paintComponent(g);g.dispose();
+        }
+    }
     static String fit(FontMetrics metrics,String original,int width){
         if(metrics.stringWidth(original)<=width)return original;
         int rest=width-metrics.stringWidth("…");
@@ -30,8 +74,13 @@ final class CardStyle {
     static void accent(AbstractButton b,Color color){
         b.setBackground(color);b.setForeground(color.equals(FIELD)?FG:ON);
     }
-    /** Words about a control stand on the surface of the cards. */
+    /** Words about a control and the few windows that ask a question have the look of the cards. */
     static void tips(){
+        for(var part:Map.of("OptionPane.background",Cards.bg,"Panel.background",Cards.bg,"OptionPane.messageForeground",FG,"Label.foreground",FG,
+                "Button.background",FIELD,"Button.foreground",FG,"Button.select",TRACK,"Button.focus",CYAN).entrySet())UIManager.put(part.getKey(),part.getValue());
+        UIManager.put("Button.gradient",null);UIManager.put("Button.border",BorderFactory.createEmptyBorder(8,16,8,16));
+        UIManager.put("OptionPane.messageFont",font(Font.PLAIN,14));UIManager.put("OptionPane.buttonFont",font(Font.BOLD,13));UIManager.put("Button.font",font(Font.BOLD,13));
+        for(String icon:new String[]{"error","information","warning","question"})UIManager.put("OptionPane."+icon+"Icon",new ImageIcon(OrbitMark.icon(40)));
         UIManager.put("ToolTip.font",font(Font.PLAIN,12));
         UIManager.put("ToolTip.background",new Color(0x1b212b));UIManager.put("ToolTip.foreground",FG);
         UIManager.put("ToolTip.border",BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(0x495162)),BorderFactory.createEmptyBorder(5,8,5,8)));
@@ -75,6 +124,7 @@ final class CardStyle {
                 transition.restart();
             });
         }
+        @Override public FontMetrics getFontMetrics(Font font){return metrics(this,font);}
         @Override public Dimension getPreferredSize(){
             Dimension d=new Dimension(super.getPreferredSize());
             d.height=Math.max(28,d.height);d.width=Math.max(28,d.width);return d;

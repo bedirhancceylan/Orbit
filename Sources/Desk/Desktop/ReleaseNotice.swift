@@ -197,7 +197,7 @@ extension Desktop {
     static func offersRelease(paused: Bool, focused: Bool, busy: Bool, visible: Bool) -> Bool { !paused && !focused && !busy && !visible }
 
     @MainActor func offerRelease() {
-        guard canUpdate, !quitting, let offer = catalogOffer,
+        guard hasStarted, !quitting, let offer = catalogOffer,
               Self.offersRelease(paused: ReleasePause.active(), focused: items.contains { $0.kind.isTimer && $0.timer.running },
                                  busy: admissionWindow != nil || releaseObstacle != nil, visible: releaseNoticePanel != nil) else { return }
         showReleaseNotice(.offer(offer.number))

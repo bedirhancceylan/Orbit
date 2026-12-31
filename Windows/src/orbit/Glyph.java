@@ -58,6 +58,11 @@ record Glyph(String name,int size) implements Icon {
             case "Keyif" -> {g.draw(line(9,16,9,6,20,3,20,14));g.drawOval(3,14,6,5);g.drawOval(14,12,6,5);}
             case "Ara" -> {g.drawOval(3,3,13,13);g.drawLine(14,14,21,21);}
             case "Ekle" -> {g.drawLine(5,12,19,12);g.drawLine(12,5,12,19);}
+            case "Değiştir" -> {
+                g.drawLine(4,8,20,8);g.draw(line(16,4,20,8,16,12));g.drawLine(4,16,20,16);g.draw(line(8,12,4,16,8,20));
+            }
+            case "Yukarı" -> g.draw(line(6,15,12,9,18,15));
+            case "Aşağı" -> g.draw(line(6,9,12,15,18,9));
             case "Kaldır" -> {g.drawLine(6,6,18,18);g.drawLine(6,18,18,6);}
             case "Toplu seç" -> {
                 g.drawRoundRect(3,3,14,14,3,3);g.draw(line(7,10,9,12,13,8));g.draw(line(21,8,21,21,8,21));
@@ -75,6 +80,11 @@ record Glyph(String name,int size) implements Icon {
             case "Bağlantı" -> {
                 g.rotate(-Math.PI/4,12,12);
                 g.drawRoundRect(1,8,13,8,8,8);g.drawRoundRect(10,8,13,8,8,8);
+            }
+            // A bookmark with an open or a filled ribbon.
+            case "Okunmadı","Okundu" -> {
+                var ribbon=line(7,3,17,3,17,21,12,16.5,7,21,7,3);ribbon.closePath();
+                if(name.equals("Okundu"))g.fill(ribbon);g.draw(ribbon);
             }
             case "Dosya" -> {g.draw(line(6,2,14,2,20,8,20,22,6,22,6,2));g.draw(line(14,2,14,8,20,8));g.drawLine(10,12,16,12);g.drawLine(10,16,14,16);}
             case "Klasör" -> {g.draw(line(2,19,2,5,10,5,13,8,22,8,22,19,2,19));g.drawLine(2,11,22,11);}

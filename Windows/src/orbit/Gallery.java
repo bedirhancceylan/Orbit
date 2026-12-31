@@ -32,14 +32,14 @@ final class Gallery extends JPanel {
         control=new Color(0x282b32),line=new Color(0x30333c);
     final Host host;
     final Board board;
-    final JLabel status=new JLabel(" ");
-    final JLabel title=new JLabel();
-    final JTextField query=new JTextField();
+    final JLabel status=new CardStyle.Words(" ");
+    final JLabel title=new CardStyle.Words();
+    final JTextField query=new CardStyle.Field("");
     final Shelf grid=new Shelf();
     final JPanel rail=new JPanel();
     final Map<String,JButton> filters=new LinkedHashMap<>();
     final JScrollPane catalog=scroll(grid);
-    private final JLabel hint=new JLabel();
+    private final JLabel hint=new CardStyle.Words();
     private final javax.swing.Timer motion=new javax.swing.Timer(16,e->animate());
     private final List<Cover> covers=new ArrayList<>();
     private static final Set<Gallery> galleries=Collections.newSetFromMap(new WeakHashMap<>());
@@ -65,6 +65,7 @@ final class Gallery extends JPanel {
     private static void pad(JComponent c,int v,int h){c.setBorder(BorderFactory.createEmptyBorder(v,h,v,h));}
     static JButton button(String name,Runnable task){
         JButton b=new JButton(name){
+            @Override public FontMetrics getFontMetrics(Font font){return CardStyle.metrics(this,font);}
             @Override protected void paintComponent(Graphics g0){
                 Graphics2D g=(Graphics2D)g0.create();Cards.quality(g);
                 Color c=getBackground();
@@ -127,8 +128,8 @@ final class Gallery extends JPanel {
         JPanel left=new JPanel(new BorderLayout(0,11));left.setBackground(Cards.side);
         left.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0,0,0,1,line),
             BorderFactory.createEmptyBorder(16,13,8,11)));
-        JLabel logo=new JLabel("Orbit",new ImageIcon(new java.awt.image.BaseMultiResolutionImage(
-            Cards.icon(36),Cards.icon(54),Cards.icon(72),Cards.icon(108))),SwingConstants.LEFT);
+        JLabel logo=new CardStyle.Words("Orbit");
+        logo.setIcon(new ImageIcon(new java.awt.image.BaseMultiResolutionImage(Cards.icon(36),Cards.icon(54),Cards.icon(72),Cards.icon(108))));
         logo.setIconTextGap(10);pad(logo,4,8);
         logo.setForeground(text);logo.setFont(font(Font.BOLD,24));left.add(logo,BorderLayout.NORTH);
         rail.setLayout(new BoxLayout(rail,BoxLayout.Y_AXIS));rail.setOpaque(false);
@@ -136,7 +137,7 @@ final class Gallery extends JPanel {
         for(String k:Cards.list)choices.add(Cards.category(k));
         for(String f:choices){
             if(f.equals("Ders")){
-                var head=new JLabel("Kategoriler");Ui.bind(head,"Kategoriler");head.setFont(font(Font.BOLD,11));head.setForeground(Cards.muted);
+                var head=new CardStyle.Words("Kategoriler");Ui.bind(head,"Kategoriler");head.setFont(font(Font.BOLD,11));head.setForeground(Cards.muted);
                 head.setBorder(BorderFactory.createEmptyBorder(17,11,9,0));rail.add(head);
             }
             JButton b=nav(f,()->choose(f));revealFocus(b,b);
@@ -633,7 +634,7 @@ final class Gallery extends JPanel {
         cover.addMouseListener(drag);cover.addMouseMotionListener(drag);tile.add(cover);
         var under=plain(new BorderLayout(5,0));pad(under,0,4);
         String name=Ink.title(k);
-        var label=new JLabel(name){
+        var label=new CardStyle.Words(name){
             @Override public void doLayout(){
                 int size=14;
                 while(size>11&&getFontMetrics(font(Font.BOLD,size)).stringWidth(getText())>getWidth())size--;
