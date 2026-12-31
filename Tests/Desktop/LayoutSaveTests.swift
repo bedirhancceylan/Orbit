@@ -49,6 +49,47 @@ final class LayoutSaveTests:XCTestCase {
         XCTAssertEqual(try Data(contentsOf:file.backup),original)
     }
 
+    @MainActor func testReturnedAccessSavesEverythingOnceAfterARetry() async throws {
+        for problem in [LayoutFile.Problem.readOnly,.unreadable] {
+            let (desk,tile)=try fixture()
+            let file=desk.file,original=try Data(contentsOf:file.url)
+            file.inject={_ in throw problem}
+            tile.label="B"
+            desk.flush()
+            XCTAssertEqual(desk.saveIssue,problem)
+            let next=Tile(PanelID.clock.record())
+            desk.track(next,restoring:true)
+            tile.label="C"
+            file.inject=nil
+            XCTAssertEqual(try Data(contentsOf:file.url),original)
+            desk.retrySave()
+            try await until {!desk.retryingSave}
+            XCTAssertNil(desk.saveIssue)
+            XCTAssertNil(desk.failure)
+            let saved=try LayoutFile(url:file.url).read()
+            XCTAssertEqual(saved.map(\.id),[tile.id,next.id])
+            XCTAssertEqual(saved.first?.label,"C")
+            XCTAssertEqual(try Data(contentsOf:file.backup),original)
+        }
+    }
+
+    @MainActor func testAFolderThatWasLockedForAWhileIsWrittenAgain() throws {
+        try XCTSkipIf(geteuid()==0,"Permissions do not hold back the root user")
+        let (desk,tile)=try fixture()
+        let folder=desk.file.url.deletingLastPathComponent().path
+        for mode in [0o500,0o000] {
+            try FileManager.default.setAttributes([.posixPermissions:mode],ofItemAtPath:folder)
+            defer {try? FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:folder)}
+            tile.label="locked \(mode)"
+            desk.flush()
+            XCTAssertEqual(desk.saveIssue?.canRetry,true)
+            try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:folder)
+            desk.flush()
+            XCTAssertNil(desk.saveIssue)
+            XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"locked \(mode)")
+        }
+    }
+
     @MainActor func testPendingRetryCommitsOnlyNewestCompleteStateBeforeClearingWarning() async throws {
         let (desk,tile)=try fixture()
         let file=desk.file

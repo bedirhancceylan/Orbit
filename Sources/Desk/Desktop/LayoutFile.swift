@@ -11,7 +11,8 @@ final class LayoutFile {
             case .newer:return orbitText("Bu kayıt daha yeni bir Orbit sürümü gerektiriyor.","This layout requires a newer version of Orbit.")
             case .unreadable:return orbitText("Kayıt okunamıyor. Erişimi kontrol et.","Cannot read the file. Check access.")
             case .corrupt:return orbitText("Kayıt biçimi bozuk. Özgün dosya korunuyor.","The file is damaged. The original is preserved.")
-            case .readOnly:return orbitText("Dizine yazma izni yok.","This folder is read-only.")
+            case .readOnly:return orbitText("Orbit, Application Support/KiyiDesktop klasörüne yazamıyor. Yazma iznini geri ver, sonra yeniden dene.",
+                                              "Orbit cannot write to Application Support/KiyiDesktop. Restore write permission, then try again.")
             case .conflict:return orbitText("Düzen başka bir yerde değişti.","The layout changed elsewhere.")
             case .invalid:return orbitText("Kayıt bütünlük denetimini geçemedi.","The layout failed validation.")
             case .full:return orbitText("Diskte yeterli boş alan yok.","Not enough disk space.")
@@ -280,7 +281,9 @@ final class LayoutFile {
 }
 
 extension LayoutFile.Problem {
-    var canRetry:Bool { self == .full || self == .temporary }
+    // Access can come back while Orbit runs, like free space on the disk. A
+    // failed read says nothing about the file, and a retry compares its bytes.
+    var canRetry:Bool { [.full,.temporary,.readOnly,.unreadable].contains(self) }
     var saveMessage:String {
         self == .conflict
             ? localizedDescription
