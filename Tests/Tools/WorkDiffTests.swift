@@ -105,6 +105,25 @@ final class WorkDiffTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(WorkDiffResult.compare(" ", "  ", words: true)).phrases(all: false), [])
     }
 
+    func testLinesWithAnotherEndingAreNamed() throws {
+        let saved = OrbitLanguage.english
+        defer { OrbitLanguage.english = saved }
+        OrbitLanguage.english = false
+        let result = try XCTUnwrap(WorkDiffResult.compare("bir\r\niki\r\nüç", "bir\niki\nüç", words: false))
+        XCTAssertEqual([result.count, result.removed, result.added, result.same], [1, 2, 2, 1])
+        XCTAssertEqual(result.summary, "Yalnız satır sonları farklı")
+        XCTAssertEqual(result.lines(all: false).map(\.text.whole), ["bir␍", "iki␍", "bir", "iki", "üç"])
+        // One word in a Windows text is one changed line, and its ending stays quiet.
+        let word = try XCTUnwrap(WorkDiffResult.compare("bir\r\niki\r\nüç", "bir\r\ndört\r\nüç", words: false))
+        XCTAssertEqual([word.count, word.removed, word.added, word.same], [1, 1, 1, 2])
+        XCTAssertEqual(word.summary, "1 satır silindi, 1 satır eklendi")
+        XCTAssertFalse(word.lines(all: true).contains { $0.text.whole.contains("\r") || $0.text.whole.contains("␍") })
+        XCTAssertEqual(try XCTUnwrap(WorkDiffResult.compare("bir\r\niki", "bir\niki", words: true)).count, 0)
+        // A line that moved is no ending.
+        XCTAssertFalse(try XCTUnwrap(WorkDiffResult.compare("bir\niki", "iki\nbir", words: false)).endings)
+        let picture = try XCTUnwrap(WorkDiffResult.compare("a\nx 👩‍👩‍👧 y\nb", "a\nx 👨‍👩‍👧 y\nb", words: false))
+        XCTAssertEqual(picture.lines(all: false).map(\.text.mark), ["", "👩‍👩‍👧", "👨‍👩‍👧", ""])
+    }
     func testTheResultIsASentence() throws {
         func result(_ old: String, _ new: String, words: Bool = false) throws -> WorkDiffResult { try XCTUnwrap(WorkDiffResult.compare(old, new, words: words)) }
         let many = (0..<1200).map(String.init).joined(separator: "\n")
