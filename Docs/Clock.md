@@ -12,7 +12,7 @@ Bu sayfa **Saat ve sayaç**, **Günlük**, **Sağlık** ve **3B ve görsel** kat
 
 <img src="Showcase/assets/cards/yaziyla-saat.png" width="280" alt="14.23 için İkiyi yirmi geçiyor ifadesi ve üç nokta aydınlatıldı."> <img src="Showcase/assets/cards/yaziyla-saat-en.png" width="280" alt="İngilizce kartta aynı saat 2.23 PM olarak gösteriliyor.">
 
-**Yazıyla saat** üzerinde aydınlanan sözcükler beş dakikalık aralığın başlangıcını gösterir. Örnekte “İkiyi yirmi geçiyor” yazıyor. Altındaki üç nokta üç dakika daha geçtiğini gösteriyor. Saat 14.23.
+**Yazıyla saat** üzerinde aydınlanan sözcükler beş dakikalık aralığın başlangıcını gösterir. Örnekte “İkiyi yirmi geçiyor” yazıyor. Altındaki üç nokta üç dakika daha geçtiğini gösteriyor. Saat 14.23. Saatin adı günün her anında ve iki dilde turkuaz, öteki sözcükler beyazdır. 12.30 ve 00.30 “Saat yarım” diye okunur.
 
 ## Günlük kullanım
 
