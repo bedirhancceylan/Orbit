@@ -1,5 +1,5 @@
 #!/bin/bash
-# helper.sh [close]: runs the real updater of older versions and of this one in /Applications of a
+# helper.sh: runs the real updater of older versions and of this one in /Applications of a
 # disposable GitHub Mac, against new versions that open well, slowly, once or never, and
 # against a macOS that refuses the change. Uses a key of its own and no network.
 set -uo pipefail
@@ -23,7 +23,7 @@ for row in "115|aacdfe8" "125|7122cda"; do
     mkdir -p "$work/src-${row%|*}"; git archive "${row#*|}" | tar x -C "$work/src-${row%|*}" && old=("${row%|*}|$work/src-${row%|*}" "${old[@]}")
 done
 for row in "${old[@]}"; do make "$work/old-${row%%|*}" "${row#*|}" 1 good & done; wait
-for how in good slow slow-after crash-once crash; do
+for how in good mute slow slow-after crash-once crash-later crash; do
     make "$work/new-$how" "$here" 2 "$how"; mkdir "$work/assets-$how"
     ditto -c -k --keepParent --norsrc --noextattr "$work/new-$how/Orbit.app" "$work/assets-$how/Orbit-macOS.zip"
     "$work/prepare" "$work/new-$how/Orbit.app" "$work/assets-$how" < "$work/test.key" > /dev/null || exit 1
@@ -47,15 +47,9 @@ try(){ # OLD HOW EXPECTED
     else echo "FAIL from $1, new version $2: $got instead of $3, $end s"; failed=1; fi
     if [[ $1 == this ]]; then sed 's/^/        /' "$HOME/Library/Logs/Orbit-Update.log"; else sed 's/^/        /' /tmp/orbit-updater.log; fi
     sed 's/^/        app: /' /tmp/orbit-stub.log
-    [[ $(ls -d /Applications/.OrbitUpdate.* 2>/dev/null | wc -l) -eq 0 ]] || echo '        something is left over'
+    [[ $(ls -d /Applications/.OrbitUpdate.* 2>/dev/null | wc -l) -eq 0 ]] || { echo '        something is left over'; [[ $1 != this ]] || failed=1; }
     chflags nouchg "$target" 2>/dev/null; rm -rf "$folder"
 }
-if [[ ${1:-} == close ]]; then
-    # Does the updater notice that Orbit has closed? Up to 125 it asked AppKit alone.
-    for n in 1 2; do try 115 good; try 125 good; done
-    for n in 1 2 3 4 5; do try this good '2 open closed1'; done
-    pkill -9 -x Orbit; rm -rf "$target"; exit $failed
-fi
 echo '== what the updaters of older versions do'
 for how in good slow slow-after; do try 115 $how; done
 for how in good slow crash-once refused; do try 125 $how; done
@@ -65,6 +59,8 @@ try this slow '2 open closed1'
 try this slow-after '2 open closed1'
 try this crash-once '2 open closed1'
 try this crash '1 open closed1'
+try this crash-later '1 open closed1'
+try this mute '2 open closed1'
 try this refused '1 open closed0'
 pkill -9 -x Orbit; rm -rf "$target"
 exit $failed

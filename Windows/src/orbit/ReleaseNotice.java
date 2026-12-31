@@ -51,9 +51,10 @@ final class ReleaseNotice extends JWindow {
             ReleaseMenu.text("Kartların ve sayaçların kaldığı yerden devam ediyor.","Your cards and counters continue where they were."),null,()->{},page);
         var leave=new Timer(14_000,null);
         leave.addActionListener(e->{
+            if(!notice.isDisplayable()){leave.stop();return;}
             // Somebody is reading.
-            if(notice.isDisplayable()&&notice.getMousePosition(true)!=null||notice.news.isVisible())return;
-            leave.stop();if(notice.isDisplayable())notice.close();
+            if(notice.getMousePosition(true)!=null||notice.news.isVisible())return;
+            leave.stop();notice.close();
         });
         leave.start();return notice;
     }

@@ -60,9 +60,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mac: macos-26-intel, part: '' }
-          - { mac: xcode-27, part: '' }
-          - { mac: xcode-27, part: close }
+          - { mac: macos-26-intel }
+          - { mac: xcode-27 }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
@@ -71,10 +70,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Check the swap itself
-        if: matrix.part == ''
         run: bash Scripts/QA/PublicUpdate.sh
       - name: Swap real apps with the updater of older versions and of this one
-        run: sw_vers -productVersion; bash .github/update/helper.sh ${{ matrix.part }}
+        run: sw_vers -productVersion; bash .github/update/helper.sh
   windows:
     if: github.repository == 'bedirhancceylan/Orbit'
     runs-on: windows-latest

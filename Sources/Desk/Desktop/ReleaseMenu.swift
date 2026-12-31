@@ -98,6 +98,9 @@ struct ReleaseReceipt: Equatable {
         defaults.set(installed,forKey:lastKey)
         return last == 0 ? !newcomer : last < installed
     }
+    /// The updater keeps the old version until this names the new build.
+    static let standingKey = "Orbit.Release.Stands"
+    static let settling: TimeInterval = 3
     func succeeded(_ installed:Int) -> Bool { installed >= to }
     func text(version:String,installed:Int,reason:String = "") -> String {
         let now = ReleaseOffer.number(version,installed)
@@ -112,8 +115,25 @@ extension Desktop {
     /// one the catalog opens too, because the person has to act.
     @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
         rememberReleaseNews()
-        let reason = ReleaseReceipt.reason(), arrived = ReleaseReceipt.arrived(settings.build,newcomer:firstRun)
-        guard let receipt = ReleaseReceipt.take() ?? (arrived ? ReleaseReceipt(from:settings.build - 1,to:settings.build) : nil) else { return }
+        // A version that does not survive its first seconds must leave the receipt to
+        // the one that takes its place.
+        let newcomer = firstRun
+        DispatchQueue.main.asyncAfter(deadline:.now() + ReleaseReceipt.settling) { [weak self] in
+            MainActor.assumeIsolated { self?.tellRelease(settings,newcomer:newcomer) }
+        }
+    }
+    /// Told once the desk or the first login has stood for a moment.
+    @MainActor func reportStanding() {
+        guard let build = releaseSettings?.build else { return }
+        DispatchQueue.main.asyncAfter(deadline:.now() + ReleaseReceipt.settling) {
+            UserDefaults.standard.set(build,forKey:ReleaseReceipt.standingKey)
+        }
+    }
+    @MainActor private func tellRelease(_ settings:(pin:String, build:Int),newcomer:Bool) {
+        guard !quitting else { return }
+        let reason = ReleaseReceipt.reason(), arrived = ReleaseReceipt.arrived(settings.build,newcomer:newcomer)
+        guard let receipt = ReleaseReceipt.take() ?? (arrived ? ReleaseReceipt(from:settings.build - 1,to:settings.build)
+            : reason.isEmpty ? nil : ReleaseReceipt(from:settings.build,to:settings.build + 1)) else { return }
         ReleasePause.end()
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
         let text = receipt.text(version:version,installed:settings.build,reason:reason), succeeded = receipt.succeeded(settings.build)
@@ -363,6 +383,8 @@ extension Desktop {
                         if deferred { self.deferRelease(newest) }
                         else {
                             ReleaseReceipt.clear()
+                            // It is said here and now, and not again at the next start.
+                            UserDefaults.standard.removeObject(forKey:ReleaseReceipt.reasonKey)
                             self.releaseState = refused ? .available(newest) : .invalid
                             self.showReleaseNotice(.failed(refused ? ReleaseReceipt.refused : Self.keeps(.invalid)))
                         }

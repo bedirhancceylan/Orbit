@@ -16,7 +16,7 @@ final class ReleaseMenu {
     private Timer periodic;
     private boolean checking,installing,stopped;
     private Offer offer;
-    private ReleaseNotice notice;
+    private ReleaseNotice notice,greeting;
     private ActiveCount count;
     private JCheckBoxMenuItem take;
     record Offer(ReleaseInfo release,byte[] envelope){}
@@ -132,7 +132,9 @@ final class ReleaseMenu {
         UpdateInstaller.started();
         if(arrived(home,layout.stamp().build(),app.board.items.isEmpty())){
             var hello=new Timer(1500,e->{
-                if(!stopped&&!installing&&notice==null)ReleaseNotice.updated(ReleaseInfo.name(layout.stamp().version(),layout.stamp().build()),ReleaseNews::included).setVisible(true);
+                if(stopped||installing||notice!=null)return;
+                greeting=ReleaseNotice.updated(ReleaseInfo.name(layout.stamp().version(),layout.stamp().build()),ReleaseNews::included);
+                greeting.setVisible(true);
             });
             hello.setRepeats(false);hello.start();
         }
@@ -194,6 +196,8 @@ final class ReleaseMenu {
     /** An hourly check stays quiet for a day after "Later" and during a focus round. */
     private void announce(boolean asked){
         if(stopped||installing||notice!=null&&notice.isShowing())return;
+        // Both stand in the same corner.
+        if(greeting!=null&&greeting.isShowing()){if(!asked)return;greeting.close();}
         Offer shown=offer;
         try{if(!asked&&(TimeCards.focusing()||!app.updateIdle()||ReleaseNotice.paused(UpdateGuard.home(),System.currentTimeMillis())))return;}
         catch(IOException noHome){return;}
