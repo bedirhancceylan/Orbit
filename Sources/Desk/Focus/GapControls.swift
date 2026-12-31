@@ -75,7 +75,9 @@ struct GapEndRequest:Equatable {
                   expected.limits.end==plan.limits.end else {return false}
         }
         guard tile.gapDeparture==plan.selection else {return false}
-        focus.start(tile:tile,label:tile.label.isEmpty ? InkDesign.gap.name:tile.label,minutes:minutes)
+        let topic=tile.gapTopic(at:now)
+        tile.rememberGapTopic(topic,at:now)
+        focus.start(tile:tile,label:topic ?? InkDesign.gap.name,minutes:minutes)
         guard tile.timer.running,let id=tile.timer.runID else {return false}
         tile.gapRun=GapRun(widget:tile.id,id:id,started:focus.gapEntry(tile)?.started ?? now,
                            target:Double(minutes*60),originalLeave:plan.selection?.leave,
@@ -246,6 +248,8 @@ struct GapEndRequest:Equatable {
 
     @discardableResult func resetGap(_ tile:Tile) -> Bool {
         guard ownsGap(tile),saveIssue==nil,!retryingSave,tile.timer.phase == .finished else {return false}
+        // The next session often continues the same subject.
+        tile.rememberGapTopic(StudyTopic.named(tile.label),at:focus.gapEntry(tile)?.spans.last?.end ?? focus.now())
         tile.reset()
         tile.gapRun=nil
         tile.gapDeparture=nil

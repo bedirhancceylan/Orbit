@@ -46,12 +46,16 @@ struct StudyWeekChart: View {
     nonisolated static let ground: CGFloat = 78, tallest: CGFloat = 66
     let page: StudyPage
     let selection: Date
+    var palette = StudyPalette()
+    /// Everything else steps back while one topic is chosen.
+    var chosen: String?
     let select: (Date) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var prior: StudyWeekScale?
     @State private var hovered: Int?
+    @State private var height: CGFloat?
     @FocusState private var focused: Int?
 
     static func index(_ date: Date, in page: StudyPage) -> Int {
@@ -76,6 +80,10 @@ struct StudyWeekChart: View {
             } else {
                 parts.append(orbitText("Tüm sayaçlar, eksik geçmiş", "All timers, incomplete history"))
             }
+            let shares = StudyShare.of(day.pieces)
+            if shares.contains(where: { $0.topic != nil }) {
+                parts += shares.map { StudyTopic.title($0.topic) + " " + StudyTime.spoken($0.seconds) }
+            }
             if day.reset { parts.append(orbitText("Bu gün kartta sıfırlandı", "Reset on this card")) }
         }
         return parts.joined(separator: ", ")
@@ -88,6 +96,22 @@ struct StudyWeekChart: View {
         let study = date + " · " + StudyTime.text(day.study)
         guard let total = day.total, total - day.study >= 1 else { return study }
         return study + " / " + StudyTime.text(total)
+    }
+
+    /// The part of the bar at a height above the ground.
+    static func piece(at rise: CGFloat, of day: StudyColumn, scale: StudyWeekScale) -> StudyPiece? {
+        guard rise >= 0, day.pieces.contains(where: { $0.topic != nil }) else { return nil }
+        var top: CGFloat = 0
+        for piece in day.pieces {
+            top += tallest * piece.seconds / scale.seconds
+            if rise <= top { return piece }
+        }
+        return nil
+    }
+    static func brief(_ piece: StudyPiece, zone: TimeZone) -> String {
+        let format = OrbitFormat.current
+        return StudyTopic.title(piece.topic) + " · " + StudyTime.text(piece.seconds) + " · " +
+            format.time(piece.start, zone: zone) + "–" + format.time(piece.end, zone: zone)
     }
 
     @MainActor struct DayReading {
@@ -117,7 +141,7 @@ struct StudyWeekChart: View {
         let direction: CGFloat = scale.monday < (prior?.monday ?? scale.monday) ? -1 : 1
         let language = OrbitFormat.current
         ZStack {
-            StudyWeekPlot(page: page, scale: scale, selected: selected, english: language.english,
+            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, english: language.english,
                           reduced: reduced, increasedContrast: contrast == .increased)
                 .id(scale.monday)
                 .transition(.asymmetric(
@@ -146,8 +170,14 @@ struct StudyWeekChart: View {
                     .focusable(true, interactions: .edit)
                     .focusEffectDisabled()
                     .focused($focused, equals: index)
-                    .onHover { over in
-                        if over { hovered = index } else if hovered == index { hovered = nil }
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let point):
+                            hovered = index
+                            height = Self.ground - point.y
+                        case .ended:
+                            if hovered == index { hovered = nil }
+                        }
                     }
                     .accessibilityLabel(Text(verbatim: reading.date))
                     .accessibilityValue(Text(verbatim: reading.value))
@@ -173,7 +203,10 @@ struct StudyWeekChart: View {
         .clipped()
         .overlay(alignment: .topLeading) {
             if let hovered, page.days.indices.contains(hovered) {
-                StudyBubble(text: Self.brief(page.days[hovered], zone: page.calendar.timeZone),
+                let day = page.days[hovered], zone = page.calendar.timeZone
+                let piece = height.flatMap { Self.piece(at: $0, of: day, scale: scale) }
+                StudyBubble(text: piece.map { Self.brief($0, zone: zone) } ?? Self.brief(day, zone: zone),
+                            mark: piece.map { StudyDot(slot: palette[$0.topic], size: 7) },
                             center: Self.size.width / 7 * (CGFloat(hovered) + 0.5)).offset(y: -9)
             }
         }
@@ -204,6 +237,8 @@ private struct StudyWeekPlot: View {
     let page: StudyPage
     let scale: StudyWeekScale
     let selected: Int
+    let palette: StudyPalette
+    let chosen: String?
     let english: Bool
     let reduced: Bool
     let increasedContrast: Bool
@@ -254,8 +289,10 @@ private struct StudyWeekPlot: View {
                     let color = active ? Color.white : today ? ice : Color.rgb(0xD6DCE8)
                     ZStack {
                         StudyWeekBar(level: level, future: day.future, missing: day.total == nil,
-                                     contrast: increasedContrast)
+                                     contrast: increasedContrast, parts: StudyPart.of(day.pieces, palette: palette, chosen: chosen),
+                                     focus: chosen == nil ? 0 : 1)
                             .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: level)
+                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: chosen)
 
                         Text(verbatim: StudyWeekChart.weekday(index, english: english))
                             .font(.system(size: 11, weight: active ? .bold : .medium))
@@ -285,10 +322,14 @@ private struct StudyWeekBar: View, Animatable {
     let future: Bool
     let missing: Bool
     let contrast: Bool
+    /// Bottom to top, in the order of the day.
+    var parts: [StudyPart] = []
+    /// 1 while a topic is chosen. The other parts fade with it.
+    var focus: Double = 0
 
-    var animatableData: AnimatablePair<Double, Double> {
-        get { .init(level.study, level.total) }
-        set { level.study = newValue.first; level.total = newValue.second }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
+        get { .init(.init(level.study, level.total), focus) }
+        set { level.study = newValue.first.first; level.total = newValue.first.second; focus = newValue.second }
     }
 
     var body: some View {
@@ -320,17 +361,14 @@ private struct StudyWeekBar: View, Animatable {
             let rect = CGRect(x: left, y: top, width: 22, height: height)
             let hull = Path(roundedRect: rect, cornerRadius: min(7, height / 2), style: .continuous)
             let extra = height > net
-            let glow = Color.rgb(extra ? 0xD8C7FF : 0xA2E4FF)
+            let glow = extra ? Color.rgb(0xD8C7FF) : StudyTopicInk.light(parts.last?.slot)
             var light = context
             light.addFilter(.shadow(color: glow.opacity(0.32 * min(1, height / 10)), radius: 4))
             light.fill(Path(roundedRect: CGRect(x: x - 6, y: top, width: 12, height: min(2, height)),
                             cornerRadius: 1), with: .color(glow))
             context.clip(to: hull)
             if net > 0 {
-                let blue = Gradient(colors: [Color.rgb(0x98E2FF), Color.rgb(0x43B5FF), Color.rgb(0x297FF5)])
-                context.fill(Path(CGRect(x: left, y: split, width: 22, height: net)),
-                             with: .linearGradient(blue, startPoint: CGPoint(x: x, y: split),
-                                                   endPoint: CGPoint(x: x, y: y)))
+                StudyTopicInk.draw(parts, in: CGRect(x: left, y: split, width: 22, height: net), focus: focus, with: context)
             }
             if extra {
                 var cap = context

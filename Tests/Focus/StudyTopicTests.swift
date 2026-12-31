@@ -1,0 +1,179 @@
+import XCTest
+@testable import Desk
+
+final class StudyTopicTests: XCTestCase {
+    private let day = Date(timeIntervalSince1970: 1_798_416_000)
+    private func archive(_ rows: [(hour: Double, minutes: Double, topic: String)]) -> FocusArchive {
+        var archive = FocusArchive(timeZone: "GMT")
+        for row in rows {
+            let id = UUID(), start = day + row.hour * 3600
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: row.topic, started: start, spans: [.init(start: start, end: start + row.minutes * 60)], completed: true)
+        }
+        return archive
+    }
+    private func column(_ archive: FocusArchive, now: Double = 23) -> StudyColumn {
+        let page = StudyPage(day, at: day + now * 3600, archive: archive, live: [])
+        return page.days.first { $0.day == page.calendar.startOfDay(for: day) }!
+    }
+
+    /// The example of the owner: 301, 310 and 301 again on one day.
+    func testTheBarKeepsTheOrderOfTheDay() {
+        let bar = column(archive([(9, 60, "CS 301"), (11, 30, "CS 310"), (14, 120, "CS 301")]))
+        XCTAssertEqual(bar.pieces.map(\.topic), ["CS 301", "CS 310", "CS 301"])
+        XCTAssertEqual(bar.pieces.map(\.seconds), [3600, 1800, 7200])
+        XCTAssertEqual(bar.pieces.reduce(0) { $0 + $1.seconds }, bar.study)
+        XCTAssertEqual(StudyShare.of(bar.pieces), [.init(topic: "CS 301", seconds: 10800), .init(topic: "CS 310", seconds: 1800)])
+    }
+
+    func testTheSameWordsShareAColourAndOtherSpellingsDoNot() throws {
+        let palette = StudyPalette(archive([(8, 10, "CS 301"), (9, 10, "CS301"), (10, 10, "  CS   301 "), (11, 10, "CS 310"), (12, 10, "cs 301")]))
+        let first = try XCTUnwrap(palette["CS 301"])
+        XCTAssertEqual(palette[StudyTopic.clean("  CS   301 ")], first)
+        XCTAssertNotEqual(palette["CS301"], first)
+        XCTAssertNotEqual(palette["CS 310"], first)
+        XCTAssertNil(palette["Unknown"])
+        XCTAssertNil(palette[nil])
+    }
+
+    func testTimeWithoutATopicStaysUnclassified() {
+        for name in ["", "  ", "Odak", "Focus", "Nova", "nova", "Boşluğum", "Focus Window", "Serbest odak", "Free focus",
+                     "Sınıflandırılmamış", "SINIFLANDIRILMAMIŞ", "Unclassified", " free   focus "] { XCTAssertNil(StudyTopic.named(name), name) }
+        XCTAssertEqual(StudyTopic.named(" Bitirme   projesi "), "Bitirme projesi")
+        let bar = column(archive([(9, 20, "Nova"), (10, 20, "Fizik"), (11, 20, "")]))
+        XCTAssertEqual(bar.pieces.map(\.topic), [nil, "Fizik", nil])
+        XCTAssertEqual(column(archive([(9, 20, "Nova"), (10, 20, "")])).pieces.count, 1)
+    }
+
+    func testPausesAndOverlapsCountOnce() {
+        // A pause joins, another counter at the same time never counts twice.
+        let bar = column(archive([(9, 30, "A"), (9.75, 30, "A"), (10, 60, "B")]))
+        XCTAssertEqual(bar.pieces.map(\.topic), ["A", "B"])
+        XCTAssertEqual(bar.pieces[0].seconds, 3600)
+        XCTAssertEqual(bar.pieces[1].seconds, 2700)
+        XCTAssertEqual(bar.study, 6300)
+        XCTAssertEqual(bar.pieces[0].start, day + 9 * 3600)
+        XCTAssertEqual(bar.pieces[1].start, day + 10.25 * 3600)
+    }
+
+    /// The bar, the hours of the day and the plain total are one amount.
+    func testThePartsAddUpToTheStudyTime() {
+        let rows = archive([(0, 47, "A"), (0.5, 90, "B"), (1.9, 20, "A"), (6, 15, ""), (6.1, 200, "CS 301"), (7, 30, "CS301"), (23.2, 90, "B")])
+        for now in [0.3, 1, 2.05, 6.2, 9.7, 23.9, 30] {
+            let bar = column(rows, now: now), hours = StudyPage.hours(of: day, at: day + now * 3600, archive: rows, live: [])
+            XCTAssertEqual(bar.pieces.reduce(0) { $0 + $1.seconds }, bar.study, accuracy: 0.001)
+            XCTAssertEqual(hours.flatMap(\.pieces).reduce(0) { $0 + $1.seconds }, bar.study, accuracy: 0.001)
+            for hour in hours { XCTAssertEqual(hour.pieces.reduce(0) { $0 + $1.seconds }, hour.study, accuracy: 0.001) }
+            for (one, next) in zip(bar.pieces, bar.pieces.dropFirst()) {
+                XCTAssertLessThanOrEqual(one.end, next.start)
+                XCTAssertNotEqual(StudyTopic.id(one.topic), StudyTopic.id(next.topic))
+            }
+        }
+    }
+
+    func testMidnightAResetAndTheRunningMomentCutThePieces() {
+        var rows = archive([(23.5, 60, "Night"), (9, 60, "Morning")])
+        XCTAssertEqual(column(rows, now: 40).pieces.last?.seconds, 1800)
+        XCTAssertEqual(column(rows, now: 9.5).pieces, [.init(topic: "Morning", start: day + 9 * 3600, end: day + 9.5 * 3600, seconds: 1800)])
+        rows.ledger = StudyLedger(since: day)
+        rows.ledger?.cutoffs[day] = [day + 9.5 * 3600]
+        XCTAssertEqual(column(rows, now: 12).pieces.map(\.seconds), [1800])
+        let hours = StudyPage.hours(of: day, at: day + 12 * 3600, archive: archive([(9.5, 60, "A"), (10.5, 30, "B")]), live: [])
+        XCTAssertEqual(hours[9].pieces.map(\.topic), ["A"])
+        XCTAssertEqual(hours[10].pieces.map(\.topic), ["A", "B"])
+        XCTAssertEqual(hours[10].pieces.reduce(0) { $0 + $1.seconds }, hours[10].study)
+    }
+
+    func testAChangeDuringASessionSplitsIt() {
+        var rows = archive([(9, 30, "CS 301")])
+        let id = rows.sessions.keys.first!
+        rows.sessions[id]?.changeTopic(to: "CS 310")
+        rows.sessions[id]?.spans.append(.init(start: day + 9.5 * 3600, end: day + 10 * 3600))
+        XCTAssertEqual(column(rows).pieces.map(\.topic), ["CS 301", "CS 310"])
+        XCTAssertNotNil(StudyPalette(rows)["CS 310"])
+    }
+
+    /// New topics never repaint an old one. The colour that rested longest is
+    /// the one that is handed on.
+    func testColoursAreStable() throws {
+        var rows: [(hour: Double, minutes: Double, topic: String)] = []
+        var known: [String: Int] = [:]
+        for index in 0..<StudyPalette.size {
+            rows.append((Double(index), 30, "T\(index)"))
+            let palette = StudyPalette(archive(rows))
+            for (topic, slot) in known { XCTAssertEqual(palette[topic], slot) }
+            known["T\(index)"] = try XCTUnwrap(palette["T\(index)"])
+        }
+        XCTAssertEqual(Set(known.values).count, StudyPalette.size)
+        rows.append((20, 30, "T0"))
+        let before = StudyPalette(archive(rows))
+        XCTAssertEqual(before.preview("New", at: day + 21 * 3600), known["T1"])
+        rows.append((21, 30, "New"))
+        let palette = StudyPalette(archive(rows))
+        XCTAssertEqual(palette["New"], known["T1"], "T1 rested longest, T0 came back")
+        for index in 0..<StudyPalette.size { XCTAssertEqual(palette["T\(index)"], known["T\(index)"]) }
+        XCTAssertEqual(StudyPalette().preview("First", at: day), 0)
+        XCTAssertNil(StudyPalette().preview(nil, at: day))
+    }
+
+    /// Two months of rest free a colour, one second less does not.
+    func testARestOfSixtyDaysFreesAColour() {
+        let end = day + 9.5 * 3600
+        for (rest, slot) in [(StudyPalette.rest - 1, 1), (StudyPalette.rest, 0)] {
+            let palette = StudyPalette(archive([(9, 30, "Old"), (9.5 + rest / 3600, 30, "New")]))
+            XCTAssertEqual(palette["New"], slot)
+            XCTAssertEqual(StudyPalette(archive([(9, 30, "Old")])).preview("New", at: end + rest), slot)
+        }
+        // The first place that is free wins, not the one that rested longest.
+        let hours = StudyPalette.rest / 3600
+        let palette = StudyPalette(archive([(0, 30, "A"), (1, 30, "B"), (hours, 30, "A"), (hours + 2, 30, "C")]))
+        XCTAssertEqual([palette["A"], palette["B"], palette["C"]], [0, 1, 1])
+    }
+
+    /// A colour that was handed on belongs to its new topic. The old one gets
+    /// another place when it returns, and so it looks the same in every week.
+    func testATopicThatLostItsColourReturnsWithAnotherOne() {
+        let hours = StudyPalette.rest / 3600
+        let rows: [(hour: Double, minutes: Double, topic: String)] = [(0, 30, "Old"), (hours + 1, 30, "New")]
+        XCTAssertEqual(StudyPalette(archive(rows))["New"], 0)
+        let palette = StudyPalette(archive(rows + [(hours + 2, 30, "Old")]))
+        XCTAssertEqual(palette["New"], 0)
+        XCTAssertEqual(palette["Old"], 1)
+        // Nobody took the place, so a long rest alone changes nothing.
+        XCTAssertEqual(StudyPalette(archive([(0, 30, "Old"), (hours * 3, 30, "Old")]))["Old"], 0)
+    }
+
+    /// The order in which the archive is read must not matter.
+    func testTheColoursAreTheSameAtEveryStart() {
+        let rows = (0..<40).map { (hour: Double($0) * 7, minutes: 20.0, topic: "T\($0 % 21)") }
+        let first = StudyPalette(archive(rows))
+        for _ in 0..<12 { XCTAssertEqual(StudyPalette(archive(rows.shuffled())), first) }
+    }
+
+    func testRecentNamesFitWhatIsTyped() {
+        let recent = ["CS 301", "CS301", "Fizik", "Bitirme projesi"]
+        XCTAssertEqual(StudyTopic.suggestions(recent, typed: "", current: nil), recent)
+        XCTAssertEqual(StudyTopic.suggestions(recent, typed: "cs 30", current: nil), ["CS 301"])
+        XCTAssertEqual(StudyTopic.suggestions(recent, typed: "PROJE", current: nil), ["Bitirme projesi"])
+        XCTAssertEqual(StudyTopic.suggestions(recent, typed: "Fizik", current: "fizik"), ["CS 301", "CS301", "Bitirme projesi"], "The current name offers the others")
+        XCTAssertEqual(StudyTopic.suggestions(recent, typed: "Kimya", current: "Fizik"), [])
+        XCTAssertEqual(StudyTopic.suggestions((0..<30).map { "T\($0)" }, typed: "", current: nil).count, 8)
+    }
+
+    func testAChosenTopicHasItsColourBeforeTheFirstMinute() {
+        var rows = FocusArchive(timeZone: "GMT")
+        let id = UUID()
+        rows.sessions[id] = FocusEntry(id: id, widget: id, label: "Yeni", started: day)
+        XCTAssertEqual(StudyPalette(rows)["Yeni"], 0)
+    }
+
+    func testThePointerFindsThePartUnderIt() {
+        let archive = archive([(9, 60, "A"), (11, 60, "B")])
+        let page = StudyPage(day, at: day + 23 * 3600, archive: archive, live: [])
+        let scale = StudyWeekScale(page: page), bar = page.days.first { !$0.pieces.isEmpty }!
+        let half = StudyWeekChart.tallest * 3600 / scale.seconds
+        XCTAssertEqual(StudyWeekChart.piece(at: half * 0.5, of: bar, scale: scale)?.topic, "A")
+        XCTAssertEqual(StudyWeekChart.piece(at: half * 1.5, of: bar, scale: scale)?.topic, "B")
+        XCTAssertNil(StudyWeekChart.piece(at: half * 2.5, of: bar, scale: scale))
+        XCTAssertNil(StudyWeekChart.piece(at: -4, of: bar, scale: scale))
+    }
+}

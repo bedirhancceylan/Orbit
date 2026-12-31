@@ -71,6 +71,8 @@ struct StudyColumn:Equatable,Identifiable {
     let total:Double?
     let future:Bool
     let reset:Bool
+    /// The study time in the order of the day. Together they make `study`.
+    var pieces:[StudyPiece]=[]
     var nonempty:Bool {!future && (total ?? study)>0}
 }
 
@@ -83,6 +85,7 @@ struct StudyHour:Equatable,Identifiable {
     /// Nil while the history of the other counters is incomplete.
     let total:Double?
     let future:Bool
+    var pieces:[StudyPiece]=[]
 }
 
 /// What a week adds up to. Days before the first record are not counted as
@@ -91,6 +94,7 @@ struct StudyWeekTotal:Equatable {
     let study:Double
     let average:Double?
     let best:StudyColumn?
+    var record:Double=0
 }
 
 struct StudyGoalProgress:Equatable {
@@ -139,23 +143,39 @@ struct StudyPage {
         self.today=today
         let first=Self.monday(selected,in:cal)
         let stop=cal.date(byAdding:.day,value:7,to:first) ?? now
-        let everything=archive.sessions.values.flatMap(\.spans)
-        self.first=everything.map(\.start).min().map{cal.startOfDay(for:$0)}
-        let study=everything.filter{$0.start<stop && $0.end>first}
+        self.first=archive.sessions.values.lazy.flatMap(\.spans).map(\.start).min().map{cal.startOfDay(for:$0)}
+        let topics=Self.topics(archive,from:first,to:stop),study=topics.map(\.span)
         days=(0..<7).map { offset in
             let day=cal.date(byAdding:.day,value:offset,to:first)!
             let counted=Self.spans(on:day,at:now,archive:archive,study:study,live:live)
             return StudyColumn(day:day,study:counted.net.reduce(0){$0+$1.seconds},
                                total:counted.all.map{$0.reduce(0){$0+$1.seconds}},
-                               future:day>today,reset:archive.ledger?.cutoffs[day]?.isEmpty==false)
+                               future:day>today,reset:archive.ledger?.cutoffs[day]?.isEmpty==false,
+                               pieces:StudyPiece.pieces(topics,from:archive.ledger?.cutoffs[day]?.last ?? day,
+                                                        to:min(now,cal.date(byAdding:.day,value:1,to:day) ?? now)))
         }
     }
 
-    var week:StudyWeekTotal {
-        let study=days.reduce(0){$0+$1.study}
+    static func topics(_ archive:FocusArchive,from start:Date,to end:Date)->[(span:StudySpan,topic:String?)] {
+        archive.sessions.values.flatMap { row in
+            row.spans.indices.compactMap { index in
+                let span=row.spans[index]
+                return span.start<end && span.end>start ? (span,StudyTopic.named(row.topic(at:index))):nil
+            }
+        }
+    }
+
+    var week:StudyWeekTotal {week(of:nil)}
+    /// The same figures for one topic of the week.
+    func week(of id:String?)->StudyWeekTotal {
+        func amount(_ day:StudyColumn)->Double {
+            guard let id else{return day.study}
+            return day.pieces.reduce(0){$0+(StudyTopic.id($1.topic)==id ? $1.seconds:0)}
+        }
+        let study=days.reduce(0){$0+amount($1)}
         let counted=first.map{first in days.filter{!$0.future && $0.day>=first}} ?? []
-        let best=days.filter{$0.study>0}.max{$0.study<$1.study}
-        return .init(study:study,average:counted.isEmpty ? nil:study/Double(counted.count),best:best)
+        let best=days.filter{amount($0)>0}.max{amount($0)<amount($1)}
+        return .init(study:study,average:counted.isEmpty ? nil:study/Double(counted.count),best:best,record:best.map(amount) ?? 0)
     }
 
     func progress(_ day:StudyColumn)->StudyGoalProgress? {
@@ -165,7 +185,8 @@ struct StudyPage {
     static func hours(of day:Date,at now:Date,archive:FocusArchive,live:[StudySpan])->[StudyHour] {
         let cal=archive.calendar,day=cal.startOfDay(for:day)
         guard let midnight=cal.date(byAdding:.day,value:1,to:day) else{return []}
-        let study=archive.sessions.values.flatMap(\.spans).filter{$0.start<midnight && $0.end>day}
+        let topics=topics(archive,from:day,to:midnight),study=topics.map(\.span)
+        let opening=archive.ledger?.cutoffs[day]?.last ?? day
         let counted=spans(on:day,at:now,archive:archive,study:study,live:live)
         func seconds(_ list:[StudySpan],_ from:Date,_ to:Date)->Double {
             list.reduce(0){$0+max(0,min(to,$1.end).timeIntervalSince(max(from,$1.start)))}
@@ -174,7 +195,8 @@ struct StudyPage {
         while start<midnight {
             let end=min(midnight,start+3600)
             hours.append(.init(start:start,end:end,study:seconds(counted.net,start,end),
-                               total:counted.all.map{seconds($0,start,end)},future:start>now))
+                               total:counted.all.map{seconds($0,start,end)},future:start>now,
+                               pieces:StudyPiece.pieces(topics,from:max(opening,start),to:min(now,end))))
             start=end
         }
         return hours

@@ -24,7 +24,7 @@ final class GapWindowTests:XCTestCase {
         }
     }
 
-    @MainActor private final class Scenario {
+    @MainActor final class Scenario {
         final class Time {
             let base:Date
             var elapsed:TimeInterval=0
@@ -89,7 +89,7 @@ final class GapWindowTests:XCTestCase {
         }
         struct State {
             let name:String
-            var hour=14.0,typing=false,inspecting=false
+            var hour=14.0,typing=false,inspecting=false,naming=false
             var prepare:(Scenario)->Void={_ in}
         }
         let states:[State]=[
@@ -97,6 +97,13 @@ final class GapWindowTests:XCTestCase {
             .init(name:"event ahead",prepare:{$0.busy(55)}),
             .init(name:"busy now",prepare:{$0.busy(-5)}),
             .init(name:"entering a duration",typing:true),
+            .init(name:"naming a topic",naming:true),
+            .init(name:"naming with recent topics",naming:true,prepare:{ s in
+                s.desk.setGapTopic(s.tile,"CS 301");s.start();s.advance(300);s.update()
+            }),
+            .init(name:"running with a topic",prepare:{ s in
+                s.desk.setGapTopic(s.tile,"A very long name of a project");s.start();s.advance(300);s.update()
+            }),
             .init(name:"details",inspecting:true,prepare:{$0.busy(55)}),
             .init(name:"running",prepare:{$0.start();$0.advance(300);$0.update()}),
             .init(name:"running details",inspecting:true,prepare:{$0.start();$0.advance(300);$0.update()}),
@@ -120,7 +127,7 @@ final class GapWindowTests:XCTestCase {
                 XCTAssertEqual(mirrored != nil,state.name.hasSuffix("elsewhere"),state.name)
                 let plan=s.plan,origin=mirrored.map{CounterTimeline($0,now:s.now).origin} ?? plan.origin
                 let face=InkGapFace(tile:s.tile,desk:s.desk,plan:plan,now:s.now,minutes:25,reference:s.now,visible:false,
-                                    refresh:{},typing:state.typing,inspecting:state.inspecting)
+                                    refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming)
                 let hours=ZStack {
                     colors.card
                     GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:96)
