@@ -72,7 +72,9 @@ step 'a click beside the buttons'; place="$(look NotificationCenter find 'Tez sa
 step 'behind a window'; open -a TextEdit; sleep 3; hand drag 520 94 1500 300; sleep 3; shot 09-behind; pkill -x TextEdit; osascript -e 'tell application "Finder" to activate'; sleep 2
 step 'an update in English'; install 2 --english; sleep 3; killall chronod; sleep 9; shot 10-english; look NotificationCenter dump > "$out/10-english.txt" 2>&1; grep -ciE 'Today|Resume|Pause' "$out/10-english.txt"
 step 'a button while Orbit is closed'; : > "$diary"; osascript -e 'tell application "Orbit" to quit'; sleep 6; pgrep -lx Orbit; shot 11-closed; press Start; sleep 6; pgrep -lx Orbit; shot 12-reopened; cut -c1-160 "$diary"
-step 'a button after a crash'; : > "$diary"; pkill -9 -x Orbit; sleep 2; press Duraklat; sleep 4; shot 13-unanswered; press Duraklat; sleep 6; pgrep -lx Orbit; shot 14-recovered; cut -c1-160 "$diary"
+step 'a button after a crash'; : > "$diary"; pkill -9 -x Orbit; sleep 2; press Duraklat; sleep 4; shot 13-unanswered
+# The first press finds nobody. Then the button becomes a link, sooner or later on a slow Mac.
+for n in 2 3 4; do press Duraklat; sleep 5; pgrep -lx Orbit && { echo "opened by press $n"; break; }; done; shot 14-recovered; cut -c1-160 "$diary"
 step 'a downloaded app, already allowed'
 xattr -r -w com.apple.quarantine "00c1;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$installed"; "$register" -f -R "$installed"; killall chronod; sleep 2; open "$installed"; sleep 8; pgrep -lx Orbit || echo 'does not run'
 gallery 15 && search; shot 15-downloaded; look NotificationCenter dump 2>&1 | grep -o "$id.widgets:[a-z]*:[A-Za-z]*" | sort -u | wc -l; close

@@ -326,9 +326,7 @@ public final class TimeCards {
             if(editor!=null)return;
             Graphics2D g=(Graphics2D)original.create();
             try {
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                Cards.quality(g);
                 g.scale(getWidth()/(double)WidgetSize.WIDTH,getHeight()/(double)WidgetSize.WIDE.height);
                 if(isFocusOwner()){
                     g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));

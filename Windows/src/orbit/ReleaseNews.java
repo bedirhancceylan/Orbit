@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Windows’ta emoji ve Japonca, Korece, Çince adlar boş kutu yerine doğru görünüyor, harfler her ekran ölçeğinde düzgün aralıklı | On Windows, emoji and Japanese, Korean or Chinese names appear instead of empty boxes, and letters are evenly spaced at every display scale
         Mac’te Orbit artık macOS’un widget galerisinde, Nova’yı masaüstündeki widget’tan da başlatabilirsin | On the Mac, Orbit is now in the widget gallery of macOS and Nova also starts from a widget on the desktop
         Çalıştığın konuyu yaz, haftalık grafikte her gün konularının renklerine ayrılsın | Say what you work on and each day of the study chart splits into the colors of its topics
         Orbit kaç kurulumda açık olduğunu sayıyor, ad ve cihaz kimliği göndermiyor, Ayarlar → Gizlilik’ten kapatabilirsin | Orbit counts how many installations are open, sends no name or device number, and lets you turn it off in Settings → Privacy

@@ -17,7 +17,6 @@ final class RhythmCard extends JPanel {
         GOAL=new Color(0xc0a8ff),LINE=new Color(0x495162),ERROR=new Color(0xffad97);
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("HH.mm",Tools.tr);
     private static final Set<RhythmCard> views=Collections.newSetFromMap(new WeakHashMap<>());
-    private static final String FACE=GraphicsEnvironment.isHeadless()?Font.DIALOG:"Segoe UI";
     private final Tools.Card host;
     private final Rhythm.Goal goal;
     private final Supplier<Rhythm.Week> source;
@@ -134,7 +133,7 @@ final class RhythmCard extends JPanel {
     private void focus(String name){
         for(Component c:getComponents())if(name.equals(c.getName())){c.requestFocusInWindow();break;}
     }
-    private static Font face(int size,boolean bold){return new Font(FACE,bold?Font.BOLD:Font.PLAIN,size);}
+    private static Font face(int size,boolean bold){return CardStyle.font(bold?Font.BOLD:Font.PLAIN,size);}
     private <T extends JComponent>T put(T child,String name,int x,int y,int w,int h){
         child.setBounds(x,y,w,h);child.setName(name);add(child);return child;
     }

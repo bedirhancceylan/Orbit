@@ -52,9 +52,11 @@ GitHub’ın geçici Mac’lerinde gerçek galeri açıldı, widget’lar eklend
 
 | Sistem | Sonuç |
 | --- | --- |
-| macOS 26.7.3 · Intel | Altı widget’ın on iki seçeneği de listelendi, on biri üç boyda eklendi. Başlat, Duraklat, Sürdür ve iş işaretleme aynı saniyede ulaştı. Yeni sürümden sonra widget’lar yeni dilde yeniden çizildi. |
+| macOS 26.7.3 · Intel | Altı widget’ın on iki seçeneği de listelendi, on biri üç boyda eklendi. Başlat, Duraklat, Sürdür ve iş işaretleme aynı saniyede ulaştı. Yeni sürümden sonra widget’lar yeni dilde yeniden çizildi. Kapatılan Orbit, widget’taki **Başlat** ile açıldı ve oturumu başlattı. |
 | macOS 26.7.3 · Apple silicon | Listelendi, üç widget eklendi ve çizildi. Bu denemede düğmelere basılamadı. |
 | macOS 27.0.1 · Apple silicon | Listelendi, üç widget eklendi, düğmeler aynı saniyede ulaştı. Kapatılan Orbit, widget’taki **Başlat** ile açıldı ve oturumu başlattı. |
+
+Galerideki adlar Orbit’in dilindedir. macOS bu adları saklar ve dil değişince hemen yeniden sormaz. Denemede yeni adlar bir sonraki sürüm kurulunca geldi, widget’ların kendisi hemen değişti.
 
 Çizimler ayrıca küçük, orta ve büyük boyda, iki dilde ve veri yokken, eski veriyle, uzun adlarla üretilip gözle incelendi.
 
