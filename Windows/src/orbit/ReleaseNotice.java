@@ -34,7 +34,7 @@ final class ReleaseNotice extends JWindow {
         catch(Exception unwritable){/* the notice returns with the next hourly check */}
     }
     private static JLabel label(String text,int size,boolean bold,Color color){
-        var label=new JLabel(text);label.setFont(CardStyle.font(bold?Font.BOLD:Font.PLAIN,size));label.setForeground(color);return label;
+        var label=new CardStyle.Words(text);label.setFont(CardStyle.font(bold?Font.BOLD:Font.PLAIN,size));label.setForeground(color);return label;
     }
     private static JLabel wrapped(String text,int width,Color color){
         String safe=text.replace("&","&amp;").replace("<","&lt;");

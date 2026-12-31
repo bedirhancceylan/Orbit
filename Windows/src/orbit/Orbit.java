@@ -147,13 +147,13 @@ public final class Orbit implements Gallery.Host {
         JPanel pane=new JPanel(new BorderLayout());pane.setBackground(Cards.bg);
         pane.setBorder(BorderFactory.createLineBorder(border));pane.add(gallery);
         JPanel title=new JPanel(new BorderLayout());title.setBackground(Cards.side);title.setPreferredSize(new Dimension(0,34));
-        JLabel caption=new JLabel("     Masaüstüm");Ui.bind(caption,"     Masaüstüm");caption.setForeground(Cards.muted);
-        caption.setFont(new Font("Dialog",Font.PLAIN,12));title.add(caption);
+        JLabel caption=new CardStyle.Words("     Masaüstüm");Ui.bind(caption,"     Masaüstüm");caption.setForeground(Cards.muted);
+        caption.setFont(CardStyle.font(Font.PLAIN,12));title.add(caption);
         JPanel buttons=Gallery.plain(new GridLayout(1,3,3,0));
         String[] names={"Küçült","Büyüt","Kaldır"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
         for(int i=0;i<3;i++){
             JButton b=Gallery.glyph(names[i],hints[i],i==1?this::maximize:this::hideCatalog);
-            b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
+            b.setPreferredSize(new Dimension(44,32));b.setBorder(null);
             b.setBackground(title.getBackground());b.setForeground(Cards.muted);buttons.add(b);
         }
         releases.title(title,buttons);pane.add(title,BorderLayout.NORTH);
@@ -173,7 +173,7 @@ public final class Orbit implements Gallery.Host {
             public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2)maximize();}
         };
         caption.addMouseListener(drag);caption.addMouseMotionListener(drag);
-        JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new JLabel("  ◢ ");
+        JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new CardStyle.Words("  ◢ ");grip.setFont(CardStyle.font(Font.PLAIN,12));
         grip.setForeground(border.brighter());grip.setPreferredSize(new Dimension(26,14));
         grip.setCursor(Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR));
         MouseAdapter size=new MouseAdapter(){
