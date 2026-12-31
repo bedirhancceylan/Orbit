@@ -68,6 +68,27 @@ public final class FileIconsTest {
         check(other.await(5,TimeUnit.SECONDS),"other cards wait for the drive");
         hold.countDown();FileIcons.there=java.io.File::exists;EventQueue.invokeAndWait(()->Tools.dispose(card[0]));
     }
+    /** While one lost app is looked up the others start, and nobody asks for it twice. */
+    private static void waiting(Path home)throws Exception{
+        var lost=Files.writeString(home.resolve("Kopuk.exe"),"x");var near=Files.writeString(home.resolve("Yakın.exe"),"x");
+        var hold=new CountDownLatch(1);var asked=new AtomicInteger();var started=new CopyOnWriteArrayList<String>();var real=Tools.start;
+        FileIcons.there=file->{
+            if(!file.getName().equals("Kopuk.exe"))return file.exists();
+            if(asked.incrementAndGet()==1)return false;
+            try{hold.await();}catch(InterruptedException over){/* the end */}return true;
+        };
+        Tools.start=(what,reveal)->started.add(((java.io.File)what).getName());
+        var card=new Tools.Card[1];
+        EventQueue.invokeAndWait(()->{card[0]=new Tools.Card("apps",shelf(List.of(lost.toString(),near.toString())),()->{},false);new LinkList(card[0]);});
+        until(()->missing(card[0],"Kopuk"),"the lost app is marked");
+        EventQueue.invokeAndWait(()->{row(card[0],"Kopuk").doClick(0);row(card[0],"Yakın").doClick(0);});
+        until(()->started.size()==1&&!card[0].busy(),"the other app waits for the drive");
+        EventQueue.invokeAndWait(()->row(card[0],"Kopuk").doClick(0));Thread.sleep(100);
+        check(asked.get()==2&&started.equals(List.of("Yakın.exe")),"one question to the drive, not "+(asked.get()-1)+" "+started);
+        hold.countDown();until(()->started.size()==2&&!card[0].busy(),"the lost app is back and starts");
+        check(started.get(1).equals("Kopuk.exe"),"started "+started);
+        FileIcons.there=java.io.File::exists;Tools.start=real;EventQueue.invokeAndWait(card[0]::dispose);
+    }
     /** An app that moved is chosen again in its own row, wherever that is by now. */
     private static void moved(Path home)throws Exception{
         var data=shelf(List.of("/x/Alfa.exe","/x/Visual Studio Code Insiders.exe","/x/Gama.exe","/x/Delta.exe","/x/Epsilon.exe","/x/Zeta.exe","/x/Eta.exe"));
@@ -112,7 +133,7 @@ public final class FileIconsTest {
         Files.writeString(lost,"x");var real=Tools.start;Tools.start=(what,reveal)->{throw new java.io.IOException();};
         EventQueue.invokeAndWait(()->row(card[0],"Kayıp.docx").doClick(0));
         until(()->!row(card[0],"Kayıp.docx").getText().contains("bulunamadı"),"found again");
-        Tools.start=(what,reveal)->{};returned(home);moved(home);silent();Tools.start=real;
+        Tools.start=(what,reveal)->{};returned(home);moved(home);waiting(home);silent();Tools.start=real;
         EventQueue.invokeAndWait(()->Tools.dispose(card[0]));
         // A full shelf: many small files, a few rounds of drawing.
         var many=new ArrayList<String>();for(int i=0;i<Items.MAX;i++)many.add(home.resolve("Dosya "+i+".txt").toString());

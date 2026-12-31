@@ -88,11 +88,15 @@ final class LinkList {
         refresh();rows.focus(at);
     }
     private void open(String item){
-        if(card.preview||card.closed()||card.busy()||looking)return;
+        if(card.preview||card.closed()||card.busy())return;
         if(!icons.gone(item)){start(item);return;}
+        if(looking)return;
         looking=true;say("Aranıyor…",faint);
         icons.again(List.of(item),()->{
-            looking=false;count();
+            looking=false;
+            // Another app is being opened by now. Its words stay, and no window comes in between.
+            if(card.busy())return;
+            count();
             if(!items.all().contains(item))return;
             if(icons.gone(item))choose(item);else start(item);
         });
