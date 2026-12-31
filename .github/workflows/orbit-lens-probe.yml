@@ -1,0 +1,27 @@
+name: Orbit lens probe
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/lens/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-lens-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lens:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [xcode-27, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          sw_vers; uname -m
+          xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macosx15.0" .github/lens/main.swift -o "$RUNNER_TEMP/lens"
+          "$RUNNER_TEMP/lens" || echo "exit $?"
+          log show --last 2m --style compact --predicate 'process == "lens"' 2>/dev/null | grep -iE "error|fail|fault|model|asset" | cut -c1-300 | head -60
