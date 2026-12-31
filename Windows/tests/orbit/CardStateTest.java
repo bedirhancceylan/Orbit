@@ -41,6 +41,28 @@ public final class CardStateTest {
         check(shows(card,"7 Ocak"),"two days on");at("2027-01-06T00:00:01");check(shows(card,"7 Ocak"),"midnight moved the chosen day "+words(card));
         find(card,JButton.class,"Bugün").doClick(0);check(shows(card,"6 Ocak"),"today");at("2027-01-07T08:00:00");check(shows(card,"7 Ocak"),"without a choice it follows the calendar");Tools.dispose(card);
     }
+    private static double left(Tools.Card card){return words(card).stream().filter(w->w.font().getSize()>30).mapToDouble(w->w.ink().getCenterX()).min().orElseThrow();}
+    private static void clocks(){
+        at("2026-12-31T23:47:00");
+        for(String kind:List.of("clock","digital","flip","word")){
+            var card=card(kind);String said=card.getAccessibleContext().getAccessibleName();
+            check(said.contains("23:47")&&said.contains("31 Aralık"),kind+" says "+said);Tools.dispose(card);
+        }
+        var card=card("digital");double place=left(card);
+        for(int second=0;second<60;second++){at("2026-12-31T23:47:%02d".formatted(second));check(Math.abs(left(card)-place)<.01,"the time stands still at "+second);}
+        var g=new BufferedImage(9,9,BufferedImage.TYPE_INT_ARGB).createGraphics();check(ToolTime.steady(g,"",0,0,true)==0,"an empty beginning");Tools.dispose(card);
+    }
+    private static void scenes(){
+        var stars=card("stars");var motion=ToolVisual.motion(stars);
+        try{Thread.sleep(40);}catch(InterruptedException e){throw new AssertionError(e);}
+        check(motion.advancing&&motion.time()==0,"stars moved while nobody could see them "+motion.time());Tools.dispose(stars);
+        var breath=card("breathe");var exercise=ToolVisual.motion(breath);var button=find(breath,JButton.class,"Başlat");button.doClick(0);
+        for(double[] step:new double[][]{{1,4},{5,6}}){
+            exercise.say(step[0]);String said=(step[0]<4?"Al":"Ver")+" "+(int)step[1]+" sn";
+            check(breath.getAccessibleContext().getAccessibleName().contains(said)&&button.getAccessibleContext().getAccessibleName().equals("Bitir, "+said),"the breath in words "+button.getAccessibleContext().getAccessibleName());
+        }
+        button.doClick(0);exercise.say(0);check(button.getAccessibleContext().getAccessibleName().equals("Başlat"),"quiet again");Tools.dispose(breath);
+    }
     private static void heat(){
         long now=System.currentTimeMillis();HeatHub.shared.accept(new HeatHub.Reading(56,87,0,41,-1),now);
         var card=card("heat");var button=find(card,JButton.class,"Sistem sensörünü göster");
@@ -77,8 +99,8 @@ public final class CardStateTest {
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{calendar();moon();heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{calendar();moon();clocks();scenes();heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · arrows over a month, midnight, old sensors, first counters, another zone passed");
+        System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, another zone passed");
     }
 }

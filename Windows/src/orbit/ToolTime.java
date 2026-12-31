@@ -31,6 +31,18 @@ final class ToolTime {
         while(size>12&&g.getFontMetrics(font(size)).stringWidth(value)>width-2)size--;
         label(g,value,width/2,y,size,tint);
     }
+    /** Paints from the left and returns the width. Every digit has the same room, in some fonts
+     * the 1 is narrow and the whole time would move with each second. */
+    static double steady(Graphics2D g,String value,double x,double y,boolean paint){
+        var metrics=g.getFontMetrics();double digit=0,left=x;
+        for(char c='0';c<='9';c++)digit=Math.max(digit,metrics.getStringBounds(String.valueOf(c),g).getWidth());
+        if(!value.isEmpty())for(String part:value.split("(?<=\\d)|(?=\\d)")){
+            double own=metrics.getStringBounds(part,g).getWidth(),room=Character.isDigit(part.charAt(0))?digit:own;
+            if(paint)g.drawString(part,(float)(x+(room-own)/2),(float)y);
+            x+=room;
+        }
+        return x-left;
+    }
     static int wordSize(Graphics2D g,String value,int width,int size){
         while(size>12&&g.getFontMetrics(font(size)).stringWidth(value)>width)size--;
         return size;
@@ -58,6 +70,7 @@ final class ToolTime {
             default -> {
                 var secondTick=ResultMotion.of(c);
                 long[] last={Long.MIN_VALUE};
+                c.speak(()->{var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);return Tools.name(c.kind)+", "+Ui.clock(now)+", "+Ui.date(now);});
                 c.add(art((g,w,h)->{
                     double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
                     LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now(Tools.time);
@@ -105,17 +118,18 @@ final class ToolTime {
                         line(g,Ui.date(now),w,22,16,CardStyle.CYAN);
                         var format=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss");
                         String digits=format.format(now);
+                        int size=57;do g.setFont(font(--size));while(size>12&&steady(g,digits,0,0,false)>w-2);
+                        var fm=g.getFontMetrics();double left=(w-steady(g,digits,0,0,false))/2;
                         if(pulse>0){
-                            var fm=g.getFontMetrics(font(wordSize(g,digits,w-2,56)));
                             int stop=digits.lastIndexOf(':')+3;
                             String prior=format.format(now.minusSeconds(1));
                             int start=0;
                             while(start<stop-1&&start<prior.length()&&digits.charAt(start)==prior.charAt(start))start++;
-                            int x=(w-fm.stringWidth(digits))/2+fm.stringWidth(digits.substring(0,start));
+                            double x=left+steady(g,digits.substring(0,start),0,0,false);
                             g.setColor(new Color(78,166,204,(int)(pulse*90)));
-                            g.fillRoundRect(x-3,43,fm.stringWidth(digits.substring(start,stop))+6,68,16,16);
+                            g.fill(new java.awt.geom.RoundRectangle2D.Double(x-3,43,steady(g,digits.substring(start,stop),0,0,false)+6,68,16,16));
                         }
-                        line(g,digits,w,77,56,white);
+                        g.setColor(white);steady(g,digits,left,77+(fm.getAscent()-fm.getDescent())/2,true);
                         line(g,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)),w,h-16,13,faint);
                     }
                 }));

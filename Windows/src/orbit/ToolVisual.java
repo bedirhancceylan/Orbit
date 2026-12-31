@@ -346,11 +346,19 @@ final class ToolVisual {
         private final JLabel title;
         private final JButton toggle;
         private final boolean breath;
-        boolean requested,advancing;
+        boolean requested,advancing,away;
+        private String said;
         private double held;
         private long started;
         Motion(Card c,boolean isBreath){
             card=c;breath=isBreath;requested=!breath;timer=c.frames(breath);
+            // A scene rests while nobody can see it and goes on from there. An exercise keeps its time.
+            away=!breath&&!card.isShowing();
+            if(!breath)card.addHierarchyListener(e->{
+                if(away!=card.isShowing())return;
+                if(away)started=System.nanoTime();else held=time();
+                away=!away;
+            });
             title=text("",14,faint);toggle=button("",this::toggle);
             card.foot(row(title,toggle));
             if(breath)CardStyle.accent(toggle,green);
@@ -359,7 +367,14 @@ final class ToolVisual {
         }
         double time(){
             if(card.preview)return 1.4+Ink.demoTime(card)/1000.;
-            return held+(advancing?(System.nanoTime()-started)/1e9:0);
+            return held+(advancing&&!away?(System.nanoTime()-started)/1e9:0);
+        }
+        /** The step of the breath for whoever cannot see the circle. The keyboard rests on this button. */
+        void say(double time){
+            String step=advancing?breathPhase(time)+" "+(time%10<4?4:6)+(Ui.en()?" s":" sn"):"";
+            if(step.equals(said))return;
+            said=step;card.speak(()->Ui.t("Nefes")+(said.isEmpty()?"":", "+said));
+            toggle.getAccessibleContext().setAccessibleName(step.isEmpty()?null:toggle.getText()+", "+step);
         }
         void toggle(){
             if(card.preview||card.closed()||!breath&&Ink.reduced)return;
@@ -467,7 +482,7 @@ final class ToolVisual {
         Motion motion=new Motion(c,breath);
         c.add(art((g,w,h)->{
             double time=motion.time();
-            if(breath)breathing(g,w,h,time,motion.requested);
+            if(breath){motion.say(time);breathing(g,w,h,time,motion.requested);}
             else if(cube)cube(g,w,h,time);
             else stars(g,w,h,time,0);
         }));

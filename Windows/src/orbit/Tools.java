@@ -223,6 +223,15 @@ public final class Tools {
         private SwingWorker<?,?> job;
         private final Set<Timer> paused=new HashSet<>();
         private volatile boolean closed;
+        private java.util.function.Supplier<String> spoken;
+        /** What a painted card shows, in words for whoever cannot see it. */
+        void speak(java.util.function.Supplier<String> words){spoken=words;}
+        @Override public javax.accessibility.AccessibleContext getAccessibleContext(){
+            if(accessibleContext==null)accessibleContext=new AccessibleJPanel(){
+                @Override public String getAccessibleName(){return spoken==null?super.getAccessibleName():spoken.get();}
+            };
+            return accessibleContext;
+        }
         private Consumer<Boolean> receipt;
         void onWrite(Consumer<Boolean> result){receipt=result;}
         // Do not acknowledge a stale snapshot or retain another widget's data.
