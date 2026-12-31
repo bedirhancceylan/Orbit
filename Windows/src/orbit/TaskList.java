@@ -82,7 +82,17 @@ final class TaskList {
         if(card.preview||card.closed()||focus.hidden()||index>=count())return;
         if(focus.selected(index))subject.setText("");
         focus.removed(index);items.remove(index);
-        rows();controls();undo.requestFocusInWindow();
+        rows();controls();
+        // Before a round and at its questions the way back is not in sight.
+        if(undo.isShowing())undo.requestFocusInWindow();
+        else if(list.row(index)!=null)list.focus(index);
+        else{var first=control(footer);if(first!=null)first.requestFocusInWindow();}
+    }
+    /** The first part that the keyboard can use. */
+    private static Component control(Component part){
+        if(part instanceof AbstractButton||part instanceof JTextField)return part;
+        if(part instanceof Container box)for(var child:box.getComponents()){var first=control(child);if(first!=null)return first;}
+        return null;
     }
     private void restore(){
         if(card.preview||focus.hidden())return;

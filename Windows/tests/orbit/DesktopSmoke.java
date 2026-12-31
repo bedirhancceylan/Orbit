@@ -46,6 +46,11 @@ public final class DesktopSmoke {
     private static JButton button(WindowsDesktop.Tile tile,String name){
         return all(tile.surface(),JButton.class).stream().filter(b->name.equals(b.getText())||name.equals(named(b))).findFirst().orElseThrow(()->new AssertionError("no "+name));
     }
+    /** Presses the button of a row like the keyboard does, from the place where the keyboard is. */
+    private static void press(WindowsDesktop.Tile tile,String name,int row) throws Exception {
+        var button=all(tile.surface(),JButton.class).stream().filter(b->name.equals(named(b))).skip(row).findFirst().orElseThrow();
+        step(button::requestFocusInWindow);keyboard(tile,at->at==button,name);step(()->button.doClick(0));
+    }
     private static void remove(WindowsDesktop.Tile tile) throws Exception {
         step(()->app.desktop.menu(tile,new MouseEvent(tile.surface(),MouseEvent.MOUSE_PRESSED,0,0,20,20,1,true,MouseEvent.BUTTON3)));
         step(()->{
@@ -75,6 +80,14 @@ public final class DesktopSmoke {
         var tasks=tile("tasks","item.0","0Bir","item.1","0İki","item.size","2");step(()->button(tasks,"Listeden kaldır").doClick(0));
         keyboard(tasks,at->at==button(tasks,"Geri al"),"A removed task");
         step(()->button(tasks,"Geri al").doClick(0));keyboard(tasks,at->"Bir".equals(named(at)),"A task that came back");
+        // Before a round and at its last question the way back is not in sight. The keyboard stays in the card.
+        step(()->TimerGate.blocker(null).pause());step(()->button(tasks,"Odaklan").doClick(0));
+        press(tasks,"Listeden kaldır",1);keyboard(tasks,at->at instanceof JTextField,"The last task before a round");
+        var round=tile("tasks","item.0","0Bir","item.1","0İki","item.2","0Üç","item.size","3");
+        step(()->button(round,"Odaklan").doClick(0));press(round,"Listeden kaldır",1);
+        keyboard(round,at->"Üç".equals(named(at)),"A task before a round");
+        step(()->button(round,"Başlat").doClick(0));step(()->button(round,"Bitir").doClick(0));press(round,"Listeden kaldır",1);
+        keyboard(round,at->at==button(round,"Duraklatılmış bırak"),"The last task at the question");
 
         var links=new ArrayList<String>();for(int i=0;i<10;i++)links.addAll(java.util.List.of("item."+i,"https://example.org/"+i));links.addAll(java.util.List.of("item.size","10"));
         var reading=tile("reading",links.toArray(String[]::new));
