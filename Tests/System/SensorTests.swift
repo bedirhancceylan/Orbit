@@ -549,6 +549,18 @@ extension SensorTests {
 }
 
 extension SensorTests {
+    func testBatteryPowerKeepsOneMinuteOfTheSharedReadings() {
+        var line = SensorTimeline()
+        for step in 0...60 { line.append(["watts": step < 40 ? 90 : 5], at: Double(step) * 5, window: 300, maximumGap: 8) }
+        let minute = line.recent(60)
+        XCTAssertEqual(minute.window, 60)
+        XCTAssertEqual(minute.measured("watts"), 60)
+        XCTAssertEqual(minute.points.compactMap { $0.values["watts"] }.max(), 5)
+        XCTAssertEqual(line.window, 300)
+        XCTAssertEqual(minute.recent(300).points.count, minute.points.count)
+        XCTAssertTrue(SensorTimeline().recent(10).points.isEmpty)
+    }
+
     func testPackTemperatureIsReadOnlyIfTheLegacySensorIsAbsent() {
         var source=SystemReadings.Power()
         source.applyBattery(["Temperature":3200]) { XCTFail("unnecessary pack lookup");return [] }
