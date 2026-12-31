@@ -223,7 +223,8 @@ struct InkSurface: View {
                 label(ram,70,126,215,16)
             case let .shuttle(route,remaining,_,scheduled,note):
                 label(route,22,24,220,17)
-                label(remaining,20,56,130,31,C.gold)
+                // The note begins at 144. "Leave soon" would touch it.
+                label(remaining,20,56,scheduled ? 116:130,31,C.gold)
                 if scheduled {label(note ?? orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
@@ -233,7 +234,7 @@ struct InkSurface: View {
             case .network(let frame):
                 NetworkTrafficFace(frame: frame, style: .ink)
             case let .empty(.upcoming,message,option):
-                InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekleyin.","Add an event for today."),button:option,action:action)
+                InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekle.","Add an event for today."),button:option,action:action)
             case let .empty(kind,message,option):
                 VStack(alignment:.leading,spacing:9) {
                     Text(kind.name).font(.system(size:20,weight:.semibold))

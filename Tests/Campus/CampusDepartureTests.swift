@@ -24,6 +24,17 @@ final class CampusDepartureTests:XCTestCase {
         }
     }
 
+    func testALongWaitIsNotCountedInMinutes() {
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            XCTAssertEqual(CampusPlan.wait(53),english ? "53 min":"53 dk")
+            XCTAssertEqual(CampusPlan.wait(113),english ? "1 h 53 min":"1 sa 53 dk")
+            XCTAssertEqual(CampusPlan.wait(2872),english ? "47 h":"47 saat")
+        }
+    }
+
     @MainActor func testLastDayAndMissingScheduleDoNotCreateDeparturesOrAlarms() async {
         let date=CampusClock.date(2026,12,30,23,59)
         for route in CampusRoute.officialRoutes {
