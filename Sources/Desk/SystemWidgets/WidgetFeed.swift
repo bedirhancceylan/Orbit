@@ -91,6 +91,8 @@ struct WidgetFeed: Codable, Equatable {
     var targets: [Target] = []
     /// The time zone that a person chose on the Day Progress card.
     var place: String?
+    /// Widgets with a cover, while private cards are covered in Orbit.
+    var covered: [SystemWidget]?
     /// Orbit has quit. Nobody hears a button then, so a widget has links instead.
     var closed: Bool?
 
@@ -106,6 +108,22 @@ struct WidgetFeed: Codable, Equatable {
 }
 
 extension WidgetFeed {
+    func covers(_ kind: SystemWidget) -> Bool { covered?.contains(kind) == true }
+    /// What no widget shows is not in the file either.
+    mutating func cover(_ kinds: [SystemWidget]) {
+        covered = kinds.isEmpty ? nil : kinds
+        if covers(.tasks) { tasks = [] }
+        if covers(.limits) { limits = [] }
+        if covers(.countdown) { targets = [] }
+        if covers(.day) { place = nil }
+        if covers(.nova) { ready = nil; readyUntil = nil; recent = [] }
+        guard covers(.study) else { return }
+        goal = nil
+        // Nova shows the time of today. The rest of the week belongs to the other one.
+        let calendar = calendar
+        days = covers(.nova) ? [] : days.filter { calendar.isDate($0.start, inSameDayAs: written) }
+        if covers(.nova) { session = nil }
+    }
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: zone) ?? .current
@@ -198,7 +216,7 @@ enum SystemWidget: String, CaseIterable, Codable {
     /// Where a click beside the buttons leads. A small widget has room for one
     /// link only, so while Orbit is closed all of it stands for the button of Nova.
     func address(_ feed: WidgetFeed?, _ space: WidgetSpace) -> URL {
-        guard self == .nova, space == .small, let feed, feed.closed == true, let order = WidgetOrder.all(feed).first else { return link }
+        guard self == .nova, space == .small, let feed, feed.closed == true, !feed.covers(.nova), let order = WidgetOrder.all(feed).first else { return link }
         return order.link
     }
     static func link(_ words: String) -> URL { URL(string: "orbit-widget:" + words)! }
@@ -210,7 +228,8 @@ enum SystemWidget: String, CaseIterable, Codable {
     /// Whether it would draw the same picture from both feeds. Two readings of a
     /// clock differ by moments, that alone is no reason for a new picture.
     func same(_ old: WidgetFeed?, _ new: WidgetFeed) -> Bool {
-        guard let old, old.language == new.language, old.english == new.english, old.zone == new.zone else { return false }
+        guard let old, old.language == new.language, old.english == new.english, old.zone == new.zone, old.covers(self) == new.covers(self) else { return false }
+        if new.covers(self) { return true }
         func near(_ a: Double, _ b: Double, _ range: Double = 3) -> Bool { abs(a - b) <= range }
         func same(_ a: WidgetFeed.Day, _ b: WidgetFeed.Day) -> Bool {
             a.start == b.start && a.pieces.count == b.pieces.count && zip(a.pieces, b.pieces).allSatisfy { $0.topic == $1.topic && near($0.seconds, $1.seconds) }
@@ -335,6 +354,7 @@ enum WidgetOrder: Equatable {
         let session: [WidgetOrder]
         if let current = feed.session { session = [current.ends == nil ? .resume : .pause] }
         else { session = [.start(nil)] + feed.recent.map { .start($0.mark) } }
-        return session + feed.tasks.filter(\.own).map { .task($0.id, done: !$0.done) }
+        // A widget with a cover has no buttons.
+        return (session + feed.tasks.filter(\.own).map { .task($0.id, done: !$0.done) }).filter { !feed.covers($0.widget) }
     }
 }

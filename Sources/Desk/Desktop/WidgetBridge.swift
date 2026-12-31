@@ -8,6 +8,8 @@ import notify
 @MainActor final class WidgetBridge {
     let file: URL
     private(set) var feed: WidgetFeed?
+    /// The last one without a cover, only in memory. It keeps readings that the file must not hold now.
+    private(set) var uncovered: WidgetFeed?
     /// What the last run of Orbit has left behind.
     let remembered: WidgetFeed?
     private var tokens: [Int32] = [], orders: [WidgetOrder] = [], call: Int32 = NOTIFY_TOKEN_INVALID
@@ -41,6 +43,7 @@ import notify
         guard !changed.isEmpty, let data = next.data(), data.count <= WidgetFeed.limit, write(data) else { return }
         let known = feed ?? remembered, renamed = known?.language != next.language || known?.english != next.english
         feed = next
+        if next.covered == nil { uncovered = next }
         listen(WidgetOrder.all(next))
         // The names in the gallery follow the language of Orbit too.
         if renamed { rename() }
@@ -70,6 +73,7 @@ import notify
     func clear() {
         try? FileManager.default.removeItem(at: file)
         feed = nil
+        uncovered = nil
         waiting = []
         listen([])
         redraw(SystemWidget.allCases)

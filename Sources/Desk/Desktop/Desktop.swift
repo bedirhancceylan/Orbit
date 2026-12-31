@@ -64,7 +64,7 @@ final class DeskPanel: NSPanel {
     private weak var trackingSlider:DeskSlider?
     private var ownsSliderGesture=false
     private func slider(at point:CGPoint)->DeskSlider? {
-        inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
+        tile.covered ? nil:inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
     }
     let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
     let commandAreas=NSHashTable<WorkCommandArea>.weakObjects()
@@ -146,6 +146,26 @@ final class DeskPanel: NSPanel {
         if let shade { removeChildWindow(shade); shade.orderOut(nil); shade.contentView=nil; shade.close(); self.shade = nil }
         contentView = nil
         close()
+    }
+    /// Popovers and questions of a card are windows of their own. They stay open
+    /// but out of sight, so a text that is half written there is not lost.
+    private let coveredWindows=NSHashTable<NSWindow>.weakObjects()
+    func refreshCover() {
+        if tile.covered {
+            func own(_ window:NSWindow)->[NSWindow] {
+                ((window.childWindows ?? [])+window.sheets).filter{$0 !== shade}.flatMap{[$0]+own($0)}
+            }
+            let open=own(self)
+            // What is typed from now on must not land in one of them.
+            if open.contains(where:\.isKeyWindow) {makeKey()}
+            open.forEach {coveredWindows.add($0)}
+        }
+        for window in coveredWindows.allObjects {
+            window.alphaValue=tile.covered ? 0:1
+            window.ignoresMouseEvents=tile.covered
+            window.setAccessibilityHidden(tile.covered)
+        }
+        if !tile.covered {coveredWindows.removeAllObjects()}
     }
     // Use a non-interactive child only for the feathered pixels outside the hit box.
     private func updateShadow() {
@@ -286,6 +306,7 @@ final class DeskPanel: NSPanel {
     /// A drag across an ordinary button moves the card. Native controls whose
     /// value itself is dragged must receive their mouse-down immediately.
     private func tracksContent(_ event:NSEvent)->Bool {
+        if tile.covered {return false}
         let scroll=event.type == .scrollWheel
         // These modifiers are explicit instructions to move/select the widget.
         // A previous selection on its own must never steal input from a control.
@@ -365,6 +386,8 @@ final class DeskPanel: NSPanel {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
             return
+        // A field below the cover may still have the focus.
+        case .keyDown where tile.covered:return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
             abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
             desk?.stack(for:tile.id) != nil && !tracksContent(event):
@@ -428,6 +451,13 @@ final class DeskPanel: NSPanel {
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {
         let m = NSMenu()
+        if tile.covered {
+            m.command(orbitText("Kişisel kartları geri getir","Show private cards"),symbol:"rectangle.on.rectangle") { [weak self] in self?.desk?.setCovering(false) }
+            addCoverChoice(m)
+            m.addItem(.separator())
+            m.command(orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")) { [weak self] in self?.desk?.toggleVisibility() }
+            return m
+        }
         if let point,desk?.writable != false,
            let area=commandAreas.allObjects.filter({$0.window === self && $0.contains(point)}).min(by:{$0.bounds.height*$0.bounds.width<$1.bounds.height*$1.bounds.width}) {
             m.autoenablesItems=false
@@ -461,6 +491,7 @@ final class DeskPanel: NSPanel {
             guard let self else{return}
             desk?.setPositionLocked(tile,!tile.locked)
         }
+        addCoverChoice(m)
         if let (mode,title)=tile.availableMode {
             let modes=m.child(orbitText("Mod","Mode"))
             modes.autoenablesItems=false
@@ -520,6 +551,13 @@ final class DeskPanel: NSPanel {
         m.command(orbitText("Her yerden sil…","Delete from all profiles…")) { [weak self] in if let self { desk?.remove(tile) } }
         return m
     }
+    private func addCoverChoice(_ menu:NSMenu) {
+        guard !tile.isPreview else{return}
+        menu.command(orbitText("Sunumda ört","Cover while presenting"),checked:tile.coversWhilePresenting) { [weak self] in
+            guard let self else{return}
+            desk?.setCovers(tile,!tile.coversWhilePresenting)
+        }
+    }
     func edit() { desk?.show(tile) }
     func moveTile() { desk?.beginPlacement(tile) }
 }
@@ -554,6 +592,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     @MainActor private var community:Community? {
         didSet {
             oldValue?.circle.resampleCounters=nil
+            community?.hidesNames={ [weak self] in self?.isCovering == true }
             community?.circle.resampleCounters={ [weak self] in
                 guard let self,!self.quitting,!self.isDesktopIdle else{return}
                 // Read the tracked set once, including hidden stopwatches. Do
@@ -588,6 +627,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var hubIsVisible:Bool {hub?.isVisible==true}
     var prior:NSRunningApplication?
     let hotkeys=OrbitKeys()
+    let coverKeys=OrbitKeys(0x4F524243)
     var itemsByID=[UUID:Tile]()
     var timed=[UUID:Tile]()
     var editStart:OrbitProfile?
@@ -813,7 +853,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         items.removeAll();itemsByID.removeAll();timed.removeAll()
         // A legacy archive without preferences inherited glass at creation.
         // Only genuinely new boards use the new dark default.
+        let covering=isCovering
         preferences=archive.preferences ?? Preferences(style:.liquid)
+        // Reading the file again is no command to show what is covered.
+        if covering {preferences.coverPrivate=true}
         if protectDesktopColumns && preferences.avoidDesktopIcons == false {
             iconProtection.configureColumns(preferences.reserveColumns != false,displays:NSScreen.screens.map(\.visibleFrame))
         }
@@ -873,7 +916,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         DistributedNotificationCenter.default().removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
-        hotkeys.stop()
+        hotkeys.stop();coverKeys.stop()
         displayRetry?.cancel();ticker?.invalidate()
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
@@ -946,6 +989,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         })
         windowMenu.addItem(.separator())
         windowMenu.command(orbitText("Orbit kataloğu","Orbit catalog")) { [weak self] in self?.bringBackCatalog() }
+        let cover=windowMenu.command(orbitText("Kişisel kartları ört veya geri getir","Cover or show private cards")) { [weak self] in self?.toggleCovering() }
+        cover.keyEquivalent="p"
+        cover.keyEquivalentModifierMask=[.command,.shift]
         windowMenu.command(orbitText("Açılışı yeniden oynat","Replay introduction")) { [weak self] in
             self?.show(preserveSelection:true,animateLaunch:true)
         }
@@ -978,14 +1024,16 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for p in board.profiles {profiles.command(p.title,checked:p.id==board.active) {[weak self] in self?.selectProfile(p.id)}}
         if !items.isEmpty {
             let list=menu.child(orbitText("Kart ayarları","Card settings"))
+            list.autoenablesItems=false
             for item in items {
                 let suffix=item.kind.isTimer ? "   "+item.timer.display(at:.now):""
-                list.command(item.modeTitle+suffix,symbol:item.kind.icon){[weak self] in self?.show(item)}
+                list.command(item.shownTitle+suffix,symbol:item.kind.icon){[weak self] in self?.show(item)}.isEnabled = !item.covered
             }
         }
         menu.command(arranging ? orbitText("Bitti","Done"):orbitText("Masaüstünü düzenle","Edit desktop"),symbol:"rectangle.dashed") { [weak self] in self?.toggleEditing() }
         if board.undo != nil {menu.command(orbitText("Son düzeni geri al","Undo layout")) { [weak self] in self?.undoLayout() }}
         menu.command(preferences.hidden ? orbitText("Kartları göster","Show cards"):orbitText("Kartları gizle","Hide cards"),symbol:preferences.hidden ? "eye":"eye.slash"){ [weak self] in self?.toggleVisibility() }
+        addCoverCommands(to:menu)
         let appearance=menu.child(orbitText("Görünüm","Appearance"))
         let style = appearance.child(orbitText("Varsayılan stil","Default style"))
         for value in Finish.surfaces {
@@ -1172,6 +1220,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func track(_ tile:Tile,restoring:Bool) {
         if !restoring { applyConnectionDefaults(tile) }
         tile.desktop=self
+        // Before its window exists, so not even the first picture shows it.
+        tile.covered=mustCover(tile)
         itemsByID[tile.id]=tile
         if tile.kind.isSessionCounter {timed[tile.id]=tile}
         items.append(tile)
@@ -1179,6 +1229,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         var lastLocked=tile.locked
         changes[tile.id]=tile.objectWillChange.debounce(for:.milliseconds(3),scheduler:DispatchQueue.main).sink { [weak self,weak tile] _ in
             guard let self,let tile,hasStarted,!quitting,item(tile.id) === tile else{return}
+            // Another view of the card can be a private one.
+            refreshCover(tile)
             let lockChanged=lastLocked != tile.locked
             lastLocked=tile.locked
             if let panel=panels[tile.id],panel.needsLayoutUpdate,!panel.partOfDrag,!panel.hasDrag {

@@ -9,6 +9,8 @@ final class OrbitKeys {
     private var handler:EventHandlerRef?
     private var key:EventHotKeyRef?
     private var token:UInt32=0
+    private let signature:OSType
+    init(_ signature:OSType=orbitSignature) {self.signature=signature}
     var call:(()->Void)?
     static let choices=[Int(kVK_ANSI_O),Int(kVK_ANSI_K),Int(kVK_ANSI_J),Int(kVK_ANSI_B),Int(kVK_Space)]
     static let names=["⌃⌥O","⌃⌥K","⌃⌥J","⌃⌥B","⌃⌥Space"]
@@ -22,13 +24,13 @@ final class OrbitKeys {
                 let owner=Unmanaged<OrbitKeys>.fromOpaque(ctx).takeUnretainedValue()
                 var hit=EventHotKeyID()
                 guard GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),nil,MemoryLayout<EventHotKeyID>.size,nil,&hit)==noErr,
-                      hit.signature==orbitSignature, hit.id==owner.token else{return OSStatus(eventNotHandledErr)}
+                      hit.signature==owner.signature, hit.id==owner.token else{return OSStatus(eventNotHandledErr)}
                 owner.call?();return noErr
             },1,&type,Unmanaged.passUnretained(self).toOpaque(),&handler)
             guard result==noErr else{return false}
         }
         var fresh:EventHotKeyRef?
-        let id=EventHotKeyID(signature:orbitSignature,id:token &+ 1)
+        let id=EventHotKeyID(signature:signature,id:token &+ 1)
         guard RegisterEventHotKey(UInt32(Self.choices[index]),UInt32(controlKey|optionKey),id,GetApplicationEventTarget(),0,&fresh)==noErr else{return false}
         if let key {UnregisterEventHotKey(key)}
         key=fresh;token=id.id
@@ -76,7 +78,9 @@ extension Desktop: UNUserNotificationCenterDelegate {
     }
     func registerShortcuts(){
         hotkeys.call={ [weak self] in self?.toggleHub() }
-        if !hotkeys.replace(board.shortcut){ message=orbitText("Kısayol kullanımda. Ayarlar’dan değiştir.","Shortcut in use. Change it in Settings.") }
+        coverKeys.call={ [weak self] in self?.toggleCovering() }
+        let free=[hotkeys.replace(board.shortcut),coverKeys.replace(preferences.coverShortcut)]
+        if free.contains(false){ message=orbitText("Kısayol kullanımda. Ayarlar’dan değiştir.","Shortcut in use. Change it in Settings.") }
     }
     func toggleHub(){
         if let placement {placement.end(at:nil);return}
@@ -186,6 +190,7 @@ struct OrbitSettings:View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(ActiveCount.declined) private var uncounted=false
     @State private var shortcutConflict=false
+    @State private var coverConflict=false
     @State private var loginError=false
     @State private var signOutError=false
     @State private var login:SMAppService.Status
@@ -203,9 +208,19 @@ struct OrbitSettings:View {
         Binding(get:{desk.board.shortcut ?? -1},set:{index in
             let option=index<0 ? nil:index
             guard option != desk.board.shortcut,desk.writable,!fixture else{return}
-            guard desk.hotkeys.replace(option) else {shortcutConflict=true;return}
+            guard option==nil || option != desk.preferences.coverShortcut,desk.hotkeys.replace(option) else {shortcutConflict=true;return}
             shortcutConflict=false
             desk.board.shortcut=option
+            desk.save()
+        })
+    }
+    private var coverShortcut:Binding<Int> {
+        Binding(get:{desk.preferences.coverShortcut ?? -1},set:{index in
+            let option=index<0 ? nil:index
+            guard option != desk.preferences.coverShortcut,desk.writable,!fixture else{return}
+            guard option==nil || option != desk.board.shortcut,desk.coverKeys.replace(option) else {coverConflict=true;return}
+            coverConflict=false
+            desk.preferences.coverShortcut=option
             desk.save()
         })
     }
@@ -303,6 +318,31 @@ struct OrbitSettings:View {
             }
         }.disabled(!desk.writable)
     }
+    private var presenting:some View {
+        ShellGroup(title:orbitText("Sunum","Presenting")) {
+            let cover=orbitText("Kişisel kartları ört","Cover private cards")
+            ShellRow(title:cover) {
+                Toggle(cover,isOn:Binding(get:{desk.isCovering},set:{if !fixture {desk.setCovering($0)}})).labelsHidden().toggleStyle(.switch)
+            }
+            Text(Desktop.coverLimit).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            Divider()
+            let shortcut=orbitText("Örtme kısayolu","Cover shortcut")
+            ShellRow(title:shortcut) {
+                Picker(shortcut,selection:coverShortcut) {
+                    Text(orbitText("Kapalı","Off")).tag(-1)
+                    ForEach(OrbitKeys.names.indices,id:\.self) {i in Text(OrbitKeys.names[i]).tag(i)}
+                }.labelsHidden().disabled(!desk.writable)
+            }
+            if coverConflict {
+                Label(orbitText("Kısayol kullanımda. Önceki seçim korundu.","Shortcut unavailable. Previous shortcut kept."),
+                      systemImage:"exclamationmark.circle").foregroundStyle(style.warning)
+            }
+            Divider()
+            Text(orbitText("Notlar, pano, dosyalar, takvim, görevler, yakınlar ve hesaplar örtülür, sayaçlar açık kalır. Bir kartın seçimini sağ tık menüsündeki Sunumda ört ile değiştir.",
+                           "Notes, clipboard, files, calendar, tasks, close friends and accounts are covered, timers stay in view. Right-click a card and use Cover while presenting to change it."))
+                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+        }
+    }
     private func signOut(_ local:MacProfile) {
         guard !fixture else{return}
         // Do not revoke a remembered login if we already know quitting
@@ -360,6 +400,7 @@ struct OrbitSettings:View {
                     general
                     appearance
                     placement
+                    presenting
                     privacy
                     HStack(spacing:12) {
                         Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()}

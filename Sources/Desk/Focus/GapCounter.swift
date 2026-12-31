@@ -89,7 +89,8 @@ struct GapConflict: Equatable {
             }
         }
         let name = StudyTopic.clean(tile.isStudyMode ? tile.options["studyLabel"] ?? tile.label : tile.label)
-        label = name == source.title ? "" : name
+        // Nova names the counter that runs elsewhere. It must not tell what a cover hides.
+        label = tile.covered || name == source.title ? "" : name
     }
 
     /// Revalidate a tap without comparing progress or the current language.
