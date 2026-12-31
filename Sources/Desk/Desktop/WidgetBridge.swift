@@ -8,32 +8,57 @@ import notify
 @MainActor final class WidgetBridge {
     let file: URL
     private(set) var feed: WidgetFeed?
-    private var tokens: [Int32] = [], orders: [WidgetOrder] = []
-    private let reload: (SystemWidget) -> Void
+    /// What the last run of Orbit has left behind.
+    let remembered: WidgetFeed?
+    private var tokens: [Int32] = [], orders: [WidgetOrder] = [], call: Int32 = NOTIFY_TOKEN_INVALID
+    private let reload: (SystemWidget) -> Void, rename: () -> Void
     var obey: (WidgetOrder) -> Void = { _ in }
-    var readings: AnyCancellable?
+    var readings: AnyCancellable?, travels: AnyCancellable?
 
     /// Nothing in a build without the widgets.
     convenience init?(beside layout: URL) {
         guard let plugins = Bundle.main.builtInPlugInsURL,
               FileManager.default.fileExists(atPath: plugins.appendingPathComponent("OrbitWidgets.appex").path) else { return nil }
-        self.init(folder: layout.deletingLastPathComponent().appendingPathComponent("Widgets", isDirectory: true)) {
-            WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue)
-        }
+        self.init(folder: layout.deletingLastPathComponent().appendingPathComponent("Widgets", isDirectory: true),
+                  rename: { WidgetCenter.shared.invalidateConfigurationRecommendations() }) { WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue) }
     }
-    init(folder: URL, reload: @escaping (SystemWidget) -> Void) {
+    init(folder: URL, rename: @escaping () -> Void = {}, reload: @escaping (SystemWidget) -> Void) {
         file = folder.appendingPathComponent(WidgetFeed.file)
+        remembered = WidgetFeed.read(try? Data(contentsOf: file))
         self.reload = reload
+        self.rename = rename
+        notify_register_dispatch(WidgetOrder.call, &call, .main) { [weak self] _ in MainActor.assumeIsolated { self?.answer() } }
     }
-    deinit { tokens.forEach { notify_cancel($0) } }
+    deinit { (tokens + [call]).forEach { notify_cancel($0) } }
 
     func publish(_ next: WidgetFeed) {
         let old = feed?.at(next.written), changed = SystemWidget.allCases.filter { !$0.same(old, next) }
         guard !changed.isEmpty, let data = next.data(), data.count <= WidgetFeed.limit, write(data) else { return }
+        let known = feed ?? remembered, renamed = known?.language != next.language || known?.english != next.english
         feed = next
         listen(WidgetOrder.all(next))
+        // The names in the gallery follow the language of Orbit too.
+        if renamed { rename() }
         changed.forEach(reload)
     }
+    /// A new date on the file tells a widget that Orbit is there.
+    private func answer() { try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path) }
+    /// The last words before Orbit quits, with the last state if it is known.
+    func leave(_ last: WidgetFeed? = nil) {
+        guard var last = last ?? feed?.at(.now) else { return }
+        // Nothing runs without Orbit.
+        last.session?.ends = nil
+        last.closed = true
+        publish(last)
+    }
+    /// Orbit asks for a password now. Nothing may stay in sight until then.
+    func clear() {
+        try? FileManager.default.removeItem(at: file)
+        feed = nil
+        listen([])
+        redraw(SystemWidget.allCases)
+    }
+    func redraw(_ kinds: [SystemWidget]) { kinds.forEach(reload) }
     private func write(_ data: Data) -> Bool {
         let files = FileManager.default, folder = file.deletingLastPathComponent()
         do {

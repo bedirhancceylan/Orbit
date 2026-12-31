@@ -53,7 +53,7 @@ case "find", "press", "button":
     let wanted = arguments[3], press = arguments[2] == "press"
     let found = walk(root, 0) { element, _ in
         guard words(element).localizedCaseInsensitiveContains(wanted), frame(element).width > 4,
-              arguments[2] != "button" || value(element, kAXRoleAttribute) as? String == kAXButtonRole else { return false }
+              arguments[2] != "button" || [kAXButtonRole, "AXLink"].contains(value(element, kAXRoleAttribute) as? String ?? "") else { return false }
         if press {
             var names: CFArray?
             AXUIElementCopyActionNames(element, &names)
