@@ -118,9 +118,24 @@ final class ReleaseMenu {
         menu.add(tray);
         refresh();
     }
+    /** Whether this is the first start of a newer build. Up to 125 nothing remembered which one
+     * ran last. Then a desk that was there before says that Orbit is not new here. */
+    static boolean arrived(Path home,int build,boolean newcomer){
+        Path file=home.resolve("last-build");int last=0;
+        try{last=Integer.parseInt(Files.readString(file).strip());}catch(IOException|NumberFormatException none){/* the first time */}
+        try{if(last!=build)Files.writeString(file,Integer.toString(build));}
+        catch(IOException unwritable){return false;}
+        return last==0?!newcomer:last<build;
+    }
     void start(Path home){
         if(layout==null)return;
         UpdateInstaller.started();
+        if(arrived(home,layout.stamp().build(),app.board.items.isEmpty())){
+            var hello=new Timer(1500,e->{
+                if(!stopped&&!installing&&notice==null)ReleaseNotice.updated(ReleaseInfo.name(layout.stamp().version(),layout.stamp().build()),ReleaseNews::included).setVisible(true);
+            });
+            hello.setRepeats(false);hello.start();
+        }
         count=new ActiveCount(home,ActiveCount::send);
         if(take!=null)take.setSelected(count.wanted());
         var hourly=new Hourly();

@@ -27,7 +27,14 @@ jobs:
         run: bash .github/update/identity.sh
   helper:
     if: github.repository == 'bedirhancceylan/Orbit'
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mac: macos-26-intel, part: '' }
+          - { mac: xcode-27, part: '' }
+          - { mac: xcode-27, part: close }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +42,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Check the swap itself
+        if: matrix.part == ''
         run: bash Scripts/QA/PublicUpdate.sh
       - name: Swap real apps with the updater of older versions and of this one
-        run: bash .github/update/helper.sh
+        run: sw_vers -productVersion; bash .github/update/helper.sh ${{ matrix.part }}

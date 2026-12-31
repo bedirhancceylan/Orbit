@@ -110,6 +110,13 @@ extension PublicUpdateTests {
         XCTAssertTrue(receipt.text(version:"4.4.0",installed:109,reason:reason).contains(ReleaseReceipt.refused))
         XCTAssertFalse(receipt.text(version:"4.4.0",installed:115,reason:reason).contains(ReleaseReceipt.refused))
         XCTAssertEqual(ReleaseReceipt.reason(defaults),"")
+        // Older versions leave nothing behind, so the new one notices by itself.
+        XCTAssertTrue(ReleaseReceipt.arrived(126,newcomer:false,defaults))
+        XCTAssertFalse(ReleaseReceipt.arrived(126,newcomer:false,defaults),"Only once")
+        XCTAssertTrue(ReleaseReceipt.arrived(127,newcomer:false,defaults))
+        XCTAssertFalse(ReleaseReceipt.arrived(126,newcomer:false,defaults),"Somebody went back on purpose")
+        defaults.removeObject(forKey:ReleaseReceipt.lastKey)
+        XCTAssertFalse(ReleaseReceipt.arrived(126,newcomer:true,defaults),"A first installation is no update")
         XCTAssertEqual(ReleaseOffer.number("4.4.126",126),"4.4.126")
         XCTAssertEqual(ReleaseOffer.number("4.4.0",125),"4.4.0 (125)")
         for broken in [[115,109],[0,5],[7]] {

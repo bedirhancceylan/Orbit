@@ -89,6 +89,15 @@ struct ReleaseReceipt: Equatable {
         guard let pair = defaults.array(forKey:key) as? [Int], pair.count == 2, pair[0] > 0, pair[1] > pair[0] else { return nil }
         return .init(from:pair[0],to:pair[1])
     }
+    static let lastKey = "Orbit.Release.Last"
+    /// Whether this is the first start of a newer build. Versions up to 115 leave no
+    /// receipt, and up to 125 none remembered which build ran last. Then a desk that
+    /// was there before says that Orbit is not new here.
+    static func arrived(_ installed:Int,newcomer:Bool,_ defaults:UserDefaults = .standard) -> Bool {
+        let last = defaults.integer(forKey:lastKey)
+        defaults.set(installed,forKey:lastKey)
+        return last == 0 ? !newcomer : last < installed
+    }
     func succeeded(_ installed:Int) -> Bool { installed >= to }
     func text(version:String,installed:Int,reason:String = "") -> String {
         let now = ReleaseOffer.number(version,installed)
@@ -103,8 +112,8 @@ extension Desktop {
     /// one the catalog opens too, because the person has to act.
     @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
         rememberReleaseNews()
-        let reason = ReleaseReceipt.reason()
-        guard let receipt = ReleaseReceipt.take() else { return }
+        let reason = ReleaseReceipt.reason(), arrived = ReleaseReceipt.arrived(settings.build,newcomer:firstRun)
+        guard let receipt = ReleaseReceipt.take() ?? (arrived ? ReleaseReceipt(from:settings.build - 1,to:settings.build) : nil) else { return }
         ReleasePause.end()
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
         let text = receipt.text(version:version,installed:settings.build,reason:reason), succeeded = receipt.succeeded(settings.build)
