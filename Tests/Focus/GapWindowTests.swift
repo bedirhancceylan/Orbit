@@ -684,6 +684,27 @@ final class GapWindowTests:XCTestCase {
         XCTAssertTrue(s.start())
     }
 
+    @MainActor func testUndoOfAStopwatchResetNeverStartsASecondCounter() throws {
+        let s=Scenario(),watch=Tile(Record(kind:.stopwatch)),pomo=Tile(Record(kind:.pomodoro))
+        s.register(watch);s.register(pomo)
+        XCTAssertTrue(watch.toggleClockRun())
+        s.advance(60)
+        watch.options["laps"]="20,45"
+        let first=try XCTUnwrap(watch.resetClockRun())
+        XCTAssertNil(s.desk.runningCounter())
+        XCTAssertTrue(watch.restoreClockRun(first))
+        XCTAssertEqual(s.desk.runningCounter()?.card,watch.id)
+        XCTAssertEqual(watch.options["laps"],"20,45")
+        let second=try XCTUnwrap(watch.resetClockRun())
+        XCTAssertTrue(pomo.toggleClockRun())
+        s.advance(5)
+        XCTAssertTrue(watch.restoreClockRun(second))
+        XCTAssertEqual(s.desk.runningCounter()?.card,pomo.id)
+        XCTAssertFalse(ClockRun(watch.options).running)
+        XCTAssertEqual(ClockRun(watch.options).elapsed(s.now),60)
+        XCTAssertEqual(watch.options["laps"],"20,45")
+    }
+
     @MainActor func testRestoreParallelCountersWithoutDiscardingProgressOrStartingAWinner() throws {
         let s=Scenario(),watch=Tile(Record(kind:.stopwatch)),timer=Tile(PanelID.timer.record())
         watch.options=["laps":"10,30","anchor":String(s.now.timeIntervalSince1970-32)]

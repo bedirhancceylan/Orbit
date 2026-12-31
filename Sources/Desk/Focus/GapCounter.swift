@@ -184,6 +184,16 @@ extension Tile {
         return true
     }
 
+    func resetClockRun()->ClockRun.Past? {
+        guard !isPreview else {return nil}
+        return ClockRun.clear(&options,at:desktop?.focus.now() ?? Date())
+    }
+
+    @discardableResult func restoreClockRun(_ past:ClockRun.Past)->Bool {
+        guard !isPreview else {return false}
+        return past.restore(&options,paused:desktop?.runningCounter(excluding:id) != nil)
+    }
+
     @discardableResult func advancePomodoro()->Bool {
         guard !isPreview,kind == .pomodoro else {return false}
         let now=desktop?.focus.now() ?? Date(), run=ClockRun(options)
