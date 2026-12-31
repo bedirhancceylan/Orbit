@@ -83,7 +83,7 @@ final class CardRulerTests: XCTestCase {
                     record.id = UUID()
                     record.locked = false
                     record.origin = CGPoint(x: room.minX + 120, y: room.minY + 160)
-                    try LayoutFile(url: url).commit(.init(items: [record], preferences: .init()))
+                    try LayoutFile(url: url).save([record], preferences: .init())
                     let (desk, panel) = try open(url)
                     RunLoop.main.run(until: .now + 0.35)
                     let name = "\(n + 1)-\(entry.dragKey)", frame = panel.frame
@@ -138,7 +138,7 @@ final class CardRulerTests: XCTestCase {
         let items = [main, other].enumerated().map { n, screen in
             Record(kind: n == 0 ? .moon : .clock, origin: CGPoint(x: screen.visibleFrame.minX + 200, y: screen.visibleFrame.minY + 200), locked: false)
         }
-        try LayoutFile(url: url).commit(.init(items: items, preferences: .init()))
+        try LayoutFile(url: url).save(items, preferences: .init())
         let desk = Desktop(file: LayoutFile(url: url))
         desk.restore()
         RunLoop.main.run(until: .now + 0.3)
