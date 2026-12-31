@@ -37,11 +37,11 @@ Apple Calendar için macOS, okumayı da kapsayan tam erişim ister. İzin pencer
 | Dönem ilerlemesi | İçinde bulunduğun yıl, ay, hafta ve günün geçen yüzdesi macOS takviminden hesaplanır. |
 | Gün ilerlemesi | Eğri yerel gece yarısından sonraki ilerlemeyi gösterir. Doğuş ve batış hesapları için Güneş kartını kullan. |
 
-Kronometre, Pomodoro ve Molalar başlangıç anını ve duraklatılmış süreyi saklar. Uyku, uygulamanın kapalı kaldığı süre ve sistem saatindeki elle değişiklikler geçen süreyi etkiler. Pomodoro için geçişleri uygulama takip eder. İlk kez algılanan ardışık geçiş beş saniyeden yeniyse seçili ses bir kez çalar. Molalar kartı ise yenilendiğinde geçişi algılar. Bu kartın üstü kapalıyken macOS yenilemeleri yavaşlatabilir. Uyku sırasında geçmiş bildirimler sonradan sıraya alınmaz. Bu kartlar sistem bildirimlerini kullanmaz.
+Kronometre, Pomodoro ve Molalar başlangıç anını ve duraklatılmış süreyi saklar. Uyku, uygulamanın kapalı kaldığı süre ve sistem saatindeki elle değişiklikler geçen süreyi etkiler. Pomodoro için geçişleri uygulama takip eder. İlk kez algılanan ardışık geçiş beş saniyeden yeniyse seçili ses bir kez çalar. Molalar kartı ise yenilendiğinde geçişi algılar. Bu kartın üstü kapalıyken macOS yenilemeleri yavaşlatabilir. Uyku sırasında geçmiş bildirimler sonradan sıraya alınmaz, yalnızca ertelediğin mola uyarısı beklemede kalır. Bu kartlar sistem bildirimlerini kullanmaz.
 
 ## Sağlık
 
-- **Mola hatırlatıcısı** ile oturumu kendin başlat. Göz molası ve ayağa kalkma aralıklarını ayrı ayrı belirle. Kart bir uyarı gösterir ve seçtiysen ses çalar. Kullanıcının oturup oturmadığını ölçmez.
+- **Mola hatırlatıcısı** ile oturumu kendin başlat. Göz molası ve ayağa kalkma aralıklarını ayrı ayrı belirle. Kart bir uyarı gösterir ve seçtiysen ses çalar. **5 dk ertele** aynı uyarıyı beş dakika sonra yeniden getirir, o sırada satırda **Ertelendi** yazar. İki mola birlikte geldiyse ikisi de ertelenir. Süre Mac uykudayken dolarsa uyarı uyanınca bir kez ve sessiz görünür. **Molayı aldım** uyarıyı kapatır. Kullanıcının oturup oturmadığını ölçmez.
 - **Nefes ritmi** ayarlarında Kutu nefesi, 4-7-8 nefesi veya Dengeli nefes seçeneklerinden birini seç. 1–15 dakikalık oturum bittiğinde, durdurulduğunda veya uykuya girildiğinde geçen saniyeler başlangıç gününe yazılır. Uygulamayı kapatmak yarım oturumu kaydetmez.
 - **Su takibi** kartında bardağa tıklayarak sayıyı artır, eksiyle geri al. Hedefi ayarlar düğmesinden belirle. Yeni gün için ayrı kayıt kullanılır.
 - Su takibi ve Nefes ritmi son yedi günü gösterir. Günlük sayılar Orbit’in yerel düzeninde saklanır. Bu kartlar sağlık hizmetlerinden veri okumaz.
