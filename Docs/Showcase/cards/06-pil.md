@@ -10,7 +10,7 @@ Derse çıkmadan önce Mac’inin pil yüzdesine bak. Kart, adaptörün takılı
 
 Pil azaldıkça hücreler yeşilden sarıya, sonra kırmızıya döner. Renk %40’ın altında yavaş yavaş ısınır, %20 civarında sarı, %12’nin altında kırmızıdır. Adaptörü taktığında yeşile döner ve şarj olurken hücrelerden bir ışık geçer.
 
-- **%10 ve altında** kartın sağında kırmızı **Acil şarj et** etiketi belirir ve hücreler ara ara parlar.
+- **%10 ve altında** kartın sağında kırmızı **Hemen şarj et** etiketi belirir ve hücreler ara ara parlar.
 - **%5’in altında** kartın ortasını **Mac birazdan kapanacak** uyarısı kaplar. macOS kalan süreyi tahmin edebiliyorsa altında yazar.
 
 Uyarılar pilin kendisini yormaz. Hareketler kısa sürer ve aralarında kart durur, Düşük Güç Modu’nda aralar iki katına çıkar. **Hareketi Azalt** açıksa renk ve yazı değişir, parlama olmaz. VoiceOver uyarıyı bir kez okur.

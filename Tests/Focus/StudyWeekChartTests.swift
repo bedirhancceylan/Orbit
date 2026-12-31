@@ -208,37 +208,4 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual(hours.compactMap { StudyHoursChart.mark($0, calendar: page.calendar) }, ["12 AM", "6 AM", "12 PM", "6 PM"])
         XCTAssertTrue(StudyWeekChart.brief(page.days[0], zone: page.calendar.timeZone).hasSuffix("1 min"))
     }
-
-    /// A long name gives way in the bubble. Durations and hours are never cut.
-    @MainActor func testTheBubbleKeepsItsFigures() throws {
-        let old = OrbitLanguage.snapshot
-        defer { OrbitLanguage.snapshot = old }
-        let zone = TimeZone(identifier: "GMT")!, nine = Date(timeIntervalSince1970: 1_798_621_200)
-        XCTAssertEqual(OrbitFormat(choice: .turkish).time(nine, zone: zone), "09:00")
-        func hour(_ parts: [(String?, Double)], total: Double) -> StudyHour {
-            var start = nine
-            let pieces = parts.map { topic, minutes in
-                defer { start += minutes * 60 }
-                return StudyPiece(topic: topic, start: start, end: start + minutes * 60, seconds: minutes * 60)
-            }
-            return .init(start: nine, end: nine + 3600, study: parts.reduce(0) { $0 + $1.1 } * 60, total: total * 60, future: false, pieces: pieces)
-        }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        func text(_ hour: StudyHour) -> String { StudyHoursChart.brief(hour, calendar: calendar).map(\.text).joined() }
-        OrbitLanguage.snapshot = OrbitFormat(choice: .turkish, region: Locale(identifier: "tr_TR"))
-        let shared = hour([("CS 301", 20)], total: 50)
-        XCTAssertEqual(text(shared), "09–10 · CS 301 20 dk · tüm sayaçlar 50 dk")
-        XCTAssertEqual(StudyHoursChart.value(shared), "CS 301 20 dk · tüm sayaçlar 50 dk")
-        XCTAssertEqual(text(hour([(nil, 20)], total: 20)), "09:00 – 10:00 · 20 dk")
-        let many = hour([("A", 5), ("B", 20), (nil, 8), ("C", 15)], total: 48)
-        XCTAssertEqual(text(many), "09–10 · B 20 dk · C 15 dk · +2")
-        XCTAssertEqual(StudyHoursChart.value(many), "A 5 dk · B 20 dk · Sınıflandırılmamış 8 dk · C 15 dk")
-        OrbitLanguage.snapshot = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
-        XCTAssertEqual(text(hour([("CS 301", 25), ("CS 310", 20)], total: 45)), "9–10 AM · CS 301 25m · CS 310 20m")
-        let long = StudyPiece(topic: "Differential equations and applications", start: nine, end: nine + 11400, seconds: 9900)
-        XCTAssertEqual(StudyWeekChart.brief(long, zone: zone), [.name("Differential equations and applications"), .figure(" · 2 h 45 min · 9:00 AM – 12:10 PM")])
-        let host = NSHostingView(rootView: StudyBubble(parts: StudyWeekChart.brief(long, zone: zone), center: 20).fixedSize())
-        XCTAssertLessThanOrEqual(host.fittingSize.width, StudyWeekChart.size.width)
-    }
 }

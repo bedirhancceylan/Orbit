@@ -4,7 +4,7 @@
 
 **macOS · Ders → Nova** · [Kart dizini](../README.md#kartlar)
 
-<img src="../assets/cards/boslugum.png" width="320" alt="Saat 14.19. Nova 15.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
+<img src="../assets/cards/boslugum.png" width="320" alt="Saat 00.19. Nova 01.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
 
 *Orbit’in macOS önizlemesi · Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-en.png)*
 
@@ -15,31 +15,14 @@
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
-2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
-3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 14.46’da bitecek şekilde devam eder.
+2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 00.19’da başlayan turun bitişi 00.44 olarak görünür.
+3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 00.46’da bitecek şekilde devam eder.
 
-<img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 14.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 14.46.">
+<img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 00.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 00.46.">
 
-<img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="14.19 ile 14.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
+<img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="00.19 ile 00.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
 
 *macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
-
-<a id="konu"></a>
-
-## Bu süre ne için?
-
-**Başlat**’ın yanındaki **Konu** etiketine tıkla. Dersin, projenin ya da istediğin bir işin adını yaz. Son konuların şeridin üstünde hazır durur ve yazdıkça süzülür. Return adı kaydeder, ikinci Return turu başlatır, Esc vazgeçer.
-
-<img src="../assets/cards/boslugum-konu-yaz.png" width="320" alt="Konu alanı açık. Üstünde Lineer cebir ve Bitirme projesi hazır duruyor."> <img src="../assets/cards/boslugum-konu.png" width="320" alt="Başlat düğmesinin yanında turuncu noktasıyla CS 301 yazıyor.">
-
-*Orbit’in macOS kartı · Örnek konular*
-
-- Boş bırakabilirsin. O süre **Sınıflandırılmamış** olarak kaydedilir.
-- Tur sürerken başlığın yanındaki etiketten konuyu değiştir. O ana kadar çalıştığın süre önceki konuda kalır.
-- Tur bittikten sonra da ad verebilirsin. Turda birden fazla konu varsa bölümlerini [geçmişten](../../Focus.md#konular-ve-geçmiş) düzenle.
-- Seçtiğin konu iki saat hazır bekler. Daha uzun bir aradan sonra kart yeniden boş başlar, dünkü konu bugünün süresine yazılmaz.
-
-Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kartında günlerin bu renklere ayrılır.
 
 ## Hangi sayaç çalışıyor?
 
@@ -62,7 +45,7 @@ Bir Mac’te profiller arasında da aynı anda tek sayaç çalışır. Duraklat�
 
 **Bitir**’e dört saniye sonra basarsan **4 sn kaydet** seçeneğini görürsün. Onay vermeni beklerken geçen süre ve molalar toplama girmez. Kaydın tamamlandığında **Kaydedildi** yazısı görünür ve **Yeni aralık** düğmesi açılır.
 
-<img src="../assets/cards/boslugum-erken.png" width="320" alt="Dört saniyelik odak kaydedildi. Hedef 25 dakika olarak kaldı ve Yeni aralık düğmesi etkin.">
+<img src="../assets/cards/boslugum-erken.png" width="352" alt="Dört saniyelik odak kaydedildi. Hedef 25 dakika olarak kaldı ve Yeni aralık düğmesi etkin.">
 
 *Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-erken-en.png)*
 
@@ -70,7 +53,7 @@ Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre ge
 
 ## Süre nasıl belirlenir?
 
-Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
+Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 01.14’teyse iki dakika pay bırakır. Saat 00.19’u birkaç saniye geçtiğinde 01.12’ye kadar **52 tam dakika** kalır.
 
 Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 
@@ -84,8 +67,6 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 <img src="../assets/cards/nova-diger-tur-en.png" width="320" alt="Dial Timer has 54 minutes left after 36 minutes of a 90-minute session."> <img src="../assets/cards/nova-pomodoro-en.png" width="320" alt="Nova shows 28 minutes left in round two of a three-round Pomodoro.">
 
 *Orbit on macOS · Sample Dial Timer and Pomodoro sessions*
-
-**What is this time for?** Click **Topic** beside **Start** and type a course, a project or any name. Recent topics wait above the row. Return saves the name, a second Return starts, Esc cancels. You can leave it empty. Change the topic during a session and the time so far keeps the old one. Each topic has its own color in [Study Today](04-bugunku-calisma.md). A topic is offered again for two hours, so yesterday’s subject never names today’s work.
 
 Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remaining time, progress and what comes next with its time. The ribbon and the clock labels share one scale. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and lap marks. Starting a second timer elsewhere names the running one and lets you pause it there.
 

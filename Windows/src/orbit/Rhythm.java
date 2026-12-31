@@ -15,11 +15,7 @@ final class Rhythm {
     record Span(long from,long to,String topic){
         long duration(){return to-from;}
     }
-    /** The pieces are the net time in the order of the day. */
-    record Day(LocalDate date,boolean known,long net,List<Span> spans,List<StudyTopics.Piece> pieces){
-        Day(LocalDate date,boolean known,long net,List<Span> spans){
-            this(date,known,net,spans,StudyTopics.pieces(spans,0,Long.MAX_VALUE));
-        }
+    record Day(LocalDate date,boolean known,long net,List<Span> spans){
         long overlap(){return spans.stream().mapToLong(Span::duration).sum()-net;}
         boolean triple(){
             PriorityQueue<Long> ends=new PriorityQueue<>();
@@ -35,10 +31,7 @@ final class Rhythm {
         }
     }
     enum Status { READY, EMPTY, UNREADABLE, LOCKED }
-    record Week(Status status,ZoneId zone,List<Day> days,StudyTopics.Palette colors){
-        Week(Status status,ZoneId zone,List<Day> days){
-            this(status,zone,days,new StudyTopics.Palette(days.stream().flatMap(d->d.spans().stream()).toList()));
-        }
+    record Week(Status status,ZoneId zone,List<Day> days){
         Day today(){return days.get(6);}
     }
     static Week week(TimeHistory history,Collection<TimeModel> live,ZoneId zone,long now,boolean locked){
@@ -46,51 +39,39 @@ final class Rhythm {
         if(history.warning())return new Week(Status.UNREADABLE,zone,List.of());
         LocalDate today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
         long weekStart=today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli();
-        var entries=entries(history,live,weekStart,now);
-        long first=Math.min(history.earliest(),entries.isEmpty()?Long.MAX_VALUE:entries.get(0).from());
+        long first=history.earliest();
+        var entries=new ArrayList<TimeHistory.Entry>();
+        for(var e:history.endingAfter(weekStart))if(e.from()<now)entries.add(e);
+        var active=new HashMap<String,TimeHistory.Entry>();
+        for(var clock:live){
+            var e=clock.activeEntry(now);
+            if(e==null || history.contains(e.id()))continue;
+            first=Math.min(first,e.from());
+            if(e.to()>weekStart)active.merge(e.id(),e,(a,b)->a.to()>=b.to()?a:b);
+        }
         if(first>=now)return new Week(Status.EMPTY,zone,List.of());
+        entries.addAll(active.values());
+        entries.sort(Comparator.comparingLong(TimeHistory.Entry::from)
+                .thenComparingLong(TimeHistory.Entry::to).thenComparing(TimeHistory.Entry::id));
         var days=new ArrayList<Day>(7);
         long start=weekStart;
         for(int i=6;i>=0;i--){
             LocalDate date=today.minusDays(i);
             long end=Math.min(now,date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
-            days.add(cut(date,first<end || i==0,start,end,entries));
+            var spans=new ArrayList<Span>();
+            long through=start,net=0;
+            for(var e:entries){
+                if(e.from()>=end)break;
+                long from=Math.max(start,e.from()),to=Math.min(end,e.to());
+                if(to<=from)continue;
+                spans.add(new Span(from,to,e.topic()));
+                net+=Math.max(0,to-Math.max(through,from));
+                through=Math.max(through,to);
+            }
+            days.add(new Day(date,first<end || i==0,net,List.copyOf(spans)));
             start=end;
         }
-        return new Week(Status.READY,zone,List.copyOf(days),history.palette(live,now));
-    }
-    /** Any single day, with the same intervals and the same net time as in the week. */
-    static Day day(TimeHistory history,Collection<TimeModel> live,ZoneId zone,LocalDate date,long now){
-        long start=date.atStartOfDay(zone).toInstant().toEpochMilli();
-        long end=Math.min(now,date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
-        return cut(date,true,start,end,entries(history,live,start,now));
-    }
-    /** Recorded and running intervals that end after a moment, ordered by their start. */
-    private static List<TimeHistory.Entry> entries(TimeHistory history,Collection<TimeModel> live,long after,long now){
-        var entries=new ArrayList<TimeHistory.Entry>();
-        for(var e:history.endingAfter(after))if(e.from()<now)entries.add(e);
-        var active=new HashMap<String,TimeHistory.Entry>();
-        for(var clock:live){
-            var e=clock.activeEntry(now);
-            if(e!=null&&!history.contains(e.id())&&e.to()>after)active.merge(e.id(),e,(a,b)->a.to()>=b.to()?a:b);
-        }
-        entries.addAll(active.values());
-        entries.sort(Comparator.comparingLong(TimeHistory.Entry::from)
-                .thenComparingLong(TimeHistory.Entry::to).thenComparing(TimeHistory.Entry::id));
-        return entries;
-    }
-    private static Day cut(LocalDate date,boolean known,long start,long end,List<TimeHistory.Entry> entries){
-        var spans=new ArrayList<Span>();
-        long through=start,net=0;
-        for(var e:entries){
-            if(e.from()>=end)break;
-            long from=Math.max(start,e.from()),to=Math.min(end,e.to());
-            if(to<=from)continue;
-            spans.add(new Span(from,to,e.topic()));
-            net+=Math.max(0,to-Math.max(through,from));
-            through=Math.max(through,to);
-        }
-        return new Day(date,known,net,List.copyOf(spans));
+        return new Week(Status.READY,zone,List.copyOf(days));
     }
 
     /** A single per-device preference. No mutation of study rows or accounts. Commit only after atomic replacement. */

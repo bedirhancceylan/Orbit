@@ -13,7 +13,7 @@ import javax.swing.*;
 /** R1-07. One native wide panel. The plot, daily rows and goal editor never open the catalogue. */
 final class RhythmCard extends JPanel {
     private static final Color FG=new Color(0xf7f9fc),SUB=new Color(0xbbc2cf),FILL=new Color(0x2a333e),
-        ACCENT=new Color(0x91f5d2),ON=new Color(0x0d211c),ICE=new Color(0x96daff),
+        ACCENT=new Color(0x91f5d2),ON=new Color(0x0d211c),BAR=new Color(0x65e7e1),END=new Color(0x29a19c),
         GOAL=new Color(0xc0a8ff),LINE=new Color(0x495162),ERROR=new Color(0xffad97);
     private static final DateTimeFormatter TIME=DateTimeFormatter.ofPattern("HH.mm",Tools.tr);
     private static final Set<RhythmCard> views=Collections.newSetFromMap(new WeakHashMap<>());
@@ -64,22 +64,13 @@ final class RhythmCard extends JPanel {
     }
     // Design's illustrative week exists only in the inert preview. No history, accounts or files are opened.
     private static Rhythm.Week example(){
-        // Minutes and topics in the order of each day. Null is a day before the first record.
-        Object[][] plan={null,{45,""},{40,"CS 301",35,"CS 310"},{},{70,"CS 310",30,""},{65,"CS 301"},{55,"CS 301",35,"CS 310",40,"CS 301"}};
-        var zone=ZoneId.of("Europe/Istanbul");
         LocalDate date=LocalDate.of(2026,12,23);
         var days=new ArrayList<Rhythm.Day>();
-        for(var parts:plan){
-            var spans=new ArrayList<Rhythm.Span>();
-            long at=date.atTime(9,0).atZone(zone).toInstant().toEpochMilli(),net=0;
-            for(int i=0;parts!=null&&i<parts.length;i+=2){
-                long length=(int)parts[i]*60000L;
-                spans.add(new Rhythm.Span(at,at+length,(String)parts[i+1]));at+=length;net+=length;
-            }
-            days.add(new Rhythm.Day(date,parts!=null,net,List.copyOf(spans)));
+        for(int min:new int[]{-1,10,10,0,25,10,35}){
+            days.add(new Rhythm.Day(date,min>=0,Math.max(0,min)*60000L,List.of()));
             date=date.plusDays(1);
         }
-        return new Rhythm.Week(Rhythm.Status.READY,zone,List.copyOf(days));
+        return new Rhythm.Week(Rhythm.Status.READY,ZoneId.of("Europe/Istanbul"),List.copyOf(days));
     }
     private Rhythm.Day chosen(){
         if(selected!=null)for(var day:week.days())if(day.date().equals(selected))return day;
@@ -108,8 +99,7 @@ final class RhythmCard extends JPanel {
                 repaint();
                 return;
             }
-            if(mode==Mode.DETAIL && week.colors().equals(next.colors()) &&
-                    chosen().equals(next.days().get(week.days().indexOf(chosen())))){
+            if(mode==Mode.DETAIL && chosen().equals(next.days().get(week.days().indexOf(chosen())))){
                 week=next;return;
             }
         }
@@ -141,11 +131,6 @@ final class RhythmCard extends JPanel {
     private static JLabel text(String value,int size,boolean bold,Color color){
         JLabel l=Tools.text(value,size,color);l.setFont(face(size,bold));return l;
     }
-    /** Ends at the right edge of its place, with room for the wider letters of a scaled screen. */
-    private static final int SPARE=4;
-    private static JLabel right(JLabel label){
-        label.setHorizontalAlignment(SwingConstants.RIGHT);label.setBorder(BorderFactory.createEmptyBorder(0,0,0,SPARE));return label;
-    }
     private static String amount(long ms){
         return ms>0&&ms<60000?Ui.t("<1 dk"):ms/60000+Ui.t(" dk");
     }
@@ -153,12 +138,9 @@ final class RhythmCard extends JPanel {
     private static String full(Rhythm.Day day){return Ui.date(day.date());}
     static String hour(long at,ZoneId zone){
         var local=Instant.ofEpochMilli(at).atZone(zone);
-        return (Ui.amPm()?Ui.clock(local):TIME.format(local))+shift(local);
-    }
-    /** Tells the two passes of a repeated hour apart, so an end never looks earlier than its start. */
-    static String shift(ZonedDateTime local){
-        if(local.getZone().getRules().getValidOffsets(local.toLocalDateTime()).size()<2)return "";
-        return " "+local.getOffset().getId().replaceFirst(":00$","");
+        String time=Ui.amPm()?Ui.clock(local):TIME.format(local);
+        if(zone.getRules().getValidOffsets(local.toLocalDateTime()).size()<2)return time;
+        return time+" "+local.getOffset().getId().replaceFirst(":00$","");
     }
     static long scale(Rhythm.Week week,int goalMinutes){
         long highest=week.days().stream().filter(Rhythm.Day::known).mapToLong(Rhythm.Day::net).max().orElse(0);
@@ -243,7 +225,8 @@ final class RhythmCard extends JPanel {
         }
         headline(week.today(),Ui.t("Bugün"));
         if(currentGoal==0&&!host.preview){
-            put(right(text(scaleCaption(),12,false,SUB)),"scale",134,53,RIGHT+SPARE-134,22);
+            var limit=text(scaleCaption(),12,false,SUB);limit.setHorizontalAlignment(SwingConstants.RIGHT);
+            put(limit,"scale",134,53,RIGHT-134,22);
         }
         long top=top();
         Rhythm.Day picked=chosen();
@@ -275,24 +258,8 @@ final class RhythmCard extends JPanel {
                 }
             }else level.stop();
             this.max=max;this.day=next;
-            var title=new StringBuilder(full(day)+" · "+duration(day));
-            for(var share:topics())title.append(", ").append(StudyTopics.title(share.topic())).append(' ').append(amount(share.net()));
-            setToolTipText(title.toString());getAccessibleContext().setAccessibleName(title.toString());
-        }
-        /** Empty while there is nothing to tell apart. */
-        private List<StudyTopics.Share> topics(){
-            var shares=StudyTopics.rounded(StudyTopics.shares(day.pieces()));
-            return shares.stream().allMatch(share->share.topic()==null)?List.of():shares;
-        }
-        @Override public JToolTip createToolTip(){
-            var lines=Tools.grid(0,1,Tools.row(text(full(day),12,true,FG),text(duration(day),12,true,FG)));
-            for(var share:topics()){
-                var name=text("",12,false,share.topic()==null?SUB:FG);
-                name.setIcon(new TopicInk.Dot(week.colors().slot(share.topic())));name.setIconTextGap(7);
-                name.setText(CardStyle.fit(name.getFontMetrics(name.getFont()),StudyTopics.title(share.topic()),190));
-                lines.add(Tools.row(name,text(amount(share.net()),12,true,FG)));
-            }
-            return new Brief(this,lines);
+            String title=full(day)+" · "+duration(day);
+            setToolTipText(title);getAccessibleContext().setAccessibleName(title);
         }
         @Override public boolean tracksDrag(Point where){return true;}
         @Override protected void paintComponent(Graphics original){
@@ -300,30 +267,25 @@ final class RhythmCard extends JPanel {
             if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,COLUMN-2,87,12,12);}
             g.setColor(LINE);g.fillRect(0,63,COLUMN,1);
             if(day.net()>0){
-                double h=63.*ResultMotion.between(previous,(double)day.net()/max,level.fraction());
-                TopicInk.bar(g,day.pieces(),week.colors(),COLUMN/2.-9.5,63-h,19,h);
+                double h=63.*ResultMotion.between(previous,(double)day.net()/max,level.fraction()),y=63-h;
+                g.setPaint(today?ACCENT:new GradientPaint(0,(float)y,BAR,0,63,END));
+                double r=Math.min(5,h);
+                Path2D bar=new Path2D.Double();
+                double left=COLUMN/2.-9.5,right=COLUMN/2.+9.5;
+                bar.moveTo(left,63);bar.lineTo(left,y+r);bar.quadTo(left,y,left+r,y);
+                bar.lineTo(right-r,y);bar.quadTo(right,y,right,y+r);bar.lineTo(right,63);bar.closePath();
+                g.fill(bar);
             }else{
                 String value=day.known()?"0":"—";g.setColor(SUB);g.setFont(face(13,false));
                 g.drawString(value,COLUMN/2-g.getFontMetrics().stringWidth(value)/2,55);
             }
             String label=Ui.weekdays()[Math.floorMod(day.date().getDayOfWeek().getValue()-Ui.first().getValue(),7)];
-            if(picked){g.setColor(FG);g.fillRoundRect(COLUMN/2-15,68,30,19,12,12);}
-            g.setColor(picked?ON:today?ICE:SUB);g.setFont(face(12,true));
+            if(picked){g.setColor(ACCENT);g.fillRoundRect(COLUMN/2-15,68,30,19,12,12);}
+            g.setColor(picked?ON:today?ACCENT:SUB);g.setFont(face(12,true));
             g.drawString(label,COLUMN/2-g.getFontMetrics().stringWidth(label)/2,82);
             if(isFocusOwner()){g.setColor(ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,COLUMN-2,85,12,12);}
             g.dispose();
         }
-    }
-    /** The day in words, on the surface of the card. A name is painted as text and never read as markup. */
-    private static final class Brief extends JToolTip {
-        Brief(JComponent owner,JComponent lines){
-            setComponent(owner);setLayout(new BorderLayout());add(lines);
-            setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE),BorderFactory.createEmptyBorder(8,11,9,11)));
-        }
-        @Override public Dimension getPreferredSize(){
-            var size=getLayout().preferredLayoutSize(this);size.width+=3*SPARE;return size;
-        }
-        @Override protected void paintComponent(Graphics g){g.setColor(new Color(0x1b212b));g.fillRect(0,0,getWidth(),getHeight());}
     }
     @Override protected void paintChildren(Graphics original){
         super.paintChildren(original);
@@ -338,7 +300,8 @@ final class RhythmCard extends JPanel {
             int index=week.status()==Rhythm.Status.READY?week.days().indexOf(chosen()):6;
             mode=Mode.SUMMARY;rebuild();focus(editing?"edit":"day"+index);
         });
-        put(right(text(label,15,true,FG)),"heading",76,12,RIGHT+SPARE-76,28);
+        JLabel heading=text(label,15,true,FG);
+        heading.setHorizontalAlignment(SwingConstants.RIGHT);put(heading,"heading",76,12,RIGHT-76,28);
     }
     private void detail(){
         var day=chosen();header(full(day));headline(day,Ui.t("Net süre"));
@@ -351,41 +314,24 @@ final class RhythmCard extends JPanel {
                 (length%60==0?length/60+Ui.t(" saat"):length+Ui.t(" dk")));
             if(currentGoal>length)notes.add(Ui.t("Hedef bu günü aşıyor"));
         }
-        int y=85,height=35;
+        int y=85;
         if(!notes.isEmpty()){
-            JLabel note=right(text(String.join(" · ",notes),12,false,ICE));
-            int width=note.getPreferredSize().width,left=17,taken=0;
-            Component caption=null;
-            for(var child:getComponents()){
-                if("net".equals(child.getName()))left=27+child.getWidth();
-                if("caption".equals(child.getName())){caption=child;taken=child.getPreferredSize().width+12;}
-            }
-            int free=RIGHT+SPARE-left;
-            if(width<=free-taken)put(note,"adjustment",RIGHT+SPARE-width,56,width,22);
-            else if(caption!=null&&width<=free){
-                // Two short lines beside the number leave the list its two whole rows.
-                caption.setBounds(left,44,RIGHT-left,18);put(note,"adjustment",left,62,width,18);
-            }else{
-                // The shorter list shows one row and the name of the next, never half a line.
-                height=40;
-                note.setHorizontalAlignment(SwingConstants.LEFT);note.setBorder(null);
-                put(note,"adjustment",17,78,RIGHT+SPARE-17,18);y=96;
-                if(note.getPreferredSize().width>RIGHT-17)note.setFont(face(11,false));
-            }
+            JLabel note=put(text(String.join(" · ",notes),12,false,BAR),"adjustment",17,78,RIGHT-17,18);
+            if(note.getPreferredSize().width>RIGHT-17)note.setFont(face(11,false));
             if(day.overlap()>0)note.getAccessibleContext().setAccessibleDescription(Ui.t("Aynı anda geçen süre bir kez sayıldı."));
+            y=97;
         }
         if(day.spans().isEmpty())return;
+        int height=y==85?36:30;
         JPanel list=Tools.panel(null);list.setLayout(new BoxLayout(list,BoxLayout.Y_AXIS));
         for(var span:day.spans()){
-            String topic=StudyTopics.named(span.topic()),name=StudyTopics.title(topic);
-            JLabel subject=text("",13,true,topic==null?SUB:FG);subject.setText(name);subject.setToolTipText(name.replace('<','‹'));
-            subject.setIcon(new TopicInk.Dot(week.colors().slot(topic)));subject.setIconTextGap(8);
-            JLabel times=text(hour(span.from(),week.zone())+" – "+hour(span.to(),week.zone()),12,false,SUB);
-            times.setBorder(BorderFactory.createEmptyBorder(0,16,1,0));
-            JPanel words=Tools.panel(new BorderLayout());words.add(subject,BorderLayout.NORTH);words.add(times,BorderLayout.SOUTH);
-            JLabel minutes=right(text(amount(span.duration()),13,true,FG));
-            if(height>35)minutes.setVerticalAlignment(SwingConstants.TOP);
-            JPanel row=Tools.row(words,minutes);
+            String start=hour(span.from(),week.zone()),end=hour(span.to(),week.zone());
+            JLabel subject=text("",14,true,FG);subject.setText(span.topic());subject.setToolTipText(span.topic().replace('<','‹'));
+            JLabel times=text(start+" – "+end,12,false,SUB),minutes=text(amount(span.duration()),13,true,BAR);
+            minutes.setHorizontalAlignment(SwingConstants.RIGHT);minutes.setPreferredSize(new Dimension(71,height-1));
+            int tw=Math.max(102,times.getPreferredSize().width+3);
+            times.setPreferredSize(new Dimension(tw,height-1));subject.setPreferredSize(new Dimension(84,height-1));
+            JPanel row=Tools.row(subject,Tools.row(times,minutes));
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));row.setPreferredSize(new Dimension(240,height));
             row.setBorder(BorderFactory.createMatteBorder(1,0,0,0,LINE));list.add(row);
         }

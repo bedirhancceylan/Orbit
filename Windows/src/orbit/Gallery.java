@@ -14,7 +14,6 @@ final class Gallery extends JPanel {
         void ghost(String kind,Point where,BufferedImage image);
         void cancel();
         default void updates(JPopupMenu menu) {}
-        default void privacy(JPopupMenu menu) {}
         void favorite(String kind);
         void arrange();
         void undo();
@@ -173,7 +172,6 @@ final class Gallery extends JPanel {
             choice.addActionListener(e->host.language(mode));
             Ui.on(choice,()->{choice.setText(Ui.option(mode));choice.setSelected(board.language==mode);});
         }
-        host.privacy(settings);
         settings.addSeparator();
         settings.add("Kataloğu gizle").addActionListener(e->host.hideCatalog());
         settings.add("Orbit’ten çık").addActionListener(e->host.exit());

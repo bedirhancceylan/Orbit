@@ -115,8 +115,8 @@ extension Desktop {
         releaseState = releaseSettings == nil ? .unavailable : .ready
         guard let settings = releaseSettings else { return }
         announceRelease(settings)
-        pollRelease()
-        let poll: @MainActor @Sendable () -> Void = { [weak self] in self?.pollRelease() }
+        checkRelease(manual:false)
+        let poll: @MainActor @Sendable () -> Void = { [weak self] in self?.checkRelease(manual:false) }
         let timer = Timer(timeInterval:3600, repeats:true) { _ in
             MainActor.assumeIsolated { poll() }
         }
@@ -124,20 +124,6 @@ extension Desktop {
         timer.fireDate = Date.now.addingTimeInterval(3600)
         RunLoop.main.add(timer, forMode:.common)
         releaseTimer = timer
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(releaseWoke), name:NSWorkspace.didWakeNotification, object:nil)
-    }
-    @MainActor private func pollRelease() {
-        releasePolled = .now
-        checkRelease(manual:false)
-        countActive()
-    }
-    /// The timer stands still while the Mac sleeps. The network needs a moment
-    /// after waking.
-    @MainActor @objc private func releaseWoke() {
-        DispatchQueue.main.asyncAfter(deadline:.now() + 30) { [weak self] in
-            guard let self, !self.quitting, ActiveCount.overdue(self.releasePolled, at:.now) else { return }
-            self.pollRelease()
-        }
     }
 
     private var releaseSettings: (pin:String, build:Int)? {
@@ -265,15 +251,10 @@ extension Desktop {
         showReleaseNotice(.waiting(reason))
     }
 
-    /// In a folder for applications, where an update can replace it.
-    static func installed(_ app:URL) -> Bool {
-        ["/Applications/Orbit.app", URL.homeDirectory.appendingPathComponent("Applications/Orbit.app").path].contains(app.path)
-    }
-
     @MainActor private func installRelease(_ offer:ReleaseOffer) {
         guard let settings = releaseSettings else { releaseState = .unavailable; return }
         let app = Bundle.main.bundleURL
-        guard Self.installed(app) else {
+        guard ["/Applications/Orbit.app", URL.homeDirectory.appendingPathComponent("Applications/Orbit.app").path].contains(app.path) else {
             releaseNotice(ReleaseMenuState.outsideApplications.title)
             return
         }

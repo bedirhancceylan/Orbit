@@ -30,12 +30,6 @@ final class CardStyle {
     static void accent(AbstractButton b,Color color){
         b.setBackground(color);b.setForeground(color.equals(FIELD)?FG:ON);
     }
-    /** Words about a control stand on the surface of the cards. */
-    static void tips(){
-        UIManager.put("ToolTip.font",font(Font.PLAIN,12));
-        UIManager.put("ToolTip.background",new Color(0x1b212b));UIManager.put("ToolTip.foreground",FG);
-        UIManager.put("ToolTip.border",BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(0x495162)),BorderFactory.createEmptyBorder(5,8,5,8)));
-    }
     static void scrollbar(JScrollPane pane){
         JScrollBar bar=pane.getVerticalScrollBar();
         bar.setOpaque(false);

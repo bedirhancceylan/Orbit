@@ -96,7 +96,7 @@ final class Ui {
     static void activate(Mode mode){apply(resolve(mode,system));}
     static void apply(Profile next){
         if(!SwingUtilities.isEventDispatchThread())throw new IllegalStateException("Event dispatch thread");
-        profile=next;CardStyle.tips();
+        profile=next;
         UIManager.put("OptionPane.okButtonText",t("Tamam"));
         UIManager.put("OptionPane.cancelButtonText",t("Vazgeç"));
         UIManager.put("OptionPane.yesButtonText",t("Evet"));

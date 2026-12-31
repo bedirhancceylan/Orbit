@@ -32,7 +32,7 @@ Elle kurmak istersen önce Orbit’ten çık ve çalışma verilerini yedekle. M
 
 ## Bağlantılar ve gizlilik · macOS ve Windows
 
-Yerel görevlerin ve sayaçların için bir arkadaş sunucusuna bağlanman gerekmez. Orbit yeni sürümü denetlemek ve [etkin kurulumları saymak](../Network.md#etkin-kurulum-sayımı) için GitHub’a bağlanır. Sayıma katılmak istemezsen **Ayarlar → Gizlilik** bölümünden kapat. Hava tahmini istediğinde seçtiğin konumun bilgileri hava hizmetine gönderilir. Dosya yolları ve notlar bilgisayarında saklanır. Notlara parola veya erişim anahtarı yazma.
+Yerel görevlerin ve sayaçların için bir arkadaş sunucusuna bağlanman gerekmez. Hava tahmini istediğinde seçtiğin konumun bilgileri hava hizmetine gönderilir. Dosya yolları ve notlar bilgisayarında saklanır. Notlara parola veya erişim anahtarı yazma.
 
 [Mac bağlantıları](../Network.md) · [Hesaplar](../Accounts.md) · [Windows kayıtları](../../Windows/README.md)
 

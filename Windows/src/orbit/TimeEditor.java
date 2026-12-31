@@ -2,12 +2,9 @@ package orbit;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.util.*;
-import java.util.List;
+import java.util.Objects;
 import java.time.*;
 import javax.swing.*;
-import javax.swing.Timer;
-import javax.swing.border.EmptyBorder;
 
 /** A draft lives on the widget. Neither a tab switch nor Escape mutates a running clock. */
 final class TimeEditor extends JPanel {
@@ -23,13 +20,6 @@ final class TimeEditor extends JPanel {
     private final Color accent;
     private int stage,page,sound,repeat;
     private boolean auto;
-    // The words that fit between the edges of the card, and the longest name on a chip.
-    private static final int SPACE=286,LONGEST=90;
-    private final JPanel chips=Tools.panel(new FlowLayout(FlowLayout.LEFT,0,0)),names=Tools.panel(new FlowLayout(FlowLayout.LEFT,0,0));
-    // Stays in its place while the names change, so it keeps the keyboard.
-    private final JButton clear,more;
-    private final List<String> recent;
-    private int turned,following;
     private boolean closed;
     private final Timer estimate=new Timer(1000,e->{if(page==0&&!closed)guide();});
 
@@ -55,17 +45,8 @@ final class TimeEditor extends JPanel {
             field.addActionListener(e->save.run());durations[i]=field;
             Tools.listen(field,()->{if(page==0&&durations[stage]==field)guide();});
         }
-        topic=Tools.input(model.focus?Objects.requireNonNullElse(own(),""):model.data.getProperty("time.label",""),model.focus?"Çalışma konusu":"Etiket");
+        topic=Tools.input(model.data.getProperty("time.label",""),model.focus?"Çalışma konusu":"Etiket");
         topic.getAccessibleContext().setAccessibleName(Ui.t(titles[1]));topic.addActionListener(e->save.run());
-        recent=model.focus?model.history.recent():List.of();
-        clear=control("Konusuz",()->pick(""));clear.setBorder(BorderFactory.createEmptyBorder(5,12,5,12));Ui.tip(clear,"Bundan sonrasını konusuz say");
-        more=control("›",()->{turned=following;suggest();});Ui.tip(more,"Diğer konular");
-        more.setFont(Tools.font(16));more.setPreferredSize(new Dimension(28,28));more.setVisible(false);
-        chips.add(names);chips.add(more);
-        if(model.focus){
-            topic.setBorder(new Mark());
-            Tools.listen(topic,()->{turned=0;suggest();});
-        }
         apply=control("Uygula",save);CardStyle.accent(apply,accent);
         add(Tools.grid(1,2,control("Vazgeç",cancel),apply),BorderLayout.SOUTH);
         registerKeyboardAction(e->cancel.run(),KeyStroke.getKeyStroke("ESCAPE"),WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
@@ -73,7 +54,11 @@ final class TimeEditor extends JPanel {
         Ui.on(this,()->{
             if(closed)return;
             if(page==0)guide();else if(page==2)showPage(page);
-            else if(clock.focus)suggest();else message(Ui.t("En fazla 80 karakter"),Cards.muted);
+            else{
+                hint.setText(Ui.t("En fazla 80 karakter"));
+                for(Component child:body.getComponents())if(child instanceof JButton b)
+                    b.setText(Ui.t("Otomatik geçiş   ·   ")+Ui.t(auto?"Açık":"Kapalı"));
+            }
             topic.getAccessibleContext().setAccessibleName(Ui.t(titles[1]));
         });
         addHierarchyListener(e->{
@@ -125,7 +110,7 @@ final class TimeEditor extends JPanel {
             adjust.add(buttons,dir<0?BorderLayout.WEST:BorderLayout.EAST);
         }
         adjust.add(value);
-        body.add(adjust);hint.setBorder(null);body.add(hint,BorderLayout.SOUTH);guide();focus(value);
+        body.add(adjust);body.add(hint,BorderLayout.SOUTH);guide();focus(value);
     }
     static String endHint(TimeModel model,long total,long now,ZoneId zone){
         long elapsed=model.active()?model.elapsed(now):0;
@@ -158,93 +143,42 @@ final class TimeEditor extends JPanel {
         SwingUtilities.invokeLater(()->{if(!closed && field.isShowing()){field.requestFocusInWindow();field.selectAll();}});
     }
     private void topicPage(){
-        var line=Tools.panel(new BorderLayout(6,0));line.add(topic);line.setPreferredSize(new Dimension(SPACE,34));
-        var stack=Tools.panel(new BorderLayout(0,8));stack.setBorder(BorderFactory.createEmptyBorder(3,0,0,0));
-        stack.add(line,BorderLayout.NORTH);
+        var edit=Tools.panel(new BorderLayout(6,0));edit.add(topic);focus(topic);
         if(clock.focus){
-            if(own()!=null)line.add(clear,BorderLayout.EAST);
-            stack.add(chips);suggest();
-        }else{stack.add(chips);names.removeAll();advise("En fazla 80 karakter",Cards.muted);}
-        body.add(stack,BorderLayout.NORTH);focus(topic);
-    }
-    /** Opens on the name, ready to be replaced. */
-    void subject(){showPage(1);topic.selectAll();}
-    private String own(){return StudyTopics.named(clock.topic());}
-    private void pick(String name){topic.setText(name);save.run();}
-    private StudyTopics.Palette colors(){return clock.history.palette(TimerGate.live(),System.currentTimeMillis());}
-    /** The colour that the name in the field has or would get. */
-    private final class Mark extends EmptyBorder {
-        Mark(){super(6,29,6,8);}
-        @Override public void paintBorder(Component c,Graphics g,int x,int y,int width,int height){
-            String name=StudyTopics.named(topic.getText());
-            TopicInk.dot((Graphics2D)g,colors().preview(name,System.currentTimeMillis()),x+11,y+height/2.-4.5,9,CardStyle.FG);
-        }
-    }
-    /** Recent topics that fit the words in the field, each one click away. */
-    private void suggest(){
-        if(closed||page!=1||!clock.focus)return;
-        String name=StudyTopics.named(topic.getText()),own=own();
-        names.removeAll();
-        boolean several=false;
-        var fitting=StudyTopics.suggestions(recent,topic.getText(),own);
-        if(StudyTopics.clean(topic.getText()).length()>80)advise("Konuyu 80 karaktere indir",Tools.coral);
-        else if(!fitting.isEmpty()){
-            var row=new ArrayList<JButton>();
-            for(String item:fitting)row.add(chip(item));
-            int all=row.stream().mapToInt(chip->chip.getPreferredSize().width+6).sum()-6;
-            several=all>SPACE;
-            if(!several)turned=0;
-            int free=SPACE-(several?34:0),last=turned;
-            for(;last<row.size();last++){
-                var chip=row.get(last);int width=chip.getPreferredSize().width;
-                if(width>free)break;
-                free-=width+6;names.add(chip);names.add(Box.createHorizontalStrut(6));
+            var recent=clock.history.recent();
+            if(!recent.isEmpty()){
+                var list=control("Son konular",()->{});
+                list.addActionListener(e->{var menu=new JPopupMenu();
+                    for(String item:recent){
+                        var option=new JMenuItem();option.putClientProperty("html.disable",true);option.setText(item);
+                        option.addActionListener(event->topic.setText(item));menu.add(option);
+                    }
+                    menu.show(list,0,list.getHeight());
+                });
+                edit.add(list,BorderLayout.EAST);
             }
-            following=last<row.size()?last:0;
-        }else if(name!=null&&!StudyTopics.id(name).equals(StudyTopics.id(own)))advise("Yeni konu, kendi rengini alır.",Cards.muted);
-        else if(name==null&&!topic.getText().isBlank())advise("Bu ad konusuz sayılır.",Cards.muted);
-        else advise("Ne için çalıştığını yaz",Cards.muted);
-        more.setVisible(several);
-        chips.revalidate();chips.repaint();topic.repaint();
+            var automatic=control("",()->{auto=!auto;showPage(1);});
+            automatic.setText(Ui.t("Otomatik geçiş   ·   ")+(auto?Ui.t("Açık"):Ui.t("Kapalı")));automatic.setForeground(auto?accent:Cards.muted);
+            body.add(automatic,BorderLayout.NORTH);
+        }
+        body.add(edit);hint.setText(Ui.t("En fazla 80 karakter"));hint.setForeground(Cards.muted);body.add(hint,BorderLayout.SOUTH);
     }
-    private void advise(String words,Color tint){
-        message(Ui.t(words),tint);hint.setBorder(BorderFactory.createEmptyBorder(6,11,0,8));names.add(hint);
-    }
-    /** The name is painted as it was written and never read as markup. */
-    private JButton chip(String name){
-        var b=control("",()->pick(name));b.putClientProperty("html.disable",true);
-        b.setIcon(new TopicInk.Dot(colors().preview(name,System.currentTimeMillis())));b.setIconTextGap(6);
-        b.setBorder(BorderFactory.createEmptyBorder(5,10,5,8));
-        b.setText(CardStyle.fit(b.getFontMetrics(b.getFont()),name,LONGEST));
-        b.setToolTipText(Ui.t("Konu: ")+name);b.getAccessibleContext().setAccessibleName(Ui.t("Konu: ")+name);
-        return b;
-    }
-    // The controls of this page change in place, so the keyboard stays on them.
     private JButton options(String[] names,int index,java.util.function.IntConsumer choose,String label){
-        var b=control("",()->{});b.setToolTipText(label);
-        java.util.function.IntConsumer show=n->{b.setText(Ui.t(names[n])+"  ▾");b.getAccessibleContext().setAccessibleName(label+", "+Ui.t(names[n]));};
-        show.accept(index);
+        var b=control(Ui.t(names[index])+"  ▾",()->{});b.getAccessibleContext().setAccessibleName(label+", "+Ui.t(names[index]));b.setToolTipText(label);
         b.addActionListener(e->{var menu=new JPopupMenu();
             for(int i=0;i<names.length;i++){
                 int value=i;
-                menu.add(Ui.t(names[i])).addActionListener(event->{sample.stop();choose.accept(value);show.accept(value);});
+                menu.add(Ui.t(names[i])).addActionListener(event->{sample.stop();choose.accept(value);showPage(2);});
             }
             menu.show(b,0,b.getHeight());
         });return b;
     }
     private void soundPage(){
-        var listen=control("Dinle",()->sample.play(sound,0));
-        java.util.function.IntConsumer choose=n->{sound=n;listen.setEnabled(n<TimeChime.NAMES.length-1);};choose.accept(sound);
-        var voice=options(TimeChime.NAMES,sound,choose,Ui.t("Alarm sesi"));
+        var voice=options(TimeChime.NAMES,sound,n->sound=n,Ui.t("Alarm sesi"));
         var duration=options(TimeChime.DURATIONS,repeat,n->repeat=n,Ui.t("Çalma süresi"));
-        if(!clock.focus){body.add(Tools.grid(2,1,Tools.grid(1,2,voice,duration),listen));return;}
-        // Everything that happens at the end of a stage is on one page.
-        var automatic=control("",()->{});
-        Runnable show=()->{automatic.setText(Ui.t("Otomatik geçiş · ")+Ui.t(auto?"Açık":"Kapalı"));automatic.setForeground(auto?accent:Cards.muted);};
-        show.run();automatic.addActionListener(e->{auto=!auto;show.run();});
-        var end=Tools.panel(new BorderLayout(6,0));listen.setPreferredSize(new Dimension(84,28));
-        end.add(listen,BorderLayout.WEST);end.add(automatic);
-        body.add(Tools.grid(2,1,Tools.grid(1,2,voice,duration),end));
+        var listen=control("Dinle",()->sample.play(sound,0));
+        listen.setEnabled(sound<TimeChime.NAMES.length-1);
+        body.add(Tools.grid(2,1,Tools.grid(1,2,voice,duration),listen));
     }
     void preset(int minutes){
         durations[0].setText(TimeModel.clock(minutes*60_000L,false));
@@ -253,9 +187,8 @@ final class TimeEditor extends JPanel {
     }
     boolean commit(long now){
         if(closed)return false;
-        String subject=clock.focus?StudyTopics.clean(topic.getText()):topic.getText().strip();
-        if(subject.length()>80){showPage(1);if(!clock.focus)error(Ui.t("Etiketi kısalt"));return false;}
-        if(clock.focus&&StudyTopics.named(subject)==null)subject="";
+        String subject=Objects.toString(topic.getText(),"").strip();
+        if(subject.length()>80){showPage(1);error(Ui.t("Etiketi kısalt"));return false;}
         long[] ms=new long[durations.length];
         for(int i=0;i<ms.length;i++){
             try{ms[i]=TimeModel.parse(durations[i].getText());}
@@ -264,9 +197,12 @@ final class TimeEditor extends JPanel {
         if(!clock.updateDurations(ms,now)){
             stage=clock.stageIndex();showPage(0);error(endHint(clock,ms[stage],now,ZoneId.systemDefault()));return false;
         }
-        clock.rename(subject,now);
+        boolean rename=clock.studying() && clock.running() && !(subject.isEmpty()?"Odak":subject).equals(clock.topic());
+        if(rename)clock.toggle(now);
+        clock.data.setProperty("time.label",subject);
         if(clock.focus)clock.data.setProperty("time.auto",Boolean.toString(auto));
         clock.data.setProperty("time.sound",Integer.toString(sound));clock.data.setProperty("time.repeat",Integer.toString(repeat));
+        if(rename)clock.toggle(now);
         return true;
     }
     void close(){closed=true;estimate.stop();sample.stop();}

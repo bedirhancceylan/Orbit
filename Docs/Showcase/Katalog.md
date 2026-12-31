@@ -59,7 +59,7 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 Daha önce kullandığın Türkçe veya İngilizce adla aramaya devam edebilirsin. Örneğin **Network Activity** ile üç görünümü de bulur, **Mbps** ile bit cinsinden hızı gösteren kartı seçersin.
 
-**Boşluğum** veya **Focus Window** yazarak [Nova](cards/boslugum.md) kartını bulabilirsin. Eski çalışma kayıtların durur. **Nova**, **Boşluğum** ve **Focus Window** gibi kart adları konu sayılmaz, geçmişte **Sınıflandırılmamış** görünür. Karta eskiden yazdığın etiket ilk turda konu olarak hazır gelir.
+**Boşluğum** veya **Focus Window** yazarak [Nova](cards/boslugum.md) kartını bulabilirsin. Eski çalışma kayıtlarındaki adlar ve kendi etiketlerin korunur.
 
 ## 12 kategoriyi incele
 

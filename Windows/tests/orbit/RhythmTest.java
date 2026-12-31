@@ -138,13 +138,6 @@ public final class RhythmTest {
         try{Cards.quality(g);g.scale(scale,scale);c.printAll(g);}finally{g.dispose();}
         return image;
     }
-    /** The hue of a part, lighter by a share of the way to white. */
-    static void shade(int seen,int hue,double light,String why){
-        for(int shift:new int[]{16,8,0}){
-            int plain=hue>>shift&255;
-            check(Math.abs((seen>>shift&255)-(plain+(255-plain)*light))<=4,why+" "+Integer.toHexString(seen));
-        }
-    }
     private static void ui(Path home)throws Exception{
         writeDemo(home);var h=new TimeHistory(home);var goal=new Rhythm.Goal(home);goal.save(30);
         byte[] original=Files.readAllBytes(home.resolve("focus-history.tsv"));
@@ -159,9 +152,7 @@ public final class RhythmTest {
             for(double scale:new double[]{1,1.25,1.5,2}){
                 BufferedImage image=draw(shell,scale);
                 check(image.getRGB(0,0)==0,"transparent corners");
-                // Matematik came after Fizik, so it is the upper part. Its hue starts a fifth lighter and is plain in the middle.
-                shade(image.getRGB((int)(284*scale),(int)(82*scale)),0x894ac2,.2*(1-2*((int)(82*scale)/scale-77)/16.5),"today bar extends above goal");
-                shade(image.getRGB((int)(284*scale),(int)(117*scale)),0xffab6c,0,"Fizik below it");
+                check((image.getRGB((int)(284*scale),(int)(82*scale))&0xffffff)==0x91f5d2,"today bar extends above goal");
             }
             click(shell,"day0");check(((JLabel)find(host,"net")).getText().equals("Kayıt yok"),"unknown day");
             click(shell,"back");click(shell,"day3");check(((JLabel)find(host,"net")).getText().equals("0 dk"),"confirmed zero");

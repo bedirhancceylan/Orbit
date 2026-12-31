@@ -184,7 +184,6 @@ private struct LimitAccountSettings:View {
 struct OrbitSettings:View {
     @ObservedObject var desk:Desktop
     @Environment(\.colorScheme) private var scheme
-    @AppStorage(ActiveCount.declined) private var uncounted=false
     @State private var shortcutConflict=false
     @State private var loginError=false
     @State private var signOutError=false
@@ -330,14 +329,6 @@ struct OrbitSettings:View {
             }.buttonStyle(ShellButton())
             LimitAccountSettings(model:.shared)
             LimitAccountSettings(model:.claude)
-            Divider()
-            let count=orbitText("Etkin kurulum sayımına katıl","Take part in the count of active installations")
-            ShellRow(title:count) {
-                Toggle(count,isOn:Binding(get:{!uncounted},set:{if !fixture {uncounted = !$0}})).labelsHidden().toggleStyle(.switch)
-            }
-            Text(orbitText("Orbit günde, haftada ve ayda bir kez GitHub’dan küçük bir dosyayı ister, GitHub isteği sayar. Ad, hesap, cihaz kimliği veya ayar gönderilmez. GitHub, her indirmede olduğu gibi isteğin IP adresini görür.",
-                           "Once a day, a week and a month Orbit asks GitHub for a small file, and GitHub counts the request. No name, account, device number or setting is sent. GitHub sees the IP address of the request, as with every download."))
-                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             if let local=try? MacProfile.read(desk.profileURL),local.host==nil {
                 Divider()
                 Button(orbitText("Yerel oturumu kapat ve Orbit’ten çık","Sign out locally and quit Orbit")) {signOut(local)}

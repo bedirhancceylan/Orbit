@@ -361,7 +361,7 @@ final class DeskPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
-        case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
+        case .keyDown where event.keyCode==53:
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
             return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
@@ -420,9 +420,6 @@ final class DeskPanel: NSPanel {
         }
         super.sendEvent(event)
     }
-
-    /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {}
 
     func context() -> NSMenu {
         let m = NSMenu()
@@ -585,7 +582,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var displayRetry:DispatchWorkItem?
     var releaseTimer:Timer?
     var releaseCheckID:UUID?
-    var releasePolled=Date.distantPast
     var releaseNoticePanel:NSPanel?
     var releaseNewsBefore:String?
     /// Share of the running download, for the catalog and the menu.
