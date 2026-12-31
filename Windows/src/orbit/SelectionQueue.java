@@ -4,6 +4,7 @@ import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.EventQueue;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.MouseEvent;
 import java.util.function.Predicate;
 import javax.swing.SwingUtilities;
@@ -23,15 +24,30 @@ final class SelectionQueue extends EventQueue {
     void dragged() { dragged=true; }
     void uninstall() { pop(); }
 
+    private static Component top(Component part){
+        while(!(part instanceof Window)&&part.getParent()!=null)part=part.getParent();
+        return part;
+    }
+    /** Whether the first press would still meet the same part. A window that lies over its place by now hides it. */
+    private boolean stands(MouseEvent e,Point at){
+        var window=top(e.getComponent());
+        var spot=SwingUtilities.convertPoint(e.getComponent(),e.getX()+place.x-at.x,e.getY()+place.y-at.y,window);
+        if(!window.contains(spot)){
+            if(!target.isShowing())return false;
+            window=top(target);spot=new Point(place);SwingUtilities.convertPointFromScreen(spot,window);
+        }
+        return SwingUtilities.getDeepestComponentAt(window,spot.x,spot.y)==target;
+    }
     /** The first click may open a page, close one or move the rows up. The second one was
-     * meant for what stood there before and must not press what stands there now. */
+     * meant for what stood there before and must not press what stands there now. Where
+     * nothing has changed it is a quick press on the part beside it. */
     private boolean stray(MouseEvent e) {
         var source=e.getComponent();
         var hit=SwingUtilities.getDeepestComponentAt(source,e.getX(),e.getY());
         if(hit==null)hit=source;
         var at=new Point(e.getXOnScreen(),e.getYOnScreen());
         boolean card=hit instanceof Cards.Surface||SwingUtilities.getAncestorOfClass(Cards.Surface.class,hit)!=null;
-        if(card&&target!=null&&target!=hit&&e.getWhen()-released<CALM&&at.distance(place)<=STEADY)return true;
+        if(card&&target!=null&&target!=hit&&e.getWhen()-released<CALM&&at.distance(place)<=STEADY&&!stands(e,at))return true;
         target=hit;place=at;released=e.getWhen();
         return false;
     }

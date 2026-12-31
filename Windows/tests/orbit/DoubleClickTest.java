@@ -73,6 +73,18 @@ public final class DoubleClickTest {
         }
         Cards.dispose("note",view);
     }
+    /** Quick fingers press two keys near the edge between them. Both are meant. */
+    private static void neighbours(){
+        var view=Cards.create("calculator",new Properties(),()->{},false);var card=surface(view,"calculator");
+        var four=button(card,"4");var one=button(card,"1");var field=seen(card,JTextField.class).get(0);
+        var low=SwingUtilities.convertPoint(four,four.getWidth()/2,four.getHeight()-5,card);var high=SwingUtilities.convertPoint(one,one.getWidth()/2,5,card);
+        check(low.distance(high)<=16,"the keys are close "+low.distance(high));
+        for(int gap:new int[]{60,200,360}){
+            field.setText("");now+=5000;click(card,low,now);click(card,high,now+20+gap);
+            check(field.getText().equals("41"),"4 and 1 after "+gap+" ms are "+field.getText());
+        }
+        Cards.dispose("calculator",view);
+    }
     private static void rows(){
         for(String kind:List.of("tasks","reading","files","budget")){
             var data=new Properties();String prefix=kind.equals("budget")?"m."+java.time.YearMonth.now()+".":"item.";
@@ -106,9 +118,9 @@ public final class DoubleClickTest {
     }
     public static void main(String[] args)throws Exception{
         Path home=Files.createTempDirectory("orbit-click-");var real=Tools.start;
-        try{SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);TimeCards.initialize(home);stopwatch();pages();rows();session();});
+        try{SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);TimeCards.initialize(home);stopwatch();pages();neighbours();rows();session();});
             starts("apps",Files.writeString(home.resolve("Bir.lnk"),"x"));starts("files",Files.writeString(home.resolve("Bir.pdf"),"x"));}
         finally{Tools.start=real;try(var all=Files.walk(home)){for(var path:all.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}}
-        System.out.println("Double clicks · questions, pages, moved rows, a round and two starts passed");System.exit(0);
+        System.out.println("Double clicks · questions, pages, two keys, moved rows, a round and two starts passed");System.exit(0);
     }
 }
