@@ -76,9 +76,9 @@ Kart en fazla 2.000 satır okur. Boş satırları atlar ve diğer satırların �
 
 ## Yerel CSV’den gelir özeti
 
-**CSV seç**’e basıp yerel dosyanı aç. **Yenile** aynı dosyayı tekrar okur. **Kapat** ile oturumdaki seçim bırakılır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
+**CSV seç**’e basıp yerel dosyanı aç. Üç nokta menüsündeki **Yeniden oku** aynı dosyayı tekrar okur, **Dosyayı kapat** oturumdaki seçimi bırakır. Yeniden okuma başarısız olursa önceki sonuç ve dosya kartta kalır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
 
-**CSV gelir özeti** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Desteklenen başlık örneği aşağıda.
+**CSV gelir özeti** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Sütunlar paranın ne zaman geldiğini gösterir. 31 güne kadar gün, 24 aya kadar ay, daha uzun sürede yıl olarak ayrılır. Yukarı çıkan sütun brüt, aşağı inen sütun iadedir. İşlem sayıları, tarih aralığı ve atlanan satırlar için alttaki dosya satırına tıkla. Desteklenen başlık örneği aşağıda.
 
 ```csv
 date,currency,amount
@@ -97,7 +97,7 @@ date,currency,amount
 
 <img src="Showcase/assets/cards/csv-aralik.png" width="308" alt="31 Aralık 2026 saat 23.59’da dosya okundu. Aralık toplamı 75 TL."> <img src="Showcase/assets/cards/csv-ocak.png" width="308" alt="1 Ocak 2027 saat 00.00.10’da aynı dosya yeniden okundu. Ocak toplamı 7 TL.">
 
-Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yenile**’ye bastığında kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
+Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
 
 Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 
