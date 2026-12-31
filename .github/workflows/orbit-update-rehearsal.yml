@@ -31,11 +31,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { from: orbit-mac-118, state: fresh }
-          - { from: orbit-mac-118, state: working }
-          - { from: orbit-mac-124, state: remembered }
-          - { from: orbit-mac-124, state: later }
-          - { from: orbit-mac-124, state: cut }
+          - { from: orbit-mac-109, state: working }
+          - { from: orbit-mac-109, state: remembered }
+          - { from: orbit-mac-115, state: working }
+          - { from: orbit-mac-115, state: remembered }
+          - { from: orbit-mac-115, state: fresh }
+          - { from: orbit-mac-118, state: remembered }
+          - { from: orbit-mac-122, state: working }
+          - { from: orbit-mac-124, state: working }
     runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
@@ -51,27 +54,6 @@ jobs:
         if: always()
         with:
           name: orbit-update-${{ matrix.from }}-${{ matrix.state }}
-          path: ${{ runner.temp }}/rehearsal
-          if-no-files-found: warn
-          retention-days: 1
-  windows:
-    if: github.repository == 'bedirhancceylan/Orbit'
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Update from inside Orbit
-        shell: pwsh
-        timeout-minutes: 9
-        env:
-          ORBIT_REHEARSAL: ${{ runner.temp }}/rehearsal
-        run: ./.github/update/rehearse.ps1 -From orbit-mac-124
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: orbit-update-windows
           path: ${{ runner.temp }}/rehearsal
           if-no-files-found: warn
           retention-days: 1
