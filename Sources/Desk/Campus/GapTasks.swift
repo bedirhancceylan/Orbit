@@ -48,7 +48,7 @@ struct GapTask:Identifiable,Equatable {
     /// Only for a start that is possible now. An unread calendar offers nothing.
     func gapTasks(for card:Tile,plan:GapPlan)->[GapTask] {
         guard !card.isPreview,!isDesktopIdle,card.timer.phase == .ready,plan.canStart(GapPlan.shortest) else {return []}
-        return GapTask.offers(taskCards.compactMap(\.indexedStudyBoard),capacity:plan.capacity,at:plan.now)
+        return GapTask.offers(taskCards.filter{!$0.covered}.compactMap(\.indexedStudyBoard),capacity:plan.capacity,at:plan.now)
     }
 
     /// Sets the topic and the time together and starts nothing. The list and the

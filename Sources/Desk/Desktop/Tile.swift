@@ -43,6 +43,7 @@ struct Record: Codable, Equatable {
 @Observable private final class TileMotion {
     var paused=false
     var available:Bool?
+    var covered=false
 }
 
 final class Tile: ObservableObject, Identifiable {
@@ -54,6 +55,11 @@ final class Tile: ObservableObject, Identifiable {
     var motionAvailable:Bool {
         get {motion.available ?? [.landscape,.mac,.concert,.hourglass,.stars].contains(kind)}
         set {motion.available=newValue}
+    }
+    /// Set by the desktop while private cards are covered.
+    var covered:Bool {
+        get {motion.covered}
+        set {motion.covered=newValue}
     }
     var canPauseMotion:Bool {
         !isPreview && [.landscape,.mac,.concert,.hourglass,.stars,.photos].contains(kind)

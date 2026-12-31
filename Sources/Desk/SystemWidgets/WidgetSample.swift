@@ -25,6 +25,18 @@ extension WidgetFeed {
     }
 }
 
+/// While private cards are covered in Orbit.
+struct WidgetCover: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "eye.slash").font(.system(size: 20, weight: .medium)).foregroundStyle(WidgetInk.quiet)
+            Text(verbatim: orbitText("Örtülü", "Covered")).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .ignore).accessibilityLabel(orbitText("Örtülü", "Covered"))
+    }
+}
+
 /// Before Orbit has been opened for the first time.
 struct WidgetWelcome: View {
     var body: some View {

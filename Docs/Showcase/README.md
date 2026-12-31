@@ -33,6 +33,10 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 Masaüstüne sağ tıkla, **Widget’ları Düzenle**’yi seç ve **Orbit** yaz. Nova’yı widget’tan başlatabilir, bugünün işlerini oradan işaretleyebilirsin.
 
+### [Sunumda kişisel kartları ört](Sunum.md) · macOS
+
+Ekranını paylaşmadan önce not, takvim, görev ve kişi kartlarını tek işlemle ört. Saatin ve sayacın açık kalır, sonra bütün kartlar aynı içerikle geri gelir.
+
 ### [Uyanık tut ve Uyku seçenekleri](Uyanik.md) · macOS
 
 [<img src="assets/screens/uyanik.png" width="252" alt="Uyanık tut kartında 22 dakika 30 saniye kalmış, bitiş saati 15:30">](Uyanik.md)

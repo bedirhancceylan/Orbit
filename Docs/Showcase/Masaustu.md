@@ -18,6 +18,12 @@ Masaüstüne bir dosya indirdiğinde kartlar varsayılan olarak yerinde kalır. 
 
 [Simge koruması](../Placement.md) · [Windows yerleşim seçenekleri](../../Windows/README.md)
 
+## Sunumda kişisel kartları örtme · macOS
+
+Ekranını paylaşmadan önce Orbit menüsünden **Kişisel kartları ört**’ü seç. Not, pano, takvim, görev, yakınlar ve hesap kartları örtülür, sayaçlar açık kalır. Aynı yerden hepsini olduğu gibi geri getir. Yalnızca Orbit kartlarını örter, ekranın tamamını korumaz.
+
+[Hangi kartlar örtülür?](Sunum.md)
+
 ## Profiller ve yığınlar · macOS
 
 Ders ve kodlama için ayrı masaüstü düzenleri oluştur. Aynı boyuttaki kartları **Yığın oluştur** ile tek konumda tutabilir, o anda görmek istediğin kartı öne alabilirsin.

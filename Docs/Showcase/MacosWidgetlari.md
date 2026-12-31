@@ -42,6 +42,8 @@ Yeni bir Orbit kartını yerleştirirken veya taşırken Orbit, masaüstündeki 
 
 ## Verilerin nerede kalır?
 
+[Kişisel kartları örttüğünde](Sunum.md) aynı veriyi gösteren widget’lar da örtülür ve içerikleri özetten çıkarılır. Kartları geri getirince widget’lar da döner.
+
 Orbit, widget’ların göstereceği küçük bir özeti bu Mac’te kendi veri klasörünün içine yazar. Dosyayı yalnızca senin Mac hesabın okuyabilir. Widget’lar bu özet dışında hiçbir dosyana erişemez ve internete bağlanmaz. Apple Anımsatıcılar’dan bağladığın bir işin adı özete yazılmaz, widget’ta **Anımsatıcı** görünür. Orbit’i yerel parolayla koruyorsan ve parola sorulacaksa kapanırken özet silinir, widget’lar parolayı yazana kadar boş kalır. Teknik ayrıntılar [Widgets](../Widgets.md) sayfasında.
 
 ## English

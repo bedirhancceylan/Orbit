@@ -203,7 +203,7 @@ struct DevWebTile: View {
         }
     }
     private func announce(_ phase: DevWebVisit.Phase) {
-        guard !tile.isPreview else { return }
+        guard !tile.isPreview, !tile.covered else { return }
         switch phase {
         case .loaded: AccessibilityNotification.Announcement(age.text(now)).post()
         case .stale: AccessibilityNotification.Announcement([age.text(now), visit.problem?.text].compactMap(\.self).joined(separator: ". ")).post()

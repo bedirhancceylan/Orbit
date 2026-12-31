@@ -94,6 +94,11 @@ struct LayoutNotice:View {
             }
         }
     }
+    private func sample(_ row:Record)->Tile {
+        let tile=Tile(row,preview:true)
+        tile.covered=desk.mustCover(tile)
+        return tile
+    }
     /// A failed save can have a live timer and an unsaved draft. Inspect
     /// backup titles without swapping out the active board or mounting cards.
     private func review(_ backup:LayoutFile.Backup)->some View {
@@ -111,8 +116,8 @@ struct LayoutNotice:View {
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:10) {
                     ForEach(backup.archive.items,id:\.id) {row in
-                        let tile=Tile(row,preview:true)
-                        Label(tile.modeTitle,systemImage:row.kind.icon).font(ShellStyle.action)
+                        let tile=sample(row)
+                        Label(tile.shownTitle,systemImage:row.kind.icon).font(ShellStyle.action)
                         Card(tile:tile,shadow:false)
                             .allowsHitTesting(false).accessibilityHidden(true)
                             .frame(maxWidth:.infinity)

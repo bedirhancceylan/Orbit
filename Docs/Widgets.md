@@ -28,6 +28,8 @@ Orbit beklenmedik biçimde kapandıysa ilk basış 1,5 saniye yanıtsız kalır.
 
 Orbit bir sonraki açılışta yerel parolanı soracaksa kapanırken özeti siler. Widget’lar parolayı yazana kadar hiçbir iş, konu veya tarih göstermez.
 
+[Kişisel kartlar örtülüyken](Showcase/Sunum.md) özet, örtülen widget’ların adlarını `covered` alanında taşır ve verilerini içermez. O widget’ların düğmeleri ve komutları kapalıdır. Özet bu durumda kaydın bitmesini beklemeden yazılır.
+
 ## Ücretsiz dağıtım
 
 Orbit Apple Developer üyeliği olmadan, ad-hoc imzayla dağıtılıyor. Aşağıdaki koşulların hepsi sağlanınca galeri eklentiyi kabul etti. Gerekli oldukları Apple’ın belgelerinden ve aynı yolu kullanan açık kaynak uygulamalardan geliyor.
