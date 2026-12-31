@@ -85,7 +85,7 @@ public final class CardSheetTest {
             check(list(card).getSelectedIndex()>=0,"chosen "+saved);all(card,JTextField.class).get(0).postActionEvent();
             check(!CardSheet.open(card)&&data.getProperty("zone0").equals(saved),"Enter keeps "+saved+" "+data.getProperty("zone0"));
             // From the page of another row too.
-            all(card,JButton.class).get(2).doClick(0);var other=Zones.sorted("Asia/Tokyo",saved);check(other.contains(saved)&&list(card).getModel().getSize()>=other.size(),"offered "+saved);
+            all(card,JButton.class).get(2).doClick(0);var old=new Zones.Place(saved);var other=Zones.sorted(new Zones.Place("Asia/Tokyo"),old);check(other.contains(old)&&list(card).getModel().getSize()>=other.size(),"offered "+saved);
             Tools.dispose(card);
         }
         var data=new Properties();var card=card("world",data);all(card,JButton.class).get(0).doClick(0);
@@ -95,13 +95,102 @@ public final class CardSheetTest {
         check(data.getProperty("zone1").equals("America/New_York"),"what nobody knows becomes the city that is shown");Tools.dispose(card);
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);var seen=new HashSet<String>();var at=Instant.parse("2026-12-29T11:05:20Z");
-            for(String id:Zones.sorted("Europe/Istanbul"))check(seen.add(Zones.city(id)+" "+ZoneId.of(id).getRules()),"twice "+Zones.city(id));
+            for(var place:Zones.sorted())check(seen.add(place.name()+" "+ZoneId.of(place.zone()).getRules()),"twice "+place.name());
             check(Zones.all().containsAll(List.of("Europe/Istanbul","Etc/UTC"))&&!Zones.all().contains("Asia/Istanbul"),"one Istanbul and UTC");
-            check(Zones.choice("Etc/UTC",at).name().equals("UTC"),"its name");
+            check(new Zones.Place("Etc/UTC").choice(at).name().equals("UTC"),"its name");
         }
         Ui.activate(Ui.Mode.TR);
         for(String name:List.of("Üsküp","Bişkek","Aşkabat","Duşanbe","Semerkant","Lüksemburg","Kişinev","Gazze","Gazimağusa","Bahreyn","Maskat","Almatı","Makao","Monako","Vatikan","Hartum","Mogadişu","Ulanbator"))
             check(Zones.all().stream().anyMatch(id->Zones.city(id).equals(name)),"Turkish name "+name);
+    }
+    /** What a person reads on the three rows, whether it is a city of the database or not. */
+    private static List<String> rows(Container card){
+        return all(card,JLabel.class).stream().map(l->l.getAccessibleContext().getAccessibleName()).filter(n->n!=null&&n.contains(", ")).map(n->n.substring(0,n.indexOf(", "))).toList();
+    }
+    private static void find(Container card,int row,String typed){
+        all(card,JButton.class).get(row).doClick(0);var search=all(card,JTextField.class).get(0);search.setText(typed);search.postActionEvent();
+        check(!CardSheet.open((JComponent)card),"not found "+typed);
+    }
+    /** Cities that are no names of the database: true, found by each of their names, and only once. */
+    private static void towns(){
+        var zones=ZoneId.getAvailableZoneIds();var own=new HashSet<String>();var spellings=new ArrayList<String[]>();
+        for(int i=0;i<Zones.TOWNS.length;i+=2){
+            String zone=Zones.TOWNS[i];check(zones.contains(zone)&&Zones.all().contains(zone),"no zone "+zone);
+            check(own.add(zone),"zone twice "+zone);
+            for(String line:Zones.TOWNS[i+1].split("\\|")){
+                String[] names=line.split("=");check(names.length<4,"names of "+line);
+                for(String name:names)check(!name.isBlank()&&name.equals(name.strip()),"name in "+line);
+                spellings.add(names);
+            }
+        }
+        check(spellings.size()>=150,"cities "+spellings.size());
+        // The clock, seen from outside the table.
+        String[] clocks={"Ankara","2026-01-15T15:00","2026-07-15T15:00","Beijing","2026-01-15T20:00","2026-07-15T20:00","Munich","2026-01-15T13:00","2026-07-15T14:00",
+            "New Delhi","2026-01-15T17:30","2026-07-15T17:30","San Francisco","2026-01-15T04:00","2026-07-15T05:00","Boston","2026-01-15T07:00","2026-07-15T08:00",
+            "Barcelona","2026-01-15T13:00","2026-07-15T14:00","Osaka","2026-01-15T21:00","2026-07-15T21:00","Astana","2026-01-15T17:00","2026-07-15T17:00",
+            "Wellington","2026-01-16T01:00","2026-07-16T00:00","Rio de Janeiro","2026-01-15T09:00","2026-07-15T09:00","Bali","2026-01-15T20:00","2026-07-15T20:00"};
+        Ui.activate(Ui.Mode.EN);
+        for(int i=0;i<clocks.length;i+=3){
+            String name=clocks[i];var town=Zones.sorted().stream().filter(p->p.name().equals(name)).findFirst().orElseThrow(()->new AssertionError("no "+name));
+            for(int half=1;half<3;half++)
+                check(Instant.parse("2026-0"+(half==1?1:7)+"-15T12:00:00Z").atZone(ZoneId.of(town.zone())).toLocalDateTime().toString().equals(clocks[i+half]),"clock of "+name);
+        }
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);boolean en=Ui.en();var card=card("world",new Properties());all(card,JButton.class).get(0).doClick(0);
+            var search=all(card,JTextField.class).get(0);var list=list(card);var places=Zones.sorted(new Zones.Place("Europe/Istanbul"));
+            var once=new HashSet<String>();for(var place:places)check(once.add(Gallery.normalized(place.name())+" "+ZoneId.of(place.zone()).getRules()),"listed twice "+place.name());
+            for(String[] names:spellings){
+                String shown=names[en&&names.length>1?1:0];
+                for(String name:names){
+                    search.setText(name.toLowerCase(Locale.ROOT));var found=new ArrayList<String>();
+                    for(int i=0;i<list.getModel().getSize();i++)found.add(places.get(list.getModel().getElementAt(i)).name());
+                    check(Collections.frequency(found,shown)==1,name+" in "+found);
+                    check(found.get(0).equals(shown),"Enter after "+name+" takes "+found.get(0));
+                }
+            }
+            search.setText("istanbul");check(list.getModel().getSize()==1,"a city of the database stays alone");
+            search.setText(en?"Londra":"London");check(places.get(list.getModel().getElementAt(0)).name().equals(en?"London":"Londra"),"the other language");
+            Tools.dispose(card);
+        }
+        Ui.activate(Ui.Mode.TR);
+    }
+    /** The city keeps its name in a saved layout, beside a zone that every version can read. */
+    private static void kept() throws Exception {
+        var data=new Properties();int[] saves={0};
+        var view=(Tools.Card)Tools.create("world",data,()->saves[0]++,false);new Cards.Surface(view,0);
+        find(view,0,"ankara");check(data.equals(Map.of("zone0","Europe/Istanbul","city0","Ankara"))&&saves[0]==1,"saved "+data);
+        find(view,0,"izmir");check(data.getProperty("city0").equals("Izmir")&&saves[0]==2,"the same clock, another name "+data);
+        find(view,0,"izmir");check(saves[0]==2,"nothing new, nothing saved");
+        find(view,1,"munich");find(view,2,"yeni delhi");check(rows(view).equals(List.of("İzmir","Münih","Yeni Delhi")),"their own names "+rows(view));
+        check(all(view,JLabel.class).stream().anyMatch(l->l.getToolTipText()!=null&&l.getToolTipText().startsWith("Münih  ·  UTC+")),"and on the pointer");
+        // The arrows carry the name along, also past a city without one and between two rows with one clock.
+        all(view,JButton.class).get(1).doClick(0);button(view,"Yukarı taşı").doClick(0);
+        check(rows(view).equals(List.of("Münih","İzmir","Yeni Delhi"))&&data.getProperty("zone0").equals("Europe/Berlin")&&data.getProperty("city1").equals("Izmir"),"moved "+data);
+        find(view,0,"istanbul");check(!data.containsKey("city0"),"a city of the database needs no name");int before=saves[0];
+        all(view,JButton.class).get(0).doClick(0);button(view,"Aşağı taşı").doClick(0);
+        check(rows(view).equals(List.of("İzmir","İstanbul","Yeni Delhi"))&&!data.containsKey("city1")&&saves[0]==before+1,"one clock, two names "+data);
+        // Through the file and into the other language.
+        var file=new java.io.ByteArrayOutputStream();data.storeToXML(file,null);var again=new Properties();again.loadFromXML(new java.io.ByteArrayInputStream(file.toByteArray()));
+        Tools.dispose(view);var next=card("world",again);check(rows(next).equals(List.of("İzmir","İstanbul","Yeni Delhi")),"after a restart "+rows(next));
+        Tools.dispose(next);Ui.activate(Ui.Mode.EN);next=card("world",again);check(rows(next).equals(List.of("Izmir","Istanbul","New Delhi")),"in English "+rows(next));
+        find(next,1,"Cenevre");check(again.getProperty("city1").equals("Geneva")&&rows(next).get(1).equals("Geneva"),"one name is saved in both languages");
+        Tools.dispose(next);Ui.activate(Ui.Mode.TR);
+        // A version that does not know the names reads the zones alone.
+        for(int i=0;i<3;i++)ZoneId.of(again.getProperty("zone"+i));
+        // It may have changed a zone below a name, and a later one may know more names.
+        var mixed=new Properties();mixed.putAll(Map.of("zone0","Asia/Tokyo","city0","Munich","zone1","Europe/Berlin","city1","Atlantis"));var saved=mixed.clone();
+        next=card("world",mixed);check(rows(next).equals(List.of("Tokyo","Berlin","Tokyo"))&&mixed.equals(saved),"the zone counts "+rows(next)+mixed);Tools.dispose(next);
+    }
+    /** A layout from before the names of cities is read and left as it was. */
+    private static void earlier(){
+        for(var old:List.of(Map.<String,String>of(),Map.of("zone0","Asia/Calcutta","zone1","Asia/Shanghai","zone2","US/Pacific"),Map.of("zone1","Europe/Berlin"))){
+            var data=new Properties();data.putAll(old);int[] saves={0};var view=(Tools.Card)Tools.create("world",data,()->saves[0]++,false);new Cards.Surface(view,0);
+            var names=new ArrayList<String>();String[] first={"Europe/Istanbul","America/New_York","Asia/Tokyo"};
+            for(int i=0;i<3;i++)names.add(Zones.city(old.getOrDefault("zone"+i,first[i])));
+            check(rows(view).equals(names)&&data.equals(old)&&saves[0]==0,"earlier layout "+rows(view)+data);
+            for(int i=0;i<3;i++){all(view,JButton.class).get(i).doClick(0);button(view,"Vazgeç").doClick(0);}
+            check(rows(view).equals(names)&&data.equals(old)&&saves[0]==0,"looking changes nothing "+data);Tools.dispose(view);
+        }
     }
     private static void click(Component c,int x,int y,int button){
         c.dispatchEvent(new MouseEvent(c,MouseEvent.MOUSE_CLICKED,1,0,x,y,x,y,1,false,button));
@@ -117,8 +206,8 @@ public final class CardSheetTest {
         });
         check(list.getFixedCellWidth()>0&&list.getFixedCellHeight()>0,"rows are never measured");
         var search=all(card,JTextField.class).get(0);search.setText("a");check(list.getModel().getSize()>300&&changes[0]<5,"one key changed the list "+changes[0]+" times");
-        check(Zones.city(Zones.sorted("Europe/Istanbul").get(list.getModel().getElementAt(0))).startsWith("A"),"names that begin with it come first");
-        search.setText("ankara");check(list.getModel().getSize()==0&&"Eşleşen öğe yok".equals(search.getAccessibleContext().getAccessibleDescription()),"nothing found is said");
+        check(Zones.sorted().get(list.getModel().getElementAt(0)).name().startsWith("A"),"names that begin with it come first");
+        search.setText("ankaragücü");check(list.getModel().getSize()==0&&"Eşleşen öğe yok".equals(search.getAccessibleContext().getAccessibleDescription()),"nothing found is said");
         search.setText("");list.setSize(200,list.getPreferredSize().height);
         for(int button:new int[]{MouseEvent.BUTTON2,MouseEvent.BUTTON3}){click(list,20,45,button);check(CardSheet.open(card)&&data.isEmpty(),"another button chose a city");}
         click(list,20,45,MouseEvent.BUTTON1);check(!CardSheet.open(card)&&data.containsKey("zone0"),"the left one does");Tools.dispose(card);
@@ -247,7 +336,8 @@ public final class CardSheetTest {
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            form();cities();zones();choices();reading();colors();goal();units();question();spoken();open();reset();
+            form();cities();zones();towns();earlier();
+            try{kept();}catch(Exception e){throw new AssertionError(e);}choices();reading();colors();goal();units();question();spoken();open();reset();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");
