@@ -99,6 +99,14 @@ public final class DesktopSmoke {
             check(!row.getVisibleRect().isEmpty(),"A new link is out of sight");
         });
 
+        var many=new ArrayList<String>();for(int i=0;i<9;i++){many.add("item."+i);many.add("0Görev "+i);}many.add("item.size");many.add("9");
+        step(()->TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();}));
+        var queue=tile("tasks",many.toArray(String[]::new));
+        step(()->all(queue.surface(),JButton.class).stream().filter(b->b.getText().equals("Odaklan")).skip(8).findFirst().orElseThrow().doClick(0));
+        step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The chosen task is out of sight"));
+        step(()->button(queue,"Başlat").doClick(0));keyboard(queue,at->at==button(queue,"Duraklat"),"A round that has begun");
+        step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The task of the round is out of sight"));
+
         var files=tile("files","item.0","C:\\rapor1.txt","item.1","C:\\kapak.txt","item.2","C:\\rapor2.txt","item.3","C:\\rapor3.txt","item.size","4");
         step(()->all(files.view(),JButton.class).stream().filter(b->"Ara".equals(b.getText())).findFirst().orElseThrow().doClick(0));
         step(()->all(files.view(),JTextField.class).get(0).setText("rapor"));

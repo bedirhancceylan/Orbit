@@ -97,6 +97,11 @@ public final class TaskReviewTest {
         check(t.stage()==TaskFocus.Stage.CONFIRM&&new TimeHistory(dir).recorded(id)==600000,"saved as soon as it is free "+t.stage());
         click(card,"Bitir");check(t.stage()==TaskFocus.Stage.DONE&&Files.readAllLines(file).size()==2,"once");card.dispose();
     }
+    private static void names(){
+        String title="Diferansiyel denklemler ödevinin ikinci bölümünü bitir, çözümleri temize çek ve ekiple paylaş",topic=TaskList.topic(title);
+        check(topic.length()<=80&&topic.length()>60&&title.startsWith(topic+" "),"whole words "+topic);
+        check(TaskList.topic("Ders").equals("Ders")&&TaskList.topic("📚".repeat(60)).equals("📚".repeat(40)),"no half letter "+TaskList.topic("📚".repeat(60)));
+    }
     private static void replay(Path dir,boolean natural)throws Exception{
         Files.createDirectories(dir);
         Path file=dir.resolve("focus-history.tsv");
@@ -192,7 +197,7 @@ public final class TaskReviewTest {
         try{
             SwingUtilities.invokeAndWait(()->{
                 try{
-                    held(root.resolve("held"));replay(root.resolve("auto"),true);replay(root.resolve("paused"),false);
+                    names();held(root.resolve("held"));replay(root.resolve("auto"),true);replay(root.resolve("paused"),false);
                     for(Ui.Mode mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
                         Ui.activate(mode);
                         for(boolean ink:new boolean[]{true,false})
