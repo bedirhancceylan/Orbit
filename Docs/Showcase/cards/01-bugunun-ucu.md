@@ -20,6 +20,10 @@ Yerel görevin **… → Nerede kaldım?** menüsünü aç. Örneğin “İkinci
 
 Not en fazla 200 karakterdir. Ekran kilitlendiğinde, Mac uykuya geçtiğinde, görev silindiğinde veya Orbit kapandığında temizlenir. Çalışma geçmişine eklenmez.
 
+### Tahmini süre
+
+Yeni görevin altındaki **Tahmini süre** menüsünden 5 dakika ile 4 saat arasında bir değer seç. Var olan bir görevde aynı seçim **…** menüsündedir. Bu alan isteğe bağlıdır. [Nova](boslugum.md#sigan-gorev) yalnızca süresini yazdığın işleri boş zamanına göre önerir. Bu bir tahmindir, çalışma kaydına yazılmaz. Anımsatıcılar’dan bağlanan görevlerde bu alan yoktur.
+
 ### Bir göreve odaklan
 
 ![Raporu yaz görevi için 25 ve 50 dakikalık süre seçenekleri ve Başlat düğmesi](../assets/cards/01-gorevden-odak.png)

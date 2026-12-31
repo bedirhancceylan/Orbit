@@ -62,7 +62,7 @@ extension Tile {
 }
 
 extension Desktop {
-    @MainActor private var taskCards:[Tile] {
+    @MainActor var taskCards:[Tile] {
         current.placements.compactMap { item($0.id) }.filter {$0.panel == .three && !$0.isPreview}
     }
 

@@ -207,6 +207,11 @@ struct InkGapFace:View {
     @State var topicInput=""
     /// Return has just named the time. Return again starts it.
     @State var armed=false
+    /// The strip shows the tasks that fit instead of the ribbon.
+    @State var picking=false
+    /// Moved by the arrow keys only. The pointer needs no mark.
+    @State private var marked:UUID?
+    @FocusState private var pickFocus:Bool
     @FocusState private var topicFocus:Bool
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
@@ -269,6 +274,7 @@ struct InkGapFace:View {
         unavailable || changeNotice || rush || fit != nil || tile.gapRun?.departureLost==true
     }
     private var topic:String? {tile.gapTopic(at:now)}
+    private var tasks:[GapTask] {desk.gapTasks(for:tile,plan:plan)}
     private func slot(_ topic:String?)->Int? {desk.focus.palette().preview(topic,at:now)}
     /// A session with several topics is edited in the history, part by part.
     private var nameable:Bool {
@@ -379,19 +385,22 @@ struct InkGapFace:View {
             .onChange(of:conflict?.card) { _,value in
                 guard value != nil else {return}
                 typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false
-                inspecting=false;plans=false;changed=false;naming=false;armed=false
+                inspecting=false;plans=false;changed=false;naming=false;armed=false;picking=false
             }
             .onChange(of:tile.timer.phase) { _,_ in
                 if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
-                naming=false;armed=false
+                naming=false;armed=false;picking=false
                 if !tile.timer.paused {decision=nil}
                 if finished {changed=false}
             }
+            // The last minute passed or the task was finished elsewhere.
+            .onChange(of:picking && tasks.isEmpty) {_,gone in if gone {picking=false}}
             .onChange(of:tile.options["interrupted"]) { _,value in
                 if value=="1" {decision=nil;plans=false}
             }
             .onKeyPress(.escape) {
                 if naming {naming=false;return .handled}
+                if picking {picking=false;return .handled}
                 if typing {typing=false;numberFocus=false;return .handled}
                 if let decision {cancel(decision);return .handled}
                 return .ignored
@@ -406,10 +415,24 @@ struct InkGapFace:View {
             .foregroundStyle(warning ? colors.warning:colors.sub)
         return HStack(spacing:6) {
             if tile.timer.running,topic != nil {StudyDot(slot:slot(topic),size:10)}
-            Text(title)
+            let heading=Text(title)
                 .font(.system(size:title.count>14 ? 19:22,weight:.semibold)).tracking(-0.35)
-                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(shares ? 0:1)
-                .accessibilityHint(intervalDescription).help(intervalDescription)
+                .lineLimit(1).minimumScaleFactor(0.77)
+            if tasks.isEmpty {
+                heading.layoutPriority(shares ? 0:1)
+                    .accessibilityHint(intervalDescription).help(intervalDescription)
+            } else {
+                // The free time itself opens what fits into it.
+                let label=orbitText("Sığan görevler","Tasks that fit")
+                Button {if picking {picking=false} else {pick()}} label:{
+                    HStack(spacing:4) {
+                        heading
+                        Image(systemName:"checklist").font(.system(size:13,weight:.semibold)).foregroundStyle(colors.ink)
+                    }.frame(minHeight:32).contentShape(Rectangle())
+                }.layoutPriority(1)
+                    .accessibilityLabel(title+", "+label).accessibilityHint(intervalDescription)
+                    .accessibilityAddTraits(picking ? .isSelected:[]).help(label+" · "+intervalDescription)
+            }
             Spacer(minLength:0)
             if !status.isEmpty {
                 if shares {Snug(limit:100) {note}.layoutPriority(1)} else {note}
@@ -445,13 +468,14 @@ struct InkGapFace:View {
         let spans=entry?.spans ?? []
         let selection=outcome?.selectedEnd ?? end
         let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0/120} ?? selection.map(plan.fraction) ?? 0
+        let offers=picking ? self.tasks:[]
         return ZStack(alignment:.top) {
             GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
                     position:finished ? (end ?? now):now,finished:finished,
                     ready:ready,mode:motion,active:keyboardFocus && handleFocus,
                     dragging:dragging != nil,early:outcome?.early==true,detail:details,twelveHour:twelveHour)
                 .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
-            if ready,!typing,!naming,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
+            if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
                     .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
@@ -486,6 +510,8 @@ struct InkGapFace:View {
             if naming {
                 // The ruler ends at both sides and must not look out behind the names.
                 recent.frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
+            } else if !offers.isEmpty {
+                fitting(offers).frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
             } else if typing {
                 HStack(spacing:5) {
                     ForEach([5,15,25,50].filter{$0<=plan.capacity},id:\.self) { value in
@@ -577,6 +603,7 @@ struct InkGapFace:View {
                         inspecting=false
                         refresh()
                     }.keyboardShortcut(armed && !typing ? .defaultAction:nil)
+                        .accessibilityHint([topic,OrbitFormat.current.minutes(chosen)].compactMap(\.self).joined(separator:", "))
                 }
             } else {
                 Text(tile.timer.display(at:now)).monospacedDigit().font(.system(size:24,weight:.semibold))
@@ -635,8 +662,53 @@ struct InkGapFace:View {
     private func name() {
         if let typed {choose(typed)}
         topicInput=topic ?? ""
-        typing=false;inspecting=false;plans=false;armed=false
+        typing=false;inspecting=false;plans=false;armed=false;picking=false
         naming=true
+    }
+    private func pick() {
+        if let typed {choose(typed)}
+        typing=false;inspecting=false;plans=false;armed=false;naming=false
+        // Opened from the keyboard, the first task waits for Return.
+        marked=NSApp?.currentEvent?.type == .keyDown ? tasks.first?.id:nil
+        picking=true
+    }
+    /// Topic and time change in the row below. Start stays a step of its own.
+    private func take(_ id:UUID) {
+        guard desk.chooseGapTask(tile,id,at:desk.focus.now()) else {refresh();return}
+        picking=false;changed=false;armed=true
+        DispatchQueue.main.async {primaryFocus=true}
+        refresh()
+    }
+    private func mark(_ step:Int,in rows:[GapTask]) {
+        let place=rows.firstIndex{$0.id==marked}.map{$0+step} ?? (step>0 ? 0:rows.count-1)
+        marked=rows[min(rows.count-1,max(0,place))].id
+    }
+    private func fitting(_ rows:[GapTask])->some View {
+        ScrollViewReader {place in
+            StudyChipRow {
+                ForEach(rows) { task in
+                    Button {take(task.id)} label:{
+                        HStack(spacing:5) {
+                            StudyDot(slot:slot(StudyTopic.named(task.topic)))
+                            Snug(limit:112) {Text(verbatim:task.title).lineLimit(1).truncationMode(.tail)}
+                            Text(task.time).monospacedDigit().foregroundStyle(colors.sub)
+                        }.font(.system(size:13,weight:.semibold)).fixedSize()
+                            .foregroundStyle(colors.text).padding(.horizontal,11).frame(height:34).background(colors.step,in:Capsule())
+                            .overlay(Capsule().strokeBorder(marked==task.id ? colors.ink:.clear,lineWidth:2)).contentShape(Capsule())
+                    }.accessibilityLabel(task.spoken).help(task.spoken)
+                }
+            }.onChange(of:marked) {_,id in if let id {place.scrollTo(id)}}
+        }.background {
+            Color.clear.focusable().focusEffectDisabled().focused($pickFocus)
+                .onKeyPress(.leftArrow) {mark(-1,in:rows);return .handled}
+                .onKeyPress(.rightArrow) {mark(1,in:rows);return .handled}
+                .onKeyPress(keys:[.return,.space]) {_ in
+                    guard let marked,rows.contains(where:{$0.id==marked}) else {return .ignored}
+                    take(marked)
+                    return .handled
+                }
+                .onAppear {pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
+        }
     }
     private func apply(_ text:String) {
         _=desk.setGapTopic(tile,text)
@@ -706,7 +778,7 @@ struct InkGapFace:View {
                     .accessibilityLabel(orbitText("Süre","Duration"))
                     .foregroundStyle(typed==nil ? colors.warning:colors.text).frame(width:GapTopicPill.stepper-2*GapTopicPill.step)
             } else {
-                Button(OrbitFormat.current.minutes(minutes)) {input=String(minutes);typing=true}
+                Button(OrbitFormat.current.minutes(minutes)) {input=String(minutes);picking=false;typing=true}
                     .lineLimit(1).minimumScaleFactor(0.8).frame(width:GapTopicPill.stepper-2*GapTopicPill.step,height:36)
             }
             adjust(1)

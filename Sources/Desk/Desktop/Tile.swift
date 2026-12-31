@@ -100,6 +100,15 @@ final class Tile: ObservableObject, Identifiable {
         subjectIndex=(data,key)
         return key
     }
+    // Nova asks every second which tasks fit. The list is read again only after it changed.
+    private var boardIndex:(source:String,board:StudyBoard?)?
+    var indexedStudyBoard:StudyBoard? {
+        guard panel == .three,let data=options["studyTasks"] else{boardIndex=nil;return nil}
+        if let cached=boardIndex,cached.source==data {return cached.board}
+        let board=readableStudyBoard
+        boardIndex=(data,board)
+        return board
+    }
     @Published var options: [String: String]
     @Published var scale: Double
     var tint: Color { finish == .pearl ? accent.color.mix(with: .black, by: 0.26) : accent.color }
