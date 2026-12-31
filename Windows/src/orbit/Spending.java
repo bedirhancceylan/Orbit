@@ -14,7 +14,7 @@ import static orbit.Tools.*;
 final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
-    private final RowList rows=new RowList(36,5);
+    private final RowList rows=new RowList(35,5);
     private final JLabel month=text("",14,faint),total=result("",23,CardStyle.GOLD),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
@@ -118,12 +118,10 @@ final class Spending {
                     throw new IllegalArgumentException();
                 sum=sum.add(value);price.setText(currency(value));
             }catch(IllegalArgumentException e){label.setText(Ui.t("Kayıt okunamadı"));readable=false;}
-            JButton remove=button("×",()->{
+            JButton remove=small("Kaldır","Listeden kaldır",()->{
                 roll();
                 if(displayed.equals(selected)&&item.equals(card.get(key(i),"")))remove(i);
             });
-            remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));remove.setToolTipText(Ui.t("Listeden kaldır"));
-            remove.setForeground(coral);
             rows.append(row(row(label,price),remove));
         }
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");

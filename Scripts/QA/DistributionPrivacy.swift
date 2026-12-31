@@ -27,6 +27,12 @@ func verifyBundle(_ root:URL) throws {
         }
         allowed.formUnion(["Contents/Helpers/OrbitRelease","Contents/Helpers/OrbitBusy"])
     }
+    // The widgets of macOS. A developer build has none.
+    let widgets="Contents/PlugIns/OrbitWidgets.appex/Contents/"
+    if files.fileExists(atPath:root.appendingPathComponent("Contents/PlugIns").path) {
+        allowed.formUnion(["Info.plist","MacOS/OrbitWidgets","_CodeSignature/CodeResources",
+                           "Resources/Metadata.appintents/extract.actionsdata","Resources/Metadata.appintents/version.json"].map{widgets+$0})
+    }
     let keys:[URLResourceKey]=[.isDirectoryKey,.isRegularFileKey,.isSymbolicLinkKey]
     var enumerationFailed=false
     guard let entries=files.enumerator(at:root,includingPropertiesForKeys:keys,options:[],errorHandler:{ _,_ in
@@ -54,7 +60,7 @@ func verifyBundle(_ root:URL) throws {
 do {
     guard CommandLine.arguments.count==2 else{throw Problem.missingBundle}
     try verifyBundle(URL(fileURLWithPath:CommandLine.arguments[1],isDirectory:true))
-    print("✓ Uygulama paketi · yalnızca beş beklenen dosya · yerel kullanıcı ve çalışma dizini yolu yok")
+    print("✓ Uygulama paketi · yalnızca beklenen dosyalar · yerel kullanıcı ve çalışma dizini yolu yok")
 } catch {
     FileHandle.standardError.write(Data("Paket doğrulanamadı · \(error)\n".utf8))
     exit(1)

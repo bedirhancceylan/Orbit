@@ -454,7 +454,7 @@ final class ToolWork {
         Ui.on(c,preview);listen(field,preview);preview.run();
         JPanel keys=grid(5,4);
         for(String key:"C ( ) ÷ 7 8 9 × 4 5 6 − 1 2 3 + % 0 , =".split(" ")){
-            if(key.equals("=")){eq.setBackground(green);eq.setForeground(CardStyle.ON);keys.add(eq);continue;}
+            if(key.equals("=")){eq.setFont(font(18));eq.setBackground(green);eq.setForeground(CardStyle.ON);keys.add(eq);continue;}
             JButton keyBtn=button(key,()->{
                 if(key.equals("C"))field.setText("");
                 else field.replaceSelection(key.equals(",")?

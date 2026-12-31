@@ -93,6 +93,8 @@ public final class Tools {
         var b=button("",action);b.setIcon(new Glyph(glyph,15));b.setBackground(new Color(0,0,0,0));b.setForeground(faint);
         b.setBorder(null);b.setIconTextGap(0);b.setPreferredSize(new Dimension(30,30));Ui.tip(b,tip);return b;
     }
+    /** A sign instead of a word on the plate of a button. */
+    static <B extends AbstractButton> B sign(B button,String glyph,int size){button.setText("");button.setIcon(new Glyph(glyph,size));button.setIconTextGap(0);return button;}
     /** The picker of Windows itself. Kinds are endings like "png". */
     static java.io.File[] files(Component owner,String title,boolean many,String... kinds){
         var window=SwingUtilities.getWindowAncestor(owner);

@@ -5,7 +5,6 @@ import java.io.File;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.filechooser.FileSystemView;
 import static orbit.Tools.*;
 
 /** The reading list and the apps. A row opens what it names, a wrong removal can be undone. */
@@ -13,16 +12,14 @@ final class LinkList {
     private final Card card;
     private final boolean reading;
     private final Items items;
-    private final RowList rows=new RowList(38,6);
+    private final RowList rows=new RowList(36,5);
     private final JLabel status=text("",12,faint);
     private final JButton undo=button("Geri al",this::restore);
     private final JTextField draft=input("","https://");
-    /** Icons and moved apps are looked up beside the screen, once per path. */
-    private final Map<String,Icon> icons=new HashMap<>();
-    private final Set<String> moved=new HashSet<>(),asked=new HashSet<>();
+    private final FileIcons icons;
 
     LinkList(Card card){
-        this.card=card;reading=card.kind.equals("reading");items=new Items(card);
+        this.card=card;reading=card.kind.equals("reading");items=new Items(card);icons=new FileIcons(card,this::refresh);
         if(card.preview)items.sample(reading?new String[]{"https://example.org/tasarim","https://example.com/makale","https://example.org/mimari"}:
             new String[]{"C:\\Apps\\Notepad.exe","C:\\Apps\\Calculator.exe","C:\\Apps\\Paint.exe"});
         var title=text(Tools.originalName(card.kind),reading?15:16,white);
@@ -70,13 +67,13 @@ final class LinkList {
     }
     private void open(int index,String item){
         if(card.preview||card.closed()||card.busy())return;
-        if(moved.contains(item)){choose(index);return;}
+        if(icons.gone(item)){icons.again(item,()->{if(icons.gone(item))choose(index);else open(index,item);});return;}
         say("Açılıyor…",faint);
         card.async(()->{
             if(reading)Desktop.getDesktop().browse(ToolWork.safeURL(item));else Desktop.getDesktop().open(new File(item));return true;
         },ok->say("Açıldı",green),()->{
             if(reading)say("Açılamadı. Bağlantıyı kontrol et.",coral);
-            else{asked.remove(item);say("Açılamadı. Uygulamanın yerini kontrol et.",coral);look(item);}
+            else icons.again(item,()->say("Açılamadı. Uygulamanın yerini kontrol et.",coral));
         });
     }
     private void say(String words,Color tint){status.setForeground(tint);status.setText(Ui.t(words));}
@@ -89,33 +86,18 @@ final class LinkList {
         int dot=name.lastIndexOf('.');if(dot>0)name=name.substring(0,dot);
         return name.isEmpty()?path:name.substring(0,1).toUpperCase(Locale.ROOT)+name.substring(1);
     }
-    private void look(String path){
-        if(card.preview||reading||!asked.add(path))return;
-        new SwingWorker<Icon,Void>(){
-            boolean there;
-            protected Icon doInBackground(){
-                var file=new File(path);there=file.isFile();
-                return there?FileSystemView.getFileSystemView().getSystemIcon(file,24,24):null;
-            }
-            protected void done(){
-                if(card.closed())return;
-                try{var icon=get();if(icon!=null)icons.put(path,icon);}catch(Exception unreadable){/* The sign of the list stays. */}
-                boolean changed=there?moved.remove(path)|icons.containsKey(path):moved.add(path);if(changed)refresh();
-            }
-        }.execute();
-    }
     private void refresh(){
         int scroll=rows.scrolled();rows.clear();
         for(int i=0;i<items.count();i++){
             int index=i;String item=items.get(i);if(item.isEmpty())continue;
-            String shown,path=item;boolean gone=moved.contains(item),read=reading&&card.get(done(item),"").equals("1");
+            String shown,path=item;boolean gone=icons.gone(item),read=reading&&card.get(done(item),"").equals("1");
             if(reading){
                 try{var address=ToolWork.safeURL(item);shown=address.getHost().replaceFirst("^www\\.","")+(address.getPath()==null||address.getPath().equals("/")?"":address.getPath());}
                 catch(IllegalArgumentException ex){shown=Ui.t("Kayıt okunamadı");}
             }else shown=appName(item);
             var open=button("",()->open(index,path));open.putClientProperty("html.disable",true);
             open.putClientProperty("orbit.reading",reading);open.setHorizontalAlignment(SwingConstants.LEFT);
-            var icon=icons.get(item);open.setIcon(icon!=null?icon:new Glyph(reading?"Bağlantı":"Uygulamalar",17));
+            var icon=icons.of(item);open.setIcon(icon!=null?icon:new Glyph(reading?"Bağlantı":"Uygulamalar",17));
             open.setIconTextGap(icon!=null?8:9);
             if(read||gone)open.setForeground(faint);
             var metrics=open.getFontMetrics(open.getFont());String where="";
@@ -136,12 +118,13 @@ final class LinkList {
                 if(read)mark.setForeground(green);
                 actions=grid(1,2,mark,remove);actions.setPreferredSize(new Dimension(62,30));
             }
-            rows.append(row(open,actions));look(item);
+            rows.append(row(open,actions));
         }
         if(rows.count()==0){
             if(reading)rows.empty("Bağlantı","Okuma listen boş","Sonra okumak istediğin adresi yapıştır.");
             else rows.empty("Uygulamalar","Sık kullandıklarını topla","Bir uygulama veya kısayol seç.");
         }
+        if(!reading)icons.look(items.all());
         undo.setVisible(items.removed());count();rows.show(scroll);
     }
 }

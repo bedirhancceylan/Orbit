@@ -14,6 +14,7 @@ final class FileShelf {
     private static final Set<String> PROGRAMS=Set.of("exe","msi","bat","cmd","com","ps1","vbs","js","scr","lnk","jar","reg");
     private final Card card;
     private final Items items;
+    private final FileIcons icons;
     private final RowList rows=new RowList(37,7);
     private final JLabel status=text("",12,faint);
     private final JLabel heading=result("Dosya rafı",16,white);
@@ -30,7 +31,7 @@ final class FileShelf {
     private final JTextField filter=input("","Rafta ara");
     private final JButton undo=button("Geri al",this::restore);
     FileShelf(Card card){
-        this.card=card;items=new Items(card);dragExit.setRepeats(false);
+        this.card=card;items=new Items(card);icons=new FileIcons(card,this::refresh);dragExit.setRepeats(false);
         if(card.preview){
             String[] names={Ui.t("Araştırma notları.pdf"),Ui.t("Sunum.pptx"),Ui.t("Kapak.png"),Ui.t("Proje dosyaları")};
             items.sample(names);
@@ -126,7 +127,7 @@ final class FileShelf {
             else if(desk.isSupported(Desktop.Action.BROWSE_FILE_DIR))desk.browseFileDirectory(file);
             else desk.open(file.getParentFile()==null?file:file.getParentFile());
             return true;
-        },ok->status.setText(Ui.t("Dosya veya klasör sürükle.")),()->status.setText(Ui.t("Konum bulunamadı veya erişilemiyor.")));
+        },ok->status.setText(Ui.t("Dosya veya klasör sürükle.")),()->icons.again(path,()->status.setText(Ui.t("Konum bulunamadı veya erişilemiyor."))));
     }
     static String fitName(FontMetrics metrics,String name,int width){
         int dot=name.lastIndexOf('.');
@@ -148,22 +149,22 @@ final class FileShelf {
             var open=button("",()->launch(path,false));
             var parent=new File(path).getParentFile();
             String nearby=parent==null?"":parent.getName();
-            String contextual=nearby.isBlank()?name:name+"   ·   "+nearby;
+            boolean gone=icons.gone(path);var icon=icons.of(path);int room=icon==null?169:163;
+            String tail="   ·   "+(gone?Ui.t("bulunamadı"):nearby);
             open.putClientProperty("html.disable",true);var metrics=open.getFontMetrics(open.getFont());
-            open.setText(metrics.stringWidth(contextual)<169?contextual:fitName(metrics,name,169));
-            open.setToolTipText(" "+path);open.getAccessibleContext().setAccessibleName(name);
+            if(!gone&&(nearby.isBlank()||metrics.stringWidth(name+tail)>=room))tail="";
+            open.setText(fitName(metrics,name,room-metrics.stringWidth(tail))+tail);if(gone)open.setForeground(faint);
+            open.setToolTipText(" "+path);open.getAccessibleContext().setAccessibleName(name+(gone?", "+Ui.t("bulunamadı"):""));
             open.setHorizontalAlignment(SwingConstants.LEADING);
-            open.setIconTextGap(9);open.setIcon(new Glyph("Dosya",16));
-            var show=button("",()->launch(path,true));show.setIcon(new Glyph("Klasör",16));show.setForeground(blue);
-            show.setToolTipText(Ui.t("Klasörde göster"));show.getAccessibleContext().setAccessibleName(Ui.t("Klasörde göster"));
-            var remove=button("",()->remove(index));remove.setIcon(new Glyph("Kaldır",16));remove.setForeground(faint);
-            remove.setToolTipText(Ui.t("Raftan kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Raftan kaldır"));
-            show.setIconTextGap(0);remove.setIconTextGap(0);
+            open.setIconTextGap(icon==null?9:7);open.setIcon(icon!=null?icon:new Glyph(card.preview&&name.indexOf('.')<0?"Klasör":"Dosya",16));
+            var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(blue);
+            var remove=small("Kaldır","Raftan kaldır",()->remove(index));
             open.setPreferredSize(new Dimension(180,37));
             rows.append(row(open,grid(1,2,show,remove)));
         }
         if(count==0)rows.empty("Klasör","Dosya veya klasör bırak","Asıl dosyalar yerinde kalır.");
         else if(rows.count()==0)rows.empty("Ara","Eşleşen öğe yok","Adın bir bölümünü yaz.");
+        icons.look(items.all());
         heading.setText(Ui.t("Dosya rafı")+(count==0?"":"   ·   "+count));
         undo.setVisible(items.removed());
         status.setText(items.removed()?Ui.t("Raftan kaldırıldı."):count==0?" ":Ui.t("Dosya veya klasör sürükle."));

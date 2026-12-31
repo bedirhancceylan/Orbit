@@ -555,6 +555,7 @@ final class Strings {
         labels.put("Çalışan herhangi bir sayaç, kronometre veya odak turu durumunu paylaşır.","Any running timer, stopwatch or focus session shares your status.");
         labels.put("Çalışma alanı","Workspace");
         labels.put("Çalışma alanı açılamadı.","Couldn’t open workspace.");
+        labels.put("Son sürümü indir","Download the latest version");
         labels.put("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.","Couldn’t open workspace. Existing files are safe. Check your local application data folder.");
         labels.put("Çalışma geçmişi kaydedilemedi.","Couldn’t save study history.");
         labels.put("Çalışma konusu","Study topic");
@@ -603,6 +604,7 @@ final class Strings {
         labels.put("Bir Windows uygulaması veya kısayolu seç.","Choose a Windows app or shortcut.");
         labels.put("Uygulama seç","Choose an app");
         labels.put("bulunamadı, yeniden seç","not found, choose again");
+        labels.put("bulunamadı","not found");
         labels.put("Okuma listen boş","Your reading list is empty");
         labels.put("Sonra okumak istediğin adresi yapıştır.","Paste an address to read later.");
         labels.put("Sık kullandıklarını topla","Gather your favorites");

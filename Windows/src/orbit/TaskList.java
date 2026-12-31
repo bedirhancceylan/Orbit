@@ -11,7 +11,7 @@ import static orbit.Tools.*;
 final class TaskList {
     private final Card card;
     private final JPanel footer=panel(new BorderLayout(0,5)),head=panel(new BorderLayout(7,0));
-    private final RowList list=new RowList(52,5);
+    private final RowList list=new RowList(50,5);
     private final Items items;
     final JTextField draft=input("","Yeni görev"),subject=input("","Çalışma konusu");
     private final JLabel duration=center("",17,green),summary=text("",12,green),message=text("",12,faint);
@@ -223,8 +223,7 @@ final class TaskList {
         }else{
             head.add(summary,BorderLayout.EAST);
             if(stage==TaskFocus.Stage.DRAFT){
-                var cancel=button("×",this::escape);
-                cancel.setToolTipText(Ui.t("Vazgeç"));cancel.getAccessibleContext().setAccessibleName(Ui.t("Vazgeç"));
+                var cancel=small("Kaldır","Vazgeç",this::escape);
                 var source=focus.blocker();
                 if(source!=null){
                     footer.add(text(source.reason(),14,faint),BorderLayout.NORTH);

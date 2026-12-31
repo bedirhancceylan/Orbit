@@ -36,12 +36,12 @@ final class StudyDay extends JPanel {
         setOpaque(false);setPreferredSize(new Dimension(WIDTH,HEIGHT));setFocusable(true);
         day=current();
         put(text("Günlük çalışma",13,true,CardStyle.SUB),"title",EDGE,17,250,28);
-        var end=button("×",close,WIDTH-EDGE-28,17,28);Ui.tip(end,"Kapat");end.setName("close");
+        var end=Tools.sign(button("",close,WIDTH-EDGE-28,17,28),"Kaldır",14);Ui.tip(end,"Kapat");end.setName("close");
         put(date,"date",EDGE,54,215,30);put(weekday,"weekday",EDGE,82,215,20);
         int width=Math.max(62,new CardStyle.Button("Bugün").getPreferredSize().width+4),x=WIDTH-EDGE-width-72;
-        var before=button("‹",()->step(-1),x,58,32);Ui.tip(before,"Önceki gün");before.setName("before");
+        var before=Tools.sign(button("",()->step(-1),x,58,32),"Önceki",14);Ui.tip(before,"Önceki gün");before.setName("before");
         today=button("Bugün",()->{day=current();refresh(true);},x+36,58,width);today.setName("today");
-        after=button("›",()->step(1),x+40+width,58,32);Ui.tip(after,"Sonraki gün");after.setName("after");
+        after=Tools.sign(button("",()->step(1),x+40+width,58,32),"Sonraki",14);Ui.tip(after,"Sonraki gün");after.setName("after");
         put(total,"total",EDGE,116,230,32);put(right(count),"count",WIDTH-EDGE-110,123,110+SPARE,22);
         put(strip,"strip",EDGE,156,INNER,16);
         put(begin,"begin",EDGE,176,120,18);put(right(finish),"finish",WIDTH-EDGE-120,176,120+SPARE,18);

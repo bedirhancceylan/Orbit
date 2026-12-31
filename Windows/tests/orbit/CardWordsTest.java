@@ -13,11 +13,15 @@ import static orbit.ToolsTest.check;
  * lies on something else, nothing leaves the card. */
 public final class CardWordsTest {
     private static final double SCALE=1.5;
-    record Look(String key,String state,List<WordRecorder.Word> words,List<Rectangle2D> plates,Dimension size,int residue){
+    record Look(String key,String state,List<WordRecorder.Word> words,List<Rectangle2D> plates,List<Rectangle2D> rows,Dimension size,int residue){
         double left(){return words.stream().mapToDouble(w->w.ink().getMinX()/SCALE).min().orElse(99);}
         double right(){return words.stream().mapToDouble(w->size.width-w.ink().getMaxX()/SCALE).min().orElse(99);}
         double top(){return words.stream().mapToDouble(w->w.ink().getMinY()/SCALE).min().orElse(99);}
         double bottom(){return words.stream().mapToDouble(w->size.height-w.ink().getMaxY()/SCALE).min().orElse(99);}
+        /** A button that says itself that its words begin at the left. */
+        boolean row(Rectangle2D plate){
+            return rows.stream().anyMatch(r->r.contains(plate.getCenterX(),plate.getCenterY())&&Math.abs(r.getWidth()-plate.getWidth())<4*SCALE);
+        }
         int smallest(){return words.stream().mapToInt(w->w.font().getSize()).min().orElse(99);}
         List<String> faults(){
             var found=new ArrayList<String>();
@@ -37,8 +41,8 @@ public final class CardWordsTest {
                 if(inside.size()!=1)continue;
                 var word=inside.get(0).ink();
                 double before=(word.getMinX()-plate.getMinX())/SCALE,after=(plate.getMaxX()-word.getMaxX())/SCALE;
-                // Rows and fields begin at the left, numbers in a field end at the right.
-                if(before>14&&after>14&&Math.abs(before-after)>4&&!(before>33&&before<36))found.add("not in the middle of its button %s %.1f %.1f".formatted(inside.get(0).text(),before,after));
+                // Fields and the rows of a list begin at the left, numbers in a field end at the right.
+                if(before>14&&after>14&&Math.abs(before-after)>4&&!row(plate))found.add("not in the middle of its button %s %.1f %.1f".formatted(inside.get(0).text(),before,after));
                 if(before<2.5||after<2.5)found.add("too long for its button "+inside.get(0).text());
             }
             if(left()<13||right()<13)found.add("near a side %.1f %.1f".formatted(left(),right()));
@@ -97,7 +101,17 @@ public final class CardWordsTest {
         int residue=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(!edge.contains(x+.5,y+.5)&&(image.getRGB(x,y)>>>24)>2)residue++;
         g.dispose();
-        return new Look(key,state,pen.words,pen.plates,size,residue);
+        var rows=new ArrayList<Rectangle2D>();rows(surface,surface,rows);
+        return new Look(key,state,pen.words,pen.plates,rows,size,residue);
+    }
+    private static void rows(Container part,JComponent surface,List<Rectangle2D> found){
+        for(var child:part.getComponents()){
+            if(child instanceof AbstractButton b&&(b.getHorizontalAlignment()==SwingConstants.LEFT||b.getHorizontalAlignment()==SwingConstants.LEADING)){
+                var r=SwingUtilities.convertRectangle(part,b.getBounds(),surface);
+                found.add(new Rectangle2D.Double(r.x*SCALE,r.y*SCALE,r.width*SCALE,r.height*SCALE));
+            }
+            if(child instanceof Container c)rows(c,surface,found);
+        }
     }
     static List<Look> all(){
         var looks=new ArrayList<Look>();

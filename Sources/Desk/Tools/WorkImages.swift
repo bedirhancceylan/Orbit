@@ -95,11 +95,16 @@ enum WorkImageEngine {
             try handler.perform([request])
             return (request.results ?? []).compactMap(\.payloadStringValue).joined(separator:"\n")
         } else {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.automaticallyDetectsLanguage = true
-            try handler.perform([request])
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator:"\n")
+            func read(_ level:VNRequestTextRecognitionLevel) throws -> String {
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = level
+                request.automaticallyDetectsLanguage = true
+                try handler.perform([request])
+                return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator:"\n")
+            }
+            // The accurate reader prepares a model first, which can fail on a
+            // Mac without room or hardware for it. The fast one always starts.
+            do {return try read(.accurate)} catch {return try read(.fast)}
         }
     }
 }
