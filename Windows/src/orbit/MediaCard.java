@@ -450,9 +450,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
         try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Cards.quality(g);
             if(isFocusOwner()){
                 g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,309,157,60,60);
             }

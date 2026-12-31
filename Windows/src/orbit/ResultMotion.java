@@ -56,7 +56,7 @@ final class ResultMotion {
     }
 
     /** Only the newly displayed value settles, never the label's surrounding layout. */
-    static final class Value extends JLabel {
+    static final class Value extends CardStyle.Words {
         private final ResultMotion motion=of(this);
         private int begin,end;
         Value(){
