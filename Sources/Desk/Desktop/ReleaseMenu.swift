@@ -6,13 +6,19 @@ struct ReleaseOffer: Sendable {
     let manifest: Data
 
     var label: String { orbitText("Yeni sürüm mevcut","Update available") }
-    /// Several builds share a version, so the build is always part of it.
+    /// Versions up to 125 share the name 4.4.0. Since then the build is its last part.
     var number: String { Self.number(release.version,release.build) }
-    static func number(_ version:String,_ build:Int) -> String { "\(version) (\(build))" }
+    static func number(_ version:String,_ build:Int) -> String {
+        version.hasSuffix(".\(build)") ? version : "\(version) (\(build))"
+    }
+    /// What is running right now.
+    static var installed: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return number(info["CFBundleShortVersionString"] as? String ?? "",Int(info["CFBundleVersion"] as? String ?? "") ?? 0)
+    }
     var help: String {
-        let build = String(release.build)
-        return orbitText("Orbit " + release.version + " · Derleme " + build + "\nİndir, doğrula ve Orbit’i yeniden başlat.",
-                         "Orbit " + release.version + " · Build " + build + "\nDownload, verify and restart Orbit.")
+        return orbitText("Orbit " + number + "\nİndir, doğrula ve Orbit’i yeniden başlat.",
+                         "Orbit " + number + "\nDownload, verify and restart Orbit.")
     }
 }
 
@@ -58,6 +64,21 @@ enum ReleaseMenuState {
 /// version that opens next, so that Orbit can say how it went.
 struct ReleaseReceipt: Equatable {
     static let key = "Orbit.Release.Handoff"
+    /// One word from the updater about why it stopped. Its steps stand in Logs/Orbit-Update.log.
+    static let reasonKey = "Orbit.Release.Reason"
+    static func reason(_ defaults:UserDefaults = .standard) -> String {
+        defer { defaults.removeObject(forKey:reasonKey) }
+        switch defaults.string(forKey:reasonKey) {
+        case "refused": return refused
+        case "start": return orbitText("Yeni sürüm açılamadığı için önceki sürüm geri kondu.","The new version did not start, so the previous one was put back.")
+        default: return ""
+        }
+    }
+    /// macOS asks the person before one app may replace another, and Orbit replaces itself with a helper.
+    static var refused: String {
+        orbitText("macOS, Orbit’in kendini yenilemesine izin vermedi. Sistem Ayarları → Gizlilik ve Güvenlik → Uygulama Yönetimi’nde Orbit’i aç ve yeniden dene.",
+                  "macOS did not let Orbit replace itself. Turn on Orbit in System Settings → Privacy & Security → App Management, then try again.")
+    }
     let from: Int
     let to: Int
 
@@ -69,10 +90,11 @@ struct ReleaseReceipt: Equatable {
         return .init(from:pair[0],to:pair[1])
     }
     func succeeded(_ installed:Int) -> Bool { installed >= to }
-    func text(version:String,installed:Int) -> String {
+    func text(version:String,installed:Int,reason:String = "") -> String {
         let now = ReleaseOffer.number(version,installed)
         return succeeded(installed) ? orbitText("Orbit güncellendi. Şu anki sürüm \(now).","Orbit is updated. You now have \(now).")
-            : orbitText("Güncelleme kurulamadı. Orbit \(now) ile açıldı, verilerin yerinde.","The update was not installed. Orbit opened as \(now) and your data is unchanged.")
+            : [orbitText("Güncelleme kurulamadı. Orbit \(now) ile açıldı, verilerin yerinde.","The update was not installed. Orbit opened as \(now) and your data is unchanged."),
+               reason].filter { !$0.isEmpty }.joined(separator:" ")
     }
 }
 
@@ -81,10 +103,11 @@ extension Desktop {
     /// one the catalog opens too, because the person has to act.
     @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
         rememberReleaseNews()
+        let reason = ReleaseReceipt.reason()
         guard let receipt = ReleaseReceipt.take() else { return }
         ReleasePause.end()
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
-        let text = receipt.text(version:version,installed:settings.build), succeeded = receipt.succeeded(settings.build)
+        let text = receipt.text(version:version,installed:settings.build,reason:reason), succeeded = receipt.succeeded(settings.build)
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.quitting else { return }
             if succeeded { self.showReleaseNotice(.updated(ReleaseOffer.number(version,settings.build))) }
@@ -325,13 +348,14 @@ extension Desktop {
                 task.standardError = FileHandle.nullDevice
                 task.terminationHandler = { [weak self] task in
                     let deferred = task.terminationReason == .exit && task.terminationStatus == 75
+                    let refused = task.terminationReason == .exit && task.terminationStatus == 77
                     Task { @MainActor in
                         guard let self, !self.quitting else { return }
                         if deferred { self.deferRelease(newest) }
                         else {
                             ReleaseReceipt.clear()
-                            self.releaseState = .invalid
-                            self.showReleaseNotice(.failed(Self.keeps(.invalid)))
+                            self.releaseState = refused ? .available(newest) : .invalid
+                            self.showReleaseNotice(.failed(refused ? ReleaseReceipt.refused : Self.keeps(.invalid)))
                         }
                     }
                 }

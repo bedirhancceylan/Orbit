@@ -104,6 +104,14 @@ extension PublicUpdateTests {
         XCTAssertFalse(receipt.succeeded(109))
         XCTAssertTrue(receipt.text(version:"4.4.0",installed:115).contains("4.4.0 (115)"))
         XCTAssertNotEqual(receipt.text(version:"4.4.0",installed:109),receipt.text(version:"4.4.0",installed:115))
+        // The reason is said once, and only after an update that did not happen.
+        defaults.set("refused",forKey:ReleaseReceipt.reasonKey)
+        let reason = ReleaseReceipt.reason(defaults)
+        XCTAssertTrue(receipt.text(version:"4.4.0",installed:109,reason:reason).contains(ReleaseReceipt.refused))
+        XCTAssertFalse(receipt.text(version:"4.4.0",installed:115,reason:reason).contains(ReleaseReceipt.refused))
+        XCTAssertEqual(ReleaseReceipt.reason(defaults),"")
+        XCTAssertEqual(ReleaseOffer.number("4.4.126",126),"4.4.126")
+        XCTAssertEqual(ReleaseOffer.number("4.4.0",125),"4.4.0 (125)")
         for broken in [[115,109],[0,5],[7]] {
             defaults.set(broken,forKey:ReleaseReceipt.key)
             XCTAssertNil(ReleaseReceipt.take(defaults))

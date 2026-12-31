@@ -27,6 +27,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build the tests
+        run: swift build --build-tests --build-system native -j 3
+      - name: Run every test
+        timeout-minutes: 12
+        run: swift test --build-system native --skip-build
+      - name: Draw the states of single cards
+        if: always()
+        timeout-minutes: 6
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 260 "Card(State|Guide)Tests"
+      - name: Draw the sheets
+        if: always() && contains(github.event.head_commit.message, '[sheets]')
+        timeout-minutes: 14
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 480 CardSheetTests/testExportCatalogueAndDesktopPairs
+      - name: Read the Turkish words on every card
+        if: always() && contains(github.event.head_commit.message, '[words]')
+        timeout-minutes: 12
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+          ORBIT_CARD_PART: tr
+        run: bash .github/cards.sh 330 CardLanguageTests
+      - name: Read the English words on every card
+        if: always() && contains(github.event.head_commit.message, '[words]')
+        timeout-minutes: 12
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+          ORBIT_CARD_PART: en
+        run: bash .github/cards.sh 330 CardLanguageTests
       - name: Build and check the package the way a release does
         if: contains(github.event.head_commit.message, '[package]')
         timeout-minutes: 45

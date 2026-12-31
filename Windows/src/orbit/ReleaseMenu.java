@@ -147,7 +147,7 @@ final class ReleaseMenu {
         setting.setText(label);setting.setEnabled(enabled);
         if(tray!=null){tray.setLabel(label);tray.setEnabled(enabled);}
         badge.setText(label);badge.getAccessibleContext().setAccessibleName(label);badge.setEnabled(enabled);badge.setVisible(offer!=null);
-        if(offer!=null)badge.setToolTipText("Orbit "+offer.release.version()+" · "+offer.release.build());
+        if(offer!=null)badge.setToolTipText("Orbit "+offer.release.name());
     }
     private void feedback(String message){
         app.showCatalog();
@@ -182,7 +182,7 @@ final class ReleaseMenu {
         Offer shown=offer;
         try{if(!asked&&(TimeCards.focusing()||!app.updateIdle()||ReleaseNotice.paused(UpdateGuard.home(),System.currentTimeMillis())))return;}
         catch(IOException noHome){return;}
-        notice=new ReleaseNotice(shown.release.version()+" ("+shown.release.build()+")",this::choose,()->{
+        notice=new ReleaseNotice(shown.release.name(),this::choose,()->{
             try{ReleaseNotice.pause(UpdateGuard.home(),System.currentTimeMillis());}catch(IOException noHome){/* ask again in an hour */}
         },()->ReleaseNews.fetch(shown.release.build()));
         notice.setVisible(true);
