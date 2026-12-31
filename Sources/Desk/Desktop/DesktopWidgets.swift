@@ -101,10 +101,9 @@ extension Desktop {
         guard tile.kind == .countdown, !tile.isPreview else { return nil }
         let name: String, date: Date
         if tile.panel == .countdown {
-            let heading = tile.options["pHeading"] ?? ""
-            name = heading.isEmpty ? orbitText("Yılbaşı", "New Year") : heading
             guard let year = Calendar.autoupdatingCurrent.dateInterval(of: .year, for: now)?.end else { return nil }
             date = ClockMath.timestamp(tile.options["pTarget"]).map { Date(timeIntervalSince1970: $0) } ?? year
+            name = PersonalDateModel.heading(tile.options["pHeading"] ?? "", target: date, calendar: Calendar(identifier: .gregorian), english: OrbitLanguage.english)
         } else {
             guard tile.panel == nil, let target = ClockDeadline.target(tile.options, now: now, preview: false) else { return nil }
             let title = (tile.options["title"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
