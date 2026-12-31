@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import WidgetKit
 
 /// The file that Orbit writes for its widgets, seen from their sandbox.
 enum WidgetFile {
@@ -8,19 +9,33 @@ enum WidgetFile {
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
         return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(WidgetFeed.folder, isDirectory: true).appendingPathComponent(WidgetFeed.file)
     }
-    static func read() -> WidgetFeed? { WidgetFeed.read(try? Data(contentsOf: url)) }
+    static func read() -> WidgetFeed? {
+        var feed = WidgetFeed.read(try? Data(contentsOf: url))
+        if let stamp, let unanswered, abs(stamp.timeIntervalSince(unanswered)) < 0.001 { feed?.closed = true }
+        return feed
+    }
     static var stamp: Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+    /// The state of the file at which nobody answered. Orbit did not say goodbye
+    /// then. Its next start writes the file anew and ends this.
+    static var unanswered: Date? {
+        get { UserDefaults.standard.object(forKey: "Orbit.Widgets.Unanswered") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "Orbit.Widgets.Unanswered") }
+    }
 }
 
 extension WidgetOrder {
     /// Waits a moment for the answer, so that the widget shows it at once.
     func send() async {
         let before = WidgetFile.stamp
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
+        for word in [name, Self.call] {
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(word as CFString), nil, nil, true)
+        }
         for _ in 0..<15 {
             try? await Task.sleep(for: .milliseconds(100))
             if WidgetFile.stamp != before { return }
         }
+        WidgetFile.unanswered = before
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

@@ -68,15 +68,6 @@ final class StudyTopics {
         for(var part:pieces)sums.merge(id(part.topic()),new Share(part.topic(),part.net()),(a,b)->new Share(a.topic(),a.net()+b.net()));
         return List.copyOf(sums.values());
     }
-    /** Labels show whole minutes below their sum. Rounding each one down would lose
-     * a minute or two, so the parts closest to a full minute receive them. */
-    static List<Share> rounded(List<Share> shares){
-        long[] minutes=shares.stream().mapToLong(share->share.net()/60000).toArray();
-        long missing=shares.stream().mapToLong(Share::net).sum()/60000-LongStream.of(minutes).sum();
-        IntStream.range(0,minutes.length).boxed().sorted(Comparator.comparingLong(i->-(shares.get(i).net()%60000)))
-            .limit(missing).forEach(i->minutes[i]++);
-        return IntStream.range(0,minutes.length).mapToObj(i->minutes[i]>0?new Share(shares.get(i).topic(),minutes[i]*60000):shares.get(i)).toList();
-    }
 
     /** A topic gets its colour the first time it is studied and keeps it. A new
      * topic takes the first colour that is free or whose topic has rested for two

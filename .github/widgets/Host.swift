@@ -38,7 +38,11 @@ import AppKit
 }
 /// What macOS tells the app after a click beside the buttons.
 @MainActor final class Clicks: NSObject, NSApplicationDelegate {
-    func application(_ application: NSApplication, open urls: [URL]) { host?.note("opened with \(urls.map(\.absoluteString)), kind \(urls.first.flatMap(SystemWidget.init(link:))?.rawValue ?? "none")") }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        host?.note("opened with \(urls.map(\.absoluteString)), kind \(urls.first.flatMap(SystemWidget.init(link:))?.rawValue ?? "none"), active \(NSApp.isActive)")
+        if let order = urls.first.flatMap(WidgetOrder.init(link:)) { host?.obey(order) }
+    }
+    func applicationWillTerminate(_ notification: Notification) { host?.bridge.leave(); host?.note("quit") }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { host?.note("reopened"); return true }
 }
 let app = NSApplication.shared

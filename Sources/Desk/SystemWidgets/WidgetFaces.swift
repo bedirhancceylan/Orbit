@@ -6,10 +6,14 @@ import WidgetKit
 private struct Figure: View {
     let text: Text
     let size: CGFloat
-    init(_ value: String, _ size: CGFloat) { text = Text(verbatim: value); self.size = size }
-    init(_ text: Text, _ size: CGFloat) { self.text = text; self.size = size }
+    /// A running time keeps its width. A number that stands still begins where
+    /// the words below it begin.
+    let steady: Bool
+    init(_ value: String, _ size: CGFloat, steady: Bool = true) { self.init(Text(verbatim: value), size, steady: steady) }
+    init(_ text: Text, _ size: CGFloat, steady: Bool = true) { self.text = text; self.size = size; self.steady = steady }
     var body: some View {
-        text.font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+        let font = Font.system(size: size, weight: .bold, design: .rounded)
+        text.font(steady ? font.monospacedDigit() : font).lineLimit(1).minimumScaleFactor(0.55)
     }
 }
 
@@ -43,24 +47,41 @@ private struct RingShare: View {
     }
 }
 
+/// Gives Orbit an order. A button reaches only an Orbit that runs. While it is
+/// closed the same place is a link that opens it with the order.
+private struct OrderButton<Intent: AppIntent, Label: View>: View {
+    let order: WidgetOrder
+    let intent: Intent
+    @ViewBuilder let label: () -> Label
+    @Environment(\.widgetWay) private var way
+    var body: some View {
+        switch way {
+        case .buttons: Button(intent: intent, label: label).buttonStyle(.plain)
+        case .links: Link(destination: order.link, label: label)
+        case .whole: label()
+        }
+    }
+}
+
 /// A button in the shape that the cards use.
-private struct Pill<Order: AppIntent>: View {
+private struct Pill<Intent: AppIntent>: View {
     let title: String
     let symbol: String
-    let order: Order
+    let order: WidgetOrder
+    let intent: Intent
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         // Behind another app macOS draws a widget in one colour. A filled shape
         // would swallow its own label there.
         let filled = mode == .fullColor
-        Button(intent: order) {
+        OrderButton(order: order, intent: intent) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .bold))
                 Text(verbatim: title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(filled ? Color.rgb(0x06211C) : .white).frame(maxWidth: .infinity).frame(height: 32)
             .background(filled ? WidgetInk.nova : .white.opacity(0.2), in: Capsule())
-        }.buttonStyle(.plain)
+        }
     }
 }
 
@@ -163,8 +184,8 @@ struct StudyWidgetFace: View {
                     }
                     Spacer(minLength: 8)
                     if let share = feed.share(now) {
-                        RingShare(share: share, line: 6).frame(width: 50, height: 50)
-                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13) }
+                        RingShare(share: share, line: 5).frame(width: 56, height: 56)
+                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13).padding(.horizontal, 9) }
                     }
                 }
                 WeekBars(feed: feed, now: now).padding(.top, 12)
@@ -232,19 +253,19 @@ struct NovaWidgetFace: View {
                 Spacer(minLength: 4)
                 ProgressView(timerInterval: ends.addingTimeInterval(-max(1, session.total))...ends, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                     .tint(WidgetInk.nova).padding(.bottom, 6)
-                Pill(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: HoldNovaIntent(paused: false))
+                Pill(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
             } else {
                 Figure(String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60), 34)
                 Spacer(minLength: 4)
                 ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(.white.opacity(0.5)).padding(.bottom, 6)
-                Pill(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: HoldNovaIntent(paused: true))
+                Pill(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true))
             }
         } else {
             Caption(text: "Nova", color: WidgetInk.nova).frame(height: 18)
             Figure(OrbitFormat.current.minutes(feed.minutes), 34)
             Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet)
             Spacer(minLength: 4)
-            Pill(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: StartNovaIntent(nil))
+            Pill(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
     }
     @ViewBuilder private var side: some View {
@@ -261,14 +282,14 @@ struct NovaWidgetFace: View {
             VStack(alignment: .leading, spacing: 6) {
                 Caption(text: orbitText("Konuyla başlat", "Start with a topic")).frame(height: 18)
                 ForEach(Array(feed.recent.prefix(3).enumerated()), id: \.offset) { index, topic in
-                    Button(intent: StartNovaIntent(index)) {
+                    OrderButton(order: .start(index), intent: StartNovaIntent(index)) {
                         HStack(spacing: 0) {
                             TopicName(topic: topic)
                             Spacer(minLength: 4)
                             Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(WidgetInk.quiet)
                         }
                         .padding(.horizontal, 10).frame(height: 30).background(.white.opacity(0.1), in: Capsule())
-                    }.buttonStyle(.plain)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -323,7 +344,7 @@ struct TasksWidgetFace: View {
     private func name(_ task: WidgetFeed.Task) -> String { task.title.isEmpty ? orbitText("Anımsatıcı", "Reminder") : task.title }
     private func row(_ task: WidgetFeed.Task) -> some View {
         HStack(spacing: 9) {
-            if task.own { Button(intent: ToggleTaskIntent(task.id)) { mark(task) }.buttonStyle(.plain) } else { mark(task) }
+            if task.own { OrderButton(order: .task(task.id), intent: ToggleTaskIntent(task.id)) { mark(task) } } else { mark(task) }
             Text(verbatim: name(task)).font(.system(size: 14, weight: .semibold)).strikethrough(task.done).foregroundStyle(task.done ? WidgetInk.quiet : .white).lineLimit(1)
             Spacer(minLength: 6)
             Text(verbatim: task.course).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).layoutPriority(1)
@@ -367,7 +388,7 @@ struct LimitsWidgetFace: View {
                 Caption(text: limit.name, color: WidgetInk.rose)
                 Spacer(minLength: 4)
                 // An old reading says so instead of pretending to be live.
-                if now.timeIntervalSince(limit.read) >= 900 { Text(verbatim: OrbitFormat.current.time(limit.read)).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
+                if now.timeIntervalSince(limit.read) >= WidgetFeed.Limit.fresh { Text(verbatim: OrbitFormat.current.time(limit.read)).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
             }
             Spacer(minLength: 6)
             HStack(spacing: 18) {
@@ -441,7 +462,7 @@ struct CountdownWidgetFace: View {
             Text(verbatim: target.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(WidgetInk.sand).lineLimit(2).minimumScaleFactor(0.85)
             Spacer(minLength: 4)
             if days(target) > 0 {
-                Figure("\(days(target))", 50)
+                Figure("\(days(target))", 50, steady: false)
                 Text(verbatim: orbitText("gün", days(target) == 1 ? "day" : "days") + " " + hours(target)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             } else {
                 Figure(Text(timerInterval: now...target.date, countsDown: true), 32)

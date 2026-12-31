@@ -10,10 +10,18 @@ extension Desktop {
         }
         widgets = bridge
         refreshWidgets()
-        if let kind = widgetToOpen {
-            widgetToOpen = nil
-            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.open(kind) } }
-        }
+        guard let (link, moment) = widgetRequest else { return }
+        widgetRequest = nil
+        // A long welcome may lie in between. Then nobody expects it any more.
+        guard Date.now.timeIntervalSince(moment) < 30 else { return }
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.answer(link) } }
+    }
+    /// macOS hands over a click on a widget. An order starts a closed Orbit
+    /// quietly, a click beside the buttons opens what stands behind the widget.
+    @MainActor func answer(_ link: URL) {
+        if !hasStarted { widgetRequest = (link, .now) }
+        else if let order = WidgetOrder(link: link) { obey(order) }
+        else if let kind = SystemWidget(link: link) { open(kind) }
     }
     @MainActor func refreshWidgets() {
         guard let widgets, hasStarted, !quitting, failure == nil else { return }
@@ -49,7 +57,6 @@ extension Desktop {
     /// A click beside the buttons of a widget opens what stands behind it: the
     /// history of today, the card, or the place in the catalog to add it.
     @MainActor func open(_ kind: SystemWidget) {
-        guard hasStarted else { widgetToOpen = kind; return }
         guard !quitting else { return }
         if let admissionWindow { admissionWindow.makeKeyAndOrderFront(nil); return }
         if kind == .study { showFocusHistory(on: focus.now()) }

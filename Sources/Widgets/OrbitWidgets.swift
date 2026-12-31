@@ -42,17 +42,16 @@ private struct OrbitSheet<Face: View, Ground: View>: View {
     @ViewBuilder let ground: () -> Ground
     @Environment(\.widgetFamily) private var family
 
+    private var space: WidgetSpace { family == .systemSmall ? .small : family == .systemLarge ? .large : .medium }
     var body: some View {
         Group {
-            if let feed = entry.feed {
-                face(feed, family == .systemSmall ? .small : family == .systemLarge ? .large : .medium)
-            } else { WidgetWelcome() }
+            if let feed = entry.feed { face(feed, space).environment(\.widgetWay, .of(feed, space)) } else { WidgetWelcome() }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark)
         // A date that counts by itself would speak the language of the Mac.
         .environment(\.locale, OrbitFormat.current.locale)
         .containerBackground(for: .widget) { ground() }
-        .widgetURL(kind.link)
+        .widgetURL(kind.address(entry.feed, space))
     }
 }
 

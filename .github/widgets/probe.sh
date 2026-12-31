@@ -12,7 +12,7 @@ for tool in Look Hand; do xcrun swiftc -swift-version 5 "$here/$tool.swift" -o "
 look(){ "$work/Look" "$@"; }; hand(){ "$work/Hand" "$@"; }; shot(){ screencapture -x "$out/$1.png" 2>/dev/null; }
 step(){ printf '\n== %s\n' "$*"; }
 id=local.kiyi.desktop register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-diary="$HOME/orbit-orders.txt" installed=/Applications/Orbit.app
+diary="$HOME/orbit-orders.txt" installed=/Applications/Orbit.app sheet=
 build(){ # NUMBER
     local app="$work/$1/Orbit.app"
     mkdir -p "$app/Contents/MacOS"
@@ -34,18 +34,18 @@ gallery(){ # NAME: the fourth line of the menu of the desktop, from the first em
     for point in "900 430" "740 430" "560 640" "900 640" "420 700"; do
         read -r x y <<< "$point"
         hand right $x $y; sleep 1.5; shot "$1-menu"; hand click $((x+79)) $((y+93))
-        for _ in 1 2 3 4 5; do sleep 1; look NotificationCenter find widget-add-sheet-done > /dev/null && { echo "the gallery is open, from $point"; return 0; }; done
+        for _ in 1 2 3 4 5; do sleep 1; sheet="$(look NotificationCenter find widget-add-sheet-done)" && { echo "the gallery is open, from $point"; return 0; }; done
         hand key 53; sleep 0.5
     done
     echo 'the gallery did not open'; return 1
 }
 search(){ local place; place="$(look NotificationCenter find AXSearchField)" && hand click $place; sleep 1; hand type Orbit; sleep 4; }
-add(){ # KIND FAMILY: scrolls until the picture is in sight, then clicks it
-    local name="$id.widgets:$1:$2" place y n
+add(){ # KIND FAMILY: scrolls until the picture is in sight, then clicks it. Measured from the Done button, a small screen has a small gallery.
+    local name="$id.widgets:$1:$2" place y n x=$(( ${sheet% *} - 340 )) end="${sheet#* }"
     for n in 1 2 3 4 5 6 7 8 9; do
-        place="$(look NotificationCenter find "$name")" || { look NotificationCenter show "$name" || hand wheel 1070 800 -6; sleep 1; continue; }
+        place="$(look NotificationCenter find "$name")" || { look NotificationCenter show "$name" || hand wheel $x $((end-240)) -6; sleep 1; continue; }
         y="${place#* }"
-        if (( y < 600 )); then hand wheel 1070 800 5; elif (( y > 970 )); then hand wheel 1070 800 -5
+        if (( y < end-445 )); then hand wheel $x $((end-240)) 5; elif (( y > end-80 )); then hand wheel $x $((end-240)) -5
         else hand click $place; sleep 1; echo "added $1 $2 at $place"; return; fi
         sleep 0.5
     done
@@ -63,16 +63,19 @@ ls -la "$HOME/Library/Application Support/KiyiDesktop/Widgets"
 step gallery; gallery 01 && search; shot 02-search
 look NotificationCenter dump > "$out/02-search.txt" 2>&1; grep -o "$id.widgets:[a-z]*:[A-Za-z]*" "$out/02-search.txt" | sort -u
 look NotificationCenter show "$id.widgets:day:systemSmall"; sleep 1; shot 03-search-end
-step add; for item in 'study systemMedium' 'nova systemMedium' 'tasks systemMedium' 'limits systemMedium' 'day systemSmall' 'countdown systemSmall' 'nova systemSmall' 'study systemSmall' 'limits systemSmall' 'study systemLarge' 'day systemLarge'; do add $item; done
+step add; items=('nova systemMedium' 'tasks systemMedium' 'countdown systemSmall' 'study systemSmall')
+(( ${sheet#* } < 900 )) || items+=('study systemMedium' 'limits systemMedium' 'day systemSmall' 'nova systemSmall' 'limits systemSmall' 'study systemLarge' 'day systemLarge')
+for item in "${items[@]}"; do add $item; done
 shot 04-added; close; shot 05-desktop; look NotificationCenter dump > "$out/05-desktop.txt" 2>&1
 step 'buttons'; press 'CS 310'; shot 06-started; press Duraklat; shot 07-paused; press 'Sürdür'; press Tamamla; shot 08-resumed
 step 'a click beside the buttons'; place="$(look NotificationCenter find 'Tez savunması')" || place="$(look NotificationCenter find 'Bitirme sunumu')"; [[ -n "$place" ]] && hand click $place; sleep 3; cat "$diary"
 step 'behind a window'; open -a TextEdit; sleep 3; hand drag 520 94 1500 300; sleep 3; shot 09-behind; pkill -x TextEdit; osascript -e 'tell application "Finder" to activate'; sleep 2
 step 'an update in English'; install 2 --english; sleep 3; killall chronod; sleep 9; shot 10-english; look NotificationCenter dump > "$out/10-english.txt" 2>&1; grep -ciE 'Today|Resume|Pause' "$out/10-english.txt"
-step 'without Orbit'; pkill -x Orbit; sleep 1; press Pause; shot 11-closed
+step 'a button while Orbit is closed'; : > "$diary"; osascript -e 'tell application "Orbit" to quit'; sleep 6; pgrep -lx Orbit; shot 11-closed; press Start; sleep 6; pgrep -lx Orbit; shot 12-reopened; cut -c1-160 "$diary"
+step 'a button after a crash'; : > "$diary"; pkill -9 -x Orbit; sleep 2; press Pause; sleep 4; shot 13-unanswered; press Pause; sleep 6; pgrep -lx Orbit; shot 14-recovered; cut -c1-160 "$diary"
 step 'a downloaded app, already allowed'
 xattr -r -w com.apple.quarantine "00c1;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$installed"; "$register" -f -R "$installed"; killall chronod; sleep 2; open "$installed"; sleep 8; pgrep -lx Orbit || echo 'does not run'
-gallery 12 && search; shot 12-downloaded; look NotificationCenter dump 2>&1 | grep -o "$id.widgets:[a-z]*:[A-Za-z]*" | sort -u | wc -l; close
+gallery 15 && search; shot 15-downloaded; look NotificationCenter dump 2>&1 | grep -o "$id.widgets:[a-z]*:[A-Za-z]*" | sort -u | wc -l; close
 step system; log show --last 9m --style compact --predicate '(process == "chronod" OR process == "OrbitWidgets" OR process == "linkd" OR process == "sandboxd" OR process == "kernel") AND eventMessage CONTAINS[c] "kiyi"' 2>/dev/null | cut -c1-420 > "$out/system.log"
 grep -iE 'deny|denied|crash|exceeded|fail' "$out/system.log" | head -30; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i orbit
 pkill -x Orbit

@@ -8,7 +8,7 @@ import notify
 @MainActor final class WidgetBridge {
     let file: URL
     private(set) var feed: WidgetFeed?
-    private var tokens: [Int32] = [], orders: [WidgetOrder] = []
+    private var tokens: [Int32] = [], orders: [WidgetOrder] = [], call: Int32 = NOTIFY_TOKEN_INVALID
     private let reload: (SystemWidget) -> Void
     var obey: (WidgetOrder) -> Void = { _ in }
     var readings: AnyCancellable?
@@ -24,8 +24,9 @@ import notify
     init(folder: URL, reload: @escaping (SystemWidget) -> Void) {
         file = folder.appendingPathComponent(WidgetFeed.file)
         self.reload = reload
+        notify_register_dispatch(WidgetOrder.call, &call, .main) { [weak self] _ in MainActor.assumeIsolated { self?.answer() } }
     }
-    deinit { tokens.forEach { notify_cancel($0) } }
+    deinit { (tokens + [call]).forEach { notify_cancel($0) } }
 
     func publish(_ next: WidgetFeed) {
         let old = feed?.at(next.written), changed = SystemWidget.allCases.filter { !$0.same(old, next) }
@@ -33,6 +34,14 @@ import notify
         feed = next
         listen(WidgetOrder.all(next))
         changed.forEach(reload)
+    }
+    /// A new date on the file tells a widget that Orbit is there.
+    private func answer() { try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path) }
+    /// The last words before Orbit quits.
+    func leave() {
+        guard var last = feed else { return }
+        last.closed = true
+        publish(last)
     }
     private func write(_ data: Data) -> Bool {
         let files = FileManager.default, folder = file.deletingLastPathComponent()

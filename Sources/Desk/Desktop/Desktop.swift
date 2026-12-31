@@ -493,7 +493,9 @@ final class DeskPanel: NSPanel {
             }
             m.command(orbitText("Sıfırla","Reset")) { [weak tile] in
                 guard let tile else { return }
-                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) } else { tile.reset() }
+                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) }
+                // An ended Nova keeps its topic for the next session, like its own button.
+                else if tile.desktop?.resetGap(tile) != true { tile.reset() }
             }
         }
         let styles = m.child(orbitText("Görünüm","Appearance"))
@@ -596,8 +598,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var hasStarted=false
     /// The widgets in the gallery of macOS, if this build has them.
     var widgets:WidgetBridge?
-    /// Orbit was started by a click on a widget.
-    var widgetToOpen:SystemWidget?
+    /// A click on a widget that came before the desktop was ready.
+    var widgetRequest:(link:URL,moment:Date)?
     var sequence=0
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
@@ -654,6 +656,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
         startReleaseChecks()
+        let ordered=widgetRequest.flatMap{WidgetOrder(link:$0.link)} != nil
         startWidgets()
         iconProtection.start(self)
         marquee.start(self)
@@ -688,7 +691,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         tick()
         let request=NSAppleEventManager.shared().currentAppleEvent
-        if !Self.backgroundLaunch(request) {
+        if !Self.backgroundLaunch(request) && !ordered {
             show(animateLaunch:!firstRun)
         }
     }
@@ -815,7 +818,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         return true
     }
     func application(_ application:NSApplication,open urls:[URL]) {
-        if let kind=urls.first.flatMap(SystemWidget.init(link:)) {MainActor.assumeIsolated {open(kind)}}
+        if let link=urls.first {MainActor.assumeIsolated {answer(link)}}
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
@@ -848,6 +851,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         if !discardOnQuit {flush()}
+        // An update opens Orbit again at once. Its widgets keep their buttons.
+        MainActor.assumeIsolated {if releaseState?.installing != true {widgets?.leave()}}
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()

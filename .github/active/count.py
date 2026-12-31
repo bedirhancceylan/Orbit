@@ -77,9 +77,9 @@ Orbit her dönem için bir kez, içinde yalnızca `Orbit` yazan küçük bir dos
 
 Son güncelleme: {now:%d.%m.%Y %H:%M} UTC · Günler, haftalar ve aylar UTC'ye göredir.
 
-Sayı yaklaşıktır. Aynı kişinin iki bilgisayarı iki kurulum sayılır, çevrimdışı kalan kurulum o gün sayılmaz, dosyayı elle indirmek sayıyı artırır. GitHub, her indirmede olduğu gibi isteğin geldiği IP adresini kendi sunucusunda görür, bu tabloda yalnızca sayı bulunur.
+Sayı yaklaşıktır. Aynı kişinin iki bilgisayarı iki kurulum sayılır, çevrimdışı kalan kurulum o gün sayılmaz, dosyayı elle indirmek sayıyı artırır. GitHub aynı internet adresinden birkaç saniye içinde gelen istekleri bir kez sayar, bu yüzden aynı ağda aynı anda açılan kurulumlar eksik görünebilir. GitHub, her indirmede olduğu gibi isteğin geldiği IP adresini kendi sunucusunda görür, bu tabloda yalnızca sayı bulunur.
 
-**English** · This is not a version. Orbit asks for one tiny file per day, week and month that only contains the word Orbit, and GitHub counts the requests. The request holds no person, account or device number. It can be turned off in Settings → Privacy. The number is approximate: two computers of one person count as two, a day offline is not counted and a manual download adds to it. GitHub sees the IP address of a request on its own servers, as with every download. This table only has numbers.
+**English** · This is not a version. Orbit asks for one tiny file per day, week and month that only contains the word Orbit, and GitHub counts the requests. The request holds no person, account or device number. It can be turned off in Settings → Privacy. The number is approximate: two computers of one person count as two, a day offline is not counted and a manual download adds to it. GitHub counts requests that come from one internet address within a few seconds once, so installations that start together on one network can be missing. GitHub sees the IP address of a request on its own servers, as with every download. This table only has numbers.
 """
 
 

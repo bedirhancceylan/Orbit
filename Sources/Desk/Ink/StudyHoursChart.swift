@@ -71,7 +71,7 @@ struct StudyHoursChart: View {
     /// Every topic of the hour, and all timers if there were others.
     static func value(_ hour: StudyHour) -> String {
         if hour.future { return orbitText("Henüz başlamadı", "Upcoming") }
-        let shares = StudyShare.rounded(StudyShare.of(hour.pieces))
+        let shares = StudyShare.of(hour.pieces)
         let study = shares.contains { $0.topic != nil }
             ? shares.map { StudyTopic.title($0.topic) + " " + StudyTime.text($0.seconds) }.joined(separator: " · ") : StudyTime.text(hour.study)
         guard let total = hour.total, total - hour.study >= 1 else { return study }
@@ -80,7 +80,7 @@ struct StudyHoursChart: View {
     /// What the bubble has room for. The two longest topics keep their names,
     /// VoiceOver reads the whole hour.
     static func brief(_ hour: StudyHour, calendar: Calendar) -> [StudyBubble.Part] {
-        let shares = StudyShare.rounded(StudyShare.of(hour.pieces)), span = range(hour, calendar: calendar)
+        let shares = StudyShare.of(hour.pieces), span = range(hour, calendar: calendar)
         guard !hour.future, shares.contains(where: { $0.topic != nil }) else { return [.figure(span + " · " + value(hour))] }
         let longest = Set(shares.sorted { $0.seconds > $1.seconds }.prefix(2).map(\.id))
         var parts: [StudyBubble.Part] = [.figure(span.replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: " – ", with: "–"))]

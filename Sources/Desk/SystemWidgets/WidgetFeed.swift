@@ -46,6 +46,9 @@ struct WidgetFeed: Codable, Equatable {
             var left: Double?
             var reset: Date?
         }
+        /// A younger reading counts as new. An older one shows its time. macOS
+        /// allows only so many new pictures a day, so this is not shorter.
+        static let fresh: TimeInterval = 1800
         var name: String
         var windows: [Window]
         var read: Date
@@ -69,6 +72,8 @@ struct WidgetFeed: Codable, Equatable {
     var tasks: [Task] = []
     var limits: [Limit] = []
     var targets: [Target] = []
+    /// Orbit has quit. Nobody hears a button then, so a widget has links instead.
+    var closed: Bool?
 
     static func read(_ data: Data?) -> WidgetFeed? {
         guard let data, data.count <= limit else { return nil }
@@ -135,6 +140,9 @@ extension WidgetFeed {
     }
 }
 
+/// Room inside a system widget. macOS decides the exact points of each family.
+enum WidgetSpace: String, CaseIterable { case small, medium, large }
+
 /// One widget in the gallery of macOS.
 enum SystemWidget: String, CaseIterable, Codable {
     case study, nova, tasks, limits, countdown, day
@@ -152,10 +160,21 @@ enum SystemWidget: String, CaseIterable, Codable {
     }
     /// A click beside the buttons brings Orbit forward with this address. macOS
     /// hands it to the app of the widget. No other app can open it.
-    var link: URL { URL(string: "orbit-widget:" + rawValue)! }
+    var link: URL { Self.link(rawValue) }
     init?(link: URL) {
-        guard link.scheme == "orbit-widget", let kind = Self(rawValue: String(link.absoluteString.dropFirst("orbit-widget:".count))) else { return nil }
+        guard let kind = Self.words(link).flatMap(Self.init(rawValue:)) else { return nil }
         self = kind
+    }
+    /// Where a click beside the buttons leads. A small widget has room for one
+    /// link only, so while Orbit is closed all of it stands for the button of Nova.
+    func address(_ feed: WidgetFeed?, _ space: WidgetSpace) -> URL {
+        guard self == .nova, space == .small, let feed, feed.closed == true, let order = WidgetOrder.all(feed).first else { return link }
+        return order.link
+    }
+    static func link(_ words: String) -> URL { URL(string: "orbit-widget:" + words)! }
+    static func words(_ link: URL) -> String? {
+        let text = link.absoluteString
+        return text.hasPrefix("orbit-widget:") ? String(text.dropFirst("orbit-widget:".count)) : nil
     }
 
     /// Whether it would draw the same picture from both feeds. Two readings of a
@@ -172,12 +191,12 @@ enum SystemWidget: String, CaseIterable, Codable {
         }
         switch self {
         case .study: return old.goal == new.goal && session && old.days.count == new.days.count && zip(old.days, new.days).allSatisfy(same)
-        case .nova: return old.minutes == new.minutes && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
-        case .tasks: return old.tasks == new.tasks
+        case .nova: return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
+        case .tasks: return (old.closed == true) == (new.closed == true) && old.tasks == new.tasks
         case .limits:
             return old.limits.count == new.limits.count && zip(old.limits, new.limits).allSatisfy { a, b in
                 // An unchanged reading only has to prove from time to time that it is new.
-                a.name == b.name && near(a.read.timeIntervalSince(b.read), 0, 600) && a.windows.count == b.windows.count && zip(a.windows, b.windows).allSatisfy {
+                a.name == b.name && near(a.read.timeIntervalSince(b.read), 0, WidgetFeed.Limit.fresh - 300) && a.windows.count == b.windows.count && zip(a.windows, b.windows).allSatisfy {
                     $0.minutes == $1.minutes && $0.left.map { $0.rounded() } == $1.left.map { $0.rounded() } &&
                         ($0.reset == $1.reset || near($0.reset?.timeIntervalSince($1.reset ?? .distantPast) ?? .infinity, 0, 60))
                 }
@@ -202,7 +221,7 @@ enum SystemWidget: String, CaseIterable, Codable {
         case .nova: later = ends.map { [$0] } ?? []
         case .tasks: later = [midnight]
         case .limits:
-            for limit in feed?.limits ?? [] { later += limit.windows.compactMap(\.reset) + [limit.read + 900] }
+            for limit in feed?.limits ?? [] { later += limit.windows.compactMap(\.reset) + [limit.read + WidgetFeed.Limit.fresh] }
         case .countdown:
             let next = (feed?.targets ?? []).filter { $0.date > now }
             later = next.prefix(1).map(\.date) + (1...24).compactMap { calendar.date(byAdding: .hour, value: $0, to: now) }
@@ -221,13 +240,34 @@ enum WidgetOrder: Equatable {
     case pause, resume
     case task(UUID)
 
-    var name: String {
-        let base = "local.kiyi.desktop.widget."
+    private var words: String {
         switch self {
-        case .start(let topic): return base + "start" + (topic.map { ".\($0)" } ?? "")
-        case .pause: return base + "pause"
-        case .resume: return base + "resume"
-        case .task(let id): return base + "task." + id.uuidString
+        case .start(let topic): return "start" + (topic.map { ".\($0)" } ?? "")
+        case .pause: return "pause"
+        case .resume: return "resume"
+        case .task(let id): return "task." + id.uuidString
+        }
+    }
+    var name: String { "local.kiyi.desktop.widget." + words }
+    /// Follows every order. A running Orbit always answers it, also when the
+    /// order came too late to change anything.
+    static let call = "local.kiyi.desktop.widget.hello"
+    /// The same order as an address, for an Orbit that has to be started first.
+    var link: URL { SystemWidget.link(words) }
+    init?(link: URL) {
+        guard let words = SystemWidget.words(link) else { return nil }
+        let parts = words.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        switch (parts[0], parts.count) {
+        case ("start", 1): self = .start(nil)
+        case ("start", 2):
+            guard let index = Int(parts[1]), index >= 0 else { return nil }
+            self = .start(index)
+        case ("pause", 1): self = .pause
+        case ("resume", 1): self = .resume
+        case ("task", 2):
+            guard let id = UUID(uuidString: parts[1]) else { return nil }
+            self = .task(id)
+        default: return nil
         }
     }
     /// Everything a feed offers.

@@ -22,12 +22,13 @@ Orbit’in kaç kurulumda açık olduğunu yalnızca bir sayı olarak görebilme
 
 - Her internet isteğinde olduğu gibi GitHub, isteğin geldiği IP adresini kendi sunucusunda görür. Proje sahibi kişileri, IP adreslerini veya kurulumları göremez, yalnızca toplam sayıyı görür.
 - Sonuç yaklaşıktır. Aynı kişinin iki bilgisayarı iki kurulum sayılır. Çevrimdışı kalan kurulum o gün sayılmaz. Dosyayı elle indirmek sayıyı artırır. Günler, haftalar ve aylar UTC’ye göredir.
+- GitHub aynı internet adresinden birkaç saniye içinde gelen istekleri bir kez sayar. 31 Aralık 2026’da tek adresten beş saniyede gönderilen beş istek bir, birer dakika arayla gönderilenler ayrı sayıldı. Yurt, okul veya ev gibi bir ağda aynı anda açılan kurulumlar bu yüzden eksik görünebilir.
 - Mac’te **Uygulamalar** klasöründeki Orbit, Windows’ta ise yayımlanan paketten çıkardığın veya taşınabilir klasörden açtığın Orbit katılır. Geliştirme, test ve önizleme sürümleri ile güncelleme provaları hiç katılmaz.
 - **Ayarlar → Gizlilik → Etkin kurulum sayımına katıl** seçeneğini kapatınca istek gönderilmez. Yol Mac’te ve Windows’ta aynıdır.
 
 Dosyaları ve özeti `.github/active/count.py` hazırlar. Ayrı bir sunucu, çerez veya ücretli hizmet yoktur. Depoda 60 gün hiçbir değişiklik olmazsa GitHub zamanlanmış görevi durdurur. O zaman **Actions → Orbit active installations → Enable workflow** ile yeniden açılır. Dosyalar 60 gün önceden hazır olduğu için bu sürede sayım sürer.
 
-**English** · Releases from GitHub ask for one tiny file per day, week and month, named after that period. It only contains the word Orbit. GitHub counts the requests and the project owner sees only a number. No name, account, device number, version, language or setting is sent, nor what you do in Orbit. GitHub sees the IP address of the request on its own servers, as with every download. The number is approximate: two computers of one person count as two, a day offline is not counted and a manual download adds to it. Turn it off in **Settings → Privacy → Take part in the count of active installations**, on Mac and Windows.
+**English** · Releases from GitHub ask for one tiny file per day, week and month, named after that period. It only contains the word Orbit. GitHub counts the requests and the project owner sees only a number. No name, account, device number, version, language or setting is sent, nor what you do in Orbit. GitHub sees the IP address of the request on its own servers, as with every download. The number is approximate: two computers of one person count as two, a day offline is not counted and a manual download adds to it. GitHub counts requests that come from one internet address within a few seconds once, so installations that start together on one network can be missing. Turn it off in **Settings → Privacy → Take part in the count of active installations**, on Mac and Windows.
 
 ## İsteğe bağlı bağlantılar
 
