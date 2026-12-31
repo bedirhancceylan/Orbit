@@ -34,9 +34,9 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | Ders | Pomodoro, Kronometre, Kum saati, Not, Okuma listesi, Anımsatıcılar, Molalar, Hesap makinesi |
 | Kampüs | Anımsatıcılar, Takvim, Dünya haritası, Polen, Not |
 | Günlük | Takvim, Anımsatıcılar, Hava durumu, Hava kalitesi, Yağış radarı, Haberler, Akıllı ev |
-| [Saat ve sayaç](Showcase/assets/screens/katalog-saat-ve-sayac.webp) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
+| Saat ve sayaç | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
-| [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
+| Geliştirme | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Site yanıtı, Terminal, Metin karşılaştır |
 | Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |
@@ -68,7 +68,7 @@ Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Des
 | 16 | Desk · `mac` · Kare | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
 | 17 | Rain Radar · `radar` · Kare | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
 | 18 | Storage · `disks` · Yatay | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
-| 19 | CPU & Memory · `activity` · Kare | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek dağılımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
+| 19 | CPU & Memory · `activity` · Kare | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek kullanımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
 | 20 | Calendar · `calendar` · Kare | Yerel Gregoryen takvim, pazartesi başlangıcı. | Gün ve ay seçimi, bugüne dönüş. **Sıradaki ve Teslimler** modunda el ile kayıt, yerel ICS dosyası ve izinli EventKit okuma var. |
 | 21 | Clipboard · `clipboard` · Yatay | Başlangıçta kapalı. | Onaydan sonra kopyalanan son iki metin bellekte tutulur. Durdurunca silinir. Hassas içerik filtresi her metni tanıyamaz. |
 | 22 | Devices · `ports` · Kare | Bu Mac’te güç, USB, ekran ve bağlı birimler. | 10 saniyede bir veya elle yenileme. Dörtten fazla kayıt için sayfalama. Fiziksel boş port sayısı tahmin edilmez. |
@@ -104,10 +104,10 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | Everyday | 10 | [Saat, Sade saat, Takvim](Clock.md), [Anımsatıcılar, Müzik](Work.md), [Hava durumu, Hava kalitesi, Yağış radarı](Data.md), [Haberler ve Ses aygıtları](System.md). Takvim ve Anımsatıcılar EventKit izniyle, oynatıcı Apple Events ile çalışır. Core Audio cihaz ve düzey seçimi sunar. Uygulama başına ses mikseri yoktur. |
 | [System and monitoring](System.md) | 14 | **Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, GitHub, Hız testi.** Pil gücü net batarya gücüdür. Sıcaklık kartı Mac’in paylaştığı pil, işlemci ve grafik sensörlerini gösterir. Uygulama süresi takip başlatıldıktan sonrasını sayar. Fan hızı sıcaklık kartının ayrıntısındadır. |
 | [Workspace](Work.md) | 9 | **Not, Günün sözü, Fotoğraflar, Uygulamalar, Kestirmeler, Akıllı ev, [Web sayfası](System.md), Git projesi, Okuma listesi.** Ev sahneleri mevcut Kestirmeler üzerinden çalışır. Git yerel durumu okur. Web görünümünde JavaScript ve gezinme kapalıdır. |
-| [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati İngilizcedir. Dünya saati 12 bölgeye kadar destekler. |
+| [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati Türkçe ve İngilizce yazar. Dünya saati 12 bölgeye kadar destekler. |
 | [Wellbeing](Clock.md) | 4 | **Molalar, Nefes, Su ve [Polen](Data.md).** İlk üçü kullanıcının başlattığı yerel oturumlardır. Sağlık hizmetlerinden veri almazlar. Polen tahmini konuma ve mevsime bağlıdır. |
 | [Tools and data](Work.md) | 15 | **Pano, Dosya rafı, Klasör, Çöp Sepeti, Hesap makinesi, Birim çevirici, [Döviz, Hisse, Kripto](Data.md), Parola üreteci, Araç kutusu, Dosya araçları, Gelir, Terminal, Metin karşılaştır.** Pano takibi en fazla 20 benzersiz metin tutar. Çöp yalnızca sayılır. Gelir yerel CSV’den okunur. Terminal dokuz salt okunur komutla sınırlıdır. |
-| [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Erişilebilirlik.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
+| [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Site yanıtı.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
 | [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
 
 Orbit’in masaüstü panelleri uygulama çalışırken görünür. macOS’un kendi galerisinde ayrıca [altı Orbit widget’ı](Showcase/MacosWidgetlari.md) var. Kilit ekranı, serbest widget editörü ve Kestirmeler uygulamasından sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.

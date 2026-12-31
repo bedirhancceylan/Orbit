@@ -39,13 +39,13 @@ Bir görselin veya kopyalamaya izin veren bir PDF’nin yazısını almak için 
 
 ## Döviz ve hisseler
 
-<img src="Showcase/assets/cards/ornek-kur-tr.png" width="320" alt="2,50 EUR örnek kurla 2,85 USD eder."> <img src="Showcase/assets/cards/ornek-hisse-tr.png" width="320" alt="EX hissesinin 24,20 USD kapanışı ve veri olmayan aralıkta kesilen örnek çizgi.">
+<img src="Showcase/assets/screens/kart-gorunumu-m079.webp" width="320" alt="2,50 EUR örnek kurla 2,85 USD eder."> <img src="Showcase/assets/screens/kart-gorunumu-m080.webp" width="320" alt="EX hissesinin 24,20 USD kapanışı ve veri olmayan aralıkta kesilen örnek çizgi.">
 
 Katalogdaki **Çapraz kurlar** ve **Döviz çevir** aynı örnek kuru kullanır. 1 EUR için 1,1389 USD üzerinden hesaplanan 2,50 EUR, iki ondalık basamakla 2,85 USD görünür. **EX** ve **EX-USD** kurgusal örneklerdir. Hisse grafiğindeki kesinti, o aralıkta fiyat olmadığı anlamına gelir. Kendi verilerini görmek için kartı ekleyip bağlantıyı aç.
 
-**Bağlan** otomatik yenilemeyi başlatır. Tek seferlik sorgu için kart ayarlarında **Bir kez al** kullan. Kart üzerindeki tarih, varsa kaynağın yayın veya işlem tarihidir. Alım zamanı ayrıca ayarlarda görünür. [ECB referans kurları](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) iş günlerinde yayımlanır. Yahoo Finance bağlantısı belgelenmemiş bir grafik uç noktası kullanır. Erişim, gecikme ve kapsam değişebilir. Bu veriler işlem fiyatı değildir.
+**Bağlan** otomatik yenilemeyi başlatır. Tek seferlik sorgu için kart ayarlarında **Bir kez al** kullan. Baz para birimini değiştirmek için karttaki paraya tıkla, yeni istek gönderilmez. Alt satırdaki tarih, varsa kaynağın yayın veya işlem tarihidir. Alım zamanı bu satırın ipucunda ve ayarlarda görünür. [ECB referans kurları](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) iş günlerinde yayımlanır. Yahoo Finance bağlantısı belgelenmemiş bir grafik uç noktası kullanır. Erişim, gecikme ve kapsam değişebilir. Bu veriler işlem fiyatı değildir.
 
-Aynı kod için son başarılı yanıt hata sonrasında tarih ve uyarıyla korunur. Sembolü değiştirmek önceki yanıtı ve otomatik bağlantıyı kaldırır. Yeni sembol için tekrar bağlan. **Bağlantıyı kes** zamanlamayı durdurur ve karttaki kayıtlı özeti temizler. Önceki sürümde kaydedilmiş bir fiyat, yeni istekler için onay sayılmaz.
+Aynı kod için son başarılı yanıt hata sonrasında tarihi ve sarı uyarıyla korunur. Sembolü değiştirmek önceki yanıtı ve otomatik bağlantıyı kaldırır. Yeni sembol için tekrar bağlan. **Bağlantıyı kes** zamanlamayı durdurur ve karttaki kayıtlı özeti temizler. Önceki sürümde kaydedilmiş bir fiyat, yeni istekler için onay sayılmaz.
 
 ## Pano
 

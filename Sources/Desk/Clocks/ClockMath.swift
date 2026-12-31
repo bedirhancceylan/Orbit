@@ -78,8 +78,13 @@ enum ClockMath {
         return date.timeIntervalSince(interval.start) / interval.duration
     }
 
+    /// Whole hundredths that have passed. A stored 0.29 is 28.999… after the multiplication.
+    static func hundredths(_ seconds: TimeInterval) -> Int {
+        Int((duration(seconds) * 100 + 0.000_1).rounded(.down))
+    }
+
     static func stopwatch(_ seconds: TimeInterval) -> String {
-        let cs = Int((duration(seconds) * 100).rounded(.down))
+        let cs = hundredths(seconds)
         return String(format: "%02ld:%02ld.%02ld", cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
@@ -142,6 +147,10 @@ struct ClockSun {
         let halfDay = acos(value) / Self.degree * 240
         return DateInterval(start: noon.addingTimeInterval(-halfDay), duration: halfDay * 2)
     }
+
+    /// For a date without sunrise. The same height as above decides, because
+    /// at the edge of the polar day the midnight sun stands just below zero.
+    func staysUp(_ lat: Double, _ lon: Double) -> Bool { elevation(lat, lon) > -0.833 }
 }
 
 struct ClockBreath {

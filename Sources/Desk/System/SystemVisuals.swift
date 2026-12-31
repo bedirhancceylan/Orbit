@@ -170,26 +170,32 @@ struct SystemDial: View {
 }
 
 struct SystemSegments: View {
-    let left: String
-    let right: String
-    @Binding var second: Bool
+    private let labels: [String]
+    @Binding private var selection: Int
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    init(left: String, right: String, second: Binding<Bool>) {
+        self.init([left, right], selection: Binding(get: { second.wrappedValue ? 1 : 0 }, set: { second.wrappedValue = $0 == 1 }))
+    }
+    init(_ labels: [String], selection: Binding<Int>) {
+        self.labels = labels
+        _selection = selection
+    }
     var body: some View {
         let p = SystemPalette(scheme)
         return HStack(spacing: 3) {
-            ForEach([false, true], id: \.self) { index in
+            ForEach(labels.indices, id: \.self) { index in
                 Button {
-                    withAnimation(reduced ? nil : .easeOut(duration: 0.14)) { second = index }
+                    withAnimation(reduced ? nil : .easeOut(duration: 0.14)) { selection = index }
                 } label: {
-                    Text(index ? right : left).font(.system(size: 12, weight: .semibold))
+                    Text(labels[index]).font(.system(size: 12, weight: .semibold))
                         .lineLimit(1).minimumScaleFactor(0.82)
-                        .foregroundStyle(second == index ? p.background : p.sub)
+                        .foregroundStyle(selection == index ? p.background : p.sub)
                         .frame(maxWidth: .infinity).frame(height: 22)
-                        .background(second == index ? p.text : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                        .background(selection == index ? p.text : Color.clear, in: RoundedRectangle(cornerRadius: 7))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                    .accessibilityAddTraits(second == index ? [.isSelected] : [])
+                    .accessibilityAddTraits(selection == index ? [.isSelected] : [])
             }
         }.padding(2).background(p.plate, in: RoundedRectangle(cornerRadius: 9))
     }

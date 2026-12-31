@@ -16,7 +16,7 @@ struct CatalogPreview:View {
     }
     private var star:Bool {entry.isFavorite(desk.board)}
     private var starLabel:String {star ? orbitText("Favorilerden çıkar","Remove from favorites"):orbitText("Favorilere ekle","Add to favorites")}
-    private var caption:String? {
+    var caption:String? {
         if case .panel(.timer)=entry {
             return orbitText("Süreyi karttan seç.","Choose the duration on the card.")
         }
@@ -24,7 +24,11 @@ struct CatalogPreview:View {
         case .upcoming:return orbitText("Sıradaki dersini veya teslimini gör.","Check your next class or deadline.")
         case .study:return orbitText("Çalıştığın süreyi konuya göre gör.","See your study time by topic.")
         case .today:return orbitText("Haftadan bir gün seç ve sürelerini gör.","Pick a day to review your week.")
-        case .gap:return orbitText("14.00–14.30, ders 14.32","2:00–2:30 PM, class at 2:32 PM")
+        case .gap:
+            // The hours of the card itself.
+            let plan=GapCatalogArtwork.example,format=OrbitFormat.current
+            guard let slot=plan.slot,let next=plan.busy.first else{return nil}
+            return format.range(slot.start,slot.end)+orbitText(", etkinlik ",", event at ")+format.time(next.start)
         case .shelf:return orbitText("Kartı ekledikten sonra dosyalarını bırak.","Add the card, then drop your files onto it.")
         default:return nil
         }

@@ -149,7 +149,7 @@ final class LimitTests:XCTestCase {
         }.value
     }
     @MainActor func testNoImplicitConnectionAndSharedRefresh() async throws {
-        let name="limits.qa."+UUID().uuidString
+        let name=scratchSuite("limits.qa.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:name))
         defer {defaults.removePersistentDomain(forName:name)}
         let value=try LimitReading.parse(result)
@@ -187,7 +187,7 @@ final class LimitTests:XCTestCase {
     }
 
     @MainActor func testMinuteRefreshBoundaryAndBusyGuard() async throws {
-        let name="limits.qa."+UUID().uuidString
+        let name=scratchSuite("limits.qa.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:name))
         defer {defaults.removePersistentDomain(forName:name)}
         let value=try LimitReading.parse(result)

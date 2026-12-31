@@ -2,11 +2,9 @@
 
 **macOS** · [Kart dizini](README.md#kartlar) · [English](#english)
 
-<img src="assets/screens/muzik-makara-masaustu.webp" width="320" alt="Sunlit parçası 1:16’da. Sol makarada daha çok bant var. Sağ makara yaklaşık üçte bir dolu.">
+<img src="assets/screens/kart-gorunumu-m088.webp" width="320" alt="Sunlit parçası 1:16’da. Sol makarada daha çok bant var. Sağ makara yaklaşık üçte bir dolu.">
 
-[Hareketi izle · İleri ve geri sarma](assets/screens/muzik-makara-sarma.webp)
-
-*Orbit’in macOS kartı · Sunlit, Mira West · 3:29 · Örnek verilerle hazırlanmış sessiz gösterim.*
+*Orbit’in macOS kartı · Sunlit, Mira West · 3:29 · Örnek veriler.*
 
 Parça çaldıkça bant sağ makaraya sarılır. Sevdiğin bölümü tekrar dinlemek için beyaz noktayı sola çek. Bant sol makaraya geri sarılırken ortadaki süre seçtiğin anı gösterir. Bıraktığında oynatıcı o konuma gider.
 

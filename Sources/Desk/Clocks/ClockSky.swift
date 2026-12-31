@@ -196,7 +196,7 @@ extension ClockTile {
                 Text(offsets ?? orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
             } else {
                 Spacer()
-                let up=sky.elevation(city.lat,city.lon)>0
+                let up=sky.staysUp(city.lat,city.lon)
                 Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
                     .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
                 Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
@@ -287,89 +287,6 @@ extension ClockTile {
             }
         }
     }
-
-    func stars(_ now:Date)->some View {
-        let paused=tile.motionPaused
-        let title=paused ? orbitText("Hareketi sürdür","Resume motion"):orbitText("Hareketi durdur","Pause motion")
-        return Button {
-            guard live,!reduceMotion else{return}
-            tile.motionPaused.toggle()
-        } label:{
-            AnimatedSky(running:moving && !paused,accent:tile.tint)
-        }.help(title).accessibilityLabel(title)
-        .onAppear {
-            guard live,!restoredStarChoice else{return}
-            if int("pause",0)==1 {tile.motionPaused=true}
-            restoredStarChoice=true
-        }
-        .onChange(of:reduceMotion,initial:true) {_,reduced in
-            if live {tile.motionAvailable = !reduced}
-        }
-    }
-}
-
-/// This is presentation time only. A hidden or paused animation has no
-/// elapsed catch-up; the first visible frame continues from the last pose.
-struct ClockStarMotion {
-    private(set) var anchor:Date?
-    private(set) var offset=4.0
-    func time(_ now:Date)->Double {
-        offset+max(0,anchor.map{now.timeIntervalSince($0)} ?? 0)
-    }
-    mutating func setRunning(_ running:Bool,at now:Date) {
-        guard running != (anchor != nil) else{return}
-        offset=time(now)
-        anchor=running ? now:nil
-    }
-}
-
-private struct AnimatedSky:View {
-    let running:Bool
-    let accent:Color
-    @State private var motion=ClockStarMotion()
-    var body:some View {
-        TimelineView(.animation(minimumInterval:1/60,paused:!running)) {frame in
-            SkyField(time:motion.time(frame.date),accent:accent)
-        }.onChange(of:running,initial:true) {_,active in motion.setRunning(active,at:.now)}
-    }
-}
-
-private struct SkyField:View {
-    let time:Double
-    let accent:Color
-    var body:some View {
-        Canvas {context,size in
-            let field=Path(roundedRect:CGRect(origin:.zero,size:size),cornerRadius:19,style:.continuous)
-            context.clip(to:field)
-            context.fill(field,with:.color(.rgb(0x090b1a)))
-            let glow=Gradient(colors:[accent.opacity(0.40),Color.rgb(0x544399).opacity(0.26),.clear])
-            let center=CGPoint(x:size.width*0.77,y:size.height*1.21)
-            context.fill(field,with:.radialGradient(glow,center:center,startRadius:0,endRadius:size.width*0.94))
-            for i in 1...149 {
-                let x=Double((i*173)%307)/307*size.width
-                let y=(sin(Double(i*i*73))*0.49+0.5)*size.height
-                let pulse=0.68+0.31*sin(time*Double(i%7+1)/4+Double(i))
-                let r=i%11==0 ? 1.5:0.76
-                let star=Path(ellipseIn:CGRect(x:x-r,y:y-r,width:2*r,height:2*r))
-                context.fill(star,with:.color(.white.opacity(pulse)))
-                if i%11==0 {
-                    let halo=Path(ellipseIn:CGRect(x:x-6,y:y-6,width:12,height:12))
-                    context.fill(halo,with:.radialGradient(Gradient(colors:[Color.white.opacity(pulse*0.36),.clear]),
-                                                          center:CGPoint(x:x,y:y),startRadius:0,endRadius:6))
-                }
-            }
-            let fly=time.truncatingRemainder(dividingBy:11)
-            if fly<1.2 {
-                let start=CGPoint(x:size.width-(fly-0.23)*size.width,y:(fly-0.23)*size.height)
-                let end=CGPoint(x:size.width-fly*size.width,y:fly*size.height)
-                var streak=Path()
-                streak.move(to:start)
-                streak.addLine(to:end)
-                context.stroke(streak,with:.linearGradient(Gradient(colors:[.clear,.white]),startPoint:start,endPoint:end),
-                               style:StrokeStyle(lineWidth:1.2,lineCap:.round))
-            }
-        }.contentShape(Rectangle())
-    }
 }
 
 private struct ClockMoonDisk: View {
@@ -402,13 +319,13 @@ private struct ClockMoonDisk: View {
     }
 }
 
-private struct ClockEarth: View {
+struct ClockEarth: View {
     let sky: ClockSun
     let place: ClockPlace
     let accent: Color
 
     // Hand sketched continent outlines. The tile is a time display, not navigation data.
-    private static let land: [(Int,Int)] = {
+    static let land: [(Int,Int)] = {
         let shapes: [[(Int,Int)]] = [
             [(-170,66),(-154,72),(-127,69),(-109,75),(-93,72),(-79,78),(-65,70),(-83,58),(-78,52),(-65,62),(-53,48),(-75,40),(-81,26),(-98,28),(-89,20),(-77,8),(-85,8),(-105,20),(-117,33),(-126,52),(-143,59),(-169,55)],
             [(-74,79),(-28,84),(-17,74),(-42,59),(-53,66)],
@@ -423,22 +340,25 @@ private struct ClockEarth: View {
             [(112,-22),(114,-35),(129,-31),(141,-39),(154,-30),(150,-16),(142,-11),(138,-18),(131,-12)],
             [(166,-47),(172,-39),(178,-36),(175,-44)]
         ]
-        var path = Path()
-        for polygon in shapes {
-            for (i,p) in polygon.enumerated() {
-                let xy = CGPoint(x:p.0, y:p.1)
-                if i == 0 { path.move(to: xy) } else { path.addLine(to: xy) }
-            }
-            path.closeSubpath()
-        }
         var dots: [(Int,Int)] = []
         for lat in stride(from:-80,through:80,by:4) {
-            for lon in stride(from:-176,through:176,by:4) where path.contains(CGPoint(x:lon,y:lat)) {
+            for lon in stride(from:-176,through:176,by:4) where shapes.contains(where:{ holds($0,lat,lon) }) {
                 dots.append((lat,lon))
             }
         }
         return dots
     }()
+    /// Counts the sides to the right of the point. A corner on the row of the point belongs
+    /// to one of its two sides only. A path of the system drew such rows across the oceans.
+    static func holds(_ polygon: [(Int,Int)], _ lat: Int, _ lon: Int) -> Bool {
+        var inside = false
+        for (i,a) in polygon.enumerated() {
+            let b = polygon[(i+1)%polygon.count]
+            guard (a.1 > lat) != (b.1 > lat) else { continue }
+            if Double(lon) < Double(a.0)+Double(lat-a.1)*Double(b.0-a.0)/Double(b.1-a.1) { inside.toggle() }
+        }
+        return inside
+    }
 
     var body: some View {
         Canvas { context, size in

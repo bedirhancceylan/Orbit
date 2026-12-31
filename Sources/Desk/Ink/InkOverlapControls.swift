@@ -137,7 +137,7 @@ private struct OverlapCityEditor: View {
     }
     private func save() {
         var pair = OverlapPair(tile.options)
-        guard let hours, let city = OverlapCity(id, hours: hours), id != (first ? pair.right : pair.left).id else { return }
+        guard let hours, let city = OverlapCity(id, hours: hours), ClockTowns.zone(id) != ClockTowns.zone((first ? pair.right : pair.left).id) else { return }
         if first { pair.left = city } else { pair.right = city }
         tile.options = pair.updating(tile.options)
         close()
@@ -153,7 +153,9 @@ private struct OverlapCityEditor: View {
             }
             TextField(orbitText("Şehir ara", "Search cities"), text: $query).textFieldStyle(.roundedBorder)
             if ids.isEmpty {
-                Text(orbitText("Şehir bulunamadı", "No cities found")).foregroundStyle(.secondary)
+                // Two cities with one clock always overlap, so the search says that instead of leaving one out in silence.
+                Text(OverlapCity.matches(query, excluding: "").isEmpty ? orbitText("Şehir bulunamadı", "No cities found") :
+                        orbitText("Diğer şehirle aynı saatte", "Same clock as the other city")).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity).frame(height: 147)
             } else {
                 ScrollView {
@@ -171,7 +173,7 @@ private struct OverlapCityEditor: View {
                                 }.padding(.horizontal, 9).frame(height: 27)
                                     .background(Color.accentColor.opacity(key == id ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 7))
                                     .contentShape(Rectangle())
-                            }.buttonStyle(.plain).help(key)
+                            }.buttonStyle(.plain).help(ClockTowns.zone(key))
                         }
                     }
                 }.frame(height: 147).id(query)

@@ -11,9 +11,10 @@ final class SourceDisplayTests:XCTestCase {
         let body=Data(#"<data><Cube time="2026-12-25"><Cube currency="USD" rate="4.0"/></Cube></data>"#.utf8)
         let rates=try Feed.parse(.currencies,input:"EUR",body)
         XCTAssertEqual(rates.sub,"2026-12-25")
-        let value=try XCTUnwrap(SourceFormatting.amount("2,50",format:tr))
-        XCTAssertEqual(value,SourceFormatting.amount("2.50",format:en))
-        XCTAssertNil(SourceFormatting.amount("2,50",format:en))
+        let typed=try XCTUnwrap(MoneyText.typed("2,50",tr))
+        XCTAssertEqual(typed,MoneyText.typed("2.50",en))
+        XCTAssertNil(MoneyText.typed("2,50",en))
+        let value=NSDecimalNumber(decimal:typed).doubleValue
         XCTAssertEqual(rates.converted(value,from:"EUR",to:"USD"),10)
         XCTAssertEqual(rates.converted(10,from:"USD",to:"EUR"),2.5)
         XCTAssertNil(rates.converted(10,from:"JPY",to:"EUR"))
@@ -26,6 +27,7 @@ final class SourceDisplayTests:XCTestCase {
         XCTAssertNil(result.marketChange)
         XCTAssertEqual(result.marketTime,Date(timeIntervalSince1970:1500))
         XCTAssertEqual(result.marketZone?.identifier,"America/New_York")
+        XCTAssertEqual(result.marketUnit,"USD")
         XCTAssertEqual(result.curveRuns,[[1],[2,3]])
         XCTAssertEqual(result.ticks.map(\.id),[0,3,4])
         XCTAssertThrowsError(try Feed.parse(.stocks,input:"OTHER",payload))
@@ -43,6 +45,7 @@ final class SourceDisplayTests:XCTestCase {
         }
         let full=try candles(Array(0...24))
         XCTAssertEqual(full.marketChange,0)
+        XCTAssertEqual(full.marketUnit,"USD")
         XCTAssertEqual(full.comparisonTime,Date(timeIntervalSince1970:1800000000))
         XCTAssertEqual(full.marketTime?.timeIntervalSince(full.comparisonTime!),86400)
         let partial=try candles(Array(0...8)+Array(11...26))
@@ -87,6 +90,17 @@ final class SourceDisplayTests:XCTestCase {
         XCTAssertThrowsError(try Feed.parse(.football,input:"bl1",Data("[]".utf8)))
     }
 
+    /// Goals are typed in by people, so an earlier one can stand at the end.
+    func testARunningScoreIsTheHighestAndNotTheLastEntry() throws {
+        func score(_ goals:String) throws -> String? {
+            let body=#"[{"team1":{"teamName":"A"},"team2":{"teamName":"B"},"matchIsFinished":false,"goals":[\#(goals)]}]"#
+            return try Feed.parse(.football,input:"bl1",Data(body.utf8)).matches.first?.score
+        }
+        let first=#"{"scoreTeam1":1,"scoreTeam2":0}"#,second=#"{"scoreTeam1":1,"scoreTeam2":1}"#,third=#"{"scoreTeam1":2,"scoreTeam2":1}"#
+        XCTAssertEqual(try score([first,second,third].joined(separator:",")),"2 - 1")
+        XCTAssertEqual(try score([third,first,second].joined(separator:",")),"2 - 1")
+        XCTAssertNil(try score(""))
+    }
     func testRadarKeepsHolesInItsSixMostRecentSourceTimes() async throws {
         let context=try XCTUnwrap(CGContext(data:nil,width:256,height:256,bitsPerComponent:8,bytesPerRow:1024,
             space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))

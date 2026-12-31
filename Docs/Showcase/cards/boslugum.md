@@ -41,6 +41,23 @@
 
 Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kartında günlerin bu renklere ayrılır.
 
+<a id="sigan-gorev"></a>
+
+## Bu boşluğa hangi iş sığar?
+
+[Bugünün Üçü](01-bugunun-ucu.md#tahmini-süre) kartındaki bir işe tahmini süre yazdıysan, başlığın yanında küçük bir liste simgesi çıkar. **28 dk boş** yazısına tıkla. Şeridin yerinde o süreye uyan işleri görürsün.
+
+1. 15 dakikalık okuma **Okuma · 15 dk** olarak, 40 dakikalık rapor **Rapor · 28 / 40 dk** olarak görünür. İkincisi raporun ilk 28 dakikasıdır.
+2. Birini seç. Konu ve süre alt satıra yazılır, sayaç başlamaz. İstersen ikisini de değiştir.
+3. **Başlat**’a veya Return’e bas.
+
+- Süresini yazmadığın iş burada görünmez. Orbit senin yerine süre tahmin etmez.
+- Önce bugünün işleri gelir, sonra diğerleri. Her bölümde tamamı sığan işler öndedir. En çok 12 iş gösterilir.
+- İşin **Ders** alanı doluysa konu odur, boşsa işin adıdır. Bugünün Üçü’nden başlattığın turla aynı konuya ve aynı renge yazılır.
+- Raporun ilk bölümünü bitirdiğinde tahmini süre 40 dakika kalır. Kalan işi sen bilirsin, süreyi kartın menüsünden değiştir. Nova işi tamamlandı olarak da işaretlemez.
+- Boş süre beş dakikadan kısaysa, takvim okunamıyorsa veya başka bir sayaç çalışıyorsa öneri çıkmaz. Tek seferde en çok 90 dakika önerilir.
+- Listeyi klavyeyle açtıysan sol ve sağ okla gez, Return ile seç. Esc şeride döner.
+
 ## Hangi sayaç çalışıyor?
 
 <img src="../assets/cards/nova-diger-tur.png" width="320" alt="Kadranlı sayaçta 90 dakikanın 36 dakikası geçti. Nova 54 dakika kaldığını ve yüzde 40 dolu bir şerit gösteriyor."> <img src="../assets/cards/nova-pomodoro.png" width="320" alt="Pomodoro’nun ikinci odak bölümünde 28 dakika kaldı. Üç odak ve üç mola şeritte sırayla görünüyor.">
@@ -86,6 +103,8 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 *Orbit on macOS · Sample Dial Timer and Pomodoro sessions*
 
 **What is this time for?** Click **Topic** beside **Start** and type a course, a project or any name. Recent topics wait above the row. Return saves the name, a second Return starts, Esc cancels. You can leave it empty. Change the topic during a session and the time so far keeps the old one. Each topic has its own color in [Study Today](04-bugunku-calisma.md). A topic is offered again for two hours, so yesterday’s subject never names today’s work.
+
+**Which task fits?** Give a task in [Today’s Three](01-bugunun-ucu.md) an estimated time and a small list symbol appears beside the free time. Click **28 min free**. A 15-minute reading shows as **Reading · 15 min**, a 40-minute report as **Report · 28 / 40 min**, its first part. Choosing one fills in the topic and the time below and starts nothing. Press **Start** or Return when you are ready. A task without an estimate never appears, and Nova neither changes the estimate nor ticks off the task. The course of the task becomes the topic, or its name if it has none. Opened from the keyboard, the arrow keys move through the list, Return chooses and Esc closes it.
 
 Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remaining time, progress and what comes next with its time. The ribbon and the clock labels share one scale. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and lap marks. Starting a second timer elsewhere names the running one and lets you pause it there.
 

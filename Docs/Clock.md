@@ -19,7 +19,7 @@ Bu sayfa **Saat ve sayaç**, **Günlük**, **Sağlık** ve **3B ve görsel** kat
 | Widget | Kullanım ve sınırlar |
 | --- | --- |
 | Kadranlı saat | Ayarlardan kadranı, 12/24 saat biçimini ve saniyeyi seç. Hafta numarası ISO takvimine göre hesaplanır. |
-| Sade saat | Sayılara tıklayarak 16 yazı tipi ve kalınlık birleşimini sırayla dene. Dakikada bir yenilenir. |
+| Sade saat | Saate tıkla ve 16 yazı biçimini yan yana gör. Seçimin hemen uygulanır, panel karşılaştırman için açık kalır. Ok tuşlarıyla da gezebilirsin. **12 saat** ve **Varsayılana dön** aynı paneldedir. Dakikada bir yenilenir. |
 | Gün notları | Aylar arasında geç, bir güne tıkla ve gün notunu yaz. Bu not Orbit’in yerel düzenine kaydedilir. Sağ alttaki takvim düğmesinden, istersen seçili günün Apple Calendar etkinliklerini aç. |
 
 Apple Calendar için macOS, okumayı da kapsayan tam erişim ister. İzin penceresi yalnızca **Takvim erişimi iste** düğmesiyle açılır. Orbit seçili günün etkinliklerini sorgular, kalıcı kopya tutmaz ve etkinlikleri değiştirmez. Erişim olmadan da ay görünümü ile gün notlarını kullanabilirsin. **Takvimi bu widget’ta gizle** yalnızca bu kartın oturum içindeki tercihini kapatır.
@@ -28,9 +28,9 @@ Apple Calendar için macOS, okumayı da kapsayan tam erişim ister. İzin pencer
 
 | Widget | Kullanım ve sınırlar |
 | --- | --- |
-| Kartlı saat | Katlanan rakamlar. Üç nokta menüsünden 12/24 saat ve saniye seçilir. Hareketi Azalt açıkken katlanma atlanır. |
+| Kartlı saat | Katlanan rakamlar. Sağ üstteki ayar düğmesinden 12/24 saat ve saniye seçilir. Hareketi Azalt açıkken katlanma atlanır. |
 | Yazıyla saat | Türkçe veya İngilizce ifade beş dakikalık dilimin başlangıcını, alttaki noktalar üzerine geçen 0–4 dakikayı gösterir. |
-| Dünya saatleri | Artı menüsünden bölge ve şehir seç. Aynı kartta 12 saat dilimine kadar ekleyebilirsin. Farklar Mac’in saatine göredir. |
+| Dünya saatleri | Artı menüsünden şehri Türkçe veya İngilizce adıyla ara. Ankara, Pekin veya San Francisco gibi şehirler kendi adıyla görünür. Aynı kartta 12 şehre kadar ekleyebilirsin. Farklar Mac’in saatine göredir. |
 | Kronometre | Başlat, tur kaydet, duraklat veya sıfırla. Süreler saniyenin yüzde biri hassasiyetinde gösterilir. En kısa ve en uzun turlar renklidir. CSV düğmesi tur sürelerini ve toplamları seçtiğin dosyaya yazar. |
 | Pomodoro | Dört odak döneminin arasında kısa molalar, sonunda uzun mola vardır. Döngü tekrarlanır. Sağ alttaki düğme sonraki aşamaya geçer. Döngü başladıysa süreyi değiştirmeden önce sıfırla. Odak, Mola ve Uzun mola alanlarına dakika, dk:sn veya sa:dk:sn yaz. Sağ üstteki düğmeden geçiş sesini seç. |
 | Tarihe geri sayım | Hedef başlığını ve tarihini seç. Hedef belirlediğinde geri sayım başlar. Gün birimi 24 saattir. Bu kartın bitiş alarmı yoktur. |
@@ -53,7 +53,7 @@ Kronometre, Pomodoro ve Molalar başlangıç anını ve duraklatılmış süreyi
 - Harita için kıtalar elle çizilmiş şematik çokgenlerdir. Aydınlık ve karanlık bölgeler Güneş konumuna göre güncellenir. Turuncu nokta şehri gösterir.
 - Güneş saatleri kartı seçili şehrin yerel günündeki doğuş, batış, gündüz süresi ve düne göre değişimi gösterir. Gündüz süresi, kartta tam dakikaya yuvarlanmış doğuş ve batış zamanları arasındaki farktır. Altın saat aralıkları −4° ve +6° yükseklikler arasındadır.
 - Ay evreleri kartı yaklaşık evre, aydınlanma yüzdesi, doğuş ve batış, gelecek dolunay ve yeni ay tarihlerini gösterir. O gün ufuk geçişi yoksa ilgili saat yerine çizgi görünür.
-- **Yıldızlar** kartı tıklamayla duraklatılabilir. Hareketi Azalt ayarı açıkken durağandır.
+- **Yıldızlar** bütün kartı kaplayan bir gece göğüdür. Yalnızca yedi parlak yıldız hafifçe ışıldar. Bir tıklama hareketi durdurur veya sürdürür. İmleç karta geldiğinde veya hareket sürdürüldüğünde, en çok sekiz saniyede bir, bir yıldız kayar. Hareketi Azalt veya Düşük Güç Modu açıkken gökyüzü durur.
 
 Hesaplar yaklaşık değerlerdir. Arazi yüksekliği ve günlük atmosfer koşulları hesaba katılmaz. Güneş için [NOAA’nın denklem özeti](https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF), Ay için [NASA teknik raporunda açıklanan Astronomical Almanac yaklaşımı](https://ntrs.nasa.gov/api/citations/19890004071/downloads/19890004071.pdf#page=90) matematiksel referans olarak kullanıldı. Gökyüzü illüstrasyonları SwiftUI ile çizilir.
 

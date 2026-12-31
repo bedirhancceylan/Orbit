@@ -206,14 +206,17 @@ final class ToolVisual {
         var pour=ResultMotion.of(c);
         double[] prior={0};
         Runnable update=()->{
-            n[0]=c.preview?5:c.get("day","").equals(LocalDate.now().toString())?Math.max(0,c.number("cups",0)):0;
+            n[0]=c.preview?5:c.get("day","").equals(LocalDate.now(Tools.time).toString())?Math.max(0,c.number("cups",0)):0;
             target[0]=Math.max(1,Math.min(40,c.number("goal",8)));title.setText(Ui.t("Bugün  ·  ")+n[0]+" / "+target[0]+Ui.t(" bardak"));c.repaint();
         };
         Ui.on(c,update);
         c.top(c.preview?title:row(title,button("Hedef",()->{
-            String value=c.ask(Ui.t("Günlük bardak hedefi (1–40)"),""+target[0]);if(value==null)return;
-            try{int i=Integer.parseInt(value);if(i<1||i>40)throw new NumberFormatException();c.put("goal",""+i);update.run();}
-            catch(NumberFormatException ex){c.error(Ui.t("1 ile 40 arasında tam sayı gir."));}
+            var glasses=input(""+target[0],"Bardak");glasses.setFont(font(18));glasses.setHorizontalAlignment(SwingConstants.CENTER);
+            CardSheet.form(c,"Günlük hedef",glasses,"1 ile 40 bardak arasında","Kaydet",glasses,()->{
+                int goal;try{goal=Integer.parseInt(glasses.getText().strip());}catch(NumberFormatException ex){goal=0;}
+                if(goal<1||goal>40)return "1 ile 40 arasında tam sayı gir.";
+                c.put("goal",""+goal);update.run();return null;
+            });
         })));
         c.add(art((g,w,h)->{
             int cols=Math.min(12,target[0]),rows=(target[0]+cols-1)/cols;
@@ -244,7 +247,7 @@ final class ToolVisual {
         }));
         JPanel actions=grid(1,2);
         for(int step:new int[]{-1,1})actions.add(button(step<0?"− Geri al":"+ Bardak",()->{
-            if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now().toString());
+            if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now(Tools.time).toString());
             c.data.setProperty("cups",""+Math.min(999,Math.max(0,n[0]+step)));c.changed.run();update.run();
             if(previous!=n[0]){
                 prior[0]=ResultMotion.between(prior[0],previous,pour.fraction());pour.start();
@@ -258,6 +261,8 @@ final class ToolVisual {
         return cycles-Math.floor(cycles);
     }
     static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
+    /** The middle of the room beside the moon. */
+    private static final int MOON=199;
     private static void moon(Card c){
         int[] offset={0},prior={0};
         var phaseShift=ResultMotion.of(c);
@@ -266,7 +271,7 @@ final class ToolVisual {
             prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
         };
         c.add(art((g,w,h)->{
-            var now=c.preview?Example.NOW:ZonedDateTime.now();
+            var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
             double target=moonPhase(moonDay(now,offset[0]));
             double phase=target;
             if(phaseShift.running()){
@@ -300,14 +305,18 @@ final class ToolVisual {
             }
             texture.dispose();
             if(c.preview)g.translate(0,18);
-            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),218,33,20,white);
-            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
-            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
-            int textSize=13;while(textSize>10&&g.getFontMetrics(font(textSize)).stringWidth(date)>202)textSize--;
-            label(g,date,218,85,textSize,blue);
+            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
+            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
+            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusDays(offset[0]));
+            int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
+            label(g,date,MOON,85,textSize,blue);
         }));
-        if(!c.preview)c.foot(grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),
-            button("Yarın ›",()->move.accept(offset[0]+1))));c.tick(60000,c::repaint);
+        if(!c.preview){
+            var days=grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),button("Yarın ›",()->move.accept(offset[0]+1)));
+            for(var day:days.getComponents())((JButton)day).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
+            c.foot(days);
+        }
+        c.tick(60000,c::repaint);
     }
     private static final String MOTION="orbit.motion";
     static final class Motion {
@@ -417,9 +426,6 @@ final class ToolVisual {
         }
     }
     static void stars(Graphics2D g,int w,int h,double time,double highlight){
-        g.setPaint(new RadialGradientPaint(w*.45f,h*.6f,Math.max(1,w*.49f),new float[]{0,1},
-            new Color[]{new Color(89,81,176,78),new Color(17,22,34,0)}));
-        g.fillRect(0,0,w,h);
         var point=new Ellipse2D.Double();
         for(int layer=0;layer<2;layer++)for(int i=1;i<=(layer==0?218:98);i++){
             double z=1-((i*.618+layer*.46+time*(layer==0?.026:.085))%1);

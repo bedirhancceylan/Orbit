@@ -12,7 +12,7 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 
 [Ders Odak](Showcase/cards/02-ders-odak.md) · [Timer ayarları](Showcase/Arayuz.md)
 
-<img src="Showcase/assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak kartında fizik çalışmasının bitmesine 14 dakika 36 saniye var.">
+<img src="Showcase/assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak kartında serbest odak için 25 dakika hazır. Altta Başlat düğmesi var.">
 
 ## Konular ve geçmiş
 
@@ -67,11 +67,13 @@ Ekran okuyucu için salt okunur her aralıkta konu, başlangıç ve bitiş saati
 
 ## Çalışıyorum kartı
 
-Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.
+Kart mevcut sayaçları izler. Timer, Kum saati, Kronometre veya bir Ders Odak ya da Pomodoro çalışma turu başlattığında üstte **Çalışıyorsun** görünür. Duruma tıklamak ilgili sayacı açar. Altında bugünkü toplam süren büyük yazılır. Kart başka sayaç oluşturmaz ve mevcut sayacın süresini değiştirmez.
 
 Etkin bir çalışma yoksa devam eden mola **Moladasın** olarak görünür. Duraklatılmış, sıfırlanmış ve alarm çalan sayaçlar süreye eklenmez. Yakınlar’da son etkin sayaç durduğunda çalışma durumu kaldırılır. Özel sunucu hesabında paylaşım açıksa, etkin tur olmadığında arkadaşların seni çevrimiçi görür. Mac uyuduğunda, oturum kilitlendiğinde veya Orbit’ten çıkıldığında durumun **Dışarıda** olur.
 
 **Bugün · Tüm sayaçlar** arşivdeki saat dilimine göre o günün net toplamını gösterir. Aynı saniyede çalışan sayaçlar bir kez sayılır. Ders Odak dışındaki sayaçların yalnızca o günkü etkin zaman aralıkları yerel düzenle kaydedilir. Mola, uyku, kilitli oturum ve Orbit’in kapalı kaldığı süre otomatik toplama dahil edilmez. **Günlük çalışma** ve **Ders Odak · Son 7 gün** konu geçmişine dayanır. Diğer sayaçlar bu geçmişe otomatik ders kaydı eklemez.
+
+Arkadaş eklemediysen kartın ortasında Ders Odak’ın son yedi günü sütunlarla görünür. Arkadaşların olduğunda her biri adı ve durumuyla bir satır alır. Yakınlar’da eşleştiklerin önce, özel sunucudakiler sonra gelir. Üç kişiden fazlası için sağ alttaki oka bas. Alttaki satır kaç kişiye izin verdiğini, bekleyen istekleri veya bağlantının kesildiğini söyler. Özel sunucuya ulaşılamadığında oradaki kişilerin yanında **Güncel değil** yazar.
 
 Örneğin 30 dakika Timer çalıştırıp bunun son 10 dakikasında Ders Odak ile fizik çalışırsan **Bugün · Tüm sayaçlar** 30 dakika, **Günlük çalışma → Konular** fizik için 10 dakika gösterir.
 

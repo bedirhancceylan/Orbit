@@ -2,17 +2,18 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/metin-farki.png" width="320" alt="Metin farkı örneğinde sekizinci satırdaki let size değeri 12’den 16’ya değişiyor.">
+<img src="assets/screens/kart-gorunumu-m061.webp" width="320" alt="İki fark. Buluşma saati 14.00 yerine 15.30, süre bir saat yerine iki saat olmuş.">
 
-*Orbit Design Studio · Örnek verilerle hazırlanmış macOS katalog tasarımı.*
+*Orbit’in macOS kartı · Örnek veriler.*
 
 ## İki sürümü karşılaştır
 
-1. **Metin farkı** kartında **Önce** alanına `let size = 12`, **Sonra** alanına `let size = 16` yaz.
-2. **Satır**’ı seçip **Karşılaştır**’a tıkla. Eski satır eksi, yeni satır artı işaretiyle görünür.
-3. **Düzenle**’yi seçip bu kez **Sözcük** modunu dene. Bu mod boşluk farklarını atlar.
+1. **Metin farkı** kartında **Önce** alanına “Buluşma salı 14.00”, **Sonra** alanına “Buluşma salı 15.30” yaz.
+2. **Satır**’ı seçip **Karşılaştır**’a tıkla. Kart fark sayısını söyler. Eski satır eksi, yeni satır artı işaretiyle görünür, değişen saat ayrıca işaretlenir.
+3. Birden fazla fark varsa oklarla aralarında gez. Aynı kalan satırlar katlanır, tıklayınca açılır.
+4. **Düzenle**’yi seçip bu kez **Sözcük** modunu dene. Değişiklikleri cümlenin içinde gösterir ve boşluk farklarını atlar.
 
-Bir tarafı özellikle boş bıraktıysan **Boş alanı boş metin say**’ı seç. İki metin birlikte en fazla 1.600 satır veya sözcük ve 128 KB olabilir.
+Bir tarafı özellikle boş bıraktıysan düğme **Boş metinle karşılaştır** olur. İki metin birlikte en fazla 1.600 satır veya sözcük ve 128 KB olabilir.
 
 ## Kopyaladığın metne geri dön
 

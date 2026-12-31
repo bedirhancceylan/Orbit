@@ -16,7 +16,7 @@ Mac’te kadranlı sayacı **3 dk 15 sn** olarak başlat. Bir dakika bir saniye 
 
 ## Mac’te hazır süreli sayaç
 
-![Mac’te 7 dakika 30 saniyeye ayarlanmış sayaç ve hazır dakika düğmeleri](../assets/cards/05-hazir-sure.png)
+<img src="../assets/screens/kart-gorunumu-m005.webp" width="320" alt="Mac’te 5 dakikaya ayarlanmış sayaç. Altta 1, 3, 5, 10 ve 25 dakika düğmeleri var.">
 
 *macOS · Örnek verilerle hazır süreli sayaç. [Süre düzenleyicisi](../Arayuz.md)*
 

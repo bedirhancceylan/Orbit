@@ -29,7 +29,7 @@ struct DeskPowerFace:View {
         if tile.isPreview { ForecastDesk() }
         else {
             TimelineView(.everyMinute) { tick in
-                let time=tick.date.formatted(date:.omitted,time:.shortened)
+                let time=OrbitFormat.current.time(tick.date)
                 let data=session.snapshot
                 let battery=data?.power.first(where:{$0.symbol=="laptopcomputer"})
                 let plugged=data?.externalPower ?? false
@@ -40,7 +40,7 @@ struct DeskPowerFace:View {
                         HStack(spacing:6){
                             Text(time)
                             if let power=battery?.level {
-                                Image(systemName:battery?.charging == true ? "bolt.fill":plugged ? "powerplug.fill":"battery.75percent")
+                                Image(systemName:battery?.charging == true ? "bolt.fill":plugged ? "powerplug.fill":MacPower.symbol(power))
                                     .foregroundStyle(battery?.charging == true ? Metrics.green:.white)
                                 Text(SystemText.percent(power))
                             } else if plugged {Image(systemName:"powerplug.fill")}

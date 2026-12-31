@@ -39,7 +39,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .tasks:return .tasks([.init(title:orbitText("Raporu yaz","Write report"),course:orbitText("Fizik","Physics")),
                                    .init(title:orbitText("Problem seti","Problem set"),course:orbitText("Matematik","Mathematics")),
                                    .init(title:orbitText("Notları düzenle","Organize notes"),course:"",done:true)])
-        case .upcoming:return .upcoming(.init(title:orbitText("Fizik dersi","Physics"),stamp:"14:30",detail:orbitText("30 dk kaldı","30 min left"),position:0.5,page:1,count:3))
+        case .upcoming:return .upcoming(.init(title:orbitText("Fizik dersi","Physics"),stamp:OrbitFormat.current.time(Date(timeIntervalSince1970:52_200),zone:.gmt),detail:orbitText("30 dk kaldı","30 min left"),position:0.5,page:1,count:3))
         case .today:return .today(.sample)
         case .timer:return .timer(left:876,total:1500,running:true,caption:orbitText("25 dk","25 min"),study:false,rest:false,canSet:false)
         case .battery:return .battery(0.74,charging:true,plugged:true)
@@ -49,7 +49,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .music:return MusicPresentation.inkSample
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
-        case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true)
+        case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true,note:CampusPlan.Window.departs(CampusClock.date(2026,12,28,18,30)))
         case .limits:
             return .limits([
                 .init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:nil,countdown:"00:39:10"),
@@ -83,7 +83,8 @@ enum InkState {
     case rain([String],[Double?],selected:Int)
     case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
     case cpu(Double,[Double],String,Double?,frozen:Bool)
-    case shuttle(String,String,Double,scheduled:Bool)
+    /// Route with the time to leave, what is left until then, and the departure of the timetable or why it changed.
+    case shuttle(String,String,Double,scheduled:Bool,note:String?=nil)
     case limits([InkQuota])
     case network(NetworkTrafficFrame)
     case empty(InkDesign,String,action:String?)
@@ -220,10 +221,10 @@ struct InkSurface: View {
                 label("\(Int((load*100).rounded()))%",19,77,116,45)
                 label("RAM",22,126,45,16,C.gray)
                 label(ram,70,126,215,16)
-            case let .shuttle(route,remaining,_,scheduled):
+            case let .shuttle(route,remaining,_,scheduled,note):
                 label(route,22,24,220,17)
                 label(remaining,20,56,130,31,C.gold)
-                if scheduled {label(orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
+                if scheduled {label(note ?? orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
@@ -308,7 +309,9 @@ struct InkSurface: View {
             label(amount,58,22,114,24)
             ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:192,y:23)
             label(time,208,22,91,17,C.blue,.trailing)
-            label(summary,18,47,284,12,C.white)
+            // A failed refresh keeps the hours and says from when they are.
+            if let feed=forecastTile?.forecasts,!feed.error.isEmpty {label(RainWindow.failed(feed.stamp),18,47,284,12,C.gold)}
+            else {label(summary,18,47,284,12,C.white)}
             if forecastTile != nil,let source=URL(string:"https://open-meteo.com/") {
                 Link(destination:source) {
                     HStack(spacing:4) {

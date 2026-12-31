@@ -59,12 +59,8 @@ struct PersonalSettings: View {
     @ViewBuilder var body: some View {
         switch id {
         case .clock, .day:
-            Picker(orbitText("Saat dilimi","Time zone"), selection: tile.personalOption("pZone")) {
-                Text(orbitText("Mac ile aynı","Same as Mac")).tag("")
-                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { zone in
-                    Text(zone.replacingOccurrences(of: "_", with: " ")).tag(zone)
-                }
-            }
+            Text(orbitText("Saat dilimi","Time zone")).font(.headline)
+            ClockZoneList(zone: tile.dayPlace, date: .now, twelveHour: tile.options["12h"], local: orbitText("Mac ile aynı","Same as Mac"))
             if id == .day { PersonalDaylight(tile:tile) }
             if id == .clock {
                 let format = OrbitFormat.current
@@ -77,7 +73,7 @@ struct PersonalSettings: View {
             }
         case .countdown:
             let date = PersonalDateModel(tile:tile,date:.now)
-            TextField(orbitText("Başlık","Title"),text: tile.personalOption("pHeading",orbitText("Yılbaşı","New Year")))
+            TextField(orbitText("Başlık","Title"),text: tile.personalOption("pHeading",date.heading))
             DatePicker(orbitText("Hedef","Target"),selection: Binding(get: {
                 PersonalDateModel(tile:tile,date:.now).target
             },set: { tile.options["pTarget"] = String($0.timeIntervalSince1970) }))

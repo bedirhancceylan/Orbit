@@ -136,6 +136,8 @@ enum SystemReadings {
         var when: TimeInterval
         var interfaces: [String: Counts]
         var ip: String?
+        /// The connection to which this address belongs.
+        var ipMedium: NetworkLink.Medium?
         var uptime: TimeInterval?
         var failed = false
         var link: NetworkLink?
@@ -328,7 +330,7 @@ enum SystemReadings {
     }
     static func devices() -> [Accessory] { inputReadings() ?? [] }
     static func inputReadings() -> [Accessory]? {
-        let keys = ["Product", "BatteryPercent", "Transport", "Built-In"]
+        let keys = ["Product", "BatteryPercent", "Transport", "Built-In", "PrimaryUsagePage", "PrimaryUsage"]
         let sources = ["IOHIDDevice", "AppleDeviceManagementHIDEventService", "IOHIDEventService"]
         let results = sources.compactMap { readRegistry($0, keys, identity: true) }
         guard results.count == sources.count else { return nil }
@@ -349,10 +351,7 @@ enum SystemReadings {
                 guard ["Bluetooth", "USB", "Bluetooth Low Energy"].contains(link) || row["BatteryPercent"] != nil else { continue }
                 var detail = link.isEmpty ? "HID" : link
                 if let level = row["BatteryPercent"] as? Int, (0...100).contains(level) { detail += " · %\(level)" }
-                let lower = name.lowercased()
-                let icon = lower.contains("mouse") ? "computermouse" :
-                    (lower.contains("trackpad") ? "rectangle.roundedbottom" : "keyboard")
-                groups[name, default: []].append(.init(name: name, detail: detail, icon: icon,
+                groups[name, default: []].append(.init(name: name, detail: detail, icon: glyph(name, row),
                                                          service: row["_service"] as? UInt64))
             }
             for (name, devices) in groups {
@@ -364,6 +363,20 @@ enum SystemReadings {
         }
         return selected.values.flatMap { $0 }.sorted {
             $0.name == $1.name ? ($0.service ?? 0) < ($1.service ?? 0) : $0.name < $1.name
+        }
+    }
+    /// The name first, then what the device says about itself. A name like MX Master
+    /// or a game controller is no keyboard.
+    static func glyph(_ name: String, _ row: [String: Any]) -> String {
+        let lower = name.lowercased()
+        if lower.contains("mouse") || lower.contains("fare") { return "computermouse" }
+        if lower.contains("trackpad") { return "rectangle.roundedbottom" }
+        if lower.contains("keyboard") || lower.contains("klavye") { return "keyboard" }
+        guard row["PrimaryUsagePage"] as? Int == 1 else { return "keyboard" }
+        switch row["PrimaryUsage"] as? Int {
+        case 1, 2: return "computermouse"
+        case 4, 5: return "gamecontroller"
+        default: return "keyboard"
         }
     }
     static func usbDevice(_ row: [String: Any]) -> Accessory {
@@ -415,7 +428,8 @@ enum SystemReadings {
     }
 
     // Executables and arguments are constants. No shell, file paths, credentials or user input.
-    static func command(_ path: String, _ arguments: [String], deadline: TimeInterval = 8) -> String? {
+    // Some tools end with a code of their own when they find nothing. With an empty output that is an answer.
+    static func command(_ path: String, _ arguments: [String], deadline: TimeInterval = 8, emptyStatus: Int32? = nil) -> String? {
         let task = Process(), pipe = Pipe()
         task.executableURL = URL(fileURLWithPath: path)
         task.arguments = arguments
@@ -429,7 +443,8 @@ enum SystemReadings {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
         timeout.cancel()
-        guard task.terminationStatus == 0 else { return nil }
+        let empty = task.terminationReason == .exit && task.terminationStatus == emptyStatus && data.isEmpty
+        guard task.terminationStatus == 0 || empty else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -443,6 +458,10 @@ enum SystemReadings {
             let scheme = [443, 8443].contains(port) ? "https" : "http"
             return URL(string: "\(scheme)://\(address == "*" ? "127.0.0.1" : address):\(port)/")
         }
+    }
+    /// The programs of this account that wait for a connection. lsof ends with 1 when there are none.
+    static func ownListeners() -> [Listener]? {
+        command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()), "-iTCP", "-sTCP:LISTEN", "-Fpcn"], emptyStatus: 1).map(listeners)
     }
     static func listeners(_ output: String) -> [Listener] {
         var pid: Int?, program = ""

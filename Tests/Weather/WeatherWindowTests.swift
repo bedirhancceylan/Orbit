@@ -19,6 +19,37 @@ final class WeatherWindowTests:XCTestCase {
         XCTAssertEqual(RainWindow.summary(hours:hours,amounts:[0,0,0,0]),"No rain forecast in this window")
     }
 
+    func testTheChosenHourSurvivesARefreshAtTheNextHour() {
+        func list(_ hours:ClosedRange<Int>)->[String] {hours.map {"\($0):00"}}
+        let old=list(10...20)
+        XCTAssertEqual(RainWindow.follow(6,from:old,to:old),6)
+        XCTAssertEqual(RainWindow.follow(6,from:old,to:list(11...21)),5)
+        // The first place means now and goes on with the clock.
+        XCTAssertEqual(RainWindow.follow(0,from:old,to:list(11...21)),0)
+        XCTAssertEqual(RainWindow.follow(1,from:old,to:list(14...24)),0)
+        XCTAssertEqual(RainWindow.follow(4,from:old,to:list(9...19)),5)
+        XCTAssertEqual(RainWindow.follow(4,from:old,to:[]),0)
+        XCTAssertEqual(RainWindow.follow(40,from:old,to:old),0)
+        // Both hours of a clock change stay apart.
+        let night=["23:00","00:00","01:00","02:00","02:00","03:00"],later=["00:00","01:00","02:00","02:00","03:00","04:00"]
+        XCTAssertEqual(RainWindow.follow(3,from:night,to:later),2)
+        XCTAssertEqual(RainWindow.follow(4,from:night,to:later),3)
+    }
+
+    @MainActor func testAFailedRefreshKeepsHoursThatStillLieAhead() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        let now=Date(timeIntervalSince1970:1_800_000_000)
+        XCTAssertTrue(RainWindow.usable(now-900,at:now))
+        XCTAssertFalse(RainWindow.usable(now-10*3600,at:now))
+        XCTAssertFalse(RainWindow.usable(now+60,at:now))
+        XCTAssertFalse(RainWindow.usable(nil,at:now))
+        OrbitLanguage.english=false
+        XCTAssertEqual(RainWindow.failed("14:05"),"Yenilenemedi · 14:05 verisi")
+        OrbitLanguage.english=true
+        XCTAssertEqual(RainWindow.failed("2:05 PM"),"Couldn’t refresh · data from 2:05 PM")
+    }
+
     func testForecastUsesTheFollowingHourlyTotalAndPreservesUnknownValues() throws {
         let dates=(1...8).map {String(format:"2026-06-%02d",$0)}
         let times=(0...23).map {String(format:"2026-06-01T%02d:00",$0)}

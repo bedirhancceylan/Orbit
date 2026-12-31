@@ -3,7 +3,10 @@ import SwiftUI
 /// Explicit fictional measurements. This code never starts a worker or
 /// accesses the current user's devices, file system, foreground app or IP.
 enum SystemPreview {
-    static var sample: MeterReadings {
+    private static let moment = Calendar(identifier: .gregorian).date(from: .init(year: 2026, month: 12, day: 29, hour: 14, minute: 5)) ?? .distantPast
+    static var sample: MeterReadings { sample(at: moment) }
+    /// Everything that names a time counts back from the moment of the catalog.
+    static func sample(at moment: Date) -> MeterReadings {
         var value = MeterReadings()
         value.cpu = 0.76
         value.cores = [0.68,0.80,0.56,0.88,0.76,0.64,0.80,0.86,0.91,0.73,0.72,0.77]
@@ -51,9 +54,8 @@ enum SystemPreview {
         value.traffic = .example
         value.localAddress = "192.0.2.18"
         value.privacy = .init(camera: .init(active: false), microphone: .init(active: true, seconds: 134))
-        let date = Calendar(identifier: .gregorian).date(from: .init(year: 2026, month: 12, day: 29, hour: 14, minute: 32))
-        value.measuredAt = date
-        value.backup = .init(running: true, percent: 0.63, last: date)
+        value.measuredAt = moment
+        value.backup = .init(running: true, percent: 0.63, last: moment - 3600)
         return value
     }
 }
@@ -83,13 +85,7 @@ struct SensorTool: View {
     var body: some View {
         Group {
             switch kind {
-            case .network:
-                VStack(spacing: 4) {
-                    Label(data.localAddress ?? orbitText("Ağ etkinliği", "Network Activity"), systemImage: "network")
-                        .font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    NetworkTrafficFace(frame: data.traffic ?? .warming, style: .tool, interactive: refresh != nil)
-                }
+            case .network: NetworkToolFace(data: data, interactive: refresh != nil)
             case .system: SensorSystem(data: data, compact: false)
             case .activity: SensorActivity(data: data, compact: false)
             case .battery: SensorBattery(source: data.powerSource ?? .init(), ink: false)
@@ -101,7 +97,7 @@ struct SensorTool: View {
             case .ports: SensorDevices(data: data, compact: false, refresh: refresh)
             case .timeMachine: SensorBackup(backup: data.backup ?? .init())
             case .appTime: SensorUsageFace(day: CardSamples.usage, tracking: true)
-            case .speedTest: SensorSpeedFace(state: .complete(CardSamples.speed, .now))
+            case .speedTest: SensorSpeedFace(state: .complete(CardSamples.speed, data.measuredAt ?? .now))
             case .audio: SensorAudioPreview()
             default: EmptyView()
             }

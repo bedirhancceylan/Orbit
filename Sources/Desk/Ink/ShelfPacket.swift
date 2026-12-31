@@ -183,11 +183,17 @@ enum ShelfPacket {
         try Task.checkCancellation()
         guard !data.isEmpty,url.isFileURL,url.pathExtension.lowercased()=="pdf",ShelfItems.valid(url) != nil,
               !sources.contains(where:{$0.standardizedFileURL==url.standardizedFileURL}) else{throw Issue.destination}
+        try place(data,at:url,write:write)
+    }
+    /// The name appears only with the whole content behind it. A full disk or a
+    /// cancelled task leaves neither half a file nor a changed one.
+    static func place(_ data:Data,at url:URL,mode:mode_t=0o600,
+                      write:(FileHandle,Data)throws->Void={try $0.write(contentsOf:$1)})throws {
         let folder=url.deletingLastPathComponent(),temporary=folder.appendingPathComponent(".orbit-"+UUID().uuidString)
         // Stage a private complete file. The final rename is exclusive even if
         // another app creates the destination after the save panel returns.
         let fd=temporary.withUnsafeFileSystemRepresentation{path in
-            path.map{open($0,O_CREAT|O_EXCL|O_CLOEXEC|O_WRONLY,0o600)} ?? -1
+            path.map{open($0,O_CREAT|O_EXCL|O_CLOEXEC|O_WRONLY,mode)} ?? -1
         }
         guard fd>=0 else{throw Issue.destination}
         let handle=FileHandle(fileDescriptor:fd,closeOnDealloc:true)
@@ -200,7 +206,8 @@ enum ShelfPacket {
             let status=temporary.withUnsafeFileSystemRepresentation {from in
                 url.withUnsafeFileSystemRepresentation {to -> Int32 in
                     guard let from,let to else{return -1}
-                    return renamex_np(from,to,UInt32(RENAME_EXCL))
+                    let status=renamex_np(from,to,UInt32(RENAME_EXCL))
+                    return status != 0 && errno==ENOTSUP ? claim(from,to):status
                 }
             }
             guard status==0 else{throw Issue.destination}
@@ -209,6 +216,15 @@ enum ShelfPacket {
             try? FileManager.default.removeItem(at:temporary)
             throw Issue.destination
         }
+    }
+    /// Memory cards and some shared drives have no exclusive rename. An empty
+    /// file takes the free name first, then the complete one replaces it.
+    static func claim(_ from:UnsafePointer<CChar>,_ to:UnsafePointer<CChar>)->Int32 {
+        let fd=open(to,O_CREAT|O_EXCL|O_CLOEXEC|O_WRONLY,0o600)
+        guard fd>=0 else{return -1}
+        close(fd)
+        guard rename(from,to)==0 else{unlink(to);return -1}
+        return 0
     }
 }
 

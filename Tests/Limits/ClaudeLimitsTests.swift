@@ -181,7 +181,7 @@ final class ClaudeLimitsTests:XCTestCase {
     }
 
     @MainActor func testOneProviderNeverChangesTheOther() async throws {
-        let suite="Orbit.Pair."+UUID().uuidString
+        let suite=scratchSuite("Orbit.Pair.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
         defer {defaults.removePersistentDomain(forName:suite)}
         let chat=LimitReading(windows:[.init(minutes:10080,remaining:42,reset:now+600)],date:now)
@@ -217,7 +217,7 @@ final class ClaudeLimitsTests:XCTestCase {
     }
 
     @MainActor func testClaudeCadenceBackoffAndRecovery() async throws {
-        let suite="Orbit.Cadence."+UUID().uuidString
+        let suite=scratchSuite("Orbit.Cadence.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
         defer {defaults.removePersistentDomain(forName:suite)}
         defaults.set(true,forKey:"Orbit.ClaudeLimits.connected")

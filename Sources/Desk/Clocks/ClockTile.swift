@@ -16,7 +16,6 @@ struct ClockTile: View {
     @State var breathStart:Date?
     @State private var onScreen=false
     @State private var shield=Set<String>()
-    @State var restoredStarChoice=false
     var visible:Bool {onScreen && shield.isEmpty}
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var moving:Bool {visible && instant==nil && !reduceMotion && !tile.isPreview}
@@ -60,7 +59,7 @@ struct ClockTile: View {
     @ViewBuilder private func face(_ date:Date)->some View {
         switch tile.kind {
         case .clock:analog(date)
-        case .simpleClock:simple(date)
+        case .simpleClock:SimpleClock(tile:tile,text:time(date),twelveHour:twelveHour,moving:moving,choosing:$showOptions)
         case .calendar:month(date)
         case .flip:flip(date)
         case .word:words(date)
@@ -74,7 +73,7 @@ struct ClockTile: View {
         case .breathe:breathe(date)
         case .water:water(date)
         case .map,.moon,.sun:skyCard(date)
-        case .stars:stars(date)
+        case .stars:StarCard(tile:tile,live:live,visible:visible)
         default:EmptyView()
         }
     }
@@ -82,6 +81,10 @@ struct ClockTile: View {
     func int(_ key:String,_ fallback:Int)->Int {
         guard let value=Int(tile.options[key] ?? ""),(0...Int(Int32.max)).contains(value) else{return fallback}
         return value
+    }
+    /// The example fills the week of the day it shows, not of the day it was made on.
+    func logged(_ day:Date,_ now:Date)->Int {
+        tile.showsExample ? CardSamples.count(tile.kind,on:day,at:now):int(ClockMath.dayKey(day),0)
     }
     func value(_ key:String,_ fallback:String)->Binding<String> {
         Binding(get:{tile.options[key] ?? fallback},set:{tile.options[key]=$0})
@@ -167,7 +170,7 @@ enum ClockInk {
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
-        return OrbitFormat.current.percent(Double(tenths)/10,digits:tenths%10==0 ? 0:1)
+        return OrbitFormat.current.percent(Double(tenths)/10,digits:1)
     }
     static func duration(_ minutes:Int)->String {
         OrbitFormat.current.duration(minutes:minutes)
