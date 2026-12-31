@@ -30,14 +30,21 @@ final class LayoutFile {
         var focus:FocusArchive?
         var counterDay:[StudySpan]?
         var quarantine:[Data]?
+        /// The build that saved the file. Older builds ignore it and drop it.
+        var build:Int?
     }
     let url:URL
+    /// Fields that a newer build added are unknown here and leave the file at
+    /// the next save. Its build number is the only sign that they were there.
+    var build=Bundle.main.bundleIdentifier=="local.kiyi.desktop"
+        ? (Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String).flatMap(Int.init):nil
     private let queue=DispatchQueue(label:"Orbit.layout.writer",qos:.utility)
     private var previous:Data?
     // Safe to reuse only while file bytes match the last verified read. The
     // lock and byte comparisons before both staging and takeover still apply.
     private var preserveLegacy=false
     private var preserveRetired=false
+    private(set) var savedByNewerBuild=false
     /// What the last load left out. The original is copied before a save.
     private(set) var leftOut=Set<LayoutPart>()
     private var loaded=false
@@ -54,6 +61,8 @@ final class LayoutFile {
     var contested:URL {url.appendingPathExtension("conflict")}
     /// A layout that could not be read in full.
     var unread:URL {url.appendingPathExtension("unread")}
+    /// The last layout of a newer build before this one saved over it.
+    var newer:URL {url.appendingPathExtension("newer")}
     var staged:URL {url.appendingPathExtension("pending")}
 
     /// Reads a layout that must be whole. Only `load` and the backup may leave
@@ -77,6 +86,7 @@ final class LayoutFile {
         let counterDay:[Kept<StudySpan>]?
         let preferences:Kept<Preferences>?
         let quarantine:[Data]?
+        let build:Kept<Int>?
     }
     private struct BoardOnly:Decodable { let board:OrbitBoard? }
 
@@ -123,7 +133,7 @@ final class LayoutFile {
                   let recovery=try? decoder.decode(Recovery.self,from:data),
                   recovery.version==version,recovery.items.count==list.count else {throw Problem.corrupt}
             archive=Archive(version:version,items:[],preferences:recovery.preferences?.value,
-                            focus:recovery.focus?.archive,counterDay:recovery.counterDay?.compactMap(\.value))
+                            focus:recovery.focus?.archive,counterDay:recovery.counterDay?.compactMap(\.value),build:recovery.build?.value)
             if recovery.focus?.complete==false || recovery.counterDay?.count != archive.counterDay?.count {parts.insert(.study)}
             if recovery.preferences != nil,archive.preferences==nil {
                 archive.preferences=LayoutTree.preferences(tree["preferences"])
@@ -208,6 +218,7 @@ final class LayoutFile {
             preserveLegacy=record?.version==1
             preserveRetired=loadedFile?.retired ?? false
             leftOut=loadedFile?.parts ?? []
+            savedByNewerBuild=build.map {own in (record?.build).map {$0>own} ?? false} ?? false
             previous=bytes; loaded=true; conflicted=false; damaged=record?.quarantine != nil
             return record
         }
@@ -278,16 +289,17 @@ final class LayoutFile {
             try exclusively {
                 guard let changed=try contents() else {throw Problem.unreadable}
                 _=try Self.readArchive(changed)
-                let bytes=try Self.encoded(archive)
+                let bytes=try encoded(archive)
                 _=try Self.decode(bytes)
                 try preserve(bytes,as:contested)
             }
         }
     }
 
-    private static func encoded(_ snapshot:Archive)throws -> Data {
+    private func encoded(_ snapshot:Archive)throws -> Data {
         var a=snapshot
         a.version=2
+        a.build=build
         let encoder=JSONEncoder()
         encoder.outputFormatting=[.sortedKeys]
         return try encoder.encode(a)
@@ -326,7 +338,7 @@ final class LayoutFile {
         try exclusively {
             let current=try contents()
             guard overruling || (loaded && current==previous) || (!loaded && current==nil) else {throw Problem.conflict}
-            let a=snapshot,bytes=try Self.encoded(snapshot)
+            let a=snapshot,bytes=try encoded(snapshot)
             guard bytes != current else {previous=current;loaded=true;conflicted=false;return}
             if let original=current {
                 if original != previous {try preserve(original,as:contested)}
@@ -334,6 +346,7 @@ final class LayoutFile {
                     if preserveLegacy {try preserve(original,as:legacy)}
                     if preserveRetired {try preserve(original,as:beforeRetirement)}
                     if !leftOut.isEmpty {try preserve(original,as:unread)}
+                    else if savedByNewerBuild {try preserve(original,as:newer)}
                 }
             }
             try inject?(.staging)
@@ -353,7 +366,7 @@ final class LayoutFile {
             }
             try takeOver()
             previous=bytes;loaded=true;conflicted=false
-            preserveLegacy=false;preserveRetired=false;leftOut=[]
+            preserveLegacy=false;preserveRetired=false;leftOut=[];savedByNewerBuild=false
         }
     }
 

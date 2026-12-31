@@ -213,4 +213,39 @@ final class LayoutRepairTests:XCTestCase {
         XCTAssertNil(desk.useBackup(backup))
         XCTAssertEqual(try Data(contentsOf:file.url),now)
     }
+
+    func testAnOlderBuildKeepsOneCopyOfWhatANewerBuildSaved() throws {
+        let file=try store(changed(sample(),#""goal":120"#,#""goal":120,"novelty":7"#))
+        file.build=140
+        var archive=try XCTUnwrap(file.load())
+        XCTAssertFalse(file.savedByNewerBuild,"A layout without a build number is older")
+        archive.items[0].label="new"
+        try file.commit(archive)
+        let text=String(decoding:try Data(contentsOf:file.url),as:UTF8.self)
+        XCTAssertTrue(text.contains(#""build":140"#))
+        let raw=Data(text.replacingOccurrences(of:#""goal":120"#,with:#""goal":120,"novelty":7"#).utf8)
+        try raw.write(to:file.url)
+
+        let old=LayoutFile(url:file.url)
+        old.build=130
+        archive=try XCTUnwrap(old.load())
+        XCTAssertTrue(old.savedByNewerBuild)
+        for label in ["1","2","3"] {
+            archive.items[0].label=label
+            try old.commit(archive)
+        }
+        XCTAssertEqual(try Data(contentsOf:old.newer),raw)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:old.newer.path+"-2"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:old.unread.path))
+        _=try old.load()
+        XCTAssertFalse(old.savedByNewerBuild)
+
+        let same=LayoutFile(url:file.url)
+        same.build=130
+        _=try same.load()
+        XCTAssertFalse(same.savedByNewerBuild)
+        same.build=140
+        _=try same.load()
+        XCTAssertFalse(same.savedByNewerBuild)
+    }
 }
