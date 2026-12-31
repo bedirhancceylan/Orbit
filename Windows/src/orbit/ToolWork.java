@@ -248,7 +248,7 @@ final class ToolWork {
     private static void compare(Card c){
         JTextArea a=area(c.preview?"func next() { return 24 }":"","İlk metin"),b=area(c.preview?"func next() { return 54 }":"","İkinci metin");
         Ui.accessible(a,"İlk metin");Ui.accessible(b,"İkinci metin");
-        for(var t:new JTextArea[]{a,b})t.setFont(CardStyle.mono(14));
+        for(var t:new JTextArea[]{a,b})t.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
         JLabel diff=result("İki metni yapıştır",13,faint);
         c.head("Metin karşılaştır",null);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
         Runnable update=()->{
@@ -386,7 +386,7 @@ final class ToolWork {
     static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
         JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
-        out.setEditable(false);out.setWrapStyleWord(false);out.setFont(CardStyle.mono(14));
+        out.setEditable(false);out.setWrapStyleWord(false);out.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
         out.getAccessibleContext().setAccessibleName("SHA-256");
         JButton copy=button("Kopyala",()->copy(c,out.getText()));copy.setEnabled(c.preview);
         var heading=text("SHA-256 özeti",16,white);
@@ -415,7 +415,7 @@ final class ToolWork {
         output.setEditable(false);
         Ui.accessible(input,"Kaynak metin");
         Ui.accessible(output,"Sonuç");
-        for(var t:new JTextArea[]{input,output})t.setFont(CardStyle.mono(14));
+        for(var t:new JTextArea[]{input,output})t.setFont(new Font(Font.MONOSPACED,Font.PLAIN,14));
         JButton copy=button("Sonucu kopyala",()->copy(c,output.getText()));copy.setEnabled(c.preview);
         c.head("Base64 ve URL",copy);
         listen(input,()->{output.setText("");copy.setEnabled(false);});
