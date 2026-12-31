@@ -565,6 +565,8 @@ final class Strings {
         labels.put("Kart düzeni dosyası okunamadı. Şu tarihli son sağlam kopya açıldı:","The card layout file couldn’t be read. Opened the last good copy, dated");
         labels.put("Kart düzeni dosyası okunamadı. Boş masaüstü açıldı.","The card layout file couldn’t be read. Opened an empty desktop.");
         labels.put("Kart düzeni dosyası bulunamadı. Boş masaüstü açıldı.","The card layout file is missing. Opened an empty desktop.");
+        labels.put("Kart düzeni dosyası Orbit açıkken değiştirildi. Ekrandaki düzen kaydedildi.","The card layout file was changed while Orbit was open. The layout on screen was saved.");
+        labels.put("Öteki dosya şu adla duruyor:","The other file is kept as");
         labels.put("Dosyanın ilk hâli şu adla duruyor:","The original file is kept as");
         labels.put("Son sağlam kopya şu adla duruyor:","The last good copy is kept as");
         labels.put("Çalışma geçmişi kaydedilemedi.","Couldn’t save study history.");

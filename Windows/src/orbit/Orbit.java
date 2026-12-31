@@ -169,8 +169,14 @@ public final class Orbit implements Gallery.Host {
                 Ui.input(false).format(file.since().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime());
             case EMPTY -> Ui.t("Kart düzeni dosyası okunamadı. Boş masaüstü açıldı.");
             case MISSING -> Ui.t("Kart düzeni dosyası bulunamadı. Boş masaüstü açıldı.");
+            case REPLACED -> Ui.t("Kart düzeni dosyası Orbit açıkken değiştirildi. Ekrandaki düzen kaydedildi.");
         };
-        return text+"\n"+Ui.t(file.reason()==Board.Reason.MISSING?"Son sağlam kopya şu adla duruyor:":"Dosyanın ilk hâli şu adla duruyor:")+" "+file.name();
+        String place=switch(file.reason()){
+            case MISSING -> "Son sağlam kopya şu adla duruyor:";
+            case REPLACED -> "Öteki dosya şu adla duruyor:";
+            default -> "Dosyanın ilk hâli şu adla duruyor:";
+        };
+        return text+"\n"+Ui.t(place)+" "+file.name();
     }
     private JDialog told;
     /** Cards stay usable behind the message. Only on the way out it has to be closed first. */
