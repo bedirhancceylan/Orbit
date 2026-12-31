@@ -143,22 +143,92 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// Nova from the first look to the end of a session, with and without a topic.
+    @MainActor func testNovaTopicStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        typealias Scenario = GapWindowTests.Scenario
+        @MainActor func face(naming: Bool = false, typed: String = "", _ prepare: @MainActor (Scenario) -> Void = { _ in }) -> AnyView {
+            let s = Scenario()
+            // What was studied before fills the suggestions and the colours.
+            for (days, topic) in [(4.0, "CS 301"), (3, "CS 310"), (2, "Bitirme projesi"), (1, "Lineer cebir")] {
+                let id = UUID(), start = s.now - days * 86400
+                s.desk.focus.archive.sessions[id] = FocusEntry(id: id, widget: id, label: topic, started: start,
+                                                               spans: [.init(start: start, end: start + 3000)], completed: true)
+            }
+            prepare(s)
+            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 25, reference: s.now, visible: false,
+                                  refresh: {}, naming: naming, topicInput: typed)
+            // The model must outlive the picture.
+            return AnyView(card.onDisappear { _ = s })
+        }
+        @MainActor func run(_ s: Scenario, _ topic: String, minutes: Double = 9) {
+            s.desk.setGapTopic(s.tile, topic)
+            s.start()
+            s.advance(minutes * 60)
+            s.update()
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("nova-topics-" + (english ? "en" : "tr"), columns: 4, cell: .init(width: 320, height: 168), [
+                ("Ready", face()), ("Ready, with a topic", face { $0.desk.setGapTopic($0.tile, "CS 301") }),
+                ("Ready, a long topic", face { $0.desk.setGapTopic($0.tile, "Diferansiyel denklemler") }),
+                ("Ready, an event ahead", face { $0.busy(55); $0.desk.setGapTopic($0.tile, "CS 310") }),
+                ("Naming", face(naming: true)), ("Naming, typing", face(naming: true, typed: "cs")),
+                ("Naming, a new topic", face(naming: true, typed: "CS301")),
+                ("Naming, one is set", face(naming: true, typed: "CS 301") { $0.desk.setGapTopic($0.tile, "CS 301") }),
+                ("Running", face { run($0, "") }), ("Running, with a topic", face { run($0, "CS 301") }),
+                ("Running, a long topic", face { run($0, "Diferansiyel denklemler ve uygulamaları") }),
+                ("Renaming a session", face(naming: true, typed: "CS 301") { run($0, "CS 301") }),
+                ("Paused", face { run($0, ""); _ = $0.desk.pauseGap($0.tile) }),
+                ("Paused, with a topic", face { run($0, "Lineer cebir"); _ = $0.desk.pauseGap($0.tile) }),
+                ("Ended early, two topics", face { s in
+                    run(s, "CS 301")
+                    s.desk.setGapTopic(s.tile, "CS 310")
+                    s.advance(300)
+                    s.update()
+                    if let request = s.desk.beginEndingGap(s.tile) { _ = s.desk.confirmEndGap(s.tile, request: request) }
+                }),
+                ("Finished, with a topic", face { run($0, "Bitirme projesi", minutes: 25); $0.tile.acknowledge() })
+            ])
+        }
+    }
+
     @MainActor func testStudyWeekStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         let base = StudyWeekCard.sample
-        func card(_ hours: Bool = false, now: Date? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
+        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
             var archive = base.archive
             change(&archive)
-            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, showsHours: hours))
+            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, showsHours: hours))
         }
         let today = base.archive.calendar.startOfDay(for: base.now)
+        /// Everything the week holds, renamed. Nil keeps the time without a topic.
+        func topics(_ archive: inout FocusArchive, _ name: (Int) -> String) {
+            for (index, id) in archive.sessions.values.sorted(by: { $0.started < $1.started }).map(\.id).enumerated() {
+                archive.sessions[id]?.spanTopics = nil
+                archive.sessions[id]?.label = name(index)
+            }
+        }
+        /// A day that is cut again and again.
+        func cut(_ archive: inout FocusArchive, into names: [String]) {
+            archive.sessions = archive.sessions.filter { !archive.calendar.isDate($0.value.started, inSameDayAs: today) }
+            for (index, name) in names.enumerated() {
+                let id = UUID(), start = today + 8 * 3600 + Double(index) * 1200
+                archive.sessions[id] = FocusEntry(id: id, widget: id, label: name, started: start, spans: [.init(start: start, end: start + 1140)], completed: true)
+            }
+        }
         for english in [false, true] {
             OrbitLanguage.english = english
             try export("study-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.square.size, [
                 ("Week, goal reached", card()), ("Hours of the day", card(true)), ("Goal not reached", card { $0.goal = 240 }),
                 ("No goal", card { $0.goal = nil }), ("Day reset", card { $0.ledger?.cutoffs[today] = [base.now] }),
-                ("First use", card { $0 = FocusArchive(timeZone: "GMT") })
+                ("First use", card { $0 = FocusArchive(timeZone: "GMT") }), ("No topics", card { topics(&$0) { _ in "" } }),
+                ("One topic chosen", card(chosen: StudyTopic.id("CS 310"))), ("Hours, one topic chosen", card(true, chosen: StudyTopic.id("CS 301"))),
+                ("301, 310, 301", card { cut(&$0, into: ["CS 301", "CS 310", "CS 301"]) }),
+                ("Long names", card { cut(&$0, into: ["Diferansiyel denklemler ve uygulamaları", "", "Bilgisayar mimarisi laboratuvarı"]) }),
+                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) })
             ])
         }
     }
@@ -341,11 +411,22 @@ final class CardLanguageTests: XCTestCase {
         let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
+        // Reading takes seconds per card on a Mac without a neural engine. A
+        // workflow reads one language at a time and follows the progress.
+        let part = ProcessInfo.processInfo.environment["ORBIT_CARD_PART"], log = folder.appendingPathComponent("cards.log")
+        func note(_ line: String) throws {
+            if !FileManager.default.fileExists(atPath: log.path) { try Data().write(to: log) }
+            let file = try FileHandle(forWritingTo: log)
+            defer { try? file.close() }
+            try file.seekToEnd()
+            try file.write(contentsOf: Data((line + "\n").utf8))
+        }
         var rows = ["language\tcard\tsuspicious\tall words"]
         let scenes: Set<CatalogEntry> = [.tool(.hourglass), .tool(.landscape), .tool(.mac), .tool(.concert)]
-        for english in [false, true] {
+        for english in [false, true] where part == nil || part == (english ? "en" : "tr") {
             OrbitLanguage.english = english
             for entry in desk.catalog("", group: .all) where !scenes.contains(entry) {
+                try note("READ \(english ? "en" : "tr") \(entry.dragKey)")
                 try autoreleasepool {
                     let tile = entry.draft(in: desk), size = CatalogArtwork.footprint(tile.size)
                     let picture = try CardSheetTests.image(CatalogArtwork(tile: tile).background(Color.black), size, scale: 3)
@@ -358,6 +439,8 @@ final class CardLanguageTests: XCTestCase {
                 }
             }
         }
-        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("languages.tsv"), atomically: true, encoding: .utf8)
+        XCTAssertGreaterThan(rows.count, 100, "Every card of the catalog was read")
+        let name = part.map { "languages-\($0).tsv" } ?? "languages.tsv"
+        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
 }
