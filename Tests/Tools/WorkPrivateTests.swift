@@ -23,6 +23,14 @@ final class WorkPrivateTests:XCTestCase {
         XCTAssertTrue(WorkPrivatePasteboard.blocked.contains("org.nspasteboard.ConcealedType"))
         XCTAssertTrue(WorkPrivatePasteboard.blocked.contains("org.nspasteboard.TransientType"))
     }
+    @MainActor func testAPasswordSaysWhetherItWasCopied() {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual([nil,true,false].map {WorkSecret.copyTitle($0)},["Kopyala","Kopyalandı","Kopyalanamadı"])
+        OrbitLanguage.english=true
+        XCTAssertEqual([nil,true,false].map {WorkSecret.copyTitle($0)},["Copy","Copied","Couldn’t copy"])
+    }
     func testComparisonGroupsAndLimits() throws {
         XCTAssertEqual(WorkDiff.changes(try XCTUnwrap(WorkDiff.compare("a  b","a b",words:true))),[])
         XCTAssertEqual(WorkDiff.changes(try XCTUnwrap(WorkDiff.compare("a  b","a b",words:false))),[0])

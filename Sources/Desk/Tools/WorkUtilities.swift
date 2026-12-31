@@ -120,8 +120,16 @@ struct WorkSecret:View {
     @State private var length=20
     @State private var symbols=true
     @State private var shown=false
-    @State private var copied=false
+    /// Nil before a try. False when macOS did not take the marked password.
+    @State private var copied:Bool?
     @State private var maskID=UUID()
+    static func copyTitle(_ done:Bool?)->String {
+        switch done {
+        case true?:return orbitText("Kopyalandı","Copied")
+        case false?:return orbitText("Kopyalanamadı","Couldn’t copy")
+        case nil:return orbitText("Kopyala","Copy")
+        }
+    }
     // The example stays masked. No password is generated for it.
     init(example:Bool=false) {_secret=State(initialValue:example ? String(repeating:" ",count:20):"")}
     var body:some View {
@@ -148,7 +156,7 @@ struct WorkSecret:View {
             HStack {
                 WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key"){generate()}
                 if !secret.isEmpty {
-                    WorkButton(copied ? orbitText("Kopyalandı","Copied"):orbitText("Kopyala","Copy"),symbol:"doc.on.doc"){
+                    WorkButton(Self.copyTitle(copied),symbol:copied==false ? "exclamationmark.triangle":"doc.on.doc"){
                         guard !secret.isEmpty else{return}
                         copied=workCopyConfirmed(secret,privateText:true)
                         shown=false
@@ -171,7 +179,7 @@ struct WorkSecret:View {
             shown=false
         }
     }
-    private func clear(){secret="";shown=false;copied=false}
+    private func clear(){secret="";shown=false;copied=nil}
     private func generate(){
         clear()
         let pool=Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"+(symbols ? "!@#$%&*+,-_?=":""))
