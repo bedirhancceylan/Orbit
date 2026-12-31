@@ -126,6 +126,7 @@ extension Desktop {
                 social.resume()
             }
         }
+        if profile != nil {WidgetBridge(beside:file.url)?.clear()}
         let space=NSScreen.main?.visibleFrame.size ?? CGSize(width:1000,height:700)
         let width=min(route == .fresh ? 908:510,space.width-32)
         let window=NSWindow(contentRect:CGRect(x:0,y:0,width:width,height:min(616,space.height-56)),

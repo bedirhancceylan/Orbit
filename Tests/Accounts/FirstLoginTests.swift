@@ -94,6 +94,9 @@ extension FirstLoginTests {
         XCTAssertFalse(fm.fileExists(atPath:root.path))
         try fm.createDirectory(at:root,withIntermediateDirectories:true)
         XCTAssertEqual(OrbitAdmission.inspect(file),.fresh)
+        // The summary for the widgets is written before the first card is saved.
+        try fm.createDirectory(at:root.appendingPathComponent("Widgets"),withIntermediateDirectories:false)
+        XCTAssertEqual(OrbitAdmission.inspect(file),.fresh)
         let account=root.appendingPathComponent("account.json")
         for artifact in [file.backup,file.legacy,file.beforeRetirement,file.staged,account,account.appendingPathExtension("bak"),file.url.appendingPathExtension("lock")] {
             try Data("{}".utf8).write(to:artifact)

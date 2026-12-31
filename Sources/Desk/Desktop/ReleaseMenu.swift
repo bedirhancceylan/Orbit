@@ -202,7 +202,7 @@ extension Desktop {
     }
 
     @MainActor func checkRelease(manual:Bool) {
-        guard hasStarted, !quitting, let prior = releaseState, !prior.busy else { return }
+        guard canUpdate, !quitting, let prior = releaseState, !prior.busy else { return }
         guard let settings = releaseSettings else { releaseState = .unavailable; return }
         guard manual || releaseCheckID == nil else { return }
         let id = UUID()
@@ -227,11 +227,15 @@ extension Desktop {
         }
     }
 
+    /// A layout that this version cannot read stays exactly as it is. Nothing
+    /// can be lost then, and a newer Orbit may be the one that reads it.
+    var canUpdate: Bool { hasStarted || isReadOnly }
+
     /// Counters keep their end time and their history in the layout, so they
     /// never hold back an update. Only work that a restart would lose does.
     @MainActor var releaseObstacle: String? {
         let unsaved = orbitText("Son değişiklikler kaydedilemedi. Önce kayıt sorununu çöz.","Your last changes are not saved. Solve that first.")
-        guard !retryingSave, saveIssue == nil, !discardOnQuit, writable, hasStarted else { return unsaved }
+        guard !retryingSave, saveIssue == nil, !discardOnQuit, canUpdate else { return unsaved }
         guard NSApp.modalWindow == nil, editing == nil else {
             return orbitText("Açık düzenlemeyi kaydet veya kapat.","Save or close the open editor.")
         }
@@ -239,6 +243,7 @@ extension Desktop {
         guard !isDesktopIdle, !arranging, placement == nil, !panels.values.contains(where: { $0.hasDrag || $0.partOfDrag }) else {
             return orbitText("Masaüstü düzenlemesini bitir.","Finish arranging the desktop.")
         }
+        guard !isReadOnly else { return nil }
         flush()
         return failure == nil && saveIssue == nil ? nil : unsaved
     }

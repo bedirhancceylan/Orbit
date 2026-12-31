@@ -29,6 +29,13 @@ codesign --force --sign - --timestamp=none "$app"
 mkdir "$work/old"
 ditto "$app" "$work/old/Orbit.app"
 plutil -replace CFBundleVersion -string 16 "$app/Contents/Info.plist"
+# The new version brings widgets for the gallery of macOS. The old one has none.
+widgets="$app/Contents/PlugIns/OrbitWidgets.appex"
+mkdir -p "$widgets/Contents/MacOS" "$widgets/Contents/Resources/Metadata.appintents"
+cp Resources/Widgets.plist "$widgets/Contents/Info.plist"
+cp "$app/Contents/MacOS/Orbit" "$widgets/Contents/MacOS/OrbitWidgets"
+for file in extract.actionsdata version.json; do echo '{}' > "$widgets/Contents/Resources/Metadata.appintents/$file"; done
+codesign --force --sign - --timestamp=none --entitlements Resources/Widgets.entitlements "$widgets"
 codesign --force --sign - --timestamp=none "$app"
 if Scripts/PublicUpdate/Prepare.sh "$app" "$work/missing" </dev/null 2>/dev/null; then exit 1; fi
 [[ ! -e "$work/missing" ]]
