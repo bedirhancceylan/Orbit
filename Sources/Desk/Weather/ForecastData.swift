@@ -359,6 +359,25 @@ enum RainWindow {
         return unknown ? "–" : orbitText("Bu aralıkta yağış görünmüyor","No rain forecast in this window")
     }
 
+    /// The chosen hour after a refresh. The new list starts at the present hour,
+    /// so the same place in it would mean another hour. The first place stands
+    /// for now and stays the first.
+    static func follow(_ index:Int,from old:[String],to new:[String]) -> Int {
+        guard index>0,old.indices.contains(index),!new.isEmpty else {return 0}
+        // The lists overlap. A repeated hour of a clock change keeps its turn.
+        if let shift=old.indices.first(where:{old[$0...].elementsEqual(new.prefix(old.count-$0))}) {return max(0,index-shift)}
+        return new.firstIndex(of:old[index]) ?? 0
+    }
+
+    /// A forecast of eleven hours still says something after a failed refresh,
+    /// but not when its last hours have begun.
+    static func usable(_ received:Date?,at now:Date) -> Bool {
+        received.map {(0..<36_000).contains(now.timeIntervalSince($0))} ?? false
+    }
+    static func failed(_ stamp:String) -> String {
+        orbitText("Yenilenemedi · \(stamp) verisi","Couldn’t refresh · data from \(stamp)")
+    }
+
     static func tick(_ hour:String) -> String {
         let label=ForecastLabels.clock(hour,compact:true)
         return label.replacingOccurrences(of:" AM",with:"A").replacingOccurrences(of:" PM",with:"P")
