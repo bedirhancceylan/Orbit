@@ -59,10 +59,9 @@ struct GapRibbon:View {
             if mode == .still {
                 picture(at:0,emphasis:pulse)
             } else if motion {
-                // Leave the cadence to the display except in Low Power Mode.
                 // Build calendar ranges once per model update, outside the frame callback.
                 let strip=picture(at:0,emphasis:0)
-                TimelineView(.animation(minimumInterval:lowPower ? 1.0/30:nil)) { _ in
+                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.drift,saving:lowPower))) { _ in
                     frame(strip,at:uptime)
                 }
                 .onAppear {lowPower=ProcessInfo.processInfo.isLowPowerModeEnabled}

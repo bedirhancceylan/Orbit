@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te Ağ trafiği, Geri sayım ve Boşluğum kartları aynı hareketi çok daha az işlemciyle çiziyor | On the Mac, Network Traffic, Countdown and Focus Window draw the same motion with far less processor time
         Windows’ta dosya rafı her dosyanın kendi simgesini gösteriyor ve yerinde olmayanı söylüyor | On Windows, the file shelf shows the icon of every file and tells you which one is no longer in its place
         Windows’ta Metin karşılaştır bütün farkları buluyor, oklarla birinden diğerine geçiyorsun | On Windows, Compare text finds every difference and the arrows take you from one to the next
         Windows’ta şehir, renk, birim ve tarih kartın üstünde seçiliyor, listeden kaldırdığını Geri al ile geri getirebiliyorsun | On Windows you choose cities, colors, units and dates on the card itself, and Undo brings back what you removed from a list

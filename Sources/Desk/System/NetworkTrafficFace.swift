@@ -19,6 +19,10 @@ struct NetworkColors {
     var text: Color { InkColor.hex(light ? 0x151920 : 0xF7F9FC) }
     var secondary: Color { InkColor.hex(light ? 0x505969 : 0xBBC2CF) }
     var background: Color { InkColor.hex(light ? 0xF5F6F8 : 0x090B10) }
+    func trace(compact: Bool, apart: Bool) -> NetworkTraceLayers.Look {
+        .init(down: NSColor(down), up: NSColor(up), idle: NSColor(secondary).withAlphaComponent(0.7),
+              grid: NSColor(text).withAlphaComponent(0.14), width: compact ? 1.75 : 2, apart: apart)
+    }
 }
 
 struct NetworkTrafficFace: View {
@@ -84,13 +88,9 @@ struct NetworkTrafficFace: View {
                 }
             }.frame(height: frame.hasHistory ? (style == .ink ? 54 : 46) : nil)
             if frame.hasHistory {
-                let shown = shown, cursor = shown.historyEdge
-                NetworkHistory(frame: shown, colors: colors, compact: compact, cursor: cursor,
-                               motion: NetworkPlotMotion(shown))
-                    .id(shown.window)
+                let shown = shown
+                NetworkTraceView(shown: shown, colors: colors, compact: compact, moving: interactive && !reduced)
                     .frame(height: style.graphHeight)
-                    .animation(shown.revealDuration(live: interactive, reduced: reduced).map { .linear(duration: $0) },
-                               value: frame.now)
                     .accessibilityHidden(true)
                 if style == .ink {
                     HStack {
@@ -239,27 +239,32 @@ struct NetworkPlotMotion {
 /// a level pair has horizontal tangents. There are no overshoots or new
 /// extrema, including when sample times are uneven.
 enum NetworkTrace {
-    static func path(_ points: [CGPoint]) -> Path {
-        var path = Path()
-        guard let first = points.first else { return path }
-        path.move(to: first)
-        guard points.count > 1 else { return path }
+    /// One slope for each point.
+    static func tangents(_ points: [CGPoint]) -> [CGFloat] {
+        guard points.count > 1 else { return points.map { _ in 0 } }
         func slope(_ index: Int) -> CGFloat {
             let a = points[index], b = points[index + 1]
             return b.x > a.x ? (b.y - a.y) / (b.x - a.x) : 0
         }
-        func tangent(_ index: Int) -> CGFloat {
+        return points.indices.map { index in
             if index == 0 { return slope(0) }
             if index == points.count - 1 { return slope(index - 1) }
             let left = slope(index - 1), right = slope(index)
             guard left * right > 0 else { return 0 }
             return 2 * left * right / (left + right)
         }
-        var outgoing = tangent(0)
+    }
+    static func path(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        guard points.count > 1 else { return path }
+        let tangents = tangents(points)
+        var outgoing = tangents[0]
         for index in 1..<points.count {
             let a = points[index - 1], b = points[index]
             let third = (b.x - a.x) / 3
-            let incoming = tangent(index)
+            let incoming = tangents[index]
             if third > 0 {
                 path.addCurve(to: b,
                               control1: CGPoint(x: a.x + third, y: a.y + third * outgoing),

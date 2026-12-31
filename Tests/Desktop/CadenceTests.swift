@@ -1,0 +1,79 @@
+import SwiftUI
+import XCTest
+@testable import Desk
+
+final class CadenceTests: XCTestCase {
+    func testLowPowerHalvesTheFrames() {
+        XCTAssertEqual(Cadence.interval(Cadence.drift, saving: false), 1 / 30, accuracy: 1e-9)
+        XCTAssertEqual(Cadence.interval(Cadence.scene, saving: true), 1 / 15, accuracy: 1e-9)
+    }
+
+    /// A schedule without a limit runs as fast as the display, up to 144 times a second.
+    func testNoEndlessMotionRunsAtThePaceOfTheDisplay() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources")
+        // The opening ends by itself after a moment.
+        let brief = ["OrbitOpening.swift"]
+        let walker = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+        var seen = 0
+        for case let file as URL in walker where file.pathExtension == "swift" && !brief.contains(file.lastPathComponent) {
+            for (number, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated() {
+                guard let start = line.range(of: "TimelineView(.animation") else { continue }
+                seen += 1
+                let rest = line[start.upperBound...], place = "\(file.lastPathComponent):\(number + 1)"
+                XCTAssertTrue(rest.hasPrefix("(minimumInterval"), "\(place) has no limit")
+                XCTAssertFalse(rest.contains("nil"), "\(place) can lose its limit")
+            }
+        }
+        XCTAssertGreaterThan(seen, 5, "The sources were not found")
+    }
+}
+
+/// The moving layers against the curve that was painted frame by frame.
+final class NetworkTraceShapeTests: XCTestCase {
+    private typealias Frame = NetworkTrafficFrame
+    private let plot = CGRect(x: 3, y: 3, width: 278, height: 60)
+    private func readings(_ values: [Double]) -> [Frame.Reading] {
+        values.enumerated().map { .init(end: Double($0.offset + 1), span: 1, down: $0.element, up: $0.element / 3) }
+    }
+
+    func testTheTraceTravelsExactlyOneReading() throws {
+        let frame = Frame(samples: readings([1, 4, 2, 6, 3]), now: 5, status: .active)
+        let shape = NetworkTraceShape(frame, plot: plot)
+        XCTAssertEqual(shape.shift, plot.width / 30, accuracy: 1e-6)
+        XCTAssertEqual(shape.curves.count, 2)
+        for curve in shape.curves {
+            XCTAssertEqual(curve.last.x, plot.maxX, accuracy: 1e-6)
+            // It starts where the last frame of the reading before stood and ends on this one.
+            let rate = curve.incoming ? 6.0 : 2, target = curve.incoming ? 3.0 : 1
+            XCTAssertEqual(try XCTUnwrap(curve.ends.first), plot.maxY - plot.height * frame.previousScale.fraction(rate), accuracy: 1e-6)
+            XCTAssertEqual(try XCTUnwrap(curve.ends.last), plot.maxY - plot.height * frame.scale.fraction(target), accuracy: 1e-6)
+        }
+    }
+    func testEveryPointStandsWhereTheFrameByFrameCurveHadIt() throws {
+        let frame = Frame(samples: readings([1, 4, 2, 6, 3, 5, 5, 0.5]), now: 8, status: .active)
+        let shape = NetworkTraceShape(frame, plot: plot), motion = NetworkPlotMotion(frame)
+        for curve in shape.curves {
+            var ends: [CGPoint] = []
+            curve.path.applyWithBlock { element in
+                switch element.pointee.type {
+                case .moveToPoint: ends.append(element.pointee.points[0])
+                case .addCurveToPoint: ends.append(element.pointee.points[2])
+                default: break
+                }
+            }
+            XCTAssertEqual(ends.count, frame.samples.count)
+            for (point, sample) in zip(ends, frame.samples) {
+                let before = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: frame.historyEdge, plot: plot)
+                // A path keeps its points in single precision.
+                XCTAssertEqual(point.x, before.x, accuracy: 0.001)
+                XCTAssertEqual(point.y, before.y, accuracy: 0.001)
+            }
+        }
+    }
+    func testNothingMovesWithoutAReadingBefore() {
+        let shape = NetworkTraceShape(Frame(samples: readings([2]), now: 1, status: .active), plot: plot)
+        XCTAssertEqual(shape.shift, 0)
+        XCTAssertTrue(shape.curves.allSatisfy(\.single))
+    }
+}
