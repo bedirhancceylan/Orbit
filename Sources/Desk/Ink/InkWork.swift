@@ -180,8 +180,10 @@ struct InkTasks:View {
     }
     var body:some View {
         Group {
-            if !visible || desk.isDesktopIdle {
-                Color.clear.accessibilityHidden(true)
+            // Tasks leave a locked screen, and a session rests behind other windows.
+            // The card itself stays, or the desktop would come back with a hole in it.
+            if desk.isDesktopIdle || !visible && desk.linkedStudyTimer(for:tile) != nil {
+                InkColor.black.frame(width:320,height:168).accessibilityHidden(true)
             } else if let timer=desk.linkedStudyTimer(for:tile),let row=session.linkedTask(for:timer) {
                 StudyTaskActive(tile:tile,timer:timer,row:row)
                     .padding(.horizontal,22).frame(width:320,height:168).foregroundStyle(.white)
