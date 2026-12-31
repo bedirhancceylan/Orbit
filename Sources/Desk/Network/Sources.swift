@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import Charts
 
 struct SourceText {
     let headline: String
@@ -23,6 +22,8 @@ struct Reading {
     var previousPrice:Double?
     var comparisonTime:Date?
     var marketZone:TimeZone?
+    /// The currency of a price, for example USD.
+    var marketUnit:String?
     var curveRuns:[[Double]] {
         var runs=[[Double]]()
         var previous:Int?
@@ -162,17 +163,6 @@ enum SourceFormatting {
         guard let date=parser.date(from:iso),parser.string(from:date)==iso else {return nil}
         return date
     }
-
-    static func amount(_ input:String,format:OrbitFormat) -> Double? {
-        let separator=format.numberLocale.decimalSeparator ?? "."
-        let value=input.trimmingCharacters(in:.whitespacesAndNewlines)
-        let unsigned=value.first=="-" || value.first=="+" ? String(value.dropFirst()):value
-        let components=unsigned.components(separatedBy:separator)
-        guard !value.isEmpty,components.count<=2,
-              components.allSatisfy({$0.allSatisfy({$0.isASCII && $0.isNumber})}),
-              let result=Double(value.replacingOccurrences(of:separator,with:".")),result.isFinite else {return nil}
-        return result
-    }
 }
 
 enum Feed {
@@ -308,6 +298,7 @@ enum Feed {
             result.marketChange=change
             result.marketTime=last.date
             result.marketZone=zone
+            result.marketUnit=kind == .crypto ? MoneyText.unit(key):unit.isEmpty ? nil:unit
             result.previousPrice=base
             if kind == .crypto,change != nil {result.comparisonTime=samples[samples.count-25].0}
             return result
@@ -485,317 +476,6 @@ private final class ECBRates: NSObject, XMLParserDelegate {
         } else if attrs["currency"] != nil || attrs["rate"] != nil { parser.abortParsing() }
     }
 }
-
-struct SourceTile: View {
-    @ObservedObject var tile: Tile
-    @State private var reading: Reading?
-    @State private var issue: SourceIssue?
-    @State private var fetching = false
-    @State private var task: Task<Void, Never>?
-    @State private var requestID = UUID()
-    @State private var updated: Date?
-    @State private var automatic = false
-
-    private var feedInput:String? {tile.options["query"] ?? Feed.hint(tile.kind).example}
-
-    var body: some View {
-        let hint = Feed.hint(tile.kind)
-        let displayed = tile.isPreview ? SourceExamples.reading(tile.kind) : reading
-        let field = Binding(get: { tile.options["query"] ?? hint.example }, set: { val in
-            let query=String(val.prefix(54))
-            tile.options["query"] = query; clear()
-        })
-        VStack(spacing: 10) {
-            HStack {
-                Label(tile.kind.localizedToolName, systemImage: tile.kind.icon).font(.headline).lineLimit(1).minimumScaleFactor(0.78)
-                Spacer()
-                if fetching { ProgressView().controlSize(.small) }
-                if let updated=tile.isPreview ? Calendar.current.date(bySettingHour:10,minute:0,second:0,of:.now):updated {
-                    let format=OrbitFormat.current
-                    let stamp = (Calendar.current.isDateInToday(updated) ? "" : format.date(updated,template:"d MMM")+" ")+format.time(updated)
-                    Text(orbitText("Alındı ","Fetched ")+stamp).font(.caption).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.85)
-                    if issue != nil || fetching {
-                        Image(systemName:"clock.arrow.circlepath").help(orbitText("Son başarılı kayıt","Last successful result"))
-                    }
-                }
-                if reading != nil || tile.isPreview {
-                    Toggle(orbitText("Oto","Auto"), isOn: $automatic).controlSize(.small).help(orbitText("15 dakikada bir yenile","Refresh every 15 minutes"))
-                }
-            }
-            HStack {
-                if tile.isPreview {
-                    // The outline of the live field, without an input.
-                    Text(tile.kind == .stocks ? FinanceExamples.stock.code:
-                         tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example)
-                        .font(.system(size:13)).padding(.horizontal,7).frame(height:22)
-                        .frame(maxWidth:.infinity,alignment:.leading)
-                        .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:5))
-                        .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(.primary.opacity(0.13)))
-                } else {
-                    TextField(hint.prompt, text: field).textFieldStyle(.roundedBorder).disabled(fetching).widgetInput()
-                }
-                if feedInput != nil && !tile.isPreview {
-                    Button(issue != nil ? orbitText("Tekrar dene","Retry") :
-                            reading == nil ? orbitText("Bağlan","Connect") : orbitText("Yenile","Refresh")) { refresh() }
-                        .disabled(fetching)
-                } else if tile.isPreview {
-                    Button(orbitText("Yenile","Refresh")) {}
-                }
-            }
-            if let issue {
-                Text(issue.message).font(.caption).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
-            }
-            if let data=displayed {
-                content(data).id(tile.options["query"])
-            } else {
-                Spacer()
-                Image(systemName: tile.kind.icon).font(.system(size: 37, weight: .light)).foregroundStyle(tile.tint)
-                if feedInput != nil && issue == nil {
-                    Text(hint.prompt).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(disclosure(hint.name))
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal,12)
-                }
-                Spacer()
-            }
-            if let credit=SourceCredit(tile.kind,preview:tile.isPreview) {
-                SourceAttribution(credit:credit,hasResult:reading != nil,close:clear)
-            } else if tile.isPreview {
-                Text(orbitText("Örnek veri","Example data")).font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth:.infinity,alignment:.leading)
-            } else {
-                HStack {
-                    Text(hint.name).font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    if reading != nil { Button(orbitText("Kapat","Close")) { clear() }.buttonStyle(.plain).font(.caption) }
-                }
-            }
-        }
-        .allowsHitTesting(!tile.isPreview)
-        .task(id: automatic) {
-            guard !tile.isPreview else{return}
-            while automatic && !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(900)) } catch { return }
-                if automatic { refresh() }
-            }
-        }
-        .onChange(of:tile.options["query"]) { _,_ in clear() }
-        .onDisappear { clear() }
-    }
-
-    private func disclosure(_ service:String) -> String {
-        if tile.kind == .currencies {
-            return orbitText("ECB günlük kurları indirilir. Hesaplama yereldir.",
-                             "Downloads daily ECB rates. Conversion stays on this Mac.")
-        }
-        return orbitText("Bu değer \(service) servisine gönderilir. Özel veri girme.",
-                         "This value is sent to \(service). Leave out private information.")
-    }
-
-    func clear() {
-        requestID = UUID()
-        task?.cancel(); task = nil; fetching = false; automatic = false
-        reading = nil; updated = nil; issue = nil
-    }
-    func refresh() {
-        guard !tile.isPreview,!fetching,let input=feedInput else { return }
-        fetching = true; issue = nil
-        let id = UUID()
-        requestID = id
-        task = Task { @MainActor in
-            do {
-                let value = try await Feed.fetch(tile.kind, input: input)
-                guard !Task.isCancelled, requestID == id, input == feedInput else { return }
-                reading = value; updated = .now
-            } catch {
-                guard !Task.isCancelled, requestID == id, input == feedInput else { return }
-                self.issue = SourceIssue(error)
-            }
-            fetching = false
-        }
-    }
-
-    @ViewBuilder private func content(_ d: Reading) -> some View {
-        if !d.rates.isEmpty {
-            SourceConverter(data:d,preview:tile.isPreview)
-        } else if !d.ticks.isEmpty {
-            SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
-        }
-    }
-}
-
-private struct SourceConverter:View {
-    let data:Reading
-    @State private var inputFormat = OrbitFormat.current
-    let preview:Bool
-    @State private var amount:String
-
-    init(data:Reading,preview:Bool) {
-        self.data=data
-        self.preview=preview
-        _amount=State(initialValue:preview ? OrbitFormat.current.number(FinanceExamples.amount,digits:2):"1")
-        _to=State(initialValue:preview ? "USD":nil)
-    }
-    @State private var from:String?
-    @State private var to:String?
-    @FocusState private var editing:Bool
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private var codes:[String] {data.rates.keys.sorted()}
-    private var source:String {from ?? String(data.headline.suffix(3))}
-    private var destination:String {to ?? codes.first(where:{$0 != source}) ?? ""}
-    private var converted:String {
-        guard let value=SourceFormatting.amount(amount,format:inputFormat),
-              let result=data.converted(value,from:source,to:destination) else {return "–"}
-        return SourceFormatting.number(result,format:.current,digits:2...5)
-    }
-    var body:some View {
-        VStack(spacing:10) {
-            HStack {
-                if preview {
-                    Text(verbatim:amount).lineLimit(1).frame(maxWidth:.infinity,alignment:.leading)
-                } else {
-                    TextField(orbitText("Miktar","Amount"),text:$amount).textFieldStyle(.plain)
-                        .widgetInput().focused($editing)
-                        .onChange(of:editing) { _,active in
-                            if active {inputFormat = .current} else {reformat()}
-                        }
-                        .onSubmit {reformat()}
-                        .onChange(of:OrbitFormat.current) { _,_ in if !editing {reformat()} }
-                }
-                picker(orbitText("Kaynak","From"),selection:Binding(get:{source},set:{from=$0}))
-            }
-            Button {let old=source;from=destination;to=old} label:{
-                Image(systemName:"arrow.up.arrow.down").frame(minWidth:28,minHeight:28).contentShape(Rectangle())
-            }.accessibilityLabel(orbitText("Ters çevir","Swap currencies"))
-            HStack {
-                Text(converted).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,alignment:.leading)
-                    .foregroundStyle(ClockInk.mint).contentTransition(reduced ? .identity:.numericText())
-                    .animation(preview || reduced || converted=="–" ? nil:.easeOut(duration:0.18),value:converted)
-                picker(orbitText("Hedef","To"),selection:Binding(get:{destination},set:{to=$0}))
-            }
-            if let date=SourceFormatting.day(data.sub) {
-                Text(orbitText("Kur tarihi ","Rate date ")+OrbitFormat.current.date(date,zone:.gmt,template:"d MMM y"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }.font(.system(size:25,weight:.semibold,design:.rounded)).monospacedDigit()
-            .frame(maxHeight:.infinity)
-            .onAppear {
-                if to == nil { to=destination }
-            }
-    }
-    private func picker(_ name:String,selection:Binding<String>)->some View {
-        Picker(name,selection:selection) {
-            ForEach(codes,id:\.self){code in Text(code).tag(code)}
-        }.labelsHidden().font(.body).frame(width:85)
-    }
-    private func reformat() {
-        guard let value=SourceFormatting.amount(amount,format:inputFormat) else {return}
-        inputFormat = .current
-        amount=SourceFormatting.number(value,format:inputFormat,digits:0...15)
-    }
-}
-
-
-private struct SourceMarket:View {
-    let data: Reading
-    let crypto: Bool
-    let tint: Color
-    @State private var cursor:Double?
-    @State private var compare=false
-    private var zone:TimeZone {data.marketZone ?? .autoupdatingCurrent}
-    private var dated:Bool {data.ticks.allSatisfy{$0.date != nil}}
-
-    private func stamp(_ date:Date?) -> String {
-        guard let date else {return "–"}
-        let format=OrbitFormat.current
-        let zoneLabel=zone.abbreviation(for:date) ?? zone.identifier
-        return format.date(date,zone:zone,template:"d MMM y")+" "+format.time(date,zone:zone)+" "+zoneLabel
-    }
-
-    var body:some View {
-        let latest=data.display()
-        let timed=dated
-        let selected=cursor.flatMap { position in
-            data.ticks.min {abs(x($0,timed)-position)<abs(x($1,timed)-position)}.flatMap { point -> PriceSample? in
-                let radius:Double = timed ? (crypto ? 1800:150):0.5
-                return abs(x(point,timed)-position) <= radius ? point:nil
-            }
-        }
-        VStack(alignment:.leading,spacing:5) {
-            HStack(spacing:6){
-                Text(latest.headline).font(.system(size:24,weight:.semibold,design:.rounded))
-                    .lineLimit(1).minimumScaleFactor(0.60)
-                Text(latest.sub).lineLimit(1).minimumScaleFactor(0.75).font(.caption)
-            }
-            Text((crypto ? orbitText("Son mum","Last candle"):orbitText("Fiyat zamanı","Price time"))+" · "+stamp(data.marketTime))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.77)
-            marketChart(timed,selected:selected)
-            if let selected {
-                Text(stamp(selected.date)+" · "+SourceFormatting.number(selected.price,format:.current,digits:2...7))
-                    .lineLimit(1).minimumScaleFactor(0.75).font(.caption)
-            } else if crypto,let previous=data.comparisonTime {
-                Button {compare=true} label:{
-                    Label(orbitText("Karşılaştırma zamanı","Comparison time"),systemImage:"clock")
-                }.buttonStyle(.plain).font(.caption)
-                    .popover(isPresented:$compare) {
-                        VStack(alignment:.leading,spacing:6) {
-                            Text(stamp(previous))
-                            Text(stamp(data.marketTime))
-                        }.padding(14)
-                    }
-            }
-        }.monospacedDigit().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-        .onChange(of:data.marketTime) {_,_ in cursor=nil;compare=false}
-    }
-
-    private func x(_ point:PriceSample,_ dated:Bool) -> Double {
-        if dated,let date=point.date {return date.timeIntervalSince1970}
-        return Double(point.id)
-    }
-
-    private func marketChart(_ timed:Bool,selected:PriceSample?) -> some View {
-        let position=orbitText("Sıra","Sequence"),price=orbitText("Fiyat","Price")
-        let low=data.ticks.first.map {x($0,timed)} ?? 0
-        let high=data.ticks.last.map {x($0,timed)} ?? low
-        let domain=high > low ? low...high : (low-1)...(low+1)
-        let labels=data.ticks.count>2 ? [low,x(data.ticks[data.ticks.count/2],timed),high] :
-            data.ticks.map { x($0,timed) }
-        let series=orbitText("Aralık","Interval")
-        let unit=orbitText("Önceki kapanış","Previous close")
-        let groups=Dictionary(grouping:data.ticks,by:\.segment)
-        return Chart {
-            if !crypto,let base=data.previousPrice {
-                RuleMark(y:.value(unit,base)).foregroundStyle(.secondary).lineStyle(.init(lineWidth:1,dash:[4,4]))
-            }
-            ForEach(data.ticks) { point in
-                let value=x(point,timed)
-                if (groups[point.segment]?.count ?? 0)>1 {
-                    LineMark(x:.value(position,value),y:.value(price,point.price),
-                             series:.value(series,point.segment)).foregroundStyle(tint)
-                }
-                if groups[point.segment]?.count == 1 || selected?.id == point.id ||
-                    (crypto && ((point.date != nil && point.date==data.comparisonTime) || point.id==data.ticks.last?.id)) {
-                    PointMark(x:.value(position,value),y:.value(price,point.price)).foregroundStyle(tint)
-                }
-            }
-            if let selected {
-                RuleMark(x:.value(position,x(selected,timed))).foregroundStyle(.secondary)
-            }
-        }.chartXScale(domain:domain)
-        .chartYScale(domain:.automatic(includesZero:false))
-        .chartXAxis {
-            if timed {
-                AxisMarks(values:labels) { value in
-                    if let epoch=value.as(Double.self) {
-                        AxisValueLabel(OrbitFormat.current.time(Date(timeIntervalSince1970:epoch),zone:zone))
-                    }
-                }
-            }
-        }
-        .chartXSelection(value:$cursor)
-    }
-}
-
 
 /// Synthetic, in-memory examples for the catalog. No feed, profile or location is consulted.
 enum SourceExamples {
