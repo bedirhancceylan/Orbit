@@ -197,7 +197,7 @@ private struct QuotaFlow: View {
 
     var body: some View {
         let running = water.running || (water.live && change != nil)
-        TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 30 : 1.0 / 60, paused: !running)) { tick in
+        TimelineView(.animation(minimumInterval: Cadence.interval(Cadence.scene), paused: !running)) { tick in
             let now = running ? tick.date.timeIntervalSinceReferenceDate : water.time
             let done = change?.finished(at: now) == true
             ZStack {
