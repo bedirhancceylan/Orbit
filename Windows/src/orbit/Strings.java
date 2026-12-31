@@ -410,6 +410,7 @@ final class Strings {
         labels.put("Ekran kartı sürücüsünden","From the graphics driver");
         labels.put("Bilgisayarın ısıl bölgesinden","From the thermal zone of this PC");
         labels.put("Son","Last");
+        labels.put("Dosya değişti. Yeniden seç.","File changed. Choose it again.");
         labels.put("Fan","Fan");
         labels.put("Yeniden denemek için tıkla","Select to try again");
         labels.put("Sıcaklık okunamadı","Can’t read the temperature");
