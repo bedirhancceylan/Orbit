@@ -26,8 +26,10 @@ final class Stub: NSObject, NSApplicationDelegate {
         task.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/OrbitRelease")
         task.currentDirectoryURL = URL(fileURLWithPath: folder, isDirectory: true)
         task.arguments = ["--github"]
-        task.standardOutput = FileHandle.nullDevice
-        task.standardError = FileHandle.nullDevice
+        files.createFile(atPath: "/tmp/orbit-updater.log", contents: nil)
+        let words = FileHandle(forWritingAtPath: "/tmp/orbit-updater.log") ?? .nullDevice
+        task.standardOutput = words
+        task.standardError = words
         task.terminationHandler = { [weak self] task in self?.note("updater ended \(task.terminationStatus)") }
         do { try task.run() } catch { note("updater did not start") }
     }

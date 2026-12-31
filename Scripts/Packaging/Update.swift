@@ -145,17 +145,27 @@ private func alive(_ pid:pid_t) -> Bool {
     return proc_pidpath(pid,&path,UInt32(path.count)) > 0 || errno != ESRCH
 }
 
+private func runs(_ pid:pid_t,_ file:URL) -> Bool {
+    var path = [CChar](repeating:0,count:4 * Int(MAXPATHLEN))
+    return proc_pidpath(pid,&path,UInt32(path.count)) > 0 && String(cString:path) == file.path
+}
+
 private func running() throws -> NSRunningApplication? {
     #if ORBIT_UPDATE_TESTS
     return nil
     #else
-    let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated && alive($0.processIdentifier) }
-    guard let instance = list.first else {return nil}
-    guard list.count == 1, instance.bundleURL?.path == target.path,
-          instance.executableURL?.path == target.appendingPathComponent(binary).path else {
-        throw Failure("Başka bir Orbit kopyası çalışıyor. İşlem durduruldu.")
+    // macOS can describe an app that is just starting or closing incompletely for a
+    // moment. Only a copy that is still somewhere else after two seconds stops us.
+    let deadline = Date().addingTimeInterval(2)
+    while true {
+        let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated && alive($0.processIdentifier) }
+        guard let instance = list.first else {return nil}
+        let file = target.appendingPathComponent(binary)
+        if list.count == 1, runs(instance.processIdentifier,file) ||
+            (instance.bundleURL?.path == target.path && instance.executableURL?.path == file.path) {return instance}
+        guard Date() < deadline else {throw Failure("Başka bir Orbit kopyası çalışıyor. İşlem durduruldu.")}
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
     }
-    return instance
     #endif
 }
 
@@ -183,18 +193,19 @@ private func launch() throws {
     // Right after a quit macOS can still take Orbit for running and refuse to open
     // it. That passes. Only a version that never stays open is put back.
     let deadline = Date().addingTimeInterval(30)
-    var asked = 0, seen = 0
+    var asked = 0, opened = 0, seen = 0
     while Date() < deadline {
         if (try? running()) == nil {
-            if seen > 1 {break}
+            // Opened three times and gone each time, often before anybody could see it.
+            if seen > 1 || opened > 2 {break}
             asked += 1
-            do {try command("/usr/bin/open","-g",target.path)}
+            do {try command("/usr/bin/open","-g",target.path); opened += 1}
             catch {note("open \(asked) refused")}
         }
         let wait = Date().addingTimeInterval(3)
         while Date() < wait {
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            guard let current = try running() else {continue}
+            guard let current = try? running() else {continue}
             seen += 1
             // A system question can hold the first launch until somebody answers it.
             RunLoop.main.run(until: Date().addingTimeInterval(current.isFinishedLaunching ? 2 : 6))
@@ -204,7 +215,7 @@ private func launch() throws {
         }
     }
     if try running() != nil {return}
-    throw Failure(seen > 0 ? "Yeni Orbit açılır açılmaz kapandı." : "Orbit’in açıldığı doğrulanamadı.")
+    throw Failure(seen > 0 || opened > 2 ? "Yeni Orbit açılır açılmaz kapandı." : "Orbit’in açıldığı doğrulanamadı.")
 }
 
 // A legacy process cannot veto termination based on an unsaved edit, drag or

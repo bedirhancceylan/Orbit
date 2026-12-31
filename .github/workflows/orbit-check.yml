@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
+        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && contains(github.event.head_commit.message, '[intel]') && '["xcode-27","macos-26-intel"]'
+          || contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
           || contains(github.event.head_commit.message, '[intel only]') && '["macos-26-intel"]'
           || contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.mac }}
