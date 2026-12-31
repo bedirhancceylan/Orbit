@@ -9,12 +9,15 @@ struct ClockDayReading {
     let remaining:Int
     let hours:Double
     let override:String?
+    /// The town that a person chose. Its name counts, not the one of its zone.
+    let town:ClockTowns.Town?
     init(date:Date,zone:String?=nil,twelveHour:String?=nil) {
         var calendar=Calendar(identifier:.gregorian)
-        calendar.timeZone=zone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
-        self.init(date:date,calendar:calendar,twelveHour:twelveHour)
+        calendar.timeZone=zone.map(ClockTowns.zone).flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
+        self.init(date:date,calendar:calendar,twelveHour:twelveHour,town:zone.flatMap(ClockTowns.town))
     }
-    init(date:Date,calendar:Calendar,twelveHour:String?=nil) {
+    init(date:Date,calendar:Calendar,twelveHour:String?=nil,town:ClockTowns.Town?=nil) {
+        self.town=town
         self.override=twelveHour
         self.date=date
         self.calendar=calendar
@@ -33,6 +36,7 @@ struct ClockDayReading {
     }
     var time:String {clock(date)}
     var zoneName:String? {
+        if let town {return town.name}
         let id=calendar.timeZone.identifier
         return id == TimeZone.autoupdatingCurrent.identifier ? nil:OverlapCity.label(id)
     }
@@ -155,28 +159,30 @@ extension ClockDayReading {
     }
 }
 
-struct ClockDayChooser:View {
-    @ObservedObject var tile:Tile
-    let date:Date
-    @State private var query=""
-    @State private var zone:String
-    @Environment(\.dismiss) private var dismiss
-
-    init(tile:Tile,date:Date) {
-        self.tile=tile
-        self.date=date
-        let saved=tile.options["pZone"] ?? ""
-        _zone=State(initialValue:TimeZone(identifier:saved) == nil ? "":saved)
+extension Tile {
+    /// The place whose clock a card follows, empty for the clock of this Mac.
+    var dayPlace:Binding<String> {
+        Binding(get:{
+            let saved=ClockTowns.day(self.options) ?? ""
+            return TimeZone(identifier:ClockTowns.zone(saved)) == nil ? "":saved
+        },set:{ClockTowns.setDay($0,&self.options)})
     }
+}
 
+/// The clock of this Mac and every city, with a search above them.
+struct ClockZoneList:View {
+    @Binding var zone:String
+    let date:Date
+    let twelveHour:String?
+    let local:String
+    @State private var query=""
     var body:some View {
+        let ids=OverlapCity.matches(query,excluding:"")
         VStack(alignment:.leading,spacing:12) {
-            Text(orbitText("Saat dilimi","Time zone")).font(.headline)
             TextField(orbitText("Şehir ara","Find a city"),text:$query)
                 .textFieldStyle(.roundedBorder)
-            let ids=OverlapCity.matches(query,excluding:"")
             VStack(spacing:4) {
-                choice("",orbitText("Yerel saat","Local time"))
+                choice("",local)
                 Divider()
                 ScrollView {
                     LazyVStack(spacing:1) {
@@ -188,6 +194,41 @@ struct ClockDayChooser:View {
                     }.padding(.trailing,8)
                 }.frame(height:154)
             }
+        }
+    }
+
+    private func choice(_ id:String,_ title:String)->some View {
+        Button {zone=id} label:{
+            HStack(spacing:7) {
+                Image(systemName:"checkmark").font(.system(size:11,weight:.bold))
+                    .foregroundStyle(Color.accentColor).opacity(id==zone ? 1:0)
+                Text(title).lineLimit(1).minimumScaleFactor(0.75)
+                Spacer()
+                Text(ClockDayReading(date:date,zone:id,twelveHour:twelveHour).time)
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }.padding(.horizontal,7).frame(height:29)
+                .background(.primary.opacity(id==zone ? 0.08:0),in:RoundedRectangle(cornerRadius:7))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(id==zone ? .isSelected:[])
+    }
+}
+
+struct ClockDayChooser:View {
+    @ObservedObject var tile:Tile
+    let date:Date
+    @State private var zone:String
+    @Environment(\.dismiss) private var dismiss
+
+    init(tile:Tile,date:Date) {
+        self.tile=tile
+        self.date=date
+        _zone=State(initialValue:tile.dayPlace.wrappedValue)
+    }
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text(orbitText("Saat dilimi","Time zone")).font(.headline)
+            ClockZoneList(zone:$zone,date:date,twelveHour:tile.options["12h"],local:orbitText("Yerel saat","Local time"))
             if let place=tile.desktop?.current.savedPlace,place.isValid {
                 Divider()
                 daylight(place)
@@ -199,26 +240,11 @@ struct ClockDayChooser:View {
                 Button(orbitText("Vazgeç","Cancel")) {dismiss()}
                     .keyboardShortcut(.cancelAction)
                 Button(orbitText("Uygula","Apply")) {
-                    tile.options["pZone"]=zone.isEmpty ? nil:zone
+                    tile.dayPlace.wrappedValue=zone
                     dismiss()
                 }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }.buttonStyle(.automatic).padding(16).frame(width:312)
-    }
-
-    private func choice(_ id:String,_ title:String)->some View {
-        Button {zone=id} label:{
-            HStack(spacing:7) {
-                Image(systemName:"checkmark").font(.system(size:11,weight:.bold))
-                    .foregroundStyle(Color.accentColor).opacity(id==zone ? 1:0)
-                Text(title).lineLimit(1).minimumScaleFactor(0.75)
-                Spacer()
-                Text(ClockDayReading(date:date,zone:id,twelveHour:tile.options["12h"]).time)
-                    .monospacedDigit().foregroundStyle(.secondary)
-            }.padding(.horizontal,7).frame(height:29)
-                .background(.primary.opacity(id==zone ? 0.08:0),in:RoundedRectangle(cornerRadius:7))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityAddTraits(id==zone ? .isSelected:[])
     }
 
     private func daylight(_ place:ForecastPlace)->some View {
@@ -232,7 +258,7 @@ struct ClockDayChooser:View {
         return VStack(alignment:.leading,spacing:5) {
             Text(orbitText("Gün ışığı","Daylight")+" · "+place.displayName)
                 .font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-            Text(reading.dateLabel+" · "+OverlapCity.label(reading.calendar.timeZone.identifier))
+            Text(reading.dateLabel+" · "+(reading.town?.name ?? OverlapCity.label(reading.calendar.timeZone.identifier)))
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
             HStack {
                 Label(events.rise.map(label) ?? "—",systemImage:"sunrise.fill")

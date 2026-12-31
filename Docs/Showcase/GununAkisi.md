@@ -16,7 +16,7 @@ Her saatin bir misafiri var. Sabah dokuzda geyik, yavrusuyla ağacın altından 
 
 1. Orbit menüsünden **Kart ekle…** seçeneğini aç. **⌘F** ile **Günün akışı** kartını bul ve **Masaüstüne ekle**’yi seç.
 2. Alt satırda gece yarısına kalan süreyi gör. Örnekte saat 09.20. Günün **%39’u** geçti, **14 saat 40 dakika** kaldı.
-3. Başka bir saat dilimini takip etmek için kartın üstündeki tarihe tıkla. Mac’in saatine dönmek için **Mac ile aynı** seçeneğini kullan.
+3. Başka bir şehrin saatini takip etmek için kartın üstündeki tarihe tıkla ve şehri Türkçe veya İngilizce adıyla ara. Mac’in saatine dönmek için **Mac ile aynı** seçeneğini kullan.
 
 Konum eklemeden başlayabilirsin. Işık kartın saatine göre değişir. Profilinde kayıtlı bir yer varsa güneş ve gölgeler o yere göre hareket eder. Tarihe tıklayıp **Gün ışığı** bölümünde kullanılan yeri görebilirsin. Saat dilimini değiştirdiğinde bu yer aynı kalır.
 
@@ -26,7 +26,7 @@ Mac’te **Hareketi Azalt** açıkken su ve hayvanlar sabit kalır. **Düşük G
 
 Choose **Add a card…** from the Orbit menu, find **Day Progress · Landscape** and choose **Add to desktop**. Every hour has its visitor. At 9 AM a deer and its fawn walk in from under the tree, drink, look around and leave again. Lions arrive before noon, an elephant with its calf after lunch. After sunset, watch for an owl that turns its head and a crocodile swimming by. Mist settles before sunrise, birds cross the sky by day, and fireflies glow in the reeds at night.
 
-The percentage and time left follow the day in your chosen time zone. Click the date to change it or select **Same as Mac**. A saved profile location guides the sunlight and shadows. Without one, the scene estimates the light from the card’s clock.
+The percentage and time left follow the day in your chosen time zone. Click the date to search for a city by its English or Turkish name or select **Same as Mac**. A saved profile location guides the sunlight and shadows. Without one, the scene estimates the light from the card’s clock.
 
 With **Reduce Motion** enabled, the river and animals stay still. **Low Power Mode** draws fewer frames, and a hidden card draws none. The scene and the time remaining continue to update. This card never asks for location access.
 
