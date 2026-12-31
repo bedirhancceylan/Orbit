@@ -67,7 +67,6 @@ final class DeskPanel: NSPanel {
         inputSliders.allObjects.first{$0.window === self && $0.covers(point)}
     }
     let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
-    let commandAreas=NSHashTable<WorkCommandArea>.weakObjects()
     private var press:NSEvent?
     private var grab=CGPoint.zero
     private var motion:CADisplayLink?
@@ -400,7 +399,7 @@ final class DeskPanel: NSPanel {
                 return
             }
             if event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) {
-                if let contentView {NSMenu.popUpContextMenu(context(at:event.locationInWindow),with:event,for:contentView)}
+                if let contentView {NSMenu.popUpContextMenu(context(),with:event,for:contentView)}
                 return
             }
             if event.type == .leftMouseDown && !chrome.arranging &&
@@ -425,15 +424,8 @@ final class DeskPanel: NSPanel {
     /// An open field on the card has had the key by now. A card never closes with it.
     override func cancelOperation(_ sender:Any?) {}
 
-    /// The menu of the card. What can be done with the item under the pointer stands above it.
-    func context(at point:CGPoint? = nil) -> NSMenu {
+    func context() -> NSMenu {
         let m = NSMenu()
-        if let point,desk?.writable != false,
-           let area=commandAreas.allObjects.filter({$0.window === self && $0.contains(point)}).min(by:{$0.bounds.height*$0.bounds.width<$1.bounds.height*$1.bounds.width}) {
-            m.autoenablesItems=false
-            m.add(area.commands)
-            m.addItem(.separator())
-        }
         m.command(orbitText("Kart ayarları…","Card settings…"),symbol:"slider.horizontal.3") { [weak self] in self?.edit() }
         if !positionLocked {
             m.command(chrome.highlighted ? orbitText("Seçimden çıkar","Deselect"):orbitText("Seçime ekle","Add to selection")) { [weak self] in
@@ -653,10 +645,19 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
         OrbitLanguage.snapshot=OrbitFormat(choice:file.initialLanguage())
         social.adoptSession()
-        if requireFirstLogin() {return}
-        finishLaunching()
+        // The event that says who opened Orbit is only there right now. The desk
+        // follows in the next moment, so macOS counts Orbit as open at once. The
+        // updaters up to build 115 bring the old version back after 15 seconds.
+        let quiet=Self.backgroundLaunch(NSAppleEventManager.shared().currentAppleEvent)
+        DispatchQueue.main.async {[weak self] in
+            MainActor.assumeIsolated {
+                guard let self,!self.quitting,!self.hasStarted,self.admissionWindow==nil else{return}
+                if self.requireFirstLogin() {return}
+                self.finishLaunching(quiet:quiet)
+            }
+        }
     }
-    @MainActor func finishLaunching(resumeFriends:Bool=true) {
+    @MainActor func finishLaunching(resumeFriends:Bool=true,quiet:Bool=false) {
         guard !hasStarted,!quitting else{return}
         protectDesktopColumns=true
         restore()
@@ -698,8 +699,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(tick), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         tick()
-        let request=NSAppleEventManager.shared().currentAppleEvent
-        if !Self.backgroundLaunch(request) && !ordered {
+        if !quiet && !ordered {
             show(animateLaunch:!firstRun)
         }
     }
@@ -859,6 +859,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         if !discardOnQuit {flush()}
+        MainActor.assumeIsolated {closeWidgets()}
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()

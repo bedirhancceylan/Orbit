@@ -3,7 +3,7 @@ import SwiftUI
 extension WidgetFeed {
     /// Invented data for the gallery and the guides.
     static func sample(_ now: Date) -> WidgetFeed {
-        var feed = WidgetFeed(written: now, language: OrbitFormat.current.choice, goal: 90)
+        var feed = WidgetFeed(written: now, language: OrbitFormat.current.choice, english: OrbitFormat.current.english, goal: 90)
         let a = Topic(name: "CS 301", slot: 0), b = Topic(name: "CS 310", slot: 1), c = Topic(name: orbitText("Bitirme projesi", "Thesis"), slot: 2), none = Topic()
         let week: [[(Topic, Double)]] = [[(none, 48)], [(a, 63), (b, 42)], [(b, 47), (none, 32)], [(a, 62), (b, 38), (a, 40)], [(c, 58)], [(b, 35)], [(a, 57), (c, 38)]]
         let calendar = feed.calendar, today = calendar.startOfDay(for: now), back = (calendar.component(.weekday, from: today) + 5) % 7
@@ -17,8 +17,8 @@ extension WidgetFeed {
         feed.tasks = [.init(id: UUID(), title: orbitText("İndeks sorularını çöz", "Solve the index exercises"), course: "CS 306", done: true, own: true),
                       .init(id: UUID(), title: orbitText("Proje özetini hazırla", "Draft the project summary"), course: "CS 310", done: false, own: true),
                       .init(id: UUID(), title: orbitText("Kitabı iade et", "Return the book"), course: "", done: false, own: true)]
-        feed.limits = [.init(name: "Codex", windows: [.init(minutes: 300, left: 68, reset: now + 11_400), .init(minutes: 10080, left: 42, reset: now + 190_000)], read: now),
-                       .init(name: "Claude", windows: [.init(minutes: 300, left: 81, reset: now + 7_300), .init(minutes: 10080, left: 27, reset: now + 98_000)], read: now)]
+        feed.limits = [.init(name: "Codex", windows: [.init(title: orbitText("5 saatlik", "5 hours"), left: 68, reset: now + 11_400), .init(title: orbitText("Haftalık", "Weekly"), left: 42, reset: now + 190_000)], read: now),
+                       .init(name: "Claude", windows: [.init(title: orbitText("Oturum", "Session"), left: 81, reset: now + 7_300), .init(title: orbitText("Haftalık", "Weekly"), left: 27, reset: now + 98_000)], read: now)]
         feed.targets = [.init(title: orbitText("Bitirme sunumu", "Thesis defense"), date: today + 12 * 86400 + 14 * 3600),
                         .init(title: orbitText("Gezi", "Trip"), date: today + 25 * 86400 + 9 * 3600), .init(title: orbitText("Mezuniyet", "Graduation"), date: today + 61 * 86400 + 17 * 3600)]
         return feed

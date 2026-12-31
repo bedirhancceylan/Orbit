@@ -309,7 +309,7 @@ struct DevReadout:View {
     }
 }
 
-struct DevWebPage: NSViewRepresentable {
+private struct DevWebPage: NSViewRepresentable {
     let url: URL
     let zoom: Double
     @Binding var error: OrbitNetworkError?

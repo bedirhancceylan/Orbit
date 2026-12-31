@@ -9,7 +9,7 @@ Windows uygulama imajı için `Windows/build.ps1`, Java 17 ve üzerini kullanan 
 | Değer | Kaynak |
 | --- | --- |
 | product | `local.kiyi.desktop.windows` |
-| version | `Resources/Info.plist` içindeki `CFBundleShortVersionString` |
+| version | `Resources/Info.plist` içindeki `CFBundleShortVersionString`, yayında son bölümü build olur |
 | build | `ORBIT_BUILD_NUMBER`, 1 ile 2147483647 arasında artan tam sayı |
 | pin | `ORBIT_UPDATE_PUBLIC_KEY`, 32 ham Ed25519 açık anahtar baytının standart, dolgulu Base64 gösterimi |
 

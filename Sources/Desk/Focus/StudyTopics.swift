@@ -148,6 +148,11 @@ extension Tile {
         guard (-60...Self.gapTopicRest).contains(now.timeIntervalSince1970 - stamp) else { return nil }
         return options["gapTopic"].flatMap(StudyTopic.named)
     }
+    /// The end of that rest for the topic that the next session would get.
+    func gapTopicUntil(_ now: Date) -> Date? {
+        if timer.phase == .finished || timer.ringing { return (desktop?.focus.gapEntry(self)?.spans.last?.end ?? now) + Self.gapTopicRest }
+        return gapTopicStamp.map { Date(timeIntervalSince1970: $0 + Self.gapTopicRest) }
+    }
     /// The moment of the last choice, also of the choice to have no topic.
     private var gapTopicStamp: Double? { options["gapTopicAt"].flatMap(Double.init) }
     func rememberGapTopic(_ topic: String?, at now: Date) {

@@ -43,7 +43,7 @@ Scripts/PublicUpdate/Prepare.sh "$app" "$work/assets" <"$work/test.key" >"$work/
 [[ "$(cat "$work/tag")" == orbit-mac-16 ]]
 rm "$work/test.key"
 echo 'PASS no-key behavior, universal ad-hoc host and helpers, offline release preparation'
-for test in running paused rollback corrupt current developer locked upgrade session unexpected; do
+for test in running paused rollback refused corrupt current developer locked upgrade session unexpected; do
     path="$work/$test"
     mkdir -m 700 "$path" "$path/fixture"
     cp "$work/assets/"* "$path/"
@@ -57,6 +57,7 @@ for test in running paused rollback corrupt current developer locked upgrade ses
             running|paused) phase="$test"; expected=16 ;;
             locked) rc=75 ;;
             rollback) export ORBIT_TEST_SWAP=fail; rc=1 ;;
+            refused) export ORBIT_TEST_SWAP=refuse; rc=77 ;;
             corrupt) printf x >>Orbit-macOS.zip; rc=1 ;;
             current) plutil -replace CFBundleVersion -string 16 fixture/Orbit.app/Contents/Info.plist; expected=16; rc=1 ;;
             developer) plutil -insert OrbitDeveloperHandoff -string 1 fixture/Orbit.app/Contents/Info.plist; rc=1 ;;
@@ -91,6 +92,12 @@ PYTHON
         [[ "$(plutil -extract CFBundleVersion raw fixture/Orbit.app/Contents/Info.plist)" == "$expected" ]]
         [[ "$expected" == 16 && "$test" != current || "$(stat -f %i fixture/Orbit.app)" == "$before" ]]
         if [[ "$test" == rollback ]]; then grep -q 'Önceki Orbit kurulumu doğrulandı' log; fi
+        # The steps of the last attempt stay behind and name the reason, without anything about the person.
+        case "$test" in
+            refused) grep -q 'reason refused' update.log && ! grep -q 'closed' update.log ;;
+            rollback) grep -q 'reason changed' update.log || grep -q 'reason start' update.log ;;
+            upgrade) grep -q 'replacing is allowed' update.log && ! grep -q "$HOME" update.log ;;
+        esac
         cmp original.json layout.json
         codesign --verify --deep --strict fixture/Orbit.app
         echo "PASS $test"

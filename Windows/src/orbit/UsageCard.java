@@ -131,7 +131,7 @@ public final class UsageCard extends JPanel {
         return p;
     }
     private static JLabel label(String text, int size, Color color) {
-        var l = new JLabel(text);
+        var l = new CardStyle.Words(text);
         l.setFont(CardStyle.font(size >= 14 ? Font.BOLD : Font.PLAIN, size));
         l.setForeground(color);
         return l;

@@ -6,13 +6,19 @@ struct ReleaseOffer: Sendable {
     let manifest: Data
 
     var label: String { orbitText("Yeni sürüm mevcut","Update available") }
-    /// Several builds share a version, so the build is always part of it.
+    /// Versions up to 125 share the name 4.4.0. Since then the build is its last part.
     var number: String { Self.number(release.version,release.build) }
-    static func number(_ version:String,_ build:Int) -> String { "\(version) (\(build))" }
+    static func number(_ version:String,_ build:Int) -> String {
+        version.hasSuffix(".\(build)") ? version : "\(version) (\(build))"
+    }
+    /// What is running right now.
+    static var installed: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return number(info["CFBundleShortVersionString"] as? String ?? "",Int(info["CFBundleVersion"] as? String ?? "") ?? 0)
+    }
     var help: String {
-        let build = String(release.build)
-        return orbitText("Orbit " + release.version + " · Derleme " + build + "\nİndir, doğrula ve Orbit’i yeniden başlat.",
-                         "Orbit " + release.version + " · Build " + build + "\nDownload, verify and restart Orbit.")
+        return orbitText("Orbit " + number + "\nİndir, doğrula ve Orbit’i yeniden başlat.",
+                         "Orbit " + number + "\nDownload, verify and restart Orbit.")
     }
 }
 
@@ -58,6 +64,21 @@ enum ReleaseMenuState {
 /// version that opens next, so that Orbit can say how it went.
 struct ReleaseReceipt: Equatable {
     static let key = "Orbit.Release.Handoff"
+    /// One word from the updater about why it stopped. Its steps stand in Logs/Orbit-Update.log.
+    static let reasonKey = "Orbit.Release.Reason"
+    static func reason(_ defaults:UserDefaults = .standard) -> String {
+        defer { defaults.removeObject(forKey:reasonKey) }
+        switch defaults.string(forKey:reasonKey) {
+        case "refused": return refused
+        case "start": return orbitText("Yeni sürüm açılamadığı için önceki sürüm geri kondu.","The new version did not start, so the previous one was put back.")
+        default: return ""
+        }
+    }
+    /// macOS asks the person before one app may replace another, and Orbit replaces itself with a helper.
+    static var refused: String {
+        orbitText("macOS, Orbit’in kendini yenilemesine izin vermedi. Sistem Ayarları → Gizlilik ve Güvenlik → Uygulama Yönetimi’nde Orbit’i aç ve yeniden dene.",
+                  "macOS did not let Orbit replace itself. Turn on Orbit in System Settings → Privacy & Security → App Management, then try again.")
+    }
     let from: Int
     let to: Int
 
@@ -68,11 +89,21 @@ struct ReleaseReceipt: Equatable {
         guard let pair = defaults.array(forKey:key) as? [Int], pair.count == 2, pair[0] > 0, pair[1] > pair[0] else { return nil }
         return .init(from:pair[0],to:pair[1])
     }
+    static let lastKey = "Orbit.Release.Last"
+    /// Whether this is the first start of a newer build. Versions up to 115 leave no
+    /// receipt, and up to 125 none remembered which build ran last. Then a desk that
+    /// was there before says that Orbit is not new here.
+    static func arrived(_ installed:Int,newcomer:Bool,_ defaults:UserDefaults = .standard) -> Bool {
+        let last = defaults.integer(forKey:lastKey)
+        defaults.set(installed,forKey:lastKey)
+        return last == 0 ? !newcomer : last < installed
+    }
     func succeeded(_ installed:Int) -> Bool { installed >= to }
-    func text(version:String,installed:Int) -> String {
+    func text(version:String,installed:Int,reason:String = "") -> String {
         let now = ReleaseOffer.number(version,installed)
         return succeeded(installed) ? orbitText("Orbit güncellendi. Şu anki sürüm \(now).","Orbit is updated. You now have \(now).")
-            : orbitText("Güncelleme kurulamadı. Orbit \(now) ile açıldı, verilerin yerinde.","The update was not installed. Orbit opened as \(now) and your data is unchanged.")
+            : [orbitText("Güncelleme kurulamadı. Orbit \(now) ile açıldı, verilerin yerinde.","The update was not installed. Orbit opened as \(now) and your data is unchanged."),
+               reason].filter { !$0.isEmpty }.joined(separator:" ")
     }
 }
 
@@ -81,10 +112,11 @@ extension Desktop {
     /// one the catalog opens too, because the person has to act.
     @MainActor private func announceRelease(_ settings:(pin:String, build:Int)) {
         rememberReleaseNews()
-        guard let receipt = ReleaseReceipt.take() else { return }
+        let reason = ReleaseReceipt.reason(), arrived = ReleaseReceipt.arrived(settings.build,newcomer:firstRun)
+        guard let receipt = ReleaseReceipt.take() ?? (arrived ? ReleaseReceipt(from:settings.build - 1,to:settings.build) : nil) else { return }
         ReleasePause.end()
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
-        let text = receipt.text(version:version,installed:settings.build), succeeded = receipt.succeeded(settings.build)
+        let text = receipt.text(version:version,installed:settings.build,reason:reason), succeeded = receipt.succeeded(settings.build)
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.quitting else { return }
             if succeeded { self.showReleaseNotice(.updated(ReleaseOffer.number(version,settings.build))) }
@@ -202,7 +234,7 @@ extension Desktop {
     }
 
     @MainActor func checkRelease(manual:Bool) {
-        guard hasStarted, !quitting, let prior = releaseState, !prior.busy else { return }
+        guard canUpdate, !quitting, let prior = releaseState, !prior.busy else { return }
         guard let settings = releaseSettings else { releaseState = .unavailable; return }
         guard manual || releaseCheckID == nil else { return }
         let id = UUID()
@@ -227,11 +259,15 @@ extension Desktop {
         }
     }
 
+    /// A layout that this version cannot read stays exactly as it is. Nothing
+    /// can be lost then, and a newer Orbit may be the one that reads it.
+    var canUpdate: Bool { hasStarted || isReadOnly }
+
     /// Counters keep their end time and their history in the layout, so they
     /// never hold back an update. Only work that a restart would lose does.
     @MainActor var releaseObstacle: String? {
         let unsaved = orbitText("Son değişiklikler kaydedilemedi. Önce kayıt sorununu çöz.","Your last changes are not saved. Solve that first.")
-        guard !retryingSave, saveIssue == nil, !discardOnQuit, writable, hasStarted else { return unsaved }
+        guard !retryingSave, saveIssue == nil, !discardOnQuit, canUpdate else { return unsaved }
         guard NSApp.modalWindow == nil, editing == nil else {
             return orbitText("Açık düzenlemeyi kaydet veya kapat.","Save or close the open editor.")
         }
@@ -239,6 +275,7 @@ extension Desktop {
         guard !isDesktopIdle, !arranging, placement == nil, !panels.values.contains(where: { $0.hasDrag || $0.partOfDrag }) else {
             return orbitText("Masaüstü düzenlemesini bitir.","Finish arranging the desktop.")
         }
+        guard !isReadOnly else { return nil }
         flush()
         return failure == nil && saveIssue == nil ? nil : unsaved
     }
@@ -320,13 +357,14 @@ extension Desktop {
                 task.standardError = FileHandle.nullDevice
                 task.terminationHandler = { [weak self] task in
                     let deferred = task.terminationReason == .exit && task.terminationStatus == 75
+                    let refused = task.terminationReason == .exit && task.terminationStatus == 77
                     Task { @MainActor in
                         guard let self, !self.quitting else { return }
                         if deferred { self.deferRelease(newest) }
                         else {
                             ReleaseReceipt.clear()
-                            self.releaseState = .invalid
-                            self.showReleaseNotice(.failed(Self.keeps(.invalid)))
+                            self.releaseState = refused ? .available(newest) : .invalid
+                            self.showReleaseNotice(.failed(refused ? ReleaseReceipt.refused : Self.keeps(.invalid)))
                         }
                     }
                 }

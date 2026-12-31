@@ -4,11 +4,11 @@ Bu sayfa **3B ve görsel**, **Saat ve sayaç**, **Günlük**, **Sağlık**, **Fi
 
 ## 3D
 
-SceneKit sahneleri uygulamanın içinde geometriden üretilir. Kum saati, Mac’im ve Kır evi’nde imleci karta getirdiğinde veya Tab ile ulaştığında üstte döndürme sürgüsü belirir. VoiceOver modeli 15 derecelik adımlarla döndürür.
+SceneKit sahneleri uygulamanın içinde geometriden üretilir. Üstteki kaydırıcı ile modeli döndürebilirsin.
 
-- **Kum saati** kalan süreyi solda büyük yazar, altında ne zaman biteceğini söyler. Süreye tıklayıp süreyi, adı ve alarmı değiştir. Sahneye tıklamak sayacı başlatır veya duraklatır. Hareketi Azalt, Düşük Güç Modu veya duraklatılmış harekette kum yüzde beşlik adımlarla iner. Kumun iki hazne arasındaki dağılımı sürenin ilerlemesini izler. Gerçek tanecik simülasyonu veya otomatik ters çevirme yok.
-- **Mac’im** pilin yüzdesini, durumunu ve macOS’un bildirdiği kalan süreyi gösterir. Değerler yerel olarak okunur. Bilinmeyen değer yazılmaz. Pili olmayan Mac’te **Prizde** görünür. Bilgisayara tıklamak kapağı kapatır veya açar. Ara açılar için sürgüyü kullan. Bu stilize model gerçek duvar kâğıdını, donanım rengini, fiziksel kapak açısını veya tüm kabloları algılamaz.
-- **Kır evi** ışığı Mac’in yerel saatine göre ayarlar. İstersen **Şehir seç** ile bir yer belirle. Işık artık o şehirdeki güneşe uyar ve henüz bir şey gönderilmez. **Bağlan** düğmesi yalnızca şehrin koordinatlarını Open-Meteo’ya gönderir, sıcaklığı ve gökyüzünü getirir. Yenileme başarısız olursa eski değer saatiyle birlikte kalır. Şehri değiştirmek veriyi siler. Gökyüzü bulutluluğu basitçe temsil eder. Canlı yağış parçacıkları yok.
+- **Kum saati** için ayarları zamanlayıcıyla aynı yerden yap. Sahneye tıklamak sayacı başlatır veya duraklatır. Kumun iki hazne arasındaki dağılımı sürenin ilerlemesini izler. Gerçek tanecik simülasyonu veya otomatik ters çevirme yok.
+- **Mac’im** pil değerini ve şarj durumunu yerel olarak okur. Kapak açısı kaydırıcıyla değişir. Bu stilize model gerçek duvar kâğıdını, donanım rengini, fiziksel kapak açısını veya tüm kabloları algılamaz.
+- **Kır evi** ışığı Mac’in yerel saatine göre ayarlar. Şehri seçip **Open-Meteo’ya gönder** düğmesine bastığında anlık sıcaklık ve hava durumu simgesini alır. Sahne bulutluluğu basitçe temsil eder. Canlı yağış parçacıkları yok.
 - **Müzik sahnesi** için açık bir Music veya Spotify oynatıcısına bağlan. Alttaki kontroller [Müzik](Work.md) ile aynıdır. Sahne üzerindeki renkli çubuklar dekoratiftir. Ses analizi ve albüm kapağı alınmaz.
 
 ## Fiyat grafiğini okuma
@@ -23,7 +23,7 @@ SceneKit sahneleri uygulamanın içinde geometriden üretilir. Kum saati, Mac’
 
 ## Çevrimiçi veriler
 
-Bu tablodaki kartlar önizlemede veya başlangıçta istek yapmaz. Önce kartı yerleştir. Hava durumu, Hava kalitesi, Polen ve Yağış radarı için [şehir seçiciyi](Forecast.md) aç. İstersen hazır şehirlerden birini kullan. Diğer kartlarda para birimi, sembol veya lig kodunu kontrol et. **Bağlan** düğmesine bas. Kır evi’nde şehir ve bağlantı kartın altındadır. Konum kendiliğinden saptanmaz.
+Bu tablodaki kartlar önizlemede veya başlangıçta istek yapmaz. Önce kartı yerleştir. Hava durumu, Hava kalitesi, Polen ve Yağış radarı için [şehir seçiciyi](Forecast.md) aç. İstersen hazır şehirlerden birini kullan. Diğer kartlarda para birimi, sembol veya lig kodunu kontrol et. **Bağlan** düğmesine bas. Kır evi kendi düğmesini kullanır. Konum kendiliğinden saptanmaz.
 
 Kaynaklar IP adresini ve gönderdiğin sorguyu görebilir. Özel bilgi, parola veya anahtar girme. Son yazılan sorgu bu Mac’teki düzene kaydedilir. Alınan sonuçlar oturum belleğinde kalır. **Oto** seçeneği o oturum boyunca 15 dakikada bir yeniler. **Kapat** yenilemeyi durdurur. Başarısız yenilemede eski bir sonuç görünüyorsa üstteki saat son başarılı indirmeyi gösterir.
 

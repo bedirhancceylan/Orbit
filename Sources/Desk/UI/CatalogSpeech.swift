@@ -35,8 +35,8 @@ enum CatalogSpeech {
             return orbitText("Kampüsten Kadıköy’e servis 18.30’da kalkıyor. Çıkış 12 dakika sonra, saat 18.17’de.",
                              "The shuttle from campus to Kadıköy departs at 6:30 PM. Leave in 12 minutes, at 6:17 PM.")
         case "27":
-            return orbitText("Bugün 1 saat 35 dakika çalıştın. Deniz çalışıyor, Mira molada. Ada’nın durumu yok.",
-                             "You studied 1 hour and 35 minutes today. Deniz is working and Mira is on a break. Ada has no status.")
+            return orbitText("Sayaçların çalışırken günlük süreni takip et. Sunucu gerekmez.",
+                             "Track your daily time while your timers run. No server needed.")
         case "28":
             return orbitText("Beş saatlik hakkın yüzde 68’i kaldı. 3 saat sonra yenilenir. Haftalık hakkın yüzde 42’si kaldı. 2 gün sonra yenilenir.",
                              "68 percent of the five-hour allowance remains. It resets in 3 hours. 42 percent of the weekly allowance remains. It resets in 2 days.")
@@ -236,8 +236,8 @@ enum CatalogSpeech {
             return orbitText("Kulaklığın ses düzeyi yüzde 72, dahili mikrofonun giriş düzeyi yüzde 45.",
                              "Headphone volume 72 percent, internal microphone input 45 percent.")
         case "tool.mac":
-            return orbitText("Mac’in pili yüzde 74 ve şarj oluyor. Dolmasına 48 dakika var.",
-                             "Mac battery at 74 percent and charging. 48 minutes until full.")
+            return orbitText("Mac’in pili yüzde 74 ve şarj oluyor.",
+                             "Mac battery at 74 percent and charging.")
         case "tool.mirror":
             return orbitText("Kamera kapalı.",
                              "Camera off.")
@@ -299,8 +299,8 @@ enum CatalogSpeech {
             return orbitText("12 fotoğrafın üçüncüsü. Gün batımında gölde bir yelkenli.",
                              "Photo 3 of 12. A sailboat on a lake at sunset.")
         case "tool.landscape":
-            return orbitText("Gündüz ışığında bir kır evi. İstanbul 21 derece, parçalı bulutlu.",
-                             "A cottage in daylight. Istanbul, 21 degrees Celsius and partly cloudy.")
+            return orbitText("Çam ağaçları arasında bir kır evi sahnesi.",
+                             "A cottage scene among pine trees.")
         case "7":
             return orbitText("İşlemci yükü yüzde 76, bellek kullanımı yüzde 61, disk kullanımı yüzde 69, grafik işlemci yükü yüzde 41.",
                              "CPU load 76 percent, memory usage 61 percent, disk usage 69 percent and GPU load 41 percent.")
