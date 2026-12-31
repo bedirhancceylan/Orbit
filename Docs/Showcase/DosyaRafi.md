@@ -2,9 +2,9 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/dosya-rafi.png" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var.">
+<img src="assets/screens/kart-gorunumu-m051.webp" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var. Altta yeni dosyalar için boş bir raf duruyor.">
 
-*Orbit Design Studio · Örnek verilerle hazırlanmış macOS katalog tasarımı.*
+*Orbit’in macOS kartı · Örnek veriler.*
 
 ## Bir belgeyi iki uygulamada kullan
 

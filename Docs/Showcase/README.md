@@ -68,50 +68,44 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **48** katalog seçe
 
 ### [GitHub deposu, Açık PR’lar ve web kaynakları](WebKaynaklari.md) · macOS
 
-[<img src="assets/screens/web-kaynaklari.png" width="252" alt="Örnek GitHub deposunda yalnızca 53 numaralı kayıt Bu listede yeni işareti taşıyor">](WebKaynaklari.md)
+[<img src="assets/cards/depo-yeni.webp" width="320" alt="atlas deposunda 37, 35 ve 31 numaralı açık issue’lar var. Yalnızca 37 numaralı kayıtta Yeni yazıyor.">](WebKaynaklari.md)
 
 Aynı depoyu yenilediğinde listeye hangi kayıtların geldiğini, kaç PR’ın hazır olduğunu gör. Bir sitenin son yanıtlarını karşılaştır, RSS veya Atom başlıklarını oku ya da seçtiğin sayfayı masanda aç.
 
 ### [Yerel Git durumu ve sistem komutları](YerelKomutlar.md) · macOS
 
-[<img src="assets/screens/yerel-komutlar.png" width="320" alt="Örnek feature/atlas dalında üç staged dosya, iki untracked dosya ve bir çakışma görünüyor.">](YerelKomutlar.md)
+[<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Çakışma yok. Altta son commit’ler sıralanıyor.">](YerelKomutlar.md)
 
 Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir kez veya seçtiğin aralıkla çalıştır.
 
 ### [Dosya rafı ve hızlı erişim kartları](DosyaRafi.md) · macOS
 
-[<img src="assets/screens/dosya-rafi.png" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var.">](DosyaRafi.md)
+[<img src="assets/screens/kart-gorunumu-m051.webp" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var. Altta yeni dosyalar için boş bir raf duruyor.">](DosyaRafi.md)
 
 Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle.
 
 ### [Dosya araçları](DosyaAraclari.md) · macOS
 
-[<img src="assets/screens/dosya-araclari.png" width="320" alt="Örnek manzara görseli 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor.">](DosyaAraclari.md)
+[<img src="assets/screens/kart-gorunumu-m087.webp" width="320" alt="Göl manzarası 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor. Üstte 1200 px ve PNG seçili.">](DosyaAraclari.md)
 
 Bir görseli küçültüp yeni dosya olarak kaydet veya bir PDF’den yalnızca seçtiğin sayfanın görselini çıkar.
 
 ### [Anımsatıcılar](Animsaticilar.md) · macOS
 
-[<img src="assets/screens/animsaticilar.png" width="320" alt="Örnek listede 29 Aralık Salı günü saat 16:00’da Kitabı iade et ve 18:30’da Çiçekleri sula anımsatıcıları görünüyor.">](Animsaticilar.md)
+[<img src="assets/screens/kart-gorunumu-m029.webp" width="320" alt="Dört anımsatıcı. Sıradaki, yarın 16:00’daki Kitabı iade et. Altında Çiçekleri sula, Bilet al ve Diş hekimini ara var.">](Animsaticilar.md)
 
 Sıradaki anımsatıcını ve saatini tek bakışta gör, listeyi tarihe veya önceliğe göre sırala. Bir işi tamamla ya da saatini koruyarak yarına taşı.
 
 ### [Not ve Günün sözü](NotVeSoz.md) · macOS
 
-[<img src="assets/screens/not-ve-soz.png" width="320" alt="Atölye notlarında sergi afişini bitirmek ve baskı için iki renk seçmek üzere iki kısa hatırlatma var.">](NotVeSoz.md)
+[<img src="assets/screens/kart-gorunumu-m046.webp" width="320" alt="Büyük başlıkta Sergi afişini bitir yazıyor. Altında baskı için iki renk seçmek ve cuma günü provayı almak var.">](NotVeSoz.md)
 
 Kısa notlarını ayrı sekmelere yaz. Masanda görmek istediğin cümlelerin ne zaman değişeceğini seç.
 
 ### [Metin farkı, Pano geçmişi ve Parola üret](MetinFarki.md) · macOS
 
-[<img src="assets/screens/metin-farki.png" width="320" alt="Metin farkı örneğinde sekizinci satırdaki let size değeri 12’den 16’ya değişiyor.">](MetinFarki.md)
+[<img src="assets/screens/kart-gorunumu-m061.webp" width="320" alt="İki fark. Buluşma saati 14.00 yerine 15.30, süre bir saat yerine iki saat olmuş.">](MetinFarki.md)
 
 Bir satırdaki değişikliği bul. Gerektiğinde kopyaladığın metne geri dön. Özel bilgileri kopyalamadan önce pano izlemeyi durdur.
 
-<a name="hareket"></a>
-
-## Hareketli örnekler
-
-[Nova](assets/screens/kart-hareketi-m114.webp) · [Müzik denetimi](assets/screens/kart-hareketi-m088.webp) · [Günün akışı](assets/screens/kart-hareketi-m006.webp) · [Metin Merceği](assets/screens/kart-hareketi-m115.webp) · [Ay evreleri](assets/screens/kart-hareketi-m097.webp)
-
-Animasyonlar sessizdir. [20 kartın sabit görünümünü ve seçim ölçütlerini incele](Secim.md).
+[20 kartın sabit görünümünü ve seçim ölçütlerini incele](Secim.md).

@@ -2,9 +2,9 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/dosya-araclari.png" width="320" alt="Örnek manzara görseli 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor.">
+<img src="assets/screens/kart-gorunumu-m087.webp" width="320" alt="Göl manzarası 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor. Üstte 1200 px ve PNG seçili.">
 
-*Orbit Design Studio · Örnek verilerle hazırlanmış macOS katalog tasarımı.*
+*Orbit’in macOS kartı · Örnek veriler.*
 
 ## Görseli paylaşmak için küçült
 
