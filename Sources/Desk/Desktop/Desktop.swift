@@ -596,10 +596,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         didSet { if status != nil && hasStarted && !quitting { configureMainMenu() } }
     }
     var hasStarted=false
-    /// The widgets in the gallery of macOS, if this build has them.
-    var widgets:WidgetBridge?
-    /// A click on a widget that came before the desktop was ready.
-    var widgetRequest:(link:URL,moment:Date)?
     var sequence=0
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
@@ -656,8 +652,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
         startReleaseChecks()
-        let ordered=widgetRequest.flatMap{WidgetOrder(link:$0.link)} != nil
-        startWidgets()
         iconProtection.start(self)
         marquee.start(self)
         let workspace=NSWorkspace.shared.notificationCenter
@@ -691,7 +685,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         tick()
         let request=NSAppleEventManager.shared().currentAppleEvent
-        if !Self.backgroundLaunch(request) && !ordered {
+        if !Self.backgroundLaunch(request) {
             show(animateLaunch:!firstRun)
         }
     }
@@ -817,9 +811,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let admissionWindow {admissionWindow.makeKeyAndOrderFront(nil)} else {bringBackCatalog()}
         return true
     }
-    func application(_ application:NSApplication,open urls:[URL]) {
-        if let link=urls.first {MainActor.assumeIsolated {answer(link)}}
-    }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
         // Ask before winding down sharing, the focus session or the editor.
@@ -851,8 +842,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {social.sleep()}
         focus.sleep(items)
         if !discardOnQuit {flush()}
-        // An update opens Orbit again at once. Its widgets keep their buttons.
-        MainActor.assumeIsolated {if releaseState?.installing != true {widgets?.leave()}}
         for tile in items {
             if tile.panel == .currency || tile.panel == .stock {tile.market.stop()}
             tile.stopSound()
@@ -1127,7 +1116,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func addExamples() {
         guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
-        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:reservedPlaces+panels.values.filter(\.canFit).flatMap(\.footprints))
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {noRoom();return}
         rememberLayout()
         firstRun=false
@@ -1273,10 +1262,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let issue {
             message=nil
             failure=issue.saveMessage
-        } else {
-            if failure != nil {failure=nil}
-            MainActor.assumeIsolated {refreshWidgets()}
-        }
+        } else if failure != nil {failure=nil}
     }
     @discardableResult func commitLayout(_ archive:LayoutFile.Archive)->Bool {
         guard writable,hasStarted,!discardOnQuit,saveIssue?.canRetry != false else{return false}
