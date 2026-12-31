@@ -42,11 +42,22 @@ public final class CardStateTest {
         check(HeatCard.old(rows,false,now+5000)==null&&HeatCard.old(List.of(),true,now)==null,"a present reading");
         check(HeatCard.old(rows,false,now+60_000).startsWith("Son ölçüm ")&&HeatCard.old(rows,true,now).contains("tıkla"),"an old reading says so");
     }
+    private static void counters(){
+        double[] given={0,.4,.3,.05,.6};int[] asked={0,0};long[] clock={5};var load=new ToolVisual.Load();
+        java.util.function.DoubleSupplier read=()->load.read(()->given[asked[0]++],()->clock[0],()->asked[1]++);
+        check(read.getAsDouble()==.4&&asked[1]==1,"the first answer covers no time");clock[0]+=1_500_000_000L;check(read.getAsDouble()==.3&&asked[1]==1,"then every answer counts");
+        clock[0]+=60_000_000_000L;check(read.getAsDouble()==.6&&asked[1]==2,"an answer about the whole pause is left out");
+        var image=new BufferedImage(284,140,BufferedImage.TYPE_INT_ARGB);
+        for(boolean attempted:new boolean[]{false,true}){
+            var g=new WordRecorder(image.createGraphics());Ink.monitor(g,284,140,new double[]{.4,-1,-1,-1,-1,-1,-1,0},ToolVisual.history(false,-1),1,-1,attempted);
+            check(g.words.stream().anyMatch(w->w.text().contains(attempted?"Ölçüm alınamadı":"Ölçüm bekleniyor")),"missing memory is explained");
+        }
+    }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{heat();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{heat();counters();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · old sensors passed");
+        System.out.println("Card states · old sensors, first counters passed");
     }
 }

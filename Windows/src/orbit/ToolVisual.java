@@ -61,11 +61,28 @@ final class ToolVisual {
         if(ratio<0)return attempted?Ui.t("Disk okunamadı"):Ui.t("Ölçüm bekleniyor");
         return String.format(Ui.format(),Ui.t("%.1f GiB boş"),free);
     }
+    /** The counter of the system tells the load since it was asked before. The first answer
+     * covers no time and says 0 %, one after a long pause covers the whole pause. */
+    static final class Load{
+        private static final long PAUSE=10_000_000_000L;
+        private long last;
+        private boolean begun;
+        synchronized double read(java.util.function.DoubleSupplier counter,java.util.function.LongSupplier nanos,Runnable wait){
+            if(!begun||nanos.getAsLong()-last>PAUSE){counter.getAsDouble();wait.run();}
+            begun=true;double load=counter.getAsDouble();last=nanos.getAsLong();return load;
+        }
+    }
     private static final Metrics local=new Metrics(){
+        private final Load load=new Load();
         private com.sun.management.OperatingSystemMXBean os(){
             return (com.sun.management.OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
         }
-        public double cpu(){return os().getCpuLoad();}
+        public double cpu(){
+            // Runs beside the event thread, the card says that it is waiting.
+            return load.read(()->os().getCpuLoad(),System::nanoTime,()->{
+                try{Thread.sleep(600);}catch(InterruptedException stopped){Thread.currentThread().interrupt();}
+            });
+        }
         public Capacity memory(){
             var bean=os();
             return new Capacity(bean.getTotalMemorySize(),bean.getFreeMemorySize());
@@ -142,7 +159,7 @@ final class ToolVisual {
             double step=change.fraction();
             double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
             if(Ink.active(c)&&c.kind.equals("cpu")){
-                Ink.monitor(g,w,h,data,samples,step,previous[0][1]);
+                Ink.monitor(g,w,h,data,samples,step,previous[0][1],measured[0]);
                 if(data[0]<0)label(g,unavailable(data,0,measured[0]),w-88,30,13,faint);
                 return;
             }
