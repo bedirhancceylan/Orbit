@@ -41,26 +41,24 @@ try(){ # OLD HOW EXPECTED
     build="$(plutil -extract CFBundleVersion raw "$target/Contents/Info.plist")"; pgrep -x Orbit > /dev/null && state=open || state=closed
     closed=$(grep -c '^1 closes' /tmp/orbit-stub.log)
     local got="$build $state closed$closed"
-    [[ "$got" == "$3" ]] && echo "PASS from $1, new version $2: $got, $end s" || { echo "FAIL from $1, new version $2: $got instead of $3, $end s"; failed=1; }
-    [[ $1 != this ]] || sed 's/^/        /' "$HOME/Library/Logs/Orbit-Update.log"
+    # Versions that are already out cannot change any more. What they do is a finding.
+    if [[ $1 != this ]]; then echo "FOUND from $1, new version $2: $got, $end s"
+    elif [[ "$got" == "$3" ]]; then echo "PASS from $1, new version $2: $got, $end s"
+    else echo "FAIL from $1, new version $2: $got instead of $3, $end s"; failed=1; fi
+    if [[ $1 == this ]]; then sed 's/^/        /' "$HOME/Library/Logs/Orbit-Update.log"; else sed 's/^/        /' /tmp/orbit-updater.log; fi
+    sed 's/^/        app: /' /tmp/orbit-stub.log
     [[ $(ls -d /Applications/.OrbitUpdate.* 2>/dev/null | wc -l) -eq 0 ]] || echo '        something is left over'
     chflags nouchg "$target" 2>/dev/null; rm -rf "$folder"
 }
 if [[ ${1:-} == close ]]; then
     # Does the updater notice that Orbit has closed? Up to 125 it asked AppKit alone.
-    # What the old one does here is a finding and no failure.
-    for n in 1 2 3; do try 115 good '2 open closed1'; done; failed=0
+    for n in 1 2; do try 115 good; try 125 good; done
     for n in 1 2 3 4 5; do try this good '2 open closed1'; done
     pkill -9 -x Orbit; rm -rf "$target"; exit $failed
 fi
-echo '== what the old updaters do, known behaviour'
-try 115 good '2 open closed1'
-try 115 slow '1 open closed1'
-try 115 slow-after '2 open closed1'
-try 125 good '2 open closed1'
-try 125 slow '2 open closed1'
-try 125 crash-once '1 open closed1'
-try 125 refused '1 open closed1'
+echo '== what the updaters of older versions do'
+for how in good slow slow-after; do try 115 $how; done
+for how in good slow crash-once refused; do try 125 $how; done
 echo '== this version'
 try this good '2 open closed1'
 try this slow '2 open closed1'

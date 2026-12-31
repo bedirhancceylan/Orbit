@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te güncelleme artık yarıda kalmıyor. Yeniden açılınca eski sürüm gelirse bu sürümü bir kez Orbit.dmg ile kur, sonrakiler Orbit içinden kurulur | Updates on the Mac no longer stop halfway. If the old version comes back, install this one once from Orbit.dmg, later ones install inside Orbit
     Her sürümün artık kendi numarası var, güncelleme kurulamazsa Orbit nedenini söylüyor | Every version now has a number of its own, and Orbit tells you why if an update could not be installed
     Windows’ta emoji ve Japonca, Korece, Çince adlar boş kutu yerine doğru görünüyor, harfler her ekran ölçeğinde düzgün aralıklı | On Windows, emoji and Japanese, Korean or Chinese names appear instead of empty boxes, and letters are evenly spaced at every display scale
     Mac’te Orbit artık macOS’un widget galerisinde, Nova’yı masaüstündeki widget’tan da başlatabilirsin | On the Mac, Orbit is now in the widget gallery of macOS and Nova also starts from a widget on the desktop
