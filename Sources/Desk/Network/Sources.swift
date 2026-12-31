@@ -526,7 +526,7 @@ enum SourceExamples {
                 .init(labelTR:"Pelin",labelEN:"Mugwort",amounts:[2,nil,4]),
                 .init(labelTR:"Zeytin",labelEN:"Olive",amounts:[5,3,5]),
                 .init(labelTR:"Ambrosia",labelEN:"Ragweed",amounts:[nil,0,12])]
-            value.plantDays=["2026-12-25","2026-12-26","2026-12-27"].compactMap(SourceFormatting.day)
+            value.plantDays=["2026-12-29","2026-12-30","2026-12-31"].compactMap(SourceFormatting.day)
             value.zone = .gmt
             return value
         case .football:

@@ -2,13 +2,16 @@ import SwiftUI
 
 struct SystemTile: View {
     @ObservedObject var tile: Tile
+    @Environment(\.catalogSampleTime) private var sampleTime
+    /// The grid has no fixed moment. One is kept, so that an example stands still.
+    @State private var opened = Date.now
 
     var body: some View {
         Group {
             if tile.kind == .servers {
                 ServersTile(tile: tile)
             } else if tile.isPreview {
-                SensorTool(kind: tile.kind, data: SystemPreview.sample).allowsHitTesting(false)
+                SensorTool(kind: tile.kind, data: SystemPreview.sample(at: sampleTime ?? opened)).allowsHitTesting(false)
             } else {
                 switch tile.kind {
                 case .audio: SystemAudio()

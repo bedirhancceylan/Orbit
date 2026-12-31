@@ -155,6 +155,22 @@ final class CardSheetTests:XCTestCase {
         XCTAssertTrue(desk.items.isEmpty)
     }
 
+    /// These examples name a day or a time. Drawn for another month they must
+    /// name another one, whatever the clock of this Mac says.
+    @MainActor func testDatedExamplesFollowTheMomentOfTheCatalog() throws {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let moment=Date(timeIntervalSince1970:1_798_542_320)
+        for kind in [Kind.speedTest,.timeMachine,.news,.reminders] {
+            let entry=CatalogEntry.tool(kind)
+            @MainActor func picture(_ date:Date) throws->NSBitmapImageRep {
+                try Self.image(CatalogArtwork(tile:entry.draft(in:desk)).environment(\.catalogSampleTime,date),CatalogArtwork.footprint(entry.size),settle:0.3)
+            }
+            let first=try picture(moment),again=try picture(moment),later=try picture(moment+40*86_400)
+            XCTAssertEqual(try Difference(first,again).changed,0,accuracy:0.0005,entry.dragKey)
+            XCTAssertGreaterThan(try Difference(first,later).changed,0.0005,entry.dragKey)
+        }
+    }
+
     @MainActor func testExportCatalogueAndDesktopPairs() throws {
         guard let path=ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else {
             throw XCTSkip("Set ORBIT_CARD_SHEETS to export every catalogue and desktop pair.")

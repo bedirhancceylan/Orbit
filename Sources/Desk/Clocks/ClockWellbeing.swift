@@ -160,7 +160,7 @@ extension ClockTile {
                     Text(ClockMath.mmss(Double(duration)-passed)).clockType(30,C.ice,.medium)
                     ClockRail(fraction:min(1,passed/Double(duration)),tint:C.ice,count:26).frame(height:12)
                 } else {
-                    let total=ClockMath.week(now).reduce(0){$0+int(ClockMath.dayKey($1),0)}
+                    let total=ClockMath.week(now).reduce(0){$0+logged($1,now)}
                     Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60) min \(total%60) s"))
                         .clockType(13,C.gray,.medium)
                     weekBars(now,minimum:60)
@@ -200,7 +200,7 @@ extension ClockTile {
 
     func water(_ now:Date)->some View {
         let key=ClockMath.dayKey(now)
-        let state=ClockWater(count:int(key,0),goal:tile.options["goal"])
+        let state=ClockWater(count:logged(now,now),goal:tile.options["goal"])
         let count=state.count,fraction=state.level
         let add=orbitText("Bir bardak ekle","Add a glass")
         return HStack(spacing:16) {
@@ -237,7 +237,7 @@ extension ClockTile {
 
     private func weekBars(_ now:Date,minimum:Int)->some View {
         let days=ClockMath.week(now)
-        let values=days.map{int(ClockMath.dayKey($0),0)}
+        let values=days.map{logged($0,now)}
         let limit=max(minimum,values.max() ?? 0)
         return HStack(alignment:.bottom,spacing:6) {
             ForEach(days.indices,id:\.self) {index in

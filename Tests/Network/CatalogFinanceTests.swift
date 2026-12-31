@@ -8,7 +8,7 @@ final class CatalogFinanceTests:XCTestCase {
 
     @MainActor func testCrossRatesAndConverterAgreeBeforeRounding() throws {
         let sample=try XCTUnwrap(SourceExamples.reading(.currencies))
-        XCTAssertEqual(sample.sub,"2026-12-18")
+        XCTAssertEqual(sample.sub,"2026-12-28")
         XCTAssertEqual(sample.rates,PersonalSamples.rates)
         let rates=PersonalCurrency.conversions(sample.rates,base:"EUR")
         XCTAssertEqual(rates.map(\.0),["USD","GBP","CHF"])
@@ -30,7 +30,7 @@ final class CatalogFinanceTests:XCTestCase {
         XCTAssertEqual(sample.previousPrice,23)
         XCTAssertTrue(sample.display(tr).sub.hasSuffix("+%5,22"))
         XCTAssertTrue(sample.display(en).sub.hasSuffix("+5.22%"))
-        XCTAssertEqual(sample.marketTime,ISO8601DateFormatter().date(from:"2026-12-18T16:00:00Z"))
+        XCTAssertEqual(sample.marketTime,ISO8601DateFormatter().date(from:"2026-12-28T16:00:00Z"))
         XCTAssertEqual(sample.curveRuns.map(\.count),[6,5])
         let runs=FinanceTrace.runs(quote.samples,in:CGRect(x:0,y:0,width:160,height:90),timeline:quote.timeline)
         XCTAssertEqual(runs.map(\.count),[6,5])
@@ -41,7 +41,7 @@ final class CatalogFinanceTests:XCTestCase {
         let sample=try XCTUnwrap(SourceExamples.reading(.crypto))
         XCTAssertEqual(sample.curve.first,24.0)
         XCTAssertEqual(sample.curve.last,26.4)
-        XCTAssertEqual(sample.marketTime,ISO8601DateFormatter().date(from:"2026-12-18T18:00:00Z"))
+        XCTAssertEqual(sample.marketTime,ISO8601DateFormatter().date(from:"2026-12-29T14:00:00Z"))
         let end=try XCTUnwrap(sample.marketTime)
         XCTAssertEqual(end.timeIntervalSince(try XCTUnwrap(sample.comparisonTime)),86400)
         XCTAssertEqual(sample.display(tr).headline,"26,40")

@@ -31,7 +31,8 @@ struct StudyWeekCard:View {
     }
 
     static var sample:Self {
-        let now=Date(timeIntervalSince1970:1_798_986_600)
+        // Sunday, 27 December 2026. A full week lies behind the other examples.
+        let now=Date(timeIntervalSince1970:1_798_381_800)
         var archive=FocusArchive(timeZone:"GMT")
         archive.goal=90
         let cal=archive.calendar
