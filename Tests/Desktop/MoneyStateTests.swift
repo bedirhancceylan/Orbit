@@ -153,7 +153,7 @@ extension CardStateTests {
             let long = String(repeating: "2026 satış dökümü ", count: 7) + ".csv"
             try export("money-revenue-" + (english ? "en" : "tr"), columns: 4, cell: .init(width: 320, height: 320), [
                 ("Example", AnyView(CardExample(tile: example))), ("First start", face(RevenueSession())), ("Reading", face(wait)), ("Not readable", face(broken)),
-                ("A year", face(try file(year))), ("Only today", face(try file("2026-12-30,TRY,120\n2026-12-30,TRY,-35") { $0.show(period: 1) })), ("More back than in", face(try file(",TRY,20\n,TRY,-55"))),
+                ("A year", face(try file(year))), ("Only today", face(try file("2026-12-29,TRY,120\n2026-12-29,TRY,-35") { $0.show(period: 1) })), ("More back than in", face(try file(",TRY,20\n,TRY,-55"))),
                 ("No entries", face(try file("2026-03-03,TRY,40") { $0.show(period: 2) })), ("Two currencies, skipped", face(try file("2026-12-03,TRY,40\n2026-12-04,EUR,9\n2026-12-05,TRY,x") { $0.show(currency: "TRY") })),
                 ("Second reading failed", face(again)), ("Long", face(try file("2026-12-03,TRY,1.55\n2026-12-09,TRY,-12345680.45", long))), ("Pearl", face(try file("2026-12-03,TRY,40\n2026-12-20,TRY,-15"), pearl))
             ])

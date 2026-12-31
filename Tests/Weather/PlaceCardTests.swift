@@ -302,7 +302,7 @@ final class PlaceCardTests: XCTestCase {
 
     func testExamplesFillTheWholeCard() throws {
         for kind in [Kind.weather, .air, .pollen, .radar] {
-            let reading = try XCTUnwrap(SourceExamples.reading(kind)), today = PlaceDay.today(PlaceExample.moment(kind), in: reading.zone)
+            let reading = try XCTUnwrap(SourceExamples.reading(kind)), today = PlaceDay.today(PlaceExample.moment, in: reading.zone)
             switch kind {
             case .weather:
                 XCTAssertEqual(reading.forecastHours.count, 12)
@@ -312,6 +312,7 @@ final class PlaceCardTests: XCTestCase {
                 XCTAssertEqual(reading.pollutants.map(\.value), [10, 16, 71, 14, 4.2])
             case .pollen:
                 XCTAssertEqual(PollenTable.column(reading.plantDays, today: today), 0)
+                XCTAssertEqual(reading.plantDays, SourceExamples.reading(.weather)?.outlook.compactMap(\.day), "Both cards of the city stand on one day")
                 XCTAssertEqual(PollenTable.order(reading.plants).map { reading.plants[$0].labelEN }, ["Birch", "Ragweed", "Grass", "Olive", "Mugwort", "Alder"])
             default:
                 XCTAssertEqual(RadarTrack(reading.radarSlots).count, 6)
