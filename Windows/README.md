@@ -84,6 +84,8 @@ Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\w
 
 Orbit yazdığı düzeni geri okuyamıyorsa kaydetmez. Bir önceki sağlam düzen `workspace.properties.last-good` adıyla yanında durur. Dosya hasarlanırsa Orbit okunabilen her kartı açar, büyük bölümü kayıpsa sağlam kopyayı kullanır. Dosyanın ilk hâlini `workspace.properties.kept-1` gibi yeni bir adla saklar ve bunu sana söyler. Orbit açıkken yerine konan başka bir düzen dosyası da aynı şekilde saklanır. Sakladığın bir düzene dönmek için Orbit’ten çık ve dosyayı `workspace.properties` adıyla aynı klasöre kopyala.
 
+Elektrik kesintisi çalışma geçmişinde yarım bir satır bırakırsa Orbit onu silmeden `focus-history.tsv.fragment` dosyasına ayırır. Diğer kayıtlar ve haftan görünmeye devam eder.
+
 Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Görevler kartı **Kayıt doğrulanamadı.** diyorsa **Turu bırak** ile yarım kalan turu silip kartı yeniden kullanabilirsin. Kaydedilmiş geçmiş değişmez. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
 
 ### Yeni sürüm mevcut
