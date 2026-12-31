@@ -11,9 +11,13 @@ final class CampusDepartureTests:XCTestCase {
         XCTAssertEqual(trip.leave,date+12*60)
         for english in [false,true] {
             OrbitLanguage.english=english
-            guard case let .shuttle(direction,remaining,_,_,_) = plan.ink(at:date) else {
+            guard case let .shuttle(direction,remaining,_,_,note) = plan.ink(at:date) else {
                 return XCTFail("Expected a departure")
             }
+            // The bus leaves thirteen minutes after the person has to.
+            let departure=CampusClock.format(date+25*60,"HH:mm")
+            XCTAssertEqual(note,(english ? "Departs ":"Sefer ")+departure)
+            XCTAssertFalse(direction.contains(departure))
             XCTAssertTrue(direction.contains(try XCTUnwrap(plan.current).direction))
             XCTAssertTrue(direction.contains(CampusClock.format(date+12*60,"HH:mm")))
             XCTAssertEqual(remaining,english ? "12 min":"12 dk")
@@ -93,8 +97,8 @@ final class CampusDepartureTests:XCTestCase {
                 XCTAssertTrue(title.hasSuffix(english ? "7:17 PM":"19:17"),title)
                 XCTAssertEqual(remaining,english ? "53 min":"53 dk")
                 XCTAssertEqual(note,english ? "Too late for 6:30 PM":"18:30 için geç")
-                guard case let .shuttle(_,_,_,_,none)=plan.ink(at:at(18,5)) else {return XCTFail("Expected a departure")}
-                XCTAssertNil(none)
+                guard case let .shuttle(_,_,_,_,due)=plan.ink(at:at(18,5)) else {return XCTFail("Expected a departure")}
+                XCTAssertEqual(due,english ? "Departs 6:30 PM":"Sefer 18:30")
                 XCTAssertEqual(trip.alertText?.contains(english ? "7:17 PM":"19:17"),false)
                 XCTAssertEqual(trip.alertText?.contains(english ? "7:30 PM":"19:30"),true)
             }
