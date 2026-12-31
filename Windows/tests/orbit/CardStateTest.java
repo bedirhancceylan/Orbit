@@ -86,6 +86,11 @@ public final class CardStateTest {
             check(g.words.stream().anyMatch(w->w.text().contains(attempted?"Ölçüm alınamadı":"Ölçüm bekleniyor")),"missing memory is explained");
         }
     }
+    private static void controls(){
+        int[] pressed={0};var button=Tools.button("Ders",()->pressed[0]++);
+        key(button,"ENTER");check(pressed[0]==0&&button.getModel().isArmed(),"Enter holds the button down");key(button,"released ENTER");check(pressed[0]==1,"and presses it once");
+        key(button,"released ENTER");check(pressed[0]==1,"a key that was pressed elsewhere does nothing");
+    }
     /** The computer stands in another country after a journey. The property is what Java finds out at its start. */
     private static void zone(){
         var before=TimeZone.getDefault();Tools.time=Clock.systemDefaultZone();
@@ -99,8 +104,8 @@ public final class CardStateTest {
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{calendar();moon();clocks();scenes();heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{calendar();moon();clocks();scenes();heat();counters();controls();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, another zone passed");
+        System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, Enter, another zone passed");
     }
 }

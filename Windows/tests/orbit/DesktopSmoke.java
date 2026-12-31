@@ -99,6 +99,11 @@ public final class DesktopSmoke {
             check(!row.getVisibleRect().isEmpty(),"A new link is out of sight");
         });
 
+        var note=tile("note");var paper=all(note.view(),JTextArea.class).get(0);step(()->{app.frame.setVisible(false);note.window().requestFocus();paper.requestFocusInWindow();});
+        keyboard(note,at->at==paper,"A note");
+        step(()->KeyboardFocusManager.getCurrentKeyboardFocusManager().dispatchEvent(new KeyEvent(paper,KeyEvent.KEY_PRESSED,System.currentTimeMillis(),InputEvent.CTRL_DOWN_MASK,KeyEvent.VK_F,KeyEvent.CHAR_UNDEFINED)));
+        step(()->check(!app.frame.isVisible(),"A shortcut took the keyboard from a note"));step(app::showCatalog);
+
         var many=new ArrayList<String>();for(int i=0;i<9;i++){many.add("item."+i);many.add("0Görev "+i);}many.add("item.size");many.add("9");
         step(()->TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();}));
         var queue=tile("tasks",many.toArray(String[]::new));

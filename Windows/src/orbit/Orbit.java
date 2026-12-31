@@ -196,6 +196,8 @@ public final class Orbit implements Gallery.Host {
         Component source=e.getComponent();
         Window target=source instanceof Window w?w:SwingUtilities.getWindowAncestor(source);
         if(target!=frame&&!desktop.tiles.containsKey(target))return false;
+        // Whoever writes on a card keeps the keyboard there.
+        if(target!=frame&&source instanceof JTextComponent)return false;
         if(e.getKeyCode()==KeyEvent.VK_Z&&(!(source instanceof JTextComponent)||source==gallery.query&&gallery.query.getText().isEmpty())){undo();return true;}
         if(e.getKeyCode()==KeyEvent.VK_F){showCatalog();gallery.query.requestFocusInWindow();gallery.query.selectAll();return true;}
         return false;
