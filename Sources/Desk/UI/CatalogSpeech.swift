@@ -59,8 +59,8 @@ enum CatalogSpeech {
             return orbitText("İstanbul, Londra, New York ve Tokyo. Yerel saat "+time+".",
                              "Istanbul, London, New York and Tokyo. Local time "+time+".")
         case "tool.reading":
-            return orbitText("İki yazı. Gün ışığında renk ve Kent çizimleri.",
-                             "Two articles. Color in daylight and City sketches.")
+            return orbitText("İki bağlantı. Sırada Gün ışığında renk, ardından Kent çizimleri.",
+                             "Two links. Up next, Color in daylight, then City sketches.")
         case "tool.system":
             return orbitText("İşlemci yükü yüzde 76, grafik işlemci yüzde 41, bellek yüzde 61, disk yüzde 69.",
                              "CPU load 76 percent, GPU 41 percent, memory 61 percent and disk 69 percent.")
@@ -281,8 +281,8 @@ enum CatalogSpeech {
             return orbitText("Üç anımsatıcı. Yarın 16.00’da kitabı iade et, 18.30’da çiçekleri sula.",
                              "Three reminders. Tomorrow, return the book at 4 PM and water the plants at 6:30 PM.")
         case "tool.apps":
-            return orbitText("Altı uygulama. Calendar, Notes, Music, Mail, Maps ve Photos.",
-                             "Six apps. Calendar, Notes, Music, Mail, Maps and Photos.")
+            return orbitText("Üç uygulama. Calendar, Notes ve Music.",
+                             "Three apps. Calendar, Notes and Music.")
         case "tool.shortcut":
             return orbitText("Dört kestirme. Odak, Akşam, Not al ve Sunum.",
                              "Four shortcuts. Focus, Evening, Note and Present.")
@@ -319,8 +319,8 @@ enum CatalogSpeech {
             return orbitText("Sergi afişini bitir. Baskı için iki renk seç. Cuma, provayı al.",
                              "Finish the poster. Pick two colors for print. Friday, collect the proof.")
         case "tool.folder":
-            return orbitText("Stüdyo klasöründe üç dosya. Sunum.pdf, Atlas.png ve Notlar.txt. Atlas.png yeni.",
-                             "Three files in the Studio folder. Slides.pdf, Atlas.png and Notes.txt. Atlas.png is new.")
+            return orbitText("Stüdyo klasöründe üç dosya. Sunum.pdf, Atlas.png ve Notlar.txt.",
+                             "Three files in the Studio folder. Slides.pdf, Atlas.png and Notes.txt.")
         case "tool.trash":
             return orbitText("12 öğe.",
                              "12 items.")

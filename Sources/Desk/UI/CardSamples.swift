@@ -13,13 +13,14 @@ enum CardSamples {
         case .note:return items([orbitText("Sergi afişini bitir.\nBaskı için iki renk seç.\n\nCuma: provayı al.",
                                            "Finish the poster.\nPick two colors for print.\n\nFriday: collect the proof."),
                                  orbitText("Kütüphane","Library")])
-        case .reading:return items(["https://example.org/"+orbitText("gun-isiginda-renk","color-in-daylight"),
-                                    "https://example.com/"+orbitText("kent-cizimleri","city-sketches")])
+        case .reading:return items(["https://example.org/"+orbitText("g%C3%BCn-%C4%B1%C5%9F%C4%B1%C4%9F%C4%B1nda-renk","color-in-daylight"),
+                                    "https://example.com/"+orbitText("kent-%C3%A7izimleri","city-sketches")])
+        case .web:return ["publicSource":"https://example.org/"]
         case .shortcut:return items([orbitText("Odak","Focus"),orbitText("Akşam","Evening"),
                                      orbitText("Not al","Note"),orbitText("Sunum","Present")])
         case .home:return items([orbitText("Gece","Night"),orbitText("Masa lambası","Desk lamp"),
                                  orbitText("Perdeler","Curtains"),orbitText("Film","Movie")])
-        case .apps:return items(["Calendar","Notes","Music","Mail","Maps","Photos"].map(app))
+        case .apps:return items(["Calendar","Notes","Music"].map{"/System/Applications/\($0).app"})
         case .dropZone:return items([orbitText("Taslak.pdf","Draft.pdf"),orbitText("Deney.csv","Data.csv"),
                                      orbitText("Kıyı.jpg","Coast.jpg")].map{"/"+$0})
         case .folder:return ["source":orbitText("/Stüdyo","/Studio")]
@@ -27,9 +28,6 @@ enum CardSamples {
         default:return [:]
         }
     }
-    private static func app(_ name:String)->String {"/System/Applications/\(name).app"}
-    /// Two of the apps above are open, so that the mark explains itself.
-    static var running:Set<String> {[app("Notes"),app("Music")]}
     private static func items(_ list:[String])->[String:String] {
         guard let data=try? JSONEncoder().encode(list) else{return [:]}
         return ["workItems":String(decoding:data,as:UTF8.self)]
@@ -43,7 +41,6 @@ enum CardSamples {
         list.update([.init(path:source+orbitText("/Sunum.pdf","/Slides.pdf"),size:4_200_000),
                      .init(path:source+"/Atlas.png",size:1_860_000),
                      .init(path:source+orbitText("/Notlar.txt","/Notes.txt"),size:3_100)],source:source)
-        list.newPaths=[source+"/Atlas.png"]
         return list
     }
     static var clipboard:WorkClipboardHistory {
@@ -149,9 +146,6 @@ enum CardSamples {
                 session.finish(token,kind:kind,response:result,error:nil,date:now.addingTimeInterval(Double(step-23)*300),period:5)
             }
             return session
-        case .web:
-            session.start("https://example.org/",web:true)
-            return session
         default:
             session.start("https://example.org/feed")
             result.feedTitle=orbitText("Kampüs Bülteni","Campus Bulletin")
@@ -219,7 +213,7 @@ struct ExamplePage:View {
     var body:some View {
         VStack(alignment:.leading,spacing:9) {
             if let photo=CardSamples.photo {
-                Image(decorative:photo,scale:1).resizable().scaledToFill().frame(height:104).clipped()
+                Image(decorative:photo,scale:1).resizable().scaledToFill().frame(height:150).clipped()
             }
             VStack(alignment:.leading,spacing:5) {
                 Text(orbitText("Kıyı atölyesi","Coast studio")).font(.system(size:20,weight:.bold,design:.serif))

@@ -20,7 +20,7 @@ Sorgu, kullanıcı bilgisi veya # içermeyen bir HTTPS adresi gir. Adres bu Mac�
 
 - **Site yanıtı** kartında 1, 5 veya 15 dakikalık aralığı seç ve **İzlemeyi başlat**’a tıkla. Kart HTTPS HEAD istekleriyle son 24 kontrol aralığını gösterir. Boşluklar ölçüm yapılmayan aralıklardır. Son deneme zaman aşımına uğrarsa önceki HTTP yanıtını **Son yanıt** satırında görebilirsin. HTTP 405, bu kontrolün desteklenmediğini belirtir. **Durdur** ile izlemeyi bitir.
 - **Haber akışı** kartında RSS veya Atom adresini gir ve **Akışı getir**’e tıkla. En fazla 40 başlık görürsün. Bağlantılar tarayıcıda açılır.
-- **Web görünümü** kartında **Sayfayı yükle**’ye tıkla. Ölçeği değiştirebilir ve sayfayı elle yenileyebilirsin. Komut dosyası gerektiren içerikler eksik görünebilir.
+- **Web görünümü** kartında **Sayfayı yükle**’ye tıkla. Sayfayı elle yenileyebilir, ölçeği üç nokta menüsünden değiştirebilirsin. Komut dosyası gerektiren içerikler eksik görünebilir.
 
 İstek gönderdiğinde site, yayıncı veya sayfanın içerik sağlayıcıları IP adresini görebilir.
 
