@@ -2,7 +2,6 @@ package orbit;
 
 import javax.swing.*;
 import javax.swing.Timer;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
@@ -303,12 +302,18 @@ public final class TimeCards {
             if(cmd>=PRESET && m.active()){
                 settings();editor.preset(m.focus?(cmd==PRESET?25:50):PRESETS[cmd-PRESET]);return;
             }
+            if ((cmd==RESET || cmd>=PRESET) && m.active()) {
+                CardSheet.ask(CardSheet.surface(this),m.focus?"Tur sıfırlansın mı?":"Süre sıfırlansın mı?",
+                    m.focus?"Geçen çalışma süresi kaydedilir.":m.watch?"Ölçülen süre ve turlar silinir.":"Sayaç başa döner.","Sıfırla",()->{
+                        if(!disposed&&!shielded&&m.active())apply(cmd,System.currentTimeMillis());
+                    });
+                return;
+            }
+            apply(cmd,now);
+        }
+        private void apply(int cmd,long now) {
             if (cmd==RESET || cmd>=PRESET) {
-                if (m.active() && JOptionPane.showConfirmDialog(this,
-                        m.focus ? Ui.t("Geçen çalışma süresi kaydedilecek. Turu sıfırla?") : Ui.t("Geçerli süreyi sıfırla?"),
-                        "Orbit",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION) return;
-                if (disposed) return;
-                m.reset(System.currentTimeMillis());
+                m.reset(now);
                 if (cmd>=PRESET) {
                     int min=m.focus ? (cmd==PRESET?25:50):PRESETS[cmd-PRESET];
                     m.data.setProperty("time.duration0",Long.toString(min*60000L));
@@ -507,25 +512,20 @@ public final class TimeCards {
             if(editor==null)return;
             editor.close();remove(editor);editor=null;revalidate();repaint();requestFocusInWindow();
         }
-        static JTable table(String... columns) {
-            JTable table=new JTable(new DefaultTableModel(columns,0){
-                public boolean isCellEditable(int row,int col) {return false;}
-            });
-            table.setRowHeight(30);table.setShowGrid(false);
-            table.getTableHeader().setReorderingAllowed(false);
-            table.setPreferredScrollableViewportSize(new Dimension(416,208));
-            return table;
-        }
+        /** The newest lap first, the quickest and the slowest one in colour. */
         void showLaps() {
-            JTable table=table(Ui.t("Tur"),Ui.t("Süre"),Ui.t("Toplam"));
-            DefaultTableModel rows=(DefaultTableModel)table.getModel();
-            List<Long> times=m.laps();
-            for (int i=times.size()-1;i>=0;i--) {
-                long ms=times.get(i);
-                rows.addRow(new Object[]{i+1,TimeModel.clock(ms-(i==0?0:times.get(i-1)),true),TimeModel.clock(ms,true)});
+            List<Long> times=m.laps();var list=new RowList(24,3);
+            long[] single=new long[times.size()];for(int i=0;i<single.length;i++)single[i]=times.get(i)-(i==0?0:times.get(i-1));
+            long best=Arrays.stream(single).min().orElse(0),worst=Arrays.stream(single).max().orElse(0);
+            for(int i=single.length-1;i>=0;i--){
+                Color tint=single.length<3?WHITE:single[i]==best?MINT:single[i]==worst?CardStyle.ROSE:WHITE;
+                var lap=Tools.text(TimeModel.clock(single[i],true),14,tint);var whole=Tools.text(TimeModel.clock(times.get(i),true),13,MUTED);
+                lap.setHorizontalAlignment(SwingConstants.RIGHT);whole.setHorizontalAlignment(SwingConstants.RIGHT);
+                var row=Tools.grid(1,3,Tools.text(Ui.t("Tur ")+(i+1),13,MUTED),lap,whole);
+                row.getAccessibleContext().setAccessibleName(Ui.t("Tur ")+(i+1)+", "+lap.getText()+", "+Ui.t("Toplam")+" "+whole.getText());list.append(row);
             }
-            JOptionPane.showMessageDialog(this,times.isEmpty()?Ui.t("Kronometre çalışırken Tur düğmesine bas."):new JScrollPane(table),
-                    Ui.t("Tur süreleri"),JOptionPane.PLAIN_MESSAGE);
+            if(times.isEmpty())list.empty("Saat ve sayaç","Henüz tur yok","Kronometre çalışırken Tur’a bas.");
+            CardSheet.show(CardSheet.surface(this),"Tur süreleri",list);
         }
         void showHistory() {
             m.history.flush();

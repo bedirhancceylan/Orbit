@@ -4,7 +4,6 @@ import java.awt.*;
 import java.awt.event.*;
 import java.time.*;
 import java.util.*;
-import java.util.List;
 import java.util.function.LongSupplier;
 import javax.swing.*;
 import javax.swing.Timer;

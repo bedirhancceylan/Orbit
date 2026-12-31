@@ -5,7 +5,6 @@ import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Properties;
-import java.util.Set;
 import java.util.stream.Stream;
 import javax.swing.*;
 

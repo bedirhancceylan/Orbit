@@ -211,9 +211,12 @@ final class ToolVisual {
         };
         Ui.on(c,update);
         c.top(c.preview?title:row(title,button("Hedef",()->{
-            String value=c.ask(Ui.t("Günlük bardak hedefi (1–40)"),""+target[0]);if(value==null)return;
-            try{int i=Integer.parseInt(value);if(i<1||i>40)throw new NumberFormatException();c.put("goal",""+i);update.run();}
-            catch(NumberFormatException ex){c.error(Ui.t("1 ile 40 arasında tam sayı gir."));}
+            var glasses=input(""+target[0],"Bardak");glasses.setFont(font(18));glasses.setHorizontalAlignment(SwingConstants.CENTER);
+            CardSheet.form(c,"Günlük hedef",glasses,"1 ile 40 bardak arasında","Kaydet",glasses,()->{
+                int goal;try{goal=Integer.parseInt(glasses.getText().strip());}catch(NumberFormatException ex){goal=0;}
+                if(goal<1||goal>40)return "1 ile 40 arasında tam sayı gir.";
+                c.put("goal",""+goal);update.run();return null;
+            });
         })));
         c.add(art((g,w,h)->{
             int cols=Math.min(12,target[0]),rows=(target[0]+cols-1)/cols;
