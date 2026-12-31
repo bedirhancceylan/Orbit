@@ -333,12 +333,14 @@ public final class UsageCard extends JPanel {
     static long claudeInterval(int failures) {
         return failures == 0 ? 120000 : Math.min(1800000, 75000L << Math.min(failures - 1, 5));
     }
-    private static final class Session {
+    /** Replaced only by a test. */
+    static java.util.function.Function<Boolean,UsageClient> clients = claude -> claude ? new ClaudeUsage() : new UsageClient();
+    static final class Session {
         private final boolean claude;
         private int failures;
         private long measured;
         private boolean restored;
-        private final Set<UsageCard> shown = new HashSet<>();
+        final Set<UsageCard> shown = new HashSet<>();
         private final Timer next = new Timer(60000, e -> schedule());
         private final Timer timeout = new Timer(20000, e -> stop("Bağlantı zaman aşımına uğradı."));
         private UsageClient job;
@@ -369,9 +371,15 @@ public final class UsageCard extends JPanel {
             else if (wait > 0) { next.setInitialDelay((int)wait); next.restart(); }
         }
         void begin(Path path, Action action) {
-            if (path == null || job != null || shown.isEmpty()) return;
+            if (path == null || shown.isEmpty()) return;
+            // A person who disconnects never waits for a reading that began a moment before.
+            if (job != null) {
+                if (action != Action.LOGOUT) return;
+                worker(job::stop);
+                job = null;
+            }
             next.stop();
-            UsageClient client = claude ? new ClaudeUsage() : new UsageClient();
+            UsageClient client = clients.apply(claude);
             job = client;
             if(action!=Action.REFRESH)windows=List.of();
             message = null;
