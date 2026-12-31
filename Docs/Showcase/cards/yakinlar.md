@@ -21,7 +21,7 @@ Mac’te aktarım ayrıntılarını **Neler paylaşılır?** bölümünden okuya
 
 ## Birbirinizi ekleyin
 
-Mac’te **Çalışıyorum** kartının sağ üstündeki **Paylaşım kapalı** düğmesine tıkla. Paylaşım açıksa burada kaç kişiye izin verdiğini görürsün. Daha önce eşleştiysen yeni biri için **Arkadaş ekle**’yi seç. **Esc** ile kartına dönebilirsin.
+Mac’te **Çalışıyorum** kartının altındaki **Arkadaş ekle** düğmesine tıkla. Arkadaşın varsa burada **Paylaşım kapalı** veya kaç kişiye izin verdiğin yazar. Daha önce eşleştiysen yeni biri için **Arkadaş ekle**’yi seç. **Esc** ile kartına dönebilirsin.
 
 Windows’ta **Yakınlar** kartını masaüstüne ekle. Her ikiniz de önce aktarım bilgisini inceleyin.
 

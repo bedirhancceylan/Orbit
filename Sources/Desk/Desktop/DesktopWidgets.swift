@@ -174,6 +174,8 @@ extension Desktop {
     /// needs a decision of the person opens the card instead.
     @MainActor func obey(_ order: WidgetOrder, read: Bool = false) {
         guard hasStarted, writable, !quitting, !isDesktopIdle, let feed = widgets?.feed, WidgetOrder.all(feed).contains(order) else { return }
+        widgets?.pressed = order.widget
+        defer { widgets?.pressed = nil }
         let now = focus.now()
         switch order {
         case .start(let mark):

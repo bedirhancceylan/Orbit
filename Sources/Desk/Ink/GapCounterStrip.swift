@@ -131,7 +131,7 @@ struct GapCounterStrip: View {
             }.frame(width: 274)
             Group {
                 if visible && !reduced {
-                    TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 / 30 : nil)) { tick in
+                    TimelineView(.animation(minimumInterval: Cadence.interval(Cadence.drift))) { tick in
                         let delta = tick.date.timeIntervalSince(now)
                         ribbon(delta: delta >= 0 && delta < 2 ? delta : 0)
                     }

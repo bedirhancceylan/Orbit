@@ -1,12 +1,7 @@
 import SwiftUI
 
 extension OrbitPeerCircle {
-    var permissionSummary: String {
-        let count = allowed
-        if count == 0 { return orbitText("Paylaşım kapalı", "Sharing off") }
-        if count == 1 { return orbitText("1 kişiye izin verdin", "1 person allowed") }
-        return orbitText("\(count) kişiye izin verdin", "\(count) people allowed")
-    }
+    var permissionSummary: String { StudyStatus.permission(allowed) }
 }
 
 private extension OrbitPeerCircle.Person {
@@ -27,7 +22,7 @@ private extension OrbitPeerCircle.Person {
     var symbol: String { status == .study ? "waveform" : status == .rest ? "cup.and.saucer.fill" : "minus" }
 }
 
-private struct OrbitPeerGlyph: View {
+struct OrbitPeerGlyph: View {
     let person: OrbitPeerCircle.Person
     var scheme: ColorScheme = .dark
     var side: CGFloat = 30
@@ -48,35 +43,6 @@ private struct OrbitPeerGlyph: View {
         // No pulse on retries, heartbeats or loss of a confirmed state.
         .animation(reduced || !known ? nil : .easeOut(duration: 0.18), value: person.status)
         .accessibilityHidden(true)
-    }
-}
-
-struct OrbitPeerStrip: View {
-    @ObservedObject var circle: OrbitPeerCircle
-    let open: () -> Void
-    var body: some View {
-        Button(action: open) {
-            OrbitPeerStatusRow(people: circle.people)
-        }.buttonStyle(.plain).help(orbitText("Arkadaşlarını yönet", "Manage friends"))
-    }
-}
-
-struct OrbitPeerStatusRow: View {
-    let people: [OrbitPeerCircle.Person]
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(people) { person in
-                VStack(spacing: 5) {
-                    OrbitPeerGlyph(person: person, side: 37)
-                    Text(person.alias).font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1).truncationMode(.middle).help(person.alias)
-                    Text(person.text).font(.system(size: 12, weight: .medium))
-                        .lineLimit(1).foregroundStyle(person.tint)
-                }
-                .frame(minWidth: 0, maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
     }
 }
 

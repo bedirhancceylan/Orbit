@@ -236,7 +236,7 @@ Kart görünür olduğunda gösterge bir kez hareket eder ve durur. **Hareketi A
 
 **Dünya saatleri · Okuma listesi**
 
-<img src="assets/screens/katalog-ornek-m042-tr.webp" width="320" alt="İstanbul’da saat 05.39. New York’ta bir önceki gün 21.39."> <img src="assets/screens/katalog-ornek-m047-tr.webp" width="320" alt="İki yazı. Gün ışığında renk ve Kent çizimleri.">
+<img src="assets/screens/katalog-ornek-m042-tr.webp" width="320" alt="İstanbul’da saat 05.39. New York’ta bir önceki gün 21.39."> <img src="assets/screens/katalog-ornek-m047-tr.webp" width="320" alt="İki bağlantı. Sırada Gün ışığında renk, ardından Kent çizimleri.">
 
 **Sistem ayrıntıları · Yoğun işlemler**
 
@@ -494,7 +494,7 @@ In **Nova**, a 25-minute session fits between 2:00 and 2:30 PM. Two minutes are 
 
 **World Clocks · Reading List**
 
-<img src="assets/screens/katalog-ornek-m042-en.webp" width="320" alt="5:39 AM in Istanbul. 9:39 PM the previous day in New York."> <img src="assets/screens/katalog-ornek-m047-en.webp" width="320" alt="Two articles. Color in daylight and City sketches.">
+<img src="assets/screens/katalog-ornek-m042-en.webp" width="320" alt="5:39 AM in Istanbul. 9:39 PM the previous day in New York."> <img src="assets/screens/katalog-ornek-m047-en.webp" width="320" alt="Two links. Up next, Color in daylight, then City sketches.">
 
 **System Overview · Top Processes**
 
