@@ -24,7 +24,7 @@ struct MeterSettings: View {
         switch id {
         case .activity:
             return orbitText("CPU veya belleğe göre sırala. Bir satıra tıklayarak o anki ölçümü incele.",
-                             "Sort by CPU or memory. Click a row to inspect that sample.")
+                             "Sort by CPU or memory. Click a row to inspect that sample.") + " " + ProcessSample.scale + "."
         case .caffeine:
             return orbitText("Süreyi seç ve Başlat’a bas. Onayladığında Mac boşta uyumaz. Ekran yine uyuyabilir. Kartı kapatırsan oturum durur.",
                              "Choose a duration and press Start. Confirm to prevent idle sleep. The display may still sleep. Closing the card stops this session.")
