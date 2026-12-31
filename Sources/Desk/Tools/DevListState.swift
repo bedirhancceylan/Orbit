@@ -163,6 +163,10 @@ enum DevListText {
     /// Pull requests are taken out of the page of issues, so the rest of a full
     /// page is only a lower bound.
     static func count(_ shown: Int, full: Bool) -> String { full ? "\(shown)+" : "\(shown)" }
+    /// A full page can hold only pull requests. Then the issues behind it are unknown.
+    static func none(full: Bool) -> String {
+        full ? orbitText("İlk 30 kayıtta issue yok", "No issues in the first 30 records") : orbitText("Açık issue yok", "No open issues")
+    }
 }
 
 /// How a list card shares its room of 288 points. The rows stand at the lower
