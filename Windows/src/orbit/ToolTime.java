@@ -218,7 +218,7 @@ final class ToolTime {
                 g.draw(new java.awt.geom.RoundRectangle2D.Double(x-16,y-16,32,32,17,17));g.dispose();
             }
         }
-        Month days=new Month();c.add(days);c.foot(bottom);
+        Month days=new Month();c.add(days);c.foot(bottom);JButton[] chosen={null};
         Runnable draw=new Runnable(){
             public void run(){
                 days.removeAll();LocalDate first=picked[0].withDayOfMonth(1);
@@ -228,18 +228,23 @@ final class ToolTime {
                 int shift=Math.floorMod(first.getDayOfWeek().getValue()-Ui.first().getValue(),7);
                 for(int i=0;i<42;i++){
                     LocalDate d=first.plusDays(i-shift);
-                    JButton b=button(""+d.getDayOfMonth(),()->{picked[0]=d;run();});
+                    JButton b=button(""+d.getDayOfMonth(),()->{picked[0]=d;run();chosen[0].requestFocusInWindow();});
                     b.setBorder(null);b.setPreferredSize(new Dimension(29,28));
                     b.setBackground(new Color(0,0,0,0));
                     b.setForeground(d.getMonth()==first.getMonth()?white:new Color(0x9199a7));
                     b.getAccessibleContext().setAccessibleName(Ui.date(d));
                     if(d.equals(c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)))CardStyle.accent(b,green);
-                    if(d.equals(picked[0]))days.pick(i+7);
+                    if(d.equals(picked[0])){days.pick(i+7);chosen[0]=b;}
                     var slot=panel(new GridBagLayout());slot.add(b);days.add(slot);
                 }
                 days.revalidate();days.repaint();
             }
         };
+        // The arrows go on from the chosen day, also over the end of the month.
+        for(var way:java.util.Map.of("LEFT",-1,"RIGHT",1,"UP",-7,"DOWN",7).entrySet())c.registerKeyboardAction(e->{
+            if(c.preview||CardSheet.open(c))return;
+            picked[0]=picked[0].plusDays(way.getValue());draw.run();chosen[0].requestFocusInWindow();
+        },KeyStroke.getKeyStroke(way.getKey()),JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
         var previous=sign(button("",()->{picked[0]=picked[0].minusMonths(1);draw.run();}),"Önceki",14);
         var next=sign(button("",()->{picked[0]=picked[0].plusMonths(1);draw.run();}),"Sonraki",14);
         Ui.tip(previous,"Önceki ay");Ui.tip(next,"Sonraki ay");
