@@ -8,7 +8,7 @@
 
 **Kartını görerek seç.** Her tasarımı kendi görselinden incele. Masana ekledikten sonra günlük ayarlarını kartın üzerinde yap.
 
-Kart görünür olduğunda kısa bir hareketle örneği gösterir ve durur. Yeniden görmek için işaretçiyi kartın üzerine getir. **Hareketi Azalt** açıksa doğrudan sonucu görürsün. Yeni masaüstlerinde varsayılan kaplama **Gece**’dir. Daha önce seçtiğin kaplama korunur.
+**Nova**, **Ortak Saat** ve **Müzik denetimi** göründüğünde kısa bir hareket yapar ve durur. Yeniden görmek için işaretçiyi kartın üzerine getir. **Hareketi Azalt** açıksa bu hareket olmaz. Yeni masaüstlerinde varsayılan kaplama **Koyu**’dur. Daha önce seçtiğin kaplama korunur.
 
 ## Kampüse çıkmadan önce
 
@@ -20,11 +20,11 @@ Katalogdaki örnek değerler masaüstüne taşınmaz. Önizlemeyi açmak konumun
 
 [Pil](cards/06-pil.md) ve [CPU ve Bellek](cards/09-cpu-ve-bellek.md) kartlarını tek tek açtığında katalogdaki örnekler aynı kalır. Pil %87 doludur, işlemci yükü %76’dır.
 
-**Dosya alanı** ve [Dosya İskelesi](cards/dosya-iskelesi.md) kartlarında dosyaların kısa hareketini görebilirsin. Kataloğu kaydırırken animasyonlar durur. Düşük Güç Modu’nda saniyede en fazla 30 kare gösterilir.
+Kataloğu kaydırırken kartların kısa hareketi durur. Düşük Güç Modu’nda saniyede en fazla 30 kare gösterilir.
 
 ## Eklediğinde ne göreceğini karşılaştır
 
-Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork sayılarıyla birlikte bir issue gösterir. **Açık PR’lar** bölümünde ise #48 açık, #46 taslaktır.
+Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork sayılarıyla birlikte açık issue’ları gösterir. **Açık PR’lar** bölümünde ise #48 açık, #46 taslaktır.
 
 | GitHub deposu | Açık PR’lar |
 | :---: | :---: |
@@ -77,7 +77,7 @@ Daha önce kullandığın Türkçe veya İngilizce adla aramaya devam edebilirsi
 
 <img src="assets/screens/katalog-en.webp" width="800" alt="Orbit on macOS showing the Nova search result, a star to save it and a plus button to add it.">
 
-**Compare two views of a repository.** Under **Development**, open the previews for **GitHub Repository** and **Open Pull Requests**. The first shows stars, forks and an issue. The second shows an open pull request and a draft. These examples work offline. Choose **Add to desktop** to set up your own repository.
+**Compare two views of a repository.** Under **Development**, open the previews for **GitHub Repository** and **Open Pull Requests**. The first shows stars, forks and open issues. The second shows an open pull request and a draft. These examples work offline. Choose **Add to desktop** to set up your own repository.
 
 <img src="assets/cards/preview-github-en.png" width="280" alt="Repository overview with stars, forks and an issue"> <img src="assets/cards/preview-pulls-en.png" width="280" alt="Week view is open and Time zone is a draft">
 

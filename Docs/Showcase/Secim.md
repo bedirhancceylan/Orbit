@@ -10,7 +10,7 @@ Orbit 4.4.0’ın 116 Mac ve 47 Windows görünümünden bu 20 kartı seçtik. H
 
 ## Sabit galeri
 
-Görseller [4.4.0 · derleme 104](https://github.com/bedirhancceylan/Orbit/releases/tag/orbit-mac-104) kaynaklarından 2× ölçekte alındı. Mac kartlarını SwiftUI kataloğunda, Windows kartını macOS üzerinde Java 21 ile Swing bileşeninde görüntüledik. Örnekler gerçek hesaplara bağlanmaz. Kartların kullanılabilirliği ve denetimleri platforma göre değişir.
+Görseller 2× ölçekte alındı. Mac kartları SwiftUI ile, yeniden çizilen son halleriyle görüntülendi. Windows kartını [4.4.0 · derleme 104](https://github.com/bedirhancceylan/Orbit/releases/tag/orbit-mac-104) kaynaklarından, macOS üzerinde Java 21 ile Swing bileşeninde görüntüledik. Örnekler gerçek hesaplara bağlanmaz. Kartların kullanılabilirliği ve denetimleri platforma göre değişir.
 
 ### Bir işe başla
 

@@ -22,7 +22,7 @@
 
 ## Saatler ve çalışma
 
-<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç">
+<img src="assets/screens/kart-gorunumu-m005.webp" width="320" alt="Hazır süreli sayaç 5 dakikaya ayarlı. Altta 1, 3, 5, 10 ve 25 dakika düğmeleri var.">
 
 **Timer · macOS** · Sayaç hazırken süreye tıklayıp dakikayı ve alarmı ayarla. Örneğin 10 dakikalık bir tur sürerken **Sonraki süreyi düzenle** ile 5 dakika seçebilirsin. O anki geri sayım korunur. Sıfırladığında veya tur bittiğinde sonraki süre 5 dakika olur.
 
