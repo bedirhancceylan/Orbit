@@ -103,6 +103,8 @@ public final class Tools {
         if(kinds.length>0)picker.setFile("*."+String.join(";*.",kinds));
         try{picker.setVisible(true);return picker.getFiles();}finally{picker.dispose();}
     }
+    /** For a field that opens with the caret in it and has no title beside it. */
+    static final String HINT="orbit.hint";
     static JTextField input(String value,String placeholder){
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
@@ -114,7 +116,7 @@ public final class Tools {
                     g.drawRoundRect(4,4,getWidth()-8,getHeight()-8,10,10);
                 }
                 super.paintComponent(g);
-                if(getDocument().getLength()==0&&!isFocusOwner()&&!placeholder.isBlank()){
+                if(getDocument().getLength()==0&&(!isFocusOwner()||getClientProperty(HINT)!=null)&&!placeholder.isBlank()){
                     g.setFont(font(12));g.setColor(Cards.muted);g.drawString(Ui.t(placeholder),Math.max(9,getInsets().left+1),(getHeight()+8)/2);
                 }
                 g.dispose();

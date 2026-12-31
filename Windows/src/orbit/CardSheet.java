@@ -119,28 +119,38 @@ final class CardSheet extends JPanel {
         var model=new DefaultListModel<Integer>();
         var list=new JList<>(model);
         // The title of a long list is the field that searches it. A wide card keeps three rows then.
-        boolean many=all.size()>8;
-        var search=Tools.input("",title);
+        boolean many=all.size()>10;
+        var search=Tools.input("",title);search.putClientProperty(Tools.HINT,true);
         Runnable close=()->{if(card.getClientProperty(OPEN) instanceof CardSheet sheet)sheet.close();};
         var leave=Tools.panel(new GridLayout(1,extras.length+1,2,0));
         for(var extra:extras){extra.addActionListener(e->close.run());leave.add(extra);}
         leave.add(Tools.small("Kaldır","Vazgeç",close));
         list.setOpaque(false);list.setFixedCellHeight(ROW);list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer((owner,index,position,chosen,focus)->new Line(all.get(index),chosen,index==current));
-        var pane=Tools.scroll(list);pane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        // Without a fixed width every change of the list measures all of its rows.
+        list.setFixedCellWidth(200);list.getAccessibleContext().setAccessibleName(Ui.t(title));
+        var line=new Line();list.setCellRenderer((owner,index,position,chosen,focus)->line.of(all.get(index),chosen,index==current));
+        var pane=Tools.scroll(list);pane.getVerticalScrollBar().setUnitIncrement(ROW);pane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         var frame=new JPanel(null){
             @Override public void doLayout(){pane.setBounds(0,0,getWidth(),Math.max(ROW,getHeight()/ROW*ROW));}
             @Override public Dimension getPreferredSize(){return new Dimension(240,3*ROW);}
+            @Override protected void paintComponent(Graphics original){
+                if(!model.isEmpty())return;
+                var g=(Graphics2D)original.create();Cards.quality(g);
+                Tools.label(g,Ui.t(NONE),getWidth()/2,getHeight()/2,14,Tools.faint);g.dispose();
+            }
         };
         frame.setOpaque(false);frame.add(pane);
         var sheet=new CardSheet(card,Tools.row(many?search:Tools.text(title,15,Tools.white),leave),frame,"");
         Runnable filter=()->{
-            String needle=Gallery.normalized(search.getText());model.clear();
+            // A name that begins with what was typed comes before the rows that only contain it.
+            String needle=Gallery.normalized(search.getText());var first=new ArrayList<Integer>();var found=new ArrayList<Integer>();
             for(int i=0;i<all.size();i++){
                 var row=all.get(i);
-                String words=Gallery.normalized(row.name+" "+row.detail+" "+row.words);
-                if(Arrays.stream(needle.split(" +")).allMatch(words::contains))model.addElement(i);
+                String name=Gallery.normalized(row.name),words=name+" "+Gallery.normalized(row.detail+" "+row.words);
+                if(Arrays.stream(needle.split(" +")).allMatch(words::contains))(name.startsWith(needle)?first:found).add(i);
             }
+            first.addAll(found);model.clear();model.addAll(first);frame.repaint();
+            search.getAccessibleContext().setAccessibleDescription(first.isEmpty()?Ui.t(NONE):null);
             list.setSelectedIndex(needle.isEmpty()?Math.max(0,current):0);
             if(list.getSelectedIndex()>=0)SwingUtilities.invokeLater(()->list.ensureIndexIsVisible(list.getSelectedIndex()));
         };
@@ -157,6 +167,8 @@ final class CardSheet extends JPanel {
         list.registerKeyboardAction(e->take.run(),KeyStroke.getKeyStroke("ENTER"),JComponent.WHEN_FOCUSED);
         list.addMouseListener(new MouseAdapter(){
             @Override public void mouseClicked(MouseEvent e){
+                // The other buttons open the menu of the card.
+                if(!SwingUtilities.isLeftMouseButton(e))return;
                 int at=list.locationToIndex(e.getPoint());
                 if(at>=0&&list.getCellBounds(at,at).contains(e.getPoint())){list.setSelectedIndex(at);take.run();}
             }
@@ -170,12 +182,14 @@ final class CardSheet extends JPanel {
         SwingUtilities.invokeLater(()->(many?search:list).requestFocusInWindow());
     }
     private static final int ROW=30;
+    private static final String NONE="Eşleşen öğe yok";
+    /** One for all rows, a list only paints with it. */
     private static final class Line extends JLabel {
-        private final Choice choice;
-        private final boolean chosen,current;
-        Line(Choice choice,boolean chosen,boolean current){
+        private Choice choice;
+        private boolean chosen,current;
+        Line of(Choice choice,boolean chosen,boolean current){
             this.choice=choice;this.chosen=chosen;this.current=current;
-            getAccessibleContext().setAccessibleName(choice.name+", "+choice.detail);
+            getAccessibleContext().setAccessibleName(choice.name+", "+choice.detail);return this;
         }
         @Override protected void paintComponent(Graphics original){
             var g=(Graphics2D)original.create();Cards.quality(g);int w=getWidth(),h=getHeight();

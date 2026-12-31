@@ -140,13 +140,16 @@ final class ToolTime {
         String[] defaults={"Europe/Istanbul","America/New_York","Asia/Tokyo"};
         Runnable[] updates=new Runnable[3];
         ZonedDateTime[] instant={c.preview?Example.NOW:ZonedDateTime.now()};
+        // An identifier that this computer does not know falls back to the first choice of its row.
+        java.util.function.IntFunction<ZoneId> stored=row->{try{return ZoneId.of(c.get("zone"+row,defaults[row]));}catch(DateTimeException e){return null;}};
+        java.util.function.IntFunction<String> shown=row->{var zone=stored.apply(row);return zone==null?defaults[row]:zone.getId();};
         for(int i=0;i<3;i++){
             int n=i;String key="zone"+i;
             JLabel city=text("",15,white),timeLabel=result("",19,white),weekday=text("",12,faint);
             updates[i]=()->{
-                boolean fallback=false;
-                ZoneId z;try{z=ZoneId.of(c.get(key,defaults[n]));}catch(DateTimeException e){z=ZoneId.of(defaults[n]);fallback=true;}
-                String id=z.getId(),name=Zones.city(id);
+                boolean fallback=stored.apply(n)==null;
+                ZoneId z=ZoneId.of(shown.apply(n));
+                String name=Zones.city(z.getId());
                 ZonedDateTime now=instant[0].withZoneSameInstant(z);
                 weekday.setText(now.format(Ui.pattern("EEE")));timeLabel.setText(Ui.clock(now));
                 // The day stands beside the name, the name takes what the time leaves.
@@ -159,10 +162,11 @@ final class ToolTime {
             };
             JButton pick=small("Ara","Şehir seç",()->{
                 if(c.preview)return;
-                var zones=Zones.sorted();var now=Instant.now();
+                // The zone of this row comes first, so its own identifier is the one that is found again.
+                var zones=Zones.sorted(shown.apply(n),shown.apply((n+1)%3),shown.apply((n+2)%3));var now=Instant.now();
                 var up=small("Yukarı","Yukarı taşı",()->swap(c,defaults,n,n-1,updates));up.setEnabled(n>0);
                 var down=small("Aşağı","Aşağı taşı",()->swap(c,defaults,n,n+1,updates));down.setEnabled(n<2);
-                CardSheet.choose(c,"Şehir ara",zones.stream().map(id->Zones.choice(id,now)).toList(),zones.indexOf(c.get(key,defaults[n])),choice->{
+                CardSheet.choose(c,"Şehir ara",zones.stream().map(id->Zones.choice(id,now)).toList(),zones.indexOf(shown.apply(n)),choice->{
                     c.put(key,zones.get(choice));instant[0]=ZonedDateTime.now();for(Runnable update:updates)update.run();
                 },up,down);
             });

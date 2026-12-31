@@ -76,6 +76,53 @@ public final class CardSheetTest {
         check(Zones.offset(ZoneId.of("Europe/London"),Instant.parse("2026-07-01T00:00:00Z")).equals("UTC+1"),"summer time");
         for(var id:Zones.all())ZoneId.of(id);
     }
+    @SuppressWarnings("unchecked") private static JList<Integer> list(Container card){return all(card,JList.class).get(0);}
+    /** Every zone that was ever saved opens its own page and Enter leaves it alone. */
+    private static void zones(){
+        for(String saved:List.of("Europe/Istanbul","Asia/Istanbul","UTC","Etc/UTC","US/Pacific","US/Eastern","Turkey","Etc/GMT-3","Europe/Nicosia","America/Buenos_Aires","Asia/Calcutta","America/New_York")){
+            var data=new Properties();data.setProperty("zone0",saved);var card=card("world",data);
+            all(card,JButton.class).get(0).doClick(0);
+            check(list(card).getSelectedIndex()>=0,"chosen "+saved);all(card,JTextField.class).get(0).postActionEvent();
+            check(!CardSheet.open(card)&&data.getProperty("zone0").equals(saved),"Enter keeps "+saved+" "+data.getProperty("zone0"));
+            // From the page of another row too.
+            all(card,JButton.class).get(2).doClick(0);var other=Zones.sorted("Asia/Tokyo",saved);check(other.contains(saved)&&list(card).getModel().getSize()>=other.size(),"offered "+saved);
+            Tools.dispose(card);
+        }
+        var data=new Properties();var card=card("world",data);all(card,JButton.class).get(0).doClick(0);
+        var search=all(card,JTextField.class).get(0);search.setText("utc");search.postActionEvent();
+        check(data.getProperty("zone0").equals("Etc/UTC"),"UTC can be chosen");
+        data.setProperty("zone1","Mars/Olympus");all(card,JButton.class).get(1).doClick(0);all(card,JTextField.class).get(0).postActionEvent();
+        check(data.getProperty("zone1").equals("America/New_York"),"what nobody knows becomes the city that is shown");Tools.dispose(card);
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var seen=new HashSet<String>();var at=Instant.parse("2026-12-29T11:05:20Z");
+            for(String id:Zones.sorted("Europe/Istanbul"))check(seen.add(Zones.city(id)+" "+ZoneId.of(id).getRules()),"twice "+Zones.city(id));
+            check(Zones.all().containsAll(List.of("Europe/Istanbul","Etc/UTC"))&&!Zones.all().contains("Asia/Istanbul"),"one Istanbul and UTC");
+            check(Zones.choice("Etc/UTC",at).name().equals("UTC"),"its name");
+        }
+        Ui.activate(Ui.Mode.TR);
+        for(String name:List.of("Üsküp","Bişkek","Aşkabat","Duşanbe","Semerkant","Lüksemburg","Kişinev","Gazze","Gazimağusa","Bahreyn","Maskat","Almatı","Makao","Monako","Vatikan","Hartum","Mogadişu","Ulanbator"))
+            check(Zones.all().stream().anyMatch(id->Zones.city(id).equals(name)),"Turkish name "+name);
+    }
+    private static void click(Component c,int x,int y,int button){
+        c.dispatchEvent(new MouseEvent(c,MouseEvent.MOUSE_CLICKED,1,0,x,y,x,y,1,false,button));
+    }
+    /** A long list answers every key at once, and only the left button chooses. */
+    private static void choices(){
+        var data=new Properties();var card=card("world",data);all(card,JButton.class).get(0).doClick(0);
+        var list=list(card);int[] changes={0};
+        list.getModel().addListDataListener(new javax.swing.event.ListDataListener(){
+            public void intervalAdded(javax.swing.event.ListDataEvent e){changes[0]++;}
+            public void intervalRemoved(javax.swing.event.ListDataEvent e){changes[0]++;}
+            public void contentsChanged(javax.swing.event.ListDataEvent e){changes[0]++;}
+        });
+        check(list.getFixedCellWidth()>0&&list.getFixedCellHeight()>0,"rows are never measured");
+        var search=all(card,JTextField.class).get(0);search.setText("a");check(list.getModel().getSize()>300&&changes[0]<5,"one key changed the list "+changes[0]+" times");
+        check(Zones.city(Zones.sorted("Europe/Istanbul").get(list.getModel().getElementAt(0))).startsWith("A"),"names that begin with it come first");
+        search.setText("ankara");check(list.getModel().getSize()==0&&"Eşleşen öğe yok".equals(search.getAccessibleContext().getAccessibleDescription()),"nothing found is said");
+        search.setText("");list.setSize(200,list.getPreferredSize().height);
+        for(int button:new int[]{MouseEvent.BUTTON2,MouseEvent.BUTTON3}){click(list,20,45,button);check(CardSheet.open(card)&&data.isEmpty(),"another button chose a city");}
+        click(list,20,45,MouseEvent.BUTTON1);check(!CardSheet.open(card)&&data.containsKey("zone0"),"the left one does");Tools.dispose(card);
+    }
     private static void back(String kind,String first,String second,String third){
         var data=new Properties();data.setProperty("item.0",first);data.setProperty("item.1",second);data.setProperty("item.2",third);data.setProperty("item.size","3");
         var card=card(kind,data);
@@ -136,7 +183,7 @@ public final class CardSheetTest {
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            form();cities();reading();colors();goal();units();question();
+            form();cities();zones();choices();reading();colors();goal();units();question();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");
