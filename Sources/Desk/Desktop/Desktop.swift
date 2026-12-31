@@ -1116,7 +1116,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func addExamples() {
         guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
-        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:reservedPlaces+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {noRoom();return}
         rememberLayout()
         firstRun=false
