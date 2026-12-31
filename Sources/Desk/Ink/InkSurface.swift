@@ -83,7 +83,7 @@ enum InkState {
     case rain([String],[Double?],selected:Int)
     case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
     case cpu(Double,[Double],String,Double?,frozen:Bool)
-    case shuttle(String,String,Double,scheduled:Bool)
+    case shuttle(String,String,Double,scheduled:Bool,note:String?=nil)
     case limits([InkQuota])
     case network(NetworkTrafficFrame)
     case empty(InkDesign,String,action:String?)
@@ -220,10 +220,10 @@ struct InkSurface: View {
                 label("\(Int((load*100).rounded()))%",19,77,116,45)
                 label("RAM",22,126,45,16,C.gray)
                 label(ram,70,126,215,16)
-            case let .shuttle(route,remaining,_,scheduled):
+            case let .shuttle(route,remaining,_,scheduled,note):
                 label(route,22,24,220,17)
                 label(remaining,20,56,130,31,C.gold)
-                if scheduled {label(orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
+                if scheduled {label(note ?? orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in

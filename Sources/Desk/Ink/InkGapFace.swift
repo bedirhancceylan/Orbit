@@ -325,6 +325,7 @@ struct InkGapFace:View {
         }
         if conflictDuringRun {return orbitText("Aralık değişti","Window changed")}
         if plan.source == .loading {return orbitText("Takvim okunuyor…","Reading calendar…")}
+        if let missed=plan.missed {return CampusPlan.Window.tooLate(time(missed))}
         if plan.source == .unavailable {return orbitText("Planı düzenle","Edit plans")}
         if ready && plan.source == .free {return ""}
         if ready,let slot=plan.slot {
