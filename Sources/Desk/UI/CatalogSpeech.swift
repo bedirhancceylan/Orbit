@@ -59,8 +59,8 @@ enum CatalogSpeech {
             return orbitText("İstanbul, Londra, New York ve Tokyo. Yerel saat "+time+".",
                              "Istanbul, London, New York and Tokyo. Local time "+time+".")
         case "tool.reading":
-            return orbitText("İki yazı. Gün ışığında renk ve Kent çizimleri.",
-                             "Two articles. Color in daylight and City sketches.")
+            return orbitText("İki bağlantı. Sırada Gün ışığında renk, ardından Kent çizimleri.",
+                             "Two links. Up next, Color in daylight, then City sketches.")
         case "tool.system":
             return orbitText("İşlemci yükü yüzde 76, grafik işlemci yüzde 41, bellek yüzde 61, disk yüzde 69.",
                              "CPU load 76 percent, GPU 41 percent, memory 61 percent and disk 69 percent.")
