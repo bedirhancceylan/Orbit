@@ -16,10 +16,6 @@ Yerleştirilmiş bir kartı düğmesinden de tutup taşıyabilirsin. Sürgü, do
 
 Kilitli bir kartı **Konum seç** ile, grup sürükleyerek veya profilin hedef ekranını değiştirerek taşıyamazsın. Yığındaki bir kart kilitliyse yığının tamamının konumu korunur. Kilitli kartı taşıyacak bir geri alma işlemi kilit açılana kadar bekler. Otomatik kaymış kartın o anki yerini korumak istersen konumunu kilitle. Orbit ekran değişikliği nedeniyle geçici olarak başka bir yere sığdırdığı kartın eski ekran kaydını korur.
 
-## macOS widget’larının yanında
-
-Yeni bir kart yerleştirirken veya bir kartı taşırken Orbit, masaüstündeki [macOS widget’larının](Showcase/MacosWidgetlari.md) yerini dolu sayar. macOS bu widget’ları Orbit kartlarının üstünde tutar, altına giren bir kart görünmezdi. Duran kartların yerinden oynamaz. Widget’larını düzenlerken macOS bütün uygulama pencerelerini gizler, **Bitti**’den sonra kartların aynı yerde geri gelir.
-
 ## Birden fazla kart
 
 1. Boş masaüstünden başlayarak istediğin kartları içine alan bir dikdörtgen çiz. Çerçeveyle kesişen, kilidi açık Orbit kartlarının kenarı vurgulanır. ⌘ veya ⇧ ile tıklayarak seçime kart ekle ya da çıkar.

@@ -59,7 +59,7 @@ extension Desktop {
         neighbors=[]
         if let desk=source.desk {
             let moving=Set(members.map{$0.panel.tile.id})
-            boxes=desk.reservedPlaces
+            boxes=desk.iconProtection.rects
             for (id,p) in desk.panels where !moving.contains(id) && p.canFit {
                 boxes.append(contentsOf:p.footprints)
                 neighbors.append(p.frame)

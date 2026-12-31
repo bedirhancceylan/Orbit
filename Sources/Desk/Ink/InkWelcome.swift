@@ -24,8 +24,7 @@ enum OrbitAdmission:Equatable {
             guard lstat(layout.url.path,&info)==0,(info.st_mode & S_IFMT)==S_IFREG else{return .blocked}
             return .legacy
         }
-        // The summary for the widgets of macOS can be there before the first card.
-        return entries.allSatisfy{$0=="Widgets"} ? .fresh:.blocked
+        return entries.isEmpty ? .fresh:.blocked
     }
     static func noteProtection(in folder:URL) {
         let marker=folder.appendingPathComponent(protectionFile)

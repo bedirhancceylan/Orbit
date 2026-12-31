@@ -56,12 +56,8 @@ extension Desktop {
         return boxes
     }
 
-    /// What a new place must leave free: files, and the widgets of macOS that
-    /// would cover the card. Cards that already stand somewhere stay there.
-    var reservedPlaces:[CGRect] {iconProtection.rects + SystemPlaces.current()}
-
     func occupied(excluding tile:Tile)->[CGRect] {
-        reservedPlaces + widgetObstacles(excluding:tile)
+        iconProtection.rects + widgetObstacles(excluding:tile)
     }
 
     func positionLocked(_ tile:Tile)->Bool {
@@ -128,8 +124,7 @@ extension Desktop {
         if frame != home && !home.blocked(by:icons) && !home.blocked(by:obstacles()) {return home}
         // Clearance applies only to destinations. A nearby icon is not a hit.
         guard automatic,frame.overlapsIcon(icons),let display=display() else{return nil}
-        // macOS keeps its own widgets above the cards.
-        return display.fitting(frame.origin,size:home.size,avoiding:icons+obstacles()+SystemPlaces.current())
+        return display.fitting(frame.origin,size:home.size,avoiding:icons+obstacles())
     }
 
     /// Only move the effective window. Never publish a Tile change, enqueue

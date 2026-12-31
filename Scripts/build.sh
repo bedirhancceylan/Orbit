@@ -74,7 +74,6 @@ if [[ ${1:-} != --developer ]]; then
         plutil -replace CFBundleVersion -string "$ORBIT_BUILD_NUMBER" "$app/Contents/Info.plist"
     fi
     bash Scripts/PublicUpdate/Embed.sh "$app" "${ORBIT_UPDATE_PUBLIC_KEY:-}" "$identity"
-    bash Scripts/widgets.sh "$app" "$identity" arm64 x86_64
 fi
 sign=(--force --sign "$identity")
 if [[ "$identity" == - ]]; then sign+=(--timestamp=none); else sign+=(--options runtime --timestamp); fi
