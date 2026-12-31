@@ -83,13 +83,7 @@ struct SensorTool: View {
     var body: some View {
         Group {
             switch kind {
-            case .network:
-                VStack(spacing: 4) {
-                    Label(data.localAddress ?? orbitText("Ağ etkinliği", "Network Activity"), systemImage: "network")
-                        .font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    NetworkTrafficFace(frame: data.traffic ?? .warming, style: .tool, interactive: refresh != nil)
-                }
+            case .network: NetworkToolFace(data: data, interactive: refresh != nil)
             case .system: SensorSystem(data: data, compact: false)
             case .activity: SensorActivity(data: data, compact: false)
             case .battery: SensorBattery(source: data.powerSource ?? .init(), ink: false)

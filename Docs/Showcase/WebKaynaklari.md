@@ -18,7 +18,7 @@ macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
 Sorgu, kullanıcı bilgisi veya # içermeyen bir HTTPS adresi gir. Adres bu Mac’te saklanır. Her açılışta bağlantıyı sen başlatırsın. Adresi kaldırmak için **Adresi unut**’u seç.
 
-- **Site yanıtı** kartında 1, 5 veya 15 dakikalık aralığı seç ve **İzlemeyi başlat**’a tıkla. Kart HTTPS HEAD istekleriyle son 24 kontrol aralığını gösterir. Boşluklar ölçüm yapılmayan aralıklardır. Son deneme zaman aşımına uğrarsa önceki HTTP yanıtını **Son yanıt** satırında görebilirsin. HTTP 405, bu kontrolün desteklenmediğini belirtir. **Durdur** ile izlemeyi bitir.
+- **Site yanıtı** kartında adresi yaz, 1, 5 veya 15 dakikalık aralığı seç ve **Bağlan**’a tıkla. Kart HTTPS HEAD istekleriyle sitenin yanıt verip vermediğini ve son 24 aralıktaki yanıt sürelerini gösterir. İnce çizgiler kontrol yapılmayan aralıklardır. Bir çubuğun üzerine gelince o kontrolün saatini ve süresini okursun. Site yanıt vermezse son sağlam yanıtın saati alt satırda durur. **Kontrol edilemiyor**, sitenin bu yöntemi kabul etmediğini belirtir. Kare düğmeyle izlemeyi bitir.
 - **Haber akışı** kartında RSS veya Atom adresini gir ve **Akışı getir**’e tıkla. En fazla 40 başlık görürsün. Bağlantılar tarayıcıda açılır.
 - **Web görünümü** kartında **Sayfayı yükle**’ye tıkla. Ölçeği değiştirebilir ve sayfayı elle yenileyebilirsin. Komut dosyası gerektiren içerikler eksik görünebilir.
 
