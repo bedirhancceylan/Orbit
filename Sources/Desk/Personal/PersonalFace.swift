@@ -77,7 +77,7 @@ struct PersonalSettings: View {
             }
         case .countdown:
             let date = PersonalDateModel(tile:tile,date:.now)
-            TextField(orbitText("Başlık","Title"),text: tile.personalOption("pHeading",orbitText("Yılbaşı","New Year")))
+            TextField(orbitText("Başlık","Title"),text: tile.personalOption("pHeading",date.heading))
             DatePicker(orbitText("Hedef","Target"),selection: Binding(get: {
                 PersonalDateModel(tile:tile,date:.now).target
             },set: { tile.options["pTarget"] = String($0.timeIntervalSince1970) }))
