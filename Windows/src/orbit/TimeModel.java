@@ -246,7 +246,7 @@ final class TimeHistory {
     private final Set<String> pending=new LinkedHashSet<>();
     private final NavigableMap<Long,List<Entry>> ending=new TreeMap<>();
     private long earliest=Long.MAX_VALUE;
-    private boolean readError,recheck;
+    private boolean readError,blocked,recheck;
     /** Half a row stands in the file, and one was found at this start. */
     private boolean torn,lost;
     private StudyTopics.Palette colors;
@@ -262,7 +262,7 @@ final class TimeHistory {
                 else if(line.raw.length>0)readError=true;
                 if(!line.intact)torn=true;
             }
-        } catch (IOException | SecurityException ex) {readError=true;}
+        } catch (IOException | SecurityException ex) {readError=blocked=true;}
     }
     // The start of a row as it is written, up to the tab before its topic.
     private static final String UUID="[0-9a-f-]{36}";
@@ -393,6 +393,8 @@ final class TimeHistory {
     boolean unreadable(){return readError;}
     /** An interval that was being written when Orbit ended may be missing. */
     boolean lost(){return lost;}
+    /** Another program held the file at the last look. Nothing is known to be wrong in it. */
+    boolean blocked(){return blocked;}
     boolean pending(){return !pending.isEmpty();}
     long recorded(String session){
         return entries.values().stream().filter(e->e.id().startsWith(session+"/")).mapToLong(e->e.to()-e.from()).sum();
@@ -423,6 +425,7 @@ final class TimeHistory {
     boolean retryTask(String session,Entry item,long expected){
         if(path==null)return false;
         var disk=new TimeHistory(path.getParent());
+        blocked=disk.blocked;if(blocked)return false;
         if(!disk.verifiable(session,item,expected)){
             forgetPending(item);
             if(!disk.unreadable())for(var row:disk.entries.values())index(row);
