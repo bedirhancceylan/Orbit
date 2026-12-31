@@ -64,6 +64,9 @@ final class PeerRelay implements Peers.Relay {
     private long retryAfter;
     private int epoch, delay=3;
     private long last, cooldown;
+    // Waiting must not depend on a wall clock that can be set back by days.
+    private final long began=System.nanoTime();
+    private long elapsed(){return TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-began);}
     private Set<String> routes=Set.of();
     private BiConsumer<String,String> receive;
     private Consumer<Boolean> online;
@@ -94,13 +97,13 @@ final class PeerRelay implements Peers.Relay {
         if(id!=epoch)return;
         int next=++epoch;
         events.reset(next,true);drop();
-        retryAfter=System.currentTimeMillis()+delay*1000L;
+        retryAfter=elapsed()+delay*1000L;
         loop.schedule(()->connect(next),delay,TimeUnit.SECONDS);
         delay=Math.min(300,delay*2);
     }
     private void connect(int id){
         if(id!=epoch || routes.isEmpty())return;
-        long wait=Math.max(cooldown,retryAfter)-System.currentTimeMillis();
+        long wait=Math.max(cooldown,retryAfter)-elapsed();
         if(wait>0){loop.schedule(()->connect(id),wait,TimeUnit.MILLISECONDS);return;}
         URI uri=URI.create("wss://ntfy.sh/"+String.join(",",routes)+"/ws?since=10m");
         events.attempting(System.nanoTime());
@@ -136,14 +139,14 @@ final class PeerRelay implements Peers.Relay {
             if(error!=null)loop.execute(()->{
                 if(id!=epoch)return;
                 if(error.getCause() instanceof WebSocketHandshakeException h && h.getResponse().statusCode()==429)
-                    cooldown=System.currentTimeMillis()+300000;
+                    cooldown=elapsed()+300000;
                 retry(id);
             });
         });
     }
-    @Override public boolean canPost(){return System.currentTimeMillis()>=cooldown;}
+    @Override public boolean canPost(){return elapsed()>=cooldown;}
     public CompletableFuture<Boolean> post(String topic,String body){
-        if(System.currentTimeMillis()<cooldown)return CompletableFuture.completedFuture(false);
+        if(elapsed()<cooldown)return CompletableFuture.completedFuture(false);
         var request=HttpRequest.newBuilder(URI.create("https://ntfy.sh/"+topic))
             .timeout(Duration.ofSeconds(12)).header("Content-Type","text/plain").header("X-Firebase","no")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build();
@@ -153,7 +156,7 @@ final class PeerRelay implements Peers.Relay {
                 long wait=900;
                 try{wait=response.headers().firstValueAsLong("Retry-After").orElse(900);}
                 catch(NumberFormatException ignored){}
-                cooldown=System.currentTimeMillis()+1000L*Math.max(60,Math.min(86400,wait));
+                cooldown=elapsed()+1000L*Math.max(60,Math.min(86400,wait));
             }
             return response.statusCode()/100==2;
         },loop);
