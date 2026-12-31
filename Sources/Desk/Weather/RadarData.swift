@@ -10,7 +10,23 @@ struct RadarTrack: Equatable {
     }
     let steps: [Step]
 
-    init(_ slots: [(time: Date, available: Bool)]) { steps = slots.map { Step(time: $0.time, available: $0.available) } }
+    /// The source takes a picture every ten minutes.
+    private static let interval: TimeInterval = 600
+
+    init(_ slots: [(time: Date, available: Bool)]) {
+        var steps = [Step]()
+        for slot in slots {
+            // A time that the source left out of its list is a gap as well.
+            if let last = steps.last?.time {
+                let missing = Int((slot.time.timeIntervalSince(last) / Self.interval).rounded()) - 1
+                for step in 0..<min(6, max(0, missing)) {
+                    steps.append(Step(time: last.addingTimeInterval(Double(step + 1) * Self.interval), available: false))
+                }
+            }
+            steps.append(Step(time: slot.time, available: slot.available))
+        }
+        self.steps = steps
+    }
 
     var first: Int? { steps.firstIndex { $0.available } }
     var last: Int? { steps.lastIndex { $0.available } }
