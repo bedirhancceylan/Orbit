@@ -78,8 +78,13 @@ enum ClockMath {
         return date.timeIntervalSince(interval.start) / interval.duration
     }
 
+    /// Whole hundredths that have passed. A stored 0.29 is 28.999… after the multiplication.
+    static func hundredths(_ seconds: TimeInterval) -> Int {
+        Int((duration(seconds) * 100 + 0.000_1).rounded(.down))
+    }
+
     static func stopwatch(_ seconds: TimeInterval) -> String {
-        let cs = Int((duration(seconds) * 100).rounded(.down))
+        let cs = hundredths(seconds)
         return String(format: "%02ld:%02ld.%02ld", cs / 6000, (cs / 100) % 60, cs % 100)
     }
 
