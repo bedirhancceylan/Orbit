@@ -275,9 +275,43 @@ final class ToolWork {
                 r.setInput(stream,true,true);
                 int w=r.getWidth(0),h=r.getHeight(0);if((long)w*h>100_000_000)throw new IOException();
                 ImageReadParam params=r.getDefaultReadParam();int step=Math.max(1,(Math.max(w,h)+1599)/1600);
-                params.setSourceSubsampling(step,step,0,0);return r.read(0,params);
+                params.setSourceSubsampling(step,step,0,0);return upright(r.read(0,params),turned(file));
             }finally{r.dispose();}
         }
+    }
+    /** How the camera was held, 1 to 8 as in the Exif standard. Phones store a portrait lying on its side. */
+    static int turned(File file){
+        try(var in=new DataInputStream(new BufferedInputStream(new FileInputStream(file)))){
+            if(in.readUnsignedShort()!=0xffd8)return 1;
+            while(true){
+                int marker=in.readUnsignedShort(),length=in.readUnsignedShort()-2;
+                if(marker>>8!=0xff||marker==0xffda||length<0)return 1;
+                var part=java.nio.ByteBuffer.wrap(in.readNBytes(length));
+                if(marker!=0xffe1||length<14||part.getInt(0)!=0x45786966)continue;
+                part=part.slice(6,length-6);
+                part.order(part.get(0)=='I'?java.nio.ByteOrder.LITTLE_ENDIAN:java.nio.ByteOrder.BIG_ENDIAN);
+                int first=part.getInt(4)+2;
+                for(int i=0;i<part.getShort(first-2);i++)if(part.getShort(first+12*i)==0x112){
+                    int way=part.getShort(first+12*i+8);return way>=1&&way<=8?way:1;
+                }
+                return 1;
+            }
+        }catch(IOException|RuntimeException unknown){return 1;}
+    }
+    static java.awt.image.BufferedImage upright(java.awt.image.BufferedImage image,int way){
+        int w=image.getWidth(),h=image.getHeight();
+        if(way==1)return image;
+        var turn=switch(way){
+            case 2->new AffineTransform(-1,0,0,1,w,0);
+            case 3->new AffineTransform(-1,0,0,-1,w,h);
+            case 4->new AffineTransform(1,0,0,-1,0,h);
+            case 5->new AffineTransform(0,1,1,0,0,0);
+            case 6->new AffineTransform(0,1,-1,0,h,0);
+            case 7->new AffineTransform(0,-1,-1,0,h,w);
+            default->new AffineTransform(0,-1,1,0,0,w);
+        };
+        var whole=new java.awt.image.BufferedImage(way>4?h:w,way>4?w:h,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g=whole.createGraphics();g.drawImage(image,turn,null);g.dispose();return whole;
     }
     // Original vector artwork for the empty state. No sample image ever enters the user's photo store.
     static void landscape(Graphics2D g,int w,int h){

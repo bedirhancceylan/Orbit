@@ -46,6 +46,20 @@ public final class WorkToolsTest {
             var stop=new java.util.concurrent.atomic.AtomicBoolean();
             var writer=new Thread(()->{while(!stop.get())try{java.nio.file.Files.write(file,new byte[]{1},java.nio.file.StandardOpenOption.APPEND);Thread.sleep(5);}catch(Exception e){return;}});writer.start();
             try{ToolWork.digest(file);throw new AssertionError("a digest of a file that never existed");}catch(ConcurrentModificationException expected){}finally{stop.set(true);writer.join();}
+            // Two colours show where every corner of a lying photo goes.
+            for(int way=1;way<=8;way++){
+                var image=new java.awt.image.BufferedImage(48,32,java.awt.image.BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,16,16);g.dispose();
+                var plain=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"jpg",plain);byte[] raw=plain.toByteArray();
+                for(boolean little:new boolean[]{false,true}){
+                    var head=java.nio.ByteBuffer.allocate(36);head.putShort((short)0xffe1).putShort((short)34).put("Exif\0\0".getBytes(StandardCharsets.US_ASCII)).put((little?"II":"MM").getBytes(StandardCharsets.US_ASCII));
+                    head.order(little?java.nio.ByteOrder.LITTLE_ENDIAN:java.nio.ByteOrder.BIG_ENDIAN).putShort((short)42).putInt(8).putShort((short)1).putShort((short)0x112).putShort((short)3).putInt(1).putShort((short)way);
+                    var whole=new java.io.ByteArrayOutputStream();whole.write(raw,0,2);whole.writeBytes(head.array());whole.write(raw,2,raw.length-2);java.nio.file.Files.write(file,whole.toByteArray());
+                    check(ToolWork.turned(file.toFile())==way,"direction "+way+" "+little);
+                }
+                var up=ToolWork.upright(image,way);boolean tall=way>4,right=way==2||way==3||way==6||way==7,below=way==3||way==4||way==7||way==8;
+                check(up.getWidth()==(tall?32:48)&&up.getHeight()==(tall?48:32)&&(up.getRGB(right?up.getWidth()-3:2,below?up.getHeight()-3:2)&255)>200,"upright "+way);
+            }
+            java.nio.file.Files.write(file,new byte[]{1,2,3});check(ToolWork.turned(file.toFile())==1,"no photo");
         }finally{java.nio.file.Files.deleteIfExists(file);}
     }
     public static void main(String[] args)throws Exception{
