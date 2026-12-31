@@ -6,7 +6,7 @@
 
 *Örnek ölçüm · macOS*
 
-**Sistem → Sıcaklık** kartını ekle. Üstteki **Pil**, **İşlemci** ve **Grafik** seçenekleri arasında geç. Ortadaki büyük sayı seçtiğin parçanın derecesini, çizgi son beş dakikayı gösterir. Kart yalnızca Mac’inde gerçekten ölçülen parçaları listeler.
+**Sistem → Sıcaklık** kartını ekle. Üstteki **Pil**, **İşlemci** ve **GPU** seçenekleri arasında geç. Ortadaki büyük sayı seçtiğin parçanın derecesini, çizgi son beş dakikayı gösterir. Kart yalnızca Mac’inde gerçekten ölçülen parçaları listeler.
 
 Renk sıcaklığa göre değişir. Açık mavi serin, turkuaz ve yeşil normal, sarı ve turuncu sıcak demektir. Kırmızı yalnızca macOS sistemin kritik durumda olduğunu bildirdiğinde görünür. Pil ile işlemcinin sıcaklık aralıkları farklı olduğu için renk ölçekleri de ayrıdır.
 
