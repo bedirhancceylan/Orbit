@@ -1309,7 +1309,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
 
     func approveExit(discard:()->Bool)->Bool {
         guard writable,hasStarted else{return true}
-        if saveIssue==nil || retryingSave {flush()}
+        // The reason of an earlier failure may be gone. Try before asking.
+        flush()
         guard saveIssue != nil else{return true}
         guard discard() else{return false}
         discardOnQuit=true
