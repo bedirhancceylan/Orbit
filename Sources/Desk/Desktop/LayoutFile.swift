@@ -38,6 +38,8 @@ final class LayoutFile {
     // lock and byte comparisons before both staging and takeover still apply.
     private var preserveLegacy=false
     private var preserveRetired=false
+    /// What the last load left out. The original is copied before a save.
+    private(set) var leftOut=Set<LayoutPart>()
     private var loaded=false
     private var damaged=false
     // An explicit successful load is the only way to establish a new base.
@@ -50,10 +52,16 @@ final class LayoutFile {
     var beforeRetirement:URL {url.appendingPathExtension("pre-4-1")}
     /// The desk that the person did not choose after a conflict.
     var contested:URL {url.appendingPathExtension("conflict")}
+    /// A layout that could not be read in full.
+    var unread:URL {url.appendingPathExtension("unread")}
     var staged:URL {url.appendingPathExtension("pending")}
 
+    /// Reads a layout that must be whole. Only `load` and the backup may leave
+    /// unreadable parts out.
     static func decode(_ data:Data) throws -> Archive {
-        try readArchive(data).archive
+        let read=try readArchive(data)
+        guard read.parts.isEmpty else {throw Problem.invalid}
+        return read.archive
     }
 
     private static func isLivingDesk(_ row:Record) -> Bool {
@@ -63,15 +71,11 @@ final class LayoutFile {
     /// Decode surviving rows, timers and focus history from the original bytes
     /// even if an older enum case prevents decoding the archive as a whole.
     private struct Recovery:Decodable {
-        struct Item:Decodable {
-            let value:Record?
-            init(from decoder:Decoder) throws { value = try? Record(from:decoder) }
-        }
         let version:Int
-        let items:[Item]
-        let focus:FocusArchive?
-        let counterDay:[StudySpan]?
-        let preferences:Preferences?
+        let items:[Kept<Record>]
+        let focus:KeptFocus?
+        let counterDay:[Kept<StudySpan>]?
+        let preferences:Kept<Preferences>?
         let quarantine:[Data]?
     }
     private struct BoardOnly:Decodable { let board:OrbitBoard? }
@@ -92,12 +96,13 @@ final class LayoutFile {
         return row.id
     }
 
-    private static func readArchive(_ data:Data) throws -> (archive:Archive, retired:Bool) {
+    private static func readArchive(_ data:Data) throws -> (archive:Archive, retired:Bool, parts:Set<LayoutPart>) {
         guard data.count<64*1024*1024 else {throw Problem.corrupt}
         let decoder=JSONDecoder()
         var archive:Archive
         var removed=Set<UUID>()
         var removedFavorite=false
+        var parts=Set<LayoutPart>()
         var seen=Set<UUID>()
         func valid(_ row:Record) -> Bool {
             OrbitLocation(row).valid && row.timer.validForStorage &&
@@ -117,20 +122,13 @@ final class LayoutFile {
             guard version>=1,let list=tree["items"] as? [Any],list.count<20000,
                   let recovery=try? decoder.decode(Recovery.self,from:data),
                   recovery.version==version,recovery.items.count==list.count else {throw Problem.corrupt}
-            let board:OrbitBoard?
-            if let current=try? decoder.decode(BoardOnly.self,from:data) {
-                board=current.board
-            } else {
-                guard var fields=tree["board"] as? [String:Any],
-                      let ids=fields["favorites"] as? [Any],
-                      ids.contains(where:{$0 as? Int == 24}) else {throw Problem.corrupt}
-                fields["favorites"]=ids.filter{$0 as? Int != 24}
-                guard let cleaned=try? decoder.decode(OrbitBoard.self,from:JSONSerialization.data(withJSONObject:fields)) else {throw Problem.corrupt}
-                board=cleaned
-                removedFavorite=true
+            archive=Archive(version:version,items:[],preferences:recovery.preferences?.value,
+                            focus:recovery.focus?.archive,counterDay:recovery.counterDay?.compactMap(\.value))
+            if recovery.focus?.complete==false || recovery.counterDay?.count != archive.counterDay?.count {parts.insert(.study)}
+            if recovery.preferences != nil,archive.preferences==nil {
+                archive.preferences=LayoutTree.preferences(tree["preferences"])
+                parts.insert(archive.preferences==nil ? .setting:.style)
             }
-            archive=Archive(version:version,items:[],preferences:recovery.preferences,board:board,
-                            focus:recovery.focus,counterDay:recovery.counterDay)
             var rejected=recovery.quarantine ?? []
             seen.removeAll(keepingCapacity:true)
             for (item,raw) in zip(recovery.items,list) {
@@ -139,18 +137,36 @@ final class LayoutFile {
                     else {archive.items.append(row)}
                 } else if item.value == nil,let id=retiredID(raw,decoder:decoder),seen.insert(id).inserted {
                     removed.insert(id)
+                } else if item.value == nil,let row=LayoutTree.row(raw),!isLivingDesk(row),valid(row) {
+                    archive.items.append(row)
+                    parts.insert(.style)
                 } else {
                     rejected.append(try JSONSerialization.data(withJSONObject:raw,options:[.fragmentsAllowed,.sortedKeys]))
                 }
+            }
+            if let current=try? decoder.decode(BoardOnly.self,from:data) {
+                archive.board=current.board
+            } else {
+                guard var fields=tree["board"] as? [String:Any] else {throw Problem.corrupt}
+                if let ids=fields["favorites"] as? [Any],ids.contains(where:{$0 as? Int == 24}) {
+                    fields["favorites"]=ids.filter{$0 as? Int != 24}
+                    removedFavorite=true
+                }
+                let rows=Dictionary(archive.items.map {($0.id,$0)},uniquingKeysWith:{first,_ in first})
+                guard let cleaned=LayoutTree.board(fields,rows:rows,&parts) else {throw Problem.corrupt}
+                archive.board=cleaned
             }
             archive.quarantine=rejected.isEmpty ? nil : rejected
         }
         if archive.version>2 {throw Problem.newer}
         guard archive.version>=1,archive.version==1 || (archive.board != nil && archive.focus != nil) else {throw Problem.corrupt}
-        if let p=archive.preferences, !(0.65...2).contains(p.scale){throw Problem.invalid}
-        if let focus=archive.focus,!focus.validForStorage {throw Problem.invalid}
-        if let spans=archive.counterDay,!PresenceDay.valid(spans,calendar:archive.focus?.calendar ?? .current) {
-            throw Problem.invalid
+        if let p=archive.preferences, !(0.65...2).contains(p.scale){archive.preferences?.scale=1;parts.insert(.setting)}
+        parts.formUnion(archive.focus?.repair() ?? [])
+        if archive.focus?.validForStorage==false {throw Problem.invalid}
+        let calendar=archive.focus?.calendar ?? .current
+        if let spans=archive.counterDay,!PresenceDay.valid(spans,calendar:calendar) {
+            archive.counterDay=PresenceDay.repaired(spans,calendar:calendar)
+            parts.insert(.study)
         }
         if archive.board == nil {archive.board=OrbitBoard(archive.items)}
         archive.board?.normalize(archive.items)
@@ -158,7 +174,7 @@ final class LayoutFile {
         // Discard only intentional removals from the orphan recovery list.
         if !removed.isEmpty {archive.board?.orphans.removeAll {removed.contains($0.id)}}
         if archive.focus == nil {archive.focus=FocusArchive()}
-        return (archive,removedFavorite || !removed.isEmpty)
+        return (archive,removedFavorite || !removed.isEmpty,parts)
     }
 
     private func contents() throws -> Data? {
@@ -191,6 +207,7 @@ final class LayoutFile {
             let record=loadedFile?.archive
             preserveLegacy=record?.version==1
             preserveRetired=loadedFile?.retired ?? false
+            leftOut=loadedFile?.parts ?? []
             previous=bytes; loaded=true; conflicted=false; damaged=record?.quarantine != nil
             return record
         }
@@ -200,12 +217,44 @@ final class LayoutFile {
         if a?.quarantine != nil {throw Problem.invalid}
         return a?.items ?? []
     }
-    func inspectBackup() throws -> Archive {
+    struct Backup {
+        let archive:Archive
+        let bytes:Data
+        let date:Date?
+    }
+    func inspectBackup() throws -> Archive {try findBackup().archive}
+    func findBackup() throws -> Backup {
         try queue.sync {
             for candidate in [backup]+Self.copies(of:beforeRetirement).reversed()+Self.copies(of:legacy).reversed() {
-                if let data=try? Data(contentsOf:candidate),let a=try? Self.decode(data),a.quarantine==nil{return a}
+                if let data=try? Data(contentsOf:candidate),let a=try? Self.readArchive(data).archive,a.quarantine==nil {
+                    let values=try? candidate.resourceValues(forKeys:[.contentModificationDateKey])
+                    return Backup(archive:a,bytes:data,date:values?.contentModificationDate)
+                }
             }
             throw Problem.unreadable
+        }
+    }
+    /// The person chose the backup they have looked at. The present file is
+    /// kept as a copy first, and `load` has to follow.
+    func adopt(_ backup:Backup) throws {
+        try queue.sync {
+            try exclusively {
+                if let present=try contents(),present != backup.bytes {try preserve(present,as:unread)}
+                try inject?(.staging)
+                try backup.bytes.write(to:staged,options:.atomic)
+                defer { if FileManager.default.fileExists(atPath:staged.path) {try? FileManager.default.removeItem(at:staged)} }
+                guard try Data(contentsOf:staged)==backup.bytes else {throw Problem.temporary}
+                try inject?(.takeover)
+                try takeOver()
+            }
+        }
+    }
+    private func takeOver() throws {
+        guard Darwin.rename(staged.path,url.path) != 0 else {return}
+        switch errno {
+        case ENOSPC, EDQUOT:throw Problem.full
+        case EACCES, EPERM, EROFS:throw Problem.readOnly
+        default:throw Problem.temporary
         }
     }
     func save(_ records:[Record],preferences:Preferences?=nil)throws {
@@ -284,6 +333,7 @@ final class LayoutFile {
                 else {
                     if preserveLegacy {try preserve(original,as:legacy)}
                     if preserveRetired {try preserve(original,as:beforeRetirement)}
+                    if !leftOut.isEmpty {try preserve(original,as:unread)}
                 }
             }
             try inject?(.staging)
@@ -301,15 +351,9 @@ final class LayoutFile {
                 try current.write(to:backup,options:.atomic)
                 guard try contents()==current else {throw Problem.conflict}
             }
-            guard Darwin.rename(staged.path,url.path)==0 else {
-                switch errno {
-                case ENOSPC, EDQUOT:throw Problem.full
-                case EACCES, EPERM, EROFS:throw Problem.readOnly
-                default:throw Problem.temporary
-                }
-            }
+            try takeOver()
             previous=bytes;loaded=true;conflicted=false
-            preserveLegacy=false;preserveRetired=false
+            preserveLegacy=false;preserveRetired=false;leftOut=[]
         }
     }
 
