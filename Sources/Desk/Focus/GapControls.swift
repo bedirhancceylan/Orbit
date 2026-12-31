@@ -253,7 +253,7 @@ struct GapEndRequest:Equatable {
         guard ownsGap(tile),saveIssue==nil,!retryingSave,tile.timer.phase == .finished else {return false}
         // The next session often continues the same subject. The label itself is
         // emptied, an older Orbit would give it to every later session.
-        tile.rememberGapTopic(tile.gapTopic(at:focus.now()),at:focus.gapEntry(tile)?.spans.last?.end ?? focus.now())
+        tile.keepGapTopic(of:focus.gapEntry(tile),at:focus.now())
         if StudyTopic.named(tile.label) != nil {tile.label=""}
         tile.reset()
         tile.gapRun=nil

@@ -319,7 +319,7 @@ struct InkGapFace:View {
                 return orbitText("Çıkış erkene alındı","Earlier departure")+" · "+stamp
             }
             if let old=tile.gapRun?.originalLeave,leave>old {
-                return orbitText("Çıkış değişti","Departure changed")+" · "+stamp
+                return orbitText("Çıkış değişti","Later departure")+" · "+stamp
             }
             return orbitText("Çıkış ","Leave ")+stamp
         }

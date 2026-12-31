@@ -8,7 +8,7 @@ struct StudyHoursChart: View {
     let now: Date
     var palette = StudyPalette()
     var chosen: String?
-    var focused = false
+    var single = false
     var still = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered: Int?
@@ -104,12 +104,12 @@ struct StudyHoursChart: View {
                 .frame(height: Self.plot)
             // The parts of an hour stand in the order in which they happened, with
             // the other counters above them, like on the bars of the week.
-            StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: focused ? 1 : 0,
+            StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: single ? 1 : 0,
                        others: total > 0 ? 1 - hour.study / total : 0)
                 .frame(height: height(total))
                 .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
                 .animation(motion, value: height(total))
-                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: focused)
+                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: single)
         }
         .padding(.horizontal, 1.25)
         .frame(width: step, height: Self.top + Self.plot)
@@ -141,7 +141,7 @@ struct StudyBubble: View {
         let room = StudyWeekChart.size.width
         HStack(spacing: 5) {
             mark
-            Snug(limit: room - 34) {
+            Snug(limit: room - (mark == nil ? 16 : 34)) {
                 HStack(spacing: 0) {
                     ForEach(parts.indices, id: \.self) { index in
                         switch parts[index] {

@@ -6,3 +6,7 @@ extension Color {
     }
     static let periwinkle = Color.rgb(0xb4a5ff)
 }
+
+extension ChargeTint.RGB {
+    var color: Color { Color(red: red, green: green, blue: blue) }
+}

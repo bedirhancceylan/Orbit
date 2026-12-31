@@ -47,9 +47,9 @@ struct StudyWeekChart: View {
     let page: StudyPage
     let selection: Date
     var palette = StudyPalette()
-    /// Everything but this topic steps back while the chart is focused on it.
+    /// Everything but this topic steps back while a single one is followed.
     var chosen: String?
-    var focused = false
+    var single = false
     let select: (Date) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -140,7 +140,7 @@ struct StudyWeekChart: View {
         let direction: CGFloat = scale.monday < (prior?.monday ?? scale.monday) ? -1 : 1
         let language = OrbitFormat.current
         ZStack {
-            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, focused: focused, english: language.english,
+            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, single: single, english: language.english,
                           reduced: reduced, increasedContrast: contrast == .increased)
                 .id(scale.monday)
                 .transition(.asymmetric(
@@ -238,7 +238,7 @@ private struct StudyWeekPlot: View {
     let selected: Int
     let palette: StudyPalette
     let chosen: String?
-    let focused: Bool
+    let single: Bool
     let english: Bool
     let reduced: Bool
     let increasedContrast: Bool
@@ -290,9 +290,9 @@ private struct StudyWeekPlot: View {
                     ZStack {
                         StudyWeekBar(level: level, future: day.future, missing: day.total == nil,
                                      contrast: increasedContrast, parts: StudyPart.of(day.pieces, palette: palette, chosen: chosen),
-                                     focus: focused ? 1 : 0)
+                                     focus: single ? 1 : 0)
                             .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: level)
-                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: focused)
+                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: single)
 
                         Text(verbatim: StudyWeekChart.weekday(index, english: english))
                             .font(.system(size: 11, weight: active ? .bold : .medium))
@@ -362,7 +362,10 @@ private struct StudyWeekBar: View, Animatable {
             let hull = Path(roundedRect: rect, cornerRadius: min(7, height / 2), style: .continuous)
             let extra = height > net
             let glow = extra ? Color.rgb(0xD8C7FF) : StudyTopicInk.light(parts.last?.slot)
+            // The upper edge shines, unless it belongs to something that steps back.
+            let shine = !extra && parts.last?.chosen != false ? 1 : 1 - focus
             var light = context
+            light.opacity = shine
             light.addFilter(.shadow(color: glow.opacity(0.32 * min(1, height / 10)), radius: 4))
             light.fill(Path(roundedRect: CGRect(x: x - 6, y: top, width: 12, height: min(2, height)),
                             cornerRadius: 1), with: .color(glow))
@@ -380,10 +383,8 @@ private struct StudyWeekBar: View, Animatable {
                 }
             }
             context.stroke(hull, with: .color(.white.opacity(0.27)), lineWidth: 1)
-            // The upper edge shines, unless it belongs to something that steps back.
-            let lit = !extra && parts.last?.chosen != false
             context.fill(Path(CGRect(x: left, y: top, width: 22, height: 1.5)),
-                         with: .color(glow.opacity(lit ? 0.95 : 0.95 * (1 - 0.76 * focus))))
+                         with: .color(glow.opacity(0.95 * shine)))
         }
     }
 }
