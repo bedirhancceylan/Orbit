@@ -16,7 +16,6 @@ struct ClockTile: View {
     @State var breathStart:Date?
     @State private var onScreen=false
     @State private var shield=Set<String>()
-    @State var restoredStarChoice=false
     var visible:Bool {onScreen && shield.isEmpty}
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var moving:Bool {visible && instant==nil && !reduceMotion && !tile.isPreview}
@@ -60,7 +59,7 @@ struct ClockTile: View {
     @ViewBuilder private func face(_ date:Date)->some View {
         switch tile.kind {
         case .clock:analog(date)
-        case .simpleClock:simple(date)
+        case .simpleClock:SimpleClock(tile:tile,text:time(date),twelveHour:twelveHour,moving:moving,choosing:$showOptions)
         case .calendar:month(date)
         case .flip:flip(date)
         case .word:words(date)
@@ -74,7 +73,7 @@ struct ClockTile: View {
         case .breathe:breathe(date)
         case .water:water(date)
         case .map,.moon,.sun:skyCard(date)
-        case .stars:stars(date)
+        case .stars:StarCard(tile:tile,live:live,visible:visible)
         default:EmptyView()
         }
     }

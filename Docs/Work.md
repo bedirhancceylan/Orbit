@@ -44,7 +44,7 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 
 ## İsteğe bağlı bağlantılar
 
-**Anımsatıcılar** erişim istendiğinde EventKit kullanır. Sıradaki kayıt tarihi ve iki işlemiyle büyük görünür, diğerleri altında son tarihe ya da önceliğe göre sıralanır. Geciken tarihler kırmızıdır. Kilit, uyku ve oturum değişiminde liste bellekten silinir, izin değişmez. Görevi bitirme veya yarına taşıma ancak onaydan sonra Anımsatıcılar’a kaydedilir. İlgili hesabın kendi eşzamanlama kuralları geçerlidir.
+**Anımsatıcılar** erişim istendiğinde EventKit kullanır. Tamamlanmamış kayıtlar son tarihe ya da önceliğe göre sıralanır. Geciken tarihler kırmızıdır. Görevi bitirme veya yarına taşıma ancak onaydan sonra Anımsatıcılar’a kaydedilir. İlgili hesabın kendi eşzamanlama kuralları geçerlidir.
 
 **Keyif → Müzik** bağlandığında açık Apple Music veya Spotify uygulamasıyla Apple Events üzerinden haberleşir. Başlık ve sanatçı görünür. Oynat, duraklat, önceki ve sonraki düğmelerini kullanabilirsin. Bu görünüm kapak görseli indirmez. Albüm kapağı ve parça içinde ileri ya da geri gitmek için **Tümü → [Now Playing](Personal.md)** kartını kullan.
 
