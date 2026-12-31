@@ -171,7 +171,7 @@ Mac paketi ad hoc imzalıdır. Apple Developer ID ve notarization bulunmuyor. Wi
 
 **İlk düzenin** · Mac’te **Bu Mac’te başla** ile hesapsız ilerleyebilirsin. **Kart ekle** menüsünden *Ders Odak*’ı seç. Süreyi karttan ayarla ve **Başlat**’a bas. [İlk kullanım](Docs/Showcase/Baslangic.md) · [Kartları taşı ve düzenle](Docs/Showcase/Masaustu.md)
 
-**Güncellemeler** · Orbit menüsünden **Güncellemeleri denetle**’yi seç. Yeni paket yayımlandığında **Yeni sürüm mevcut** üzerinden kurulumu başlatabilirsin. Eski sürümünde bu seçenek yoksa [son sürümü indir](https://github.com/bedirhancceylan/Orbit/releases/latest). macOS 27’de 4.4.0 adlı bir sürüm güncellemeden sonra yine eski haliyle açılıyorsa yeni sürümü [bir kez elle kur](Docs/Distribution.md#güncelleme-eski-sürüme-dönüyorsa).
+**Güncellemeler** · Orbit menüsünden **Güncellemeleri denetle**’yi seç. Yeni paket yayımlandığında **Yeni sürüm mevcut** üzerinden kurulumu başlatabilirsin. Eski sürümünde bu seçenek yoksa [son sürümü indir](https://github.com/bedirhancceylan/Orbit/releases/latest).
 
 **Paylaşım** · Çalışma durumunu bir arkadaşına göstermek için [Yakınlar](Docs/Showcase/cards/yakinlar.md) üzerinden eşleşip paylaşımı aç. Dersin adı ve süresi sende kalır. [Hesaplar](Docs/Accounts.md) · [Bağlantılar ve izinler](Docs/Network.md)
 

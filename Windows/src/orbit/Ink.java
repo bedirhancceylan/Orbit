@@ -5,6 +5,7 @@ import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.stream.Stream;
 import javax.swing.*;
 
@@ -71,7 +72,7 @@ final class Ink {
     static double dialAngle(double left){return 2*Math.PI*Math.max(0,Math.min(1,left));}
     static int dialTick(double left){return (int)Math.round(dialAngle(left)*30/Math.PI);}
     static void dial(Graphics2D g,int x,int y,double left){
-        Graphics2D d=(Graphics2D)g.create();d.translate(x,y);d.scale(.91,.91);
+        Graphics2D d=(Graphics2D)g.create();d.translate(x,y);
         int last=dialTick(left);
         var major=new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
         var minor=new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);

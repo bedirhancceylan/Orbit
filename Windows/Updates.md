@@ -9,8 +9,8 @@ Windows uygulama imajı için `Windows/build.ps1`, Java 17 ve üzerini kullanan 
 | Değer | Kaynak |
 | --- | --- |
 | product | `local.kiyi.desktop.windows` |
-| version | `Resources/Info.plist` içindeki `CFBundleShortVersionString`, yayında son bölümü build olur |
-| build | `ORBIT_BUILD_NUMBER`, artan tam sayı, uygulama imajında en çok beş basamak |
+| version | `Resources/Info.plist` içindeki `CFBundleShortVersionString` |
+| build | `ORBIT_BUILD_NUMBER`, 1 ile 2147483647 arasında artan tam sayı |
 | pin | `ORBIT_UPDATE_PUBLIC_KEY`, 32 ham Ed25519 açık anahtar baytının standart, dolgulu Base64 gösterimi |
 
 Açık anahtar boşsa kanal kapalıdır. Otomatik denetim ve menü görünmez. Anahtar tanımlıysa eksik ya da biçimi geçersiz bir alan derlemeyi durdurur. Özel anahtar bu adımlara verilmez. İlk kurulum güvenilir bir paket gerektirir. Anahtar değişikliği ayrı bir güvenilir kurulumla yapılır.

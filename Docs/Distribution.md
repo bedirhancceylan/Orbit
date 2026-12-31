@@ -35,17 +35,6 @@ Scripts/lifecycle.sh --stage
 
 Bu komut `.build/Staged/Orbit.app` dosyasının geçici bir kopyasını ayrı bir test kimliğiyle imzalar. `--stage` olmadan `dist/Orbit.app` kopyalanır. Test, ağ erişimi kapalı ayrı kullanıcı dizinlerinde ilk açılışı, giriş yapmadan çıkışı ve 24 kartlı yapay bir düzenin iki açılış boyunca korunmasını denetler. Uygulamalar’daki Orbit’e çıkış komutu göndermez. Grafik oturumu ve macOS’un `sandbox-exec` aracı gerekir.
 
-## Güncelleme eski sürüme dönüyorsa
-
-4.4.0 adlı sürümlerin güncelleyicisi macOS 27’de Orbit’in kapandığını fark edemiyor. On beş saniye bekliyor, hiçbir şeyi değiştirmeden eski sürümü yeniden açıyor. Bu düzeltme yeni sürümün içinde olduğu için bir kez elle kurmak gerekiyor.
-
-1. Orbit menüsünden Orbit’ten çık.
-2. [Orbit.dmg](https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg) dosyasını indirip aç.
-3. Orbit’i **Applications** klasörüne sürükle ve **Değiştir**’i seç.
-4. Orbit’i Applications klasöründen aç. macOS doğrulayamadığını söylerse **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünün altında Orbit için **Yine de Aç**’ı seç. Paket Apple tarafından onaylı olmadığı için bu soru ilk açılışta gelebilir.
-
-Kartların, ayarların, sayaçların ve çalışma geçmişin uygulamanın içinde değil kullanıcı klasöründe durur, bu yüzden yerinde kalır. Sonraki sürümler Orbit’in içinden kurulur. macOS buna izin vermezse Orbit açık kalır ve hangi ayarın gerektiğini yazar.
-
 ## Projeden güncelleme
 
 Bilgisayarında `/Applications/Orbit.app` zaten kuruluysa, Finder ile kopyalama yerine proje kökünden aşağıdaki komutu kullanabilirsin.

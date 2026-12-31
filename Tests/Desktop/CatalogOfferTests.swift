@@ -60,7 +60,7 @@ final class CatalogOfferTests: XCTestCase {
         for english in [false,true] {
             OrbitLanguage.snapshot = OrbitFormat(choice:english ? .english:.turkish)
             XCTAssertEqual(sample.label,english ? "Update available":"Yeni sürüm mevcut")
-            XCTAssertTrue(sample.help.contains(sample.number) && sample.number.contains("31"))
+            XCTAssertTrue(sample.help.contains(english ? "Build 31":"Derleme 31"))
             XCTAssertTrue(sample.help.contains(english ? "restart":"yeniden başlat"))
             for width:CGFloat in [540,723,724,805,806,952] {
                 let mini = width < 806

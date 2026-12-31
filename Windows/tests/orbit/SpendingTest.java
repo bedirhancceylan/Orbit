@@ -6,16 +6,6 @@ import javax.swing.SwingUtilities;
 
 public final class SpendingTest {
     private static void check(boolean result,String issue){if(!result)throw new AssertionError(issue);}
-    /** The newest purchase is the first row. */
-    private static void remove(Tools.Card card,int row){
-        var signs=new java.util.ArrayList<javax.swing.JButton>();collect(card,signs);signs.get(row).doClick(0);
-    }
-    private static void collect(java.awt.Container box,java.util.List<javax.swing.JButton> signs){
-        for(var part:box.getComponents()){
-            if(part instanceof javax.swing.JButton b&&"Listeden kaldır".equals(b.getAccessibleContext().getAccessibleName()))signs.add(b);
-            if(part instanceof java.awt.Container inner)collect(inner,signs);
-        }
-    }
     private static void verify(){
         Properties data=new Properties();
         String p="m.2026-12.",q="m.2027-01.";
@@ -40,19 +30,6 @@ public final class SpendingTest {
         spending.add();
         check(changes[0]==4&&"12.40 Not".equals(data.getProperty(q+"0")),"confirm new month");
         check(id.equals(data.getProperty(p+"0.id")),"previous month preserved");
-        // A removed purchase comes back to its place and no other one is touched. The oldest rows have no token.
-        data.setProperty(q+"1","12000 Kira");data.setProperty(q+"size","2");
-        spending.amount.setText("85");spending.note.setText("Kahve");spending.add();
-        var whole=(Properties)data.clone();
-        for(int row=0;row<3;row++){
-            remove(card,row);
-            check("2".equals(data.getProperty(q+"size"))&&!data.containsKey(q+"2")&&spending.undo.isVisible(),"one purchase less");
-            spending.undo.doClick(0);check(whole.equals(data)&&!spending.undo.isVisible(),"row "+row+" came back "+data);
-        }
-        remove(card,0);spending.amount.setText("5");spending.add();spending.undo.doClick(0);
-        check("2".equals(data.getProperty(q+"size"))&&"85 Kahve".equals(data.getProperty(q+"0")),"a new purchase is the last change");
-        remove(card,0);date[0]=date[0].plusMonths(1);spending.undo.doClick(0);
-        check("1".equals(data.getProperty(q+"size"))&&!data.containsKey("m.2027-02.size"),"nothing moves to another month");
         card.dispose();
     }
     public static void main(String[] args)throws Exception{

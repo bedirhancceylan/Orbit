@@ -22,11 +22,14 @@ import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import static orbit.UsageProtocol.*;
 
 /** One explicitly attached session per provider, shared by visible cards. Quotas stay in memory. */
@@ -210,8 +213,9 @@ public final class UsageCard extends JPanel {
             else if(connected){
                 actions.add(button("Yenile",true,()->session.refresh()));
                 actions.add(button(claude?"Bağlantıyı kes":"Çıkış",false,()->{
-                    CardSheet.ask(CardSheet.surface(this),"Bağlantı kesilsin mi?",Ui.t(claude?"Orbit Claude limitlerini okumayı bırakır.":"Orbit’in Codex oturumu kapanır."),
-                        claude?"Bağlantıyı kes":"Çıkış",()->{if(!closed&&session.exe!=null)session.begin(session.exe,Action.LOGOUT);});
+                    if(JOptionPane.showConfirmDialog(this,Ui.t(claude?"Orbit’in Claude bağlantısı kesilsin mi?":"Orbit’in Codex oturumu kapatılsın mı?"),
+                            Ui.t("AI Limitleri"),JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)
+                        session.begin(session.exe,Action.LOGOUT);
                 }));
             }else actions.add(button("Bağlan",true,this::choose));
         }
@@ -301,8 +305,11 @@ public final class UsageCard extends JPanel {
         Session session = session();
         Path known = claude ? ClaudeUsage.known() : null;
         if (known != null) { session.begin(known, Action.CONNECT); return; }
-        var picked = Tools.files(this, claude ? "Anthropic imzalı claude.exe seç" : "OpenAI imzalı codex.exe seç", false, "exe");
-        if (picked.length > 0 && !closed) session.begin(picked[0].toPath(), Action.CONNECT);
+        var pick = new JFileChooser();
+        pick.setDialogTitle(Ui.t(claude ? "Anthropic imzalı claude.exe seç" : "OpenAI imzalı codex.exe seç"));
+        pick.setFileFilter(new FileNameExtensionFilter(claude ? "Claude Code (.exe)" : "Codex (.exe)", "exe"));
+        if (pick.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && !closed)
+            session.begin(pick.getSelectedFile().toPath(), Action.CONNECT);
     }
     private void web() {
         URI destination = provider.url;
@@ -333,14 +340,12 @@ public final class UsageCard extends JPanel {
     static long claudeInterval(int failures) {
         return failures == 0 ? 120000 : Math.min(1800000, 75000L << Math.min(failures - 1, 5));
     }
-    /** Replaced only by a test. */
-    static java.util.function.Function<Boolean,UsageClient> clients = claude -> claude ? new ClaudeUsage() : new UsageClient();
-    static final class Session {
+    private static final class Session {
         private final boolean claude;
         private int failures;
         private long measured;
         private boolean restored;
-        final Set<UsageCard> shown = new HashSet<>();
+        private final Set<UsageCard> shown = new HashSet<>();
         private final Timer next = new Timer(60000, e -> schedule());
         private final Timer timeout = new Timer(20000, e -> stop("Bağlantı zaman aşımına uğradı."));
         private UsageClient job;
@@ -371,15 +376,9 @@ public final class UsageCard extends JPanel {
             else if (wait > 0) { next.setInitialDelay((int)wait); next.restart(); }
         }
         void begin(Path path, Action action) {
-            if (path == null || shown.isEmpty()) return;
-            // A person who disconnects never waits for a reading that began a moment before.
-            if (job != null) {
-                if (action != Action.LOGOUT) return;
-                worker(job::stop);
-                job = null;
-            }
+            if (path == null || job != null || shown.isEmpty()) return;
             next.stop();
-            UsageClient client = clients.apply(claude);
+            UsageClient client = claude ? new ClaudeUsage() : new UsageClient();
             job = client;
             if(action!=Action.REFRESH)windows=List.of();
             message = null;

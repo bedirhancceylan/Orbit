@@ -27,49 +27,6 @@ private struct Deferred: Error, CustomStringConvertible {
     init(_ message:String) {description=message}
 }
 
-/// macOS keeps one app from changing another until the person allows it.
-private struct Refused: Error, CustomStringConvertible {
-    let description = "macOS uygulamanın değiştirilmesine izin vermedi."
-}
-
-#if ORBIT_RELEASE_UPDATE
-/// The last attempt, step by step, and one word about why it ended. Orbit reads
-/// the word when it opens again. Build numbers only, nothing about the person.
-private enum Report {
-    static let reasonKey = "Orbit.Release.Reason"
-    #if ORBIT_UPDATE_TESTS
-    static let file = PublicInstall.root.appendingPathComponent("update.log")
-    static func reason(_ word:String?) { note("reason \(word ?? "none")") }
-    #else
-    static let file = URL.libraryDirectory.appendingPathComponent("Logs/Orbit-Update.log")
-    static func reason(_ word:String?) {
-        note("reason \(word ?? "none")")
-        let defaults = UserDefaults(suiteName:identifier)
-        defaults?.set(word,forKey:reasonKey)
-        defaults?.synchronize()
-    }
-    #endif
-    private static var lines = ""
-    /// Errors of macOS carry whole paths, and with them the name of the account.
-    static func words(_ error:Error) -> String {
-        if error is Failure || error is Deferred || error is Refused || error is OrbitRelease.Problem {return "\(error)"}
-        let error = error as NSError
-        return "\(error.domain) \(error.code)"
-    }
-    static func note(_ text:String) {
-        lines += Date().ISO8601Format() + " " + text + "\n"
-        try? Data(lines.utf8).write(to:file,options:.atomic)
-    }
-}
-#endif
-
-private func note(_ text:String) {
-    print(text)
-    #if ORBIT_RELEASE_UPDATE
-    Report.note(text)
-    #endif
-}
-
 // The agent supplies its installed helper and private journal directory.
 // Recovery must also work after the checkout and its dist directory are gone.
 private struct Developer {
@@ -143,52 +100,23 @@ private func validate(_ app: URL) throws -> Int {
     return build
 }
 
-/// The kernel's word on a process. AppKit can report an app as open long after it
-/// has quit. The updaters up to build 125 waited for AppKit alone, saw no end within
-/// 15 seconds and opened the old version again without having replaced anything.
-private func alive(_ pid:pid_t) -> Bool {
-    var path = [CChar](repeating:0,count:4 * Int(MAXPATHLEN))
-    return proc_pidpath(pid,&path,UInt32(path.count)) > 0 || errno != ESRCH
-}
-
-private func runs(_ pid:pid_t,_ file:URL) -> Bool {
-    var path = [CChar](repeating:0,count:4 * Int(MAXPATHLEN))
-    return proc_pidpath(pid,&path,UInt32(path.count)) > 0 && String(cString:path) == file.path
-}
-
 private func running() throws -> NSRunningApplication? {
     #if ORBIT_UPDATE_TESTS
     return nil
     #else
-    // macOS can describe an app that is just starting or closing incompletely for a
-    // moment. Only a copy that is still somewhere else after two seconds stops us.
-    let deadline = Date().addingTimeInterval(2)
-    while true {
-        let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated && alive($0.processIdentifier) }
-        guard let instance = list.first else {return nil}
-        let file = target.appendingPathComponent(binary)
-        if list.count == 1, runs(instance.processIdentifier,file) ||
-            (instance.bundleURL?.path == target.path && instance.executableURL?.path == file.path) {return instance}
-        guard Date() < deadline else {throw Failure("Başka bir Orbit kopyası çalışıyor. İşlem durduruldu.")}
-        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated }
+    guard let instance = list.first else {return nil}
+    guard list.count == 1, instance.bundleURL?.path == target.path,
+          instance.executableURL?.path == target.appendingPathComponent(binary).path else {
+        throw Failure("Başka bir Orbit kopyası çalışıyor. İşlem durduruldu.")
     }
+    return instance
     #endif
 }
 
-#if ORBIT_UPDATE_TESTS
-private var swaps = 0
-#endif
 private func swap(_ other: URL) throws {
-    #if ORBIT_UPDATE_TESTS
-    swaps += 1
-    let mode = ProcessInfo.processInfo.environment["ORBIT_TEST_SWAP"]
-    if mode == "refuse" || mode == "stuck" && swaps > 1 { throw Refused() }
-    #endif
     guard renamex_np(target.path, other.path, UInt32(RENAME_SWAP)) == 0 else {
-        let code = errno
-        note("swap failed, errno \(code)")
-        if code == EPERM || code == EACCES { throw Refused() }
-        throw Failure("Atomik değişim yapılamadı. " + String(cString:strerror(code)))
+        throw Failure("Atomik değişim yapılamadı. " + String(cString:strerror(errno)))
     }
 }
 
@@ -196,52 +124,24 @@ private func swap(_ other: URL) throws {
 private var session: Data?
 #endif
 
-/// Orbit writes its build here a few seconds after its desk has come up.
-private let standing = "Orbit.Release.Stands" as CFString
-private func stands(_ build:Int?) -> Bool {
-    guard let build else {return false}
-    CFPreferencesAppSynchronize(identifier as CFString)
-    return CFPreferencesCopyAppValue(standing,identifier as CFString) as? Int == build
-}
-
-private func launch(_ build:Int? = nil) throws {
+private func launch() throws {
     #if ORBIT_RELEASE_UPDATE
     let offer = session.flatMap { SessionRelay.Offer($0,in:PublicInstall.root) }
     defer { withExtendedLifetime(offer) {} }
     #endif
-    // Right after a quit macOS can still take Orbit for running and refuse to open
-    // it. That passes. Only a version that never stays open is put back.
-    let deadline = Date().addingTimeInterval(45)
-    var asked = 0, opened = 0, seen = 0
+    try command("/usr/bin/open","-g",target.path)
+    let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
-        if (try? running()) == nil {
-            // Opened three times and gone each time, often before anybody could see it.
-            if seen > 1 || opened > 2 {break}
-            asked += 1
-            do {try command("/usr/bin/open","-g",target.path); opened += 1}
-            catch {note("open \(asked) refused")}
-        }
-        let wait = Date().addingTimeInterval(3)
-        while Date() < wait {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            guard let current = try? running() else {continue}
-            seen += 1
-            // The old version goes for good after this. The new one says when its desk
-            // stands. A system question can hold it, so silence alone is no failure.
-            let limit = Date().addingTimeInterval(build == nil ? (current.isFinishedLaunching ? 2 : 6) : 15)
-            while Date() < limit, alive(current.processIdentifier), !stands(build) {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            }
-            if alive(current.processIdentifier) {
-                note("open after \(asked) requests" + (stands(build) ? ", the desk stands" : ""))
-                return
-            }
-            note("closed again, start \(seen)")
-            break
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        if let current = try running(), current.isFinishedLaunching {
+            RunLoop.main.run(until: Date().addingTimeInterval(2))
+            if !current.isTerminated {return}
         }
     }
+    // A system question can hold the first launch until somebody answers it.
+    // The app is open. Going back to the old one would only undo the update.
     if try running() != nil {return}
-    throw Failure(seen > 0 || opened > 2 ? "Yeni Orbit açılır açılmaz kapandı." : "Orbit’in açıldığı doğrulanamadı.")
+    throw Failure("Orbit’in açıldığı doğrulanamadı.")
 }
 
 // A legacy process cannot veto termination based on an unsaved edit, drag or
@@ -261,12 +161,10 @@ private func closeNormally(_ app:NSRunningApplication, developer:Developer?) thr
         guard !app.isActive else {throw Deferred("Çalışan uygulama korundu.")}
         try requireLiveHandoff()
     }
-    let pid=app.processIdentifier
-    guard app.terminate() || !alive(pid) else {throw Deferred("Orbit çıkışı reddetti.")}
+    guard app.terminate() else {throw Deferred("Orbit çıkışı reddetti.")}
     let deadline=Date().addingTimeInterval(15)
-    while alive(pid) && Date()<deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
-    guard !alive(pid) else {throw Deferred("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
-    if !app.isTerminated {note("AppKit still reports the closed Orbit as open")}
+    while !app.isTerminated && Date()<deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
+    guard app.isTerminated else {throw Deferred("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
 }
 
 // RENAME_SWAP exchanges two complete directories on the same file system.
@@ -339,7 +237,7 @@ private func update(_ developer:Developer?,check:Bool) throws {
     let new = try validate(source)
     guard developer?.requested == true ? new > old : new >= old else {throw Failure("Daha eski bir pakete dönülmedi.")}
     _ = try running()
-    note("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
+    print("Orbit · kurulu derleme \(old) → yerel derleme \(new)")
     if fm.contentsEqual(atPath:source.path, andPath:target.path) {
         print("Orbit zaten güncel.")
         return
@@ -380,33 +278,18 @@ private func update(_ developer:Developer?,check:Bool) throws {
                                 previousBuild:old,restart:active != nil)
     try developer?.requireIdle()
     if let developer {try JSONEncoder().encode(transaction).write(to:developer.journal,options:.atomic)}
-    var stuck = false
     do {
-        #if ORBIT_RELEASE_UPDATE
-        // There and back while Orbit is still open. If macOS refuses, nobody loses
-        // the open desk for an update that cannot happen.
-        try swap(other)
-        stuck = true
-        for _ in 0..<10 where stuck {
-            do {try swap(other); stuck = false} catch {Thread.sleep(forTimeInterval:0.2)}
-        }
-        guard !stuck else {throw Failure("Deneme takası geri alınamadı.")}
-        note("replacing is allowed")
-        #endif
         if let active {
             #if ORBIT_RELEASE_UPDATE
             guard try Transaction.identity(target)==original, try validate(target)==old else {throw Failure("Orbit değişti.")}
             #endif
             try closeNormally(active, developer:developer)
-            note("closed")
             // Orbit flushes the latest timer and focus state on normal exit.
             try developer?.requireIdle()
         }
         guard try running()==nil,try Transaction.identity(target)==original,try validate(target)==old else {
             throw Failure("Kurulu uygulama değişti.")
         }
-        // Checking the signature takes a moment, and somebody may have opened Orbit meanwhile.
-        guard try running()==nil else {throw Deferred("Orbit yeniden açıldı.")}
         try swap(other)
         #if ORBIT_UPDATE_TESTS
         switch ProcessInfo.processInfo.environment["ORBIT_TEST_SWAP"] {
@@ -417,22 +300,11 @@ private func update(_ developer:Developer?,check:Bool) throws {
         #endif
         guard try validate(target) == new else {throw Failure("Son kontrol başarısız.")}
         try command("/usr/bin/diff","-rq",source.path,target.path)
-        if active != nil {
-            CFPreferencesSetAppValue(standing,nil,identifier as CFString)
-            CFPreferencesAppSynchronize(identifier as CFString)
-            try launch(new)
-        }
+        if active != nil {try launch()}
         if let developer {try fm.removeItem(at:developer.journal)}
-        note(active == nil ? "Orbit güncellendi." : "Orbit güncellendi ve yeniden açıldı.")
+        print(active == nil ? "Orbit güncellendi." : "Orbit güncellendi ve yeniden açıldı.")
     } catch {
         keepBackup=true
-        #if ORBIT_RELEASE_UPDATE
-        note("stopped · \(Report.words(error))")
-        Report.reason(stuck ? "changed" : error is Refused ? "refused" : error is Deferred ? "busy" : (try? Transaction.identity(target)) == transaction.replacement ? "start" : "changed")
-        #endif
-        // Both versions are complete, the old one is open and the new one opens next.
-        // Closing the desk now would help nobody.
-        if stuck {throw error}
         try transaction.rollback(developer)
         if let developer {try fm.removeItem(at:developer.journal)}
         keepBackup=false
@@ -448,7 +320,6 @@ private func run() throws -> Int32 {
     }
     if args.count == 2 {session = try FileHandle.standardInput.readToEnd()}
     try PublicInstall.requireContext(target)
-    Report.reason(nil)
     #if !ORBIT_UPDATE_TESTS
     guard try running()?.processIdentifier == getppid() else {throw Deferred("Orbit değişti.")}
     defer {
@@ -489,8 +360,5 @@ private func run() throws -> Int32 {
 
 do {exit(try run())} catch {
     FileHandle.standardError.write(Data("Orbit · \(error)\n".utf8))
-    #if ORBIT_RELEASE_UPDATE
-    Report.note("ended · \(Report.words(error))")
-    #endif
-    exit(error is Refused ? 77:error is Deferred ? 75:1)
+    exit(error is Deferred ? 75:1)
 }

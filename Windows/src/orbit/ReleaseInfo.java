@@ -38,9 +38,6 @@ record ReleaseInfo(int build, String version, int bytes, String sha256) {
     static void require(boolean ok) throws IOException {
         if(!ok)throw new IOException("Invalid Orbit update");
     }
-    /** Versions up to 125 share the name 4.4.0. Since then the build is its last part. */
-    static String name(String version,int build){return version.endsWith("."+build)?version:version+" ("+build+")";}
-    String name(){return name(version,build);}
     private static void validateVersion(String version)throws IOException{
         require(version!=null && version.matches("[0-9]{1,9}([.][0-9]{1,9}){0,2}"));
     }

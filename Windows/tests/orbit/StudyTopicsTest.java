@@ -471,12 +471,12 @@ public final class StudyTopicsTest {
             var open=editor(view);
             check(topics(view).size()>=2&&topics(view).get(0).equals("CS 301"),"recent topics, newest first "+topics(view));
             check(!topics(view).contains("CS 310")&&!topics(view).contains("Odak"),"without the current one and unclassified time");
-            var seen=new LinkedHashSet<String>();var more=ToolsTest.find(view,JButton.class,Ui.t("Diğer konular"));
+            var seen=new LinkedHashSet<String>();var more=InteractionTest.button(view,"›");
             for(int i=0;i<9;i++){
                 fits(view,"topics "+mode);seen.addAll(topics(view));
                 more.doClick(0);Cards.layout(view);
                 // A button that leaves the card takes the keyboard with it.
-                check(more.isVisible()&&SwingUtilities.isDescendingFrom(more,view)&&more==ToolsTest.find(view,JButton.class,Ui.t("Diğer konular")),"› stays in its place");
+                check(more.isVisible()&&SwingUtilities.isDescendingFrom(more,view)&&more==InteractionTest.button(view,"›"),"› stays in its place");
             }
             same(5,seen.size(),"every recent topic can be reached");
             open.topic.setText("İZİ");Cards.layout(view);same(List.of("Fizik"),topics(view),"filter while typing");check(!more.isVisible(),"nothing more to show");
