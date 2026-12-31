@@ -269,8 +269,8 @@ enum CatalogSpeech {
             return orbitText("example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. Son 24 aralıkta 22 kontrol yapıldı, biri hatalı.",
                              "example.org is responding and answered in 120 milliseconds. 22 checks in the last 24 intervals, 1 failed.")
         case "tool.terminal":
-            return orbitText("cal komutunun son çıktısı. Ocak 2027 takvimi.",
-                             "Last output from cal. January 2027 calendar.")
+            return orbitText("Takvim, Ocak 2027.",
+                             "Calendar for January 2027.")
         case "tool.revenue":
             return orbitText("Net gelir 75 lira. Brüt 100, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.",
                              "Net revenue 75 Turkish lira. 100 gross, 25 refunded. The columns run from December 3 to December 17.")
@@ -328,8 +328,8 @@ enum CatalogSpeech {
             return orbitText("studio/atlas. 48 numaralı Hafta görünümü açık. 46 numaralı Saat dilimi taslak.",
                              "studio/atlas. Number 48, Week view, is open. Number 46, Time zone, is a draft.")
         case "tool.compare":
-            return orbitText("Bir fark. size değeri 12’den 16’ya çıktı.",
-                             "One change. The value of size changed from 12 to 16.")
+            return orbitText("İki fark. Buluşma saati 14.00 yerine 15.30. Süre bir saat yerine iki saat.",
+                             "Two changes. The meeting moved from 2:00 to 3:30. The length changed from one hour to two hours.")
         case "tool.battery":
             return orbitText("Mac’in pili yüzde 87 ve şarj oluyor. Dolmasına 18 dakika kaldı.",
                              "Mac battery at 87 percent and charging. 18 minutes until full.")
