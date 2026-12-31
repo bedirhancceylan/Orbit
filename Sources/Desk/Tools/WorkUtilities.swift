@@ -82,7 +82,7 @@ struct WorkClipboard:View {
                                 .contentShape(Rectangle())
                             }.buttonStyle(ClockPressure()).privacySensitive()
                         }
-                    }.padding(.trailing,4)
+                    }.padding(.trailing,history.items.count>3 ? 4:0)
                 }.widgetInput(scrollOnly:true)
             }
             if history.active {

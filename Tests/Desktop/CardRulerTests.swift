@@ -12,6 +12,11 @@ final class CardRulerTests: XCTestCase {
     }
     /// The picture of one window alone, with its transparency.
     @MainActor private func shot(_ window: NSWindow, radius: CGFloat, to url: URL) throws -> Shot {
+        // Some versions of macOS add the shadow to the picture although -o leaves it out.
+        let shadow = window.hasShadow
+        window.hasShadow = false
+        defer { window.hasShadow = shadow }
+        RunLoop.main.run(until: .now + 0.05)
         let tool = Process()
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         tool.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
@@ -19,6 +24,7 @@ final class CardRulerTests: XCTestCase {
         tool.waitUntilExit()
         let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: url)), "No picture of the window")
         let wide = bitmap.pixelsWide, high = bitmap.pixelsHigh, scale = CGFloat(wide) / window.frame.width
+        XCTAssertEqual(scale, window.backingScaleFactor, accuracy: 0.02, "The picture holds more than the window")
         func alpha(_ x: Int, _ y: Int) -> CGFloat { bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0 }
         var result = Shot(scale: scale), left = wide, right = -1, top = high, bottom = -1
         let r = radius * scale, edge = 1.5

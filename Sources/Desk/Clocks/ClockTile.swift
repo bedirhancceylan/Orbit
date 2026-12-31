@@ -166,7 +166,7 @@ enum ClockInk {
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
-        return OrbitFormat.current.percent(Double(tenths)/10,digits:tenths%10==0 ? 0:1)
+        return OrbitFormat.current.percent(Double(tenths)/10,digits:1)
     }
     static func duration(_ minutes:Int)->String {
         OrbitFormat.current.duration(minutes:minutes)
