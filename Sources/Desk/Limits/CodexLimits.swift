@@ -120,6 +120,13 @@ struct LimitWindowDisplay: Identifiable, Equatable {
     var reset:Date?=nil
     var percentage:String { Self.percentage(remaining) }
 
+    /// The share with its direction. A bare number can be read as what is used.
+    static func left(_ value:Double?)->String? {
+        guard let value,value.isFinite,(0...100).contains(value) else{return nil}
+        return percentage(value)+" "+leftWord
+    }
+    static var leftWord:String {orbitText("kaldı","left")}
+
     static func percentage(_ value:Double?)->String {
         guard let value,value.isFinite,(0...100).contains(value) else{return "—"}
         let format=OrbitFormat.current
