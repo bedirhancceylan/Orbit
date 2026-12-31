@@ -362,6 +362,14 @@ final class ToolWork {
         }
         return HexFormat.of().formatHex(digest.digest());
     }
+    /** A file that changes while it is read would get the digest of a mixture that never existed. */
+    static String digest(java.nio.file.Path file)throws Exception{
+        Object before=state(file);String result;
+        try(InputStream input=Files.newInputStream(file)){result=digest(input);}
+        if(!before.equals(state(file)))throw new ConcurrentModificationException();
+        return result;
+    }
+    private static Object state(java.nio.file.Path file)throws IOException{return java.util.List.of(Files.size(file),Files.getLastModifiedTime(file));}
     static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
         JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
@@ -377,17 +385,35 @@ final class ToolWork {
             copy.setEnabled(false);select.setEnabled(false);out.setText(Ui.t("Hesaplanıyor…"));
             heading.setText(FileShelf.fitName(heading.getFontMetrics(heading.getFont()),f.getName(),211));
             heading.getAccessibleContext().setAccessibleName(f.getName());heading.setToolTipText(" "+f.getName());
+            boolean[] moved={false};
             c.async(()->{
-                try(InputStream input=Files.newInputStream(f.toPath())){return digest(input);}
+                try{return digest(f.toPath());}catch(ConcurrentModificationException change){moved[0]=true;throw change;}
             },result->{out.setText(result);out.setCaretPosition(0);ResultMotion.of(out).start();select.setEnabled(true);copy.setEnabled(true);},
-            ()->{out.setText(Ui.t("Dosya okunamadı."));select.setEnabled(true);});
+            ()->{out.setText(Ui.t(moved[0]?"Dosya değişti. Yeniden seç.":"Dosya okunamadı."));select.setEnabled(true);});
         });
         c.foot(select);
     }
     static String encode(String value,boolean url,boolean decode){
         var charset=StandardCharsets.UTF_8;
-        if(url)return decode?URLDecoder.decode(value,charset):URLEncoder.encode(value,charset);
-        return decode?new String(Base64.getDecoder().decode(value.strip()),charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
+        if(!decode)return url?URLEncoder.encode(value,charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
+        // Long Base64 is often broken into lines.
+        byte[] bytes=url?percent(value):Base64.getDecoder().decode(value.replaceAll("\\s+",""));
+        // Bytes that are no text are a mistake and never a row of question marks.
+        try{return charset.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();}
+        catch(java.nio.charset.CharacterCodingException invalid){throw new IllegalArgumentException(invalid);}
+    }
+    private static byte[] percent(String value){
+        var bytes=new ByteArrayOutputStream();
+        for(int i=0;i<value.length();){
+            int point=value.codePointAt(i);
+            if(point=='%'){
+                if(i+3>value.length())throw new IllegalArgumentException();
+                bytes.write(HexFormat.fromHexDigits(value,i+1,i+3));i+=3;
+            }else{
+                bytes.writeBytes((point=='+'?" ":Character.toString(point)).getBytes(StandardCharsets.UTF_8));i+=Character.charCount(point);
+            }
+        }
+        return bytes.toByteArray();
     }
     private static void codec(Card c){
         JTextArea input=area(c.preview?"Orbit":"","Kaynak metin"),output=area(c.preview?encode("Orbit",false,false):"","Sonuç");
