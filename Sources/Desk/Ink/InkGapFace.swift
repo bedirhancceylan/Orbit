@@ -119,8 +119,8 @@ struct GapCatalogArtwork:View {
                     .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
                 Spacer(minLength:0)
                 if let slot=plan.slot {
-                    let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):OrbitFormat.current.time(slot.start)
-                    Text(a+" – "+OrbitFormat.current.time(slot.end))
+                    let format=OrbitFormat.current
+                    Text(plan.needsNowLabel ? orbitText("Şimdi","Now")+" – "+format.time(slot.end):format.range(slot.start,slot.end))
                         .font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
                         .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
                         .foregroundStyle(colors.sub)
@@ -205,6 +205,8 @@ struct InkGapFace:View {
     @State var inspecting=false
     @State var naming=false
     @State var topicInput=""
+    /// Return has just named the time. Return again starts it.
+    @State var armed=false
     @FocusState private var topicFocus:Bool
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
@@ -270,11 +272,13 @@ struct InkGapFace:View {
     private func slot(_ topic:String?)->Int? {desk.focus.palette().preview(topic,at:now)}
     /// A session with several topics is edited in the history, part by part.
     private var nameable:Bool {
-        if finished {return desk.gapSaveSettled && !tile.timer.ringing && entry?.hasTopicHistory==false}
-        return tile.timer.running || tile.timer.paused
+        // A save in the background must not take the field away while a person types.
+        if finished {return desk.saveIssue==nil && !tile.timer.ringing && entry?.hasTopicHistory==false}
+        return decision==nil && (tile.timer.running || tile.timer.paused)
     }
     private var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
     private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
+    private func range(_ start:Date,_ end:Date)->String {OrbitFormat.current.range(start,end,twelveHour:twelveHour)}
     private var title:String {
         if finished {
             return outcome?.title ?? orbitText("Tur bitti","Session complete")
@@ -286,10 +290,7 @@ struct InkGapFace:View {
             return orbitText("\(total) dk odak","\(total) min focus")
         }
         if let slot=plan.slot,plan.source == .agenda || plan.limits.departure != nil {
-            if slot.start>now {
-                let value=time(slot.start)
-                return orbitText("\(value)'ta boş","Free at \(value)")
-            }
+            if slot.start>now {return OrbitFormat.current.free(slot.start,twelveHour:twelveHour)}
             return orbitText("\(plan.fullMinutes) dk boş","\(plan.fullMinutes) min free")
         }
         return InkDesign.gap.name
@@ -328,16 +329,14 @@ struct InkGapFace:View {
         if ready && plan.source == .free {return ""}
         if ready,let slot=plan.slot {
             if slot.start>now && plan.needsNowLabel {
-                let value=time(slot.end)
-                return orbitText("\(value)'ye kadar","Until \(value)")
+                return OrbitFormat.current.until(slot.end,twelveHour:twelveHour)
             }
-            let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):time(slot.start)
-            return a+" – "+time(slot.end)
+            if plan.needsNowLabel {return orbitText("Şimdi","Now")+" – "+time(slot.end)}
+            return range(slot.start,slot.end)
         }
         if ready {return orbitText("2 saatte yer yok","No slot in 2 hr")}
         guard let end else {return ""}
-        let value=time(end)
-        return orbitText("\(value)'e kadar","Until \(value)")
+        return OrbitFormat.current.until(end,twelveHour:twelveHour)
     }
 
     var body:some View {
@@ -379,11 +378,11 @@ struct InkGapFace:View {
             .onChange(of:conflict?.card) { _,value in
                 guard value != nil else {return}
                 typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false
-                inspecting=false;plans=false;changed=false;naming=false
+                inspecting=false;plans=false;changed=false;naming=false;armed=false
             }
             .onChange(of:tile.timer.phase) { _,_ in
                 if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
-                naming=false
+                naming=false;armed=false
                 if !tile.timer.paused {decision=nil}
                 if finished {changed=false}
             }
@@ -399,17 +398,20 @@ struct InkGapFace:View {
     }
 
     private var header:some View {
-        HStack(spacing:6) {
+        // During a session the end has its place and a long name gives way.
+        let shares=nameable
+        let note=Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
+            .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+            .foregroundStyle(warning ? colors.warning:colors.sub)
+        return HStack(spacing:6) {
             if tile.timer.running,topic != nil {StudyDot(slot:slot(topic),size:10)}
             Text(title)
                 .font(.system(size:title.count>14 ? 19:22,weight:.semibold)).tracking(-0.35)
-                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
+                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(shares ? 0:1)
                 .accessibilityHint(intervalDescription).help(intervalDescription)
             Spacer(minLength:0)
             if !status.isEmpty {
-                Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
-                    .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
-                    .foregroundStyle(warning ? colors.warning:colors.sub)
+                if shares {Snug(limit:100) {note}.layoutPriority(1)} else {note}
             }
             if nameable {
                 Button {if naming {naming=false} else {name()}} label:{
@@ -448,7 +450,7 @@ struct InkGapFace:View {
                     ready:ready,mode:motion,active:keyboardFocus && handleFocus,
                     dragging:dragging != nil,early:outcome?.early==true,detail:details,twelveHour:twelveHour)
                 .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
-            if ready,!typing,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
+            if ready,!typing,!naming,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
                     .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
@@ -481,7 +483,8 @@ struct InkGapFace:View {
                     .position(x:280*edge,y:22)
             }
             if naming {
-                recent.frame(width:280,height:39).background(colors.card)
+                // The ruler ends at both sides and must not look out behind the names.
+                recent.frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
             } else if typing {
                 HStack(spacing:5) {
                     ForEach([5,15,25,50].filter{$0<=plan.capacity},id:\.self) { value in
@@ -505,7 +508,7 @@ struct InkGapFace:View {
             } else if inspecting,let start,let end {
                 Button {inspecting=false} label:{
                     VStack(spacing:1) {
-                        Text(time(start)+" – "+time(end)).monospacedDigit()
+                        Text(range(start,end)).monospacedDigit()
                         Text(reason).foregroundStyle(colors.sub).lineLimit(1).minimumScaleFactor(0.75)
                     }.font(.system(size:13,weight:.semibold))
                     .frame(width:280,height:39).background(colors.card)
@@ -546,7 +549,7 @@ struct InkGapFace:View {
                     if desk.gapSaveSettled {caption(orbitText("Kaydedildi","Saved"))}
                     else {Spacer(minLength:0)}
                 } else if let start,let end {
-                    caption(time(start)+" – "+time(end))
+                    caption(range(start,end))
                 } else {Spacer(minLength:0)}
                 primary(orbitText("Yeni aralık","Find time"),enabled:outcome?.early != true || desk.gapSaveSettled) {
                     if tile.timer.ringing {tile.acknowledge()}
@@ -572,7 +575,7 @@ struct InkGapFace:View {
                         changed = !ok
                         inspecting=false
                         refresh()
-                    }
+                    }.keyboardShortcut(armed && !typing ? .defaultAction:nil)
                 }
             } else {
                 Text(tile.timer.display(at:now)).monospacedDigit().font(.system(size:24,weight:.semibold))
@@ -631,14 +634,16 @@ struct InkGapFace:View {
     private func name() {
         if let typed {choose(typed)}
         topicInput=topic ?? ""
-        typing=false;inspecting=false;plans=false
+        typing=false;inspecting=false;plans=false;armed=false
         naming=true
     }
     private func apply(_ text:String) {
         _=desk.setGapTopic(tile,text)
         naming=false
-        // Return names the time, Return again starts it.
-        if ready {DispatchQueue.main.async {primaryFocus=true}}
+        if ready {
+            armed=true
+            DispatchQueue.main.async {primaryFocus=true}
+        }
         refresh()
     }
     /// Topics that were studied lately, one tap away.
@@ -652,12 +657,10 @@ struct InkGapFace:View {
             } else if names.isEmpty,topic == nil {
                 Text(orbitText("Ders, proje ya da istediğin bir ad. Boş bırakabilirsin.","A course, a project or any name. You can leave it empty."))
             } else {
-                ScrollView(.horizontal) {
-                    HStack(spacing:6) {
-                        if topic != nil,!fresh {chip(nil)}
-                        ForEach(names,id:\.self) {chip($0)}
-                    }
-                }.scrollIndicators(.never).widgetInput(scrollOnly:true)
+                StudyChipRow {
+                    if topic != nil,!fresh {chip(nil)}
+                    ForEach(names,id:\.self) {chip($0)}
+                }
             }
         }.font(.system(size:12.5,weight:.medium)).foregroundStyle(colors.sub).lineLimit(2).multilineTextAlignment(.center)
     }

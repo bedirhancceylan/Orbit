@@ -90,7 +90,7 @@ struct StudyPalette: Equatable {
             }
             // A topic that has just been chosen has no recorded time yet.
             let topic = id(row.label), last = row.spans.last?.end ?? row.started
-            if !topic.isEmpty { seen.append((last, last, topic)) }
+            if !topic.isEmpty, row.spans.indices.last.map({ id(row.topic(at: $0)) }) != topic { seen.append((last, last, topic)) }
         }
         for item in seen.sorted(by: { ($0.start, $0.id) < ($1.start, $1.id) }) {
             let slot = slot(item.id, at: item.start)
@@ -135,6 +135,8 @@ extension Tile {
     static let gapTopicRest: TimeInterval = 2 * 3600
 
     func gapTopic(at now: Date) -> String? {
+        // What was chosen after its last minute never belonged to an ended session.
+        if timer.phase == .finished || timer.ringing, let row = desktop?.focus.gapEntry(self) { return StudyTopic.named(row.label) }
         // Before this field existed, a name written in the settings was used.
         if timer.phase != .ready || options["gapTopicSeen"] == nil { return StudyTopic.named(label) }
         guard let text = options["gapTopic"].flatMap(StudyTopic.named), let stamp = options["gapTopicAt"].flatMap(Double.init),

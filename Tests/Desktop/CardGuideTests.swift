@@ -80,7 +80,7 @@ final class CardGuideTests: XCTestCase {
     @MainActor func testStudyPictures() throws {
         try inBothLanguages { ending in
             let base = StudyWeekCard.sample
-            func card(hours: Bool = false, chosen: String? = nil) -> StudyWeekCard {
+            @MainActor func card(hours: Bool = false, chosen: String? = nil) -> StudyWeekCard {
                 .init(now: base.now, archive: base.archive, live: [], desk: nil, chosen: chosen, showsHours: hours)
             }
             try save("04-bugunku-calisma" + ending, WidgetSize.square.size, card())

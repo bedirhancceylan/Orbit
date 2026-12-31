@@ -46,6 +46,23 @@ enum StudyTopicInk {
     }
 }
 
+extension StudyTopicInk {
+    /// Time of the other counters. The stripes keep it apart from a violet topic.
+    static func others(in area: CGRect, contrast: Bool = false, with context: GraphicsContext) {
+        guard area.width > 0, area.height > 0 else { return }
+        var cap = context
+        cap.clip(to: Path(area))
+        cap.fill(Path(area), with: .linearGradient(Gradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0xAB94F5)]),
+                                                   startPoint: CGPoint(x: area.midX, y: area.minY), endPoint: CGPoint(x: area.midX, y: area.maxY)))
+        var stripes = Path()
+        for d in stride(from: area.maxY + area.width, through: area.minY, by: -5) {
+            stripes.move(to: CGPoint(x: area.minX, y: d))
+            stripes.addLine(to: CGPoint(x: area.maxX, y: d - area.width))
+        }
+        cap.stroke(stripes, with: .color(Color.rgb(0x5D42A3).opacity(contrast ? 1 : 0.72)), lineWidth: contrast ? 2 : 1.5)
+    }
+}
+
 /// One part of a bar, measured against the whole bar.
 struct StudyPart: Equatable {
     let slot: Int?
@@ -68,13 +85,22 @@ struct StudyStack: View, Animatable {
     var gap: CGFloat = 1.5
     /// 1 while a topic is chosen. The other parts fade with it.
     var focus: Double = 0
-    var animatableData: Double {
-        get { focus }
-        set { focus = newValue }
+    /// Share of the height that belongs to the other counters, at the top.
+    var others: Double = 0
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(focus, others) }
+        set { focus = newValue.first; others = newValue.second }
     }
     var body: some View {
         Canvas { context, size in
-            StudyTopicInk.draw(parts, in: CGRect(origin: .zero, size: size), across: across, gap: gap, focus: focus, with: context)
+            let cap = size.height * min(1, max(0, others)), study = size.height - cap
+            if cap > 0 {
+                var dim = context
+                dim.opacity = 1 - 0.76 * focus
+                StudyTopicInk.others(in: CGRect(x: 0, y: 0, width: size.width, height: cap - (cap > 2 && study > 0 ? 1 : 0)), with: dim)
+            }
+            guard study > 0 else { return }
+            StudyTopicInk.draw(parts, in: CGRect(x: 0, y: cap, width: size.width, height: study), across: across, gap: gap, focus: focus, with: context)
         }
     }
 }
@@ -109,6 +135,33 @@ struct Snug: Layout {
     }
 }
 
+/// Labels in one row that scrolls sideways. A label that goes on beyond an edge
+/// fades there instead of being cut.
+struct StudyChipRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var before = false
+    @State private var after = false
+
+    var body: some View {
+        ScrollView(.horizontal) { HStack(spacing: 6) { content } }
+            .scrollIndicators(.never)
+            .onScrollGeometryChange(for: [Bool].self) { place in
+                [place.contentOffset.x > 1, place.contentSize.width - place.contentOffset.x - place.containerSize.width > 1]
+            } action: { _, more in
+                before = more[0]
+                after = more[1]
+            }
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [before ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: 16)
+                    Rectangle()
+                    LinearGradient(colors: [.black, after ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: 16)
+                }
+            }
+            .widgetInput(scrollOnly: true)
+    }
+}
+
 /// The topics of the chosen day in the order in which they were studied. One
 /// click keeps a topic bright in the whole week.
 struct StudyLegend: View {
@@ -118,23 +171,9 @@ struct StudyLegend: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(shares) { chip($0) }
-            }.font(.system(size: 12, weight: .semibold))
-        }
-        .scrollIndicators(.never)
-        .mask { fade }
-        .widgetInput(scrollOnly: true)
-        .animation(reduced ? nil : .easeOut(duration: 0.18), value: chosen)
-    }
-
-    /// A label that goes on beyond the edge fades there instead of being cut.
-    private var fade: some View {
-        HStack(spacing: 0) {
-            Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14)
-        }
+        StudyChipRow { ForEach(shares) { chip($0) } }
+            .font(.system(size: 12, weight: .semibold))
+            .animation(reduced ? nil : .easeOut(duration: 0.18), value: chosen)
     }
 
     private func chip(_ share: StudyShare) -> some View {
@@ -148,14 +187,14 @@ struct StudyLegend: View {
     }
 
     private func face(_ share: StudyShare, name: String, on: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             StudyDot(slot: palette[share.topic])
             Snug(limit: 104) { Text(verbatim: name).lineLimit(1).truncationMode(.tail) }
-            Text(StudyTime.text(share.seconds)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).fixedSize()
+            Text(StudyTime.short(share.seconds)).monospacedDigit().foregroundStyle(.white.opacity(0.7)).fixedSize()
         }
-        .padding(.horizontal, 10).frame(height: 28)
-        .background(.white.opacity(on ? 0.2 : 0.08), in: Capsule())
-        .overlay { Capsule().strokeBorder(.white.opacity(on ? 0.55 : 0), lineWidth: 1) }
+        .padding(.horizontal, 9).frame(height: 28)
+        .background(.white.opacity(on ? 0.2 : 0.08), in: Capsule(style: .circular))
+        .overlay { Capsule(style: .circular).strokeBorder(.white.opacity(on ? 0.55 : 0), lineWidth: 1) }
         .contentShape(Capsule())
     }
 }

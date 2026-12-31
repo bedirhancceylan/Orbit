@@ -32,7 +32,7 @@
 
 - Boş bırakabilirsin. O süre **Sınıflandırılmamış** olarak kaydedilir.
 - Tur sürerken başlığın yanındaki etiketten konuyu değiştir. O ana kadar çalıştığın süre önceki konuda kalır.
-- Tur bittikten sonra da ad verebilirsin.
+- Tur bittikten sonra da ad verebilirsin. Turda birden fazla konu varsa bölümlerini [geçmişten](../../Focus.md#konular-ve-geçmiş) düzenle.
 - Seçtiğin konu iki saat hazır bekler. Daha uzun bir aradan sonra kart yeniden boş başlar, dünkü konu bugünün süresine yazılmaz.
 
 Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kartında günlerin bu renklere ayrılır.

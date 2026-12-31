@@ -9,6 +9,8 @@ struct StudyWeekCard:View {
     let desk:Desktop?
     var palette:StudyPalette?=nil
     @State var chosen:String?
+    /// Stays while the week brightens again, so no part changes its place in between.
+    @State private var bright:String?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var selection:Date?
     @State private var request:Request?
@@ -85,16 +87,18 @@ struct StudyWeekCard:View {
         let page=StudyPage(current,at:now,archive:archive,live:live)
         let column=page.days.first{$0.day==current} ?? page.days[0]
         let palette=palette ?? StudyPalette(archive)
-        let shown=page.days.contains{$0.pieces.contains{StudyTopic.id($0.topic)==chosen}} ? chosen:nil
+        // The choice lasts as long as its label is in sight. It returns with the
+        // next day that has the topic, so nothing stays dim without a way back.
+        let shown=column.pieces.contains{StudyTopic.id($0.topic)==chosen} ? chosen:nil
         VStack(spacing:0) {
             header(page).frame(height:28)
             ZStack {
                 if showsHours {
                     StudyHoursChart(hours:StudyPage.hours(of:column.day,at:now,archive:archive,live:live),
-                                    calendar:calendar,now:now,palette:palette,chosen:shown,still:desk==nil).id(column.day)
+                                    calendar:calendar,now:now,palette:palette,chosen:shown ?? bright,focused:shown != nil,still:desk==nil).id(column.day)
                         .transition(.opacity)
                 } else {
-                    StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown,select:{select($0)}).transition(.opacity)
+                    StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown ?? bright,focused:shown != nil,select:{select($0)}).transition(.opacity)
                 }
             }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,2)
             caption(column).frame(height:26).padding(.top,2)
@@ -187,7 +191,8 @@ struct StudyWeekCard:View {
         let total=page.week(of:topic)
         let name=page.days.flatMap(\.pieces).first{StudyTopic.id($0.topic)==topic}?.topic
         return HStack(spacing:0) {
-            fact(orbitText("Hafta","Week"),StudyTime.text(total.study),mark:topic==nil ? nil:StudyDot(slot:palette[name],size:7))
+            // One topic gives the strip its name. Its figures never pass for the whole week.
+            fact(topic==nil ? orbitText("Hafta","Week"):StudyTopic.title(name),StudyTime.text(total.study),mark:topic==nil ? nil:StudyDot(slot:palette[name],size:7))
             Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
             fact(orbitText("Günlük ortalama","Daily average"),total.average.map{StudyTime.text($0)} ?? "—")
             Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
@@ -220,7 +225,8 @@ struct StudyWeekCard:View {
         let mayEdit=desk.map{$0.writable && ($0.failure==nil || $0.saveIssue?.canRetry == true)} ?? true
         let item=Request(column:day,prior:archive.ledger?.cutoffs[day.day]?.last)
         return HStack(spacing:4) {
-            StudyLegend(shares:StudyShare.of(day.pieces),palette:palette,chosen:$chosen)
+            StudyLegend(shares:StudyShare.of(day.pieces),palette:palette,
+                        chosen:Binding(get:{chosen},set:{if let topic=$0 {bright=topic};chosen=$0}))
             Menu {
                 Button(orbitText("Geçmişi aç","Open history"),systemImage:"clock.arrow.circlepath") {desk?.showFocusHistory(on:day.day)}
                 if day.reset {Button(orbitText("Sıfırlamayı geri al","Undo reset"),systemImage:"arrow.uturn.backward") {apply(item,undo:true)}.disabled(!mayEdit)}

@@ -361,7 +361,7 @@ final class DeskPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
-        case .keyDown where event.keyCode==53:
+        case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
             return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
@@ -420,6 +420,9 @@ final class DeskPanel: NSPanel {
         }
         super.sendEvent(event)
     }
+
+    /// An open field on the card has had the key by now. A card never closes with it.
+    override func cancelOperation(_ sender:Any?) {}
 
     func context() -> NSMenu {
         let m = NSMenu()

@@ -188,8 +188,12 @@ final class CardStateTests: XCTestCase {
                     s.advance(300)
                     s.update()
                     if let request = s.desk.beginEndingGap(s.tile) { _ = s.desk.confirmEndGap(s.tile, request: request) }
+                    s.desk.hasStarted = true
                 }),
-                ("Finished, with a topic", face { run($0, "Bitirme projesi", minutes: 25); $0.tile.acknowledge() })
+                ("Finished", face { run($0, "", minutes: 25); $0.tile.acknowledge(); $0.desk.hasStarted = true }),
+                ("Finished, with a topic", face { run($0, "Bitirme projesi", minutes: 25); $0.tile.acknowledge(); $0.desk.hasStarted = true }),
+                ("Naming a finished session", face(naming: true, typed: "Bi") { run($0, "", minutes: 25); $0.tile.acknowledge(); $0.desk.hasStarted = true }),
+                ("Running until noon", face { $0.advance(60 * 60); run($0, "CS 301") })
             ])
         }
     }
