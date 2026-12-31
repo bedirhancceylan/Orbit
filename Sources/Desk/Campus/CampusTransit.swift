@@ -123,9 +123,8 @@ struct ShuttleFace:View {
                     }
                     Spacer(minLength:2)
                     if let leave=trip.leave {
-                        Text(CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
+                        Text(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
                             .monospacedDigit().opacity(0.8).fixedSize()
-                            .accessibilityLabel(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm"))
                     }
                 }
                 Spacer()
