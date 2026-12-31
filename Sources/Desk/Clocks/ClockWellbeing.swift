@@ -19,7 +19,11 @@ extension ClockTile {
         let snooze=ClockSnooze(tile.options)
         return VStack(spacing:11) {
             HStack(spacing:9) {
-                Text(ClockMath.mmss(Double(elapsed))).clockType(34,C.white,.semibold,minimum:0.44)
+                HStack(alignment:.firstTextBaseline,spacing:6) {
+                    Text(ClockMath.mmss(Double(elapsed))).clockType(30,C.white,.semibold,minimum:0.44)
+                    // Without a name the first number of the card reads like the time to the break.
+                    Text(orbitText("geçti","elapsed")).clockType(13,C.gray,.medium)
+                }.accessibilityElement(children:.combine)
                 Spacer(minLength:4)
                 controls(C.mint)
                 button("slider.horizontal.3",orbitText("Mola aralıkları","Break intervals"),size:36) {
