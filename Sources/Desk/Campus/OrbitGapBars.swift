@@ -10,7 +10,7 @@ struct OrbitGapBars: NSViewRepresentable {
     }
     let shape: Shape
     let passed: [Range<CGFloat>]
-    /// Seconds that the wave has run, at `uptime`.
+    /// Seconds that the wave has run, at `uptime`. That is also the clock of the layers.
     let elapsed: Double, uptime: Double
 
     func makeNSView(context: Context) -> OrbitGapBarStage { OrbitGapBarStage(frame: .zero) }
@@ -43,7 +43,7 @@ struct OrbitGapBars: NSViewRepresentable {
         let start = bars.shape.start, width = bars.shape.end - start, ready = bars.shape.ready
         guard width > 0 else { return }
         let count = max(1, Int((width / 4.5).rounded())), pitch = width / CGFloat(count), bar = min(pitch * 0.79, 3.26)
-        let period = OrbitGapRibbon.period, began = CACurrentMediaTime() - (ProcessInfo.processInfo.systemUptime - bars.uptime) - bars.elapsed
+        let period = OrbitGapRibbon.period, began = bars.uptime - bars.elapsed
 
         func gradient(_ stops: [(Int, CGFloat)]) -> CAGradientLayer {
             let layer = CAGradientLayer()

@@ -8,6 +8,14 @@ import XCTest
     private func picture<V: View>(_ view: V, _ size: CGSize) throws -> NSBitmapImageRep {
         try CardSheetTests.image(view.background(Color.black), size, scale: 2, settle: 0.02)
     }
+    /// Both pictures show this instant, however long the Mac takes to draw them.
+    private func hold() -> EndlessMotion.Moment {
+        let moment = EndlessMotion.Moment()
+        EndlessMotion.held = moment
+        return moment
+    }
+    override func tearDown() async throws { EndlessMotion.held = nil }
+
     private func distance(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> (worst: Double, mean: Double) {
         var worst = 0.0, sum = 0.0, count = 0.0
         for y in stride(from: 0, to: a.pixelsHigh, by: 2) {
@@ -27,9 +35,8 @@ import XCTest
             let rings = [QuotaRing(provider: .codex, fraction: left, slot: 0, name: "a", reset: nil),
                          QuotaRing(provider: .claude, fraction: right, slot: 1, name: "b", reset: nil)]
             func water(_ time: Double, live: Bool) -> QuotaWater { .init(rings: rings, y: 84, time: time, live: live) }
-            // The layers take the time at which they are made as their still picture.
-            let now = Date.timeIntervalSinceReferenceDate, moving = try picture(water(0, live: true), WidgetSize.wide.size)
-            let result = distance(moving, try picture(water(now, live: false), WidgetSize.wide.size))
+            let moment = hold(), moving = try picture(water(0, live: true), WidgetSize.wide.size)
+            let result = distance(moving, try picture(water(moment.date, live: false), WidgetSize.wide.size))
             XCTAssertLessThan(result.worst, 0.25, "\(left) \(right)")
             XCTAssertLessThan(result.mean, 0.008, "\(left) \(right)")
         }
@@ -39,12 +46,12 @@ import XCTest
         for (ready, worked) in [(true, [Range<Double>]()), (false, [0.0..<900])] {
             var painted = OrbitGapRibbon(state: ready ? .ready : .playing, selection: 0..<5400, now: ready ? 0 : 900, busy: [6300..<6900],
                                          spans: worked, phase: 0.07 + 1.13 / OrbitGapRibbon.period, active: true)
-            let whole = try picture(painted, OrbitGapRibbon.size)
+            let whole = try picture(painted, OrbitGapRibbon.size), moment = hold()
             var under = painted
             under.part = .under
             painted.part = .over
             let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
-                                    elapsed: 1.13, uptime: ProcessInfo.processInfo.systemUptime)
+                                    elapsed: 1.13, uptime: moment.media)
             let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
             let result = distance(layered, whole)
             XCTAssertLessThan(result.worst, 0.08, "ready \(ready)")

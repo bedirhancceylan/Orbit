@@ -5,13 +5,21 @@ import QuartzCore
 /// Orbit itself sleeps between two changes. The first value also becomes the state of
 /// the layer. A still picture of it then shows the moment at which it was built.
 @MainActor enum EndlessMotion {
+    /// One instant on both clocks. A test holds it, so a slow Mac draws the same picture.
+    struct Moment {
+        var media = CACurrentMediaTime()
+        var date = Date.timeIntervalSinceReferenceDate
+    }
+    static var held: Moment?
+    static var moment: Moment { held ?? Moment() }
+
     /// Samples one round. `began` is the media time at which `value(0)` was due.
     static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
                      steps: Int, _ value: (Double) -> Any) {
         let motion = CAKeyframeAnimation(keyPath: key)
         motion.values = (0...steps).map { value(Double($0) / Double(steps)) }
         run(motion, on: layer, key, period, began, frames)
-        let passed = (CACurrentMediaTime() - began) / period
+        let passed = (moment.media - began) / period
         layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
     }
     /// A straight way, for a wave that is one period longer than what is seen.
@@ -21,7 +29,7 @@ import QuartzCore
         motion.fromValue = start
         motion.toValue = end
         run(motion, on: layer, "position.x", period, began, frames)
-        let passed = (CACurrentMediaTime() - began) / period
+        let passed = (moment.media - began) / period
         layer.position.x = start + (end - start) * (passed - passed.rounded(.down))
     }
     private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double) {

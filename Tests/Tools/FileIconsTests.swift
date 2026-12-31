@@ -74,7 +74,9 @@ final class FileIconsTests:XCTestCase {
             gate.wait()
             return Self.dot()
         }}}
-        try? await Task.sleep(for:.milliseconds(500))
+        for _ in 0..<500 where lock.withLock({asked})<4 {try? await Task.sleep(for:.milliseconds(10))}
+        // Long enough for a fifth one, which must not come.
+        try? await Task.sleep(for:.milliseconds(200))
         XCTAssertEqual(lock.withLock {asked},4)
         for _ in all {gate.signal()}
         for one in all {let image=await one.value;XCTAssertNotNil(image)}
