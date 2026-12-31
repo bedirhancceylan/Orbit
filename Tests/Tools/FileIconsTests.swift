@@ -52,6 +52,19 @@ final class FileIconsTests:XCTestCase {
         XCTAssertNotNil(late,"A late answer still counts")
     }
 
+    func testALineIsBusyUntilTheLastAnswer() async {
+        let line=FileIcons.Line(patience:0.03),gate=DispatchSemaphore(value:0),key="test."+UUID().uuidString
+        XCTAssertFalse(line.busy)
+        let slow=Task {await FileIcons.draw(key,on:line) {gate.wait();return Self.dot()}}
+        try? await Task.sleep(for:.milliseconds(100))
+        XCTAssertTrue(line.busy,"It has stepped aside and is still on its way")
+        gate.signal()
+        _=await slow.value
+        // The line is told right after the answer.
+        for _ in 0..<50 where line.busy {try? await Task.sleep(for:.milliseconds(5))}
+        XCTAssertFalse(line.busy)
+    }
+
     /// A dead service costs four threads and not one for every icon.
     func testTheLineRestsWhenNothingAnswers() async {
         let line=FileIcons.Line(patience:0.03),gate=DispatchSemaphore(value:0),lock=NSLock(),key="test."+UUID().uuidString

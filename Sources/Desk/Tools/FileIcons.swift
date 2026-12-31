@@ -14,6 +14,8 @@ enum FileIcons {
         private let lock=NSLock(),patience:TimeInterval,most:Int
         private var waiting:[@Sendable ()->Void]=[],current:Int?,late=Set<Int>(),count=0
         init(patience:TimeInterval=2,most:Int=4) {self.patience=patience;self.most=most}
+        /// Whether an icon is still being drawn or waits for its turn.
+        var busy:Bool {lock.withLock {current != nil || !late.isEmpty || !waiting.isEmpty}}
 
         func add(_ work:@escaping @Sendable ()->Void) {
             lock.withLock {waiting.append(work)}
@@ -47,6 +49,8 @@ enum FileIcons {
         }
     }
     private static let line=Line()
+    /// A picture of a card is complete once no icon is on its way.
+    static var busy:Bool {line.busy}
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
         cache.countLimit=96
