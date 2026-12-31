@@ -26,6 +26,8 @@ final class TaskFocus {
     private String id="";
     private int row=-1;
     private boolean concealed;
+    /** The topic of the attached row while that row can still come back. */
+    private String lost;
     final boolean recoveredRunning;
 
     TaskFocus(Tools.Card card,LongSupplier source,Runnable redraw,Runnable tick){
@@ -135,11 +137,16 @@ final class TaskFocus {
     // successor, not the attached session. Matching names do not imply identity.
     void removed(int index){
         if(index<0)return;
+        lost=index==row&&clock!=null?clock.data.getProperty("time.label",""):null;
         if(index==row)detach();
         else if(index<row)row--;
     }
-    /** The inverse for a row that came back above the attached one. */
-    void returned(int index){if(row>=0&&index<=row)row++;}
+    /** The inverse. The attached row takes its session and its topic back. */
+    void returned(int index){
+        if(lost!=null&&clock!=null&&stage!=Stage.DONE){row=index;clock.data.setProperty("time.label",lost);}
+        else if(row>=0&&index<=row)row++;
+        lost=null;
+    }
     void detach(){
         row=-1;
         if(stage==Stage.DRAFT){stage=Stage.LIST;redraw.run();}
@@ -147,7 +154,7 @@ final class TaskFocus {
     }
     boolean start(String topic,long duration){
         if(card.preview||card.closed()||concealed||stage!=Stage.DRAFT||blocked()||duration<1000||duration>86_400_000)return false;
-        id=UUID.randomUUID().toString();
+        id=UUID.randomUUID().toString();lost=null;
         clock=model(duration,0,topic.strip());TimerGate.register(clock,card);
         stage=Stage.PAUSED;resume();return running();
     }
@@ -225,7 +232,7 @@ final class TaskFocus {
     }
     private void clear(){
         if(card.data.keySet().removeIf(k->k.toString().startsWith(KEY))&&!card.closed())card.changed.run();
-        clock=null;restored=null;id="";row=-1;recovered=0;stage=Stage.LIST;redraw.run();
+        clock=null;restored=null;lost=null;id="";row=-1;recovered=0;stage=Stage.LIST;redraw.run();
     }
     boolean finish(){
         if(stage==Stage.UNVERIFIED)return false;

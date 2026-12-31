@@ -20,6 +20,9 @@ final class Spending {
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private YearMonth selected;
     private String lastId;
+    /** The purchase that was taken away last, its token and its place, until something else changes. */
+    private String gone,goneId;
+    private int place;
     private boolean confirmMonth;
     private Locale editing=Ui.format();
     Spending(Card card,Supplier<YearMonth> clock){
@@ -48,7 +51,7 @@ final class Spending {
     private void setStatus(String text,Color color){status.setForeground(color);status.setText(text);}
     private void roll(){
         if(clock.get().equals(selected))return;
-        selected=clock.get();lastId=null;
+        selected=clock.get();lastId=gone=null;
         confirmMonth=!amount.getText().isBlank()||!note.getText().isBlank();
         refresh();
     }
@@ -73,26 +76,39 @@ final class Spending {
         String description=note.getText().strip();
         if(description.length()>2048){setStatus(Ui.t("Açıklama çok uzun"),coral);note.requestFocusInWindow();return;}
         card.data.setProperty(key(n),value.toPlainString()+" "+description);
-        lastId=UUID.randomUUID().toString();
+        lastId=UUID.randomUUID().toString();gone=null;
         card.data.setProperty(token(n),lastId);
         amount.setText("");note.setText("");editing=Ui.format();
         card.put(prefix()+"size",""+(n+1));refresh();amount.requestFocusInWindow();
     }
+    /** Takes back the last change: a removed purchase returns to its place, a new one goes. */
     private void undo(){
         roll();
+        if(gone!=null){restore();return;}
         if(lastId==null)return;
         for(int i=0;i<count();i++)if(lastId.equals(card.get(token(i),""))){remove(i);return;}
+    }
+    private void restore(){
+        int n=count(),at=Math.min(place,n);
+        if(card.preview||card.closed()||n>=500)return;
+        for(int j=n;j>at;j--)move(j-1,j);
+        card.data.setProperty(key(at),gone);
+        if(goneId==null)card.data.remove(token(at));else card.data.setProperty(token(at),goneId);
+        gone=null;card.put(prefix()+"size",""+(n+1));refresh();
+        if(rows.row(at) instanceof JPanel line)line.getComponent(1).requestFocusInWindow();
+    }
+    /** A row without a token stays one, wherever it goes. */
+    private void move(int from,int to){
+        card.data.setProperty(key(to),card.get(key(from),""));
+        if(card.data.containsKey(token(from)))card.data.setProperty(token(to),card.get(token(from),""));
+        else card.data.remove(token(to));
     }
     private void remove(int i){
         if(card.preview||card.closed())return;
         int n=count();
         if(i<0||i>=n)return;
-        if(Objects.equals(lastId,card.get(token(i),"")))lastId=null;
-        for(int j=i;j<n-1;j++){
-            card.data.setProperty(key(j),card.get(key(j+1),""));
-            if(card.data.containsKey(token(j+1)))card.data.setProperty(token(j),card.get(token(j+1),""));
-            else card.data.remove(token(j));
-        }
+        lastId=null;
+        for(int j=i;j<n-1;j++)move(j+1,j);
         card.data.remove(key(n-1));card.data.remove(token(n-1));
         card.put(prefix()+"size",""+(n-1));refresh();
     }
@@ -120,15 +136,17 @@ final class Spending {
             }catch(IllegalArgumentException e){label.setText(Ui.t("Kayıt okunamadı"));readable=false;}
             JButton remove=small("Kaldır","Listeden kaldır",()->{
                 roll();
-                if(displayed.equals(selected)&&item.equals(card.get(key(i),"")))remove(i);
+                if(!displayed.equals(selected)||!item.equals(card.get(key(i),""))||card.preview||card.closed())return;
+                gone=item;goneId=card.data.getProperty(token(i));place=i;remove(i);undo.requestFocusInWindow();
             });
-            rows.append(row(row(label,price),remove));
+            rows.append(row(row(label,price),remove),i);
         }
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
-        undo.setVisible(lastId!=null);
+        undo.setVisible(lastId!=null||gone!=null);
         total.setText(readable?currency(sum):"—");
         if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
         else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
+        else if(gone!=null)setStatus(Ui.t("Listeden kaldırıldı."),faint);
         else setStatus(count()==0?" ":count()+Ui.t(" kayıt"),faint);
         rows.show(scroll);card.revalidate();card.repaint();
     }

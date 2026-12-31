@@ -10,6 +10,7 @@ final class RowList extends JPanel {
     private final JPanel body=Tools.panel(null);
     private final JScrollPane pane=Tools.scroll(body);
     private final int height,gap;
+    private static final String ENTRY="orbit.entry";
     private boolean filled;
     private double turned;
     RowList(int height,int gap){
@@ -32,9 +33,16 @@ final class RowList extends JPanel {
     }
     void clear(){body.removeAll();filled=false;}
     int count(){return filled?(body.getComponentCount()+1)/2:0;}
-    /** The row at a place, without the gaps between. */
-    JComponent row(int index){return index<0||index>=count()?null:(JComponent)body.getComponent(2*index);}
-    void append(JComponent row){
+    /** The row of an entry, or null while a filter hides it. */
+    JComponent row(int entry){
+        for(int i=0;i<count();i++)if(body.getComponent(2*i) instanceof JComponent row&&Integer.valueOf(entry).equals(row.getClientProperty(ENTRY)))return row;
+        return null;
+    }
+    /** Puts the keyboard on the button that a row begins with, and nowhere when the row is hidden. */
+    void focus(int entry){var row=row(entry);if(row!=null)row.getComponent(0).requestFocusInWindow();}
+    void append(JComponent row){append(row,count());}
+    void append(JComponent row,int entry){
+        row.putClientProperty(ENTRY,entry);
         if(filled)body.add(Box.createVerticalStrut(gap));
         filled=true;row.setAlignmentX(0);
         row.setMinimumSize(new Dimension(0,height));row.setPreferredSize(new Dimension(10,height));row.setMaximumSize(new Dimension(Integer.MAX_VALUE,height));
@@ -57,7 +65,11 @@ final class RowList extends JPanel {
         }
         body.add(Box.createVerticalGlue());
     }
-    void show(int scroll){revalidate();repaint();pane.getVerticalScrollBar().setValue(scroll);}
+    /** A new row is laid out first, so that the end of the list is the new end. */
+    void show(int scroll){
+        revalidate();repaint();(getParent() instanceof JComponent card?card:this).validate();
+        pane.getVerticalScrollBar().setValue(scroll);
+    }
     int scrolled(){return pane.getVerticalScrollBar().getValue();}
     @Override public void doLayout(){
         int room=getHeight(),step=height+gap;

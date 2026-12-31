@@ -30,7 +30,9 @@ final class LinkList {
         card.add(rows);card.foot(row(status,undo));
         Ui.on(card,this::refresh);refresh();
     }
-    private String done(String address){return "read."+Integer.toHexString(address.hashCode());}
+    private static String done(String address){return "read."+address;}
+    /** The mark of the row that was removed last. It goes and comes back with its row. */
+    private String mark;
     private void add(){
         if(card.preview||card.closed())return;
         if(items.full()){say("Listede en fazla 500 kayıt olabilir.",coral);return;}
@@ -59,11 +61,18 @@ final class LinkList {
         refresh();
     }
     private void remove(int index){
-        if(items.remove(index))refresh();
+        String item=items.get(index),read=card.data.getProperty(done(item));
+        // The same address can stand in the list twice and shares its mark.
+        boolean last=Collections.frequency(items.all(),item)<2;
+        if(last&&!card.preview&&!card.closed())card.data.remove(done(item));
+        if(!items.remove(index)){if(last&&read!=null)card.data.setProperty(done(item),read);return;}
+        mark=last?read:null;
+        refresh();undo.requestFocusInWindow();
     }
     private void restore(){
         int at=items.restore();if(at<0)return;
-        refresh();if(rows.row(at) instanceof JPanel line)line.getComponent(0).requestFocusInWindow();
+        if(mark!=null)card.put(done(items.get(at)),mark);
+        refresh();rows.focus(at);
     }
     private void open(int index,String item){
         if(card.preview||card.closed()||card.busy())return;
@@ -115,11 +124,12 @@ final class LinkList {
                 var mark=small(read?"Okundu":"Okunmadı",read?"Okunmadı say":"Okundu say",()->{
                     if(card.preview)return;
                     items.forget();card.put(done(path),read?"0":"1");refresh();
+                    if(rows.row(index) instanceof JPanel line&&line.getComponent(1) instanceof JPanel signs)signs.getComponent(0).requestFocusInWindow();
                 });
                 if(read)mark.setForeground(green);
                 actions=grid(1,2,mark,remove);actions.setPreferredSize(new Dimension(62,30));
             }
-            rows.append(row(open,actions));
+            rows.append(row(open,actions),index);
         }
         if(rows.count()==0){
             if(reading)rows.empty("Bağlantı","Okuma listen boş","Sonra okumak istediğin adresi yapıştır.");

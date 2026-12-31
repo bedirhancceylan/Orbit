@@ -104,11 +104,12 @@ final class FileShelf {
         items.add(added);filter.setText("");refresh();status.setText(added.size()+Ui.t(" öğe eklendi."));return true;
     }
     void remove(int i){
-        if(items.remove(i))refresh();
+        if(!items.remove(i))return;
+        refresh();undo.requestFocusInWindow();
     }
     void restore(){
         int at=items.restore();if(at<0)return;
-        refresh();if(rows.row(at) instanceof JPanel line)line.getComponent(0).requestFocusInWindow();
+        refresh();rows.focus(at);
     }
     private void launch(String path,boolean reveal){launch(path,reveal,false);}
     private void launch(String path,boolean reveal,boolean asked){
@@ -156,7 +157,7 @@ final class FileShelf {
             var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(blue);
             var remove=small("Kaldır","Raftan kaldır",()->remove(index));
             open.setPreferredSize(new Dimension(180,37));
-            rows.append(row(open,grid(1,2,show,remove)));
+            rows.append(row(open,grid(1,2,show,remove)),index);
         }
         if(count==0)rows.empty("Klasör","Dosya veya klasör bırak","Asıl dosyalar yerinde kalır.");
         else if(rows.count()==0)rows.empty("Ara","Eşleşen öğe yok","Adın bir bölümünü yaz.");

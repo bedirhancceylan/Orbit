@@ -141,6 +141,17 @@ public final class CardSheetTest {
         button(card,"Okundu say").doClick(0);button(card,"Okunmadı say").doClick(0);button(card,"Okundu say");
         var field=all(card,JTextField.class).get(0);field.setText("example.com/kitap");button(card,"+ Ekle").doClick(0);
         check(data.getProperty("item.1").equals("https://example.com/kitap"),"the beginning is added");
+        // A mark belongs to one address and to one row.
+        button(card,"Okundu say").doClick(0);button(card,"Okundu say").doClick(0);
+        var marked=(Properties)data.clone();button(card,"Listeden kaldır").doClick(0);
+        check(data.stringPropertyNames().stream().filter(k->k.startsWith("read.")).count()==1,"the mark goes with its row "+data);
+        button(card,"Geri al").doClick(0);check(data.equals(marked),"and comes back with it "+data);
+        for(String twin:List.of("example.org/Aa","example.org/BB")){field.setText(twin);button(card,"+ Ekle").doClick(0);}
+        button(card,"Okundu say").doClick(0);button(card,"Okundu say");
+        for(int i=0;i<2;i++){button(card,"Listeden kaldır").doClick(0);}
+        while(!"0".equals(data.getProperty("item.size")))button(card,"Listeden kaldır").doClick(0);
+        field.setText("example.org/a");button(card,"+ Ekle").doClick(0);button(card,"Okundu say");
+        field.setText("example.com/kitap");button(card,"+ Ekle").doClick(0);
         field.setText("http://example.com");button(card,"+ Ekle").doClick(0);
         check(data.getProperty("item.size").equals("2")&&says(card,"Geçerli bir HTTPS bağlantısı gir."),"only https");
         Tools.dispose(card);

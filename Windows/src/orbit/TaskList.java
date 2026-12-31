@@ -82,13 +82,12 @@ final class TaskList {
         if(card.preview||card.closed()||focus.hidden()||index>=count())return;
         if(focus.selected(index))subject.setText("");
         focus.removed(index);items.remove(index);
-        rows();controls();
+        rows();controls();undo.requestFocusInWindow();
     }
     private void restore(){
         if(card.preview||focus.hidden())return;
         int at=items.restore();if(at<0)return;
-        focus.returned(at);rows();controls();
-        if(list.row(at) instanceof JPanel line&&line.getComponent(0) instanceof JButton target)target.requestFocusInWindow();
+        focus.returned(at);rows();controls();list.focus(at);
     }
     private static void taskTitle(JButton button,String title,boolean checked){
         button.setUI(new javax.swing.plaf.basic.BasicButtonUI(){
@@ -189,6 +188,7 @@ final class TaskList {
         g.drawRoundRect(x-17,y-4,34,23,9,9);g.fillOval(x-3,y+5,6,6);
         label(g,Ui.t("Görevlerin gizlendi"),x,y+65,15,faint);
     });
+    private JPanel removed(){message.setText(Ui.t("Listeden kaldırıldı."));return row(message,undo);}
     private void controls(){
         if(card.closed())return;
         head.removeAll();footer.removeAll();list.setVisible(!focus.hidden());
@@ -214,7 +214,7 @@ final class TaskList {
                 head.add(duration,BorderLayout.EAST);
             }else head.add(summary,BorderLayout.EAST);
             footer.add(inputRow);
-            if(idle&&items.removed()){message.setText(Ui.t("Listeden kaldırıldı."));footer.add(row(message,undo),BorderLayout.NORTH);}
+            if(items.removed())footer.add(removed(),idle?BorderLayout.NORTH:BorderLayout.SOUTH);
             else footer.add(message,BorderLayout.SOUTH);
             if(!idle){
                 var back=button("Çalışmaya dön",this::escape);
@@ -222,6 +222,7 @@ final class TaskList {
             }
         }else{
             head.add(summary,BorderLayout.EAST);
+            if(items.removed()&&(stage==TaskFocus.Stage.RUNNING||stage==TaskFocus.Stage.PAUSED||stage==TaskFocus.Stage.DONE))footer.add(removed(),BorderLayout.NORTH);
             if(stage==TaskFocus.Stage.DRAFT){
                 var cancel=small("Kaldır","Vazgeç",this::escape);
                 var source=focus.blocker();

@@ -60,13 +60,13 @@ Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü k
 
 **Dosya rafı.** Explorer’dan bir veya birkaç yerel dosyayı ya da klasörü kartın üzerine bırak. **+ Ekle** ile de seçebilirsin. Yalnızca konumları kaydedilir. Orbit asıllarını taşımaz, kopyalamaz veya silmez. Her satır Windows’un o dosya için gösterdiği simgeyi taşır, yerinde olmayanın yanında **bulunamadı** yazar. Rafta adla arayabilir, klasör simgesiyle konumu gösterebilirsin. Dosyanın adına tıkladığında kendi programında açılır. `.exe` veya betik gibi kod çalıştıran bir öğede kart önce tam konumu gösterip sorar. **×** kısayolu kaldırır. **Geri al** son kaldırmayı eski yerine getirir. Raf en fazla 500 öğe tutar. Taşınan bir dosyanın yeni konumunu yeniden ekle.
 
-**Görevler ve okuma.** Metni veya HTTPS bağlantısını karta yazıp Enter’a bas. Adresin başındaki `https://` bölümünü yazmasan da olur. Tamamlanan bir göreve tekrar tıklarsan görev yeniden açılır. Okuma listesinde yer imi okuduklarını işaretler. Yanlışlıkla kaldırdığın satırı **Geri al** eski sırasına koyar.
+**Görevler ve okuma.** Metni veya HTTPS bağlantısını karta yazıp Enter’a bas. Adresin başındaki `https://` bölümünü yazmasan da olur. Tamamlanan bir göreve tekrar tıklarsan görev yeniden açılır. Okuma listesinde yer imi okuduklarını işaretler. Yanlışlıkla kaldırdığın satırı **Geri al** eski sırasına koyar. Bir görev çalışırken de geri alabilirsin, süre konusunu korur.
 
 **Uygulamalar.** **+ Ekle** ile bir uygulama veya kısayol seç. Kart kendi simgesini ve adını gösterir, imleç üstündeyken tam konumu okursun. Uygulama başka bir klasöre taşındıysa satır bunu yazar, tıklayınca yenisini seçersin. Fotoğraf kartında bir görsel seçtiğinde **Doldur** çerçeveyi kaplar, **Sığdır** görselin tamamını gösterir. Görünüm tercihi asıl dosyayı değiştirmez.
 
 **Günlük kullanım.** Analog, dijital, kartlı, kelime ve dünya saatleri, geri sayım, dönem ilerlemesi, takvim, görevler, notlar, okuma listesi, dosya ve uygulama kısayolları, fotoğraf ve metin sayacı bulunur. Nefes ve su takibi yereldir. Sistem kartları CPU, bellek ve Orbit’in çalışma ortamını barındıran diskle ilgili ölçümler gösterir. Ay evresi yaklaşık hesaplanır. Küp ve yıldız animasyonlarını duraklatabilirsin.
 
-**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz.
+**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz. Aylık harcamada **Geri al** son değişikliği geri çevirir. Kaldırdığın kayıt yerine döner, yeni eklediğin kayıt silinir.
 
 Şehir, birim, renk, tarih ve hedef gibi seçimler kartın üstünde açılır. **Esc** veya **Vazgeç** hiçbir şeyi değiştirmeden geri döner.
 
