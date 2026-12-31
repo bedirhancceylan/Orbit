@@ -11,6 +11,11 @@ struct WorkUnit {
     func convert(_ amount: Double, to unit: WorkUnit) -> Double {
         (amount * scale + offset - unit.offset) / unit.scale
     }
+    /// Subtracting 273.15 costs a small temperature its last digits. −20 °C
+    /// must read −4 °F and not −3.999999999999998, also after a swap.
+    static func degrees(_ value: Double) -> Double {
+        abs(value) < 9000 ? (value * 1e12).rounded() / 1e12 : value
+    }
 
     static let sets: [(String,[Self])] = [
         ("Uzunluk",[Self("m",1), Self("ft",0.3048), Self("inç",0.0254), Self("km",1000), Self("mil",1609.344), Self("cm",0.01), Self("mm",0.001)]),
@@ -46,7 +51,7 @@ struct WorkConversion {
         guard value.isFinite else{return nil}
         self.value=value
         let locale=format.numberLocale
-        full=value.formatted(.number.locale(locale).grouping(.never).precision(.significantDigits(1...16)))
+        full=value.formatted(.number.locale(locale).grouping(.never).precision(.significantDigits(1...15)))
         let rounded=value.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(0...3)))
         let approximate=abs(value*1000-(value*1000).rounded())>1e-9
         if abs(value)>0 && abs(value)<0.001 || abs(value)>1e12 {
@@ -107,7 +112,7 @@ struct WorkConverter:View {
     private func converted(_ unit:WorkUnit)->WorkConversion? {
         guard let canonical else{return nil}
         let result=(canonical-unit.offset)/unit.scale
-        return WorkConversion(group==2 && abs(result)<1e-12 ? 0:result)
+        return WorkConversion(group==2 ? WorkUnit.degrees(result):result)
     }
     private var sourceText:String {
         if base != nil {return converted(from)?.full ?? text}
