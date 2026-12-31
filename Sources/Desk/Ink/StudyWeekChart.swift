@@ -47,9 +47,9 @@ struct StudyWeekChart: View {
     let page: StudyPage
     let selection: Date
     var palette = StudyPalette()
-    /// Everything but this topic steps back while the chart is focused on it.
+    /// Everything but this topic steps back while a single one is followed.
     var chosen: String?
-    var focused = false
+    var single = false
     let select: (Date) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -140,7 +140,7 @@ struct StudyWeekChart: View {
         let direction: CGFloat = scale.monday < (prior?.monday ?? scale.monday) ? -1 : 1
         let language = OrbitFormat.current
         ZStack {
-            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, focused: focused, english: language.english,
+            StudyWeekPlot(page: page, scale: scale, selected: selected, palette: palette, chosen: chosen, single: single, english: language.english,
                           reduced: reduced, increasedContrast: contrast == .increased)
                 .id(scale.monday)
                 .transition(.asymmetric(
@@ -238,7 +238,7 @@ private struct StudyWeekPlot: View {
     let selected: Int
     let palette: StudyPalette
     let chosen: String?
-    let focused: Bool
+    let single: Bool
     let english: Bool
     let reduced: Bool
     let increasedContrast: Bool
@@ -290,9 +290,9 @@ private struct StudyWeekPlot: View {
                     ZStack {
                         StudyWeekBar(level: level, future: day.future, missing: day.total == nil,
                                      contrast: increasedContrast, parts: StudyPart.of(day.pieces, palette: palette, chosen: chosen),
-                                     focus: focused ? 1 : 0)
+                                     focus: single ? 1 : 0)
                             .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: level)
-                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: focused)
+                            .animation(StudyWeekMotion.curve(StudyWeekMotion.change, reduced: reduced), value: single)
 
                         Text(verbatim: StudyWeekChart.weekday(index, english: english))
                             .font(.system(size: 11, weight: active ? .bold : .medium))

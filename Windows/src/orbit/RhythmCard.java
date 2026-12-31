@@ -369,7 +369,7 @@ final class RhythmCard extends JPanel {
                 // The shorter list shows one row and the name of the next, never half a line.
                 height=40;
                 note.setHorizontalAlignment(SwingConstants.LEFT);note.setBorder(null);
-                put(note,"adjustment",17,78,RIGHT+SPARE-17,18);y=97;
+                put(note,"adjustment",17,78,RIGHT+SPARE-17,18);y=96;
                 if(note.getPreferredSize().width>RIGHT-17)note.setFont(face(11,false));
             }
             if(day.overlap()>0)note.getAccessibleContext().setAccessibleDescription(Ui.t("Aynı anda geçen süre bir kez sayıldı."));

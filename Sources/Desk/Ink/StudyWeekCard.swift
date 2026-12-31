@@ -95,10 +95,10 @@ struct StudyWeekCard:View {
             ZStack {
                 if showsHours {
                     StudyHoursChart(hours:StudyPage.hours(of:column.day,at:now,archive:archive,live:live),
-                                    calendar:calendar,now:now,palette:palette,chosen:shown ?? bright,focused:shown != nil,still:desk==nil).id(column.day)
+                                    calendar:calendar,now:now,palette:palette,chosen:shown ?? bright,single:shown != nil,still:desk==nil).id(column.day)
                         .transition(.opacity)
                 } else {
-                    StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown ?? bright,focused:shown != nil,select:{select($0)}).transition(.opacity)
+                    StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown ?? bright,single:shown != nil,select:{select($0)}).transition(.opacity)
                 }
             }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,2)
             caption(column).frame(height:26).padding(.top,2)
