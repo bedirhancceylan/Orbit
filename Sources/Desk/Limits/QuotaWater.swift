@@ -196,14 +196,21 @@ private struct QuotaFlow: View {
     @State private var change: QuotaLevelChange?
 
     var body: some View {
-        let running = water.running || (water.live && change != nil)
+        // Only a new level and a request paint frames. The water at rest moves by itself.
+        let running = water.live && (change != nil || water.rings.contains(where: \.busy))
         TimelineView(.animation(minimumInterval: Cadence.interval(Cadence.scene), paused: !running)) { tick in
             let now = running ? tick.date.timeIntervalSinceReferenceDate : water.time
             let done = change?.finished(at: now) == true
             ZStack {
                 ForEach(water.rings.indices, id: \.self) { i in
                     let ring = water.rings[i]
-                    if let target = ring.level {
+                    if let target = ring.level, change == nil, QuotaWater.flows(target, live: water.live) {
+                        QuotaLiquidLayers(provider: ring.provider, level: target, right: i == 1)
+                            .equatable()
+                            .frame(width: 104, height: 104)
+                            .position(x: QuotaRing.center(i, count: water.rings.count), y: water.y)
+                            .id(ring.period)
+                    } else if let target = ring.level {
                         let level = running ? change?.value(i, target: target, at: now) ?? target : target
                         let tilt = running ? change?.tilt(i, target: target, at: now) ?? 0 : 0
                         QuotaLiquid(provider: ring.provider, level: level, time: QuotaWater.flows(level, live: running) ? now : water.time,
