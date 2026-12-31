@@ -766,7 +766,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         guard saveIssue==nil else {return}
         do {
             if let archive=try file.load() {
-                let leftOut=file.leftOut
+                let leftOut=file.leftOut,newer=file.savedByNewerBuild
                 // Verify migration before display-dependent placement, clock reconciliation or
                 // reading an old timer could change a single field in the recovered records.
                 if archive.version == 1 && archive.quarantine == nil {
@@ -781,6 +781,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                 if writable && !leftOut.isEmpty {
                     message=orbitText("Bu Orbit düzenin bazı parçalarını okuyamadı ve ayırdı: \(LayoutPart.list(leftOut)). Geri kalan her şey açıldı. Özgün dosya aynı klasörde, adı layout.json.unread ile başlayan bir kopyada kalır.",
                                       "This Orbit could not read some parts of the layout and set them aside: \(LayoutPart.list(leftOut)). Everything else is open. The original file stays in the same folder as a copy whose name starts with layout.json.unread.")
+                }
+                else if writable && newer {
+                    message=orbitText("Bu düzeni daha yeni bir Orbit kaydetti. Bu sürümün tanımadığı ayarlar yeni kayıtlarda yer almaz. Özgün dosya aynı klasörde, adı layout.json.newer ile başlayan bir kopyada kalır.",
+                                      "A newer Orbit saved this layout. Settings that this version does not know will be missing from new saves. The original file stays in the same folder as a copy whose name starts with layout.json.newer.")
                 }
                 if writable && (!timed.isEmpty || !leftOut.isEmpty) {scheduleSave()}
             } else {
