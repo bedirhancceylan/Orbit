@@ -16,6 +16,7 @@ struct ClockTile: View {
     @State var breathStart:Date?
     @State private var onScreen=false
     @State private var shield=Set<String>()
+    @State var restoredStarChoice=false
     var visible:Bool {onScreen && shield.isEmpty}
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     var moving:Bool {visible && instant==nil && !reduceMotion && !tile.isPreview}
@@ -59,7 +60,7 @@ struct ClockTile: View {
     @ViewBuilder private func face(_ date:Date)->some View {
         switch tile.kind {
         case .clock:analog(date)
-        case .simpleClock:SimpleClock(tile:tile,text:time(date),twelveHour:twelveHour,moving:moving,choosing:$showOptions)
+        case .simpleClock:simple(date)
         case .calendar:month(date)
         case .flip:flip(date)
         case .word:words(date)
@@ -73,7 +74,7 @@ struct ClockTile: View {
         case .breathe:breathe(date)
         case .water:water(date)
         case .map,.moon,.sun:skyCard(date)
-        case .stars:StarCard(tile:tile,live:live,visible:visible)
+        case .stars:stars(date)
         default:EmptyView()
         }
     }
@@ -166,7 +167,7 @@ enum ClockInk {
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
-        return OrbitFormat.current.percent(Double(tenths)/10,digits:1)
+        return OrbitFormat.current.percent(Double(tenths)/10,digits:tenths%10==0 ? 0:1)
     }
     static func duration(_ minutes:Int)->String {
         OrbitFormat.current.duration(minutes:minutes)

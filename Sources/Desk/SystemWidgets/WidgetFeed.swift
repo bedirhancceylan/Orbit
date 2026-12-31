@@ -304,11 +304,6 @@ enum WidgetOrder: Equatable {
     /// own, so they neither hear each other nor give orders to a running Orbit.
     nonisolated(unsafe) static var channel = "local.kiyi.desktop.widget."
     var name: String { Self.channel + words }
-    /// The widget with this button.
-    var widget: SystemWidget {
-        if case .task = self { return .tasks }
-        return .nova
-    }
     /// Follows every order. A running Orbit always answers it, also when the
     /// order came too late to change anything.
     static var call: String { channel + "hello" }

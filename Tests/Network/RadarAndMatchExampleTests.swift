@@ -5,23 +5,22 @@ final class RadarAndMatchExampleTests:XCTestCase {
     private let tr=OrbitFormat(choice:.turkish,region:Locale(identifier:"en_US"))
     private let en=OrbitFormat(choice:.english,region:Locale(identifier:"en_GB"))
 
-    func testFootballExamplesHaveTwoResultsAndOneUpcomingMatch() throws {
+    func testFootballExamplesHaveOneFinalAndOneUpcomingMatch() throws {
         let matches=try XCTUnwrap(SourceExamples.reading(.football)).matches
-        XCTAssertEqual(matches.map(\.home),["Atlas","Mira","Nova"])
-        XCTAssertEqual(matches.map(\.away),["Bora","Deniz","Arda"])
-        XCTAssertEqual(matches.map(\.finished),[true,true,false])
-        XCTAssertFalse(matches.contains(where:\.postponed))
-        XCTAssertEqual(matches[0].result(tr),"2 – 1")
-        XCTAssertEqual(matches[0].result(en),"2 – 1")
-        let next=try XCTUnwrap(matches.last?.time)
-        XCTAssertNil(matches.last?.score)
-        XCTAssertEqual(next,ISO8601DateFormatter().date(from:"2026-12-25T19:30:00Z"))
-        XCTAssertEqual(MatchExamples.clock(tr).time(next),"19:30")
-        XCTAssertEqual(MatchExamples.clock(en).time(next),"7:30 PM")
-        XCTAssertEqual(MatchExamples.clock(tr).short(next),"Cum 19:30")
-        XCTAssertEqual(MatchExamples.clock(en).short(next),"Fri 7:30 PM")
-        XCTAssertEqual(FootballTable.main(matches,chosen:nil,now:MatchExamples.now,read:nil),0)
-        XCTAssertEqual(FootballTable.matchday(matches),15)
+        XCTAssertEqual(matches.map(\.home),["Atlas","Nova"])
+        XCTAssertEqual(matches.map(\.away),["Bora","Arda"])
+        let final=try XCTUnwrap(matches.first)
+        XCTAssertTrue(final.finished)
+        XCTAssertFalse(final.postponed)
+        XCTAssertEqual(MatchExamples.result(final,format:tr),"2 – 1")
+        XCTAssertEqual(MatchExamples.result(final,format:en),"2 – 1")
+        let next=try XCTUnwrap(matches.last)
+        XCTAssertFalse(next.finished)
+        XCTAssertFalse(next.postponed)
+        XCTAssertNil(next.score)
+        XCTAssertEqual(next.time,ISO8601DateFormatter().date(from:"2026-12-25T19:30:00Z"))
+        XCTAssertEqual(MatchExamples.result(next,format:tr),"19:30")
+        XCTAssertEqual(MatchExamples.result(next,format:en),"7:30 PM")
         XCTAssertEqual(Feed.hint(.football).example,"bl1")
     }
 
@@ -33,6 +32,7 @@ final class RadarAndMatchExampleTests:XCTestCase {
             let panel=ForecastExamples.radar
             XCTAssertEqual(panel.place,format.english ? "Istanbul":"İstanbul")
             XCTAssertEqual(panel.place,RadarExamples.panelCity)
+            XCTAssertEqual(RadarExamples.historyCity,format.english ? "Munich":"München")
             XCTAssertTrue(panel.frames.isEmpty)
             XCTAssertTrue(panel.dates.isEmpty)
             XCTAssertEqual(panel.captions.count,13)

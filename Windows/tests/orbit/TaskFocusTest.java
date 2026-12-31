@@ -54,7 +54,7 @@ public final class TaskFocusTest {
             check(list.draft.getText().equals("Ek taslak")&&row.content.getProperty("item.1").equals("0Ödev"),"pending entry and source");
             check(row.preferredFrame().getLocation().equals(new Point(210,80))&&before.equals(other.content),"no layout or timer change");
             list.choose(1);list.start();advance(t,2);
-            find(card,JButton.class,"×").doClick(0);
+            find(card,JButton.class,Ui.t("Listeden kaldır")).doClick(0);
             check(t.running()&&t.selected(0)&&!t.selected(1)&&list.subject.getText().equals("Ödev"),"shifted selection keeps its identity");
             Ink.apply(card,!ink);check(t.running(),"appearance");
             TimeCards.privacy(true);check(t.hidden()&&!t.running()&&t.worked()==2000,"lock");
@@ -88,6 +88,29 @@ public final class TaskFocusTest {
             restored.dispose();
         }
     }
+    /** The row of the running session is removed by mistake and comes back with it. */
+    private static void mistake(Path path,boolean paused)throws Exception{
+        now=START;TimeCards.initialize(path);
+        var data=new Properties();data.setProperty("item.0","0Fizik");data.setProperty("item.1","0Matematik");data.setProperty("item.2","0Kimya");data.setProperty("item.size","3");
+        var card=new Tools.Card("tasks",data,()->{},false);var list=new TaskList(card,()->now);var t=list.focus;
+        list.choose(1);list.start();advance(t,600);if(paused)t.pause();
+        remove(card,1);check(find(card,JButton.class,"Geri al")!=null,"undo during a session");
+        find(card,JButton.class,"Geri al").doClick(0);
+        check(t.selected(1)&&"0Matematik".equals(data.getProperty("item.1"))&&t.running()==!paused&&t.worked()==600000,"attached again");
+        remove(card,0);check(t.selected(0),"another row");find(card,JButton.class,"Geri al").doClick(0);check(t.selected(1),"and back");
+        if(paused)t.resume();advance(t,300);remove(card,2);t.finish();
+        check(find(card,JButton.class,"Geri al")!=null,"undo at the end");find(card,JButton.class,"Geri al").doClick(0);check(data.getProperty("item.2").equals("0Kimya"),"back at the end");
+        String log=Files.readString(path.resolve("focus-history.tsv"));check(log.contains("Matematik")&&!log.contains("Odak"),"the topic is kept "+log);card.dispose();
+    }
+    private static void remove(Container root,int row){
+        var signs=new java.util.ArrayList<JButton>();collect(root,signs);signs.get(row).doClick(0);
+    }
+    private static void collect(Container box,java.util.List<JButton> signs){
+        for(var part:box.getComponents()){
+            if(part instanceof JButton b&&Ui.t("Listeden kaldır").equals(b.getAccessibleContext().getAccessibleName()))signs.add(b);
+            if(part instanceof Container inner)collect(inner,signs);
+        }
+    }
     private static void fail(Path path,boolean ink)throws Exception{
         Files.writeString(path,"busy");
         TimeCards.initialize(path);
@@ -105,7 +128,7 @@ public final class TaskFocusTest {
         try{
             SwingUtilities.invokeAndWait(()->{
                 try{for(boolean ink:new boolean[]{true,false}){
-                    checkTask(root.resolve("board-"+ink),ink);fail(root.resolve("hold-"+ink),ink);
+                    checkTask(root.resolve("board-"+ink),ink);fail(root.resolve("hold-"+ink),ink);mistake(root.resolve("mistake-"+ink),ink);
                 }}catch(Exception ex){throw new RuntimeException(ex);}
             });
             System.out.println("Task focus · both faces, draft, exclusion, peer activity, weekly total, rename safety, sleep, restore, retry passed");

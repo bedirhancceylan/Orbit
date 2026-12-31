@@ -69,7 +69,7 @@ import XCTest
     }
 
     func testReplacingSessionDropsPreviousNumbersBeforeRunnerCompletes() async throws {
-        let name="Orbit.Limits.Fixture."+UUID().uuidString
+        let name=scratchSuite("Orbit.Limits.Fixture.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:name))
         defer {defaults.removePersistentDomain(forName:name)}
         let reading=LimitReading(windows:[.init(minutes:300,remaining:35,reset:now+120)],date:now)

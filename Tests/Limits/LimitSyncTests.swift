@@ -96,7 +96,7 @@ final class LimitSyncTests:XCTestCase {
     }
 
     @MainActor func testThreeVisibleCardsShareOneStreamAndSuspendOnLastHide() async throws {
-        let suite="Orbit.LimitSync."+UUID().uuidString
+        let suite=scratchSuite("Orbit.LimitSync.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
         defer {defaults.removePersistentDomain(forName:suite)}
         defaults.set(true,forKey:"Orbit.CodexLimits.connected")
@@ -171,7 +171,7 @@ final class LimitSyncTests:XCTestCase {
     }
 
     @MainActor func testBackoffAndRetryAfterBlockManualRefreshAndLateResults() async throws {
-        let suite="Orbit.LimitRetry."+UUID().uuidString
+        let suite=scratchSuite("Orbit.LimitRetry.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
         defer {defaults.removePersistentDomain(forName:suite)}
         defaults.set(true,forKey:"Orbit.CodexLimits.connected")

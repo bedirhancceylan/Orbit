@@ -145,7 +145,7 @@ private actor MeterWorker {
         if clients.isEmpty { stop() }
         else {
             latestQueries.formIntersection(queries)
-            if !queries.contains(.address) { latest?.localAddress = nil; latest?.addressMedium = nil }
+            if !queries.contains(.address) { latest?.localAddress = nil }
             if !queries.contains(.activity) { latest?.top = []; latest?.topMemory = [] }
             if !queries.contains(.batteries) { latest?.peripherals = []; latest?.power = [] }
             if !queries.contains(.storage) { latest?.disks = [] }
@@ -192,7 +192,7 @@ private actor MeterWorker {
                 guard !Task.isCancelled, let self, !self.clients.isEmpty, !self.gate.suspended else { break }
                 var value = result
                 if !self.queries.contains(.activity) { value.top = []; value.topMemory = [] }
-                if !self.queries.contains(.address) { value.localAddress = nil; value.addressMedium = nil }
+                if !self.queries.contains(.address) { value.localAddress = nil }
                 let initial = self.latest == nil
                 self.latest = value
                 self.latestQueries = self.queries.intersection(demand)

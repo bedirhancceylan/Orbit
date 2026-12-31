@@ -180,7 +180,7 @@ struct SensorTemperature: View {
         switch source {
         case .battery: return orbitText("Pil", "Battery")
         case .cpu: return orbitText("İşlemci", "CPU")
-        case .gpu: return "GPU"
+        case .gpu: return orbitText("Grafik", "GPU")
         }
     }
     private func title(_ source: HeatSource) -> String {

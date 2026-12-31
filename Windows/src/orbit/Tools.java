@@ -62,6 +62,8 @@ public final class Tools {
 
     static final Color white=CardStyle.FG, faint=CardStyle.SUB, blue=CardStyle.BLUE,
         green=CardStyle.MINT, coral=CardStyle.ROSE, violet=CardStyle.VIOLET, ink=CardStyle.FIELD;
+    /** What the cards call now. Replaced only by a test that needs the same day every time. */
+    static java.time.Clock time=java.time.Clock.systemDefaultZone();
     static final Locale tr=Locale.forLanguageTag("tr-TR");
     static Font font(int size){return CardStyle.font(size>=15?Font.BOLD:Font.PLAIN,size);}
     static JPanel panel(LayoutManager layout){JPanel p=new JPanel(layout);p.setOpaque(false);return p;}
@@ -88,18 +90,64 @@ public final class Tools {
         JButton b=new CardStyle.Button(title);
         b.addActionListener(e->action.run());return b;
     }
+    /** A quiet sign without a plate, for what is needed rarely. */
+    static JButton small(String glyph,String tip,Runnable action){
+        var b=button("",action);b.setIcon(new Glyph(glyph,15));b.setBackground(new Color(0,0,0,0));b.setForeground(faint);
+        b.setBorder(null);b.setIconTextGap(0);b.setPreferredSize(new Dimension(30,30));Ui.tip(b,tip);return b;
+    }
+    /** A sign instead of a word on the plate of a button. */
+    static <B extends AbstractButton> B sign(B button,String glyph,int size){button.setText("");button.setIcon(new Glyph(glyph,size));button.setIconTextGap(0);return button;}
+    /** The picker of Windows itself. Kinds are endings like "png". */
+    static java.io.File[] files(Component owner,String title,boolean many,String... kinds){
+        var window=SwingUtilities.getWindowAncestor(owner);
+        var picker=window instanceof Dialog d?new FileDialog(d,Ui.t(title),FileDialog.LOAD):new FileDialog((Frame)window,Ui.t(title),FileDialog.LOAD);
+        picker.setMultipleMode(many);
+        if(kinds.length>0)picker.setFile("*."+String.join(";*.",kinds));
+        try{picker.setVisible(true);return picker.getFiles();}finally{picker.dispose();}
+    }
+    /** For a field that opens with the caret in it and has no title beside it. */
+    static final String HINT="orbit.hint";
+    private static final String WRONG="orbit.error";
+    /** The red frame of a field that has to be corrected. */
+    static void wrong(JComponent field,boolean on){field.putClientProperty(WRONG,on);field.repaint();}
+    static boolean wrong(JComponent field){return Boolean.TRUE.equals(field.getClientProperty(WRONG));}
+    /** Folders have a picker of their own, the one of Windows only steps into them. */
+    static java.io.File[] folders(Component owner,String title){
+        // It paints itself with the colors of the system, not with those of the cards.
+        CardStyle.plain();
+        try{
+            // Java itself has no Turkish words for it.
+            String[] words={"lookInLabelText","Konum:","folderNameLabelText","Klasör adı:","filesOfTypeLabelText","Tür:","acceptAllFileFilterText","Klasörler","cancelButtonText","Vazgeç","cancelButtonToolTipText","Vazgeç",
+                "upFolderToolTipText","Üst klasör","homeFolderToolTipText","Masaüstü","newFolderToolTipText","Yeni klasör","listViewButtonToolTipText","Liste","detailsViewButtonToolTipText","Ayrıntılar"};
+            for(int i=0;i<words.length;i+=2)UIManager.put("FileChooser."+words[i],Ui.t(words[i+1]));
+            var picker=new JFileChooser();picker.setDialogTitle(Ui.t(title));picker.setMultiSelectionEnabled(true);
+            picker.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);picker.setApproveButtonToolTipText(Ui.t("Klasör seç"));
+            return picker.showDialog(owner,Ui.t("Seç"))==JFileChooser.APPROVE_OPTION?picker.getSelectedFiles():new java.io.File[0];
+        }finally{CardStyle.tips();}
+    }
+    interface Start {void open(Object what,boolean folder) throws Exception;}
+    /** Hands an address or a file to Windows, or shows the folder of the file. Replaced only by a test. */
+    static Start start=(what,folder)->{
+        Desktop desk=Desktop.getDesktop();
+        if(what instanceof java.net.URI address)desk.browse(address);
+        else if(what instanceof java.io.File file){
+            if(!folder)desk.open(file);
+            else if(desk.isSupported(Desktop.Action.BROWSE_FILE_DIR))desk.browseFileDirectory(file);
+            else desk.open(file.getParentFile()==null?file:file.getParentFile());
+        }
+    };
     static JTextField input(String value,String placeholder){
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
                 var g=(Graphics2D)context.create();Cards.quality(g);
                 g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
                 if(isFocusOwner()){g.setColor(blue);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,16,16);}
-                if(Boolean.TRUE.equals(getClientProperty("orbit.error"))){
+                if(wrong(this)){
                     g.setColor(new Color(0xffad97));g.setStroke(new BasicStroke(2));
                     g.drawRoundRect(4,4,getWidth()-8,getHeight()-8,10,10);
                 }
                 super.paintComponent(g);
-                if(getDocument().getLength()==0&&!isFocusOwner()&&!placeholder.isBlank()){
+                if(getDocument().getLength()==0&&(!isFocusOwner()||getClientProperty(HINT)!=null)&&!placeholder.isBlank()){
                     g.setFont(font(12));g.setColor(Cards.muted);g.drawString(Ui.t(placeholder),Math.max(9,getInsets().left+1),(getHeight()+8)/2);
                 }
                 g.dispose();
@@ -174,7 +222,7 @@ public final class Tools {
         private final List<Timer> pulses=new ArrayList<>();
         private SwingWorker<?,?> job;
         private final Set<Timer> paused=new HashSet<>();
-        private boolean closed;
+        private volatile boolean closed;
         private Consumer<Boolean> receipt;
         void onWrite(Consumer<Boolean> result){receipt=result;}
         // Do not acknowledge a stale snapshot or retain another widget's data.
@@ -233,15 +281,17 @@ public final class Tools {
             };
             job.execute();
         }
+        private String opened;
+        private long openedAt;
+        /** Icons are opened with a double click in Windows. The second half never starts the same thing again. */
+        boolean twice(String what){
+            long now=System.nanoTime();
+            if(what.equals(opened)&&now-openedAt<600_000_000L)return true;
+            opened=what;openedAt=now;return false;
+        }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
         void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
-        String ask(String prompt,String initial){
-            if(preview||closed)return null;
-            return (String)JOptionPane.showInputDialog(this,Ui.t(prompt),Tools.name(kind),JOptionPane.PLAIN_MESSAGE,null,null,initial);
-        }
-        void error(String message){
-            if(!preview&&!closed)JOptionPane.showMessageDialog(this,Ui.t(message),Tools.name(kind),JOptionPane.WARNING_MESSAGE);
-        }
+        void error(String message){CardSheet.tell(this,message);}
     }
 }

@@ -222,7 +222,7 @@ final class RhythmCard extends JPanel {
         g.setColor(GOAL);g.draw(new Line2D.Double(from,y,to,y));
     }
     /** The right edge of the content and the width of one day. */
-    private static final int RIGHT=304,COLUMN=41;
+    private static final int RIGHT=304,COLUMN=41,BARS=55;
     private void summary(){
         put(text("Çalışma ritmi",15,true,FG),"title",17,11,150,28);
         boolean locked=week.status()==Rhythm.Status.LOCKED;
@@ -252,7 +252,7 @@ final class RhythmCard extends JPanel {
             column.addActionListener(e->{
                 if(!host.preview&&!host.closed()){selected=day.date();mode=Mode.DETAIL;rebuild();focus("back");}
             });
-            put(column,"day"+i,17+COLUMN*i,77,COLUMN,87);
+            put(column,"day"+i,17+COLUMN*i,77,COLUMN,BARS+24);
         }
     }
     private final class Column extends JButton implements CardGestures.DragRegion {
@@ -296,20 +296,20 @@ final class RhythmCard extends JPanel {
         @Override public boolean tracksDrag(Point where){return true;}
         @Override protected void paintComponent(Graphics original){
             Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
-            if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,COLUMN-2,87,12,12);}
-            g.setColor(LINE);g.fillRect(0,63,COLUMN,1);
+            if(getModel().isRollover()&&!host.preview){g.setColor(new Color(255,255,255,15));g.fillRoundRect(1,0,COLUMN-2,getHeight(),12,12);}
+            g.setColor(LINE);g.fillRect(0,BARS,COLUMN,1);
             if(day.net()>0){
-                double h=63.*ResultMotion.between(previous,(double)day.net()/max,level.fraction());
-                TopicInk.bar(g,day.pieces(),week.colors(),COLUMN/2.-9.5,63-h,19,h);
+                double h=BARS*ResultMotion.between(previous,(double)day.net()/max,level.fraction());
+                TopicInk.bar(g,day.pieces(),week.colors(),COLUMN/2.-9.5,BARS-h,19,h);
             }else{
                 String value=day.known()?"0":"—";g.setColor(SUB);g.setFont(face(13,false));
-                g.drawString(value,COLUMN/2-g.getFontMetrics().stringWidth(value)/2,55);
+                g.drawString(value,COLUMN/2-g.getFontMetrics().stringWidth(value)/2,BARS-8);
             }
             String label=Ui.weekdays()[Math.floorMod(day.date().getDayOfWeek().getValue()-Ui.first().getValue(),7)];
-            if(picked){g.setColor(FG);g.fillRoundRect(COLUMN/2-15,68,30,19,12,12);}
+            if(picked){g.setColor(FG);g.fillRoundRect(COLUMN/2-15,BARS+5,30,19,12,12);}
             g.setColor(picked?ON:today?ICE:SUB);g.setFont(face(12,true));
-            g.drawString(label,COLUMN/2-g.getFontMetrics().stringWidth(label)/2,82);
-            if(isFocusOwner()){g.setColor(ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,COLUMN-2,85,12,12);}
+            g.drawString(label,COLUMN/2-g.getFontMetrics().stringWidth(label)/2,BARS+19);
+            if(isFocusOwner()){g.setColor(ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,COLUMN-2,getHeight()-2,12,12);}
             g.dispose();
         }
     }
@@ -436,7 +436,7 @@ final class RhythmCard extends JPanel {
             };
             boolean error=changed||failed||!valid&&touched;
             hint.setText(message);hint.setForeground(error?ERROR:SUB);hint.setIcon(error?new Mark("warning",14):null);
-            input.putClientProperty("orbit.error",error);input.repaint();
+            Tools.wrong(input,error);
             input.getAccessibleContext().setAccessibleDescription(message);
             input.setEnabled(!changed);
             clear.setVisible(before.minutes()>0&&!changed);

@@ -485,13 +485,18 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             }
             g.setClip(old);
             }
-            if (worker!=null) label(g,"×",286,31,20,19,SOFT);
+            if (worker!=null) {
+                g.setColor(SOFT);g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Double(292,21,300,29));g.draw(new Line2D.Double(292,29,300,21));
+            }
             if (shown==null) {
                 label(g,Ui.t("Müzik"),LEFT,46,130,20,WHITE);
                 label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),LEFT,71,SPAN+10,14,SOFT);
                 if (worker==null) {
                     g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(LEFT-2,91,SPAN,37,28,28);
-                    label(g,failed?Ui.t("Tekrar dene"):Ui.t("Bağlan"),failed?181:198,115,110,15,CardStyle.ON);
+                    String action=Ui.t(failed?"Tekrar dene":"Bağlan");
+                    int free=SPAN-g.getFontMetrics(CardStyle.font(Font.BOLD,15)).stringWidth(action);
+                    label(g,action,LEFT-2+free/2,115,SPAN,15,CardStyle.ON);
                 } else label(g,Ui.t("Oynatıcıda medya başlat."),LEFT,114,SPAN+10,12,SOFT);
                 return;
             }

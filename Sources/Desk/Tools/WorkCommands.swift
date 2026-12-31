@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Runs a known executable directly. No shell, user startup files or interpolation.
-struct WorkOutput: Sendable {
+private struct WorkOutput: Sendable {
     let ok: Bool
     let text: String
     let truncated: Bool
@@ -213,6 +213,217 @@ struct WorkGitSummary:View {
         }
         .padding(.vertical,8).frame(maxWidth:.infinity)
         .background(color.opacity(0.12),in:RoundedRectangle(cornerRadius:12))
+    }
+}
+
+enum WorkLocalCommand: String, CaseIterable {
+    case date = "date", uptime = "uptime", system = "sw_vers", arch = "uname -m", disk = "df -h /"
+    case vm = "vm_stat", cpu = "sysctl hw.ncpu", power = "pmset -g batt", calendar = "cal"
+
+    var executable: String {
+        switch self {
+        case .date: return "/bin/date"
+        case .uptime: return "/usr/bin/uptime"
+        case .system: return "/usr/bin/sw_vers"
+        case .arch: return "/usr/bin/uname"
+        case .disk: return "/bin/df"
+        case .vm: return "/usr/bin/vm_stat"
+        case .cpu: return "/usr/sbin/sysctl"
+        case .power: return "/usr/bin/pmset"
+        case .calendar: return "/usr/bin/cal"
+        }
+    }
+}
+
+private final class WorkCommandRun:@unchecked Sendable {
+    private let process=Process()
+    private let lock=NSLock()
+    private var stopped=false
+
+    private func stop() {
+        lock.lock()
+        defer {lock.unlock()}
+        stopped=true
+        if process.isRunning {process.terminate()}
+    }
+    func run(_ command:WorkLocalCommand) async ->String? {
+        await withTaskCancellationHandler {
+            await Task.detached(priority:.utility){[self] in execute(command)}.value
+        } onCancel:{stop()}
+    }
+    private func execute(_ command:WorkLocalCommand)->String? {
+        let pipe=Pipe()
+        process.executableURL=URL(fileURLWithPath:command.executable)
+        process.arguments=command.rawValue.split(separator:" ").dropFirst().map(String.init)
+        process.standardInput=FileHandle.nullDevice
+        process.standardOutput=pipe
+        process.standardError=FileHandle.nullDevice
+        process.environment=["PATH":"/usr/bin:/bin:/usr/sbin:/sbin","LC_ALL":"C"]
+        lock.lock()
+        guard !stopped else{lock.unlock();return nil}
+        do {try process.run()} catch {lock.unlock();return nil}
+        lock.unlock()
+        DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+12){[weak self] in self?.stop()}
+        let bytes=pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus==0,bytes.count<=262_144 else{return nil}
+        return String(decoding:bytes,as:UTF8.self).trimmingCharacters(in:.newlines)
+    }
+}
+
+struct WorkPrompt:View {
+    @ObservedObject var tile:Tile
+    @State private var command:WorkLocalCommand?
+    @State private var interval=0
+    @State private var request:UUID?
+    @State private var runningID:UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var output:String?
+    @State private var date:Date?
+    @State private var failed=false
+    init(tile:Tile) {
+        self.tile=tile
+        _command=State(initialValue:tile.showsExample ? .calendar:nil)
+        _output=State(initialValue:tile.showsExample ? CardSamples.calendar:nil)
+        _date=State(initialValue:tile.showsExample ? .now:nil)
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack {
+                Text(orbitText("Sistem komutları","System commands")).workType(18,WorkInk.white,.bold)
+                Spacer()
+                Picker(orbitText("Tekrar","Repeat"),selection:$interval) {
+                    Text(orbitText("Elle","Manual")).tag(0)
+                    ForEach([5,15,60],id:\.self){Text("\($0)"+orbitText(" sn"," s")).tag($0)}
+                }.fixedSize().labelsHidden().widgetInput().disabled(request != nil)
+            }
+            HStack {
+                Menu {
+                    ForEach(WorkLocalCommand.allCases,id:\.self){value in
+                        Button(value.rawValue){command=value;output=nil;date=nil;failed=false}
+                    }
+                } label:{
+                    Text(command?.rawValue ?? orbitText("Komut seç","Choose command")).workType(15,WorkInk.mint,.semibold)
+                }.menuStyle(.borderlessButton).widgetInput().disabled(request != nil)
+                Spacer(minLength:5)
+                if let request {
+                    if runningID==request {
+                        if reduced {Image(systemName:"hourglass").foregroundStyle(WorkInk.mint)}
+                        else {ProgressView().controlSize(.small)}
+                    }
+                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){self.request=nil}
+                } else {
+                    WorkButton(orbitText("Çalıştır","Run"),WorkInk.mint,symbol:"play.fill"){request=UUID()}
+                        .disabled(command==nil)
+                }
+            }
+            if failed {
+                Text(orbitText("Çalıştırılamadı. Başka bir komut seç.","Couldn’t run. Choose another command."))
+                    .workType(14,WorkInk.ember)
+            }
+            if command==nil {
+                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:7) {
+                    ForEach(WorkLocalCommand.allCases,id:\.self){value in
+                        Button {command=value} label:{
+                            HStack(spacing:6) {
+                                Image(systemName:"chevron.right").foregroundStyle(WorkInk.mint)
+                                Text(value.rawValue).font(.system(size:14,weight:.medium,design:.monospaced))
+                                    .lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(WorkInk.white)
+                                Spacer(minLength:1)
+                            }
+                            .padding(.horizontal,9).frame(height:37)
+                            .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:10))
+                        }.buttonStyle(ClockPressure())
+                    }
+                }
+                Spacer(minLength:1)
+            } else {
+                outputView
+            }
+            if let date {
+                Text(orbitText("Son çıktı","Last run")+" · "+OrbitFormat.current.time(date,seconds:true))
+                    .workType(13,WorkInk.gray)
+            }
+        }
+        .workHideSensitive{request=nil;output=nil;date=nil}
+        .onDisappear{request=nil}
+        .task(id:request) {
+            guard let id=request,let command,!tile.isPreview else{return}
+            failed=false
+            repeat {
+                guard !Task.isCancelled,id==request else{return}
+                runningID=id
+                let text=await WorkCommandRun().run(command)
+                if runningID==id {runningID=nil}
+                guard !Task.isCancelled,id==request else{return}
+                output=text
+                failed=text==nil
+                date=text==nil ? nil:.now
+                guard !failed,interval>0 else{request=nil;return}
+                do {try await Task.sleep(for:.seconds(interval))} catch{return}
+            } while !Task.isCancelled && id==request
+        }
+    }
+    private var outputView:some View {
+            ScrollView([.vertical,.horizontal]) {
+                let empty=orbitText("Çıktı yok.","No output.")
+                Text(output.map{$0.isEmpty ? empty:$0} ?? "")
+                    .font(.system(size:13,design:.monospaced)).textSelection(.enabled).widgetInput()
+                    .foregroundStyle(WorkInk.white).frame(minWidth:294,alignment:.topLeading)
+            }
+            .widgetInput(scrollOnly:true).frame(maxWidth:.infinity,maxHeight:.infinity)
+            .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:14))
+    }
+}
+
+struct WorkTrash:View {
+    @State private var count:Int?
+    @State private var failed=false
+    @State private var request:UUID?
+    init(example:Bool=false) {_count=State(initialValue:example ? 12:nil)}
+    static func number(ok:Bool,text:String)->Int? {
+        guard ok,let value=Int(text.trimmingCharacters(in:.whitespacesAndNewlines)),value>=0 else{return nil}
+        return value
+    }
+    var body:some View {
+        HStack(spacing:16) {
+            Image(systemName:(count ?? 0)>0 ? "trash.fill":"trash")
+                .font(.system(size:43,weight:.light)).foregroundStyle(WorkInk.ice)
+                .workReading(count,numeric:false)
+                .frame(width:78,height:90).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:23))
+            VStack(alignment:.leading,spacing:8) {
+                Text(orbitText("Çöp Sepeti","Trash")).workType(16,WorkInk.gray)
+                if let count {
+                    Text(String(count)+orbitText(" öğe",count==1 ? " item":" items")).workType(31,WorkInk.white,.bold).monospacedDigit()
+                } else if request != nil {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text(failed ? orbitText("Finder’a erişilemiyor.","Finder is unavailable."):
+                         orbitText("Saymak için Finder izni gerekir.","Counting requires Finder access."))
+                        .font(.system(size:13,weight:.medium)).foregroundStyle(failed ? WorkInk.ember:WorkInk.white)
+                        .fixedSize(horizontal:false,vertical:true)
+                }
+                HStack(spacing:6) {
+                    WorkButton(orbitText("Say","Count"),WorkInk.ice){request=UUID()}
+                        .disabled(request != nil)
+                    WorkButton(orbitText("Finder’da aç","Open in Finder"),symbol:"arrow.up.right"){
+                        let url=URL(fileURLWithPath:NSHomeDirectory()).appendingPathComponent(".Trash")
+                        if !NSWorkspace.shared.open(url) {failed=true;count=nil}
+                    }
+                }
+            }
+        }
+        .task(id:request) {
+            guard let token=request else{return}
+            count=nil
+            failed=false
+            let response=await WorkOutput.run("/usr/bin/osascript",["-e","tell application \"Finder\" to count items of trash"],seconds:45)
+            guard !Task.isCancelled,token==request else{return}
+            count=Self.number(ok:response.ok && !response.truncated,text:response.text)
+            failed=count==nil
+            request=nil
+        }
+        .onDisappear{request=nil}
     }
 }
 

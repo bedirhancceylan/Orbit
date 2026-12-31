@@ -39,7 +39,7 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .tasks:return .tasks([.init(title:orbitText("Raporu yaz","Write report"),course:orbitText("Fizik","Physics")),
                                    .init(title:orbitText("Problem seti","Problem set"),course:orbitText("Matematik","Mathematics")),
                                    .init(title:orbitText("Notları düzenle","Organize notes"),course:"",done:true)])
-        case .upcoming:return .upcoming(.init(title:orbitText("Fizik dersi","Physics"),stamp:OrbitFormat.current.time(Date(timeIntervalSince1970:52_200),zone:.gmt),detail:orbitText("30 dk kaldı","30 min left"),position:0.5,page:1,count:3))
+        case .upcoming:return .upcoming(.init(title:orbitText("Fizik dersi","Physics"),stamp:"14:30",detail:orbitText("30 dk kaldı","30 min left"),position:0.5,page:1,count:3))
         case .today:return .today(.sample)
         case .timer:return .timer(left:876,total:1500,running:true,caption:orbitText("25 dk","25 min"),study:false,rest:false,canSet:false)
         case .battery:return .battery(0.74,charging:true,plugged:true)
