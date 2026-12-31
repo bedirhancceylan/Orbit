@@ -19,7 +19,7 @@ build(){ # NUMBER
     cp Resources/Info.plist "$app/Contents/Info.plist"; plutil -replace CFBundleVersion -string "$1" "$app/Contents/Info.plist"
     cp "$here/Host.swift" "$work/main.swift"
     xcrun swiftc -swift-version 5 -sdk "$sdk" -target "$arch-apple-macosx15.0" "$work/main.swift" Sources/Desk/Desktop/{OrbitFormat,WidgetBridge,SystemPlaces}.swift \
-        Sources/Desk/UI/ColorValue.swift Sources/Desk/SystemWidgets/Widget{Feed,Orders,Sample}.swift Sources/Desk/SystemWidgets/WidgetInk.swift -o "$app/Contents/MacOS/Orbit" || return 1
+        Sources/Desk/UI/ColorValue.swift Sources/Desk/System/BatteryCharge.swift Sources/Desk/SystemWidgets/Widget{Feed,Orders,Sample}.swift Sources/Desk/SystemWidgets/WidgetInk.swift -o "$app/Contents/MacOS/Orbit" || return 1
     bash Scripts/widgets.sh "$app" - "$arch" || return 1
     codesign --force --sign - --timestamp=none "$app" && codesign --verify --deep --strict "$app"
 }
