@@ -13,7 +13,8 @@ final class LayoutFile {
             case .corrupt:return orbitText("Kayıt biçimi bozuk. Özgün dosya korunuyor.","The file is damaged. The original is preserved.")
             case .readOnly:return orbitText("Orbit, Application Support/KiyiDesktop klasörüne yazamıyor. Yazma iznini geri ver, sonra yeniden dene.",
                                               "Orbit cannot write to Application Support/KiyiDesktop. Restore write permission, then try again.")
-            case .conflict:return orbitText("Düzen başka bir yerde değişti.","The layout changed elsewhere.")
+            case .conflict:return orbitText("Düzen dosyasını başka bir program veya ikinci bir Orbit değiştirdi. Sen seçim yapana kadar hiçbir şey kaydedilmez.",
+                                              "Another program or a second Orbit changed the layout file. Nothing is saved until you choose.")
             case .invalid:return orbitText("Kayıt bütünlük denetimini geçemedi.","The layout failed validation.")
             case .full:return orbitText("Diskte yeterli boş alan yok.","Not enough disk space.")
             case .temporary:return orbitText("Geçici bir sorun nedeniyle kayıt tamamlanamadı.","A temporary issue prevented saving.")
@@ -47,6 +48,8 @@ final class LayoutFile {
     var backup:URL {url.appendingPathExtension("last-good")}
     var legacy:URL {url.appendingPathExtension("pre-orbit")}
     var beforeRetirement:URL {url.appendingPathExtension("pre-4-1")}
+    /// The desk that the person did not choose after a conflict.
+    var contested:URL {url.appendingPathExtension("conflict")}
     var staged:URL {url.appendingPathExtension("pending")}
 
     static func decode(_ data:Data) throws -> Archive {
@@ -199,7 +202,7 @@ final class LayoutFile {
     }
     func inspectBackup() throws -> Archive {
         try queue.sync {
-            for candidate in [backup,beforeRetirement,legacy] {
+            for candidate in [backup]+Self.copies(of:beforeRetirement).reversed()+Self.copies(of:legacy).reversed() {
                 if let data=try? Data(contentsOf:candidate),let a=try? Self.decode(data),a.quarantine==nil{return a}
             }
             throw Problem.unreadable
@@ -217,34 +220,71 @@ final class LayoutFile {
             DispatchQueue.main.async {completion(issue)}
         }
     }
-    private func write(_ snapshot:Archive)throws {
-        guard !conflicted else {throw Problem.conflict}
+    /// The person kept the desk on screen. The changed file stays as a copy.
+    func overrule(_ archive:Archive)throws {try queue.sync {try write(archive,overruling:true)}}
+    /// The person takes the changed file. The desk on screen stays as a copy.
+    /// Nothing is copied while the file cannot be opened.
+    func keepBeside(_ archive:Archive)throws {
+        try queue.sync {
+            try exclusively {
+                guard let changed=try contents() else {throw Problem.unreadable}
+                _=try Self.readArchive(changed)
+                let bytes=try Self.encoded(archive)
+                _=try Self.decode(bytes)
+                try preserve(bytes,as:contested)
+            }
+        }
+    }
+
+    private static func encoded(_ snapshot:Archive)throws -> Data {
+        var a=snapshot
+        a.version=2
+        let encoder=JSONEncoder()
+        encoder.outputFormatting=[.sortedKeys]
+        return try encoder.encode(a)
+    }
+    private static func numbered(_ first:URL,_ number:Int)->URL {
+        number==1 ? first:URL(fileURLWithPath:first.path+"-\(number)")
+    }
+    private static func isFree(_ place:URL)throws -> Bool {
+        var info=stat()
+        if lstat(place.path,&info)==0 {return false}
+        guard errno==ENOENT else {throw Problem.temporary}
+        return true
+    }
+    /// Oldest first.
+    private static func copies(of first:URL)->[URL] {
+        var found=[URL]()
+        while (try? isFree(numbered(first,found.count+1)))==false {found.append(numbered(first,found.count+1))}
+        return found
+    }
+    /// A copy that is already there may be the only one of another desk, so
+    /// different bytes go under the next free name.
+    private func preserve(_ original:Data,as first:URL)throws {
+        var number=1
+        while try !Self.isFree(Self.numbered(first,number)) {
+            if (try? Data(contentsOf:Self.numbered(first,number)))==original {return}
+            number+=1
+        }
+        let place=Self.numbered(first,number)
+        try original.write(to:place,options:.atomic)
+        guard try Data(contentsOf:place)==original else {throw Problem.temporary}
+    }
+
+    private func write(_ snapshot:Archive,overruling:Bool=false)throws {
+        guard !conflicted || overruling else {throw Problem.conflict}
         guard !damaged, !snapshot.items.contains(where:Self.isLivingDesk) else {throw Problem.invalid}
-        let directory=url.deletingLastPathComponent()
-        do {
-            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-            let lock=Darwin.open(url.appendingPathExtension("lock").path,O_CREAT|O_RDWR|O_NOFOLLOW,0o600)
-            guard lock>=0 else {throw Problem.readOnly}
-            defer {Darwin.close(lock)}
-            guard flock(lock,LOCK_EX|LOCK_NB)==0 else {throw Problem.conflict}
-            defer {flock(lock,LOCK_UN)}
+        try exclusively {
             let current=try contents()
-            guard (loaded && current==previous) || (!loaded && current==nil) else {throw Problem.conflict}
-            var a=snapshot
-            a.version=2
-            let encoder=JSONEncoder()
-            encoder.outputFormatting=[.sortedKeys]
-            let bytes=try encoder.encode(a)
-            guard bytes != current else {return}
+            guard overruling || (loaded && current==previous) || (!loaded && current==nil) else {throw Problem.conflict}
+            let a=snapshot,bytes=try Self.encoded(snapshot)
+            guard bytes != current else {previous=current;loaded=true;conflicted=false;return}
             if let original=current {
-                func preserveOnce(_ destination:URL) throws {
-                    if !FileManager.default.fileExists(atPath:destination.path) {
-                        try original.write(to:destination,options:.atomic)
-                    }
-                    guard try Data(contentsOf:destination)==original else {throw Problem.conflict}
+                if original != previous {try preserve(original,as:contested)}
+                else {
+                    if preserveLegacy {try preserve(original,as:legacy)}
+                    if preserveRetired {try preserve(original,as:beforeRetirement)}
                 }
-                if preserveLegacy {try preserveOnce(legacy)}
-                if preserveRetired {try preserveOnce(beforeRetirement)}
             }
             try inject?(.staging)
             try bytes.write(to:staged,options:.atomic)
@@ -268,8 +308,22 @@ final class LayoutFile {
                 default:throw Problem.temporary
                 }
             }
-            previous=bytes;loaded=true
+            previous=bytes;loaded=true;conflicted=false
             preserveLegacy=false;preserveRetired=false
+        }
+    }
+
+    /// One writer at a time, also across two running copies of Orbit.
+    private func exclusively(_ work:()throws->Void)throws {
+        let directory=url.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            let lock=Darwin.open(url.appendingPathExtension("lock").path,O_CREAT|O_RDWR|O_NOFOLLOW,0o600)
+            guard lock>=0 else {throw Problem.readOnly}
+            defer {Darwin.close(lock)}
+            guard flock(lock,LOCK_EX|LOCK_NB)==0 else {throw Problem.conflict}
+            defer {flock(lock,LOCK_UN)}
+            try work()
         } catch let issue as Problem {
             if issue == .conflict {conflicted=true}
             throw issue
@@ -286,7 +340,7 @@ extension LayoutFile.Problem {
     var canRetry:Bool { [.full,.temporary,.readOnly,.unreadable].contains(self) }
     var saveMessage:String {
         self == .conflict
-            ? localizedDescription
+            ? orbitText("Düzen başka bir yerde değişti. Seçim yapmak için kataloğu aç.","The layout changed elsewhere. Open the catalog to choose.")
             : orbitText("Değişiklikler kaydedilemedi","Changes not saved")
     }
 }
