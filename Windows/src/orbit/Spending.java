@@ -4,7 +4,6 @@ import java.awt.*;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Supplier;
 import javax.swing.*;
@@ -15,7 +14,7 @@ import static orbit.Tools.*;
 final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
-    private final JPanel rows=panel(null);
+    private final RowList rows=new RowList(36,5);
     private final JLabel month=text("",14,faint),total=result("",23,CardStyle.GOLD),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
@@ -25,13 +24,12 @@ final class Spending {
     private Locale editing=Ui.format();
     Spending(Card card,Supplier<YearMonth> clock){
         this.card=card;this.clock=clock;selected=clock.get();
-        rows.setLayout(new BoxLayout(rows,BoxLayout.Y_AXIS));
         var head=panel(new BorderLayout(0,6));
         head.add(row(month,total),BorderLayout.NORTH);
         var inputs=panel(new BorderLayout(0,5));
         amount.setFont(font(18));
         inputs.add(row(amount,save),BorderLayout.NORTH);inputs.add(note);
-        head.add(inputs);card.top(head);card.add(scroll(rows));card.foot(row(status,undo));
+        head.add(inputs);card.top(head);card.add(rows);card.foot(row(status,undo));
         save.setBackground(green);save.setForeground(CardStyle.ON);
         amount.addActionListener(e->add());note.addActionListener(e->add());
         if(card.preview){
@@ -105,7 +103,7 @@ final class Spending {
     }
     private void refresh(){
         month.setText(selected.format(Ui.pattern("LLLL uuuu")));
-        rows.removeAll();
+        int scroll=rows.scrolled();rows.clear();
         BigDecimal sum=BigDecimal.ZERO;boolean readable=true;
         YearMonth displayed=selected;
         for(int index=count()-1;index>=0;index--){
@@ -126,15 +124,14 @@ final class Spending {
             });
             remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));remove.setToolTipText(Ui.t("Listeden kaldır"));
             remove.setForeground(coral);
-            var line=row(row(label,price),remove);
-            line.setMaximumSize(new Dimension(Integer.MAX_VALUE,36));
-            line.setAlignmentX(0);rows.add(line);rows.add(Box.createVerticalStrut(5));
+            rows.append(row(row(label,price),remove));
         }
+        if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
         undo.setVisible(lastId!=null);
         total.setText(readable?currency(sum):"—");
         if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
         else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
-        else setStatus(count()==0?Ui.t("Bu aya bir harcama ekle"):count()+Ui.t(" kayıt"),faint);
-        rows.revalidate();rows.repaint();card.revalidate();card.repaint();
+        else setStatus(count()==0?" ":count()+Ui.t(" kayıt"),faint);
+        rows.show(scroll);card.revalidate();card.repaint();
     }
 }
