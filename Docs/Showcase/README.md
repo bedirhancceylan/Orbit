@@ -70,7 +70,7 @@ Mac’te **16 Seçki görünümü dahil 116**, Windows’ta **48** katalog seçe
 
 [<img src="assets/screens/web-kaynaklari.png" width="252" alt="Örnek GitHub deposunda yalnızca 53 numaralı kayıt Bu listede yeni işareti taşıyor">](WebKaynaklari.md)
 
-Aynı depoyu yenilediğinde ilk sayfaya hangi kayıtların geldiğini gör. Bir sitenin son yanıtlarını karşılaştır, RSS veya Atom başlıklarını oku ya da seçtiğin sayfayı masanda aç.
+Aynı depoyu yenilediğinde listeye hangi kayıtların geldiğini, kaç PR’ın hazır olduğunu gör. Bir sitenin son yanıtlarını karşılaştır, RSS veya Atom başlıklarını oku ya da seçtiğin sayfayı masanda aç.
 
 ### [Yerel Git durumu ve sistem komutları](YerelKomutlar.md) · macOS
 
@@ -94,7 +94,7 @@ Bir görseli küçültüp yeni dosya olarak kaydet veya bir PDF’den yalnızca 
 
 [<img src="assets/screens/animsaticilar.png" width="320" alt="Örnek listede 29 Aralık Salı günü saat 16:00’da Kitabı iade et ve 18:30’da Çiçekleri sula anımsatıcıları görünüyor.">](Animsaticilar.md)
 
-Açık anımsatıcılarını tarihe veya önceliğe göre sırala. Bir işi tamamla ya da saatini koruyarak yarına taşı.
+Sıradaki anımsatıcını ve saatini tek bakışta gör, listeyi tarihe veya önceliğe göre sırala. Bir işi tamamla ya da saatini koruyarak yarına taşı.
 
 ### [Not ve Günün sözü](NotVeSoz.md) · macOS
 

@@ -181,6 +181,176 @@ struct WorkSecret:View {
     }
 }
 
+struct WorkDiff: Identifiable, Equatable {
+    let id: Int
+    let token: String
+    let change: Int
+
+    static func compare(_ old: String, _ new: String, words: Bool) -> [Self]? {
+        func tokens(_ text: String) -> [String] {
+            if text.isEmpty { return [] }
+            return words ? text.split(whereSeparator:\.isWhitespace).map(String.init)
+                : text.components(separatedBy:"\n")
+        }
+        guard old.utf8.count + new.utf8.count <= 131_072 else { return nil }
+        let left = tokens(old), right = tokens(new)
+        guard left.count + right.count <= 1600 else { return nil }
+        let changes = right.difference(from:left)
+        let deleted = Set(changes.removals.compactMap { if case .remove(let offset,_,_) = $0 { return offset }; return nil })
+        let inserted = Set(changes.insertions.compactMap { if case .insert(let offset,_,_) = $0 { return offset }; return nil })
+        var rows = [Self]()
+        var i = 0, j = 0
+        while i < left.count || j < right.count {
+            if deleted.contains(i) {
+                rows.append(Self(id:rows.count,token:left[i],change:-1))
+                i += 1
+            } else if inserted.contains(j) {
+                rows.append(Self(id:rows.count,token:right[j],change:1))
+                j += 1
+            } else if i < left.count, j < right.count {
+                rows.append(Self(id:rows.count,token:left[i],change:0))
+                i += 1
+                j += 1
+            } else { return nil }
+        }
+        return rows
+    }
+}
+
+extension WorkDiff {
+    static func changes(_ rows:[Self])->[Int] {
+        var starts=[Int]()
+        for (i,row) in rows.enumerated() where row.change != 0 && (i==0 || rows[i-1].change==0) {
+            starts.append(row.id)
+        }
+        return starts
+    }
+}
+
+struct WorkCompare:View {
+    @State private var original=""
+    @State private var new=""
+    @State private var words=false
+    @State private var blank=false
+    @State private var exceeded=false
+    @State private var rows:[WorkDiff]?
+    @State private var request:UUID?
+    init(example:Bool=false) {_rows=State(initialValue:example ? CardSamples.diff:nil)}
+    private var oneBlank:Bool {original.isEmpty != new.isEmpty}
+    var body:some View {
+        VStack(alignment:.leading,spacing:9) {
+            HStack {
+                Text(orbitText("Metin farkı","Text diff")).workType(18,WorkInk.white,.bold)
+                Spacer()
+                if rows != nil {
+                    WorkButton(orbitText("Düzenle","Edit"),symbol:"pencil"){rows=nil}
+                } else {
+                    Picker(orbitText("Mod","Mode"),selection:$words) {
+                        Text(orbitText("Satır","Lines")).tag(false)
+                        Text(orbitText("Sözcük","Words")).tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize().widgetInput()
+                }
+            }
+            if let rows {WorkDiffRows(rows:rows)}
+            else {
+                HStack(spacing:7) {
+                    editor(orbitText("Önce","Before"),$original)
+                    editor(orbitText("Sonra","After"),$new)
+                }
+                if oneBlank {
+                    Toggle(orbitText("Boş alanı boş metin say","Treat the blank field as empty text"),isOn:$blank)
+                        .widgetInput()
+                }
+                if exceeded {
+                    Text(orbitText("En çok 1.600 satır veya sözcük ve 128 KB.","Up to 1,600 lines or words and 128 KB."))
+                        .workType(13,WorkInk.ember)
+                }
+                HStack {
+                    WorkButton(orbitText("Karşılaştır","Compare"),WorkInk.ice,symbol:"arrow.left.arrow.right"){
+                        request=UUID()
+                    }
+                    .disabled((original.isEmpty && new.isEmpty) || (oneBlank && !blank))
+                    Spacer()
+                    if request != nil {ProgressView().controlSize(.small)}
+                    WorkButton(orbitText("Sil","Clear"),symbol:"trash",iconOnly:true){
+                        original="";new="";blank=false;exceeded=false
+                    }
+                }
+            }
+        }
+        .disabled(request != nil)
+        .onChange(of:oneBlank){_,_ in blank=false}
+        .onChange(of:[original,new]){_,_ in exceeded=false}
+        .task(id:request){
+            guard let token=request else{return}
+            let before=original,after=new,split=words
+            let diff=await Task.detached(priority:.userInitiated){WorkDiff.compare(before,after,words:split)}.value
+            guard !Task.isCancelled,request==token else{return}
+            request=nil
+            exceeded=diff==nil
+            rows=diff
+        }
+        .onDisappear{request=nil}
+    }
+    private func editor(_ label:String,_ text:Binding<String>)->some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(label).workType(13,WorkInk.gray)
+            TextEditor(text:text).font(.system(size:14,design:.monospaced))
+                .scrollContentBackground(.hidden).widgetInput().padding(6)
+                .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
+                .accessibilityLabel(label)
+        }
+    }
+}
+
+struct WorkDiffRows:View {
+    let rows:[WorkDiff]
+    @State private var index=0
+    @State private var all=false
+    var body:some View {
+        let starts=WorkDiff.changes(rows)
+        ScrollViewReader {reader in
+            VStack(alignment:.leading,spacing:9) {
+                HStack {
+                    Text(starts.isEmpty ? orbitText("Fark yok","No differences"):
+                            "\(index+1) / \(starts.count)"+orbitText(" fark",starts.count==1 ? " change":" changes")).workType(15,WorkInk.mint,.semibold)
+                            .monospacedDigit().workReading(index)
+                    Spacer()
+                    Toggle(orbitText("Tümünü göster","Show all"),isOn:$all).widgetInput()
+                }
+                ScrollView {
+                    LazyVStack(alignment:.leading,spacing:4) {
+                        ForEach(rows.filter{all || $0.change != 0}){row in
+                            let color:Color=row.change==0 ? WorkInk.gray:row.change>0 ? WorkInk.mint:WorkInk.pink
+                            HStack(alignment:.top) {
+                                Text(row.change==0 ? "·":row.change>0 ? "+":"−").foregroundStyle(color)
+                                Text(row.token.isEmpty ? "↵":row.token).textSelection(.enabled).widgetInput()
+                                    .foregroundStyle(WorkInk.white)
+                                Spacer(minLength:0)
+                            }
+                            .font(.system(size:14,design:.monospaced)).padding(7)
+                            .background(color.opacity(starts.indices.contains(index) && starts[index]==row.id ? 0.21:0.09),
+                                        in:RoundedRectangle(cornerRadius:9))
+                            .id(row.id)
+                        }
+                    }.padding(.trailing,6)
+                }.widgetInput(scrollOnly:true)
+                if !starts.isEmpty {
+                    HStack(spacing:9) {
+                        Text("+\(rows.filter{$0.change>0}.count)").workType(15,WorkInk.mint)
+                        Text("−\(rows.filter{$0.change<0}.count)").workType(15,WorkInk.pink)
+                        Spacer()
+                        WorkButton(orbitText("Sonraki fark","Next change"),symbol:"chevron.down"){
+                            index=(index+1)%starts.count
+                            reader.scrollTo(starts[index],anchor:.top)
+                        }.disabled(starts.count<2)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// A temporary assertion, never a change to the user's energy preferences.
 final class WorkAssertion: ObservableObject {
     static let choices = [15,30,60,120,300,0]

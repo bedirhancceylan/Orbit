@@ -14,9 +14,9 @@ macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
 Kart uzak depoya bağlanmaz. Uzak dalla ilgili sayılar varsa yerel referanslara dayanır. **Kısmi sonuç** uyarısı gördüğünde tüm değişikliklerin listelendiğini varsayma.
 
-## Mac’ine soru sor
+## Sistem çıktısını izle
 
-**Sistem komutları** kartı dokuz soruyla açılır. Örneğin **macOS sürümü**’ne tıklayınca `sw_vers` bir kez çalışır ve yanıt kartta büyük olarak görünür. Başka bir soru için karttaki ada tıkla. Üç nokta menüsünde komutun tam çıktısı ve 5, 15 veya 60 saniyelik tekrar var. Tekrarı **Çalıştır** ile başlat, **Durdur** ile bitir. Kart yalnızca önceden belirlenmiş dokuz salt okunur komutu çalıştırır.
+**Sistem komutları** kartında **Komut seç**’e tıkla. Örneğin `sw_vers` ile macOS sürümünü görebilirsin. **Elle**’yi seçip **Çalıştır**’a tıklarsan komut bir kez çalışır. Tekrar için 5, 15 veya 60 saniyeyi seç. **Durdur** ile bitir. Kart yalnızca önceden belirlenmiş dokuz salt okunur komutu çalıştırır.
 
 ## Çöp Sepeti’ni kontrol et
 
