@@ -66,7 +66,7 @@ Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü k
 
 **Günlük kullanım.** Analog, dijital, kartlı, kelime ve dünya saatleri, geri sayım, dönem ilerlemesi, takvim, görevler, notlar, okuma listesi, dosya ve uygulama kısayolları, fotoğraf ve metin sayacı bulunur. Nefes ve su takibi yereldir. Sistem kartları CPU, bellek ve Orbit’in çalışma ortamını barındıran diskle ilgili ölçümler gösterir. Ay evresi yaklaşık hesaplanır. Küp ve yıldız animasyonlarını duraklatabilirsin.
 
-**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, metindeki ilk farkı bulma, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz.
+**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz.
 
 Şehir, birim, renk, tarih ve hedef gibi seçimler kartın üstünde açılır. **Esc** veya **Vazgeç** hiçbir şeyi değiştirmeden geri döner.
 

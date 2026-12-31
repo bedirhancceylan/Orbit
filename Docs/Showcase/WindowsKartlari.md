@@ -79,7 +79,7 @@ Raf en fazla 500 yerel yol tutar. Dosyayı taşıdıysan yeni konumundan tekrar 
 
 <img src="assets/windows-kartlari/metin-farki.png" width="286" alt="Karşılaştırılan metinlerde sekizinci satırdaki değer 12’den 16’ya değişmiş."> <img src="assets/windows-kartlari/unix-zamani.png" width="286" alt="1798545144 saniye, UTC+03:00 saat diliminde 29 Aralık 2026 saat 14:52:24’e karşılık geliyor.">
 
-- **Metin karşılaştır** kartında iki sürümü ayrı alanlara yaz. İlk farkın satırını ve karakter konumunu kontrol et.
+- **Metin karşılaştır** kartında iki sürümü ayrı alanlara yaz. Oklarla farkları sırayla gez. Kart satırı ve karakter konumunu yazar, iki alanı aynı yere kaydırır.
 - **Metin kodlama** ile kısa bir UTF-8 metni Base64 veya URL form biçimine dönüştür. Sonucu kontrol edip kopyala.
 - **Unix zamanı** için birimi kontrol et. `1798545144` saniye ile `1798545144000` milisaniye aynı anı gösterir. Yerel saat bilgisayarının saat dilimine bağlıdır.
 - **SHA-256 özeti** için örneğin bir indirme dosyasını seç. Özeti kopyalayıp yayımlanan değerle karşılaştır. Tek başına bu değer dosyanın güvenli olduğunu göstermez.

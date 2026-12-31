@@ -327,8 +327,6 @@ final class Strings {
         labels.put("Metin sayacı","Text counter");
         labels.put("Metin çok uzun.","Text too long.");
         labels.put("Metinler aynı","Texts match");
-        labels.put("İlk fark · Satır 1 · Karakter 22","First difference · Line 1 · Character 22");
-        labels.put("İlk fark · Satır","First difference · Line");
         labels.put("Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.","Existing data is safe. Check your local application data folder.");
         labels.put("Mola","Break");
         labels.put("Molada","On a break");
@@ -550,6 +548,7 @@ final class Strings {
         labels.put("yarın","tomorrow");
         labels.put("· Favorilerden çıkar","· Remove favorite");
         labels.put("· Favorilere ekle","· Add favorite");
+        labels.put("Karakter","Character");
         labels.put("· Masaüstüne ekle","· Add to desktop");
         labels.put("Çakışan kilitsiz kartlar geçici olarak kayacak.","Unlocked cards will shift temporarily.");
         labels.put("Çalma süresi","Ring duration");
@@ -638,6 +637,11 @@ final class Strings {
         labels.put("Alan","Area");
         labels.put("Veri","Data");
         labels.put("Fotoğraf seç","Choose a photo");
+        labels.put("Tek fark","One difference");
+        labels.put("Fark","Difference");
+        labels.put("Satır","Line");
+        labels.put("Önceki fark","Previous difference");
+        labels.put("Sonraki fark","Next difference");
         labels.put("İlk metin","First text");
         labels.put("İmza veya özel oturum alanı doğrulanamadı.","Can’t verify signature or session.");
         labels.put("İptal","Cancel");

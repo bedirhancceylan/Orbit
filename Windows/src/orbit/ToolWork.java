@@ -121,39 +121,46 @@ final class ToolWork {
         if(c.preview)return null;
         var picked=Tools.files(c,title,false,kinds);return picked.length==0?null:picked[0];
     }
-    record Difference(int offset,int line,int character){}
-    static Difference firstDifference(String x,String y){
-        int offset=0,line=1,character=1;
-        while(offset<Math.min(x.length(),y.length())){
-            int point=x.codePointAt(offset);
-            if(point!=y.codePointAt(offset))break;
-            if(point=='\n')line++;
-            offset+=Character.charCount(point);character++;
-        }
-        return x.length()==offset&&y.length()==offset?null:new Difference(offset,line,character);
+    private static void mark(JTextArea field,int from,int to,boolean current){
+        try{field.getHighlighter().addHighlight(from,to,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(current?new Color(0xb4546e):new Color(0x5e3244)));}
+        catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
     }
-    private static void mark(JTextArea field,String value,Difference diff){
-        var highlights=field.getHighlighter();highlights.removeAllHighlights();
-        if(diff==null||diff.offset>=value.length())return;
+    private static void show(JTextArea field,int place){
         try{
-            int end=diff.offset+Character.charCount(value.codePointAt(diff.offset));
-            highlights.addHighlight(diff.offset,end,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(0x93465b)));
+            var line=field.modelToView2D(Math.min(place,field.getDocument().getLength()));
+            if(line!=null)field.scrollRectToVisible(new Rectangle((int)line.getX(),(int)line.getY()-14,40,(int)line.getHeight()+28));
         }catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
     }
     private static void compare(Card c){
         JTextArea a=area(c.preview?"func next() { return 24 }":"","İlk metin"),b=area(c.preview?"func next() { return 54 }":"","İkinci metin");
         Ui.accessible(a,"İlk metin");Ui.accessible(b,"İkinci metin");
         for(var t:new JTextArea[]{a,b})t.setFont(CardStyle.mono(14));
-        JLabel diff=result("İki metni yapıştır",13,faint);
-        c.head("Metin karşılaştır",null);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
-        Runnable update=()->{
-            String x=a.getText(),y=b.getText();
-            Difference d=firstDifference(x,y);mark(a,x,d);mark(b,y,d);
-            diff.setForeground(d==null?green:coral);
-            diff.setText(d==null?(x.isEmpty()?Ui.t("İki metni yapıştır"):Ui.t("Metinler aynı")):
-                Ui.t("İlk fark   ·   Satır ")+d.line+Ui.t("   ·   Karakter ")+d.character);
+        JLabel diff=result("İki metni yapıştır",13,faint);int[] at={0};
+        var found=new ArrayList<TextDiff.Change>();var ways=grid(1,2);
+        Runnable paint=()->{
+            for(var field:new JTextArea[]{a,b})field.getHighlighter().removeAllHighlights();
+            for(int i=0;i<found.size();i++){
+                var change=found.get(i);mark(a,change.fromA(),change.toA(),i==at[0]);mark(b,change.fromB(),change.toB(),i==at[0]);
+            }
+            boolean empty=a.getText().isEmpty()&&b.getText().isEmpty();
+            ways.setVisible(found.size()>1);diff.setForeground(empty?faint:found.isEmpty()?green:coral);
+            if(found.isEmpty()){diff.setText(Ui.t(empty?"İki metni yapıştır":"Metinler aynı"));return;}
+            var change=found.get(at[0]);
+            diff.setText((found.size()==1?Ui.t("Tek fark"):Ui.t("Fark ")+(at[0]+1)+" / "+found.size())+
+                "  ·  "+Ui.t("Satır ")+change.lineA()+"  ·  "+Ui.t("Karakter ")+change.character());
         };
-        Ui.on(c,update);listen(a,update);listen(b,update);if(c.preview)update.run();
+        java.util.function.IntConsumer go=step->{
+            if(found.isEmpty())return;
+            at[0]=Math.floorMod(at[0]+step,found.size());paint.run();
+            show(a,found.get(at[0]).fromA());show(b,found.get(at[0]).fromB());
+        };
+        ways.add(small("Yukarı","Önceki fark",()->go.accept(-1)));ways.add(small("Aşağı","Sonraki fark",()->go.accept(1)));
+        var top=panel(new BorderLayout());top.add(text("Metin karşılaştır",15,white));top.add(ways,BorderLayout.EAST);top.setPreferredSize(new Dimension(240,30));
+        c.top(top);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
+        Runnable update=()->{
+            found.clear();found.addAll(TextDiff.changes(a.getText(),b.getText()));at[0]=0;paint.run();
+        };
+        Ui.on(c,paint);listen(a,update);listen(b,update);update.run();
     }
     private static void color(Card c){
         JLabel val=center("",23,white),rgb=center("",14,faint);

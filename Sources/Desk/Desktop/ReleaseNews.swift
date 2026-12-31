@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Windows’ta Metin karşılaştır bütün farkları buluyor, oklarla birinden diğerine geçiyorsun | On Windows, Compare text finds every difference and the arrows take you from one to the next
     Windows’ta şehir, renk, birim ve tarih kartın üstünde seçiliyor, listeden kaldırdığını Geri al ile geri getirebiliyorsun | On Windows you choose cities, colors, units and dates on the card itself, and Undo brings back what you removed from a list
     Mac’te yanıt vermeyen tek bir simge artık diğer dosya ve uygulama simgelerini bekletmiyor | On the Mac, a single icon that does not answer no longer keeps the other file and app icons waiting
     Mac’te güncelleme artık yarıda kalmıyor. Yeniden açılınca eski sürüm gelirse bu sürümü bir kez Orbit.dmg ile kur, sonrakiler Orbit içinden kurulur | Updates on the Mac no longer stop halfway. If the old version comes back, install this one once from Orbit.dmg, later ones install inside Orbit
