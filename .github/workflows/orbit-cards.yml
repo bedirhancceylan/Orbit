@@ -47,21 +47,11 @@ jobs:
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         run: bash .github/cards.sh 150 CardStateTests
-      # The Intel Mac reads much slower than the other one. The test writes
-      # every card to cards.log, so only a card that hangs ends the step.
-      - name: Read the Turkish words on every card
+      - name: Read the words on every card
         if: always()
-        timeout-minutes: 12
+        timeout-minutes: 7
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
-          ORBIT_CARD_PART: tr
-        run: bash .github/cards.sh 330 CardLanguageTests
-      - name: Read the English words on every card
-        if: always()
-        timeout-minutes: 12
-        env:
-          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
-          ORBIT_CARD_PART: en
         run: bash .github/cards.sh 330 CardLanguageTests
       - name: Draw the sheets
         if: always()

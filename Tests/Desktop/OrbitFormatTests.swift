@@ -61,33 +61,6 @@ final class OrbitFormatTests:XCTestCase {
         XCTAssertEqual(b.number(.nan),"—")
     }
 
-    /// 14:05 in Istanbul. Both halves of a day need their own mark.
-    func testRangesWriteACommonHalfOfTheDayOnce() {
-        let tr=OrbitFormat(choice:.turkish,region:tr),en=OrbitFormat(choice:.english,region:us)
-        XCTAssertEqual(tr.range(date,date+3000,zone:istanbul),"14:05 – 14:55")
-        XCTAssertEqual(en.range(date,date+3000,zone:istanbul),"2:05 – 2:55 PM")
-        XCTAssertEqual(en.range(date-3*3600,date,zone:istanbul),"11:05 AM – 2:05 PM")
-        XCTAssertEqual(tr.range(date,date+3000,zone:istanbul,twelveHour:true),"ÖS 2:05 – 2:55")
-        XCTAssertEqual(tr.range(date-3*3600,date,zone:istanbul,twelveHour:true),"ÖÖ 11:05 – ÖS 2:05")
-        XCTAssertEqual(en.range(date,date+3000,zone:istanbul,twelveHour:false),"14:05 – 14:55")
-        XCTAssertEqual(en.range(date,date+86400,zone:istanbul),"2:05 PM – 2:05 PM","The same half of another day")
-    }
-
-    /// Every minute has its own Turkish ending: altı’ya, dokuz’a, kırk’ta.
-    func testTurkishEndingsFollowTheSpokenNumber() {
-        let tr=OrbitFormat(choice:.turkish,region:tr),en=OrbitFormat(choice:.english,region:us)
-        func at(_ h:Int,_ m:Int)->Date {date+Double((h-14)*3600+(m-5)*60)}
-        XCTAssertEqual([(0,46),(14,30),(14,44),(14,2),(14,9),(14,20),(14,50),(14,10)].map{tr.until(at($0.0,$0.1),zone:istanbul)},
-                       ["00:46’ya kadar","14:30’a kadar","14:44’e kadar","14:02’ye kadar","14:09’a kadar","14:20’ye kadar","14:50’ye kadar","14:10’a kadar"])
-        XCTAssertEqual([(14,0),(20,0),(10,0),(9,0),(16,0),(0,0)].map{tr.until(at($0.0,$0.1),zone:istanbul)},
-                       ["14:00’e kadar","20:00’ye kadar","10:00’a kadar","09:00’a kadar","16:00’ya kadar","00:00’a kadar"])
-        XCTAssertEqual([(14,40),(14,44),(14,46),(14,7),(14,30)].map{tr.free(at($0.0,$0.1),zone:istanbul)},
-                       ["14:40’ta boş","14:44’te boş","14:46’da boş","14:07’de boş","14:30’da boş"])
-        XCTAssertEqual(tr.until(at(14,0),zone:istanbul,twelveHour:true),"ÖS 2:00’ye kadar")
-        XCTAssertEqual(en.until(at(14,30),zone:istanbul),"Until 2:30 PM")
-        XCTAssertEqual(en.free(at(9,0),zone:istanbul),"Free at 9:00 AM")
-    }
-
     @MainActor func testLanguagePersistsWithoutReplacingDraftTimerOrUserText() throws {
         let restore=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=restore}

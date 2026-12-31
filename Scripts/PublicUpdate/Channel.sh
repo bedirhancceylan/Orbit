@@ -33,7 +33,6 @@ PYTHON
 if [[ $digest_only == 1 ]]; then printf '%s\n' "$digest"; exit 0; fi
 [[ "$digest" == "${ORBIT_RELEASE_DIGEST:-}" ]] || { echo "Release asset mismatch." >&2; exit 3; }
 
-since=0
 current() {
     local head tags prior
     # A rerun can have the same main SHA as a newer successful dispatch.
@@ -42,7 +41,6 @@ current() {
     while IFS= read -r prior; do
         if [[ "$prior" =~ ^orbit-mac-([1-9][0-9]{0,9})$ ]]; then
             (( ORBIT_BUILD_NUMBER > BASH_REMATCH[1] )) || return 1
-            if (( BASH_REMATCH[1] > since )); then since="${BASH_REMATCH[1]}"; fi
         fi
     done <<< "$tags"
     head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" || return 1
@@ -52,9 +50,6 @@ current || { echo "Superseded or unable to verify main." >&2; exit 4; }
 # gh creates a draft, uploads all files, then publishes. An interrupted
 # upload must never change the feed consumed by installed applications.
 notes=(--generate-notes)
-# Other releases of this repository, like the count of installations, never
-# become the beginning of the list of changes.
-if (( since > 0 )); then notes+=(--notes-start-tag "orbit-mac-$since"); fi
 news="$(bash "$(dirname "$0")/News.sh")" && notes+=(--notes "$news") || echo "Published without the list of changes." >&2
 gh release create "$tag" "${assets[@]}" --draft --repo "$GITHUB_REPOSITORY" \
     --target "$GITHUB_SHA" --title "Orbit · $ORBIT_BUILD_NUMBER" "${notes[@]}"

@@ -19,7 +19,7 @@ enum BatteryMood: Int, Comparable {
     /// Short enough for one line on every card.
     var call: String? {
         switch self {
-        case .urgent: return orbitText("Acil şarj et", "Charge now")
+        case .urgent: return orbitText("Hemen şarj et", "Charge now")
         case .closing: return orbitText("Mac birazdan kapanacak", "This Mac will shut down soon")
         case .calm, .low: return nil
         }

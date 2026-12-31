@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.*;
 import java.util.*;
-import java.util.stream.Stream;
 
 /** Millisecond precision. Ticks observe the clock without modifying saved state. */
 final class TimeModel {
@@ -109,13 +108,8 @@ final class TimeModel {
     boolean done() {return done;}
     boolean active() {return running || (!done && carried>0);}
     int phase() {return phase;}
-    /** Names the work from this moment on. The time before keeps its topic and the
-     * deadline stays. Other capital letters are the same topic, so they end nothing. */
-    void rename(String label,long now){
-        boolean split=running&&studying()&&!StudyTopics.id(StudyTopics.named(label)).equals(StudyTopics.id(StudyTopics.named(topic())));
-        if(split)stop(now);
-        data.setProperty("time.label",label);
-        if(split){start(now);store();}
+    String displayTopic(){
+        return focus&&data.getProperty("time.label","").isBlank()?Ui.t("Odak"):topic();
     }
     String stage() {return studying()?"Odak":phase==7?"Uzun mola":"Mola";}
     List<Long> laps() {return Collections.unmodifiableList(laps);}
@@ -244,8 +238,6 @@ final class TimeHistory {
     private final NavigableMap<Long,List<Entry>> ending=new TreeMap<>();
     private long earliest=Long.MAX_VALUE;
     private boolean readError,recheck;
-    private StudyTopics.Palette colors;
-    private List<Entry> open=List.of();
 
     TimeHistory(Path directory) {
         path=directory==null ? null:directory.resolve("focus-history.tsv");
@@ -269,7 +261,6 @@ final class TimeHistory {
     }
     private boolean index(Entry entry){
         if(entries.putIfAbsent(entry.id(),entry)!=null)return false;
-        colors=null;
         earliest=Math.min(earliest,entry.from());
         ending.computeIfAbsent(entry.to(),k->new ArrayList<>()).add(entry);
         return true;
@@ -279,31 +270,12 @@ final class TimeHistory {
     List<Entry> endingAfter(long start){
         return ending.tailMap(start,false).values().stream().flatMap(Collection::stream).toList();
     }
-    /** Topics studied last, the newest spelling of each. */
     List<String> recent() {
-        var names=new LinkedHashMap<String,String>();
-        for (Entry e:entries.values()) {
-            String topic=StudyTopics.named(e.topic());
-            if (topic!=null) {names.remove(StudyTopics.key(topic));names.put(StudyTopics.key(topic),topic);}
-        }
-        ArrayList<String> list=new ArrayList<>(names.values());
+        LinkedHashSet<String> names=new LinkedHashSet<>();
+        for (Entry e:entries.values()) {names.remove(e.topic());names.add(e.topic());}
+        ArrayList<String> list=new ArrayList<>(names);
         Collections.reverse(list);
-        return list;
-    }
-    /** Replays every interval, so a topic has the same colour after each start.
-     * Made once per change of the rows or of a running topic, not once per second. */
-    StudyTopics.Palette palette(Collection<TimeModel> live,long now){
-        var running=new ArrayList<Entry>();
-        for(var clock:live){
-            var e=clock.activeEntry(now);
-            if(e!=null&&!contains(e.id()))running.add(new Entry(e.id(),e.from(),e.from(),e.topic()));
-        }
-        if(colors==null||!running.equals(open)){
-            open=running;
-            colors=new StudyTopics.Palette(Stream.concat(entries.values().stream(),running.stream())
-                .map(e->new Rhythm.Span(e.from(),e.to(),e.topic())).toList());
-        }
-        return colors;
+        return list.subList(0,Math.min(20,list.size()));
     }
     boolean warning() {return readError || !pending.isEmpty();}
     boolean unreadable(){return readError;}
@@ -327,7 +299,7 @@ final class TimeHistory {
     }
     private void forgetPending(Entry item){
         if(!pending.remove(item.id()))return;
-        var old=entries.remove(item.id());colors=null;
+        var old=entries.remove(item.id());
         var rows=ending.get(old.to());rows.remove(old);if(rows.isEmpty())ending.remove(old.to());
         if(earliest==old.from())earliest=entries.values().stream().mapToLong(Entry::from).min().orElse(Long.MAX_VALUE);
     }
@@ -406,5 +378,20 @@ final class TimeHistory {
             }
         } catch (IOException | SecurityException ignored) { recheck=true; }
         return pending.isEmpty();
+    }
+    Map<String,Long> totals(LocalDate day,ZoneId zone,Collection<TimeModel> live,long now) {
+        long start=day.atStartOfDay(zone).toInstant().toEpochMilli();
+        long end=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        var result=new TreeMap<String,Long>();
+        for (Entry entry:entries.values()) add(result,entry,start,end);
+        for (TimeModel model:live) {
+            Entry entry=model.activeEntry(now);
+            if (entry!=null && !entries.containsKey(entry.id())) add(result,entry,start,end);
+        }
+        return result;
+    }
+    private static void add(Map<String,Long> result,Entry e,long start,long end) {
+        long duration=Math.min(end,e.to())-Math.max(start,e.from());
+        if (duration>0) result.merge(e.topic(),duration,Long::sum);
     }
 }
