@@ -24,7 +24,7 @@ public final class Sheet {
         for(int i=0;i<keys.size();i++)heights[i/cols]=Math.max(heights[i/cols],Cards.size(keys.get(i)).height);
         int total=16;for(int h:heights)total+=h+34;
         var image=new BufferedImage((int)((cols*336+16)*S),(int)(total*S),BufferedImage.TYPE_INT_RGB);
-        var g=image.createGraphics();Cards.quality(g);g.scale(S,S);g.setColor(new Color(0x4a5260));g.fillRect(0,0,9999,9999);
+        var g=image.createGraphics();Cards.quality(g);if(Boolean.getBoolean("orbit.fractional"))g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);g.scale(S,S);g.setColor(new Color(0x4a5260));g.fillRect(0,0,9999,9999);
         int y=16;
         for(int row=0;row<rows;row++){
             for(int col=0;col<cols&&row*cols+col<keys.size();col++){
