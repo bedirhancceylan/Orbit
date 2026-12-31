@@ -34,7 +34,6 @@ struct LegacyFace: View {
         case .air, .pollen, .weather, .radar: PlaceTool(tile: tile)
         case .currencies, .stocks, .crypto: MoneySource(tile: tile)
         case .football: FootballTile(tile: tile)
-        default: SourceTile(tile: tile)
         }
     }
 
