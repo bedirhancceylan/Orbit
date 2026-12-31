@@ -17,9 +17,9 @@ final class WorkCommandTests:XCTestCase {
     @MainActor func testExplicitCommandsAndUnknownTrashState() {
         XCTAssertEqual(WorkLocalCommand.allCases.count,9)
         XCTAssertNil(WorkLocalCommand(rawValue:"cal | date"))
-        XCTAssertNil(WorkTrash.number(ok:false,text:"0"))
-        XCTAssertNil(WorkTrash.number(ok:true,text:"-1"))
-        XCTAssertEqual(WorkTrash.number(ok:true,text:"0\n"),0)
-        XCTAssertEqual(WorkTrash.number(ok:true,text:"12"),12)
+        XCTAssertNil(TrashCount.number(ok:false,text:"0"))
+        XCTAssertNil(TrashCount.number(ok:true,text:"-1"))
+        XCTAssertEqual(TrashCount.number(ok:true,text:"0\n"),0)
+        XCTAssertEqual(TrashCount.number(ok:true,text:"12"),12)
     }
 }

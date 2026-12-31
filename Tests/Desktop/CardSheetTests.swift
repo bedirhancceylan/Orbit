@@ -25,6 +25,13 @@ final class CardSheetTests:XCTestCase {
         defer {window.contentView=nil;window.close()}
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until:.now+settle)
+        // Icons come from a service of the Mac. A slow one gets time, a dead one five seconds.
+        if FileIcons.busy {
+            let limit=Date.now+5
+            while FileIcons.busy,Date.now<limit {RunLoop.main.run(until:.now+0.02)}
+            // The last one still fades in.
+            RunLoop.main.run(until:.now+0.3)
+        }
         host.layoutSubtreeIfNeeded()
         let bitmap=try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(size.width*scale),pixelsHigh:Int(size.height*scale),
             bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0))

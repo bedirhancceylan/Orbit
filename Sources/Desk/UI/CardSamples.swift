@@ -13,13 +13,14 @@ enum CardSamples {
         case .note:return items([orbitText("Sergi afişini bitir.\nBaskı için iki renk seç.\n\nCuma: provayı al.",
                                            "Finish the poster.\nPick two colors for print.\n\nFriday: collect the proof."),
                                  orbitText("Kütüphane","Library")])
-        case .reading:return items(["https://example.org/"+orbitText("gun-isiginda-renk","color-in-daylight"),
-                                    "https://example.com/"+orbitText("kent-cizimleri","city-sketches")])
+        case .reading:return items(["https://example.org/"+orbitText("g%C3%BCn-%C4%B1%C5%9F%C4%B1%C4%9F%C4%B1nda-renk","color-in-daylight"),
+                                    "https://example.com/"+orbitText("kent-%C3%A7izimleri","city-sketches")])
+        case .web:return ["publicSource":"https://example.org/"]
         case .shortcut:return items([orbitText("Odak","Focus"),orbitText("Akşam","Evening"),
                                      orbitText("Not al","Note"),orbitText("Sunum","Present")])
         case .home:return items([orbitText("Gece","Night"),orbitText("Masa lambası","Desk lamp"),
                                  orbitText("Perdeler","Curtains"),orbitText("Film","Movie")])
-        case .apps:return items(["Calendar","Notes","Music"].map{"/System/Applications/\($0).app"})
+        case .apps:return items(["Calendar","Notes","Music","Mail","Maps","Photos"].map(app))
         case .dropZone:return items([orbitText("Taslak.pdf","Draft.pdf"),orbitText("Deney.csv","Data.csv"),
                                      orbitText("Kıyı.jpg","Coast.jpg")].map{"/"+$0})
         case .folder:return ["source":orbitText("/Stüdyo","/Studio")]
@@ -27,6 +28,9 @@ enum CardSamples {
         default:return [:]
         }
     }
+    private static func app(_ name:String)->String {"/System/Applications/\(name).app"}
+    /// Two of the apps above are open, so that the mark explains itself.
+    static var running:Set<String> {[app("Notes"),app("Music")]}
     private static func items(_ list:[String])->[String:String] {
         guard let data=try? JSONEncoder().encode(list) else{return [:]}
         return ["workItems":String(decoding:data,as:UTF8.self)]
@@ -40,6 +44,7 @@ enum CardSamples {
         list.update([.init(path:source+orbitText("/Sunum.pdf","/Slides.pdf"),size:4_200_000),
                      .init(path:source+"/Atlas.png",size:1_860_000),
                      .init(path:source+orbitText("/Notlar.txt","/Notes.txt"),size:3_100)],source:source)
+        list.newPaths=[source+"/Atlas.png"]
         return list
     }
     static var clipboard:WorkClipboardHistory {
@@ -50,8 +55,11 @@ enum CardSamples {
         for (i,text) in texts.enumerated() {_=history.receive(text,at:i+1,blocked:false)}
         return history
     }
-    static var diff:[WorkDiff]? {
-        WorkDiff.compare("let columns = 2\nlet size = 12\nlet gap = 8","let columns = 2\nlet size = 16\nlet gap = 8",words:false)
+    static var diff:WorkDiffResult? {
+        WorkDiffResult.compare(orbitText("Buluşma salı 14.00\nYer: B salonu\nSunumu Ece yapacak\nSüre: bir saat",
+                                         "Meet Tuesday 2:00\nRoom B\nEce presents\nLength: one hour"),
+                               orbitText("Buluşma salı 15.30\nYer: B salonu\nSunumu Ece yapacak\nSüre: iki saat",
+                                         "Meet Tuesday 3:30\nRoom B\nEce presents\nLength: two hours"),words:false)
     }
     static var git:WorkStatus {
         WorkStatus("""
@@ -82,7 +90,7 @@ enum CardSamples {
     31
     """
     static func reminders(now:Date = .now,calendar:Calendar = .current)->[WorkReminderItem] {
-        func due(_ day:Int,_ hour:Int,_ minute:Int)->DateComponents? {
+        func due(_ day:Int,_ hour:Int?=nil,_ minute:Int?=nil)->DateComponents? {
             calendar.date(byAdding:.day,value:day,to:now).map {
                 var parts=calendar.dateComponents([.year,.month,.day],from:$0)
                 parts.hour=hour
@@ -93,7 +101,11 @@ enum CardSamples {
         let list=orbitText("Kişisel","Personal")
         return [.init(id:"1",title:orbitText("Kitabı iade et","Return the book"),due:due(1,16,0),list:list,priority:1,readOnly:false),
                 .init(id:"2",title:orbitText("Çiçekleri sula","Water the plants"),due:due(1,18,30),list:list,priority:0,readOnly:false),
-                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false)]
+                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false),
+                .init(id:"4",title:orbitText("Diş hekimini ara","Call the dentist"),due:due(6),list:list,priority:0,readOnly:false)]
+    }
+    static var revenueRead:Date {
+        Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:19,minute:11)) ?? .distantPast
     }
     static var revenue:LocalRevenue {
         let calendar=Calendar(identifier:.gregorian)
@@ -145,15 +157,13 @@ enum CardSamples {
                 session.finish(token,kind:kind,response:result,error:nil,date:now.addingTimeInterval(Double(step-23)*300),period:5)
             }
             return session
-        case .web:
-            session.start("https://example.org/",web:true)
-            return session
         default:
             session.start("https://example.org/feed")
             result.feedTitle=orbitText("Kampüs Bülteni","Campus Bulletin")
             result.entries=[entry("Kış sergisi kapılarını açtı","Winter exhibit opens today",days:0),
                             entry("Yeni dönem takvimi","New term calendar",days:1),
-                            entry("Kütüphane saatleri","Library hours",days:3)]
+                            entry("Kütüphane saatleri","Library hours",days:3),
+                            entry("Spor salonu kayıtları açıldı","Gym sign-up opens",days:5)]
         }
         if let token=session.id {
             session.finish(token,kind:kind,response:result,error:nil,date:now,period:5)
@@ -215,7 +225,7 @@ struct ExamplePage:View {
     var body:some View {
         VStack(alignment:.leading,spacing:9) {
             if let photo=CardSamples.photo {
-                Image(decorative:photo,scale:1).resizable().scaledToFill().frame(height:104).clipped()
+                Image(decorative:photo,scale:1).resizable().scaledToFill().frame(height:150).clipped()
             }
             VStack(alignment:.leading,spacing:5) {
                 Text(orbitText("Kıyı atölyesi","Coast studio")).font(.system(size:20,weight:.bold,design:.serif))

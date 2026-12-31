@@ -13,12 +13,18 @@ enum FinanceTone {
         case .unchanged: return .rgb(0xa6cdff)
         }
     }
-    var deep: Color {
+    /// The same colour as text, dark enough for the light finish.
+    var ink: Color {
+        let light: Int, dark: Int
         switch self {
-        case .positive: return .rgb(0x12bca7)
-        case .negative: return .rgb(0xfb536e)
-        case .unchanged: return .rgb(0x6f97ec)
+        case .positive: (dark, light) = (0x6df8be, 0x096b58)
+        case .negative: (dark, light) = (0xff8c95, 0xb3303f)
+        case .unchanged: (dark, light) = (0xa6cdff, 0x2f5f9e)
         }
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let value = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            return NSColor(srgbRed: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255, blue: CGFloat(value & 255) / 255, alpha: 1)
+        })
     }
     var symbol: String {
         switch self {
@@ -82,73 +88,41 @@ struct FinanceTrace: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            let box = CGRect(x: 1, y: 5, width: size.width - 9, height: size.height - 10)
+            // Room on every side for the last dot while it grows.
+            let box = CGRect(x: 2, y: 7, width: size.width - 9, height: size.height - 14)
             let runs = Self.runs(samples, in: box, timeline: timeline, continuous: continuous)
             guard let end = runs.last?.last else { return }
-            let bright = tone.bright, dark = tone.deep
-            let pulse = sin(phase * .pi)
-            let radius: CGFloat = min(2.1, max(0.6, box.width / CGFloat(samples.count) * 0.38))
-            var line = Path(), area = Path()
+            let color = tone.bright
+            func disc(_ center: CGPoint, _ radius: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+            }
             for (index, run) in runs.enumerated() {
                 guard let first = run.first, let last = run.last else { continue }
-                if run.count == 1 {
-                    if index != runs.count - 1 {
-                        let rect = CGRect(x: first.x - radius, y: first.y - radius,
-                                          width: radius * 2, height: radius * 2)
-                        context.fill(Path(ellipseIn: rect), with: .color(bright.opacity(0.90)))
-                    }
+                guard run.count > 1 else {
+                    if index != runs.count - 1 { context.fill(disc(first, min(2.5, max(0.8, box.width / CGFloat(samples.count) * 0.38))), with: .color(color)) }
                     continue
                 }
-                // Each fill and its clipped hatching stop at this segment's last tick.
-                line.move(to: first)
-                area.move(to: first)
-                for point in run.dropFirst() {
-                    line.addLine(to: point)
-                    area.addLine(to: point)
-                }
-                area.addLine(to: CGPoint(x: last.x, y: box.maxY))
-                area.addLine(to: CGPoint(x: first.x, y: box.maxY))
+                // The area ends at the last sample of this run.
+                var line = Path()
+                line.addLines(run)
+                var area = line
+                area.addLine(to: CGPoint(x: last.x, y: size.height))
+                area.addLine(to: CGPoint(x: first.x, y: size.height))
                 area.closeSubpath()
+                context.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.28), color.opacity(0)]),
+                                                         startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             }
-            if !line.isEmpty {
-                context.fill(area, with: .linearGradient(
-                    Gradient(colors: [bright.opacity(0.46), dark.opacity(0.19), dark.opacity(0)]),
-                    startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)))
-                var ruled = context
-                ruled.clip(to: area)
-                var hatching = Path()
-                for x in stride(from: box.minX, through: box.maxX, by: 3.5) {
-                    hatching.move(to: CGPoint(x: x, y: box.minY))
-                    hatching.addLine(to: CGPoint(x: x, y: box.maxY))
-                }
-                ruled.stroke(hatching, with: .linearGradient(
-                    Gradient(colors: [bright.opacity(0.32), bright.opacity(0)]),
-                    startPoint: .zero, endPoint: CGPoint(x: 0, y: box.maxY)), lineWidth: 0.6)
-                let cap: CGLineCap = continuous ? .round : .butt
-                let stroke = StrokeStyle(lineWidth: 2.05, lineCap: cap, lineJoin: .round)
-                context.stroke(line, with: .color(dark.opacity(0.13)),
-                               style: StrokeStyle(lineWidth: 5, lineCap: cap, lineJoin: .round))
-                context.stroke(line, with: .linearGradient(Gradient(colors: [dark, bright, bright]),
-                    startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0)), style: stroke)
-            }
-            func disc(_ radius: CGFloat) -> Path {
-                Path(ellipseIn: CGRect(x: end.x-radius, y: end.y-radius, width: radius*2, height: radius*2))
-            }
-            context.fill(disc(6.3 + CGFloat(pulse) * 1.6), with: .color(bright.opacity(0.18 + pulse * 0.18)))
-            context.fill(disc(3.3), with: .color(bright))
-            context.fill(disc(1.5), with: .color(.white.opacity(0.9)))
+            let radius = 4 + 2 * CGFloat(sin(phase * .pi))
+            context.fill(disc(end, radius), with: .color(.white))
+            context.stroke(disc(end, radius), with: .color(color), lineWidth: 2)
         }.accessibilityHidden(true)
     }
 }
 
 /// A minted denomination sign, not a rate history. ECB data is a single snapshot.
-struct FinanceCoin: View, Animatable {
+struct FinanceCoin: View {
     let code: String
-    var phase: Double
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
 
     private var metal: (pale: Color, body: Color, edge: Color, stamp: Color) {
         switch code {
@@ -196,14 +170,8 @@ struct FinanceCoin: View, Animatable {
                 context.stroke(disc(r - 4), with: .linearGradient(
                     Gradient(colors: [alloy.stamp.opacity(0.68), alloy.pale]), startPoint: light, endPoint: shade),
                     lineWidth: 0.9)
-                let x = CGFloat(phase) * (size.width + 80) - 40
-                if phase > 0.001 && phase < 0.999 {
-                    context.fill(disc(r), with: .linearGradient(
-                        Gradient(colors: [.clear, .white.opacity(0.74), .clear]),
-                        startPoint: CGPoint(x: x - 12, y: 21), endPoint: CGPoint(x: x + 12, y: 33)))
-                }
             }
-            Text(verbatim: sign).font(.system(size: code == "CHF" ? 22 : 31, weight: .bold, design: .rounded))
+            Text(verbatim: sign).font(.system(size: code == "CHF" ? 25 : 35, weight: .bold, design: .rounded))
                 .foregroundStyle(alloy.stamp).shadow(color: alloy.pale, radius: 0.5, y: 1).offset(y: -1)
         }.accessibilityHidden(true).allowsHitTesting(false)
     }

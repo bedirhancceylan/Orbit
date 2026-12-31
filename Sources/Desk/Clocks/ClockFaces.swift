@@ -9,7 +9,7 @@ extension ClockTile {
             VStack(alignment:.leading,spacing:12) {
                 Text(orbitText("Saat biçimi","Clock style")).font(.headline)
                 Toggle(orbitText("12 saat","12-hour time"),isOn:option("12h",twelveHour ? 1:0))
-                if tile.kind != .simpleClock {Toggle(orbitText("Saniye","Seconds"),isOn:option("seconds",1))}
+                Toggle(orbitText("Saniye","Seconds"),isOn:option("seconds",1))
                 if tile.kind == .clock {Toggle(orbitText("Kadran","Dial"),isOn:option("dial",1))}
             }.toggleStyle(.switch).clockPanel(width:235)
         }
@@ -37,24 +37,6 @@ extension ClockTile {
                 ClockRail(fraction:ClockMath.progress(.day,now),tint:C.gold,count:24)
                     .frame(height:8).padding(.top,4)
             }
-        }
-    }
-    func simple(_ now:Date)->some View {
-        let index=ClockTypeChoice.index(tile.options["design"])
-        let designs:[Font.Design]=[.rounded,.serif,.monospaced,.default]
-        let weight:[Font.Weight]=[.ultraLight,.light,.medium,.heavy]
-        let title=orbitText("Yazı biçimini değiştir","Change typeface")
-        return Button {
-            tile.options["design"]=String((index+1)%16)
-        } label:{
-            Text(time(now)).font(.system(size:101,weight:weight[index/4],design:designs[index%4]))
-                .tracking(-3).lineLimit(1).minimumScaleFactor(0.4).monospacedDigit()
-                .contentTransition(moving ? .numericText():.identity)
-                .animation(moving ? .easeOut(duration:0.18):nil,value:time(now))
-                .frame(maxWidth:.infinity).frame(height:120).contentShape(Rectangle())
-        }.help(title)
-        .contextMenu {
-            Button(orbitText("Varsayılana dön","Restore default")) {tile.options["design"]=nil}
         }
     }
     func flip(_ now:Date)->some View {
@@ -111,14 +93,6 @@ extension ClockTile {
                 }
             }.frame(height:10).accessibilityHidden(true)
         }.padding(.horizontal,4)
-    }
-}
-
-enum ClockTypeChoice {
-    static func index(_ raw:String?)->Int {
-        guard let raw else{return 0}
-        guard let index=Int(raw),(0..<16).contains(index) else{return 11}
-        return index
     }
 }
 

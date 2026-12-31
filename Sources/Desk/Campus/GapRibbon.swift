@@ -58,11 +58,12 @@ struct GapRibbon:View {
         Group {
             if mode == .still {
                 picture(at:0,emphasis:pulse)
+            } else if mode == .playing && shift == nil && !dragging {
+                bars(picture(at:0,emphasis:0))
             } else if motion {
-                // Leave the cadence to the display except in Low Power Mode.
                 // Build calendar ranges once per model update, outside the frame callback.
                 let strip=picture(at:0,emphasis:0)
-                TimelineView(.animation(minimumInterval:lowPower ? 1.0/30:nil)) { _ in
+                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.drift,saving:lowPower))) { _ in
                     frame(strip,at:uptime)
                 }
                 .onAppear {lowPower=ProcessInfo.processInfo.isLowPowerModeEnabled}
@@ -81,6 +82,11 @@ struct GapRibbon:View {
             shift=Shift(start:t,from:original,to:current)
         }
         .onChange(of:ready) {_,_ in shift=nil}
+        .task(id:shift?.start) {
+            guard shift != nil else {return}
+            do {try await Task.sleep(for:.milliseconds(180))} catch {return}
+            shift=nil
+        }
         .onChange(of:mode,initial:true) {_,new in
             guard new != .still || last != nil else {return}
             let t=uptime
@@ -100,6 +106,24 @@ struct GapRibbon:View {
                 glint=nil
             }
         }
+    }
+
+    /// The wave runs by itself. Only a new minute or another plan paints anything.
+    private func bars(_ strip:OrbitGapRibbon) -> some View {
+        var under=strip,over=strip
+        under.part = .under
+        over.part = .over
+        let t=uptime
+        return ZStack(alignment:.topLeading) {
+            under
+            if let chosen=strip.selection {
+                OrbitGapBars(shape:.init(start:OrbitGapRibbon.x(chosen.lowerBound),end:OrbitGapRibbon.x(chosen.upperBound),ready:ready),
+                             passed:strip.spans.filter{!$0.isEmpty}.map{OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound)},
+                             elapsed:wave.seconds(at:t),uptime:t)
+                    .frame(width:280,height:44).offset(x:6)
+            }
+            over
+        }.accessibilityHidden(true).allowsHitTesting(false)
     }
 
     private func frame(_ strip:OrbitGapRibbon,at time:Double) -> OrbitGapRibbon {

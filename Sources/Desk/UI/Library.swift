@@ -26,10 +26,14 @@ struct LegacyFace: View {
         case .battery, .energy, .system, .temperature, .devices, .cameraMic, .network, .disks, .ports, .timeMachine, .activity, .appTime, .speedTest, .audio, .servers:
             SystemTile(tile: tile)
         case .mac, .landscape, .hourglass, .concert: IslandTile(tile: tile)
-        case .github, .pulls, .uptime, .web, .news: DevSourceTile(tile: tile)
+        case .github, .pulls, .news: DevListTile(tile: tile)
+        case .uptime: DevUptimeTile(tile: tile)
+        case .web: DevWebTile(tile: tile)
         case .aiLimits: LimitsFace(tile:tile)
         case .revenue, .mirror: LocalTile(tile: tile)
-        default: SourceTile(tile: tile)
+        case .air, .pollen, .weather, .radar: PlaceTool(tile: tile)
+        case .currencies, .stocks, .crypto: MoneySource(tile: tile)
+        case .football: FootballTile(tile: tile)
         }
     }
 
@@ -52,5 +56,6 @@ struct LegacyFace: View {
             .shadow(color: tile.finish == .clear ? .black.opacity(0.65) : .clear, radius: 2, y: 1)
             .environment(\.colorScheme, tile.finish == .pearl ? .light : .dark)
             .tint(tile.tint)
+            .workMotion(tile).environment(\.workWide, tile.kind.widgetSize == .wide)
     }
 }

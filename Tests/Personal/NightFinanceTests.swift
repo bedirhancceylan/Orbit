@@ -2,16 +2,13 @@ import XCTest
 @testable import Desk
 
 final class NightFinanceTests: XCTestCase {
-    func testFormatUsesTheSelectedLanguage() {
-        let tr = FinanceFormat(english: false), en = FinanceFormat(english: true)
-        XCTAssertEqual(tr.number(1.1389, places: 4), "1,1389")
-        XCTAssertEqual(en.number(1.1389, places: 4), "1.1389")
-        XCTAssertEqual(tr.change(-1.22), "−%1,22")
-        XCTAssertEqual(en.change(3.84), "+3.84%")
-        XCTAssertEqual(tr.price(222.22, unit: "USD"), "$222,22")
-        XCTAssertEqual(en.price(211.4, unit: "USD"), "$211.40")
-        XCTAssertFalse(en.change(0).contains("+"))
-        XCTAssertFalse(en.price(0.000001, unit: "USD") == "$0.00")
+    @MainActor func testFormatUsesTheSelectedLanguage() {
+        let tr = OrbitFormat(choice: .turkish), en = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
+        XCTAssertEqual(PersonalPrice.steps(222.22, unit: "USD", tr).full, "$222,22")
+        XCTAssertEqual(PersonalPrice.steps(211.4, unit: "USD", en).full, "$211.40")
+        XCTAssertEqual(PersonalPrice.steps(1_043_250, unit: "TRY", tr).whole, "₺1.043.250")
+        XCTAssertEqual(PersonalPrice.steps(99.5, unit: "SEK", tr).full, "99,50 SEK")
+        XCTAssertNotEqual(PersonalPrice.steps(0.000001, unit: "USD", en).full, "$0.00")
     }
 
     @MainActor func testDrawingPreservesTheObservations() {
@@ -68,7 +65,7 @@ final class NightFinanceTests: XCTestCase {
         XCTAssertEqual(quote, original)
         XCTAssertEqual(quote.price, 17)
         XCTAssertEqual(quote.percent, -15, accuracy: 1e-8)
-        XCTAssertEqual(FinanceFormat(english: false).change(quote.percent), "−%15,00")
+        XCTAssertEqual(MoneyText.change(quote.percent, OrbitFormat(choice: .turkish)), "−%15,00")
         XCTAssertEqual(FinanceTone(percent: quote.percent).symbol, "arrow.down.right")
         let frame = CGRect(x: 5, y: 10, width: 180, height: 60)
         let runs = FinanceTrace.runs(quote.samples, in: frame, timeline: quote.timeline)
