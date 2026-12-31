@@ -278,7 +278,11 @@ final class TaskList {
                 if(leaving){
                     footer.add(text("Yarım kalan tur silinsin mi? Geçmişin korunur.",13,faint),BorderLayout.NORTH);
                     footer.add(grid(1,2,button("Vazgeç",this::escape),button("Turu sil",()->{leaving=false;focus.discard();})));
-                }else footer.add(row(text("Kayıt doğrulanamadı.",14,coral),button("Turu bırak",()->{leaving=true;controls();})));
+                }else{
+                    var words=text(focus.again()?"Süre kaydedilemedi.":"Kayıt doğrulanamadı.",14,coral);var leave=button("Turu bırak",()->{leaving=true;controls();});
+                    if(focus.again()){footer.add(words,BorderLayout.NORTH);footer.add(grid(1,2,leave,button("Tekrar dene",focus::retry)));}
+                    else footer.add(row(words,leave));
+                }
             }else{
                 String saved=focus.recovered()==focus.worked()&&focus.recovered()>0
                     ?Ui.t("%s Odak olarak kaydedildi.").formatted(workedTime()):workedTime()+Ui.t(" kaydedildi");
