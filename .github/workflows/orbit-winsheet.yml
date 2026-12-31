@@ -20,7 +20,9 @@ jobs:
           & "$java\javac" -encoding UTF-8 -nowarn -d "$env:RUNNER_TEMP\out" $files
           if (Test-Path Windows/resources) { Copy-Item Windows/resources/* "$env:RUNNER_TEMP\out" -Recurse -Force }
           $env:LOCALAPPDATA = "$env:RUNNER_TEMP\data"; New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
-          & "$java\java" "-Dfile.encoding=UTF-8" -cp "$env:RUNNER_TEMP\out" orbit.Sheet "$env:RUNNER_TEMP\sheets"
+          foreach ($scale in '1.0', '1.5') {
+            & "$java\java" "-Dfile.encoding=UTF-8" "-Dsun.java2d.uiScale=$scale" -cp "$env:RUNNER_TEMP\out" orbit.Sheet "$env:RUNNER_TEMP\sheets\$scale"
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

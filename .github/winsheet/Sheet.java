@@ -10,10 +10,13 @@ import javax.swing.*;
 
 /** Every card of the catalog in its real size, with examples and as a new card. */
 public final class Sheet {
-    static final double S=1.5;
+    /** The scale of the display, so that words are measured the way a real window does it. */
+    static final double S=GraphicsEnvironment.isHeadless()?1:GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration().getDefaultTransform().getScaleX();
     static void draw(Graphics2D g,JComponent surface,int x,int y,Dimension size){
-        surface.setSize(size);Cards.layout(surface);Cards.layout(surface);
+        var window=new JWindow();window.setLayout(null);window.add(surface);window.setBounds(-4000,-4000,size.width,size.height);window.addNotify();
+        surface.setBounds(0,0,size.width,size.height);Cards.layout(surface);Cards.layout(surface);
         var c=(Graphics2D)g.create(x,y,size.width,size.height);Cards.quality(c);surface.printAll(c);c.dispose();
+        window.remove(surface);window.dispose();
     }
     static void page(Path target,String name,List<String> keys,boolean live)throws Exception{
         int cols=4,rows=(keys.size()+cols-1)/cols;
@@ -40,7 +43,7 @@ public final class Sheet {
     public static void main(String[] args)throws Exception{
         Path target=Files.createDirectories(Path.of(args[0]));
         var keys=new ArrayList<>(Ink.catalog);keys.sort(Comparator.comparingInt(k->Cards.size(k).height));
-        System.out.println(keys.size()+" cards, "+System.getProperty("os.name")+", "+CardStyle.font(Font.PLAIN,12).getFamily());
+        System.out.println("scale "+S+", "+keys.size()+" cards, "+System.getProperty("os.name")+", "+CardStyle.font(Font.PLAIN,12).getFamily());
         for(Ui.Mode mode:List.of(Ui.Mode.TR,Ui.Mode.EN))SwingUtilities.invokeAndWait(()->{
             try{
                 Ui.activate(mode);
