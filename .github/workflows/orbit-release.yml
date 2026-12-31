@@ -39,8 +39,7 @@ jobs:
     if: github.repository == 'bedirhancceylan/Orbit' && github.ref == 'refs/heads/main' && vars.ORBIT_RELEASE_ENABLED == 'true'
     # Use a separate hosted Mac pool on retry. Both build the same universal app.
     runs-on: ${{ github.run_attempt == 1 && 'macos-26-intel' || 'macos-26' }}
-    # A busy Intel Mac needs almost twice as long as a free one.
-    timeout-minutes: 90
+    timeout-minutes: 50
     environment: orbit-release
     outputs:
       release_digest: ${{ steps.sign.outputs.release_digest }}

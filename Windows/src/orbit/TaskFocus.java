@@ -138,8 +138,6 @@ final class TaskFocus {
         if(index==row)detach();
         else if(index<row)row--;
     }
-    /** The inverse for a row that came back above the attached one. */
-    void returned(int index){if(row>=0&&index<=row)row++;}
     void detach(){
         row=-1;
         if(stage==Stage.DRAFT){stage=Stage.LIST;redraw.run();}

@@ -1,7 +1,7 @@
 # Tries a change on GitHub's own Macs and Windows before it reaches main.
 # Read-only. It never signs, publishes or changes a release. Marks in the
 # commit title ask for more: [intel] adds an Intel Mac, [intel only] and [27]
-# replace the Mac, [sheets], [words] and [package] add steps, [windows] and
+# replace the Mac, [sheets], [guide], [ruler], [words] and [package] add steps, [windows] and
 # [windows only] try Windows.
 name: Orbit check
 on:
@@ -30,20 +30,36 @@ jobs:
       - name: Build the tests
         run: swift build --build-tests --build-system native -j 3
       - name: Run every test
-        timeout-minutes: 12
-        run: swift test --build-system native --skip-build
+        timeout-minutes: 14
+        # A test that never returns leaves its call stack in the log.
+        run: bash .github/cards.sh 600 .
       - name: Draw the states of single cards
         if: always()
-        timeout-minutes: 6
+        timeout-minutes: 14
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
-        run: bash .github/cards.sh 260 "Card(State|Guide)Tests"
+        run: bash .github/cards.sh 780 "Card(State|Guide)Tests"
       - name: Draw the sheets
         if: always() && contains(github.event.head_commit.message, '[sheets]')
         timeout-minutes: 14
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
         run: bash .github/cards.sh 480 CardSheetTests/testExportCatalogueAndDesktopPairs
+      - name: Draw every card for the guides
+        if: always() && contains(github.event.head_commit.message, '[guide]')
+        timeout-minutes: 14
+        env:
+          ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
+        run: bash .github/cards.sh 780 CardGalleryPictureTests
+      - name: Measure every card as a real window
+        if: always() && contains(github.event.head_commit.message, '[ruler]')
+        timeout-minutes: 16
+        env:
+          ORBIT_RULER: ${{ runner.temp }}/sheets/ruler
+          ORBIT_SECOND_DISPLAY: ${{ runner.temp }}/second-display
+        run: |
+          xcrun clang -fobjc-arc -Wno-everything -framework Foundation -framework CoreGraphics .github/measure/SecondDisplay.m -o "$ORBIT_SECOND_DISPLAY"
+          bash .github/cards.sh 840 CardRulerTests
       - name: Read the Turkish words on every card
         if: always() && contains(github.event.head_commit.message, '[words]')
         timeout-minutes: 12

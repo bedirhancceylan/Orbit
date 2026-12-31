@@ -536,16 +536,20 @@ final class WindowsDesktop implements AWTEventListener {
         popup.addSeparator();
         entry.accept(Ui.t("Kartı kaldır…"),()->{
             TaskFocus task=TaskFocus.from(t.view);
-            boolean lost=task!=null&&task.unverified(),study=!lost&&(task!=null&&task.occupied()||TimeCards.removeActive(t.view));
-            CardSheet.ask(t.surface,"Kart kaldırılsın mı?",lost?"Bu karttaki doğrulanamayan tur silinir. Kayıtlı geçmişin korunur.":
-                study?"Geçen çalışma süresi önce kaydedilir.":"Kart ve ayarları bu masaüstünden kalkar.",study?"Bitir ve kaldır":"Kaldır",()->{
-                if(!tiles.containsValue(t))return;
-                if(study&&(task!=null?!task.finish():!TimeCards.closeStudy(t.view))){
-                    CardSheet.tell(t.surface,"Süre kaydedilemedi","Kart yerinde kaldı. Tekrar dene.");return;
+            if(task!=null&&task.unverified()){
+                String[] options={Ui.t("Kartı kaldır"),Ui.t("Vazgeç")};
+                if(JOptionPane.showOptionDialog(t.window,Ui.t("Bu karttaki doğrulanamayan tur silinecek. Kayıtlı geçmişin korunur."),"Orbit",
+                        JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,options,options[1])!=0)return;
+            }else if(task!=null&&task.occupied()||TimeCards.removeActive(t.view)){
+                String[] options={Ui.t("Bitir ve kaldır"),Ui.t("Vazgeç")};
+                if(JOptionPane.showOptionDialog(t.window,Ui.t("Onayladığında geçen çalışma süresi kaydedilecek."),"Orbit",
+                        JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,options,options[1])!=0)return;
+                if(task!=null?!task.finish():!TimeCards.closeStudy(t.view)){
+                    JOptionPane.showMessageDialog(t.window,Ui.t("Süre kaydedilemedi. Tekrar dene."),"Orbit",JOptionPane.WARNING_MESSAGE);return;
                 }
-                tiles.remove(t.window);owner.board.items.remove(t.data);selection.remove(t);undo=null;
-                Cards.dispose(t.data.kind,t.view);t.window.dispose();reflow();owner.changed();owner.gallery.refresh();
-            });
+            }else if(JOptionPane.showConfirmDialog(t.window,Ui.t("Bu kart ve ayarları kaldırılsın mı?"),"Orbit",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+            tiles.remove(t.window);owner.board.items.remove(t.data);selection.remove(t);undo=null;
+            Cards.dispose(t.data.kind,t.view);t.window.dispose();reflow();owner.changed();owner.gallery.refresh();
         });
         popup.show(e.getComponent(),e.getX(),e.getY());
     }

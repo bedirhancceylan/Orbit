@@ -44,7 +44,7 @@ public final class TaskPositionTest {
     }
     private static void buttons(java.awt.Container root,List<JButton> out){
         for(var child:root.getComponents()){
-            if(child instanceof JButton b&&
+            if(child instanceof JButton b&&b.getText().equals("×")&&
                     Ui.t("Listeden kaldır").equals(b.getAccessibleContext().getAccessibleName()))out.add(b);
             if(child instanceof java.awt.Container nested)buttons(nested,out);
         }
