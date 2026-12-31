@@ -196,7 +196,7 @@ extension ClockTile {
                 Text(offsets ?? orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
             } else {
                 Spacer()
-                let up=sky.elevation(city.lat,city.lon)>0
+                let up=sky.staysUp(city.lat,city.lon)
                 Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
                     .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
                 Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
