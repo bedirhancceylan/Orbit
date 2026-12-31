@@ -328,7 +328,8 @@ extension CampusPlan {
         let seconds=leave.timeIntervalSince(date)
         let stamp=CampusClock.format(leave,CampusClock.istanbul.isDate(leave,inSameDayAs:date) ? "HH:mm":"d MMM HH:mm")
         let remaining=seconds>0 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):trip.headline
-        return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true,note:trip.remark)
+        return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true,
+                        note:trip.remark ?? trip.departures.first.map(CampusPlan.Window.departs))
     }
 }
 private struct InkShuttle:View {

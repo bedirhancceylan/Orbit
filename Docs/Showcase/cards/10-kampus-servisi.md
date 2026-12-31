@@ -10,7 +10,7 @@ Sabancı Üniversitesi için hattını ve yönünü seç. Yürüme süreni ve g�
 
 ### Ne zaman yola çıkmalısın?
 
-Örneğin servis 18.30’da kalkacaksa, 8 dakika yürüyüş ve 5 dakika güvenlik payıyla çıkışın 18.17 olur. Saat 18.05’te gördüğün **12 dk**, yola çıkmana kalan süredir. Saat 18.22’den sonra 8 dakikalık yürüyüş yetmez. Kart 19.30 seferine geçer ve 18.30 için geç olduğunu söyler. Klasik kart ile Ink kartı aynı çıkış anını kullanır. Gün için sefer yoksa ya da tarife dönemi bittiyse kart geçerli bir kalkış göstermez.
+Örneğin servis 18.30’da kalkacaksa, 8 dakika yürüyüş ve 5 dakika güvenlik payıyla çıkışın 18.17 olur. Saat 18.05’te gördüğün **12 dk**, yola çıkmana kalan süredir. Güzergâhın yanındaki **18.17** çıkış saatin, **Sefer 18.30** tarifedeki kalkıştır. Saat 18.22’den sonra 8 dakikalık yürüyüş yetmez. Kart 19.30 seferine geçer ve 18.30 için geç olduğunu söyler. Klasik kart ile Ink kartı aynı çıkış anını kullanır. Gün için sefer yoksa ya da tarife dönemi bittiyse kart geçerli bir kalkış göstermez.
 
 [Tarife dönemi ve bildirimler](../../Campus.md)
 
