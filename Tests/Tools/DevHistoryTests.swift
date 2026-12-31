@@ -97,6 +97,26 @@ final class DevHistoryTests:XCTestCase {
         XCTAssertNil(session.comparison.previous)
         XCTAssertNil(session.result)
     }
+    func testAFailedRefreshKeepsWhatIsKnown() throws {
+        var session=DevSession()
+        session.start("demo/sample")
+        session.finish(try XCTUnwrap(session.id),kind:.github,response:page([1,2]),error:nil,date:stamp,period:1)
+        session.refresh()
+        session.finish(try XCTUnwrap(session.id),kind:.github,response:nil,error:.init(cause:.offline),date:stamp+60,period:1)
+        XCTAssertEqual(session.result?.entries.count,2)
+        XCTAssertEqual(session.updated,stamp)
+        XCTAssertEqual(session.failure?.cause,.offline)
+        XCTAssertFalse(session.busy)
+        // Only the list failed: the old rows stay and so does their time.
+        var partial=DevService.Result()
+        partial.listError = .init(cause:.limited)
+        session.refresh()
+        XCTAssertNil(session.failure)
+        session.finish(try XCTUnwrap(session.id),kind:.github,response:partial,error:nil,date:stamp+120,period:1)
+        XCTAssertEqual(session.result?.entries.count,2)
+        XCTAssertEqual(session.result?.listError?.cause,.limited)
+        XCTAssertEqual(session.updated,stamp)
+    }
     func testWebsiteHistoryGapsTimeoutAndStop() throws {
         var session=DevSession()
         session.start("https://example.test/")
