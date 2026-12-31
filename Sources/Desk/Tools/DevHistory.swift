@@ -88,15 +88,15 @@ struct DevSession {
     private(set) var failure:DevFailure?
     private(set) var updated:Date?
     private(set) var busy=false
-    mutating func start(_ source:String,web:Bool=false) {
+    mutating func start(_ source:String) {
         self=Self()
         self.source=source
-        refresh(web:web)
+        refresh()
     }
-    mutating func refresh(web:Bool=false) {
+    mutating func refresh() {
         guard !busy,!source.isEmpty else{return}
         id=UUID()
-        busy = !web
+        busy=true
         failure=nil
     }
     mutating func stop() {self=Self()}

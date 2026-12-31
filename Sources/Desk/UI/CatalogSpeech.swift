@@ -260,8 +260,8 @@ enum CatalogSpeech {
             return orbitText("example.org, Kıyı atölyesi. Suluboya ile kıyı çizimleri.",
                              "example.org, Coast studio. Coastal sketches in watercolor.")
         case "tool.github":
-            return orbitText("studio/atlas, main dalı. 128 yıldız, 16 fork. 37 numaralı Harita kontrastı.",
-                             "studio/atlas, main branch. 128 stars and 16 forks. Number 37, Improve map contrast.")
+            return orbitText("studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı.",
+                             "studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast.")
         case "tool.git":
             return orbitText("feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.",
                              "On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.")
@@ -278,8 +278,8 @@ enum CatalogSpeech {
             return orbitText("Üç görevden biri tamamlandı. Sırada CC ve TM notlarını bitirmek var.",
                              "One of three tasks complete. Next, finish the CC and TM notes.")
         case "tool.reminders":
-            return orbitText("Üç anımsatıcı. Yarın 16.00’da kitabı iade et, 18.30’da çiçekleri sula.",
-                             "Three reminders. Tomorrow, return the book at 4 PM and water the plants at 6:30 PM.")
+            return orbitText("Dört anımsatıcı. Sıradaki, yarın 16.00’da kitabı iade et. 18.30’da çiçekleri sula.",
+                             "Four reminders. Next, return the book tomorrow at 4 PM. Water the plants at 6:30 PM.")
         case "tool.apps":
             return orbitText("Altı uygulama. Calendar, Notes, Music, Mail, Maps ve Photos.",
                              "Six apps. Calendar, Notes, Music, Mail, Maps and Photos.")
@@ -311,8 +311,8 @@ enum CatalogSpeech {
             return orbitText("Mac’in pili yüzde 87 ve şarj oluyor. Kulaklığın pili yüzde 72, farenin pili yüzde 58.",
                              "Mac battery at 87 percent and charging. Headphone battery at 72 percent and mouse battery at 58 percent.")
         case "tool.news":
-            return orbitText("Kampüs Bülteni. Kış sergisi kapılarını açtı. Yeni dönem takvimi. Kütüphane saatleri.",
-                             "Campus Bulletin. Winter exhibit opens today. New term calendar. Library hours.")
+            return orbitText("Kampüs Bülteni. Kış sergisi kapılarını açtı. Yeni dönem takvimi. Kütüphane saatleri. Spor salonu kayıtları açıldı.",
+                             "Campus Bulletin. Winter exhibit opens today. New term calendar. Library hours. Gym sign-up opens.")
         case "tool.simpleClock":
             return orbitText("Saat ","") + OrbitFormat.current.time(date) + "."
         case "tool.note":
@@ -325,8 +325,8 @@ enum CatalogSpeech {
             return orbitText("12 öğe.",
                              "12 items.")
         case "tool.pulls":
-            return orbitText("studio/atlas. 48 numaralı Hafta görünümü açık. 46 numaralı Saat dilimi taslak.",
-                             "studio/atlas. Number 48, Week view, is open. Number 46, Time zone, is a draft.")
+            return orbitText("studio/atlas. Üç açık PR, ikisi hazır. 48 numaralı Hafta görünümü hazır, 46 numaralı Saat dilimi taslak.",
+                             "studio/atlas. Three open PRs, two of them ready. Number 48, Week view, is ready. Number 46, Time zone, is a draft.")
         case "tool.compare":
             return orbitText("İki fark. Buluşma saati 14.00 yerine 15.30. Süre bir saat yerine iki saat.",
                              "Two changes. The meeting moved from 2:00 to 3:30. The length changed from one hour to two hours.")
