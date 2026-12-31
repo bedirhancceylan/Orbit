@@ -23,7 +23,7 @@ if [[ $1 == api ]]; then
             newer) echo orbit-mac-108 ;;
             duplicate) echo orbit-mac-107 ;;
             advanced) if [[ $(grep -c '^api --paginate' "$LOG") == 2 ]]; then echo orbit-mac-108; fi ;;
-            *) echo orbit-mac-106 ;;
+            *) printf '%s\n' orbit-mac-99 orbit-mac-106 orbit-active-2026 orbit-mac-104 ;;
         esac
         exit 0
     fi
@@ -60,7 +60,9 @@ ln -s "$root/backup" "$root/out/Orbit.dmg"
 if attempt link; then exit 1; fi
 mv -f "$root/backup" "$root/out/Orbit.dmg"
 attempt initial
+if grep -q -- '--notes-start-tag' "$LOG"; then exit 1; fi
 attempt normal
+grep -q '^release create orbit-mac-107 .*--generate-notes --notes-start-tag orbit-mac-106 ' "$LOG"
 grep -q "^release create orbit-mac-107 .*--draft .*--target $GITHUB_SHA" "$LOG"
 grep -q '^release edit orbit-mac-107 .*--draft=false --latest' "$LOG"
 grep -q '^### Yenilikler' <<< "$(sed 's/.*--notes //' "$LOG")"

@@ -119,8 +119,8 @@ struct GapCatalogArtwork:View {
                     .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
                 Spacer(minLength:0)
                 if let slot=plan.slot {
-                    let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):OrbitFormat.current.time(slot.start)
-                    Text(a+" – "+OrbitFormat.current.time(slot.end))
+                    let format=OrbitFormat.current
+                    Text(plan.needsNowLabel ? orbitText("Şimdi","Now")+" – "+format.time(slot.end):format.range(slot.start,slot.end))
                         .font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
                         .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
                         .foregroundStyle(colors.sub)
@@ -133,22 +133,42 @@ struct GapCatalogArtwork:View {
                 .position(x:160,y:76)
             HStack(spacing:8) {
                 HStack(spacing:0) {
-                    Image(systemName:"minus").font(.system(size:14,weight:.medium)).frame(width:36)
-                    Text(OrbitFormat.current.minutes(minutes)).frame(width:68)
-                    Image(systemName:"plus").font(.system(size:14,weight:.medium)).frame(width:36)
-                }.font(.system(size:16,weight:.medium)).monospacedDigit()
-                    .frame(width:140,height:36).background(colors.step,in:Capsule())
-                Spacer(minLength:0)
+                    Image(systemName:"minus").font(.system(size:13,weight:.medium)).frame(width:GapTopicPill.step)
+                    Text(OrbitFormat.current.minutes(minutes)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity)
+                    Image(systemName:"plus").font(.system(size:13,weight:.medium)).frame(width:GapTopicPill.step)
+                }.font(.system(size:15,weight:.medium)).monospacedDigit()
+                    .frame(width:GapTopicPill.stepper,height:36).background(colors.step,in:Capsule())
+                GapTopicPill(topic:"CS 310",slot:1,colors:colors)
                 HStack(spacing:7) {
                     Image(systemName:"play.fill").font(.system(size:13,weight:.semibold))
                     Text(orbitText("Başlat","Start")).font(.system(size:15,weight:.semibold))
-                }.frame(width:119,height:36).foregroundStyle(colors.onInk).background(colors.ink,in:Capsule())
-            }.frame(width:274,height:36).position(x:160,y:131)
+                }.frame(width:GapTopicPill.start,height:36).foregroundStyle(colors.onInk).background(colors.ink,in:Capsule())
+            }.frame(width:280,height:36).position(x:160,y:131)
         }.frame(width:320,height:168).foregroundStyle(colors.text)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
+
+/// What the time is for. Empty is a full answer too, so it only invites.
+struct GapTopicPill:View {
+    /// The row beneath the hours. The name takes what the other two leave.
+    static let stepper:CGFloat=96,step:CGFloat=27,start:CGFloat=84
+    let topic:String?
+    let slot:Int?
+    let colors:GapPalette
+    var body:some View {
+        HStack(spacing:5) {
+            if topic != nil {StudyDot(slot:slot)}
+            else {Image(systemName:"tag").font(.system(size:11,weight:.bold))}
+            Text(topic ?? orbitText("Konu","Topic")).lineLimit(1).minimumScaleFactor(0.84).truncationMode(.tail)
+        }.font(.system(size:13,weight:.semibold)).foregroundStyle(topic == nil ? colors.sub:colors.text)
+            .padding(.horizontal,8).frame(maxWidth:.infinity).frame(height:36)
+            .background(topic == nil ? Color.clear:colors.step,in:Capsule())
+            .overlay(Capsule().strokeBorder(topic == nil ? colors.ruler.opacity(0.7):.clear,style:.init(lineWidth:1,dash:[4,3])))
+            .contentShape(Capsule())
+    }
+}
 
 private struct GapButtonStyle:ButtonStyle {
     func makeBody(configuration:Configuration) -> some View {
@@ -183,6 +203,11 @@ struct InkGapFace:View {
     @State private var changed=false
     @State private var decision:GapEndRequest?
     @State var inspecting=false
+    @State var naming=false
+    @State var topicInput=""
+    /// Return has just named the time. Return again starts it.
+    @State var armed=false
+    @FocusState private var topicFocus:Bool
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
     @FocusState private var primaryFocus:Bool
@@ -243,22 +268,29 @@ struct InkGapFace:View {
     private var warning:Bool {
         unavailable || changeNotice || rush || fit != nil || tile.gapRun?.departureLost==true
     }
+    private var topic:String? {tile.gapTopic(at:now)}
+    private func slot(_ topic:String?)->Int? {desk.focus.palette().preview(topic,at:now)}
+    /// A session with several topics is edited in the history, part by part.
+    private var nameable:Bool {
+        // A save in the background must not take the field away while a person types.
+        if finished {return desk.saveIssue==nil && !tile.timer.ringing && entry?.hasTopicHistory==false}
+        return decision==nil && (tile.timer.running || tile.timer.paused)
+    }
     private var twelveHour:Bool {OrbitFormat.current.usesTwelveHour(tile.options["12h"])}
     private func time(_ date:Date)->String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
+    private func range(_ start:Date,_ end:Date)->String {OrbitFormat.current.range(start,end,twelveHour:twelveHour)}
     private var title:String {
         if finished {
             return outcome?.title ?? orbitText("Tur bitti","Session complete")
         }
         if tile.timer.paused {return orbitText("Duraklatıldı","Paused")}
         if tile.timer.running {
+            if let topic {return topic}
             let total=Int((tile.gapRun?.target ?? Double(tile.timer.activeDuration))/60)
             return orbitText("\(total) dk odak","\(total) min focus")
         }
         if let slot=plan.slot,plan.source == .agenda || plan.limits.departure != nil {
-            if slot.start>now {
-                let value=time(slot.start)
-                return orbitText("\(value)'ta boş","Free at \(value)")
-            }
+            if slot.start>now {return OrbitFormat.current.free(slot.start,twelveHour:twelveHour)}
             return orbitText("\(plan.fullMinutes) dk boş","\(plan.fullMinutes) min free")
         }
         return InkDesign.gap.name
@@ -297,16 +329,14 @@ struct InkGapFace:View {
         if ready && plan.source == .free {return ""}
         if ready,let slot=plan.slot {
             if slot.start>now && plan.needsNowLabel {
-                let value=time(slot.end)
-                return orbitText("\(value)'ye kadar","Until \(value)")
+                return OrbitFormat.current.until(slot.end,twelveHour:twelveHour)
             }
-            let a=plan.needsNowLabel ? orbitText("Şimdi","Now"):time(slot.start)
-            return a+" – "+time(slot.end)
+            if plan.needsNowLabel {return orbitText("Şimdi","Now")+" – "+time(slot.end)}
+            return range(slot.start,slot.end)
         }
         if ready {return orbitText("2 saatte yer yok","No slot in 2 hr")}
         guard let end else {return ""}
-        let value=time(end)
-        return orbitText("\(value)'e kadar","Until \(value)")
+        return OrbitFormat.current.until(end,twelveHour:twelveHour)
     }
 
     var body:some View {
@@ -324,11 +354,11 @@ struct InkGapFace:View {
                         refresh()
                     }
                     visit(counter)
-                }.frame(width:274,height:36).position(x:160,y:131)
+                }.frame(width:280,height:36).position(x:160,y:131)
             } else {
                 header.frame(width:281,height:34).position(x:163.5,y:32)
                 track.position(x:160,y:76)
-                controls.frame(width:274,height:36).position(x:160,y:131)
+                controls.frame(width:280,height:36).position(x:160,y:131)
                 .keyframeAnimator(initialValue:1.0,trigger:reduced ? 0:ready ? 1:tile.timer.paused ? 2:finished ? 3:4) { view,opacity in
                     view.opacity(opacity)
                 } keyframes:{_ in
@@ -348,10 +378,11 @@ struct InkGapFace:View {
             .onChange(of:conflict?.card) { _,value in
                 guard value != nil else {return}
                 typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false
-                inspecting=false;plans=false;changed=false
+                inspecting=false;plans=false;changed=false;naming=false;armed=false
             }
             .onChange(of:tile.timer.phase) { _,_ in
                 if !ready {typing=false;dragging=nil;dragStart=nil;handleFocus=false;keyboardFocus=false}
+                naming=false;armed=false
                 if !tile.timer.paused {decision=nil}
                 if finished {changed=false}
             }
@@ -359,6 +390,7 @@ struct InkGapFace:View {
                 if value=="1" {decision=nil;plans=false}
             }
             .onKeyPress(.escape) {
+                if naming {naming=false;return .handled}
                 if typing {typing=false;numberFocus=false;return .handled}
                 if let decision {cancel(decision);return .handled}
                 return .ignored
@@ -366,16 +398,26 @@ struct InkGapFace:View {
     }
 
     private var header:some View {
-        HStack(spacing:6) {
+        // During a session the end has its place and a long name gives way.
+        let shares=nameable
+        let note=Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
+            .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+            .foregroundStyle(warning ? colors.warning:colors.sub)
+        return HStack(spacing:6) {
+            if tile.timer.running,topic != nil {StudyDot(slot:slot(topic),size:10)}
             Text(title)
                 .font(.system(size:title.count>14 ? 19:22,weight:.semibold)).tracking(-0.35)
-                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(1)
+                .lineLimit(1).minimumScaleFactor(0.77).layoutPriority(shares ? 0:1)
                 .accessibilityHint(intervalDescription).help(intervalDescription)
             Spacer(minLength:0)
             if !status.isEmpty {
-                Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
-                    .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
-                    .foregroundStyle(warning ? colors.warning:colors.sub)
+                if shares {Snug(limit:100) {note}.layoutPriority(1)} else {note}
+            }
+            if nameable {
+                Button {if naming {naming=false} else {name()}} label:{
+                    Image(systemName:topic == nil ? "tag":"tag.fill").font(.system(size:14,weight:.medium))
+                        .frame(width:28,height:32).foregroundStyle(topic == nil ? colors.ink:StudyTopicInk.color(slot(topic))).contentShape(Rectangle())
+                }.accessibilityLabel(topicHint).help(topicHint)
             }
             let plansLabel=orbitText("Plan ekle","Add plans")
             Button {plans.toggle()} label:{
@@ -408,7 +450,7 @@ struct InkGapFace:View {
                     ready:ready,mode:motion,active:keyboardFocus && handleFocus,
                     dragging:dragging != nil,early:outcome?.early==true,detail:details,twelveHour:twelveHour)
                 .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
-            if ready,!typing,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
+            if ready,!typing,!naming,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
                     .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
@@ -440,7 +482,10 @@ struct InkGapFace:View {
                     .background {if visible {Color.clear.widgetInput()}}
                     .position(x:280*edge,y:22)
             }
-            if typing {
+            if naming {
+                // The ruler ends at both sides and must not look out behind the names.
+                recent.frame(width:280,height:39).background(colors.card.padding(.horizontal,-8).padding(.top,-6))
+            } else if typing {
                 HStack(spacing:5) {
                     ForEach([5,15,25,50].filter{$0<=plan.capacity},id:\.self) { value in
                         Button(OrbitFormat.current.minutes(value)) {choose(value)}
@@ -463,7 +508,7 @@ struct InkGapFace:View {
             } else if inspecting,let start,let end {
                 Button {inspecting=false} label:{
                     VStack(spacing:1) {
-                        Text(time(start)+" – "+time(end)).monospacedDigit()
+                        Text(range(start,end)).monospacedDigit()
                         Text(reason).foregroundStyle(colors.sub).lineLimit(1).minimumScaleFactor(0.75)
                     }.font(.system(size:13,weight:.semibold))
                     .frame(width:280,height:39).background(colors.card)
@@ -497,12 +542,14 @@ struct InkGapFace:View {
                     self.decision=nil
                     refresh()
                 }.keyboardShortcut(.defaultAction)
+            } else if naming,ready || nameable {
+                nameRow
             } else if finished {
                 if outcome?.early==true {
                     if desk.gapSaveSettled {caption(orbitText("Kaydedildi","Saved"))}
                     else {Spacer(minLength:0)}
                 } else if let start,let end {
-                    caption(time(start)+" – "+time(end))
+                    caption(range(start,end))
                 } else {Spacer(minLength:0)}
                 primary(orbitText("Yeni aralık","Find time"),enabled:outcome?.early != true || desk.gapSaveSettled) {
                     if tile.timer.ringing {tile.acknowledge()}
@@ -517,7 +564,9 @@ struct InkGapFace:View {
                     primary(orbitText("Planı düzenle","Edit plans")) {plans=true}
                 } else {
                     duration
-                    primary(orbitText("Başlat","Start"),icon:"play.fill",
+                    Button {name()} label:{GapTopicPill(topic:topic,slot:slot(topic),colors:colors)}
+                        .accessibilityLabel(topicHint).help(topic ?? topicHint)
+                    primary(orbitText("Başlat","Start"),icon:"play.fill",width:GapTopicPill.start,
                             enabled:plan.canStart(chosen) && (!typing || typed != nil)) {
                         let selected=chosen
                         if let typed {choose(typed)}
@@ -526,7 +575,7 @@ struct InkGapFace:View {
                         changed = !ok
                         inspecting=false
                         refresh()
-                    }
+                    }.keyboardShortcut(armed && !typing ? .defaultAction:nil)
                 }
             } else {
                 Text(tile.timer.display(at:now)).monospacedDigit().font(.system(size:24,weight:.semibold))
@@ -579,6 +628,70 @@ struct InkGapFace:View {
         changed=false
         refresh()
     }
+    private var topicHint:String {
+        topic.map{orbitText("Konu: ","Topic: ")+$0} ?? orbitText("Ne için çalıştığını yaz","Say what this time is for")
+    }
+    private func name() {
+        if let typed {choose(typed)}
+        topicInput=topic ?? ""
+        typing=false;inspecting=false;plans=false;armed=false
+        naming=true
+    }
+    private func apply(_ text:String) {
+        _=desk.setGapTopic(tile,text)
+        naming=false
+        if ready {
+            armed=true
+            DispatchQueue.main.async {primaryFocus=true}
+        }
+        refresh()
+    }
+    /// Topics that were studied lately, one tap away.
+    private var recent:some View {
+        let names=StudyTopic.suggestions(desk.focus.recentTopics(),typed:topicInput,current:topic)
+        let typed=StudyTopic.named(topicInput),fresh=typed != nil && StudyTopic.id(typed) != StudyTopic.id(topic)
+        return Group {
+            if names.isEmpty,fresh {
+                // A second spelling of a course is visible before it is saved.
+                Text(orbitText("Yeni konu, kendi rengini alır.","A new topic gets its own color."))
+            } else if names.isEmpty,topic == nil {
+                Text(orbitText("Ders, proje ya da istediğin bir ad. Boş bırakabilirsin.","A course, a project or any name. You can leave it empty."))
+            } else {
+                StudyChipRow {
+                    if topic != nil,!fresh {chip(nil)}
+                    ForEach(names,id:\.self) {chip($0)}
+                }
+            }
+        }.font(.system(size:12.5,weight:.medium)).foregroundStyle(colors.sub).lineLimit(2).multilineTextAlignment(.center)
+    }
+    private func chip(_ name:String?)->some View {
+        Button {apply(name ?? "")} label:{
+            HStack(spacing:5) {
+                if let name {
+                    StudyDot(slot:slot(name))
+                    Snug(limit:112) {Text(name).lineLimit(1).truncationMode(.tail)}
+                } else {
+                    Image(systemName:"xmark").font(.system(size:10,weight:.bold))
+                    Text(orbitText("Konusuz","No topic"))
+                }
+            }.font(.system(size:13,weight:.semibold)).fixedSize()
+                .foregroundStyle(colors.text).padding(.horizontal,11).frame(height:34).background(colors.step,in:Capsule()).contentShape(Capsule())
+        }
+    }
+    @ViewBuilder private var nameRow:some View {
+        HStack(spacing:7) {
+            StudyDot(slot:slot(StudyTopic.named(topicInput)),size:9)
+            TextField("",text:$topicInput,prompt:Text("CS 301").foregroundStyle(colors.ruler))
+                .focused($topicFocus).widgetInput().textFieldStyle(.plain).font(.system(size:15,weight:.medium))
+                .onAppear {topicFocus=true}
+                .onSubmit {apply(topicInput)}
+                .onExitCommand {naming=false}
+                .onChange(of:topicInput) {_,text in if text.count>72 {topicInput=String(text.prefix(72))}}
+                .accessibilityLabel(orbitText("Konu","Topic"))
+        }.padding(.horizontal,13).frame(maxWidth:.infinity).frame(height:36).background(colors.step,in:Capsule())
+        primary(orbitText("Tamam","Done"),width:GapTopicPill.start) {apply(topicInput)}
+    }
+
     private var duration:some View {
         HStack(spacing:0) {
             adjust(-1)
@@ -590,34 +703,34 @@ struct InkGapFace:View {
                     .onExitCommand {typing=false}
                     .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}
                     .accessibilityLabel(orbitText("Süre","Duration"))
-                    .foregroundStyle(typed==nil ? colors.warning:colors.text).frame(width:68)
+                    .foregroundStyle(typed==nil ? colors.warning:colors.text).frame(width:GapTopicPill.stepper-2*GapTopicPill.step)
             } else {
                 Button(OrbitFormat.current.minutes(minutes)) {input=String(minutes);typing=true}
-                    .frame(width:68,height:36)
+                    .lineLimit(1).minimumScaleFactor(0.8).frame(width:GapTopicPill.stepper-2*GapTopicPill.step,height:36)
             }
             adjust(1)
-        }.font(.system(size:16,weight:.medium)).monospacedDigit()
-            .frame(width:140,height:36).background(colors.step,in:Capsule())
+        }.font(.system(size:15,weight:.medium)).monospacedDigit()
+            .frame(width:GapTopicPill.stepper,height:36).background(colors.step,in:Capsule())
     }
     private func adjust(_ step:Int) -> some View {
         let enabled=(5...90).contains(chosen+step) && chosen+step<=plan.capacity
         return Button {choose(chosen+step)} label:{
-            Image(systemName:step<0 ? "minus":"plus").font(.system(size:14,weight:.medium))
-                .frame(width:36,height:36).contentShape(Rectangle())
+            Image(systemName:step<0 ? "minus":"plus").font(.system(size:13,weight:.medium))
+                .frame(width:GapTopicPill.step,height:36).contentShape(Rectangle())
                 .foregroundStyle(enabled ? colors.text:colors.ruler)
         }.disabled(!enabled).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
     }
 
-    private func primary(_ text:String,icon:String?=nil,link:Bool=false,enabled:Bool=true,action:@escaping ()->Void) -> some View {
+    private func primary(_ text:String,icon:String?=nil,link:Bool=false,width:CGFloat=119,enabled:Bool=true,action:@escaping ()->Void) -> some View {
         HStack(spacing:0) {
-            Spacer(minLength:0)
+            if width==119 {Spacer(minLength:0)}
             Button(action:action) {
                 HStack(spacing:link ? 4:7) {
                     if let icon {Image(systemName:icon).font(.system(size:13,weight:.semibold))}
                     Text(text).font(.system(size:text.count>13 || (link && text.count>10) ? 13:15,weight:.semibold))
                         .lineLimit(link ? 1:2).minimumScaleFactor(0.84).multilineTextAlignment(.center)
                     if link {Image(systemName:"arrow.up.right").font(.system(size:12,weight:.bold)).accessibilityHidden(true)}
-                }.padding(.horizontal,7).frame(width:119,height:36)
+                }.padding(.horizontal,7).frame(width:width,height:36)
                 .foregroundStyle(enabled ? colors.onInk:colors.sub)
                 .background(enabled ? colors.ink:colors.step,in:Capsule()).contentShape(Capsule())
             }.disabled(!enabled).focused($primaryFocus)

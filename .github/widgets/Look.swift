@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 
-// look PROCESS dump | find TEXT | press TEXT. Prints what accessibility knows
+// look PROCESS dump | find TEXT | press TEXT | show TEXT. Prints what accessibility knows
 // about one process, with places. For a disposable Mac only.
 let arguments = CommandLine.arguments
 guard arguments.count >= 3 else { exit(2) }
@@ -43,6 +43,12 @@ guard let app = NSWorkspace.shared.runningApplications.first(where: {
 let root = AXUIElementCreateApplication(app.processIdentifier)
 AXUIElementSetMessagingTimeout(root, 4)
 switch arguments[2] {
+case "show":
+    let found = walk(root, 0) { element, _ in
+        guard words(element).localizedCaseInsensitiveContains(arguments[3]) else { return false }
+        return AXUIElementPerformAction(element, "AXScrollToVisible" as CFString) == .success
+    }
+    exit(found ? 0 : 4)
 case "find", "press":
     let wanted = arguments[3], press = arguments[2] == "press"
     let found = walk(root, 0) { element, _ in
