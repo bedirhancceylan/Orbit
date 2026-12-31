@@ -1,0 +1,298 @@
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The list behind the apps and the file shelf: what a person put there, what
+/// happened to it last and what can be done with one entry. Only paths are
+/// stored. A file itself is never copied, moved or deleted.
+@MainActor @Observable final class FileList {
+    let tile: Tile
+    /// Entries that fit on one page.
+    let room: Int
+    var page = 0
+    var notice: WorkNotice?
+    /// Not found when someone wanted to open them. They stay marked.
+    var missing = Set<String>()
+    var running = Set<String>()
+    /// Apps that macOS starts at this moment.
+    var opening = Set<String>()
+    /// Added a moment ago. Only these come down onto the shelf.
+    private(set) var arrived = Set<String>()
+    /// Added again although it was there already. Its place shows for a moment.
+    private(set) var pointed: String?
+    /// Counts additions, so that the two marks above end by themselves.
+    private(set) var additions = 0
+    private var names = [String: String]()
+    @ObservationIgnored private var click = SingleClick()
+    private var apps: Bool { tile.kind == .apps }
+
+    init(_ tile: Tile, room: Int) {
+        self.tile = tile
+        self.room = room
+        if tile.showsExample, tile.kind == .apps { running = CardSamples.running }
+    }
+
+    // MARK: Changes
+
+    func choose() {
+        guard !tile.isPreview else { return }
+        add(workChoose(apps ? [.applicationBundle] : [.item], folders: !apps, multiple: true))
+    }
+    func add(_ urls: [URL]) {
+        guard !urls.isEmpty, !tile.isPreview else { return }
+        let old = tile.workItems
+        let new = WorkFileIndex.inserting(urls, into: old, apps: apps)
+        guard new != old else {
+            refuse(urls, old)
+            return
+        }
+        arrived = Set(new.dropFirst(old.count))
+        pointed = nil
+        additions += 1
+        tile.workItems = new
+        page = (new.count - 1) / room
+        if notice?.tone == .bad { notice = nil }
+    }
+    private func refuse(_ urls: [URL], _ list: [String]) {
+        let paths = urls.map { $0.standardizedFileURL.path }
+        if let known = paths.first(where: { list.contains($0) }), let index = list.firstIndex(of: known) {
+            page = index / room
+            arrived = []
+            pointed = known
+            additions += 1
+            notice = .failed(already)
+        } else if apps {
+            notice = .failed(orbitText("Bu bir uygulama değil", "That isn’t an app"))
+        }
+    }
+    private var already: String {
+        apps ? orbitText("Bu uygulama zaten listede", "Already in the list") : orbitText("Bu dosya zaten rafta", "Already on the shelf")
+    }
+    /// Ends the marks of the last addition.
+    func settle() async {
+        guard additions > 0 else { return }
+        do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+        arrived = []
+        pointed = nil
+    }
+
+    func remove(_ path: String) {
+        var list = tile.workItems
+        guard !tile.isPreview, let index = list.firstIndex(of: path) else { return }
+        let title = name(path)
+        list.remove(at: index)
+        tile.workItems = list
+        missing.remove(path)
+        page = min(page, max(0, list.count - 1) / room)
+        let text = apps ? orbitText("\(title) çıkarıldı", "\(title) removed") : orbitText("\(title) raftan çıkarıldı", "\(title) taken off the shelf")
+        notice = .undo(text) { [weak self] in self?.restore(path, at: index) }
+    }
+    func restore(_ path: String, at index: Int) {
+        let list = WorkFileIndex.restoring(path, at: index, in: tile.workItems)
+        tile.workItems = list
+        page = (list.firstIndex(of: path) ?? 0) / room
+    }
+
+    /// The person picks where a moved entry is now, or another one for its place.
+    func replace(_ path: String) {
+        guard !tile.isPreview, tile.workItems.contains(path),
+              let picked = workChoose(apps ? [.applicationBundle] : [.item], folders: !apps).first else { return }
+        put(picked, for: path)
+    }
+    func put(_ picked: URL, for path: String) {
+        var list = tile.workItems
+        guard let index = list.firstIndex(of: path) else { return }
+        guard !apps || WorkFileIndex.application(picked) else {
+            notice = .failed(orbitText("Bu bir uygulama değil", "That isn’t an app"))
+            return
+        }
+        let target = picked.standardizedFileURL.path
+        guard path == target || !list.contains(target) else {
+            notice = .failed(already)
+            return
+        }
+        list[index] = target
+        tile.workItems = list
+        missing.remove(path)
+        notice = nil
+    }
+
+    // MARK: Use
+
+    func open(_ path: String) {
+        guard !tile.isPreview, !opening.contains(path), click.counts(path) else { return }
+        let url = URL(fileURLWithPath: path)
+        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path), !apps || WorkFileIndex.application(url) else {
+            lose(path)
+            return
+        }
+        found(path)
+        guard apps else {
+            if !NSWorkspace.shared.open(url) { fail(path) }
+            return
+        }
+        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == path }) {
+            if !app.activate(options: []) { fail(path) }
+            return
+        }
+        opening.insert(path)
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = false
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
+            DispatchQueue.main.async {
+                self.opening.remove(path)
+                if error != nil { self.fail(path) }
+                self.look()
+            }
+        }
+    }
+    func reveal(_ path: String) {
+        guard !tile.isPreview else { return }
+        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) else {
+            lose(path)
+            return
+        }
+        found(path)
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+    private func found(_ path: String) {
+        missing.remove(path)
+        if notice?.tone == .bad { notice = nil }
+    }
+    func lose(_ path: String) {
+        let title = name(path)
+        missing.insert(path)
+        notice = .failed(orbitText("\(title) bulunamadı", "\(title) not found"), button: orbitText("Yeniden seç", "Choose again")) { [weak self] in
+            guard let self else { return }
+            // The line takes itself away after its button. A message that the choice leaves has to come later.
+            DispatchQueue.main.async { self.replace(path) }
+        }
+    }
+    func fail(_ path: String) {
+        let title = name(path)
+        notice = .failed(orbitText("\(title) açılamadı", "Couldn’t open \(title)"))
+    }
+
+    // MARK: Apps
+
+    /// macOS tells when an app starts or quits. Nothing asks for it on a timer.
+    func look() {
+        guard apps, !tile.isPreview else { return }
+        let now = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleURL?.path)).intersection(tile.workItems)
+        if now != running { running = now }
+    }
+    func readNames() async {
+        guard apps, !tile.isPreview else { return }
+        let paths = tile.workItems
+        let read = await Task.detached(priority: .utility) { WorkFileIndex.appNames(paths) }.value
+        if !Task.isCancelled, read != names { names = read }
+    }
+
+    // MARK: Words
+
+    /// The file name until the one of Finder is known. An app goes without its ending.
+    func name(_ path: String) -> String {
+        let file = path as NSString
+        guard apps else { return file.lastPathComponent }
+        return names[path] ?? (file.lastPathComponent as NSString).deletingPathExtension
+    }
+    func commands(_ path: String) -> [WorkCommand] {
+        [
+            WorkCommand(orbitText("Aç", "Open"), "arrow.up.forward.app") { self.open(path) },
+            WorkCommand(orbitText("Finder’da göster", "Show in Finder"), "folder") { self.reveal(path) },
+            WorkCommand(orbitText("Yeniden seç…", "Choose again…"), "arrow.triangle.2.circlepath") { self.replace(path) },
+            WorkCommand(apps ? orbitText("Listeden çıkar", "Remove from list") : orbitText("Raftan çıkar", "Remove from shelf"),
+                        "minus.circle", separated: true) { self.remove(path) }
+        ]
+    }
+}
+
+/// People open a file in Finder with two clicks. Here one is enough, and the
+/// second one must not open the file again.
+struct SingleClick {
+    private var path = ""
+    private var date = Date.distantPast
+    mutating func counts(_ path: String, at now: Date = .now) -> Bool {
+        let again = path == self.path && now.timeIntervalSince(date) < 0.5
+        self.path = path
+        date = now
+        return !again
+    }
+}
+
+/// A path for a tooltip, with ~ in the place of the home folder.
+func workPath(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+
+/// The message of an empty card. There is no header that could give its place.
+struct FileMessage: View {
+    let list: FileList
+    var body: some View {
+        ZStack {
+            if let notice = list.notice {
+                WorkNoticeLine(notice: notice) { list.notice = nil }.id(notice.id).transition(.opacity)
+            }
+        }
+        .frame(height: WidgetSize.buttonHeight).workChange(list.notice?.id)
+    }
+}
+
+extension View {
+    /// The ring of the keyboard. It stays inside the card and has its accent.
+    func fileFocus(_ on: Bool) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
+                .opacity(on ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+// MARK: Dropping
+
+/// The files of one drop. Each is read by itself, all are handed on together and
+/// in the order in which they were dropped.
+@MainActor private final class FileDropBatch {
+    private var urls: [URL?]
+    private var waiting: Int
+    private let done: ([URL]) -> Void
+
+    init(_ providers: [NSItemProvider], done: @escaping ([URL]) -> Void) {
+        urls = Array(repeating: nil, count: providers.count)
+        waiting = providers.count
+        self.done = done
+        for (index, provider) in providers.enumerated() {
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                DispatchQueue.main.async { self.take(url, at: index) }
+            }
+        }
+    }
+    private func take(_ url: URL?, at index: Int) {
+        if let url, url.isFileURL { urls[index] = url }
+        waiting -= 1
+        if waiting == 0 { done(urls.compactMap { $0 }) }
+    }
+}
+
+private struct FileDrop: ViewModifier {
+    @ObservedObject var tile: Tile
+    @Binding var over: Bool
+    let receive: ([URL]) -> Void
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The whole card takes the files, not only the room inside its edge.
+            .padding(WidgetSize.inset).contentShape(Rectangle())
+            .onDrop(of: [.fileURL], isTargeted: $over) { providers in
+                guard !tile.isPreview, !providers.isEmpty else { return false }
+                _ = FileDropBatch(providers, done: receive)
+                return true
+            }
+            .padding(-WidgetSize.inset)
+            .workDropRim(over, radius: tile.cardRadius)
+    }
+}
+
+extension View {
+    func fileDrop(_ tile: Tile, over: Binding<Bool>, receive: @escaping ([URL]) -> Void) -> some View {
+        modifier(FileDrop(tile: tile, over: over, receive: receive))
+    }
+}

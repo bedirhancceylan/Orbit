@@ -20,6 +20,6 @@ Kart uzak depoya bağlanmaz. Uzak dalla ilgili sayılar varsa yerel referanslara
 
 ## Çöp Sepeti’ni kontrol et
 
-**Çöp Sepeti** kartında **Say**’ı seç. Finder erişim izni isteyebilir. Erişim sağlanamazsa öğe sayısı bilinmez. İçeriği görmek için **Finder’da aç**’ı seç.
+**Çöp Sepeti** kartında **Öğeleri say**’a tıkla. macOS bir kez Finder için izin sorar. Kart sayıyla birlikte ne zaman sayıldığını da gösterir. Dairesel ok yeniden sayar. İzin kapalıysa **İzni aç** Otomasyon ayarlarını açar. İçeriği görmek için **Finder’da aç**’ı seç.
 
 [Klasik kartlar ve araçlar](Klasik.md#gelistirme) · [Çalışma alanı ve araçlar](../Work.md) · [Kart kataloğu](../Catalog.md)

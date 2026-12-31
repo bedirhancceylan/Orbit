@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Runs a known executable directly. No shell, user startup files or interpolation.
-private struct WorkOutput: Sendable {
+struct WorkOutput: Sendable {
     let ok: Bool
     let text: String
     let truncated: Bool
@@ -373,57 +373,6 @@ struct WorkPrompt:View {
             }
             .widgetInput(scrollOnly:true).frame(maxWidth:.infinity,maxHeight:.infinity)
             .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:14))
-    }
-}
-
-struct WorkTrash:View {
-    @State private var count:Int?
-    @State private var failed=false
-    @State private var request:UUID?
-    init(example:Bool=false) {_count=State(initialValue:example ? 12:nil)}
-    static func number(ok:Bool,text:String)->Int? {
-        guard ok,let value=Int(text.trimmingCharacters(in:.whitespacesAndNewlines)),value>=0 else{return nil}
-        return value
-    }
-    var body:some View {
-        HStack(spacing:16) {
-            Image(systemName:(count ?? 0)>0 ? "trash.fill":"trash")
-                .font(.system(size:43,weight:.light)).foregroundStyle(WorkInk.ice)
-                .workReading(count,numeric:false)
-                .frame(width:78,height:90).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:23))
-            VStack(alignment:.leading,spacing:8) {
-                Text(orbitText("Çöp Sepeti","Trash")).workType(16,WorkInk.gray)
-                if let count {
-                    Text(String(count)+orbitText(" öğe",count==1 ? " item":" items")).workType(31,WorkInk.white,.bold).monospacedDigit()
-                } else if request != nil {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text(failed ? orbitText("Finder’a erişilemiyor.","Finder is unavailable."):
-                         orbitText("Saymak için Finder izni gerekir.","Counting requires Finder access."))
-                        .font(.system(size:13,weight:.medium)).foregroundStyle(failed ? WorkInk.ember:WorkInk.white)
-                        .fixedSize(horizontal:false,vertical:true)
-                }
-                HStack(spacing:6) {
-                    WorkButton(orbitText("Say","Count"),WorkInk.ice){request=UUID()}
-                        .disabled(request != nil)
-                    WorkButton(orbitText("Finder’da aç","Open in Finder"),symbol:"arrow.up.right"){
-                        let url=URL(fileURLWithPath:NSHomeDirectory()).appendingPathComponent(".Trash")
-                        if !NSWorkspace.shared.open(url) {failed=true;count=nil}
-                    }
-                }
-            }
-        }
-        .task(id:request) {
-            guard let token=request else{return}
-            count=nil
-            failed=false
-            let response=await WorkOutput.run("/usr/bin/osascript",["-e","tell application \"Finder\" to count items of trash"],seconds:45)
-            guard !Task.isCancelled,token==request else{return}
-            count=Self.number(ok:response.ok && !response.truncated,text:response.text)
-            failed=count==nil
-            request=nil
-        }
-        .onDisappear{request=nil}
     }
 }
 
