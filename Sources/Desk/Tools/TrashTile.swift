@@ -31,6 +31,8 @@ struct TrashCount: Equatable {
         }
     }
 
+    /// Nil while nobody knows it. An unread Trash is not an empty one.
+    var full: Bool? { items.map { $0 > 0 } }
     var amount: String { items.map { OrbitFormat.current.number(Double($0), grouping: true) } ?? "" }
     /// A very long number stands alone.
     var unit: String? {
@@ -97,7 +99,7 @@ struct WorkTrash: View {
     // MARK: Picture
 
     private var picture: some View {
-        Button { open() } label: { TrashPicture(full: (count.items ?? 0) > 0).frame(width: 104, height: 104).contentShape(Rectangle()) }
+        Button { open() } label: { TrashPicture(full: count.full ?? false, known: count.full != nil).frame(width: 104, height: 104).contentShape(Rectangle()) }
             .buttonStyle(ClockPressure()).focusable(false).help(orbitText("Finder’da aç", "Open in Finder"))
             // The button beside it does the same and is read instead.
             .accessibilityHidden(true)
@@ -210,12 +212,15 @@ struct WorkTrash: View {
 /// arrives, and if it never does, a symbol says the same.
 private struct TrashPicture: View {
     let full: Bool
+    /// Without an answer the picture steps back behind a question mark.
+    let known: Bool
     /// Fine enough for a card at twice its size on a Retina display.
     private static let pixels = 512
     @State private var pictures = [Bool: CGImage]()
 
-    init(full: Bool) {
+    init(full: Bool, known: Bool) {
         self.full = full
+        self.known = known
         var known = [Bool: CGImage]()
         for full in [false, true] { known[full] = FileIcons.cached("system.\(Self.name(full)).\(Self.pixels)") }
         _pictures = State(initialValue: known)
@@ -224,13 +229,16 @@ private struct TrashPicture: View {
 
     var body: some View {
         ZStack {
-            if let picture = pictures[full] {
-                Image(decorative: picture, scale: 1).resizable().interpolation(.high).id(full).transition(.opacity)
-            } else {
-                Image(systemName: full ? "trash.fill" : "trash").font(.system(size: 56, weight: .light)).foregroundStyle(WorkInk.gray).transition(.opacity)
-            }
+            Group {
+                if let picture = pictures[full] {
+                    Image(decorative: picture, scale: 1).resizable().interpolation(.high).id(full).transition(.opacity)
+                } else {
+                    Image(systemName: full ? "trash.fill" : "trash").font(.system(size: 56, weight: .light)).foregroundStyle(WorkInk.gray).transition(.opacity)
+                }
+            }.opacity(known ? 1 : 0.42)
+            if !known { Image(systemName: "questionmark").font(.system(size: 34, weight: .semibold)).foregroundStyle(WorkInk.white).transition(.opacity) }
         }
-        .workChange(pictures.count)
+        .workChange(pictures.count).workChange(known)
         .task {
             for full in [self.full, !self.full] where pictures[full] == nil {
                 let picture = await FileIcons.system(Self.name(full), pixels: Self.pixels)
