@@ -61,7 +61,7 @@ struct FocusHistory:View {
     nonisolated static func tally(topics:Int,sessions:Int)->String {
         let left=topics==1 ? "1 topic":"\(topics) topics"
         let right=sessions==1 ? "1 session":"\(sessions) sessions"
-        return topics==0 ? right:left+"  ·  "+right
+        return left+"  ·  "+right
     }
     @ObservedObject var store:FocusStore
     var canEdit=true
@@ -169,9 +169,6 @@ struct FocusHistory:View {
         }
         let maximum=max(1,values.max() ?? 0)
         let total=totals.values.reduce(0,+)
-        let now=store.now(),palette=store.palette()
-        let spans=StudyPage.topics(store.report(),from:page.dates.first ?? date,to:now)
-        let topics=totals.keys.filter{StudyTopic.named($0) != nil}.count
         return VStack(spacing:12) {
             HStack(alignment:.center) {
                 VStack(alignment:.leading,spacing:2) {
@@ -181,23 +178,22 @@ struct FocusHistory:View {
                         .accessibilityLabel(StudyTime.spoken(total))
                 }
                 Spacer()
-                Text(orbitText((topics>0 ? "\(topics) konu  ·  ":"")+"\(count) tur",Self.tally(topics:topics,sessions:count)))
+                Text(orbitText("\(totals.count) konu  ·  \(count) tur",Self.tally(topics:totals.count,sessions:count)))
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
             }
             HStack(alignment:.bottom,spacing:6) {
                 ForEach(Array(page.dates.enumerated()),id:\.element) {i,day in
                     let selected=day==date
                     let value=values[i]
-                    let end=min(now,calendar.date(byAdding:.day,value:1,to:day) ?? now)
-                    let parts=StudyPart.of(StudyPiece.pieces(spans,from:day,to:end),palette:palette)
                     Button {choose(day,page.today)} label:{
                         VStack(spacing:6) {
                             ZStack(alignment:.bottom) {
-                                RoundedRectangle(cornerRadius:5,style:.continuous).fill(.primary.opacity(0.06)).frame(height:50)
-                                // The same parts and colours as on the study card.
-                                StudyStack(parts:parts).frame(height:value>0 ? max(4,50*value/maximum):0)
-                                    .clipShape(RoundedRectangle(cornerRadius:5,style:.continuous)).opacity(selected ? 1:0.62)
-                            }.frame(width:14)
+                                Capsule().fill(.primary.opacity(0.06)).frame(height:50)
+                                Capsule().fill(LinearGradient(colors:[accent,Color.rgb(dark ? 0x529bf9:0x637fff)],
+                                        startPoint:.top,endPoint:.bottom))
+                                    .opacity(selected ? 1:0.58)
+                                    .frame(height:value>0 ? max(4,50*value/maximum):0)
+                            }.frame(width:13)
                             Text(OrbitFormat.current.date(day,zone:calendar.timeZone,template:"EEE d"))
                                 .font(.system(size:11,weight:selected ? .bold:.medium))
                                 .foregroundStyle(selected ? accent:Color.secondary)
@@ -222,14 +218,13 @@ struct FocusHistory:View {
             return a==b ? $0<$1:a>b
         }
         let total=totals.values.reduce(0,+)
-        let palette=store.palette()
+        let colors:[Color]=[accent,dark ? .teal:Color.rgb(0x007464),dark ? .orange:Color.rgb(0xb96707),.pink,.cyan]
         return ScrollView {
             LazyVStack(spacing:15) {
-                ForEach(order,id:\.self) {title in
-                    let seconds=totals[title] ?? 0,topic=StudyTopic.named(title),title=StudyTopic.title(topic)
+                ForEach(Array(order.enumerated()),id:\.element) {i,title in
+                    let seconds=totals[title] ?? 0
                     VStack(spacing:7) {
                         HStack(spacing:8) {
-                            StudyDot(slot:palette[topic],size:9)
                             Text(title).font(.system(size:14,weight:.semibold)).lineLimit(1).help(title)
                             Spacer()
                             Text(StudyTime.text(seconds,exact:true)).monospacedDigit().foregroundStyle(.secondary)
@@ -237,7 +232,7 @@ struct FocusHistory:View {
                         }
                         GeometryReader {proxy in
                             Capsule().fill(.primary.opacity(0.07))
-                            Capsule().fill(StudyTopicInk.color(palette[topic])).frame(width:max(2,proxy.size.width*seconds/max(0.001,total)))
+                            Capsule().fill(colors[i%colors.count]).frame(width:max(2,proxy.size.width*seconds/max(0.001,total)))
                         }.frame(height:5)
                     }.accessibilityElement(children:.combine)
                 }
@@ -259,7 +254,7 @@ struct FocusHistory:View {
         VStack(spacing:7) {
             Image(systemName:"book.closed").font(.title2).foregroundStyle(accent)
             Text(orbitText("Bu gün için çalışma kaydı yok.","No study time on this day.")).font(.headline)
-            Text(orbitText("Nova’da veya Ders Odak’ta sayacı başlat.","Start a session in Nova or Study Focus."))
+            Text(orbitText("Ders Odak’ta konu yazıp sayacı başlat.","Enter a topic and start Study Focus."))
                 .font(.callout).foregroundStyle(.secondary)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
@@ -290,13 +285,8 @@ private struct FocusSessionRow:View {
         guard let value=DurationText.parse(duration) else{return false}
         return value<=store.allowedSeconds(row.id)
     }
-    /// An empty field takes the topic away. A session without one keeps its label.
-    private var newName:String {
-        if let name=StudyTopic.named(topic) {return name}
-        return StudyTopic.named(row.recordedTopic)==nil ? row.recordedTopic:StudyTopic.name("")
-    }
     private var canSave:Bool {
-        !pending && validTime && (duration != initialTime || newName != row.recordedTopic)
+        !pending && validTime && !StudyTopic.clean(topic).isEmpty && (duration != initialTime || topic != row.recordedTopic)
     }
     var body:some View {
         VStack(spacing:11) {
@@ -306,15 +296,8 @@ private struct FocusSessionRow:View {
                     .frame(width:30,height:30).foregroundStyle(row.completed ? Color.teal:accent)
                     .background((row.completed ? Color.teal:accent).opacity(0.13),in:Circle())
                 VStack(alignment:.leading,spacing:3) {
-                    HStack(spacing:6) {
-                        if row.hasTopicHistory {
-                            // Several topics keep the order in which they were studied.
-                            StudyStack(parts:StudyPart.of(row.pieces,palette:store.palette()),across:true)
-                                .frame(width:44,height:8).clipShape(Capsule()).accessibilityHidden(true)
-                        } else {StudyDot(slot:store.palette()[StudyTopic.named(row.recordedTopic)])}
-                        Text(row.historyTitle).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.historyTitle)
-                            .accessibilityLabel(row.historyLabel(spoken:true))
-                    }
+                    Text(row.historyTitle).font(.system(size:14,weight:.semibold)).lineLimit(1).help(row.historyTitle)
+                        .accessibilityLabel(row.historyLabel(spoken:true))
                     HStack(spacing:5) {
                         Text(OrbitFormat.current.date(row.started,zone:store.archive.calendar.timeZone,template:"d MMM")
                              + " " + OrbitFormat.current.time(row.started,zone:store.archive.calendar.timeZone))
@@ -337,7 +320,7 @@ private struct FocusSessionRow:View {
                     Button {
                         if editing {editing=false}
                         else {
-                            topic=StudyTopic.named(row.recordedTopic) ?? ""
+                            topic=row.recordedTopic
                             initialTime=StudyTime.input(row.seconds)
                             duration=initialTime
                             editing=true
@@ -359,7 +342,7 @@ private struct FocusSessionRow:View {
                 HStack(spacing:10) {
                     VStack(alignment:.leading,spacing:4) {
                         Text(orbitText("Konu","Topic")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                        TextField(orbitText("Çalışma konusu","Study topic"),text:$topic,prompt:Text(StudyTopic.unclassified))
+                        TextField(orbitText("Çalışma konusu","Study topic"),text:$topic)
                             .focused($typing).onChange(of:topic){_,new in if new.count>72 {topic=String(new.prefix(72))}}
                     }
                     VStack(alignment:.leading,spacing:4) {
@@ -389,8 +372,8 @@ private struct FocusSessionRow:View {
     private func save() {
         guard canSave else{return}
         let success:Bool
-        if duration==initialTime {success=store.rename(row.id,to:newName)}
-        else if let n=DurationText.parse(duration) {success=store.correct(row.id,label:newName,seconds:n)}
+        if duration==initialTime {success=store.rename(row.id,to:topic)}
+        else if let n=DurationText.parse(duration) {success=store.correct(row.id,label:topic,seconds:n)}
         else {success=false}
         if success {editing=false}
     }
@@ -400,7 +383,7 @@ private extension FocusEntry {
     var historyTitle:String {historyLabel(spoken:false)}
     func historyLabel(spoken:Bool)->String {
         let count=historyTopicCount
-        guard count>1 else{return StudyTopic.shown(recordedTopic)}
+        guard count>1 else{return recordedTopic}
         return orbitText("\(count) konu","\(count) topics")+" · "+(spoken ? StudyTime.spoken(seconds):StudyTime.text(seconds))
     }
     func dayRange(zone:TimeZone)->String {
@@ -448,7 +431,7 @@ private struct FocusIntervalEditor:View {
         return StudyTime.text(seconds,exact:seconds>=60 && Int(seconds)%60 != 0)
     }
     private func loss(_ change:FocusEntry.Trim.Loss,spoken:Bool=false)->String {
-        let name=StudyTopic.shown(row.topic(at:change.id))
+        let name=StudyTopic.name(row.topic(at:change.id))
         let amount=spoken && StudyTime.subsecond(change.amount) ? StudyTime.spoken(change.amount):length(change.amount)
         return change.removed
             ? orbitText("\(name) \(amount) silinecek.","\(name)’s \(amount) will be removed.")
@@ -488,7 +471,7 @@ private struct FocusIntervalEditor:View {
                         }
                     }
                 } else if row.hasQueuedTopic {
-                    let saved=StudyTopic.shown(row.recordedTopic),next=StudyTopic.shown(row.label)
+                    let saved=row.recordedTopic,next=StudyTopic.name(row.label)
                     Text(store.active(row.id) ? saved+" → "+next :
                         orbitText("Kayıtlı süre \(saved) konusuna ait. Devam ettiğinde \(next) başlayacak.",
                                   "The recorded time belongs to \(saved). \(next) will start when you resume."))
@@ -526,13 +509,15 @@ private struct FocusIntervalEditor:View {
         let selectable=editable && !shortening && !failed
         return bounded(row.spans.count) {
             ForEach(row.spans.indices,id:\.self) {i in
-                let own=StudyTopic.named(row.topic(at:i)),name=StudyTopic.title(own)
+                let name=StudyTopic.name(row.topic(at:i))
                 let time=stamp(i),amount=length(row.spans[i].seconds)
                 let active=selectable && selected==i
                 let spoken=StudyTime.spoken(row.spans[i].seconds,exact:true)
                 let summary=Text(verbatim:[name,time,spoken].joined(separator:", "))
                 let line=HStack(spacing:10) {
-                    RoundedRectangle(cornerRadius:2).fill(StudyTopicInk.color(store.palette()[own])).frame(width:4,height:32)
+                    RoundedRectangle(cornerRadius:2)
+                        .fill(active ? accent:Color.primary.opacity(contrast == .increased ? 0.84:0.45))
+                        .frame(width:4,height:32)
                     VStack(alignment:.leading,spacing:3) {
                         Text(verbatim:name).fontWeight(.semibold).fixedSize(horizontal:false,vertical:true)
                         Text(time).font(.system(size:12)).monospacedDigit().foregroundStyle(detailInk)
@@ -555,7 +540,7 @@ private struct FocusIntervalEditor:View {
                 .contentShape(Rectangle())
                 if selectable {
                     Button {
-                        topic=own ?? "";selected=i;typing=true
+                        topic=name;selected=i;typing=true
                     } label:{line}
                     .buttonStyle(.plain)
                     .accessibilityLabel(summary)
@@ -579,15 +564,14 @@ private struct FocusIntervalEditor:View {
                 .font(.callout).foregroundStyle(detailInk)
             HStack {
                 let title=orbitText("Çalışma konusu","Study topic")
-                TextField(title,text:$topic,prompt:Text(StudyTopic.unclassified)).focused($typing)
-                    .background(IntervalFieldName(name:title,prompt:StudyTopic.unclassified).allowsHitTesting(false))
+                TextField(title,text:$topic).focused($typing)
+                    .background(IntervalFieldName(name:title,prompt:title).allowsHitTesting(false))
                     .onChange(of:topic){_,value in if value.count>72 {topic=String(value.prefix(72))}}
                 cancelButton
-                let next=StudyTopic.named(topic),old=row.topic(at:i)
                 Button(orbitText("Kaydet","Save")) {
-                    if store.renameInterval(row,index:i,to:StudyTopic.name(next ?? "")) {dismiss()} else {failed=true}
+                    if store.renameInterval(row,index:i,to:topic) {dismiss()} else {failed=true}
                 }.buttonStyle(.borderedProminent).tint(accent).keyboardShortcut(.defaultAction)
-                    .disabled(next==nil ? StudyTopic.named(old)==nil:next==old)
+                    .disabled(StudyTopic.clean(topic).isEmpty || StudyTopic.clean(topic)==row.topic(at:i))
             }
         }
     }
