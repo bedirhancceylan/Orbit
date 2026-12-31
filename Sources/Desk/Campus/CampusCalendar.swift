@@ -108,6 +108,20 @@ struct CampusEvent: Codable, Identifiable, Equatable {
     }
 }
 
+/// An imported calendar file, known only by the moment it was read.
+struct CampusCopy:Equatable {
+    // A connected calendar is read again every five minutes, a file never. Its
+    // weekly repeats still fill two years, so an old copy looks as current as a
+    // new one. Courses run in weeks: after more than seven days every class of
+    // the timetable has met since the reading and could have moved a deadline.
+    // A shorter limit would also mark the copy of a person who renews it weekly.
+    static let limit:TimeInterval=7*86400
+    let source:String
+    let read:Date
+    /// A clock that was set back makes the age negative, which is not old.
+    func old(at now:Date) -> Bool {now.timeIntervalSince(read)>Self.limit}
+}
+
 struct CampusAgenda: Codable, Equatable {
     var saved:[CampusEvent] = []
     var enabled:Set<CampusCategory> = Set(CampusCategory.allCases)
@@ -144,6 +158,14 @@ struct CampusAgenda: Codable, Equatable {
         saved.removeAll{$0.source==source}
     }
 
+    /// The copy a person should doubt while these events are shown. Without any
+    /// event every copy counts, because an old one can hide what is new.
+    func doubtful(_ shown:[CampusEvent],at now:Date,failed:String?=nil) -> CampusCopy? {
+        let sources=Set(shown.map(\.source))
+        return imported.map{CampusCopy(source:$0.key,read:$0.value)}
+            .filter{(shown.isEmpty || sources.contains($0.source)) && ($0.old(at:now) || $0.source==failed)}
+            .min{$0.read==$1.read ? $0.source<$1.source:$0.read<$1.read}
+    }
 
     func next(at now:Date, live:[CampusEvent] = []) -> [CampusEvent] {
         var seen = Set<String>()

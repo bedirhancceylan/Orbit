@@ -32,6 +32,7 @@ struct InkEvent {
     var denied=false
     var partial=false
     var assignment:CampusEvent?
+    var copy:CampusCopy?
 
     var nextIndex:Int? {count>1 ? page%count:nil}
     var navigationHint:String {
@@ -40,7 +41,7 @@ struct InkEvent {
 }
 
 extension CampusAgenda {
-    func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false,partial:Bool=false)->InkState {
+    func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false,partial:Bool=false,failed:String?=nil)->InkState {
         let denied=calendarID != nil && !permitted
         let items=visibleEvents(at:now,live:permitted && calendarID != nil ? live:[])
         if bad {return .empty(.upcoming,orbitText("Kayıt okunamadı","Unable to read events"),action:orbitText("Ayarlar","Settings"))}
@@ -56,15 +57,16 @@ extension CampusAgenda {
         }
         let item=items[i],delta=item.start.timeIntervalSince(now)
         let time=item.timeLeft(at:now)
+        let copy=doubtful([item],at:now,failed:failed)
         let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
         if item.kind == .homework {
             let remaining=item.pastDue(at:now) ? time:(!item.allDay && delta>0 && delta<86400 ? text:"")
             return .upcoming(.init(title:item.title,stamp:item.deadlineStamp(at:now),detail:remaining,
-                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item))
+                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item,copy:copy))
         }
         let stamp=item.allDay ? CampusClock.format(item.start,"d MMM",zone:item.zone):item.timeLabel
         return .upcoming(.init(title:item.title,stamp:stamp,detail:text,
-            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial))
+            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial,copy:copy))
     }
 }
 
@@ -248,21 +250,34 @@ struct InkUpcoming:View {
     @ObservedObject var session:CampusSession
     let visible:Bool
     @State private var index=0
+    private func doubt(_ state:InkState,agenda:CampusAgenda,at now:Date)->CampusCopy? {
+        if case .upcoming(let data)=state {return data.copy}
+        return session.badAgenda ? nil:agenda.doubtful([],at:now,failed:session.failedCopy)
+    }
     var body:some View {
         InkReadings(minimumInterval:15,paused:!visible){tick in
             let agenda=tile.campusAgenda
             let granted=visible && agenda.calendarID != nil && session.accessError==nil &&
                 CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
-            let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:index,bad:session.badAgenda,partial:session.partialCalendar)
-            if visible,case .upcoming(let data)=state,let assignment=data.assignment {
-                InkAssignmentView(tile:tile,event:data,assignment:assignment) {
-                    if let next=data.nextIndex {index=next}
-                    else {tile.desktop?.show(tile)}
+            let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:index,bad:session.badAgenda,partial:session.partialCalendar,failed:session.failedCopy)
+            Group {
+                if visible,case .upcoming(let data)=state,let assignment=data.assignment {
+                    InkAssignmentView(tile:tile,event:data,assignment:assignment) {
+                        if let next=data.nextIndex {index=next}
+                        else {tile.desktop?.show(tile)}
+                    }
+                } else {
+                    InkSurface(state:state){event in
+                        if case .next=event,case .upcoming(let data)=state,let next=data.nextIndex {index=next}
+                        else {tile.desktop?.show(tile)}
+                    }
                 }
-            } else {
-                InkSurface(state:state){event in
-                    if case .next=event,case .upcoming(let data)=state,let next=data.nextIndex {index=next}
-                    else {tile.desktop?.show(tile)}
+            }.overlay {
+                if let copy=doubt(state,agenda:agenda,at:tick) {
+                    let place=CampusCopyButton.place(state,assignment:visible)
+                    CampusCopyButton(tile:tile,session:session,copy:copy,now:tick)
+                        .padding(.horizontal,23).padding(.bottom,place.bottom)
+                        .frame(width:320,height:168,alignment:place.alignment)
                 }
             }
         }.task(id:visible ? tile.campusAgenda.calendarID:nil) {

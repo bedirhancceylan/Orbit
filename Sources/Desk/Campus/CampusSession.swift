@@ -116,6 +116,8 @@ final class CampusSession: ObservableObject {
     @Published private(set) var reading = false
     @Published private(set) var importBusy = false
     @Published private(set) var importFailed = false
+    /// The copy whose last new reading failed. Its events and its date stay.
+    @Published private(set) var failedCopy:String?
     @Published private(set) var alertBusy = false
     private var selected:String?
     private var readTask:Task<Void,Never>?
@@ -213,11 +215,21 @@ final class CampusSession: ObservableObject {
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         if let type = UTType(filenameExtension:"ics") { panel.allowedContentTypes = [type] }
+        if replacing != nil {
+            panel.message = orbitText("Yeni indirdiğin takvim dosyasını seç. Orbit kopyasını bu dosyadan günceller.",
+                                      "Choose the calendar file you downloaded again. Orbit updates its copy from it.")
+        }
         guard panel.runModal() == .OK, let url = panel.url,url.isFileURL else { return }
+        read(url,for:tile,replacing:replacing)
+    }
+    @MainActor func read(_ url:URL,for tile:Tile,replacing:String?=nil) {
+        guard !importBusy,!badAgenda,!tile.isPreview else { return }
         importBusy = true
         importFailed = false
+        failedCopy = nil
         noteMessage = nil
         let source = replacing ?? CampusEvent.digest(url.standardizedFileURL.path)
+        let known = tile.campusAgenda.imported[source] != nil
         fileTask = Task { @MainActor [weak self,weak tile] in
             defer { self?.importBusy = false }
             do {
@@ -245,7 +257,9 @@ final class CampusSession: ObservableObject {
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.importFailed=true
+                // An earlier copy is still there and says how old it is. Only a
+                // file that never arrived leaves the plans unknown.
+                if known {self?.failedCopy=source} else {self?.importFailed=true}
                 if let reason = error as? CampusICS.Failure {
                     switch reason {
                     case .size: self?.noteMessage = { orbitText("Takvim sınırı aşıldı. Önceki kayıtlar korundu.","Calendar limit reached. Existing entries were kept.") }

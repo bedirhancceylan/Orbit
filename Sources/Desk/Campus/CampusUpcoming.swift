@@ -67,6 +67,12 @@ struct UpcomingFace: View {
                     Image(systemName:"plus").font(.system(size:13,weight:.semibold))
                         .frame(width:26,height:26).background(.white.opacity(0.12),in:Circle())
                 }.accessibilityLabel(orbitText("Etkinlik ekle","Add event"))
+            }.overlay(alignment:.bottomLeading) {
+                // Between the title and the first event, where nothing has to move.
+                if !tile.isPreview,!session.badAgenda,
+                   let copy = agenda.doubtful(Array(items.prefix(4)),at:now,failed:session.failedCopy) {
+                    CampusCopyButton(tile:tile,session:session,copy:copy,now:now,look:.line).offset(x:31,y:9)
+                }
             }.padding(.bottom,9)
             if !tile.isPreview && session.partialCalendar {
                 Text(orbitText("Kısmi takvim","Partial calendar")).font(.caption).foregroundStyle(Metrics.amber)
