@@ -209,7 +209,7 @@ extension ClockTile {
         return HStack(spacing:16) {
             Button {
                 guard live else{return}
-                tile.options[key]=String(min(Int(Int32.max),count+1))
+                ClockWater.change(&tile.options,key,by:1)
             } label:{
                 ZStack {
                     WaterLevel(fraction:fraction)
@@ -225,7 +225,7 @@ extension ClockTile {
                     Spacer(minLength:2)
                     button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
                         guard live else{return}
-                        tile.options[key]=String(max(0,count-1))
+                        ClockWater.change(&tile.options,key,by:-1)
                     }.disabled(count==0)
                     button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
                         .popover(isPresented:$showOptions) {
@@ -270,6 +270,12 @@ struct ClockWater {
     init(count:Int,goal:String?) {
         self.count=max(0,count)
         self.goal=goal.flatMap(Int.init).flatMap{(1...50).contains($0) ? $0:nil}
+    }
+    /// Counts from the stored number. A second quick press can come before the
+    /// card was drawn again.
+    static func change(_ options:inout [String:String],_ day:String,by step:Int) {
+        let stored=options[day].flatMap(Int.init).flatMap{(0...Int(Int32.max)).contains($0) ? $0:nil} ?? 0
+        options[day]=String(min(Int(Int32.max),max(0,stored+step)))
     }
     var completed:Bool {goal.map{count>=$0} ?? false}
     var level:Double {goal.map{min(1,Double(count)/Double($0))} ?? 0}
