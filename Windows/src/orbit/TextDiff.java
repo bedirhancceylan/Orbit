@@ -96,10 +96,11 @@ final class TextDiff {
         while(fromA<toA&&fromB<toB&&p.codePointBefore(toA)==q.codePointBefore(toB)){int width=Character.charCount(p.codePointBefore(toA));toA-=width;toB-=width;}
         return new int[]{fromA,toA,fromB,toB};
     }
-    /** A line without words has only its line break to show, at the end of the text the one before it. */
-    private static int[] range(int place,String line,int length){
+    /** A line without words has only its line break to show. Lines that reach the end of the text
+     * came with the one before them, so that each has its own. */
+    private static int[] range(int place,String line,boolean last){
         if(!line.isEmpty())return new int[]{place,place+line.length()};
-        return place<length?new int[]{place,place+1}:new int[]{Math.max(0,place-1),place};
+        return last?new int[]{place-1,place}:new int[]{place,place+1};
     }
     private static void pair(String[] a,String[] b,int[] startA,int[] startB,int i,int endA,int j,int endB,List<Change> found,long[] work){
         while(i<endA||j<endB){
@@ -107,7 +108,7 @@ final class TextDiff {
             int placeA=Math.min(startA[Math.min(i,a.length)],startA[a.length]-1),placeB=Math.min(startB[Math.min(j,b.length)],startB[b.length]-1);
             if(one&&two)line(a[i],b[j],placeA,placeB,i+1,j+1,found,work);
             else{
-                int[] inA=one?range(placeA,a[i],startA[a.length]-1):new int[]{placeA,placeA},inB=two?range(placeB,b[j],startB[b.length]-1):new int[]{placeB,placeB};
+                int[] inA=one?range(placeA,a[i],endA==a.length):new int[]{placeA,placeA},inB=two?range(placeB,b[j],endB==b.length):new int[]{placeB,placeB};
                 found.add(new Change(one?i+1:Math.min(i+1,a.length),two?j+1:Math.min(j+1,b.length),inA[0],inA[1],inB[0],inB[1],1));
             }
             if(one)i++;if(two)j++;

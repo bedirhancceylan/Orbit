@@ -48,6 +48,7 @@ public final class WorkToolsTest {
         check(edits.equals(List.of(new TextDiff.Change(1,1,11,12,11,12,12),new TextDiff.Change(1,1,30,31,30,31,31))),"two edits in one line are two "+edits);
         check(TextDiff.changes("a\nb","a\n\nb").equals(List.of(new TextDiff.Change(2,2,2,2,2,3,1))),"an empty line has a place to mark "+TextDiff.changes("a\nb","a\n\nb"));
         check(TextDiff.changes("a","a\n").equals(List.of(new TextDiff.Change(1,2,1,1,1,2,1))),"a last line break too "+TextDiff.changes("a","a\n"));
+        check(TextDiff.changes("bir","bir\n\n").equals(List.of(new TextDiff.Change(1,2,3,3,3,4,1),new TextDiff.Change(1,3,3,3,4,5,1))),"each of two last line breaks "+TextDiff.changes("bir","bir\n\n"));
         for(int lines:new int[]{1990,2010,5000}){
             var before=new StringBuilder("ilk\n");for(int i=0;i<lines;i++)before.append("satır ").append(i).append('\n');
             String after=before.toString().replace("ilk\n","ilk\nyeni\n").replace("satır "+(lines-5)+"\n","satır x\n");
@@ -61,6 +62,8 @@ public final class WorkToolsTest {
             String x=a.toString(),y=b.toString();
             for(var change:TextDiff.changes(x,y))
                 check(change.fromA()>=0&&change.fromA()<=change.toA()&&change.toA()<=x.length()&&change.fromB()<=change.toB()&&change.toB()<=y.length(),"range "+change);
+            var places=new HashSet<List<Integer>>();
+            for(var change:TextDiff.changes(x,y))check(places.add(List.of(change.fromA(),change.toA(),change.fromB(),change.toB())),"one place twice "+change+" of "+x+" and "+y);
             // Whatever is outside the marked places is the same in both texts.
             var left=new StringBuilder(x);var right=new StringBuilder(y);var all=new ArrayList<>(TextDiff.changes(x,y));Collections.reverse(all);
             for(var change:all){left.delete(change.fromA(),change.toA());right.delete(change.fromB(),change.toB());check(change.toA()>change.fromA()||change.toB()>change.fromB(),"nothing to see at "+change+" of "+x+" and "+y);}
