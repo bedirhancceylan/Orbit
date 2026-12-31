@@ -75,7 +75,7 @@ public final class HeatTest {
             var image=new BufferedImage(632,226,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
             g.scale(2,2);Cards.quality(g);
             @SuppressWarnings("unchecked") var rows=(List<HeatHub.Sample>)e.getValue()[0];
-            HeatCard.paint(g,316,113,rows,(String)e.getValue()[1],(Boolean)e.getValue()[2],new double[]{Double.NaN,Double.NaN},1);g.dispose();
+            HeatCard.paint(g,316,113,rows,(String)e.getValue()[1],(Boolean)e.getValue()[2],null,new double[]{Double.NaN,Double.NaN},1);g.dispose();
             int ink=0,hash=1;
             for(int y=0;y<226;y++)for(int x=0;x<632;x++){int p=image.getRGB(x,y);hash=31*hash+p;if((p&0xffffff)!=0)ink++;}
             check(ink>300,e.getKey()+" is blank");check(seen.add(hash),e.getKey()+" repeats another state");

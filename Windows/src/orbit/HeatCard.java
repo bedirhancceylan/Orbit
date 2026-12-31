@@ -115,14 +115,14 @@ final class HeatCard {
 
     static void build(Card c){
         JLabel title=text("",15,white);
-        JButton other=button("",()->c.put("heat",c.get("heat","").equals("zone")?"gpu":"zone"));
+        JButton other=button("",()->{});
         JPanel top=row(title,other);
         List<HeatHub.Sample>[] state=samples(c);
-        double[] shown={Double.NaN,Double.NaN};
+        double[] shown={Double.NaN,Double.NaN};String[] old={null};
         var motion=ResultMotion.of(c);
-        JComponent face=art((g,w,h)->paint(g,w,h,state[0],c.get("heat",""),HeatHub.shared.failed()&&!c.preview,shown,motion.fraction()));
+        JComponent face=art((g,w,h)->paint(g,w,h,state[0],c.get("heat",""),HeatHub.shared.failed()&&!c.preview,old[0],shown,motion.fraction()));
         Runnable update=()->{
-            if(!c.preview)state[0]=HeatHub.shared.samples();
+            if(!c.preview){state[0]=HeatHub.shared.samples();old[0]=old(state[0],HeatHub.shared.failed(),System.currentTimeMillis());}
             var r=state[0].isEmpty()?null:state[0].get(state[0].size()-1).reading();
             boolean graphics=r!=null&&graphics(r,c.get("heat",""));
             boolean both=r!=null&&!Double.isNaN(r.gpu())&&!Double.isNaN(r.zone());
@@ -133,10 +133,11 @@ final class HeatCard {
             shown[0]=shown[1];shown[1]=value;
             if(!Double.isNaN(shown[0])&&!Double.isNaN(value)&&shown[0]!=value)motion.start();
             // A drawing has no accessible name of its own. The card does.
-            c.getAccessibleContext().setAccessibleName(r!=null&&r.any()?title.getText()+" "+number(value)+" °C":Ui.t("Sıcaklık paylaşılmıyor"));
+            c.getAccessibleContext().setAccessibleName(r!=null&&r.any()?title.getText()+" "+number(value)+" °C"+(old[0]==null?"":" · "+old[0]):Ui.t("Sıcaklık paylaşılmıyor"));
             c.repaint();
         };
-        other.addActionListener(e->{shown[1]=Double.NaN;update.run();});
+        // First the choice, then the words and the number that belong to it.
+        other.addActionListener(e->{c.put("heat",c.get("heat","").equals("zone")?"gpu":"zone");shown[1]=Double.NaN;update.run();});
         face.addMouseListener(new java.awt.event.MouseAdapter(){
             @Override public void mouseClicked(java.awt.event.MouseEvent e){
                 if(SwingUtilities.isLeftMouseButton(e)&&!c.preview){HeatHub.shared.retry();update.run();}
@@ -149,7 +150,15 @@ final class HeatCard {
         return new List[]{c.preview?example():List.<HeatHub.Sample>of()};
     }
 
-    static void paint(Graphics2D g,int w,int h,List<HeatHub.Sample> samples,String choice,boolean failed,double[] shown,double step){
+    /** When the shown number was measured, or null while it is a present one. */
+    static String old(List<HeatHub.Sample> samples,boolean failed,long now){
+        if(samples.isEmpty())return null;
+        long last=samples.get(samples.size()-1).time();
+        if(!failed&&now>=last&&now-last<=HeatHub.INTERVAL*6L)return null;
+        String at=Ui.t("Son ölçüm")+" "+Ui.clock(java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()));
+        return failed?at+"   ·   "+Ui.t("Yeniden denemek için tıkla"):at;
+    }
+    static void paint(Graphics2D g,int w,int h,List<HeatHub.Sample> samples,String choice,boolean failed,String old,double[] shown,double step){
         var r=samples.isEmpty()?null:samples.get(samples.size()-1).reading();
         if(r==null){
             label(g,Ui.t(failed?"Sıcaklık okunamadı":"Ölçülüyor…"),w/2,h/2-(failed?16:6),15,failed?white:faint);
@@ -158,20 +167,20 @@ final class HeatCard {
         }
         if(!r.any()){
             // Not a temperature, and it says so.
-            label(g,r.load()>=0?Ui.percent(Math.round(r.load()*100)):"—",w/2,h/2-24,44,blue);
+            label(g,r.load()>=0?Ui.percent(Math.round(r.load()*100)):"—",w/2,h/2-24,44,old==null?blue:faint);
             label(g,Ui.t("İşlemci yükü"),w/2,h/2+14,13,white);
-            label(g,Ui.t("Bu bilgisayar sıcaklık paylaşmıyor"),w/2,h-12,12,faint);return;
+            label(g,old==null?Ui.t("Bu bilgisayar sıcaklık paylaşmıyor"):old,w/2,h-12,12,old==null?faint:white);return;
         }
         boolean graphics=graphics(r,choice);
         double value=r.value(graphics),drawn=Double.isNaN(shown[0])||Double.isNaN(shown[1])?value:shown[0]+(value-shown[0])*step;
         String text=number(drawn);g.setFont(font(46));var m=g.getFontMetrics();
         int left=(w-m.stringWidth(text))/2,base=m.getAscent()-7;
-        g.setColor(critical(r,graphics)?CRITICAL:tone(drawn));g.drawString(text,left,base);
+        g.setColor(old!=null?faint:critical(r,graphics)?CRITICAL:tone(drawn));g.drawString(text,left,base);
         g.setFont(font(17));g.setColor(faint);g.drawString("°C",left+m.stringWidth(text)+4,base-m.getAscent()+27);
-        String caption=caption(samples,graphics);
-        if(graphics&&r.fan()>0)caption+="   ·   "+Ui.t("Fan")+" "+String.format(Ui.format(),"%,d",r.fan())+(Ui.en()?" rpm":" dev/dk");
+        String caption=old!=null?old:caption(samples,graphics);
+        if(old==null&&graphics&&r.fan()>0)caption+="   ·   "+Ui.t("Fan")+" "+String.format(Ui.format(),"%,d",r.fan())+(Ui.en()?" rpm":" dev/dk");
         int size=12;while(size>10&&g.getFontMetrics(font(size)).stringWidth(caption)>w)size--;
-        label(g,caption,w/2,base+18,size,faint);
+        label(g,caption,w/2,base+18,size,old==null?faint:white);
         double y=base+32;trace(g,0,y,w-5,h-y-1,samples,graphics,critical(r,graphics));
     }
 }
