@@ -302,6 +302,6 @@ extension TopicHistoryTests {
 
     func testEnglishDayTallyUsesSingularForms() {
         XCTAssertEqual(FocusHistory.tally(topics:1,sessions:1),"1 topic  ·  1 session")
-        XCTAssertEqual(FocusHistory.tally(topics:0,sessions:2),"0 topics  ·  2 sessions")
+        XCTAssertEqual(FocusHistory.tally(topics:0,sessions:2),"2 sessions","Unclassified time is not a topic")
     }
 }
