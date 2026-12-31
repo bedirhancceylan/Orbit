@@ -290,7 +290,7 @@ struct InkToday:View {
                 Text(orbitText("Kayıt okunamadı","History unavailable"))
                     .frame(width:320,height:320).background(Color.rgb(0x090a0d))
             } else {
-                StudyWeekCard(now:now,archive:store.report(),live:social.counterDay ?? [],desk:desk)
+                StudyWeekCard(now:now,archive:store.report(),live:social.counterDay ?? [],desk:desk,palette:store.palette())
             }
         }
     }

@@ -14,6 +14,20 @@ Mac’te masaüstüne eklediğin maç kartının altından **OpenLigaDB** sitesi
 
 Çevrimdışıyken bekleyen durumlar yerel gönderim kotasını tüketmez. Bağlantı döndüğünde güncel durum veya hâlâ gerekli olan kaldırma isteği gönderilir. Eski durum en geç beş dakikada geçersiz olur. [Hizmetin gönderim sınırları](https://docs.ntfy.sh/publish/#limitations) dolarsa yerel sayacın çalışmaya devam eder.
 
+## Etkin kurulum sayımı
+
+Orbit’in kaç kurulumda açık olduğunu yalnızca bir sayı olarak görebilmek için imzalı ve kurulu sürümler günde, haftada ve ayda bir kez adı o dönem olan boş bir dosyayı GitHub’dan ister. Örneğin `day-2026-12-31`. GitHub, yayın dosyalarına gelen istekleri sayar. Sonuç [sayım yayınında](https://github.com/bedirhancceylan/Orbit/releases/tag/orbit-active-2026) görünür.
+
+**Ne gönderilir?** Dosyanın adresi ve `Orbit` sözcüğü. **Ne gönderilmez?** Adın, hesabın, cihaz veya kurulum kimliği, sürüm, dil, ayarların ve kullanım bilgin. Orbit GitHub’ın yönlendirdiği ikinci adresi açmaz. Bu bilgisayarda yalnızca son sayılan günün, haftanın ve ayın adı tutulur, böylece aynı dönem ikinci kez sayılmaz.
+
+- Her internet isteğinde olduğu gibi GitHub, isteğin geldiği IP adresini kendi sunucusunda görür. Proje sahibi kişileri, IP adreslerini veya kurulumları göremez, yalnızca toplam sayıyı görür.
+- Sonuç yaklaşıktır. Aynı kişinin iki bilgisayarı iki kurulum sayılır. Çevrimdışı kalan kurulum o gün sayılmaz. Dosyayı elle indirmek sayıyı artırır. Günler, haftalar ve aylar UTC’ye göredir.
+- Mac’te **Ayarlar → Gizlilik → Etkin kurulum sayımına katıl**, Windows’ta **Ayarlar → Gizlilik** seçeneğini kapatınca istek gönderilmez. Geliştirme, test ve önizleme sürümleri hiç katılmaz.
+
+Dosyaları ve özeti `.github/active/count.py` hazırlar. Ayrı bir sunucu, çerez veya ücretli hizmet yoktur.
+
+**English** · Signed and installed releases ask GitHub for one empty file per day, week and month, named after that period. GitHub counts the requests and the project owner sees only a number. No name, account, device number, version, language or setting is sent. GitHub sees the IP address of the request on its own servers, as with every download. Turn it off in **Settings → Privacy**.
+
 ## İsteğe bağlı bağlantılar
 
 - [Şehir araması](Forecast.md) için arama metni yalnız **Ara** veya Return ile gönderilir. Hazır şehirlerden birini seçmek arama yapmaz.

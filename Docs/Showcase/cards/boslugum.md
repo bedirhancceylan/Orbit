@@ -24,6 +24,19 @@
 
 *macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
 
+<a id="konu"></a>
+
+## Bu süre ne için?
+
+**Başlat**’ın yanındaki **Konu** etiketine tıkla. Dersin, projenin ya da istediğin bir işin adını yaz. Son konuların şeridin üstünde hazır durur ve yazdıkça süzülür. Return adı kaydeder, ikinci Return turu başlatır, Esc vazgeçer.
+
+- Boş bırakabilirsin. O süre **Sınıflandırılmamış** olarak kaydedilir.
+- Tur sürerken başlığın yanındaki etiketten konuyu değiştir. O ana kadar çalıştığın süre önceki konuda kalır.
+- Tur bittikten sonra da ad verebilirsin.
+- Seçtiğin konu iki saat hazır bekler. Daha uzun bir aradan sonra kart yeniden boş başlar, dünkü konu bugünün süresine yazılmaz.
+
+Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kartında günlerin bu renklere ayrılır.
+
 ## Hangi sayaç çalışıyor?
 
 <img src="../assets/cards/nova-diger-tur.png" width="320" alt="Kadranlı sayaçta 90 dakikanın 36 dakikası geçti. Nova 54 dakika kaldığını ve yüzde 40 dolu bir şerit gösteriyor."> <img src="../assets/cards/nova-pomodoro.png" width="320" alt="Pomodoro’nun ikinci odak bölümünde 28 dakika kaldı. Üç odak ve üç mola şeritte sırayla görünüyor.">
@@ -67,6 +80,8 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 <img src="../assets/cards/nova-diger-tur-en.png" width="320" alt="Dial Timer has 54 minutes left after 36 minutes of a 90-minute session."> <img src="../assets/cards/nova-pomodoro-en.png" width="320" alt="Nova shows 28 minutes left in round two of a three-round Pomodoro.">
 
 *Orbit on macOS · Sample Dial Timer and Pomodoro sessions*
+
+**What is this time for?** Click **Topic** beside **Start** and type a course, a project or any name. Recent topics wait above the row. Return saves the name, a second Return starts, Esc cancels. You can leave it empty. Change the topic during a session and the time so far keeps the old one. Each topic has its own color in [Study Today](04-bugunku-calisma.md). A topic is offered again for two hours, so yesterday’s subject never names today’s work.
 
 Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remaining time, progress and what comes next with its time. The ribbon and the clock labels share one scale. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and lap marks. Starting a second timer elsewhere names the running one and lets you pause it there.
 

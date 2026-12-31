@@ -6,6 +6,8 @@ struct StudyHoursChart: View {
     let hours: [StudyHour]
     let calendar: Calendar
     let now: Date
+    var palette = StudyPalette()
+    var chosen: String?
     var still = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered: Int?
@@ -16,7 +18,7 @@ struct StudyHoursChart: View {
 
     static func range(_ hour: StudyHour, calendar: Calendar) -> String {
         let format = OrbitFormat.current
-        return format.time(hour.start, zone: calendar.timeZone) + " – " + format.time(hour.end, zone: calendar.timeZone)
+        return format.range(hour.start, hour.end, zone: calendar.timeZone)
     }
 
     /// Short marks at midnight, morning, noon and evening.
@@ -67,6 +69,10 @@ struct StudyHoursChart: View {
 
     private func value(_ hour: StudyHour) -> String {
         if hour.future { return orbitText("Henüz başlamadı", "Upcoming") }
+        let shares = StudyShare.of(hour.pieces)
+        if shares.contains(where: { $0.topic != nil }) {
+            return shares.map { StudyTopic.title($0.topic) + " " + StudyTime.text($0.seconds) }.joined(separator: " · ")
+        }
         let study = StudyTime.text(hour.study)
         guard let total = hour.total, total - hour.study >= 1 else { return study }
         return study + orbitText(" · tüm sayaçlar ", " · all timers ") + StudyTime.text(total)
@@ -80,12 +86,14 @@ struct StudyHoursChart: View {
             Color.clear
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white.opacity(hour.future ? 0.025 : 0.06))
                 .frame(height: Self.plot)
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(LinearGradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0x8E77E0)], startPoint: .top, endPoint: .bottom))
-                .frame(height: height(total)).animation(motion, value: height(total))
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(LinearGradient(colors: [Color.rgb(0x98E2FF), Color.rgb(0x297FF5)], startPoint: .top, endPoint: .bottom))
-                .frame(height: height(hour.study)).animation(motion, value: height(hour.study))
+            // The parts of an hour stand in the order in which they happened, with
+            // the other counters above them, like on the bars of the week.
+            StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: chosen == nil ? 0 : 1,
+                       others: total > 0 ? 1 - hour.study / total : 0)
+                .frame(height: height(total))
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .animation(motion, value: height(total))
+                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: chosen)
         }
         .padding(.horizontal, 1.25)
         .frame(width: step, height: Self.top + Self.plot)
@@ -105,12 +113,16 @@ struct StudyHoursChart: View {
 /// anything else.
 struct StudyBubble: View {
     let text: String
+    var mark: StudyDot?
     let center: CGFloat
     @State private var width: CGFloat = 0
 
     var body: some View {
         let room = StudyWeekChart.size.width
-        Text(text).font(.system(size: 11.5, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+        HStack(spacing: 5) {
+            mark
+            Snug(limit: room - 34) { Text(text).lineLimit(1).truncationMode(.middle) }
+        }.font(.system(size: 11.5, weight: .semibold)).monospacedDigit().fixedSize()
             .foregroundStyle(Color.rgb(0x0B1020)).padding(.horizontal, 8).frame(height: 19)
             .background(Color.rgb(0xE4F3FF), in: Capsule())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -138,11 +150,11 @@ struct StudyGoalRing: View {
     var body: some View {
         ZStack {
             if let progress {
-                Circle().stroke(.white.opacity(0.12), lineWidth: 5)
+                Circle().stroke(.white.opacity(0.12), lineWidth: 5).padding(2.5)
                 Circle().trim(from: 0, to: progress.share)
                     .stroke(AngularGradient(colors: [Color.rgb(0x43B5FF), Self.mint, Self.mint], center: .center),
                             style: .init(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                    .rotationEffect(.degrees(-90)).padding(2.5)
                     .animation(reduced || still ? nil : .timingCurve(0.22, 0.78, 0.22, 1, duration: 0.45), value: progress.share)
                 if progress.reached {
                     Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Self.mint)
@@ -150,7 +162,7 @@ struct StudyGoalRing: View {
                 } else {
                     Text(OrbitFormat.current.percent((progress.share * 100).rounded(.down)))
                         .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 32)
+                        .lineLimit(1).minimumScaleFactor(0.7).frame(width: 29)
                         .contentTransition(reduced || still ? .identity : .numericText())
                 }
             } else {
@@ -158,7 +170,7 @@ struct StudyGoalRing: View {
                 Image(systemName: "target").font(.system(size: 17, weight: .medium)).foregroundStyle(Self.mint)
             }
         }
-        .frame(width: 42, height: 42)
+        .frame(width: 40, height: 40)
         // The sparks fly past the ring and must not take part in its size.
         .overlay { StudyBurst(phase: burst) }
         .scaleEffect(1 + 0.12 * sin(min(1, burst) * .pi))
@@ -182,7 +194,7 @@ private struct StudyBurst: View, Animatable {
             let middle = CGPoint(x: size.width / 2, y: size.height / 2)
             for i in 0..<14 {
                 let angle = Double(i) / 14 * 2 * .pi, far = i.isMultiple(of: 2)
-                let radius = 20 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
+                let radius = 19 + (far ? 19 : 12) * phase, dot = (far ? 3.2 : 2.2) * (1 - phase * 0.6)
                 let point = CGPoint(x: middle.x + radius * cos(angle), y: middle.y + radius * sin(angle))
                 context.opacity = 1 - phase
                 context.fill(Path(ellipseIn: CGRect(x: point.x - dot / 2, y: point.y - dot / 2, width: dot, height: dot)),

@@ -17,6 +17,7 @@ final class ReleaseMenu {
     private boolean checking,installing,stopped;
     private Offer offer;
     private ReleaseNotice notice;
+    private ActiveCount count;
     record Offer(ReleaseInfo release,byte[] envelope){}
     interface Feed{byte[] read() throws Exception;}
     /** The offer on screen can be hours old. Install what is newest now, so
@@ -52,6 +53,31 @@ final class ReleaseMenu {
         menu.addSeparator();
         menu.add(setting);
     }
+    /** Absent where nothing is ever counted, like the update entry. */
+    void privacy(JPopupMenu menu){
+        if(layout==null)return;
+        var group=new JMenu("Gizlilik");
+        group.add(countChoice(app.board.activeCount,on->{
+            app.activeCount(on);
+            if(!on&&count!=null)count.stop();
+            app.status(on?text("Bu kurulum sayıma katılacak.","This installation will take part in the count."):
+                text("Bu kurulum artık sayılmayacak.","This installation will no longer be counted."));
+        }));
+        menu.add(group);
+    }
+    static JCheckBoxMenuItem countChoice(boolean on,java.util.function.Consumer<Boolean> change){
+        var part=new JCheckBoxMenuItem("",on);
+        Runnable words=()->{
+            part.setText(text("Etkin kurulum sayımına katıl","Take part in the count of active installations"));
+            String help=text("Orbit günde, haftada ve ayda bir kez GitHub’dan boş bir dosyayı ister, GitHub isteği sayar. Ad, hesap, cihaz kimliği veya ayar gönderilmez.",
+                "Once a day, a week and a month Orbit asks GitHub for an empty file, and GitHub counts the request. No name, account, device number or setting is sent.");
+            part.setToolTipText("<html><div style='width:240px'>"+help+"</div></html>");
+            part.getAccessibleContext().setAccessibleDescription(help);
+        };
+        words.run();Ui.on(part,words);
+        part.addActionListener(e->change.accept(part.isSelected()));
+        return part;
+    }
     void title(JPanel title,JPanel buttons){
         if(layout==null){title.add(buttons,BorderLayout.EAST);return;}
         JPanel group=Gallery.plain(new BorderLayout(8,0));
@@ -66,10 +92,14 @@ final class ReleaseMenu {
         menu.add(tray);
         refresh();
     }
-    void start(){
+    void start(Path home){
         if(layout==null)return;
         UpdateInstaller.started();
-        periodic=new Timer(60*60*1000,e->check(false));
+        count=new ActiveCount(home,()->app.board.activeCount,ActiveCount::send);
+        periodic=new Timer(60*60*1000,e->{
+            check(false);
+            if(!stopped&&!installing)count.start();
+        });
         periodic.setInitialDelay(4000);
         periodic.start();
     }
