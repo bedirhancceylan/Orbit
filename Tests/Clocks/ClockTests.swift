@@ -100,6 +100,18 @@ final class ClockTests: XCTestCase {
         }
     }
 
+    func testEveryQuickGlassCounts() {
+        var options = ["day-2026-12-30": "4", "goal": "8"]
+        for step in [1, 1, -1] { ClockWater.change(&options, "day-2026-12-31", by: step) }
+        XCTAssertEqual(options["day-2026-12-31"], "1")
+        // A new day starts at nothing and cannot take from the day before.
+        ClockWater.change(&options, "day-2027-1-1", by: -1)
+        XCTAssertEqual(options, ["day-2026-12-30": "4", "day-2026-12-31": "1", "day-2027-1-1": "0", "goal": "8"])
+        options["day-2027-1-1"] = "?"
+        ClockWater.change(&options, "day-2027-1-1", by: 1)
+        XCTAssertEqual(options["day-2027-1-1"], "1")
+    }
+
     func testCalendarAcrossDaylightChange() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/New_York")!
