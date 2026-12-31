@@ -118,7 +118,7 @@ final class StudyDay extends JPanel {
     }
     private void warnings(){
         notes.removeAll();
-        if(history.unreadable())notes.add(text("Bazı kayıtlar okunamadı.",12,false,WARNING));
+        if(history.unreadable()||history.lost())notes.add(text("Bazı kayıtlar okunamadı.",12,false,WARNING));
         if(history.pending())notes.add(text("Kaydedilemeyen süre var. Günlüğü yeniden açarak dene.",12,false,WARNING));
         int high=notes.getComponentCount()*20;
         notes.setBounds(EDGE,HEIGHT-18-high,INNER,high);
