@@ -11,8 +11,6 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
-import java.util.function.Supplier;
-import java.util.stream.IntStream;
 import javax.imageio.*;
 import javax.imageio.stream.ImageInputStream;
 import javax.swing.*;
@@ -23,7 +21,7 @@ final class ToolWork {
         switch(c.kind){
             case "files"->new FileShelf(c);
             case "tasks"->new TaskList(c,System::currentTimeMillis);
-            case "reading","apps"->new LinkList(c);
+            case "reading","apps"->list(c);
             case "budget"->new Spending(c,YearMonth::now);
             case "note","words"->note(c);
             case "compare"->compare(c);
@@ -42,19 +40,6 @@ final class ToolWork {
         try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(value),null);return true;}
         catch(RuntimeException ex){c.error(Ui.t("Pano şu anda kullanılamıyor."));return false;}
     }
-    /** Says "Kopyalandı" only when the clipboard has taken the text. */
-    private static JButton copyButton(Card c,String title,Supplier<String> value,Runnable after){
-        var button=button(title,()->{});var back=new javax.swing.Timer(1400,e->{button.setText(Ui.t(title));button.setForeground(white);});back.setRepeats(false);
-        button.addActionListener(e->{
-            if(!copy(c,value.get()))return;
-            button.setPreferredSize(null);int width=button.getPreferredSize().width;
-            button.setText(Ui.t("Kopyalandı"));button.setForeground(green);
-            // The button never becomes narrower, so nothing beside it jumps.
-            if(button.getPreferredSize().width<width)button.setPreferredSize(new Dimension(width,button.getPreferredSize().height));
-            back.restart();after.run();
-        });
-        return button;
-    }
     static int wordCount(String text){
         int count=0;boolean space=true;
         for(int i=0;i<text.length();){
@@ -70,7 +55,7 @@ final class ToolWork {
         input.setFont(CardStyle.font(Font.PLAIN,16));input.setBorder(BorderFactory.createEmptyBorder(11,11,11,11));
         Ui.accessible(input,Tools.originalName(c.kind));
         JLabel status=result("",13,blue);c.add(scroll(input));
-        var copy=copyButton(c,"Kopyala",input::getText,()->ResultMotion.of(input).start());
+        var copy=button("Kopyala",()->{if(copy(c,input.getText()))ResultMotion.of(input).start();});
         copy.setEnabled(!input.getText().isEmpty());
         if(c.kind.equals("words"))c.head(Tools.originalName(c.kind),copy);
         else c.top(row(text("Not",16,white),row(status,copy)));
@@ -117,50 +102,163 @@ final class ToolWork {
         if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)throw new IllegalArgumentException();
         return uri;
     }
-    private static File pick(Card c,String title,String... kinds){
+    private static JComponent confirmText(String path){
+        JTextArea field=new JTextArea(path,3,32);field.setEditable(false);field.setLineWrap(true);return new JScrollPane(field);
+    }
+    private static File pick(Card c,boolean folders){
         if(c.preview)return null;
-        var picked=Tools.files(c,title,false,kinds);return picked.length==0?null:picked[0];
+        JFileChooser chooser=new JFileChooser();
+        if(folders)chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+        return chooser.showOpenDialog(c)==JFileChooser.APPROVE_OPTION?chooser.getSelectedFile():null;
     }
-    private static void mark(JTextArea field,int from,int to,boolean current){
-        try{field.getHighlighter().addHighlight(from,to,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(current?new Color(0xb4546e):new Color(0x5e3244)));}
-        catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
+    private static void list(Card c){
+        boolean reading=c.kind.equals("reading");
+        JLabel title=text("",15,white),status=text("",13,blue);JPanel body=panel(null);body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
+        c.add(scroll(body));c.foot(status);
+        JTextField draft=input("","https://");
+        Ui.accessible(draft,"Bağlantı");
+        class Entries{
+            String prefix(){return "item.";}
+            int count(){return Math.max(0,Math.min(500,c.number(prefix()+"size",0)));}
+            void remove(int i){
+                String k=prefix();int n=count();if(i>=n||c.preview||c.closed())return;
+                for(int j=i;j<n-1;j++)c.data.setProperty(k+j,c.get(k+(j+1),""));
+                c.data.remove(k+(n-1));c.put(k+"size",""+(n-1));refresh();
+            }
+            void add(){
+                if(c.preview||c.closed())return;
+                if(count()>=500){c.error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
+                String value;
+                if(reading){
+                    value=draft.getText();
+                    if(value.isBlank()||value.length()>2048){
+                        draft.requestFocusInWindow();
+                        status.setText(value.isBlank()?(Ui.t("HTTPS bağlantısı yapıştır.")):Ui.t("Metin çok uzun."));return;
+                    }
+                    if(value==null||value.isBlank())return;
+                    value=value.strip();
+                    try{
+                        value=safeURL(value).toASCIIString();
+                    }catch(IllegalArgumentException ex){
+                        status.setText(Ui.t("Geçerli bir HTTPS bağlantısı gir."));draft.requestFocusInWindow();
+                        return;
+                    }
+                }else{
+                    File f=pick(c,false);if(f==null)return;
+                    if(!f.getName().toLowerCase(Locale.ROOT).endsWith(".exe")){c.error(Ui.t("Bir Windows uygulaması (.exe) seç."));return;}
+                    value=f.getAbsolutePath();
+                }
+                int i=count();c.data.setProperty(prefix()+i,value);c.put(prefix()+"size",""+(i+1));
+                draft.setText("");refresh();
+                if(reading){
+                    draft.requestFocusInWindow();
+                    c.onWrite(ok->{
+                        if(!ok){status.setText(Ui.t("Kaydedilemedi"));return;}
+                        if(2*i<body.getComponentCount()&&body.getComponent(2*i) instanceof JPanel line
+                                &&line.getComponent(0) instanceof JButton item)ResultMotion.of(item).start();
+                    });
+                }
+            }
+            void open(int index,String item){
+                if(c.preview||c.closed())return;
+                if(!reading&&JOptionPane.showConfirmDialog(c,confirmText(item),Ui.t("Bu konum açılsın mı?"),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+                c.async(()->{if(reading)Desktop.getDesktop().browse(safeURL(item));else Desktop.getDesktop().open(new File(item));return true;},
+                        x->{},()->c.error(Ui.t("Açılamadı. Bağlantı veya dosya konumunu kontrol et.")));
+            }
+            void refresh(){
+                body.removeAll();title.setText(Tools.name(c.kind));
+                int n=count();String k=prefix();
+                for(int i=0;i<n;i++){
+                    int index=i;String item=c.get(k+i,"");if(item.isEmpty())continue;
+                    String display=item;
+                    try{
+                        if(reading)display=safeURL(item).getHost()+safeURL(item).getPath();
+                        else display=new File(item).getName();
+                    }catch(IllegalArgumentException ex){display=Ui.t("Kayıt okunamadı");}
+                    JButton open=button("",()->{if(k.equals(prefix()))open(index,item);else refresh();});
+                    open.putClientProperty("html.disable",true);open.putClientProperty("orbit.reading",reading);open.setHorizontalAlignment(SwingConstants.LEFT);
+                    open.setIcon(new Glyph(reading?"Bağlantı":"Uygulamalar",17));open.setIconTextGap(7);
+                    var metrics=open.getFontMetrics(open.getFont());
+                    if(reading)open.setText(linkText(metrics,display,224));
+                    else{
+                        String name=FileShelf.fitName(metrics,display,224);
+                        File parent=new File(item).getParentFile();
+                        if(parent!=null&&!parent.getName().isBlank()){
+                            String suffix="   ·   "+parent.getName();
+                            if(metrics.stringWidth(name+suffix)<=224)name+=suffix;
+                        }
+                        open.setText(name);
+                    }
+                    open.getAccessibleContext().setAccessibleName(display);
+                    open.setToolTipText(" "+item.strip());open.getAccessibleContext().setAccessibleDescription(item);
+                    JComponent label=open;
+                    label.setPreferredSize(new Dimension(214,38));label.setMinimumSize(new Dimension(0,30));
+                    JButton remove=button("×",()->{if(k.equals(prefix()))remove(index);else refresh();});remove.setForeground(coral);
+                    remove.setToolTipText(Ui.t("Listeden kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));JPanel line=row(label,remove);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,39));
+                    line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(6));
+                }
+                if(n==0){
+                    body.add(Box.createVerticalStrut(50));
+                    JLabel hint=text(reading?Ui.t("Okumak istediğin bağlantıları ekle"):
+                        Ui.t("Sık kullandığın uygulamaları seç"),15,faint);
+                    hint.setAlignmentX(0);body.add(hint);
+                }
+                status.setText(n+Ui.t(" kayıt"));
+                body.revalidate();body.repaint();
+            }
+        }
+        Entries entries=new Entries();
+        if(c.preview){
+            String[] examples=switch(c.kind){
+                case "apps"->new String[]{"notepad.exe","calc.exe","mspaint.exe"};
+                case "reading"->new String[]{"https://example.org/tasarim","https://example.com/makale","https://example.org/mimari"};
+                default->new String[]{"120 Ulaşım","85 Kahve","240 Kitap"};
+            };
+            for(int i=0;i<examples.length;i++)c.data.setProperty(entries.prefix()+i,examples[i]);
+            c.data.setProperty(entries.prefix()+"size",""+examples.length);
+        }
+        if(reading){
+            var head=panel(new BorderLayout(0,9));
+            head.add(title,BorderLayout.NORTH);
+            draft.addActionListener(e->entries.add());Ui.tip(draft,"HTTPS bağlantısı yapıştır");
+            head.add(row(draft,button("+ Ekle",entries::add)));
+            c.top(head);
+        }else c.top(row(title,button("+ Ekle",entries::add)));
+        Ui.on(c,entries::refresh);entries.refresh();
     }
-    private static void show(JTextArea field,int place){
+    record Difference(int offset,int line,int character){}
+    static Difference firstDifference(String x,String y){
+        int offset=0,line=1,character=1;
+        while(offset<Math.min(x.length(),y.length())){
+            int point=x.codePointAt(offset);
+            if(point!=y.codePointAt(offset))break;
+            if(point=='\n')line++;
+            offset+=Character.charCount(point);character++;
+        }
+        return x.length()==offset&&y.length()==offset?null:new Difference(offset,line,character);
+    }
+    private static void mark(JTextArea field,String value,Difference diff){
+        var highlights=field.getHighlighter();highlights.removeAllHighlights();
+        if(diff==null||diff.offset>=value.length())return;
         try{
-            var line=field.modelToView2D(Math.min(place,field.getDocument().getLength()));
-            if(line!=null)field.scrollRectToVisible(new Rectangle((int)line.getX(),(int)line.getY()-14,40,(int)line.getHeight()+28));
+            int end=diff.offset+Character.charCount(value.codePointAt(diff.offset));
+            highlights.addHighlight(diff.offset,end,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(0x93465b)));
         }catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
     }
     private static void compare(Card c){
         JTextArea a=area(c.preview?"func next() { return 24 }":"","İlk metin"),b=area(c.preview?"func next() { return 54 }":"","İkinci metin");
         Ui.accessible(a,"İlk metin");Ui.accessible(b,"İkinci metin");
         for(var t:new JTextArea[]{a,b})t.setFont(CardStyle.mono(14));
-        JLabel diff=result("İki metni yapıştır",13,faint);int[] at={0};
-        var found=new ArrayList<TextDiff.Change>();var ways=grid(1,2);
-        Runnable paint=()->{
-            for(var field:new JTextArea[]{a,b})field.getHighlighter().removeAllHighlights();
-            for(int i=0;i<found.size();i++){
-                var change=found.get(i);mark(a,change.fromA(),change.toA(),i==at[0]);mark(b,change.fromB(),change.toB(),i==at[0]);
-            }
-            boolean empty=a.getText().isEmpty()&&b.getText().isEmpty();
-            ways.setVisible(found.size()>1);diff.setForeground(empty?faint:found.isEmpty()?green:coral);
-            if(found.isEmpty()){diff.setText(Ui.t(empty?"İki metni yapıştır":"Metinler aynı"));return;}
-            var change=found.get(at[0]);
-            diff.setText((found.size()==1?Ui.t("Tek fark"):Ui.t("Fark ")+(at[0]+1)+" / "+found.size())+
-                "  ·  "+Ui.t("Satır ")+change.lineA()+"  ·  "+Ui.t("Karakter ")+change.character());
-        };
-        java.util.function.IntConsumer go=step->{
-            if(found.isEmpty())return;
-            at[0]=Math.floorMod(at[0]+step,found.size());paint.run();
-            show(a,found.get(at[0]).fromA());show(b,found.get(at[0]).fromB());
-        };
-        ways.add(small("Yukarı","Önceki fark",()->go.accept(-1)));ways.add(small("Aşağı","Sonraki fark",()->go.accept(1)));
-        var top=panel(new BorderLayout());top.add(text("Metin karşılaştır",15,white));top.add(ways,BorderLayout.EAST);top.setPreferredSize(new Dimension(240,30));
-        c.top(top);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
+        JLabel diff=result("İki metni yapıştır",13,faint);
+        c.head("Metin karşılaştır",null);c.add(grid(2,1,scroll(a),scroll(b)));c.foot(diff);
         Runnable update=()->{
-            found.clear();found.addAll(TextDiff.changes(a.getText(),b.getText()));at[0]=0;paint.run();
+            String x=a.getText(),y=b.getText();
+            Difference d=firstDifference(x,y);mark(a,x,d);mark(b,y,d);
+            diff.setForeground(d==null?green:coral);
+            diff.setText(d==null?(x.isEmpty()?Ui.t("İki metni yapıştır"):Ui.t("Metinler aynı")):
+                Ui.t("İlk fark   ·   Satır ")+d.line+Ui.t("   ·   Karakter ")+d.character);
         };
-        Ui.on(c,paint);listen(a,update);listen(b,update);update.run();
+        Ui.on(c,update);listen(a,update);listen(b,update);if(c.preview)update.run();
     }
     private static void color(Card c){
         JLabel val=center("",23,white),rgb=center("",14,faint);
@@ -185,77 +283,9 @@ final class ToolWork {
         };
         c.add(swatch,BorderLayout.WEST);c.add(grid(2,1,val,rgb));update.run();
         if(!c.preview)c.foot(grid(1,2,button("Renk seç",()->{
-            var code=input(val.getText(),"HEX veya RGB");var map=new Spectrum(swatch.getBackground());
-            map.picked=color->code.setText("#%06X".formatted(color.getRGB()&0xffffff));
-            listen(code,()->{Color typed=parseColor(code.getText());if(typed!=null&&!map.isFocusOwner())map.show(typed);});
-            code.setPreferredSize(new Dimension(118,34));
-            var body=panel(new BorderLayout(10,0));var side=panel(new GridBagLayout());side.add(code);body.add(side,BorderLayout.WEST);body.add(map);
-            CardSheet.form(c,"Renk seç",body,"#7C6CFA veya 124 108 250","Kullan",code,()->{
-                Color color=parseColor(code.getText());if(color==null)return "HEX veya RGB değerini kontrol et.";
-                if(!color.equals(swatch.getBackground())){prior[0]=swatch.getBackground();c.put("rgb",""+color.getRGB());update.run();tint.start();}
-                return null;
-            });
-        }),copyButton(c,"HEX kopyala",val::getText,()->{})));
-    }
-    /** "#7C6CFA", "7cf", "124, 108, 250" or "rgb(124 108 250)". */
-    static Color parseColor(String text){
-        String value=text.strip().toLowerCase(Locale.ROOT);
-        String hex=value.startsWith("#")?value.substring(1):value;
-        if(hex.matches("[0-9a-f]{3}"))hex=hex.replaceAll("(.)","$1$1");
-        if(hex.matches("[0-9a-f]{6}"))return new Color(Integer.parseInt(hex,16));
-        var numbers=value.replaceAll("^rgba?\\(|\\)$","").strip().split("[\\s,;/]+");
-        if(numbers.length!=3)return null;
-        int[] parts=new int[3];
-        for(int i=0;i<3;i++){
-            if(!numbers[i].matches("\\d{1,3}"))return null;
-            parts[i]=Integer.parseInt(numbers[i]);if(parts[i]>255)return null;
-        }
-        return new Color(parts[0],parts[1],parts[2]);
-    }
-    /** All hues from left to right, white above and black below. */
-    private static final class Spectrum extends JPanel implements CardGestures.DragRegion {
-        java.util.function.Consumer<Color> picked=color->{};
-        private double x,y;
-        private java.awt.image.BufferedImage map;
-        Spectrum(Color start){
-            setOpaque(false);show(start);setFocusable(true);setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-            Ui.accessible(this,"Renk haritası");
-            var mouse=new java.awt.event.MouseAdapter(){
-                private void take(java.awt.event.MouseEvent e){
-                    requestFocusInWindow();move((e.getX()-1.)/(getWidth()-2),(e.getY()-1.)/(getHeight()-2));
-                }
-                @Override public void mousePressed(java.awt.event.MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))take(e);}
-                @Override public void mouseDragged(java.awt.event.MouseEvent e){if(SwingUtilities.isLeftMouseButton(e))take(e);}
-            };
-            addMouseListener(mouse);addMouseMotionListener(mouse);
-            for(var key:Map.of("LEFT",new double[]{-.01,0},"RIGHT",new double[]{.01,0},"UP",new double[]{0,-.03},"DOWN",new double[]{0,.03}).entrySet())
-                registerKeyboardAction(e->move(x+key.getValue()[0],y+key.getValue()[1]),KeyStroke.getKeyStroke(key.getKey()),WHEN_FOCUSED);
-        }
-        @Override public boolean tracksDrag(Point where){return true;}
-        private void move(double toX,double toY){
-            x=Math.max(0,Math.min(1,toX));y=Math.max(0,Math.min(1,toY));repaint();picked.accept(at(x,y));
-        }
-        void show(Color color){
-            float[] hsb=Color.RGBtoHSB(color.getRed(),color.getGreen(),color.getBlue(),null);
-            x=hsb[0];y=hsb[2]<.999?1-hsb[2]/2:hsb[1]/2;repaint();
-        }
-        private static Color at(double x,double y){
-            return y<=.5?Color.getHSBColor((float)Math.min(x,.9999),(float)(2*y),1):Color.getHSBColor((float)Math.min(x,.9999),1,(float)(2-2*y));
-        }
-        @Override protected void paintComponent(Graphics original){
-            var g=(Graphics2D)original.create();Cards.quality(g);int w=getWidth(),h=getHeight();
-            if(map==null||map.getWidth()!=w||map.getHeight()!=h){
-                map=new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_RGB);
-                for(int i=0;i<w;i++)for(int j=0;j<h;j++)map.setRGB(i,j,at(i/(double)w,j/(double)h).getRGB());
-            }
-            var shape=new RoundRectangle2D.Double(1,1,w-2,h-2,18,18);
-            var part=(Graphics2D)g.create();part.clip(shape);part.drawImage(map,0,0,null);part.dispose();
-            g.setColor(isFocusOwner()?blue:CardStyle.EDGE);g.setStroke(new BasicStroke(isFocusOwner()?2:1));g.draw(shape);
-            double px=1+x*(w-2),py=1+y*(h-2);
-            g.setStroke(new BasicStroke(3));g.setColor(new Color(0,0,0,150));g.draw(new Ellipse2D.Double(px-7,py-7,14,14));
-            g.setStroke(new BasicStroke(1.8f));g.setColor(white);g.draw(new Ellipse2D.Double(px-7,py-7,14,14));g.dispose();
-        }
-        @Override public Dimension getPreferredSize(){return new Dimension(150,52);}
+            if(c.preview)return;Color color=JColorChooser.showDialog(c,Ui.t("Renk seç"),swatch.getBackground());
+            if(color!=null&&!color.equals(swatch.getBackground())){prior[0]=swatch.getBackground();c.put("rgb",""+color.getRGB());update.run();tint.start();}
+        }),button("HEX kopyala",()->copy(c,val.getText()))));
     }
     private static Image readPhoto(File file) throws IOException{
         try(ImageInputStream stream=ImageIO.createImageInputStream(file)){
@@ -341,7 +371,7 @@ final class ToolWork {
                 img[0]=image;c.put("path",f.getAbsolutePath());msg.setText(Ui.t("Fotoğraf"));mode.setVisible(true);sync.run();reveal.start();
             },()->msg.setText(Ui.t("Fotoğraf okunamadı")));
         };
-        var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,"Fotoğraf seç","jpg","jpeg","png","gif","bmp");if(f!=null)load.accept(f);}});
+        var choose=button("Seç",()->{if(!c.busy()){File f=pick(c,false);if(f!=null)load.accept(f);}});
         CardStyle.accent(choose,blue);c.top(row(msg,row(mode,choose)));
         if(!c.preview&&!c.get("path","").isBlank())load.accept(new File(c.get("path","")));
     }
@@ -358,13 +388,13 @@ final class ToolWork {
         JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
         out.setEditable(false);out.setWrapStyleWord(false);out.setFont(CardStyle.mono(14));
         out.getAccessibleContext().setAccessibleName("SHA-256");
-        JButton copy=copyButton(c,"Kopyala",out::getText,()->{});copy.setEnabled(c.preview);
+        JButton copy=button("Kopyala",()->copy(c,out.getText()));copy.setEnabled(c.preview);
         var heading=text("SHA-256 özeti",16,white);
         c.add(scroll(out));c.top(row(heading,copy));
         JButton select=button("Dosya seç",()->{});CardStyle.accent(select,blue);
         select.addActionListener(e->{
             if(c.busy()||c.closed())return;
-            File f=pick(c,"Dosya seç");if(f==null)return;
+            File f=pick(c,false);if(f==null)return;
             copy.setEnabled(false);select.setEnabled(false);out.setText(Ui.t("Hesaplanıyor…"));
             heading.setText(FileShelf.fitName(heading.getFontMetrics(heading.getFont()),f.getName(),211));
             heading.getAccessibleContext().setAccessibleName(f.getName());heading.setToolTipText(" "+f.getName());
@@ -386,7 +416,7 @@ final class ToolWork {
         Ui.accessible(input,"Kaynak metin");
         Ui.accessible(output,"Sonuç");
         for(var t:new JTextArea[]{input,output})t.setFont(CardStyle.mono(14));
-        JButton copy=copyButton(c,"Sonucu kopyala",output::getText,()->{});copy.setEnabled(c.preview);
+        JButton copy=button("Sonucu kopyala",()->copy(c,output.getText()));copy.setEnabled(c.preview);
         c.head("Base64 ve URL",copy);
         listen(input,()->{output.setText("");copy.setEnabled(false);});
         JPanel ops=grid(2,2);
@@ -454,7 +484,7 @@ final class ToolWork {
         Ui.on(c,preview);listen(field,preview);preview.run();
         JPanel keys=grid(5,4);
         for(String key:"C ( ) ÷ 7 8 9 × 4 5 6 − 1 2 3 + % 0 , =".split(" ")){
-            if(key.equals("=")){eq.setFont(font(18));eq.setBackground(green);eq.setForeground(CardStyle.ON);keys.add(eq);continue;}
+            if(key.equals("=")){eq.setBackground(green);eq.setForeground(CardStyle.ON);keys.add(eq);continue;}
             JButton keyBtn=button(key,()->{
                 if(key.equals("C"))field.setText("");
                 else field.replaceSelection(key.equals(",")?
@@ -470,19 +500,9 @@ final class ToolWork {
         c.add(keys);
     }
     private static final String[] pairs={"km / mil","cm / inç","kg / lb","°C / °F","L / gal (ABD)","km/sa / m/sn","m² / ft²","GiB / MiB"};
-    private static final String[] families={"Uzunluk","Uzunluk","Ağırlık","Sıcaklık","Hacim","Hız","Alan","Veri"};
     private static final double[] factors={1/1.609344,1/2.54,1/.45359237,1.8,1/3.785411784,1/3.6,1/.09290304,1024};
     static double convert(double v,int unit,boolean reverse){
         double offset=unit==3?32:0;return reverse?(v-offset)/factors[unit]:v*factors[unit]+offset;
-    }
-    /** Two arrows that turn half around when the direction changes. */
-    private record Turn(JComponent owner) implements Icon {
-        public int getIconWidth(){return 22;}
-        public int getIconHeight(){return 22;}
-        public void paintIcon(Component c,Graphics original,int x,int y){
-            var g=(Graphics2D)original.create();g.translate(x+11,y+11);g.rotate(Math.PI*ResultMotion.of(owner).fraction());
-            g.translate(-11,-11);new Glyph("Değiştir",22).paintIcon(c,g,0,0);g.dispose();
-        }
     }
     private static void units(Card c){
         Locale[] editing={Ui.format()};
@@ -506,14 +526,14 @@ final class ToolWork {
             }catch(IllegalArgumentException ex){out.setText(Ui.t("Sayı gir"));out.setToolTipText(null);out.getAccessibleContext().setAccessibleName(Ui.t("Sayı gir"));}
         };
         c.head("Birim çevirici",button("Birim seç",()->{
-            CardSheet.choose(c,"Birim seç",IntStream.range(0,pairs.length).mapToObj(i->new CardSheet.Choice(Ui.t(pairs[i]),Ui.t(families[i]))).toList(),unit[0],picked->{
-                unit[0]=picked;reverse[0]=false;c.put("unit",""+picked);update.run();
-            });
+            if(c.preview)return;
+            String[] names=Arrays.stream(pairs).map(Ui::t).toArray(String[]::new);
+            String option=(String)JOptionPane.showInputDialog(c,Ui.t("Birimler"),Ui.t("Dönüşüm"),JOptionPane.PLAIN_MESSAGE,null,names,names[unit[0]]);
+            if(option!=null){unit[0]=Arrays.asList(names).indexOf(option);c.put("unit",""+unit[0]);update.run();}
         }));
         in.setHorizontalAlignment(SwingConstants.RIGHT);in.setFont(font(18));
-        var swap=button("",()->{});swap.setIcon(new Turn(swap));swap.setIconTextGap(0);
-        swap.addActionListener(e->{reverse[0]=!reverse[0];update.run();ResultMotion.of(swap).start();});
-        Ui.tip(swap,"Yönü değiştir");
+        var swap=button("⇄",()->{reverse[0]=!reverse[0];update.run();});
+        swap.setFont(font(20));Ui.accessible(swap,"Yönü değiştir");
         swap.setPreferredSize(new Dimension(42,36));
         var pair=panel(new BorderLayout(7,0));pair.add(swap,BorderLayout.CENTER);
         var from=row(in,source);from.setPreferredSize(new Dimension(108,42));pair.add(from,BorderLayout.WEST);

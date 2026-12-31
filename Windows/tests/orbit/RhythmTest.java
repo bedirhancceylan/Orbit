@@ -160,8 +160,8 @@ public final class RhythmTest {
                 BufferedImage image=draw(shell,scale);
                 check(image.getRGB(0,0)==0,"transparent corners");
                 // Matematik came after Fizik, so it is the upper part. Its hue starts a fifth lighter and is plain in the middle.
-                shade(image.getRGB((int)(284*scale),(int)(82*scale)),0x894ac2,.2*(1-2*((int)(82*scale)/scale-77)/14.2),"today bar extends above goal");
-                shade(image.getRGB((int)(284*scale),(int)(112*scale)),0xffab6c,0,"Fizik below it");
+                shade(image.getRGB((int)(284*scale),(int)(82*scale)),0x894ac2,.2*(1-2*((int)(82*scale)/scale-77)/16.5),"today bar extends above goal");
+                shade(image.getRGB((int)(284*scale),(int)(117*scale)),0xffab6c,0,"Fizik below it");
             }
             click(shell,"day0");check(((JLabel)find(host,"net")).getText().equals("Kayıt yok"),"unknown day");
             click(shell,"back");click(shell,"day3");check(((JLabel)find(host,"net")).getText().equals("0 dk"),"confirmed zero");

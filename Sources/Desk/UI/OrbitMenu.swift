@@ -141,7 +141,7 @@ extension Desktop: UNUserNotificationCenterDelegate {
     func about(){
         closeHub()
         NSApp.activate(ignoringOtherApps:true)
-        NSApp.orderFrontStandardAboutPanel(options:[.applicationName:"Orbit",.applicationVersion:(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "4.4.0"),.credits:NSAttributedString(string:orbitText("Mac için masaüstü widget’ları","Desktop widgets for Mac"))])
+        NSApp.orderFrontStandardAboutPanel(options:[.applicationName:"Orbit",.applicationVersion:ReleaseOffer.installed,.version:"",.credits:NSAttributedString(string:orbitText("Mac için masaüstü widget’ları","Desktop widgets for Mac"))])
     }
     func help(){
         let alert=NSAlert()

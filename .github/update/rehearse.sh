@@ -67,7 +67,7 @@ watch(){ # SECONDS: stops soon after the new build has started
         echo "$line" >> "$out/timeline.txt"
         pgrep -x SecurityAgent > /dev/null && agent=1
         (( n++ % 3 )) || shot "update-$(printf %03d $((SECONDS-start)))"
-        [[ "$(build)" != "$first" ]] && pgrep -x Orbit > /dev/null && ! pgrep -x OrbitRelease > /dev/null && (( seen++ > 1 )) && break
+        [[ "$(build)" != "$first" ]] && pgrep -x Orbit > /dev/null && (( seen++ > 1 )) && break
         sleep 1
     done
 }
@@ -134,8 +134,5 @@ open "$app"; sleep 14; open "$app"; sleep 5; see 92-restart
 hides "$offer" 92-restart 'nor after a new start'
 pluginkit -m -v -p com.apple.widgetkit-extension | grep -i kiyi || echo 'no widgets are known'
 log show --last 6m --style compact --predicate '(process == "tccd" OR process == "syspolicyd" OR process == "SecurityAgent" OR process == "securityd" OR process == "OrbitRelease" OR process == "sandboxd" OR process == "kernel") AND (eventMessage CONTAINS[c] "orbit" OR eventMessage CONTAINS[c] "kiyi")' 2>/dev/null | tail -400 > "$out/system.log"
-echo "== what every second looked like"; cat "$out/timeline.txt"
-echo "== crash reports"; ls -la "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports 2>/dev/null | grep -i orbit; for f in "$HOME"/Library/Logs/DiagnosticReports/Orbit*; do [[ -f $f ]] && head -c 6000 "$f"; done
-echo "== helper and launch"; log show --last 8m --style compact --predicate '(eventMessage CONTAINS[c] "orbit" OR eventMessage CONTAINS[c] "kiyi") AND (process == "OrbitRelease" OR process == "OrbitBusy" OR process == "open" OR process == "launchservicesd" OR process == "CoreServicesUIAgent" OR process == "loginwindow" OR process == "securityd" OR process == "tccd")' 2>/dev/null | cut -c1-260 | tail -80
 echo "RESULT from $1 ($state), now build $(build), failed $failed" | tee "$out/result.txt"
 exit $failed

@@ -10,13 +10,11 @@ import static orbit.Tools.*;
  * identity is persisted or reconstructed by matching text. */
 final class TaskList {
     private final Card card;
-    private final JPanel footer=panel(new BorderLayout(0,5)),head=panel(new BorderLayout(7,0));
-    private final RowList list=new RowList(50,5);
-    private final Items items;
+    private final JPanel body=panel(null),footer=panel(new BorderLayout(0,5)),head=panel(new BorderLayout(7,0));
+    private final JScrollPane list=scroll(body);
     final JTextField draft=input("","Yeni görev"),subject=input("","Çalışma konusu");
     private final JLabel duration=center("",17,green),summary=text("",12,green),message=text("",12,faint);
     private final JPanel inputRow;
-    private final JButton undo=button("Geri al",this::restore);
     private final java.util.List<JButton> focusActions=new java.util.ArrayList<>();
     final TaskFocus focus;
     private boolean adding,leaving;
@@ -29,12 +27,13 @@ final class TaskList {
     private void sample(){
         if(!card.preview)return;
         var rows=sampleRows();
-        for(int i=0;i<rows.length;i++)rows[i]=(i==0?"1":"0")+rows[i];
-        items.sample(rows);
+        for(int i=0;i<rows.length;i++)card.data.setProperty(key(i),(i==0?"1":"0")+rows[i]);
+        card.data.setProperty("item.size",""+rows.length);
     }
     TaskList(Card c,LongSupplier source){
-        card=c;items=new Items(c);sample();
+        card=c;sample();
         focus=new TaskFocus(c,source,this::controls,this::updateClock);
+        body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));
         inputRow=row(draft,button("+ Ekle",this::add));
         card.top(head);card.add(list);card.foot(footer);
         draft.addActionListener(e->add());
@@ -49,21 +48,23 @@ final class TaskList {
         });
         rows();controls();
     }
-    private int count(){return items.count();}
-    private String entry(int i){return items.get(i);}
+    private String key(int i){return "item."+i;}
+    private int count(){return Math.max(0,Math.min(500,card.number("item.size",0)));}
+    private String entry(int i){return card.get(key(i),"");}
     private void error(String value){
         message.setForeground(coral);message.setText(value);draft.requestFocusInWindow();
     }
     private void add(){
         if(card.preview||card.closed()||focus.hidden())return;
         String title=draft.getText().strip();
+        int count=count();
         if(title.isEmpty()){
             if(adding){adding=false;controls();return;}
             error(Ui.t("Görev yaz ve Enter’a bas."));return;
         }
         if(title.length()>2048){error(Ui.t("Metin çok uzun."));return;}
-        if(items.full()){error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
-        items.add(java.util.List.of("0"+title));
+        if(count>=500){error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
+        card.data.setProperty(key(count),"0"+title);card.put("item.size",""+(count+1));
         draft.setText("");adding=false;rows();controls();
         if(draft.isShowing())draft.requestFocusInWindow();
     }
@@ -71,24 +72,21 @@ final class TaskList {
         if(card.preview||card.closed()||focus.hidden()||index>=count())return;
         String value=entry(index);if(value.isEmpty())return;
         if(focus.selected(index)){focus.detach();subject.setText("");}
-        items.set(index,(value.startsWith("1")?"0":"1")+value.substring(1));
+        card.put(key(index),(value.startsWith("1")?"0":"1")+value.substring(1));
         rows();controls();
-        if(list.row(index) instanceof JPanel line&&line.getComponent(0) instanceof JButton target){
+        if(2*index<body.getComponentCount()&&body.getComponent(index*2) instanceof JPanel line&&line.getComponent(0) instanceof JButton target){
             target.requestFocusInWindow();
             ResultMotion.of(target).start();
         }
     }
     private void remove(int index){
         if(card.preview||card.closed()||focus.hidden()||index>=count())return;
+        int n=count();
         if(focus.selected(index))subject.setText("");
-        focus.removed(index);items.remove(index);
+        focus.removed(index);
+        for(int i=index;i<n-1;i++)card.data.setProperty(key(i),entry(i+1));
+        card.data.remove(key(n-1));card.put("item.size",""+(n-1));
         rows();controls();
-    }
-    private void restore(){
-        if(card.preview||focus.hidden())return;
-        int at=items.restore();if(at<0)return;
-        focus.returned(at);rows();controls();
-        if(list.row(at) instanceof JPanel line&&line.getComponent(0) instanceof JButton target)target.requestFocusInWindow();
     }
     private static void taskTitle(JButton button,String title,boolean checked){
         button.setUI(new javax.swing.plaf.basic.BasicButtonUI(){
@@ -125,8 +123,8 @@ final class TaskList {
         });
     }
     private void rows(){
-        int scroll=list.scrolled(),done=0;
-        list.clear();focusActions.clear();
+        int scroll=list.getVerticalScrollBar().getValue(),done=0;
+        body.removeAll();focusActions.clear();
         for(int i=0;i<count();i++){
             int index=i;
             String item=entry(i);
@@ -138,20 +136,27 @@ final class TaskList {
             open.setText((checked?"✓   ":"○   ")+title);
             open.setHorizontalAlignment(SwingConstants.LEADING);open.setFont(CardStyle.font(Font.PLAIN,13));
             open.setToolTipText(" "+title);open.getAccessibleContext().setAccessibleName(title);
-            open.setPreferredSize(new Dimension(128,50));
+            open.setMinimumSize(new Dimension(0,36));open.setPreferredSize(new Dimension(128,50));
             if(Ink.active(card)){open.setIcon(Ink.notebook(index));open.setBackground(Ink.black);}
             taskTitle(open,title,checked);
             if(checked)open.setForeground(green);
-            JButton remove=small("Kaldır","Listeden kaldır",()->remove(index));
+            JButton remove=button("×",()->remove(index));remove.setForeground(coral);
+            remove.setToolTipText(Ui.t("Listeden kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));
             JButton choose=button("Odaklan",()->choose(index));
             Ui.tip(choose,"Odaklan");choose.setFont(font(12));choose.setVisible(!checked);focusActions.add(choose);
             choose.getAccessibleContext().setAccessibleDescription(title);
             var actions=panel(new BorderLayout(3,0));actions.add(choose);actions.add(remove,BorderLayout.EAST);
-            list.append(row(open,actions));
+            var line=row(open,actions);line.setMaximumSize(new Dimension(Integer.MAX_VALUE,52));
+            line.setAlignmentX(0);body.add(line);body.add(Box.createVerticalStrut(5));
         }
         summary.setText(count()==0?"":done+" / "+count()+Ui.t(" tamamlandı"));
-        if(count()==0)list.empty("Toplu seç","İlk görevini ekle","Bitince işaretle, istersen süre tut.");
-        list.show(scroll);
+        if(count()==0){
+            body.add(Box.createVerticalStrut(45));
+            var hint=text("İlk görevini ekle",16,faint);
+            hint.setAlignmentX(0);body.add(hint);
+        }
+        body.revalidate();body.repaint();
+        list.getVerticalScrollBar().setValue(scroll);
     }
     void choose(int index){
         if(card.closed()||card.preview||focus.hidden())return;
@@ -213,9 +218,7 @@ final class TaskList {
             if(!idle&&stage!=TaskFocus.Stage.DONE&&stage!=TaskFocus.Stage.FAILED){
                 head.add(duration,BorderLayout.EAST);
             }else head.add(summary,BorderLayout.EAST);
-            footer.add(inputRow);
-            if(idle&&items.removed()){message.setText(Ui.t("Listeden kaldırıldı."));footer.add(row(message,undo),BorderLayout.NORTH);}
-            else footer.add(message,BorderLayout.SOUTH);
+            footer.add(inputRow);footer.add(message,BorderLayout.SOUTH);
             if(!idle){
                 var back=button("Çalışmaya dön",this::escape);
                 footer.add(back,BorderLayout.NORTH);
@@ -223,7 +226,8 @@ final class TaskList {
         }else{
             head.add(summary,BorderLayout.EAST);
             if(stage==TaskFocus.Stage.DRAFT){
-                var cancel=small("Kaldır","Vazgeç",this::escape);
+                var cancel=button("×",this::escape);
+                cancel.setToolTipText(Ui.t("Vazgeç"));cancel.getAccessibleContext().setAccessibleName(Ui.t("Vazgeç"));
                 var source=focus.blocker();
                 if(source!=null){
                     footer.add(text(source.reason(),14,faint),BorderLayout.NORTH);
