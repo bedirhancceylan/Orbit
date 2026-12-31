@@ -17,9 +17,13 @@ final class LinkList {
     private final JButton undo=button("Geri al",this::restore);
     private final JTextField draft=input("","https://");
     private final FileIcons icons;
+    /** The buttons of the rows in sight, each with its address or path. */
+    private final Map<JButton,String> shown=new LinkedHashMap<>();
+    /** One question to a drive at a time, however long it takes to answer. */
+    private boolean looking;
 
     LinkList(Card card){
-        this.card=card;reading=card.kind.equals("reading");items=new Items(card);icons=new FileIcons(card,this::refresh);
+        this.card=card;reading=card.kind.equals("reading");items=new Items(card);icons=new FileIcons(card,()->shown.forEach(this::dress));
         if(card.preview)items.sample(reading?new String[]{"https://example.org/tasarim","https://example.com/makale","https://example.org/mimari"}:
             new String[]{"C:\\Apps\\Notepad.exe","C:\\Apps\\Calculator.exe","C:\\Apps\\Paint.exe"});
         var title=text(Tools.originalName(card.kind),reading?15:16,white);
@@ -36,7 +40,7 @@ final class LinkList {
     private void add(){
         if(card.preview||card.closed())return;
         if(items.full()){say("Listede en fazla 500 kayıt olabilir.",coral);return;}
-        if(!reading){choose(-1);return;}
+        if(!reading){choose(null);return;}
         String value=draft.getText().strip();
         if(value.isBlank()||value.length()>2048){
             say(value.isBlank()?"HTTPS bağlantısı yapıştır.":"Metin çok uzun.",coral);draft.requestFocusInWindow();return;
@@ -51,13 +55,22 @@ final class LinkList {
             else if(rows.row(at) instanceof JPanel line&&line.getComponent(0) instanceof JComponent item)ResultMotion.of(item).start();
         });
     }
-    /** For a new app, or for one that moved to another folder. */
-    private void choose(int index){
-        for(File file:Tools.files(card,"Uygulama seç",index<0,"exe","lnk")){
-            String path=file.getAbsolutePath(),name=file.getName().toLowerCase(Locale.ROOT);
+    /** For a new app, or in the place of one that moved to another folder. */
+    private void choose(String moved){take(moved,Tools.files(card,"Uygulama seç",moved==null,"exe","lnk"));}
+    void take(String moved,File... files){
+        if(files.length==0)return;
+        var paths=new ArrayList<String>();
+        // All of them or none, so nothing is stored that the card does not show.
+        for(File file:files){
+            String name=file.getName().toLowerCase(Locale.ROOT);
             if(!name.endsWith(".exe")&&!name.endsWith(".lnk")){say("Bir Windows uygulaması veya kısayolu seç.",coral);return;}
-            if(index>=0)items.set(index,path);else if(!items.full())items.add(List.of(path));
+            paths.add(file.getAbsolutePath());
         }
+        // The list may have changed since the row was clicked. Its number says nothing any more.
+        int at=-1;for(int i=0;i<items.count()&&at<0;i++)if(items.get(i).equals(moved))at=i;
+        if(at>=0)items.set(at,paths.get(0));
+        else if(items.count()+paths.size()>Items.MAX){say("Listede en fazla 500 kayıt olabilir.",coral);return;}
+        else items.add(paths);
         refresh();
     }
     private void remove(int index){
@@ -74,16 +87,24 @@ final class LinkList {
         if(mark!=null)card.put(done(items.get(at)),mark);
         refresh();rows.focus(at);
     }
-    private void open(int index,String item){
-        if(card.preview||card.closed()||card.busy())return;
-        if(icons.gone(item)){icons.again(item,()->{if(icons.gone(item))choose(index);else open(index,item);});return;}
+    private void open(String item){
+        if(card.preview||card.closed()||card.busy()||looking)return;
+        if(!icons.gone(item)){start(item);return;}
+        looking=true;say("Aranıyor…",faint);
+        icons.again(List.of(item),()->{
+            looking=false;count();
+            if(!items.all().contains(item))return;
+            if(icons.gone(item))choose(item);else start(item);
+        });
+    }
+    private void start(String item){
         if(card.twice(item))return;
         say("Açılıyor…",faint);
         card.async(()->{
             Tools.start.open(reading?ToolWork.safeURL(item):new File(item),false);return true;
         },ok->say("Açıldı",green),()->{
             if(reading)say("Açılamadı. Bağlantıyı kontrol et.",coral);
-            else icons.again(item,()->say("Açılamadı. Uygulamanın yerini kontrol et.",coral));
+            else icons.again(List.of(item),()->say("Açılamadı. Uygulamanın yerini kontrol et.",coral));
         });
     }
     private void say(String words,Color tint){status.setForeground(tint);status.setText(Ui.t(words));}
@@ -96,34 +117,42 @@ final class LinkList {
         int dot=name.lastIndexOf('.');if(dot>0)name=name.substring(0,dot);
         return name.isEmpty()?path:name.substring(0,1).toUpperCase(Locale.ROOT)+name.substring(1);
     }
+    private boolean read(String item){return reading&&card.get(done(item),"").equals("1");}
+    /** What a row says about its address or app, as far as that is known by now. */
+    private void dress(JButton open,String item){
+        String name;boolean gone=icons.gone(item);
+        if(reading){
+            try{var address=ToolWork.safeURL(item);name=address.getHost().replaceFirst("^www\\.","")+(address.getPath()==null||address.getPath().equals("/")?"":address.getPath());}
+            catch(IllegalArgumentException ex){name=Ui.t("Kayıt okunamadı");}
+        }else name=appName(item);
+        var icon=icons.of(item);open.setIcon(icon!=null?icon:new Glyph(reading?"Bağlantı":"Uygulamalar",17));
+        open.setIconTextGap(icon!=null?8:9);open.setForeground(gone||read(item)?faint:white);
+        var metrics=open.getFontMetrics(open.getFont());String where="";
+        // The room that is left beside a scroll bar.
+        int room=(reading?160:192)-(icon!=null?6:0);
+        if(gone)where=Ui.t("bulunamadı");
+        else if(!reading){var parent=new File(item).getParentFile();if(parent!=null&&!card.preview)where=parent.getName();}
+        String tail=where.isBlank()?"":"   ·   "+where;
+        if(!gone&&metrics.stringWidth(name+tail)>room)tail="";
+        open.setText(reading?ToolWork.linkText(metrics,name,room):CardStyle.fit(metrics,name,room-metrics.stringWidth(tail))+tail);
+        // The row has no room for what to do now.
+        String help=gone?"   ·   "+Ui.t("bulunamadı, yeniden seç"):"";
+        open.setToolTipText(" "+item.strip()+help);open.getAccessibleContext().setAccessibleName(name+(gone?", "+where:""));
+        open.getAccessibleContext().setAccessibleDescription(item+help);
+    }
     private void refresh(){
-        int scroll=rows.scrolled();rows.clear();
+        int scroll=rows.scrolled();rows.clear();shown.clear();
         for(int i=0;i<items.count();i++){
             int index=i;String item=items.get(i);if(item.isEmpty())continue;
-            String shown,path=item;boolean gone=icons.gone(item),read=reading&&card.get(done(item),"").equals("1");
-            if(reading){
-                try{var address=ToolWork.safeURL(item);shown=address.getHost().replaceFirst("^www\\.","")+(address.getPath()==null||address.getPath().equals("/")?"":address.getPath());}
-                catch(IllegalArgumentException ex){shown=Ui.t("Kayıt okunamadı");}
-            }else shown=appName(item);
-            var open=button("",()->open(index,path));open.putClientProperty("html.disable",true);
+            boolean read=read(item);
+            var open=button("",()->open(item));open.putClientProperty("html.disable",true);
             open.putClientProperty("orbit.reading",reading);open.setHorizontalAlignment(SwingConstants.LEFT);
-            var icon=icons.of(item);open.setIcon(icon!=null?icon:new Glyph(reading?"Bağlantı":"Uygulamalar",17));
-            open.setIconTextGap(icon!=null?8:9);
-            if(read||gone)open.setForeground(faint);
-            var metrics=open.getFontMetrics(open.getFont());String where="";
-            int room=(reading?194:226)-(icon!=null?6:0);
-            if(gone)where=Ui.t("bulunamadı, yeniden seç");
-            else if(!reading){var parent=new File(item).getParentFile();if(parent!=null&&!card.preview)where=parent.getName();}
-            String tail=where.isBlank()?"":"   ·   "+where;
-            if(!gone&&metrics.stringWidth(shown+tail)>room)tail="";
-            open.setText(reading?ToolWork.linkText(metrics,shown,room):CardStyle.fit(metrics,shown,room-metrics.stringWidth(tail))+tail);
-            open.setToolTipText(" "+item.strip());open.getAccessibleContext().setAccessibleName(shown+(gone?", "+where:""));
-            open.getAccessibleContext().setAccessibleDescription(item);
+            shown.put(open,item);dress(open,item);
             var remove=small("Kaldır","Listeden kaldır",()->remove(index));JComponent actions=remove;
             if(reading){
                 var mark=small(read?"Okundu":"Okunmadı",read?"Okunmadı say":"Okundu say",()->{
                     if(card.preview)return;
-                    items.forget();card.put(done(path),read?"0":"1");refresh();
+                    items.forget();card.put(done(item),read?"0":"1");refresh();
                     if(rows.row(index) instanceof JPanel line&&line.getComponent(1) instanceof JPanel signs)signs.getComponent(0).requestFocusInWindow();
                 });
                 if(read)mark.setForeground(green);

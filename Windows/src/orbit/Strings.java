@@ -603,6 +603,7 @@ final class Strings {
         labels.put("Açılamadı. Uygulamanın yerini kontrol et.","Couldn’t open it. Check where the app is.");
         labels.put("Bir Windows uygulaması veya kısayolu seç.","Choose a Windows app or shortcut.");
         labels.put("Uygulama seç","Choose an app");
+        labels.put("Aranıyor…","Looking…");
         labels.put("bulunamadı, yeniden seç","not found, choose again");
         labels.put("bulunamadı","not found");
         labels.put("Okuma listen boş","Your reading list is empty");

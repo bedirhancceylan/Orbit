@@ -206,7 +206,7 @@ public final class Tools {
         private final List<Timer> pulses=new ArrayList<>();
         private SwingWorker<?,?> job;
         private final Set<Timer> paused=new HashSet<>();
-        private boolean closed;
+        private volatile boolean closed;
         private Consumer<Boolean> receipt;
         void onWrite(Consumer<Boolean> result){receipt=result;}
         // Do not acknowledge a stale snapshot or retain another widget's data.
