@@ -439,7 +439,13 @@ enum Feed {
                 let home=game["team1"] as? Map,away=game["team2"] as? Map
                 guard let a=home?["teamName"] as? String,let b=away?["teamName"] as? String else {return nil}
                 let scores=game["matchResults"] as? [Map] ?? []
-                let score=scores.first { $0["resultTypeID"] as? Int == 2 } ?? (game["goals"] as? [Map])?.last
+                // Goals are typed in by people and an earlier one can come last.
+                // A score only grows, so the highest one is the present one.
+                func total(_ goal:Map)->Double {
+                    ["scoreTeam1","scoreTeam2"].reduce(0) {$0+(OrbitPayload.number(goal[$1],in:0...10000) ?? 0)}
+                }
+                let goals=game["goals"] as? [Map] ?? []
+                let score=scores.first { $0["resultTypeID"] as? Int == 2 } ?? goals.last {total($0)==goals.map(total).max()}
                 let x=OrbitPayload.number(score?["pointsTeam1"] ?? score?["scoreTeam1"],in:0...10000)
                 let y=OrbitPayload.number(score?["pointsTeam2"] ?? score?["scoreTeam2"],in:0...10000)
                 let result:String?
