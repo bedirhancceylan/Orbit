@@ -248,8 +248,22 @@ struct MeterSource {
             let lower = entry.name.lowercased()
             let glyph = lower.contains("mouse") ? "computermouse.fill" :
                 (lower.contains("pods") || lower.contains("head")) ? "headphones" :
-                lower.contains("trackpad") ? "rectangle.roundedbottom" : "keyboard"
+                lower.contains("trackpad") ? "rectangle.roundedbottom" : entry.icon
             result.power.append(.init(name: entry.name, level: level, symbol: glyph))
+        }
+        return result
+    }
+
+    /// A device without a reading keeps its place. Two of the same name would otherwise
+    /// change places, and the charge of one would seem to belong to the other.
+    static func rows(_ data: MeterReadings) -> [MeterReadings.Battery] {
+        var result = data.power
+        if let mac = data.powerSource, mac.hasBattery == true, mac.level == nil {
+            result.insert(.init(name: "This Mac", level: nil, symbol: "laptopcomputer", charging: mac.charging), at: 0)
+        }
+        let first = result.prefix { $0.symbol == "laptopcomputer" }.count
+        for (index, input) in data.peripherals.enumerated() where level(input.detail) == nil {
+            result.insert(.init(name: input.name, level: nil, symbol: input.icon), at: min(result.count, first + index))
         }
         return result
     }
