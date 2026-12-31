@@ -20,8 +20,8 @@ enum CatalogSpeech {
             return orbitText("Rettenberg, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre.",
                              "Rettenberg, 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters.")
         case "17":
-            return orbitText("İstanbul için güncel yağış görüntüsü.",
-                             "Current rainfall over Istanbul.")
+            return orbitText("Örnek bir şehrin çizilmiş yağış görüntüsü. Son kare seçili.",
+                             "Drawn rainfall over an example city. The latest frame is selected.")
         case "19":
             return orbitText("İşlemci yükü yüzde 76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda.",
                              "CPU load 76 percent. Using 9.8 of 16 gibibytes of memory.")

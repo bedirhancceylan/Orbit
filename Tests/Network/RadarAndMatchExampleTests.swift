@@ -31,7 +31,9 @@ final class RadarAndMatchExampleTests:XCTestCase {
         for format in [tr,en,tr] {
             OrbitLanguage.snapshot=format
             let panel=ForecastExamples.radar
-            XCTAssertEqual(panel.place,format.english ? "Istanbul":"İstanbul")
+            XCTAssertEqual(panel.place,format.english ? "Example city":"Örnek şehir")
+            XCTAssertFalse(ForecastPlace.presets.contains{$0.displayName==panel.place},"Drawn rain never carries a real name")
+            XCTAssertEqual(RadarExamples.newest,format.english ? "Latest":"Son kare")
             XCTAssertEqual(panel.place,RadarExamples.panelCity)
             XCTAssertTrue(panel.frames.isEmpty)
             XCTAssertTrue(panel.dates.isEmpty)
