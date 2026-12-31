@@ -262,6 +262,12 @@ struct InkGapFace:View {
         if finished {return entry?.spans.last?.end ?? now}
         return now+(fit.map{Double($0*60)} ?? left)
     }
+    /// An old calendar file can miss a plan, so the free time is in doubt.
+    /// A finished session no longer depends on it.
+    private var oldCopy:String? {
+        guard !finished,!unavailable,let found=desk.gapCopy(for:tile,at:now) else {return nil}
+        return found.copy.text(at:now,failed:found.card.campus.failedCopy==found.copy.source)
+    }
     private var conflictDuringRun:Bool {
         guard tile.timer.running,let end else {return false}
         return plan.limits.end.map{$0<end} ?? false
@@ -409,7 +415,7 @@ struct InkGapFace:View {
 
     private var header:some View {
         // During a session the end has its place and a long name gives way.
-        let shares=nameable
+        let shares=nameable,copy=oldCopy
         let note=Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
             .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
             .foregroundStyle(warning ? colors.warning:colors.sub)
@@ -446,14 +452,26 @@ struct InkGapFace:View {
             let plansLabel=orbitText("Plan ekle","Add plans")
             Button {plans.toggle()} label:{
                 HStack(spacing:6) {
-                    Image(systemName:"calendar").font(.system(size:15,weight:.medium))
+                    calendarIcon(marked:copy != nil)
                     if ready && status.isEmpty {Text(plansLabel).font(.system(size:13,weight:.semibold))}
                 }.padding(.horizontal,7).frame(minWidth:32,minHeight:32)
                     .foregroundStyle(colors.ink).contentShape(Rectangle())
             }.accessibilityLabel(ready && status.isEmpty ? plansLabel:orbitText("Planım","My plans"))
+                .accessibilityValue(copy ?? "").help(copy ?? "")
                 .popover(isPresented:$plans) {
                     InkGapSettings(tile:tile,close:{plans=false;refresh()})
                 }
+        }
+    }
+
+    /// The mark lies over the icon, so the row keeps its widths.
+    private func calendarIcon(marked:Bool)->some View {
+        Image(systemName:"calendar").font(.system(size:15,weight:.medium)).overlay(alignment:.topTrailing) {
+            if marked {
+                Image(systemName:"exclamationmark.triangle.fill").font(.system(size:9,weight:.bold))
+                    .foregroundStyle(colors.warning).padding(1).background(colors.card,in:Circle())
+                    .offset(x:6,y:-4).accessibilityHidden(true)
+            }
         }
     }
 
@@ -548,7 +566,9 @@ struct InkGapFace:View {
         var names=[String]()
         if plan.limits.reasons.contains(.departure) {names.append(orbitText("Çıkış","Departure"))}
         if plan.limits.reasons.contains(.calendar) {names.append(orbitText("Takvim","Calendar"))}
-        return names.isEmpty ? OrbitFormat.current.minutes(chosen):names.joined(separator:" · ")
+        if names.isEmpty {names.append(OrbitFormat.current.minutes(chosen))}
+        if let oldCopy {names.append(oldCopy)}
+        return names.joined(separator:" · ")
     }
 
     @ViewBuilder private var controls:some View {

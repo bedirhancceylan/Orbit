@@ -134,6 +134,17 @@ extension Desktop {
         }
     }
 
+    /// The oldest calendar copy that the free time of this card relies on.
+    @MainActor func gapCopy(for card:Tile,at now:Date) -> (card:Tile,copy:CampusCopy)? {
+        let picked=card.gapRun == nil ? card.gapDeparture:card.gapRun?.departure
+        guard card.options["gapManualOnly"] != "1",card.options["gapDepartureOnly"] != "1" || picked == nil,
+              card.gapRun?.withoutPlan != true else {return nil}
+        return gapSources(for:card).compactMap { source -> (card:Tile,copy:CampusCopy)? in
+            guard let copy=source.campusAgenda.doubtful([],at:now,failed:source.campus.failedCopy) else {return nil}
+            return (source,copy)
+        }.min{$0.copy.read<$1.copy.read}
+    }
+
     @MainActor func gapPlan(for card:Tile,at now:Date,origin:Date?=nil,usePrevious:Bool=true) -> GapPlan {
         let run=card.gapRun
         if run?.withoutPlan==true {return GapPlan(at:now,events:[],source:.free,origin:origin)}

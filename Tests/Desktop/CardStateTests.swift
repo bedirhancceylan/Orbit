@@ -232,6 +232,45 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// Upcoming and Nova with a calendar file that was read twenty days ago.
+    @MainActor func testOldCalendarCopyStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        @MainActor func upcoming(_ kind: CampusCategory?, hours: Double = 0.5, allDay: Bool = false, denied: Bool = false, classic: Bool = false) -> AnyView {
+            let tile = Tile(PanelID.calendar.record())
+            var agenda = CampusAgenda(imported: ["f": Date.now - 20 * 86400])
+            if let kind {
+                let start = Date.now + hours * 3600
+                agenda.saved = (0..<(classic ? 4 : 1)).map { i in
+                    let begin = start + Double(i) * 5400
+                    return CampusEvent(id: String(i), source: "f", title: orbitText("Fizik proje raporu", "Physics project report"), kind: kind,
+                                       start: begin, end: begin + 3600, allDay: allDay)
+                }
+            }
+            if denied { agenda.calendarID = "demo" }
+            tile.campusAgenda = agenda
+            if classic { return AnyView(UpcomingFace(tile: tile).scaleEffect(168.0 / 252).frame(width: 320, height: 168).background(Color.rgb(0x1a1d24))) }
+            return AnyView(InkUpcoming(tile: tile, session: tile.campus, visible: kind == .homework))
+        }
+        @MainActor func nova(busy: Bool, inspecting: Bool = false) -> AnyView {
+            let s = GapWindowTests.Scenario()
+            if busy { s.busy(55) }
+            s.tile.campusAgenda.imported = ["f": s.now - 20 * 86400]
+            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 25, reference: s.now, visible: false,
+                                  refresh: {}, inspecting: inspecting)
+            return AnyView(card.onDisappear { _ = s })
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("old-copy-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.wide.size, [
+                ("Class", upcoming(.lesson)), ("All day", upcoming(.exam, hours: 48, allDay: true)), ("Nothing left", upcoming(nil)),
+                ("Assignment", upcoming(.homework, hours: 5)), ("Assignment, no access", upcoming(.homework, hours: 5, denied: true)),
+                ("Classic", upcoming(.lesson, classic: true)),
+                ("Nova, an event ahead", nova(busy: true)), ("Nova, looking closer", nova(busy: true, inspecting: true)), ("Nova, nothing planned", nova(busy: false))
+            ])
+        }
+    }
+
     @MainActor func testStudyWeekStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
