@@ -46,7 +46,7 @@ struct QuotaLiquidLayers: NSViewRepresentable, Equatable {
         let palette = QuotaPalette(liquid.provider), surface = QuotaWave.baseline(level)
         func tint(_ color: Color, _ alpha: CGFloat = 1) -> CGColor { NSColor(color).withAlphaComponent(alpha).cgColor }
         // The same clock as the painted liquid, folded into one loop of whole periods.
-        let clock = Date.timeIntervalSinceReferenceDate, began = CACurrentMediaTime() - clock.truncatingRemainder(dividingBy: loop)
+        let moment = EndlessMotion.moment, began = moment.media - moment.date.truncatingRemainder(dividingBy: loop)
         let square = CGRect(x: 0, y: 0, width: size, height: size)
         let well = CALayer()
         well.frame = square
