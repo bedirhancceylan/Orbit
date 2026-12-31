@@ -24,8 +24,31 @@ struct ClockRun {
         options["anchor"] = running ? nil : String(now.timeIntervalSince1970)
     }
 
+    /// What a reset took away. It can come back until something else is measured.
+    struct Past: Equatable {
+        let options: [String: String]
+        let elapsed: TimeInterval
+
+        /// The clock goes on as if it had never been reset. Paused, it stands at
+        /// the time of the reset, because only one counter may run.
+        func restore(_ current: inout [String: String], paused: Bool) -> Bool {
+            guard ClockRun.keys.allSatisfy({ current[$0] == nil }) else { return false }
+            var next = current.merging(options) { _, old in old }
+            if paused, next.removeValue(forKey: "anchor") != nil { next["elapsed"] = String(elapsed) }
+            current = next
+            return true
+        }
+    }
+    private static let keys = ["elapsed", "anchor", "laps"]
+
     static func reset(_ options: inout [String: String]) {
-        for key in ["elapsed", "anchor", "laps"] { options.removeValue(forKey: key) }
+        for key in keys { options.removeValue(forKey: key) }
+    }
+    /// The same reset with a way back. Nil if there was nothing to take away.
+    static func clear(_ options: inout [String: String], at now: Date) -> Past? {
+        let elapsed = ClockRun(options).elapsed(now), old = options.filter { keys.contains($0.key) }
+        reset(&options)
+        return elapsed > 0 || old["anchor"] != nil || !(old["laps"] ?? "").isEmpty ? Past(options: old, elapsed: elapsed) : nil
     }
 }
 

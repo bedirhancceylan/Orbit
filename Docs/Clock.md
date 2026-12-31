@@ -31,7 +31,7 @@ Apple Calendar için macOS, okumayı da kapsayan tam erişim ister. İzin pencer
 | Kartlı saat | Katlanan rakamlar. Sağ üstteki ayar düğmesinden 12/24 saat ve saniye seçilir. Hareketi Azalt açıkken katlanma atlanır. |
 | Yazıyla saat | Türkçe veya İngilizce ifade beş dakikalık dilimin başlangıcını, alttaki noktalar üzerine geçen 0–4 dakikayı gösterir. |
 | Dünya saatleri | Artı menüsünden şehri Türkçe veya İngilizce adıyla ara. Ankara, Pekin veya San Francisco gibi şehirler kendi adıyla görünür. Aynı kartta 12 şehre kadar ekleyebilirsin. Farklar Mac’in saatine göredir. |
-| Kronometre | Başlat, tur kaydet, duraklat veya sıfırla. Süreler saniyenin yüzde biri hassasiyetinde gösterilir. En kısa ve en uzun turlar renklidir. CSV düğmesi tur sürelerini ve toplamları seçtiğin dosyaya yazar. |
+| Kronometre | Başlat, tur kaydet, duraklat veya sıfırla. Sıfırladıktan sonra altı saniye içinde **Geri al** ile süreyi ve turları geri getirebilirsin. Süreler saniyenin yüzde biri hassasiyetinde gösterilir. En kısa ve en uzun turlar renklidir. CSV düğmesi tur sürelerini ve toplamları seçtiğin dosyaya yazar. |
 | Pomodoro | Dört odak döneminin arasında kısa molalar, sonunda uzun mola vardır. Döngü tekrarlanır. Sağ alttaki düğme sonraki aşamaya geçer. Döngü başladıysa süreyi değiştirmeden önce sıfırla. Odak, Mola ve Uzun mola alanlarına dakika, dk:sn veya sa:dk:sn yaz. Sağ üstteki düğmeden geçiş sesini seç. |
 | Tarihe geri sayım | Hedef başlığını ve tarihini seç. Hedef belirlediğinde geri sayım başlar. Gün birimi 24 saattir. Bu kartın bitiş alarmı yoktur. |
 | Dönem ilerlemesi | İçinde bulunduğun yıl, ay, hafta ve günün geçen yüzdesi macOS takviminden hesaplanır. |
