@@ -90,6 +90,12 @@ Bu seçenek imzalı güncelleme kanalı içeren Windows paketlerinde görünür.
 
 **English** · Open **Settings → Check for updates** or right-click Orbit in the notification area. A small card opens in the corner when there is a new version. **What’s new** lists the changes, **Update now** installs the newest version and **Later** keeps the card away for a day. Running and paused timers continue in the new version. End a task session and save your edits first. If saving, verification or folder access fails, your update waits. Keep the recovery folder beside the app if reopening fails. Only packages with a trusted update key show this option.
 
+### Etkin kurulum sayımı
+
+Orbit günde, haftada ve ayda bir kez adı o dönem olan küçük bir dosyayı GitHub’dan ister. GitHub isteği sayar, proje sahibi yalnızca toplam sayıyı görür. Ad, hesap, cihaz kimliği, sürüm veya ayar gönderilmez. GitHub, her indirmede olduğu gibi isteğin IP adresini görür. Son sayılan üç ad ve seçimin `%LOCALAPPDATA%\Orbit\active-count.txt` dosyasında durur. **Ayarlar → Gizlilik → Etkin kurulum sayımına katıl** seçeneğinden kapatabilirsin. [Ne gönderilir, ne gönderilmez?](../Docs/Network.md#etkin-kurulum-sayımı)
+
+**English** · Once a day, a week and a month Orbit asks GitHub for a small file, and GitHub counts the request. No name, account, device number, version or setting is sent. GitHub sees the IP address of the request, as with every download. Turn it off in **Settings → Privacy → Take part in the count of active installations**.
+
 ## Yakınlar
 
 Sistem tepsisinden, **Arkadaşlar** menüsünden veya **Yakınlar → Yönet** ile eşleşme ekranına ulaşabilirsin. Yakınlar’da **Kodumu paylaş** ile davet oluştur veya **Daveti al** ile arkadaşının kodunu gir. İki cihazdaki doğrulama kodunu başka bir kanaldan karşılaştırıp eşleşmeyi onayla. Paylaşım her arkadaş için başlangıçta kapalıdır.
