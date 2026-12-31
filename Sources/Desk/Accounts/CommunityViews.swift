@@ -18,28 +18,6 @@ private struct PeerAvatar:View {
             .accessibilityHidden(true)
     }
 }
-struct FriendsFace:View {
-    @ObservedObject var tile:Tile
-    /// A shape for the catalog only. The desktop card shows measured days.
-    private static let example:[CGFloat]=[0.42,0.68,0.35,0.86,0.58,0.24,1]
-    var body:some View {
-        if !tile.isPreview,let desk=tile.desktop {
-            CircleDashboard(model:desk.social,circle:desk.social.circle,focus:desk.focus,desk:desk)
-        } else {
-            VStack(alignment:.leading,spacing:16){
-                Label(orbitText("Çalışıyorum","Study Status"),systemImage:"book.fill").font(.title3.bold())
-                HStack(alignment:.bottom,spacing:9) {
-                    ForEach(Self.example.indices,id:\.self) { day in
-                        Capsule().fill(LinearGradient(colors:[Metrics.cyan,Metrics.blue.opacity(day == 6 ? 1:0.45)],startPoint:.top,endPoint:.bottom))
-                            .frame(maxWidth:.infinity).frame(height:104*Self.example[day])
-                    }
-                }.frame(height:104,alignment:.bottom).accessibilityHidden(true)
-                Text(orbitText("Sayaçların çalışırken günlük süreni takip et","Track your day as your timers run")).font(.system(size:21,weight:.semibold,design:.rounded))
-                Label(orbitText("Sunucu gerekmez","No server needed"),systemImage:"lock.fill").opacity(0.72)
-            }.padding(22).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(.white)
-        }
-    }
-}
 /// Keep the private-server list in first-seen order without retaining names
 /// or statuses. Deleted and unconfirmed friends vanish on the same update.
 enum CircleOrder {
@@ -52,146 +30,6 @@ enum CircleOrder {
         }
         return result
     }
-}
-
-struct CircleDashboard:View {
-    @ObservedObject var model:Community
-    @ObservedObject var circle:OrbitPeerCircle
-    private enum PeerOrigin:Hashable {case summary,strip}
-    @State private var peerOrigin=PeerOrigin.summary
-    @FocusState private var focused:PeerOrigin?
-    @State private var showingPeers=false
-    @State private var previousOrder: [String] = []
-    @ObservedObject var focus:FocusStore
-    var desk:Desktop
-    private var state:FriendState{model.localState}
-    private var inviting: Bool { circle.people.isEmpty && model.origin == nil }
-    private var status:String {
-        if model.offline {return orbitText("Bağlantı yok","Offline")}
-        return model.sharing ? orbitText("Paylaşılıyor","Sharing"):orbitText("Özel","Private")
-    }
-    var body:some View {
-        VStack(spacing:12){
-            HStack {
-                VStack(alignment:.leading,spacing:2) {
-                    Label(orbitText("Çalışıyorum","Study Status"),systemImage:model.origin==nil ? "book.fill":"person.2.fill")
-                        .font(.system(size:16,weight:.semibold))
-                    if inviting {
-                        Text(circle.permissionSummary).font(.system(size:12,weight:.medium))
-                            .foregroundStyle(Color.rgb(0xBBC2CF))
-                    }
-                }
-                Spacer()
-                Button {peerOrigin = .summary;showingPeers=true} label:{
-                    Label(inviting ? orbitText("Arkadaş ekle","Add friend") : circle.permissionSummary,
-                          systemImage:circle.people.isEmpty ? "person.badge.plus" :
-                            circle.allowed == 0 ? "lock.fill" : "person.2.fill")
-                        .font(.system(size:12,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                        .padding(.horizontal,10).frame(height:28)
-                        .foregroundStyle(circle.allowed == 0 ? Color.white : Metrics.mint)
-                        .background(circle.allowed == 0 ? Color.white.opacity(0.12) : Metrics.mint.opacity(0.14),in:Capsule())
-                }.help(orbitText("Arkadaşlarını yönet","Manage friends"))
-                 .focused($focused,equals:.summary)
-                 .onChange(of:showingPeers) {wasOpen,open in
-                     if wasOpen && !open {focused=peerOrigin}
-                 }
-                 .popover(isPresented:$showingPeers) {
-                    OrbitPeerPane(circle:circle){showingPeers=false}
-                 }
-                if model.origin != nil {
-                    Button{desk.showCommunity()}label:{
-                        Label(status,systemImage:model.sharing ? "dot.radiowaves.left.and.right":"lock.fill")
-                            .labelStyle(.iconOnly).frame(width:28,height:28).background(.white.opacity(0.12),in:Circle())
-                    }.help(orbitText("Özel sunucu ve hesap","Private server and account")+" · "+status)
-                        .accessibilityLabel(orbitText("Özel sunucu ve hesap","Private server and account")+" · "+status)
-                }
-            }
-            HStack {
-                Button {desk.showFocusHistory()} label:{
-                  VStack(alignment:.leading,spacing:0){
-                    Label(orbitText("Bugün · Tüm sayaçlar","Today · All timers"),systemImage:"chart.bar.xaxis")
-                        .font(.system(size:12,weight:.medium)).foregroundStyle(Color.rgb(0xBBC2CF))
-                    TimelineView(.periodic(from:.now,by:state == .study ? 1:60)){ _ in
-                        Text(FriendState.duration(model.localSeconds)).monospacedDigit()
-                            .font(.system(size:30,weight:.bold,design:.rounded))
-                            .lineLimit(1).minimumScaleFactor(0.76)
-                    }
-                  }.contentShape(Rectangle())
-                }.buttonStyle(.plain).help(orbitText("Günlük çalışma","Study history"))
-                Spacer()
-                if let active=model.currentCounter,let existing=desk.item(active.id) {
-                    Button {desk.show(existing)} label:{
-                        Label(state == .study ? orbitText("Çalışıyorsun","Studying") :
-                                state == .rest ? orbitText("Moladasın","On break"):orbitText("Duraklatıldı","Paused"),
-                              systemImage:state == .study ? "timer" : state == .rest ? "cup.and.saucer.fill":"pause.circle.fill")
-                            .font(.system(size:13,weight:.semibold)).foregroundStyle(state.tint)
-                            .padding(.horizontal,12).frame(height:31).background(state.tint.opacity(0.14),in:Capsule())
-                    }.help(orbitText("Sayacı aç","Open timer"))
-                } else {
-                    Label(orbitText("Sayaç bekleniyor","Waiting for a timer"),systemImage:"timer")
-                        .font(.system(size:12,weight:.medium)).opacity(0.75)
-                        .help(orbitText("Bir sayaç başlattığında durumun burada görünür.","Start a timer to show your status here."))
-                }
-            }
-            Divider().overlay(.white.opacity(0.2))
-            if !circle.people.isEmpty && model.friends.isEmpty {
-                OrbitPeerStrip(circle:circle){peerOrigin = .strip;showingPeers=true}
-                    .focused($focused,equals:.strip)
-            } else if model.origin==nil {
-                localSummary
-            } else if model.friends.isEmpty || model.offline {
-                VStack(spacing:10) {
-                    Text(model.offline ? orbitText("Güncel durumlar bekleniyor","Waiting for updates"):orbitText("Birlikte odaklan","Focus together")).font(.system(size:16,weight:.semibold))
-                    Button{desk.showCommunity()}label:{
-                        Label(model.incoming>0 ? orbitText("İstekleri gör","View requests"):orbitText("Arkadaşlar ve hesap","Friends and account"),systemImage:"person.badge.plus")
-                            .padding(.horizontal,16).frame(height:31).background(.white.opacity(0.14),in:Capsule())
-                    }
-                }.frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing:10){
-                        ForEach(CircleOrder.rows(model.friends, after: previousOrder)){p in
-                            HStack(spacing:10){
-                                PeerAvatar(name:p.name,state:p.state)
-                                Text(p.name).fontWeight(.semibold).lineLimit(1).help(p.name)
-                                Spacer()
-                                Text(p.state.label).foregroundStyle(p.state.tint)
-                                if let seconds=p.seconds {Text(FriendState.duration(seconds)).monospacedDigit()}
-                            }.font(.system(size:13))
-                        }
-                    }
-                }.scrollIndicators(.hidden)
-            }
-        }.padding(18).foregroundStyle(.white).buttonStyle(.plain)
-            .onChange(of: model.friends.map(\.id), initial: true) { _, _ in
-                previousOrder = CircleOrder.rows(model.friends, after: previousOrder).map(\.id)
-            }
-            .onDisappear { previousOrder.removeAll() }
-    }
-    private var localSummary:some View {
-        Button {desk.showFocusHistory()} label:{
-            TimelineView(.periodic(from:.now,by:60)){_ in
-                let totals=focus.summary().week
-                HStack {
-                    VStack(alignment:.leading,spacing:4) {
-                        Label(orbitText("Ders Odak · Son 7 gün","Study Focus · Last 7 days"),systemImage:"calendar")
-                            .font(.caption).opacity(0.8)
-                        Text(weeklyDuration(Int(totals.values.reduce(0,+))))
-                            .font(.system(size:20,weight:.bold,design:.rounded)).monospacedDigit()
-                    }
-                    Spacer()
-                    Label(orbitText("Günlük çalışma","Study history"),systemImage:"chart.bar.fill")
-                        .font(.callout.weight(.medium)).padding(.horizontal,12).frame(height:31)
-                        .background(.white.opacity(0.14),in:Capsule())
-                }.frame(maxHeight:.infinity).contentShape(Rectangle())
-            }
-        }
-    }
-}
-
-private func weeklyDuration(_ seconds:Int)->String {
-    if seconds<=90000 {return FriendState.duration(seconds)}
-    return OrbitFormat.current.duration(minutes:seconds/60)
 }
 
 struct CommunitySheet:View {
@@ -337,7 +175,7 @@ struct CommunitySheet:View {
     private func summary(_ title:String,_ seconds:Int)->some View {
         VStack(alignment:.leading,spacing:1){
             Text(title).font(.callout).foregroundStyle(.secondary)
-            Text(weeklyDuration(seconds))
+            Text(StudyStatus.duration(seconds))
                 .font(.system(size:20,weight:.semibold,design:.rounded)).monospacedDigit()
         }.frame(maxWidth:.infinity,alignment:.leading)
     }

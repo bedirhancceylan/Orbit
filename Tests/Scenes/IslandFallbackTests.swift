@@ -5,16 +5,31 @@ import Engine
 
 final class IslandFallbackTests: XCTestCase {
     func testUnknownBatteryDoesNotShowAnInventedPowerSourceOrPercentage() {
-        let mac = IslandPresentation(kind: .mac, supports3D: false)
-        var sample = SystemReadings.Power()
-        XCTAssertTrue(mac.powerLabel(sample).hasSuffix("—"))
-        sample.hasBattery = true
-        sample.level = 0.29
-        XCTAssertTrue(mac.powerLabel(sample).contains("29"))
-        sample.level = nil
-        XCTAssertTrue(mac.powerLabel(sample).hasSuffix("—"))
-        sample.hasBattery = false
-        XCTAssertEqual(mac.powerLabel(sample), "AC")
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            var sample = SystemReadings.Power()
+            var shown = MacPower(sample)
+            XCTAssertEqual(shown.value, "—")
+            XCTAssertNil(shown.level)
+            XCTAssertEqual(shown.state, english ? "Battery unavailable" : "Pil bilgisi alınamadı")
+            sample.hasBattery = true
+            sample.level = 0.29
+            shown = MacPower(sample)
+            XCTAssertTrue(shown.value.contains("29"))
+            XCTAssertEqual(shown.state, "", "An unknown source is not named")
+            XCTAssertEqual(shown.detail, "")
+            sample.level = nil
+            XCTAssertEqual(MacPower(sample).value, "—")
+            sample.level = 1.7
+            XCTAssertEqual(MacPower(sample).value, "—")
+            sample.hasBattery = false
+            shown = MacPower(sample)
+            XCTAssertFalse(shown.battery)
+            XCTAssertNil(shown.level)
+            XCTAssertEqual(shown.value, english ? "Plugged in" : "Prizde")
+        }
     }
 
     func testStaticMacKeepsBatteryWithoutLidOrSceneTicks() {
@@ -30,9 +45,10 @@ final class IslandFallbackTests: XCTestCase {
     func testMetalMacRetainsItsControlsAndPowerUpdates() {
         let mac = IslandPresentation(kind: .mac, supports3D: true)
         XCTAssertTrue(mac.showsLid)
-        XCTAssertTrue(mac.usesTimeline)
+        XCTAssertFalse(mac.usesTimeline, "The laptop only changes when a person moves it")
         XCTAssertTrue(mac.showsPower)
-        XCTAssertTrue(mac.refreshPower(hasBattery: false))
+        XCTAssertTrue(mac.refreshPower(hasBattery: true))
+        XCTAssertFalse(mac.refreshPower(hasBattery: false))
     }
 
     func testHourglassClockStillRunsWithoutMetal() {
