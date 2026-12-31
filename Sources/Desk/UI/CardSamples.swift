@@ -55,8 +55,11 @@ enum CardSamples {
         for (i,text) in texts.enumerated() {_=history.receive(text,at:i+1,blocked:false)}
         return history
     }
-    static var diff:[WorkDiff]? {
-        WorkDiff.compare("let columns = 2\nlet size = 12\nlet gap = 8","let columns = 2\nlet size = 16\nlet gap = 8",words:false)
+    static var diff:WorkDiffResult? {
+        WorkDiffResult.compare(orbitText("Buluşma salı 14.00\nYer: B salonu\nSunumu Ece yapacak\nSüre: bir saat",
+                                         "Meet Tuesday 2:00\nRoom B\nEce presents\nLength: one hour"),
+                               orbitText("Buluşma salı 15.30\nYer: B salonu\nSunumu Ece yapacak\nSüre: iki saat",
+                                         "Meet Tuesday 3:30\nRoom B\nEce presents\nLength: two hours"),words:false)
     }
     static var git:WorkStatus {
         WorkStatus("""
