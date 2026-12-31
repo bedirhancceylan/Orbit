@@ -88,7 +88,11 @@ final class ToolWork {
             }
             if(c.kind.equals("words"))status.setText(counts(s,input.getLineCount()));
         };
-        if(c.kind.equals("words"))c.foot(status);
+        if(c.kind.equals("words")){
+            c.foot(status);
+            Runnable rule=()->status.setToolTipText(Ui.t("Boşluklar sözcükleri ayırır. Karakter bir Unicode kod noktasıdır, bir emoji birden çok sayılabilir."));
+            rule.run();Ui.on(status,rule);
+        }
         else Ui.on(c,()->{
             if(!status.getText().isEmpty())status.setText(Ui.t(status.getForeground().equals(green)?"Kaydedildi":"Kaydedilemedi"));
         });
@@ -104,13 +108,20 @@ final class ToolWork {
     }
     static String linkText(FontMetrics metrics,String value,int width){
         int slash=value.indexOf('/'),tail=value.lastIndexOf('/');
-        if(slash<0||metrics.stringWidth(value)<=width)return CardStyle.fit(metrics,value,width);
+        if(metrics.stringWidth(value)<=width)return value;
+        if(slash<0)return site(metrics,value,width);
         String host=value.substring(0,slash);
         String end=value.substring(tail);
         String prefix=host+(tail==slash?"":"/…");
         if(metrics.stringWidth(prefix+end)<=width)return prefix+end;
-        if(metrics.stringWidth(prefix)>width-40)return CardStyle.fit(metrics,host,width);
+        if(metrics.stringWidth(prefix)>width-40)return site(metrics,host,width);
         return prefix+CardStyle.fit(metrics,end,width-metrics.stringWidth(prefix));
+    }
+    /** The end of an address says whose it is, so a long one loses its beginning. */
+    private static String site(FontMetrics metrics,String host,int width){
+        String shown=host;
+        while(metrics.stringWidth(shown)>width&&host.indexOf('.')>=0){host=host.substring(host.indexOf('.')+1);shown="…"+host;}
+        return CardStyle.fit(metrics,shown,width);
     }
     static URI safeURL(String input){
         URI uri=URI.create(input.strip());

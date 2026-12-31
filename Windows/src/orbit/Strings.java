@@ -412,6 +412,8 @@ final class Strings {
         labels.put("Son","Last");
         labels.put("Son ölçüm","Last reading");
         labels.put("Dosya değişti. Yeniden seç.","File changed. Choose it again.");
+        labels.put("Boşluklar sözcükleri ayırır. Karakter bir Unicode kod noktasıdır, bir emoji birden çok sayılabilir.","Spaces separate words. A character is one Unicode code point, one emoji can count as several.");
+        labels.put("Bu bölüm başlayınca geçerli olur","Applies when this part begins");
         labels.put("Fan","Fan");
         labels.put("Yeniden denemek için tıkla","Select to try again");
         labels.put("Sıcaklık okunamadı","Can’t read the temperature");

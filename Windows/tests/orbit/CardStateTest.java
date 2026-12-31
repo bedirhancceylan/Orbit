@@ -91,6 +91,18 @@ public final class CardStateTest {
         key(button,"ENTER");check(pressed[0]==0&&button.getModel().isArmed(),"Enter holds the button down");key(button,"released ENTER");check(pressed[0]==1,"and presses it once");
         key(button,"released ENTER");check(pressed[0]==1,"a key that was pressed elsewhere does nothing");
     }
+    private static void rules(){
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var count=card("words");var foot=(JLabel)((BorderLayout)count.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+            check(foot.getToolTipText().contains("Unicode")&&!String.valueOf(foot.getAccessibleContext().getAccessibleName()).contains("Unicode"),"the rule of the count "+mode);Tools.dispose(count);
+        }
+        Ui.activate(Ui.Mode.TR);
+        for(boolean active:new boolean[]{false,true}){
+            var model=new TimeModel("pomodoro",new Properties(),new TimeHistory(null));if(active)model.toggle(System.currentTimeMillis());
+            var editor=new TimeEditor(model,0,0,()->{},()->{});find(editor,JButton.class,"Mola").doClick(0);editor.setSize(320,168);Cards.layout(editor);
+            check(shows(editor,active?"Bu bölüm başlayınca geçerli olur":"Dakika veya dk:sn"),"when a change counts "+active);editor.close();
+        }
+    }
     /** The computer stands in another country after a journey. The property is what Java finds out at its start. */
     private static void zone(){
         var before=TimeZone.getDefault();Tools.time=Clock.systemDefaultZone();
@@ -104,8 +116,8 @@ public final class CardStateTest {
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{calendar();moon();clocks();scenes();heat();counters();controls();zone();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{calendar();moon();clocks();scenes();heat();counters();controls();rules();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, Enter, another zone passed");
+        System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, Enter, rules in words, another zone passed");
     }
 }
