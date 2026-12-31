@@ -155,7 +155,7 @@ struct FocusSummary: View {
     }
     private var summary: some View {
         let (today,week) = store.summary()
-        let byTopic=Dictionary(uniqueKeysWithValues:today.map {(StudyTopic.key($0.key),$0.value)})
+        let byTopic=Dictionary(today.map {(StudyTopic.id(StudyTopic.named($0.key)),$0.value)},uniquingKeysWith:+)
         return VStack(alignment:.leading,spacing:6) {
             HStack {
                 Button(action:open) {
@@ -166,10 +166,12 @@ struct FocusSummary: View {
                 Text(orbitText("Son 7 gün","Last 7 days")).frame(width:90,alignment:.trailing)
             }.font(.caption)
             ForEach(week.keys.sorted(),id:\.self) { title in
+                let topic=StudyTopic.named(title)
                 HStack {
-                    Text(title).lineLimit(1)
+                    StudyDot(slot:store.palette()[topic])
+                    Text(StudyTopic.title(topic)).lineLimit(1)
                     Spacer()
-                    Text(duration(byTopic[StudyTopic.key(title)])).frame(width:80,alignment:.trailing)
+                    Text(duration(byTopic[StudyTopic.id(topic)])).frame(width:80,alignment:.trailing)
                     Text(duration(week[title])).frame(width:90,alignment:.trailing)
                 }.monospacedDigit()
             }

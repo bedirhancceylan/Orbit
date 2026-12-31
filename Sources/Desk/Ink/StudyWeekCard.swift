@@ -7,6 +7,8 @@ struct StudyWeekCard:View {
     let archive:FocusArchive
     let live:[StudySpan]
     let desk:Desktop?
+    var palette:StudyPalette?=nil
+    @State var chosen:String?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var selection:Date?
     @State private var request:Request?
@@ -41,6 +43,17 @@ struct StudyWeekCard:View {
                 let id=UUID()
                 archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:span.start,spans:[span],completed:true)
             }
+            // Three days show how the topics of a day follow each other.
+            let topics:[[String]]=[[],["CS 301","CS 310"],["CS 310",""],["CS 301","CS 310","CS 301"],[],["CS 310"],["CS 301","CS 310"]]
+            for (n,entry) in archive.sessions.values.filter({cal.isDate($0.started,inSameDayAs:day)}).sorted(by:{$0.started<$1.started}).enumerated() {
+                guard !topics[i].isEmpty else{continue}
+                if n==0,topics[i].count==3 {
+                    let span=entry.spans[0],middle=span.start+span.seconds*0.55
+                    archive.sessions[entry.id]?.spans=[.init(start:span.start,end:middle),.init(start:middle,end:span.end)]
+                    archive.sessions[entry.id]?.label=topics[i][1]
+                    archive.sessions[entry.id]?.spanTopics=[0:topics[i][0]]
+                } else {archive.sessions[entry.id]?.label=topics[i][min(n+max(0,topics[i].count-2),topics[i].count-1)]}
+            }
             let end=noon+second
             ledger.other[day]=[StudySpan(start:end,end:end+Double([20,40,16,25,19,12,30][i]*60))]
         }
@@ -71,21 +84,26 @@ struct StudyWeekCard:View {
     var body:some View {
         let page=StudyPage(current,at:now,archive:archive,live:live)
         let column=page.days.first{$0.day==current} ?? page.days[0]
+        let palette=palette ?? StudyPalette(archive)
+        let shown=page.days.contains{$0.pieces.contains{StudyTopic.id($0.topic)==chosen}} ? chosen:nil
         VStack(spacing:0) {
             header(page).frame(height:28)
             ZStack {
                 if showsHours {
                     StudyHoursChart(hours:StudyPage.hours(of:column.day,at:now,archive:archive,live:live),
-                                    calendar:calendar,now:now,still:desk==nil).id(column.day)
+                                    calendar:calendar,now:now,palette:palette,chosen:shown,still:desk==nil).id(column.day)
                         .transition(.opacity)
                 } else {
-                    StudyWeekChart(page:page,selection:column.day,select:{select($0)}).transition(.opacity)
+                    StudyWeekChart(page:page,selection:column.day,palette:palette,chosen:shown,select:{select($0)}).transition(.opacity)
                 }
             }.frame(width:StudyWeekChart.size.width,height:StudyWeekChart.size.height).padding(.top,2)
             caption(column).frame(height:26).padding(.top,2)
-            summary(page,column).frame(height:43)
-            week(page).frame(height:31).padding(.top,2)
-            actions(column).frame(height:28).padding(.top,5)
+            summary(page,column).frame(height:42).padding(.top,3)
+            week(page,shown,palette).frame(height:31).padding(.top,4)
+            Group {
+                // Nothing to tell apart: the day keeps its two plain buttons.
+                if column.pieces.allSatisfy({$0.topic==nil}) {actions(column)} else {legend(column,palette)}
+            }.frame(height:28).padding(.top,6)
         }.frame(width:WidgetSize.width,height:WidgetSize.square.height).background(Color.rgb(0x090a0d))
             .foregroundStyle(.white).buttonStyle(.plain).lineLimit(1)
             .allowsHitTesting(desk != nil)
@@ -165,19 +183,23 @@ struct StudyWeekCard:View {
         if progress.reached {return orbitText("Günlük hedef tamamlandı · ","Daily goal reached · ")+whole}
         return orbitText("Hedefe \(StudyTime.text(progress.left)) kaldı · \(whole)","\(StudyTime.text(progress.left)) to your goal · \(whole)")
     }
-    private func week(_ page:StudyPage)->some View {
-        let total=page.week
+    private func week(_ page:StudyPage,_ topic:String?,_ palette:StudyPalette)->some View {
+        let total=page.week(of:topic)
+        let name=page.days.flatMap(\.pieces).first{StudyTopic.id($0.topic)==topic}?.topic
         return HStack(spacing:0) {
-            fact(orbitText("Hafta","Week"),StudyTime.text(total.study))
+            fact(orbitText("Hafta","Week"),StudyTime.text(total.study),mark:topic==nil ? nil:StudyDot(slot:palette[name],size:7))
             Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
             fact(orbitText("Günlük ortalama","Daily average"),total.average.map{StudyTime.text($0)} ?? "—")
             Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:20)
-            fact(orbitText("En verimli gün","Best day"),total.best.map{date($0.day,"EEE")+" · "+StudyTime.text($0.study)} ?? "—")
+            fact(orbitText("En verimli gün","Best day"),total.best.map{date($0.day,"EEE")+" · "+StudyTime.text(total.record)} ?? "—")
         }.frame(width:284).background(.white.opacity(0.055),in:RoundedRectangle(cornerRadius:12,style:.continuous))
     }
-    private func fact(_ title:String,_ value:String)->some View {
+    private func fact(_ title:String,_ value:String,mark:StudyDot?=nil)->some View {
         VStack(spacing:1) {
-            Text(title).font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.7))
+            HStack(spacing:4) {
+                mark
+                Text(title).font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.7))
+            }
             Text(value).font(.system(size:12.5,weight:.semibold,design:.rounded)).monospacedDigit()
                 .contentTransition(reduced ? .identity:.numericText())
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
@@ -192,6 +214,25 @@ struct StudyWeekCard:View {
                 .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.numericText())
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value.map{Int($0)})
         }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
+    }
+
+    private func legend(_ day:StudyColumn,_ palette:StudyPalette)->some View {
+        let mayEdit=desk.map{$0.writable && ($0.failure==nil || $0.saveIssue?.canRetry == true)} ?? true
+        let item=Request(column:day,prior:archive.ledger?.cutoffs[day.day]?.last)
+        return HStack(spacing:4) {
+            StudyLegend(shares:StudyShare.of(day.pieces),palette:palette,chosen:$chosen)
+            Menu {
+                Button(orbitText("Geçmişi aç","Open history"),systemImage:"clock.arrow.circlepath") {desk?.showFocusHistory(on:day.day)}
+                if day.reset {Button(orbitText("Sıfırlamayı geri al","Undo reset"),systemImage:"arrow.uturn.backward") {apply(item,undo:true)}.disabled(!mayEdit)}
+                Divider()
+                Button(orbitText("Günü sıfırla…","Reset day…"),systemImage:"arrow.counterclockwise",role:.destructive) {request=item}
+                    .disabled(!day.nonempty || !mayEdit)
+            } label:{
+                Image(systemName:"ellipsis").font(.system(size:14,weight:.bold)).frame(width:32,height:28)
+                    .background(.white.opacity(0.09),in:Capsule()).contentShape(Capsule())
+            }.menuStyle(.button).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel(orbitText("Gün seçenekleri","Day options")).help(orbitText("Gün seçenekleri","Day options"))
+        }.frame(width:276)
     }
 
     private func actions(_ day:StudyColumn)->some View {
