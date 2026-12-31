@@ -17,8 +17,8 @@ Katalogdan bir widget seç, masaüstüne yerleştir ve kartın üzerindeki kontr
 
 | Widget | Kullanım ve sınırlar |
 | --- | --- |
-| Not | Doğrudan yaz, **+** ile sekme ekle, silmeyi onayla. Dört font, dört boyut ve beş kâğıt rengi var. Metinler düzen dosyasında düz metin olarak tutulur. |
-| Günün sözü | Yerel hazır cümlelerin arasında tıklayarak ilerle. Günlük, saatlik veya elle değişim seç. **Düzenle** alanına satır başına bir söz yazabilirsin. |
+| Not | Doğrudan yaz. 60 karaktere kadar olan ilk satır başlık olur. **+** yeni not ekler, alttaki ad sonraki notu gösterir. Üç nokta menüsünde not listesi, beş renk, dört yazı tipi, dört boyut ve onay isteyen silme var. Metinler düzen dosyasında düz metin olarak tutulur. |
+| Günün sözü | Yerel hazır cümlelerin arasında tıklayarak ilerle. Günlük, saatlik veya elle değişim seç. Üç nokta menüsündeki **Sözleri düzenle** ile satır başına bir söz yazabilirsin. |
 | Fotoğraflar | **Seç** ile bir görsel veya klasör seç. Klasörün ilk düzeyindeki görseller ad sırasıyla gösterilir. Elle veya 10, 30, 120 saniyelik geçiş seç. Klasör listesini yenilemek için yeniden seç. |
 | Uygulamalar | Uygulama paketini ekle, adına tıklayarak çalıştır. Yeşil nokta çalışan uygulamaları gösterir. Liste 5 saniyede bir denetlenir. |
 | Kestirmeler | Kestirmeler’deki tam adı ekle. En fazla 12 kayıt desteklenir. Tıklayıp onayladığında macOS `shortcuts://run-shortcut` URL’sini açar. Çalışma sonucu izlenmez. |
@@ -39,8 +39,8 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 - **Parola üreteci** yalnızca **Üret** ile sistemin rastgele sayı üretecini kullanır. 8–32 karakter, isteğe bağlı semboller ve teorik bit sayısı sunar. Kopyalama, gizli ve geçici işaretli sistem panosuna yazar. **Unut** panoya daha önce yazılmış metni silmez. Uygulama parolayı düzen dosyasına yazmaz.
 - **Araç kutusu** bir süre boyunca veya durdurana kadar boşta uyumayı önlemek için IOKit assertion kullanır. Ekranı açık tutmak isteğe bağlıdır. Kalıcı enerji tercihlerini değiştirmez. Sistem anahtarları veya diski çıkarma işlemi yok.
 - **Dosya araçları** PNG, JPG ve HEIC dönüştürme, küçültme, tek PDF sayfasını görsele aktarma, Vision ile metin veya QR okuma ve metinden QR PNG oluşturma sunar. Toplu PDF dışa aktarımı yok. Tam çözünürlükte dönüştürme 48 megapiksel ile sınırlı. Kaynak dosya değiştirilmez. Kayıt için yeni dosya adı seç.
-- **Terminal** dokuz salt okunur komutu elle veya 5, 15, 60 saniyede bir çalıştırır. Menüdeki komutları tam olarak gir. Serbest shell, pipe veya ek argüman desteklenmez.
-- **Metin karşılaştır** satır veya sözcük bazında ekleme ve çıkarmaları gösterir. Sözcük modunda boşluk farklarını yok sayar. Metinler bellektedir. Toplam 1.600 satır veya sözcük ve 128 KiB altındaki girdiler desteklenir.
+- **Sistem komutları** dokuz soruya yanıt verir: Tarih ve saat, Açık kalma süresi, macOS sürümü, İşlemci türü, Disk alanı, Bellek durumu, Çekirdek sayısı, Pil durumu, Takvim. Soruyu seçince salt okunur komutu bir kez çalışır. Üç nokta menüsünden 5, 15 veya 60 saniyelik tekrarı seçebilir ve komutun tam çıktısını görebilirsin. Kart görünmezken tekrar bekler. Ekran kilitlenince sonuç silinir. Serbest shell, pipe veya ek argüman desteklenmez.
+- **Metin farkı** satır veya sözcük bazında ekleme ve çıkarmaları komşularıyla gösterir, satırın değişen bölümünü işaretler. Aynı kalan uzun bölümler katlanır, tıklayınca açılır. Sözcük modunda boşluk farklarını yok sayar. Metinler bellektedir. Toplam 1.600 satır veya sözcük ve 128 KiB altındaki girdiler desteklenir.
 
 ## İsteğe bağlı bağlantılar
 
@@ -76,9 +76,9 @@ Kart en fazla 2.000 satır okur. Boş satırları atlar ve diğer satırların �
 
 ## Yerel CSV’den gelir özeti
 
-**CSV seç**’e basıp yerel dosyanı aç. Üç nokta menüsündeki **Yeniden oku** aynı dosyayı tekrar okur, **Dosyayı kapat** oturumdaki seçimi bırakır. Yeniden okuma başarısız olursa önceki sonuç ve dosya kartta kalır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
+**CSV seç**’e basıp yerel dosyanı aç. **Yenile** aynı dosyayı tekrar okur. **Kapat** ile oturumdaki seçim bırakılır. Dosya yolu ve sonuçlar düzen dosyasına kaydedilmez. UTF-8 ve en fazla 32 MiB desteklenir.
 
-**CSV gelir özeti** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Sütunlar paranın ne zaman geldiğini gösterir. 31 güne kadar gün, 24 aya kadar ay, daha uzun sürede yıl olarak ayrılır. Yukarı çıkan sütun brüt, aşağı inen sütun iadedir. İşlem sayıları, tarih aralığı ve atlanan satırlar için alttaki dosya satırına tıkla. Desteklenen başlık örneği aşağıda.
+**CSV gelir özeti** yerel CSV’den brüt tutar, eksi değerlerden iade tutarı ve farkı hesaplar. Satırdaki tutar ana para biriminde olmalı. Kuruş veya cent aktarımlarını önceden dönüştür. Farklı para birimleri birleştirilmez. Desteklenen başlık örneği aşağıda.
 
 ```csv
 date,currency,amount
@@ -97,7 +97,7 @@ date,currency,amount
 
 <img src="Showcase/assets/cards/csv-aralik.png" width="308" alt="31 Aralık 2026 saat 23.59’da dosya okundu. Aralık toplamı 75 TL."> <img src="Showcase/assets/cards/csv-ocak.png" width="308" alt="1 Ocak 2027 saat 00.00.10’da aynı dosya yeniden okundu. Ocak toplamı 7 TL.">
 
-Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
+Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yenile**’ye bastığında kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
 
 Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 
