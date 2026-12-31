@@ -30,6 +30,17 @@ public final class CardStateTest {
         }
         throw new AssertionError("no key "+stroke);
     }
+    private static void calendar(){
+        at("2026-02-27T10:00:00");var card=card("calendar");
+        for(String[] step:new String[][]{{"RIGHT","28 Şubat"},{"RIGHT","1 Mart"},{"DOWN","8 Mart"},{"UP","1 Mart"},{"LEFT","28 Şubat"}}){key(card,step[0]);Cards.layout(card);check(shows(card,step[1]),step[0]+" goes to "+step[1]);}
+        Tools.dispose(card);
+    }
+    private static void moon(){
+        at("2027-01-05T23:59:59");var card=card("moon");
+        find(card,JButton.class,"Yarın ›").doClick(0);find(card,JButton.class,"Yarın ›").doClick(0);
+        check(shows(card,"7 Ocak"),"two days on");at("2027-01-06T00:00:01");check(shows(card,"7 Ocak"),"midnight moved the chosen day "+words(card));
+        find(card,JButton.class,"Bugün").doClick(0);check(shows(card,"6 Ocak"),"today");at("2027-01-07T08:00:00");check(shows(card,"7 Ocak"),"without a choice it follows the calendar");Tools.dispose(card);
+    }
     private static void heat(){
         long now=System.currentTimeMillis();HeatHub.shared.accept(new HeatHub.Reading(56,87,0,41,-1),now);
         var card=card("heat");var button=find(card,JButton.class,"Sistem sensörünü göster");
@@ -66,8 +77,8 @@ public final class CardStateTest {
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{calendar();moon();heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · old sensors, first counters, another zone passed");
+        System.out.println("Card states · arrows over a month, midnight, old sensors, first counters, another zone passed");
     }
 }

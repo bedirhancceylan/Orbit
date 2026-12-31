@@ -278,21 +278,25 @@ final class ToolVisual {
         return cycles-Math.floor(cycles);
     }
     static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
+    private static int distance(LocalDate today,LocalDate day){return day==null?0:(int)java.time.temporal.ChronoUnit.DAYS.between(today,day);}
     /** The middle of the room beside the moon. */
     private static final int MOON=199;
     private static void moon(Card c){
-        int[] offset={0},prior={0};
+        // A chosen day stays when midnight passes. Without one the card follows the calendar.
+        LocalDate[] day={null},prior={null};
         var phaseShift=ResultMotion.of(c);
-        java.util.function.IntConsumer move=to->{
-            if(offset[0]==to)return;
-            prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
+        java.util.function.Consumer<LocalDate> move=next->{
+            var to=next.equals(LocalDate.now(Tools.time))?null:next;
+            if(java.util.Objects.equals(day[0],to))return;
+            prior[0]=day[0];day[0]=to;phaseShift.start();c.repaint();
         };
+        java.util.function.IntConsumer step=days->move.accept((day[0]==null?LocalDate.now(Tools.time):day[0]).plusDays(days));
         c.add(art((g,w,h)->{
             var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
-            double target=moonPhase(moonDay(now,offset[0]));
+            var today=now.toLocalDate();int offset=distance(today,day[0]);double target=moonPhase(moonDay(now,offset));
             double phase=target;
             if(phaseShift.running()){
-                double from=moonPhase(moonDay(now,prior[0]));
+                double from=moonPhase(moonDay(now,distance(today,prior[0])));
                 double distance=Math.IEEEremainder(target-from,1);
                 phase=target-distance*phaseShift.rest();
                 phase-=Math.floor(phase);
@@ -324,13 +328,13 @@ final class ToolVisual {
             if(c.preview)g.translate(0,18);
             label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
             label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
-            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusDays(offset[0]));
+            String date=Ui.date(today.plusDays(offset));
             int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
             label(g,date,MOON,85,textSize,blue);
         }));
         if(!c.preview){
-            var days=grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),button("Yarın ›",()->move.accept(offset[0]+1)));
-            for(var day:days.getComponents())((JButton)day).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
+            var days=grid(1,3,button("‹ Dün",()->step.accept(-1)),button("Bugün",()->move.accept(LocalDate.now(Tools.time))),button("Yarın ›",()->step.accept(1)));
+            for(var button:days.getComponents())((JButton)button).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
             c.foot(days);
         }
         c.tick(60000,c::repaint);
