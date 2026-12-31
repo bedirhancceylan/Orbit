@@ -154,6 +154,22 @@ final class LayoutSaveTests:XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath:file.staged.path))
     }
 
+    @MainActor func testQuittingTriesOnceMoreBeforeAsking() throws {
+        for problem in [LayoutFile.Problem.full,.temporary,.readOnly] {
+            let (desk,tile)=try fixture()
+            desk.file.inject={_ in throw problem}
+            tile.label="B"
+            desk.flush()
+            XCTAssertEqual(desk.saveIssue,problem)
+            tile.label="C"
+            desk.file.inject=nil
+            XCTAssertTrue(desk.approveExit {XCTFail("Nothing is lost, so there is nothing to ask");return false})
+            XCTAssertNil(desk.saveIssue)
+            XCTAssertFalse(desk.discardOnQuit)
+            XCTAssertEqual(try LayoutFile(url:desk.file.url).read().first?.label,"C")
+        }
+    }
+
     @MainActor func testExitCancellationDoesNotStopTimerOrDismissDraft() throws {
         let (desk,tile)=try fixture()
         let before=try Data(contentsOf:desk.file.url)
