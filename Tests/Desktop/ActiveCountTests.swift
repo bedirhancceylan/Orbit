@@ -13,7 +13,7 @@ final class ActiveCountTests: XCTestCase {
     }
 
     func testEveryPeriodIsCountedOnceAndKeepsNoDiary() throws {
-        let name = "Orbit.Active." + UUID().uuidString
+        let name = scratchSuite("Orbit.Active.")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let today = date("2026-12-30T10:00:00Z"), tomorrow = date("2026-12-31T10:00:00Z")
@@ -51,7 +51,7 @@ final class ActiveCountTests: XCTestCase {
     }
 
     func testAnswersDecideWhatIsCounted() async throws {
-        let name = "Orbit.Active." + UUID().uuidString
+        let name = scratchSuite("Orbit.Active.")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let now = date("2026-12-30T10:00:00Z")

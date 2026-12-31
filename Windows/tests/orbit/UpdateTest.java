@@ -104,7 +104,13 @@ public final class UpdateTest {
         ReleaseNotice.pause(quiet,1000);
         check(ReleaseNotice.paused(quiet,1000)&&ReleaseNotice.paused(quiet,ReleaseNotice.PAUSE+999));
         check(!ReleaseNotice.paused(quiet,ReleaseNotice.PAUSE+1000)&&!ReleaseNotice.paused(quiet,999));
-        Files.delete(quiet.resolve("update-later"));Files.delete(quiet);
+        // A new version says once that it has arrived, also after one that left nothing behind.
+        check(ReleaseMenu.arrived(quiet,126,false)&&!ReleaseMenu.arrived(quiet,126,false)&&ReleaseMenu.arrived(quiet,127,false));
+        // Somebody went back on purpose, or installed Orbit for the first time.
+        check(!ReleaseMenu.arrived(quiet,126,false));
+        Files.delete(quiet.resolve("last-build"));check(!ReleaseMenu.arrived(quiet,126,true));
+        check(ReleaseInfo.name("4.4.126",126).equals("4.4.126")&&ReleaseInfo.name("4.4.0",125).equals("4.4.0 (125)"));
+        Files.delete(quiet.resolve("last-build"));Files.delete(quiet.resolve("update-later"));Files.delete(quiet);
         refuse(()->verified(new byte[MAX_JSON+1],installed));
         refuse(()->verified(envelope,new Stamp(21,"4",b64(new byte[32]))));
         refuse(()->Stamp.make("21","4",installed.pin().replace("=","")));

@@ -5,7 +5,6 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -151,14 +150,16 @@ final class ToolOnline {
                 boolean ready=!c.get("date","").isEmpty();
                 credit.setVisible(weather && ready && !c.preview);
                 String receipt=received(c.get("received",""));
-                caption.setText(ready?(weather?(receipt.isBlank()?(c.preview?Ui.clock(LocalTime.of(8,0)):legacyReceipt(c.get("date",""))):receipt):(c.preview?"":"ECB · ")+rateDate(c.get("date",""))):"");
+                caption.setText(ready?(weather?(receipt.isBlank()?(c.preview?Ui.t("Alındı ")+Ui.clock(LocalTime.of(8,0)):legacyReceipt(c.get("date",""))):receipt):(c.preview?"":"ECB · ")+rateDate(c.get("date",""))):"");
                 stamp.setText(receipt);
                 if(weather){
                     String city=c.get("city",Ui.t("Hava durumu"));
                     String shortName=city.split("[,·]",2)[0].strip();
-                    title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,139));
-                    title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
                     reload.setVisible(ready);action.setText(Ui.t("Şehir seç"));
+                    // The name takes what the buttons leave.
+                    int room=c.preview?284:276-action.getPreferredSize().width-(ready?8+reload.getPreferredSize().width:0);
+                    title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,room));
+                    title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
                     if(ready){
                         var hours=ForecastStrip.unpack(c.get("hours",""));
                         if(hours.size()>1){
@@ -179,7 +180,7 @@ final class ToolOnline {
                     JPanel cols=grid(1,3);ratesShown.clear();
                     for(String code:new String[]{"TRY","USD","GBP"}){
                         String value=number(c.get(code,"—"));
-                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>99)size--;
+                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>90)size--;
                         var rate=result(value,size,white);rate.setHorizontalAlignment(SwingConstants.CENTER);
                         ratesShown.add(rate);cols.add(grid(2,1,center(code,13,blue),rate));
                     }
@@ -213,14 +214,21 @@ final class ToolOnline {
                 });
             }
             void search(){
-                String query=c.ask(Ui.t("Şehir adı ve seçtiğin şehrin koordinatları Open-Meteo’ya gönderilir."),"");
-                if(query==null||query.isBlank())return;
-                if(query.strip().length()<2||query.length()>120){c.error(Ui.t("Şehir adını kontrol et."));return;}
+                var name=input("","Şehir");
+                CardSheet.form(c,"Şehir seç",name,"Şehrin adı ve koordinatları Open-Meteo’ya gider.","Ara",name,()->{
+                    String query=name.getText().strip();
+                    if(query.length()<2||query.length()>120)return "Şehir adını kontrol et.";
+                    SwingUtilities.invokeLater(()->find(query));return null;
+                });
+            }
+            void find(String query){
                 run(()->cities(read("https://geocoding-api.open-meteo.com/v1/search?count=10&language="+(Ui.en()?"en":"tr")+"&name="+
-                    URLEncoder.encode(query.strip(),StandardCharsets.UTF_8))),matches->{
+                    URLEncoder.encode(query,StandardCharsets.UTF_8))),matches->{
                     if(matches.isEmpty()){caption.setText(Ui.t("Şehir bulunamadı"));return;}
-                    Object city=JOptionPane.showInputDialog(c,Ui.t("Sonuçlar"),Ui.t("Şehir seç"),JOptionPane.PLAIN_MESSAGE,null,matches.toArray(),matches.get(0));
-                    if(city instanceof City match)fetch(match);
+                    CardSheet.choose(c,"Şehir seç",matches.stream().map(city->{
+                        String[] parts=city.name.split("[,·]",2);
+                        return new CardSheet.Choice(parts[0].strip(),parts.length>1?parts[1].strip():"");
+                    }).toList(),-1,index->fetch(matches.get(index)));
                 });
             }
         }

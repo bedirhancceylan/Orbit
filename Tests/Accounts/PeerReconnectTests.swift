@@ -4,7 +4,7 @@ import XCTest
 @MainActor final class PeerReconnectTests:XCTestCase {
     func testOnlyOneFreshObservationForUnattendedStopwatch() async throws {
         let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let name="Reconnect."+UUID().uuidString
+        let name=scratchSuite("Reconnect.")
         let defaults=try XCTUnwrap(UserDefaults(suiteName:name))
         defer {defaults.removePersistentDomain(forName:name);try? FileManager.default.removeItem(at:root)}
         let relay=SyntheticPeers()

@@ -16,7 +16,7 @@ final class ReleaseMenu {
     private Timer periodic;
     private boolean checking,installing,stopped;
     private Offer offer;
-    private ReleaseNotice notice;
+    private ReleaseNotice notice,greeting;
     private ActiveCount count;
     private JCheckBoxMenuItem take;
     record Offer(ReleaseInfo release,byte[] envelope){}
@@ -118,9 +118,26 @@ final class ReleaseMenu {
         menu.add(tray);
         refresh();
     }
+    /** Whether this is the first start of a newer build. Up to 125 nothing remembered which one
+     * ran last. Then a desk that was there before says that Orbit is not new here. */
+    static boolean arrived(Path home,int build,boolean newcomer){
+        Path file=home.resolve("last-build");int last=0;
+        try{last=Integer.parseInt(Files.readString(file).strip());}catch(IOException|NumberFormatException none){/* the first time */}
+        try{if(last!=build)Files.writeString(file,Integer.toString(build));}
+        catch(IOException unwritable){return false;}
+        return last==0?!newcomer:last<build;
+    }
     void start(Path home){
         if(layout==null)return;
         UpdateInstaller.started();
+        if(arrived(home,layout.stamp().build(),app.board.items.isEmpty())){
+            var hello=new Timer(1500,e->{
+                if(stopped||installing||notice!=null)return;
+                greeting=ReleaseNotice.updated(ReleaseInfo.name(layout.stamp().version(),layout.stamp().build()),ReleaseNews::included);
+                greeting.setVisible(true);
+            });
+            hello.setRepeats(false);hello.start();
+        }
         count=new ActiveCount(home,ActiveCount::send);
         if(take!=null)take.setSelected(count.wanted());
         var hourly=new Hourly();
@@ -147,7 +164,7 @@ final class ReleaseMenu {
         setting.setText(label);setting.setEnabled(enabled);
         if(tray!=null){tray.setLabel(label);tray.setEnabled(enabled);}
         badge.setText(label);badge.getAccessibleContext().setAccessibleName(label);badge.setEnabled(enabled);badge.setVisible(offer!=null);
-        if(offer!=null)badge.setToolTipText("Orbit "+offer.release.version()+" · "+offer.release.build());
+        if(offer!=null)badge.setToolTipText("Orbit "+offer.release.name());
     }
     private void feedback(String message){
         app.showCatalog();
@@ -179,10 +196,12 @@ final class ReleaseMenu {
     /** An hourly check stays quiet for a day after "Later" and during a focus round. */
     private void announce(boolean asked){
         if(stopped||installing||notice!=null&&notice.isShowing())return;
+        // Both stand in the same corner.
+        if(greeting!=null&&greeting.isShowing()){if(!asked)return;greeting.close();}
         Offer shown=offer;
         try{if(!asked&&(TimeCards.focusing()||!app.updateIdle()||ReleaseNotice.paused(UpdateGuard.home(),System.currentTimeMillis())))return;}
         catch(IOException noHome){return;}
-        notice=new ReleaseNotice(shown.release.version()+" ("+shown.release.build()+")",this::choose,()->{
+        notice=new ReleaseNotice(shown.release.name(),this::choose,()->{
             try{ReleaseNotice.pause(UpdateGuard.home(),System.currentTimeMillis());}catch(IOException noHome){/* ask again in an hour */}
         },()->ReleaseNews.fetch(shown.release.build()));
         notice.setVisible(true);

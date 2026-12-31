@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
+        mac: ${{ fromJSON(contains(github.event.head_commit.message, '[27]') && contains(github.event.head_commit.message, '[intel]') && '["xcode-27","macos-26-intel"]'
+          || contains(github.event.head_commit.message, '[27]') && '["xcode-27"]'
           || contains(github.event.head_commit.message, '[intel only]') && '["macos-26-intel"]'
           || contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.mac }}
@@ -74,12 +75,17 @@ jobs:
         run: bash .github/cards.sh 330 CardLanguageTests
       - name: Build and check the package the way a release does
         if: contains(github.event.head_commit.message, '[package]')
-        timeout-minutes: 45
+        timeout-minutes: 60
+        env:
+          ORBIT_BUILD_NUMBER: 999
         run: |
           bash Scripts/QA/Channel.sh
           bash Scripts/QA/PublicUpdate.sh
           bash Scripts/build.sh --stage
           bash Scripts/verify.sh --stage
+          for plist in Contents PlugIns/OrbitWidgets.appex/Contents; do
+            test "$(plutil -extract CFBundleShortVersionString raw ".build/Staged/Orbit.app/Contents/${plist#Contents}/Info.plist")" = "$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist | sed 's/[0-9]*$/999/')"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -97,4 +103,6 @@ jobs:
           persist-credentials: false
       - name: Build and smoke-test the bundled Windows app
         shell: pwsh
+        env:
+          ORBIT_BUILD_NUMBER: 999
         run: ./Windows/build.ps1 -Jdk $env:JAVA_HOME_21_X64

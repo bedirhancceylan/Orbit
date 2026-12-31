@@ -42,6 +42,23 @@ final class ReleaseNotice extends JWindow {
     }
 
     ReleaseNotice(String number,Runnable install,Runnable later,Page page){
+        this(number,ReleaseMenu.title(false,false,true),ReleaseMenu.text("Orbit’in yeni sürümü indirilmeye hazır. Yeni özellikleri ve iyileştirmeleri keşfet.",
+            "A new version of Orbit is ready to download. See what is new and improved."),install,later,page);
+    }
+    /** The first start of a newer version says so, and leaves by itself. */
+    static ReleaseNotice updated(String number,Page page){
+        var notice=new ReleaseNotice(number,ReleaseMenu.text("Orbit güncellendi","Orbit is updated"),
+            ReleaseMenu.text("Kartların ve sayaçların kaldığı yerden devam ediyor.","Your cards and counters continue where they were."),null,()->{},page);
+        var leave=new Timer(14_000,null);
+        leave.addActionListener(e->{
+            if(!notice.isDisplayable()){leave.stop();return;}
+            // Somebody is reading.
+            if(notice.getMousePosition(true)!=null||notice.news.isVisible())return;
+            leave.stop();notice.close();
+        });
+        leave.start();return notice;
+    }
+    private ReleaseNotice(String number,String heading,String detail,Runnable install,Runnable later,Page page){
         this.install=install;this.later=later;this.page=page;
         WindowsDesktop.transparent(this);
         setAlwaysOnTop(true);setFocusableWindowState(false);
@@ -60,19 +77,20 @@ final class ReleaseNotice extends JWindow {
         head.add(mark,BorderLayout.WEST);
         var words=Gallery.plain(new BorderLayout(0,3));
         var title=Gallery.plain(new FlowLayout(FlowLayout.LEFT,0,0));
-        title.add(label(ReleaseMenu.title(false,false,true),15,true,CardStyle.FG));
+        title.add(label(heading,15,true,CardStyle.FG));
         var build=label(number,12,false,CardStyle.SUB);build.setBorder(BorderFactory.createEmptyBorder(2,7,0,0));title.add(build);
         words.add(title,BorderLayout.NORTH);
-        words.add(wrapped(ReleaseMenu.text("Orbit’in yeni sürümü indirilmeye hazır. Yeni özellikleri ve iyileştirmeleri keşfet.",
-            "A new version of Orbit is ready to download. See what is new and improved."),236,CardStyle.SUB),BorderLayout.CENTER);
+        words.add(wrapped(detail,236,CardStyle.SUB),BorderLayout.CENTER);
         head.add(words,BorderLayout.CENTER);
         card.add(head,BorderLayout.NORTH);
         news.setVisible(false);card.add(news,BorderLayout.CENTER);
         more=Gallery.button(ReleaseMenu.text("Yenilikler","What’s new"),this::showNews);
-        var close=Gallery.button(ReleaseMenu.text("Daha sonra","Later"),()->{close();later.run();});
-        var now=Gallery.button(ReleaseMenu.text("Şimdi Güncelle","Update now"),install);
-        now.setBackground(ACCENT);now.setForeground(new Color(0x0d211c));
-        commands.add(close);commands.add(more);commands.add(now);
+        commands.add(Gallery.button(install==null?ReleaseMenu.text("Kapat","Close"):ReleaseMenu.text("Daha sonra","Later"),()->{close();later.run();}));
+        commands.add(more);
+        if(install!=null){
+            var now=Gallery.button(ReleaseMenu.text("Şimdi Güncelle","Update now"),install);
+            now.setBackground(ACCENT);now.setForeground(new Color(0x0d211c));commands.add(now);
+        }
         card.add(commands,BorderLayout.SOUTH);
         setContentPane(card);
         settle();

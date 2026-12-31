@@ -140,6 +140,32 @@ public final class UsageTest {
             }
             equal(true, settings.isEmpty());
         });
+        // A disconnect goes before a reading that has just begun.
+        var asked = java.util.Collections.synchronizedList(new java.util.ArrayList<Action>());
+        var hold = new java.util.concurrent.CountDownLatch(1);
+        var real = UsageCard.clients;
+        UsageCard.clients = claude -> new UsageClient() {
+            @Override List<Window> run(java.nio.file.Path selected, Action action) {
+                asked.add(action);
+                if (action == Action.REFRESH) try { hold.await(); } catch (InterruptedException stopped) { /* over */ }
+                return List.of();
+            }
+        };
+        SwingUtilities.invokeAndWait(() -> {
+            var session = new UsageCard.Session(false);
+            var card = (UsageCard)UsageCard.create(new Properties(), () -> {}, false);
+            session.shown.add(card);
+            var path = java.nio.file.Path.of("codex.exe");
+            session.begin(path, Action.REFRESH);
+            session.begin(path, Action.REFRESH);
+            session.begin(path, Action.LOGOUT);
+            session.shown.clear();
+            UsageCard.dispose(card);
+        });
+        for (int i = 0; i < 200 && asked.size() < 2; i++) Thread.sleep(10);
+        hold.countDown();
+        UsageCard.clients = real;
+        equal(true, asked.size() == 2 && asked.containsAll(List.of(Action.REFRESH, Action.LOGOUT)));
         System.out.println("Synthetic usage protocol, login allowlist, quota windows, visibility gate and card lifecycle passed.");
     }
 }
