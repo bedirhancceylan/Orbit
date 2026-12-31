@@ -148,6 +148,14 @@ final class DevListTests: XCTestCase {
         XCTAssertEqual(DevListText.count(3, full: false), "3")
     }
 
+    func testAPageOfPullRequestsIsNoRepositoryWithoutIssues() throws {
+        let rows = (1...30).map { #"{"title":"T","number":\#($0),"pull_request":{}}"# }
+        let page = try DevService.githubPage(Data(("[" + rows.joined(separator: ",") + "]").utf8), repo: "demo/repo", pulls: false)
+        XCTAssertTrue(page.entries.isEmpty)
+        XCTAssertEqual(DevListText.none(full: page.full), "İlk 30 kayıtta issue yok")
+        XCTAssertEqual(DevListText.none(full: false), "Açık issue yok")
+    }
+
     func testPullRequestsAreCountedByState() {
         func tally(_ ready: Int, _ drafts: Int, fresh: Set<Int64> = [], full: Bool = false) -> DevListTally {
             let entries = (0..<ready + drafts).map { DevEntry(title: "T", stableID: Int64($0 + 1), draft: $0 >= ready) }
