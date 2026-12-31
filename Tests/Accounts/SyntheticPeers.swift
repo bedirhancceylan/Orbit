@@ -13,6 +13,8 @@ import Foundation
     var delayed=false
     var held:CheckedContinuation<Void,Never>?
     var now=Date(timeIntervalSince1970:1_800_000_000)
+    /// How far each device's clock is ahead: local, first, second.
+    var ahead:[TimeInterval]=[0,0,0]
 
     func publish(_ packet:Packet) async throws {
         if let publishError {throw publishError}
@@ -59,12 +61,12 @@ import Foundation
         try vault.save(.init(people:[record(0,issuer:true),record(1,issuer:true)]))
         try a.save(.init(people:[record(0,issuer:false)]))
         try b.save(.init(people:[record(1,issuer:false)]))
-        func make(_ vault:OrbitPeerVault)->OrbitPeerCircle {
-            let item=OrbitPeerCircle(relay:self,vault:vault,now:{self.now})
+        func make(_ vault:OrbitPeerVault,_ index:Int)->OrbitPeerCircle {
+            let item=OrbitPeerCircle(relay:self,vault:vault,now:{self.now+self.ahead[index]})
             item.start()
             return item
         }
-        let group=Group(local:make(vault),first:make(a),second:make(b),vault:vault)
+        let group=Group(local:make(vault,0),first:make(a,1),second:make(b,2),vault:vault)
         try await wait {group.local.connected && group.first.connected && group.second.connected}
         return group
     }

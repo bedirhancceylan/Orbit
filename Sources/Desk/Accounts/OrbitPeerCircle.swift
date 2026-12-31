@@ -61,6 +61,8 @@ import Foundation
     }
     private struct Delivery {
         let packet: Packet
+        let sealed: UInt64
+        let channel: Wire.Channel
         let kind: Kind
         let deadline: Date
         var failures = 0
@@ -141,6 +143,7 @@ import Foundation
         do { storage = try vault?.load() ?? .init() }
         catch { storageFailed = true; issue = .storage; return }
         stored = permitted
+        settle()
         if withheld { restored = true; save() }
         reconcile()
         refresh()
@@ -365,7 +368,22 @@ import Foundation
         }
     }
 
+    /// After the clock stood far ahead. A message sealed with that time would be
+    /// refused, so an unsent withdrawal is sealed again and a status is renewed.
+    private func settle() {
+        let date = now(), limit = date + 30
+        storage.settle(at: date)
+        sendAfter = min(sendAfter, date + 300)
+        lastSent = lastSent.filter { $0.value <= limit }
+        latest = latest.filter { $0.value.sent <= limit }
+        let ahead = outbox.filter { Double($0.sealed) / 1_000 > limit.timeIntervalSince1970 }
+        guard !ahead.isEmpty else { return }
+        outbox.removeAll { item in ahead.contains { $0.id == item.id } }
+        for item in ahead where item.kind.priority { enqueue(item.kind, item.channel) }
+    }
+
     func tick() {
+        settle()
         outbox.removeAll { $0.deadline <= now() }
         if unsaved {
             saveWait -= 1
@@ -374,7 +392,8 @@ import Foundation
                 saveWait = saveStep
             }
         }
-        if let item = pending, item.invitation.expiry <= now() {
+        // An invitation lasts ten minutes. A later end was set by a wrong clock.
+        if let item = pending, item.invitation.expiry <= now() || item.invitation.expiry > now() + 660 {
             cancel()
             if !storageFailed { issue = .expired }
         }
@@ -551,12 +570,9 @@ import Foundation
 
     private func enqueue(_ kind: Kind, _ channel: Wire.Channel, applicant: Data? = nil, until end: Date? = nil, recipient: UUID? = nil) {
         guard !storageFailed, !suspended || kind.priority else { return }
+        settle()
         let date = now()
         let current = UInt64(max(0, date.timeIntervalSince1970 * 1_000))
-        guard storage.sent < UInt64.max, storage.sent < current + 30_000 else {
-            issue = .disconnected
-            return
-        }
         storage.sent = max(storage.sent + 1, current)
         guard let packet = try? channel.seal(kind, milliseconds: storage.sent, applicant: applicant) else {
             issue = .invalid
@@ -566,7 +582,7 @@ import Foundation
             outbox.removeAll { $0.packet.topic == channel.topic && ($0.kind.active || $0.kind == .clear) }
         }
         let lifetime: TimeInterval = kind.active ? 240 : kind == .clear ? 300 : 600
-        let item = Delivery(packet: packet, kind: kind, deadline: end ?? date + lifetime, recipient: recipient)
+        let item = Delivery(packet: packet, sealed: storage.sent, channel: channel, kind: kind, deadline: end ?? date + lifetime, recipient: recipient)
         if let recipient { activeRequest[recipient] = item.id }
         outbox.append(item)
         if kind.priority { sendAfter = min(sendAfter, date + 45) }

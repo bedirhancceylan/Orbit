@@ -32,6 +32,21 @@ struct OrbitPeerStorage: Codable {
         } && attempts.count <= 220
     }
 
+    /// Times taken while the clock stood far ahead would hold every message back
+    /// until that day. Nothing valid is more than 30 seconds ahead, so start
+    /// again from the clock. Used messages still count for one more day.
+    mutating func settle(at now: Date) {
+        let current = UInt64(max(0, now.timeIntervalSince1970 * 1_000))
+        if sent > current + 30_000 { sent = current }
+        for i in people.indices where people[i].received > current + 30_000 { people[i].received = current }
+        if let newest = attempts.max(), newest > now + 30 {
+            // A service limit was set right after an attempt. Keep its length.
+            if retryAfter > now { retryAfter -= newest.timeIntervalSince(now) }
+            attempts = attempts.map { min($0, now) }
+        }
+        retryAfter = min(retryAfter, now + 86_400)
+    }
+
     mutating func reserve(at now: Date, priority: Bool) -> Bool {
         attempts.removeAll { now.timeIntervalSince($0) >= 86_400 }
         guard now >= retryAfter, attempts.count < (priority ? 220 : 212) else { return false }

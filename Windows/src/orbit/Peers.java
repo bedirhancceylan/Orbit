@@ -143,9 +143,26 @@ final class Peers {
                 people.add(p);
             }
             stored=permitted();
+            settle(clock.getAsLong());
             if(withheld){restored=true;save();}
         }catch(Exception error){people.clear();block();}
         subscribe();update();
+    }
+    /** Times taken while the clock stood far ahead would silence both directions until that
+        day. Nothing valid is more than 30 seconds ahead, so start again from the clock. */
+    private void settle(long now){
+        long limit=now+30_000L;
+        if(last>limit)last=now;
+        // Used messages still count for one more day.
+        attempts.replaceAll(t->t>limit?now:t);
+        if(reconnectUntil>limit)reconnectUntil=0;
+        for(Contact c:people){
+            if(c.seen>limit)c.seen=now;
+            if(c.activeAt>limit){c.incoming=CLEAR;c.activeAt=0;}
+            if(c.sent>limit){c.sent=0;c.outgoing=CLEAR;}
+            if(c.retryAt>limit+60_000L)c.retryAt=now;
+            c.liveUntil=Math.min(c.liveUntil,limit+LIFETIME);
+        }
     }
     private void block(){
         failed=true;
@@ -356,6 +373,7 @@ final class Peers {
             done.accept(false);return;
         }
         long now=clock.getAsLong();
+        settle(now);
         attempts.removeIf(t->now-t>=86400000L);
         boolean ending=kind==REMOVE||kind==CLEAR||kind==NO;
         if(failed||attempts.size()>=(ending?220:212)){
@@ -417,8 +435,10 @@ final class Peers {
         if(failed||closing)return;
         if(unsaved&&--saveWait<=0&&!save()){saveStep=Math.min(30,saveStep*2);saveWait=saveStep;}
         long now=clock.getAsLong();
+        settle(now);
         sampledAt=observed;validUntil=until;
-        if(pending!=null&&now>=expiry(pending.t)){pending=null;notice="Davetin süresi doldu.";subscribe();}
+        // An invitation lasts ten minutes. A later end was set by a wrong clock.
+        if(pending!=null&&(now>=expiry(pending.t)||expiry(pending.t)>now+660_000L)){pending=null;notice="Davetin süresi doldu.";subscribe();}
         state=protectedSession?CLEAR:activity;
         request(now);
         for(Contact c:List.copyOf(people))publish(c,now);
