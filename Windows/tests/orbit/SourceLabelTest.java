@@ -26,6 +26,8 @@ public final class SourceLabelTest {
             var metrics=new JLabel().getFontMetrics(Tools.font(14));
             String shown=ToolWork.linkText(metrics,"example.org/topics/introductory-material/exercise-2",205);
             check(shown.startsWith("example.org")&&shown.endsWith("exercise-2")&&metrics.stringWidth(shown)<=205,"distinct URL");
+            String site=ToolWork.linkText(metrics,"login.bank.example.com.secure-session.account-check.example.net/pay",160);
+            check(site.endsWith("example.net")&&site.startsWith("…")&&metrics.stringWidth(site)<=160,"whose address it is "+site);
             String receipt=ToolOnline.legacyReceipt("Alındı  31.12.2026 09:30");
             check(receipt.contains(Ui.monthFirst()?"12/31":"31.12")&&receipt.startsWith(Ui.t("Alındı ")),"old receipt");
             for(String key:new String[]{"weather","rates"}){
