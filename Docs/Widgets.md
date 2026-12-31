@@ -30,7 +30,7 @@ Orbit bir sonraki açılışta yerel parolanı soracaksa kapanırken özeti sile
 
 ## Ücretsiz dağıtım
 
-Orbit Apple Developer üyeliği olmadan, ad-hoc imzayla dağıtılıyor. Aşağıdaki koşulların hepsi sağlanınca galeri eklentiyi kabul etti. Son ikisinin eksikliği denemede de görüldü, ilk üçü Apple’ın belgelerinden ve aynı yolu kullanan açık kaynak uygulamalardan geliyor.
+Orbit Apple Developer üyeliği olmadan, ad-hoc imzayla dağıtılıyor. Aşağıdaki koşulların hepsi sağlanınca galeri eklentiyi kabul etti. Gerekli oldukları Apple’ın belgelerinden ve aynı yolu kullanan açık kaynak uygulamalardan geliyor.
 
 - Eklentinin kendi imzasında `com.apple.security.app-sandbox` yetkisi olmalı.
 - Uygulama `/Applications` içinde olmalı ve en az bir kez açılmalı.
@@ -42,10 +42,20 @@ Orbit Apple Developer üyeliği olmadan, ad-hoc imzayla dağıtılıyor. Aşağ�
 
 ## Düzenleme modu
 
-**Widget’ları Düzenle** açıkken macOS uygulama pencerelerini saklar. Masaüstü simgelerinin katmanından ekran koruyucununkine kadar on pencere katmanı denendi, hiçbiri görünür kalmadı. Mod kapanınca pencereler kendiliğinden döner. Masaüstünü Göster ve Mission Control sırasında Orbit’in kartları yerinde kalır.
+**Widget’ları Düzenle** açıkken macOS uygulama pencerelerini saklar. Masaüstü simgelerinin katmanından ekran koruyucununkine kadar on dört pencere katmanı denendi, hiçbiri görünür kalmadı. Mod kapanınca pencereler kendiliğinden döner. Masaüstünü Göster ve Mission Control sırasında Orbit’in kartları yerinde kalır.
 
 Bir macOS widget’ı masaüstünde Orbit kartının bir üst katmanında durur. Orbit bu yüzden yeni yer ararken widget’ların çerçevelerini dolu sayar. Çerçeveler macOS’un açık pencere listesinden okunur, izin gerekmez.
 
 ## Neler doğrulandı?
 
-GitHub’ın geçici Mac’lerinde gerçek galeri açılarak denendi. Bu makinelerde Sistem Bütünlüğü Koruması kapalıdır.
+GitHub’ın geçici Mac’lerinde gerçek galeri açıldı, widget’lar eklendi ve düğmelerine basıldı. Deneme [`probe.sh`](../.github/widgets/probe.sh) ile yinelenebilir. Bu makinelerde Sistem Bütünlüğü Koruması kapalıdır ve Orbit’in yerinde gerçek özet dosyasını yazan küçük bir uygulama durur.
+
+| Sistem | Sonuç |
+| --- | --- |
+| macOS 26.7.3 · Intel | Altı widget’ın on iki seçeneği de listelendi, on biri üç boyda eklendi. Başlat, Duraklat, Sürdür ve iş işaretleme aynı saniyede ulaştı. Yeni sürümden sonra widget’lar yeni dilde yeniden çizildi. |
+| macOS 26.7.3 · Apple silicon | Listelendi, üç widget eklendi ve çizildi. Bu denemede düğmelere basılamadı. |
+| macOS 27.0.1 · Apple silicon | Listelendi, üç widget eklendi, düğmeler aynı saniyede ulaştı. Kapatılan Orbit, widget’taki **Başlat** ile açıldı ve oturumu başlattı. |
+
+Çizimler ayrıca küçük, orta ve büyük boyda, iki dilde ve veri yokken, eski veriyle, uzun adlarla üretilip gözle incelendi.
+
+**Henüz denenmedi.** macOS 15, Sistem Bütünlüğü Koruması açık bir Mac, Bildirim Merkezi’ne ekleme, birden fazla ekran ve kişisel bir Mac’te günlerce kullanım.

@@ -203,6 +203,7 @@ final class WidgetFeedTests: XCTestCase {
         XCTAssertEqual(changed { $0.tasks = [.init(id: UUID(), title: "A", course: "", done: false, own: true)] }, [.tasks])
         XCTAssertEqual(changed { $0.targets = [.init(title: "A", date: now)] }, [.countdown])
         XCTAssertEqual(changed { $0.language = .english }, SystemWidget.allCases)
+        XCTAssertEqual(changed { $0.english = true }, SystemWidget.allCases, "The Mac changed its language")
         XCTAssertEqual(SystemWidget.allCases.filter { !$0.same(nil, later) }, SystemWidget.allCases)
         var limits = later
         limits.limits = [.init(name: "Codex", windows: [.init(title: "A", left: 40.2, reset: now + 100)], read: now)]

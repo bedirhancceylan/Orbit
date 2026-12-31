@@ -34,18 +34,20 @@ import notify
     func publish(_ next: WidgetFeed) {
         let old = feed?.at(next.written), changed = SystemWidget.allCases.filter { !$0.same(old, next) }
         guard !changed.isEmpty, let data = next.data(), data.count <= WidgetFeed.limit, write(data) else { return }
-        let language = (feed ?? remembered)?.language
+        let known = feed ?? remembered, renamed = known?.language != next.language || known?.english != next.english
         feed = next
         listen(WidgetOrder.all(next))
         // The names in the gallery follow the language of Orbit too.
-        if let language, language != next.language { rename() }
+        if renamed { rename() }
         changed.forEach(reload)
     }
     /// A new date on the file tells a widget that Orbit is there.
     private func answer() { try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path) }
     /// The last words before Orbit quits, with the last state if it is known.
     func leave(_ last: WidgetFeed? = nil) {
-        guard var last = last ?? feed else { return }
+        guard var last = last ?? feed?.at(.now) else { return }
+        // Nothing runs without Orbit.
+        last.session?.ends = nil
         last.closed = true
         publish(last)
     }

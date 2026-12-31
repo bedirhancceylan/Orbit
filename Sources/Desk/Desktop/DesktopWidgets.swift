@@ -121,7 +121,7 @@ extension Desktop {
         func topic(_ name: String?) -> WidgetFeed.Topic {
             .init(name: name.map { spelling[StudyTopic.key($0)] ?? $0 }, slot: palette[name] ?? palette.preview(name, at: now))
         }
-        var feed = WidgetFeed(written: now, language: board.languageChoice, zone: archive.timeZone, goal: archive.goal)
+        var feed = WidgetFeed(written: now, language: board.languageChoice, english: OrbitFormat.current.english, zone: archive.timeZone, goal: archive.goal)
         feed.days = StudyPage(now, at: now, archive: archive, live: []).days.map { day in
             .init(start: day.day, pieces: day.pieces.map { .init(topic: topic($0.topic), seconds: $0.seconds) })
         }
@@ -145,9 +145,10 @@ extension Desktop {
             let name = session.provider.name
             guard let reading = session.reading else {
                 // An account is read while its card is visible. Until then the last values stay, with their time.
-                return (widgets?.feed ?? widgets?.remembered)?.limits.first { $0.name == name } ?? .init(name: name, windows: [], read: .distantPast)
+                let old = widgets?.feed ?? widgets?.remembered
+                return (old?.english == feed.english ? old?.limits.first { $0.name == name } : nil) ?? .init(name: name, windows: [], read: .distantPast)
             }
-            return .init(name: name, windows: reading.windows.enumerated().map { .init(title: $1.title($0), left: $1.remaining, reset: $1.reset) }, read: reading.date)
+            return .init(name: name, windows: reading.windows.enumerated().map { .init(title: $1.title(reading.firstIndex + $0), left: $1.remaining, reset: $1.reset) }, read: reading.date)
         }
         // A date of today stays until midnight, so that the widget can say that it has come.
         let today = Calendar.autoupdatingCurrent.startOfDay(for: now)
@@ -188,7 +189,11 @@ extension Desktop {
         case .resume:
             guard let card = widgetSession, card.timer.paused else { return }
             if !read, card.inkDesign == .gap, gapPlan(for: card, at: now).source == .loading { return readCalendars(for: card, then: order) }
-            if card.inkDesign == .gap { if !resumeGap(card, at: now) { bringForward(card) } } else { card.toggle() }
+            guard card.inkDesign == .gap else { card.toggle(); break }
+            // "Kontrol et" looks at the free time again. The next click goes on. During
+            // an event there is none, and the card says so.
+            let going = needsGapReview(card, at: now) ? reassessGap(card, at: now) && !needsGapReview(card, at: now) : resumeGap(card, at: now)
+            if !going { bringForward(card) }
         case .task(let id, let done):
             guard let card = widgetTasks, let row = card.studyBoard.today(now).first(where: { $0.id == id }), row.remoteID == nil else { return }
             card.studySession.mark(row, done: done, now: now)

@@ -71,6 +71,8 @@ struct WidgetFeed: Codable, Equatable {
 
     var written = Date.distantPast
     var language = OrbitLanguageChoice.system
+    /// The language of the words in this file. "System" can mean another one later.
+    var english = false
     var zone = TimeZone.current.identifier
     /// Minutes a day.
     var goal: Int?
@@ -208,7 +210,7 @@ enum SystemWidget: String, CaseIterable, Codable {
     /// Whether it would draw the same picture from both feeds. Two readings of a
     /// clock differ by moments, that alone is no reason for a new picture.
     func same(_ old: WidgetFeed?, _ new: WidgetFeed) -> Bool {
-        guard let old, old.language == new.language, old.zone == new.zone else { return false }
+        guard let old, old.language == new.language, old.english == new.english, old.zone == new.zone else { return false }
         func near(_ a: Double, _ b: Double, _ range: Double = 3) -> Bool { abs(a - b) <= range }
         func same(_ a: WidgetFeed.Day, _ b: WidgetFeed.Day) -> Bool {
             a.start == b.start && a.pieces.count == b.pieces.count && zip(a.pieces, b.pieces).allSatisfy { $0.topic == $1.topic && near($0.seconds, $1.seconds) }

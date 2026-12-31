@@ -3,7 +3,7 @@ import SwiftUI
 extension WidgetFeed {
     /// Invented data for the gallery and the guides.
     static func sample(_ now: Date) -> WidgetFeed {
-        var feed = WidgetFeed(written: now, language: OrbitFormat.current.choice, goal: 90)
+        var feed = WidgetFeed(written: now, language: OrbitFormat.current.choice, english: OrbitFormat.current.english, goal: 90)
         let a = Topic(name: "CS 301", slot: 0), b = Topic(name: "CS 310", slot: 1), c = Topic(name: orbitText("Bitirme projesi", "Thesis"), slot: 2), none = Topic()
         let week: [[(Topic, Double)]] = [[(none, 48)], [(a, 63), (b, 42)], [(b, 47), (none, 32)], [(a, 62), (b, 38), (a, 40)], [(c, 58)], [(b, 35)], [(a, 57), (c, 38)]]
         let calendar = feed.calendar, today = calendar.startOfDay(for: now), back = (calendar.component(.weekday, from: today) + 5) % 7

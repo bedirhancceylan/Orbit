@@ -121,14 +121,40 @@ final class SystemWidgetTests: XCTestCase {
         let feed = desk.widgetFeed(at: s.now)
         XCTAssertEqual(feed.recent.map(\.name), ["CS 301", "CS 310"])
         XCTAssertEqual(Set(feed.days.flatMap(\.topics).map { $0.topic.name }), ["CS 301", "CS 310"])
-        // Of two paused sessions the last one counts.
-        let study = Tile(Record(kind: .pomodoro))
+    }
+
+    /// A forgotten pause never stands in front of the session that ran last.
+    @MainActor func testOfTwoPausedSessionsTheLastOneCounts() throws {
+        let s = GapWindowTests.Scenario(), desk = s.desk, study = Tile(PanelID.timer.record())
+        study.setStudyMode(true)
         s.register(study)
+        desk.setGapTopic(s.tile, "CS 301")
         XCTAssertTrue(s.start())
         s.advance(60)
         s.update()
         XCTAssertTrue(desk.pauseGap(s.tile))
-        XCTAssertEqual(desk.widgetFeed(at: s.now).session?.left ?? 0, 1440, accuracy: 1)
+        XCTAssertEqual(desk.widgetFeed(at: s.now).session?.topic.name, "CS 301")
+        desk.focus.start(tile: study, label: "Fizik", minutes: 25)
+        s.advance(60)
+        desk.focus.update(study, at: s.now)
+        desk.focus.pauseCounter(study)
+        XCTAssertTrue(study.timer.paused)
+        XCTAssertEqual(desk.widgetFeed(at: s.now).session?.topic.name, "Fizik")
+    }
+
+    /// The gallery offers Nova to everybody, also without its card on the desktop.
+    @MainActor func testStartWithoutTheCardLeadsToItsPlaceInTheCatalog() throws {
+        let place = folder()
+        defer { try? FileManager.default.removeItem(at: place) }
+        let desk = Desktop(file: LayoutFile(url: place.appendingPathComponent("layout.json")))
+        desk.widgets = WidgetBridge(folder: place) { _ in }
+        desk.hasStarted = true
+        defer { desk.hasStarted = false }
+        desk.refreshWidgets()
+        desk.tab = .desktop
+        desk.obey(.start(nil))
+        XCTAssertEqual(desk.query, SystemWidget.nova.title)
+        XCTAssertEqual(desk.tab, .all)
     }
 
     /// Behind a password the widgets are empty too.
@@ -182,12 +208,12 @@ final class SystemWidgetTests: XCTestCase {
         XCTAssertEqual(desk.widgets?.feed?.tasks.first?.done, true)
         desk.obey(.task(task, done: true))
         XCTAssertNotNil(card.studyBoard.rows[0].finished, "The second click came from the same picture")
-        let start = WidgetOrder.start(try XCTUnwrap(desk.widgets?.feed?.recent.first?.mark))
-        desk.obey(start)
+        let go = WidgetOrder.start(try XCTUnwrap(desk.widgets?.feed?.recent.first?.mark))
+        desk.obey(go)
         XCTAssertTrue(s.tile.timer.running)
         XCTAssertEqual(s.tile.gapTopic(at: s.now), "CS 310")
         XCTAssertEqual(desk.widgets?.feed?.session?.topic.name, "CS 310")
-        desk.obey(start)
+        desk.obey(go)
         XCTAssertTrue(s.tile.timer.running, "The feed no longer offers a start")
         s.advance(60)
         s.update()
