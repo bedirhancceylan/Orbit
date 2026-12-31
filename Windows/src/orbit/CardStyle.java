@@ -74,11 +74,17 @@ final class CardStyle {
     static void accent(AbstractButton b,Color color){
         b.setBackground(color);b.setForeground(color.equals(FIELD)?FG:ON);
     }
+    private static final Map<String,Color> WINDOW=Map.of("OptionPane.background",Cards.bg,"Panel.background",Cards.bg,"OptionPane.messageForeground",FG,
+        "Button.background",FIELD,"Button.foreground",FG,"Button.select",TRACK,"Button.focus",CYAN);
+    /** The look of the system for one window of its own, until tips() is called again. */
+    static void plain(){
+        for(String key:WINDOW.keySet())UIManager.put(key,null);
+        for(String key:new String[]{"Button.border","Button.font"})UIManager.put(key,null);
+    }
     /** Words about a control and the few windows that ask a question have the look of the cards.
      * Menus keep the light look of the system, so labels without a color of their own stay dark. */
     static void tips(){
-        for(var part:Map.of("OptionPane.background",Cards.bg,"Panel.background",Cards.bg,"OptionPane.messageForeground",FG,
-                "Button.background",FIELD,"Button.foreground",FG,"Button.select",TRACK,"Button.focus",CYAN).entrySet())UIManager.put(part.getKey(),part.getValue());
+        for(var part:WINDOW.entrySet())UIManager.put(part.getKey(),part.getValue());
         UIManager.put("Button.gradient",null);UIManager.put("Button.border",BorderFactory.createEmptyBorder(8,16,8,16));
         UIManager.put("OptionPane.messageFont",font(Font.PLAIN,14));UIManager.put("OptionPane.buttonFont",font(Font.BOLD,13));UIManager.put("Button.font",font(Font.BOLD,13));
         for(String icon:new String[]{"error","information","warning","question"})UIManager.put("OptionPane."+icon+"Icon",new ImageIcon(OrbitMark.icon(40)));

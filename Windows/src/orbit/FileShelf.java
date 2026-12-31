@@ -60,9 +60,15 @@ final class FileShelf {
             search.setText(filter.isVisible()?Ui.t("Kapat"):Ui.t("Ara"));refresh();
         });
         listen(filter,this::refresh);
-        head.add(row(heading,row(search,button("+ Ekle",()->{
-            if(!card.preview)append(Arrays.asList(Tools.files(card,"Rafa ekle",true)));
-        }))));
+        var add=button("+ Ekle",()->{});
+        add.addActionListener(e->{
+            if(card.preview)return;
+            var kinds=new JPopupMenu();
+            kinds.add(Ui.t("Dosya seç")).addActionListener(chosen->append(Arrays.asList(Tools.files(card,"Rafa ekle",true))));
+            kinds.add(Ui.t("Klasör seç")).addActionListener(chosen->append(Arrays.asList(Tools.folders(card,"Rafa ekle"))));
+            kinds.show(add,0,add.getHeight()+4);
+        });
+        head.add(row(heading,row(search,add)));
         head.add(filter,BorderLayout.SOUTH);card.top(head);
         card.add(rows);card.foot(row(status,undo));
         if(!card.preview)card.setTransferHandler(new TransferHandler(){

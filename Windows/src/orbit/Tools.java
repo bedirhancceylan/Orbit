@@ -109,6 +109,20 @@ public final class Tools {
     /** The red frame of a field that has to be corrected. */
     static void wrong(JComponent field,boolean on){field.putClientProperty(WRONG,on);field.repaint();}
     static boolean wrong(JComponent field){return Boolean.TRUE.equals(field.getClientProperty(WRONG));}
+    /** Folders have a picker of their own, the one of Windows only steps into them. */
+    static java.io.File[] folders(Component owner,String title){
+        // It paints itself with the colors of the system, not with those of the cards.
+        CardStyle.plain();
+        try{
+            // Java itself has no Turkish words for it.
+            String[] words={"lookInLabelText","Konum:","folderNameLabelText","Klasör adı:","filesOfTypeLabelText","Tür:","acceptAllFileFilterText","Klasörler","cancelButtonText","Vazgeç","cancelButtonToolTipText","Vazgeç",
+                "upFolderToolTipText","Üst klasör","homeFolderToolTipText","Masaüstü","newFolderToolTipText","Yeni klasör","listViewButtonToolTipText","Liste","detailsViewButtonToolTipText","Ayrıntılar"};
+            for(int i=0;i<words.length;i+=2)UIManager.put("FileChooser."+words[i],Ui.t(words[i+1]));
+            var picker=new JFileChooser();picker.setDialogTitle(Ui.t(title));picker.setMultiSelectionEnabled(true);
+            picker.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);picker.setApproveButtonToolTipText(Ui.t("Klasör seç"));
+            return picker.showDialog(owner,Ui.t("Seç"))==JFileChooser.APPROVE_OPTION?picker.getSelectedFiles():new java.io.File[0];
+        }finally{CardStyle.tips();}
+    }
     interface Start {void open(Object what,boolean folder) throws Exception;}
     /** Hands an address or a file to Windows, or shows the folder of the file. Replaced only by a test. */
     static Start start=(what,folder)->{

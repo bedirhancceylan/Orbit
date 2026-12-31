@@ -287,6 +287,7 @@ final class Strings {
         labels.put("Kitap","Book");
         labels.put("Kitapları iade et","Return library books");
         labels.put("Kişi ekle","Add friend");
+        labels.put("Klasör seç","Choose folder");
         labels.put("Klasörde göster","Show in folder");
         labels.put("Kodu arkadaşınla başka bir kanaldan karşılaştır.","Compare this code with your friend using another channel.");
         labels.put("Kodu kopyala","Copy code");
@@ -604,6 +605,15 @@ final class Strings {
         labels.put("Bir Windows uygulaması veya kısayolu seç.","Choose a Windows app or shortcut.");
         labels.put("Uygulama seç","Choose an app");
         labels.put("Aranıyor…","Looking…");
+        labels.put("Konum:","Location:");
+        labels.put("Klasör adı:","Folder name:");
+        labels.put("Klasörler","Folders");
+        labels.put("Tür:","Type:");
+        labels.put("Üst klasör","Up one level");
+        labels.put("Masaüstü","Desktop");
+        labels.put("Yeni klasör","New folder");
+        labels.put("Liste","List");
+        labels.put("Ayrıntılar","Details");
         labels.put("bulunamadı, yeniden seç","not found, choose again");
         labels.put("bulunamadı","not found");
         labels.put("Okuma listen boş","Your reading list is empty");
