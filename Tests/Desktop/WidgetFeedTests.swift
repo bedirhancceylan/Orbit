@@ -8,9 +8,6 @@ final class WidgetFeedTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_798_714_800)
     private let a = WidgetFeed.Topic(name: "CS 301", slot: 0), b = WidgetFeed.Topic(name: "CS 310", slot: 1)
 
-    override func setUp() { WidgetFeed.here = TimeZone(identifier: "Europe/Istanbul")! }
-    override func tearDown() { WidgetFeed.here = .autoupdatingCurrent }
-
     private func feed(_ minutes: Double = 25, topic: WidgetFeed.Topic? = nil) -> WidgetFeed {
         var feed = WidgetFeed(written: now, zone: "Europe/Istanbul", goal: 60)
         let today = feed.calendar.startOfDay(for: now)
@@ -95,19 +92,15 @@ final class WidgetFeedTests: XCTestCase {
     func testMomentsOfTheNextPictures() {
         let running = feed(topic: a), midnight = Date(timeIntervalSince1970: 1_798_750_800)
         XCTAssertEqual(SystemWidget.study.moments(running, from: now), [0, 300, 600, 900, 1200, 1500].map { now + $0 } + [midnight])
-        XCTAssertEqual(SystemWidget.nova.moments(running, from: now), SystemWidget.study.moments(running, from: now), "Both show the time of today")
-        XCTAssertEqual(SystemWidget.nova.moments(feed(), from: now), [now, midnight])
-        var chosen = feed()
-        chosen.readyUntil = now + 7200
-        XCTAssertEqual(SystemWidget.nova.moments(chosen, from: now), [now, now + 7200, midnight])
+        XCTAssertEqual(SystemWidget.nova.moments(running, from: now), [now, now + 1500])
+        XCTAssertEqual(SystemWidget.nova.moments(feed(), from: now), [now])
         XCTAssertEqual(SystemWidget.tasks.moments(feed(), from: now), [now, midnight])
         var data = feed()
-        data.limits = [.init(name: "Codex", windows: [.init(title: "A", left: 40, reset: now + 100), .init(title: "B", left: 40, reset: now - 100)], read: now)]
-        XCTAssertEqual(SystemWidget.limits.moments(data, from: now), [now, now + 100, now + 1800, midnight])
-        data.targets = [.init(title: "A", date: now + 5400), .init(title: "B", date: now + 6000), .init(title: "C", date: now + 900_000)]
-        let hours = SystemWidget.countdown.moments(data, from: now)
-        XCTAssertEqual(Array(hours.prefix(5)), [0, 1801, 5400, 5401, 6000].map { now + $0 }, "Full hours before the date, and the dates themselves")
-        XCTAssertEqual(hours.count, 28)
+        data.limits = [.init(name: "Codex", windows: [.init(minutes: 300, left: 40, reset: now + 100), .init(minutes: 10080, left: 40, reset: now - 100)], read: now)]
+        XCTAssertEqual(SystemWidget.limits.moments(data, from: now), [now, now + 100, now + 1800])
+        data.targets = [.init(title: "A", date: now + 5400)]
+        XCTAssertTrue(SystemWidget.countdown.moments(data, from: now).contains(now + 5400))
+        XCTAssertEqual(SystemWidget.countdown.moments(data, from: now).count, 26)
         for kind in SystemWidget.allCases {
             for source in [nil, running, data] {
                 let moments = kind.moments(source, from: now)
@@ -116,71 +109,6 @@ final class WidgetFeedTests: XCTestCase {
                 XCTAssertLessThanOrEqual(moments.count, 81)
             }
         }
-    }
-
-    /// macOS asks for the next list after the last moment. No picture may outlive
-    /// its step until then, also a week after Orbit was used last.
-    func testNoPictureOutlivesItsStep() {
-        var data = feed()
-        data.targets = [.init(title: "A", date: now + 9 * 86400 + 5400)]
-        data.readyUntil = now + 7200
-        let long = feed(20 * 60, topic: a)
-        for (kind, source, step) in [(SystemWidget.day, data, 600.0), (.countdown, data, 3600), (.study, data, 86400), (.nova, data, 86400), (.tasks, data, 86400), (.limits, data, 86400),
-                                     (.study, long, 300), (.nova, long, 300)] {
-            var time = now, lists = 0, shown: [(Date, Date)] = []
-            while time < now + (source == long ? 19 * 3600 : 8 * 86400) {
-                let moments = kind.moments(source, from: time), again = SystemWidget.again(after: moments)
-                XCTAssertGreaterThan(again, time)
-                shown += zip(moments, moments.dropFirst() + [again])
-                lists += 1
-                time = again
-            }
-            // After its end a session needs no steps any more.
-            let counted = shown.filter { source != long || $0.0 < long.session!.ends! }
-            XCTAssertLessThanOrEqual(counted.map { $1.timeIntervalSince($0) }.max() ?? 0, step + 61, "\(kind)")
-            XCTAssertLessThanOrEqual(lists, source == long ? 5 : 8 * 5, "\(kind): macOS allows only some lists a day")
-            guard kind == .countdown else { continue }
-            // The hours beside the days are those of the card at nearly every minute.
-            let target = data.targets[0].date
-            let wrong = stride(from: 30.0, to: 8 * 86400, by: 60).filter { offset in
-                let moment = now + offset, picture = shown.last { $0.0 <= moment }!.0
-                return Int(target.timeIntervalSince(moment)) / 3600 != Int(target.timeIntervalSince(picture)) / 3600
-            }
-            XCTAssertLessThanOrEqual(wrong.count, lists)
-        }
-    }
-
-    /// Two hours after the last session a new one starts without its topic.
-    func testAChosenTopicIsForgottenInTime() {
-        var data = feed()
-        (data.ready, data.readyUntil) = (a, now + 600)
-        XCTAssertEqual(data.at(now + 599).ready, a)
-        XCTAssertNil(data.at(now + 600).ready)
-        XCTAssertFalse(SystemWidget.nova.same(data, feed()))
-    }
-
-    /// The study days keep their zone when the Mac travels, the rest follows it.
-    func testAJourneyMovesTasksAndTheDayButNotTheStudyDays() {
-        var data = feed()
-        data.tasks = [.init(id: UUID(), title: "A", course: "", done: true, own: true)]
-        WidgetFeed.here = TimeZone(identifier: "America/New_York")!
-        // 02:00 on Friday in Istanbul is still Thursday in New York.
-        let night = data.at(now + 12 * 3600)
-        XCTAssertEqual(night.tasks.count, 1)
-        XCTAssertEqual(night.today(now + 12 * 3600).study, 0)
-        XCTAssertEqual(data.dayZone.identifier, "America/New_York")
-        data.place = "Asia/Tokyo"
-        XCTAssertEqual(data.dayZone.identifier, "Asia/Tokyo")
-        XCTAssertFalse(SystemWidget.day.same(feed(), data))
-        let tokyo = SystemWidget.day.moments(data, from: now), midnight = WidgetFeed.calendar(data.dayZone).startOfDay(for: now) + 86400
-        XCTAssertTrue(tokyo.contains(midnight))
-    }
-
-    func testTheEndOfAPeriodIsKnown() {
-        let window = WidgetFeed.Limit.Window(title: "A", left: 0, reset: now)
-        XCTAssertFalse(window.ended(now - 1))
-        XCTAssertTrue(window.ended(now))
-        XCTAssertFalse(WidgetFeed.Limit.Window(title: "A", left: 4).ended(now))
     }
 
     /// Orbit saves every few seconds. A widget may not be drawn anew each time.
@@ -199,14 +127,12 @@ final class WidgetFeedTests: XCTestCase {
         XCTAssertEqual(changed { $0.days[0].pieces = [.init(topic: b, seconds: 60)] }, [.study])
         XCTAssertEqual(changed { $0.days[3].pieces[0].seconds += 60 }, [.study, .nova])
         XCTAssertEqual(changed { $0.recent = [b] }, [.nova])
-        XCTAssertEqual(changed { $0.session?.check = true }, [.study, .nova])
         XCTAssertEqual(changed { $0.tasks = [.init(id: UUID(), title: "A", course: "", done: false, own: true)] }, [.tasks])
         XCTAssertEqual(changed { $0.targets = [.init(title: "A", date: now)] }, [.countdown])
         XCTAssertEqual(changed { $0.language = .english }, SystemWidget.allCases)
-        XCTAssertEqual(changed { $0.english = true }, SystemWidget.allCases, "The Mac changed its language")
         XCTAssertEqual(SystemWidget.allCases.filter { !$0.same(nil, later) }, SystemWidget.allCases)
         var limits = later
-        limits.limits = [.init(name: "Codex", windows: [.init(title: "A", left: 40.2, reset: now + 100)], read: now)]
+        limits.limits = [.init(name: "Codex", windows: [.init(minutes: 300, left: 40.2, reset: now + 100)], read: now)]
         var again = limits
         again.limits[0].read = now + 60
         again.limits[0].windows[0].left = 40.4
@@ -223,16 +149,12 @@ final class WidgetFeedTests: XCTestCase {
         data.recent = [a, b]
         let own = UUID(), linked = UUID()
         data.tasks = [.init(id: own, title: "A", course: "", done: false, own: true), .init(id: linked, title: "", course: "", done: false, own: false)]
-        XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: true)])
+        XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(0), .start(1), .task(own)])
         data.session = .init(topic: a, ends: now, left: 0, total: 1500)
-        XCTAssertEqual(WidgetOrder.all(data), [.pause, .task(own, done: true)])
+        XCTAssertEqual(WidgetOrder.all(data), [.pause, .task(own)])
         data.session?.ends = nil
-        data.tasks[0].done = true
-        XCTAssertEqual(WidgetOrder.all(data), [.resume, .task(own, done: false)], "A late second click does not take the first one back")
-        XCTAssertEqual(Set(([.start(nil), .start(a.mark), .start(b.mark), .pause, .resume, .task(own, done: true), .task(own, done: false), .task(linked, done: true)] as [WidgetOrder]).map(\.name)).count, 8)
-        // The mark belongs to the words, not to the place or the colour.
-        XCTAssertEqual(a.mark, WidgetFeed.Topic(name: "CS 301", slot: 7).mark)
-        XCTAssertEqual(Set(["CS 301", "CS301", "cs 301", "", "Türkçe"].map { WidgetFeed.Topic(name: $0).mark }).count, 5)
+        XCTAssertEqual(WidgetOrder.all(data), [.resume, .task(own)])
+        XCTAssertEqual(Set(([.start(nil), .start(0), .start(1), .pause, .resume, .task(own), .task(linked)] as [WidgetOrder]).map(\.name)).count, 7)
     }
 
     /// macOS hands over addresses. Everything but its own ones is ignored.
@@ -241,46 +163,21 @@ final class WidgetFeedTests: XCTestCase {
             XCTAssertEqual(SystemWidget(link: kind.link), kind)
             XCTAssertNil(WidgetOrder(link: kind.link), "A click beside the buttons is no order")
         }
-        for order in [.start(nil), .start(a.mark), .start(WidgetFeed.Topic().mark), .pause, .resume, .task(UUID(), done: true), .task(UUID(), done: false)] as [WidgetOrder] {
+        for order in [.start(nil), .start(0), .start(2), .pause, .resume, .task(UUID())] as [WidgetOrder] {
             XCTAssertEqual(WidgetOrder(link: order.link), order)
             XCTAssertNil(SystemWidget(link: order.link))
         }
         for text in ["orbit-widget:", "orbit-widget:all", "orbit-widget:study/x", "https://study", "study", "orbit-widget:study?x=1", "orbit-widget:start.",
-                     "orbit-widget:start.-1", "orbit-widget:start.X", "orbit-widget:start.a.b", "orbit-widget:pause.1", "orbit-widget:task", "orbit-widget:task.1", "https:start",
-                     "orbit-widget:task.5A5AF40F-915D-4793-9C31-05E1D839502B", "orbit-widget:task.5A5AF40F-915D-4793-9C31-05E1D839502B.maybe"] {
+                     "orbit-widget:start.-1", "orbit-widget:start.x", "orbit-widget:pause.1", "orbit-widget:task", "orbit-widget:task.1", "https:start"] {
             XCTAssertNil(SystemWidget(link: URL(string: text)!), text)
             XCTAssertNil(WidgetOrder(link: URL(string: text)!), text)
         }
     }
 
-    /// Nobody hears a button of a closed Orbit. The same place opens it then
-    /// and brings the order along.
-    func testAClosedOrbitIsOpenedWithTheOrder() {
-        var feed = feed()
-        XCTAssertEqual(SystemWidget.nova.address(nil, .small), SystemWidget.nova.link)
-        XCTAssertEqual(SystemWidget.nova.address(feed, .small), SystemWidget.nova.link, "The button works by itself")
-        let open = feed
-        feed.closed = true
-        XCTAssertEqual(SystemWidget.nova.address(feed, .small), WidgetOrder.start(nil).link)
-        feed.session = .init(topic: a, ends: now + 600, left: 600, total: 1500)
-        XCTAssertEqual(SystemWidget.nova.address(feed.at(now + 60), .small), WidgetOrder.pause.link, "It stays closed at a later moment")
-        feed.session?.ends = nil
-        XCTAssertEqual(SystemWidget.nova.address(feed, .small), WidgetOrder.resume.link)
-        for kind in SystemWidget.allCases {
-            XCTAssertEqual(kind.address(feed, .medium), kind.link, "Larger widgets have a link for every button")
-            if kind != .nova { XCTAssertEqual(kind.address(feed, .small), kind.link) }
-        }
-        var closed = open
-        closed.closed = true
-        XCTAssertEqual(SystemWidget.allCases.filter { !$0.same(open, closed) }, [.nova, .tasks], "Only widgets with buttons change")
-        closed.closed = false
-        XCTAssertTrue(SystemWidget.allCases.allSatisfy { $0.same(open, closed) })
-    }
-
     func testTheFileKeepsEverythingAndRejectsDamage() throws {
         var data = feed(topic: a)
         data.recent = [a]
-        data.limits = [.init(name: "Codex", windows: [.init(title: "A", left: nil, reset: nil)], read: now)]
+        data.limits = [.init(name: "Codex", windows: [.init(minutes: nil, left: nil, reset: nil)], read: now)]
         let bytes = try XCTUnwrap(data.data())
         XCTAssertEqual(WidgetFeed.read(bytes), data)
         XCTAssertNil(WidgetFeed.read(nil))

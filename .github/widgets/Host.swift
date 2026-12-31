@@ -26,12 +26,12 @@ import AppKit
     func obey(_ order: WidgetOrder) {
         note("order \(order.name)")
         switch order {
-        case .start(let mark): feed.session = .init(topic: feed.recent.first { $0.mark == mark } ?? .init(), ends: .now + 1500, left: 1500, total: 1500)
+        case .start(let index): feed.session = .init(topic: index.map { feed.recent[$0] } ?? .init(), ends: .now + 1500, left: 1500, total: 1500)
         case .pause:
             feed = feed.at(.now)
             feed.session?.ends = nil
         case .resume: if let left = feed.session?.left { feed.session?.ends = .now + left }
-        case .task(let id, let done): if let row = feed.tasks.firstIndex(where: { $0.id == id }) { feed.tasks[row].done = done }
+        case .task(let id): if let row = feed.tasks.firstIndex(where: { $0.id == id }) { feed.tasks[row].done.toggle() }
         }
         publish()
     }
@@ -42,7 +42,6 @@ import AppKit
         host?.note("opened with \(urls.map(\.absoluteString)), kind \(urls.first.flatMap(SystemWidget.init(link:))?.rawValue ?? "none"), active \(NSApp.isActive)")
         if let order = urls.first.flatMap(WidgetOrder.init(link:)) { host?.obey(order) }
     }
-    func applicationWillTerminate(_ notification: Notification) { host?.bridge.leave(); host?.note("quit") }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { host?.note("reopened"); return true }
 }
 let app = NSApplication.shared

@@ -128,8 +128,7 @@ extension Desktop {
         if frame != home && !home.blocked(by:icons) && !home.blocked(by:obstacles()) {return home}
         // Clearance applies only to destinations. A nearby icon is not a hit.
         guard automatic,frame.overlapsIcon(icons),let display=display() else{return nil}
-        // macOS keeps its own widgets above the cards.
-        return display.fitting(frame.origin,size:home.size,avoiding:icons+obstacles()+SystemPlaces.current())
+        return display.fitting(frame.origin,size:home.size,avoiding:icons+obstacles())
     }
 
     /// Only move the effective window. Never publish a Tile change, enqueue

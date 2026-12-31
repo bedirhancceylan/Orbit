@@ -63,8 +63,8 @@ final class NearbyCard extends JPanel {
     static String state(int code){return code==WORK?Ui.t("Çalışıyor"):code==BREAK?Ui.t("Molada"):Ui.t("Güncel durum yok");}
     @Override protected void paintComponent(Graphics graphics){
         Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
-        g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,19));g.drawString(Ui.t("Yakınlar"),20,28);
-        g.setFont(CardStyle.font(Font.PLAIN,13));g.setColor(Cards.muted);
+        g.setColor(Color.WHITE);g.setFont(new Font("Dialog",Font.BOLD,19));g.drawString(Ui.t("Yakınlar"),20,28);
+        g.setFont(new Font("Dialog",Font.PLAIN,13));g.setColor(Cards.muted);
         g.drawString(permission(list),20,47);
 
         if(list.isEmpty()){
@@ -72,8 +72,8 @@ final class NearbyCard extends JPanel {
             for(int i=0;i<3;i++){
                 g.draw(new Ellipse2D.Double(22+i*19,76+i%2*14,34,34));
             }
-            g.setFont(CardStyle.font(Font.BOLD,15));g.drawString(Ui.t("Birlikte çalış"),114,88);
-            g.setColor(Cards.muted);g.setFont(CardStyle.font(Font.PLAIN,13));
+            g.setFont(new Font("Dialog",Font.BOLD,15));g.drawString(Ui.t("Birlikte çalış"),114,88);
+            g.setColor(Cards.muted);g.setFont(new Font("Dialog",Font.PLAIN,13));
             g.drawString(Ui.t("Bir arkadaşını davet et."),114,111);
         }
         for(int i=0;i<list.size();i++){
@@ -89,11 +89,11 @@ final class NearbyCard extends JPanel {
             }else if(p.state()==BREAK){
                 g.fillRoundRect(29,y-7,4,14,4,4);g.fillRoundRect(37,y-7,4,14,4,4);
             }else g.drawLine(29,y,41,y);
-            g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,15));
+            g.setColor(Color.WHITE);g.setFont(new Font("Dialog",Font.BOLD,15));
             String alias=p.name();int n=alias.length();
             while(n>0&&g.getFontMetrics().stringWidth(alias.substring(0,n)+(n<alias.length()?"…":""))>112)n=alias.offsetByCodePoints(n,-1);
             g.drawString(alias.substring(0,n)+(n<alias.length()?"…":""),58,y+5);
-            g.setColor(shade);g.setFont(CardStyle.font(Font.PLAIN,13));
+            g.setColor(shade);g.setFont(new Font("Dialog",Font.PLAIN,13));
             String status=state(p.state());g.drawString(status,300-g.getFontMetrics().stringWidth(status),y+5);
         }
         g.dispose();

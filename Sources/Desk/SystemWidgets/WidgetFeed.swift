@@ -12,11 +12,6 @@ struct WidgetFeed: Codable, Equatable {
         /// Nothing for time without a topic.
         var name: String?
         var slot: Int?
-        /// Stands for the name in an order. A place in a list could mean another
-        /// topic by the time the order arrives.
-        var mark: String {
-            String((name ?? "").utf8.reduce(UInt64(0xcbf2_9ce4_8422_2325)) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }, radix: 36)
-        }
     }
     struct Piece: Codable, Equatable {
         var topic: Topic
@@ -34,8 +29,6 @@ struct WidgetFeed: Codable, Equatable {
         var ends: Date?
         var left: Double
         var total: Double
-        /// Orbit wants to look at the free time again before it goes on.
-        var check: Bool?
     }
     struct Task: Codable, Equatable, Identifiable {
         var id: UUID
@@ -48,19 +41,15 @@ struct WidgetFeed: Codable, Equatable {
     }
     struct Limit: Codable, Equatable {
         struct Window: Codable, Equatable {
-            /// As on the card, for example "Oturum".
-            var title: String
+            var minutes: Int?
             /// Percent. Nothing if the service did not report it.
             var left: Double?
             var reset: Date?
-            /// The period of this reading is over. What the next one holds is not known yet.
-            func ended(_ now: Date) -> Bool { reset.map { $0 <= now } ?? false }
         }
         /// A younger reading counts as new. An older one shows its time. macOS
         /// allows only so many new pictures a day, so this is not shorter.
         static let fresh: TimeInterval = 1800
         var name: String
-        /// Empty until the account has been read for the first time.
         var windows: [Window]
         var read: Date
     }
@@ -71,8 +60,6 @@ struct WidgetFeed: Codable, Equatable {
 
     var written = Date.distantPast
     var language = OrbitLanguageChoice.system
-    /// The language of the words in this file. "System" can mean another one later.
-    var english = false
     var zone = TimeZone.current.identifier
     /// Minutes a day.
     var goal: Int?
@@ -80,19 +67,11 @@ struct WidgetFeed: Codable, Equatable {
     var session: Session?
     /// How long the next session of Nova lasts.
     var minutes = 25
-    /// The topic that a plain start gets, and how long Orbit keeps it.
-    var ready: Topic?
-    var readyUntil: Date?
     /// Topics that were studied lately, the newest first.
     var recent: [Topic] = []
     var tasks: [Task] = []
     var limits: [Limit] = []
-    /// Dates of the countdown cards, also one that came today.
     var targets: [Target] = []
-    /// The time zone that a person chose on the Day Progress card.
-    var place: String?
-    /// Orbit has quit. Nobody hears a button then, so a widget has links instead.
-    var closed: Bool?
 
     static func read(_ data: Data?) -> WidgetFeed? {
         guard let data, data.count <= limit else { return nil }
@@ -112,16 +91,6 @@ extension WidgetFeed {
         calendar.firstWeekday = 2
         return calendar
     }
-    /// The study days keep the zone of their archive. Everything else follows
-    /// this Mac.
-    static var here: TimeZone = .autoupdatingCurrent
-    static func calendar(_ zone: TimeZone = here) -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        return calendar
-    }
-    /// The zone of Day Progress.
-    var dayZone: TimeZone { place.flatMap(TimeZone.init(identifier:)) ?? Self.here }
     /// The seven days from Monday, empty where nothing is known.
     private func week(of date: Date) -> [Day] {
         let calendar = calendar, today = calendar.startOfDay(for: date)
@@ -157,8 +126,7 @@ extension WidgetFeed {
             next.session?.left = max(0, ends.timeIntervalSince(now))
         }
         // A finished task belongs to the day on which it was finished.
-        if !Self.calendar().isDate(written, inSameDayAs: now) { next.tasks.removeAll(where: \.done) }
-        if let until = readyUntil, until <= now { next.ready = nil }
+        if !calendar.isDate(written, inSameDayAs: now) { next.tasks.removeAll(where: \.done) }
         next.days = next.week(of: now)
         next.written = max(written, now)
         return next
@@ -169,9 +137,6 @@ extension WidgetFeed {
         goal.map { min(1, today(now).study / Double(max(1, $0) * 60)) }
     }
 }
-
-/// Room inside a system widget. macOS decides the exact points of each family.
-enum WidgetSpace: String, CaseIterable { case small, medium, large }
 
 /// One widget in the gallery of macOS.
 enum SystemWidget: String, CaseIterable, Codable {
@@ -195,12 +160,6 @@ enum SystemWidget: String, CaseIterable, Codable {
         guard let kind = Self.words(link).flatMap(Self.init(rawValue:)) else { return nil }
         self = kind
     }
-    /// Where a click beside the buttons leads. A small widget has room for one
-    /// link only, so while Orbit is closed all of it stands for the button of Nova.
-    func address(_ feed: WidgetFeed?, _ space: WidgetSpace) -> URL {
-        guard self == .nova, space == .small, let feed, feed.closed == true, let order = WidgetOrder.all(feed).first else { return link }
-        return order.link
-    }
     static func link(_ words: String) -> URL { URL(string: "orbit-widget:" + words)! }
     static func words(_ link: URL) -> String? {
         let text = link.absoluteString
@@ -210,115 +169,90 @@ enum SystemWidget: String, CaseIterable, Codable {
     /// Whether it would draw the same picture from both feeds. Two readings of a
     /// clock differ by moments, that alone is no reason for a new picture.
     func same(_ old: WidgetFeed?, _ new: WidgetFeed) -> Bool {
-        guard let old, old.language == new.language, old.english == new.english, old.zone == new.zone else { return false }
+        guard let old, old.language == new.language, old.zone == new.zone else { return false }
         func near(_ a: Double, _ b: Double, _ range: Double = 3) -> Bool { abs(a - b) <= range }
         func same(_ a: WidgetFeed.Day, _ b: WidgetFeed.Day) -> Bool {
             a.start == b.start && a.pieces.count == b.pieces.count && zip(a.pieces, b.pieces).allSatisfy { $0.topic == $1.topic && near($0.seconds, $1.seconds) }
         }
         var session: Bool {
             guard let a = old.session, let b = new.session else { return old.session == nil && new.session == nil }
-            return a.topic == b.topic && a.total == b.total && a.check == b.check && near(a.left, b.left) && (a.ends == nil) == (b.ends == nil)
+            return a.topic == b.topic && a.total == b.total && near(a.left, b.left) && (a.ends == nil) == (b.ends == nil)
         }
         switch self {
         case .study: return old.goal == new.goal && session && old.days.count == new.days.count && zip(old.days, new.days).allSatisfy(same)
-        case .nova: return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.ready == new.ready && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
-        case .tasks: return (old.closed == true) == (new.closed == true) && old.tasks == new.tasks
+        case .nova: return old.minutes == new.minutes && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
+        case .tasks: return old.tasks == new.tasks
         case .limits:
             return old.limits.count == new.limits.count && zip(old.limits, new.limits).allSatisfy { a, b in
                 // An unchanged reading only has to prove from time to time that it is new.
                 a.name == b.name && near(a.read.timeIntervalSince(b.read), 0, WidgetFeed.Limit.fresh - 300) && a.windows.count == b.windows.count && zip(a.windows, b.windows).allSatisfy {
-                    $0.title == $1.title && $0.left.map { $0.rounded() } == $1.left.map { $0.rounded() } &&
+                    $0.minutes == $1.minutes && $0.left.map { $0.rounded() } == $1.left.map { $0.rounded() } &&
                         ($0.reset == $1.reset || near($0.reset?.timeIntervalSince($1.reset ?? .distantPast) ?? .infinity, 0, 60))
                 }
             }
         case .countdown: return old.targets == new.targets
-        case .day: return old.place == new.place
+        case .day: return true
         }
     }
 
-    /// Moments at which it looks different by itself. The first one is now. macOS
-    /// asks for the next list soon after the last one.
+    /// Moments at which it looks different by itself. The first one is now.
     func moments(_ feed: WidgetFeed?, from now: Date) -> [Date] {
-        func midnight(_ zone: TimeZone) -> Date {
-            let calendar = WidgetFeed.calendar(zone)
-            return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now + 86400
-        }
-        var later: [Date] = [], horizon = Date.distantFuture
-        /// Even steps. What lies behind the last one belongs to the next list.
-        func steps(_ every: TimeInterval, _ count: Int, until end: Date) {
-            let all = (1...count).map { now + Double($0) * every }.filter { $0 < end }
-            later += all
-            if all.count == count { horizon = min(horizon, all[count - 1]) }
-        }
-        let study = midnight(feed.map(\.calendar.timeZone) ?? WidgetFeed.here)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = feed.map(\.calendar.timeZone) ?? .current
+        let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now + 86400
+        let ends = feed?.session?.ends.flatMap { $0 > now ? $0 : nil }
+        var later: [Date] = []
         switch self {
-        case .study, .nova:
+        case .study:
             // A bar grows by one step in five minutes, that is less than a point.
-            if let ends = feed?.session?.ends, ends > now {
-                steps(300, 60, until: ends)
-                later.append(ends)
-            }
-            later.append(study)
-            if self == .nova, let until = feed?.readyUntil { later.append(until) }
-        case .tasks: later = [midnight(WidgetFeed.here)]
+            if let ends { later = Array(stride(from: 300, to: ends.timeIntervalSince(now), by: 300)).prefix(60).map { now + $0 } + [ends] }
+            later.append(midnight)
+        case .nova: later = ends.map { [$0] } ?? []
+        case .tasks: later = [midnight]
         case .limits:
             for limit in feed?.limits ?? [] { later += limit.windows.compactMap(\.reset) + [limit.read + WidgetFeed.Limit.fresh] }
-            later.append(midnight(WidgetFeed.here))
         case .countdown:
-            let ahead = (feed?.targets ?? []).map(\.date).filter { $0 > now }
-            if let first = ahead.min() {
-                // The words change when a full hour is left, not when the clock strikes.
-                let part = first.timeIntervalSince(now).truncatingRemainder(dividingBy: 3600)
-                later = (0..<24).map { now + part + 1 + Double($0) * 3600 }
-                horizon = later[23]
-            }
-            later += ahead + [midnight(WidgetFeed.here)]
-        case .day:
-            steps(600, 36, until: .distantFuture)
-            later.append(midnight(feed?.dayZone ?? WidgetFeed.here))
+            let next = (feed?.targets ?? []).filter { $0.date > now }
+            later = next.prefix(1).map(\.date) + (1...24).compactMap { calendar.date(byAdding: .hour, value: $0, to: now) }
+        case .day: later = (1...36).map { now + Double($0) * 600 } + [midnight]
         }
-        return [now] + Set(later.filter { $0 > now + 1 && $0 <= horizon }).sorted().prefix(80)
+        return [now] + Set(later.filter { $0 > now + 1 }).sorted().prefix(80)
     }
-    static func again(after moments: [Date]) -> Date { (moments.last ?? .now) + 60 }
 }
 
 /// Buttons of the widgets. Their sandbox opens no file for writing and no
 /// network, so an order is only a name that Orbit listens for. Orbit accepts the
 /// names that belong to what it has shown last and decides what they do.
 enum WidgetOrder: Equatable {
-    /// The mark of a topic, or nothing for a plain start.
-    case start(String?)
+    /// The place of the topic in the feed, or nothing for a plain start.
+    case start(Int?)
     case pause, resume
-    /// With the result that was wanted, so a second click changes nothing back.
-    case task(UUID, done: Bool)
+    case task(UUID)
 
     private var words: String {
         switch self {
         case .start(let topic): return "start" + (topic.map { ".\($0)" } ?? "")
         case .pause: return "pause"
         case .resume: return "resume"
-        case .task(let id, let done): return "task." + id.uuidString + (done ? ".done" : ".open")
+        case .task(let id): return "task." + id.uuidString
         }
     }
     var name: String { "local.kiyi.desktop.widget." + words }
-    /// Follows every order. A running Orbit always answers it, also when the
-    /// order came too late to change anything.
-    static let call = "local.kiyi.desktop.widget.hello"
     /// The same order as an address, for an Orbit that has to be started first.
     var link: URL { SystemWidget.link(words) }
     init?(link: URL) {
         guard let words = SystemWidget.words(link) else { return nil }
-        let parts = words.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        let parts = words.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         switch (parts[0], parts.count) {
         case ("start", 1): self = .start(nil)
         case ("start", 2):
-            guard (1...13).contains(parts[1].count), parts[1].allSatisfy({ $0.isASCII && ($0.isLowercase || $0.isNumber) }) else { return nil }
-            self = .start(parts[1])
+            guard let index = Int(parts[1]), index >= 0 else { return nil }
+            self = .start(index)
         case ("pause", 1): self = .pause
         case ("resume", 1): self = .resume
-        case ("task", 3):
-            guard let id = UUID(uuidString: parts[1]), ["done", "open"].contains(parts[2]) else { return nil }
-            self = .task(id, done: parts[2] == "done")
+        case ("task", 2):
+            guard let id = UUID(uuidString: parts[1]) else { return nil }
+            self = .task(id)
         default: return nil
         }
     }
@@ -326,7 +260,7 @@ enum WidgetOrder: Equatable {
     static func all(_ feed: WidgetFeed) -> [WidgetOrder] {
         let session: [WidgetOrder]
         if let current = feed.session { session = [current.ends == nil ? .resume : .pause] }
-        else { session = [.start(nil)] + feed.recent.map { .start($0.mark) } }
-        return session + feed.tasks.filter(\.own).map { .task($0.id, done: !$0.done) }
+        else { session = [.start(nil)] + feed.recent.indices.map { .start($0) } }
+        return session + feed.tasks.filter(\.own).map { .task($0.id) }
     }
 }

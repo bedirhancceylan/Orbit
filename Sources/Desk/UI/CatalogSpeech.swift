@@ -146,11 +146,11 @@ enum CatalogSpeech {
                              "December 25, birch 38, grass 6, alder 0. December 26, birch 34, grass 4, alder 0. " +
                              "December 27, birch 22, grass 8, alder 0.")
         case "tool.currencies":
-            return orbitText("18 Aralık kuru ile 2,50 avro, 2,84725 ABD doları.",
-                             "At the December 18 exchange rate, 2 euros and 50 cents is 2.84725 US dollars.")
+            return orbitText("Örnek kurla 2,50 avro yaklaşık 2,85 ABD doları. 1 avro, 1,1389 ABD doları.",
+                             "At the example rate, 2 euros and 50 cents is about 2.85 US dollars. 1 euro is 1.1389 US dollars.")
         case "tool.stocks":
-            return orbitText("EX, 24,20 ABD doları. Önceki kapanıştan bu yana yüzde 5,22 artış.",
-                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close.")
+            return orbitText("EX, 24,20 ABD doları. Önceki kapanışa göre yüzde 5,22 artış. Seans grafiği 10.00 ile 16.00 arasını gösteriyor.",
+                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close. The chart runs from 10 AM to 4 PM.")
         case "tool.crypto":
             return orbitText("EX-USD, 26,40 ABD doları. Son 24 saatte yüzde 10 artış.",
                              "EX-USD, 26 dollars and 40 cents. Up 10 percent in 24 hours.")
@@ -272,8 +272,8 @@ enum CatalogSpeech {
             return orbitText("cal komutunun son çıktısı. Ocak 2027 takvimi.",
                              "Last output from cal. January 2027 calendar.")
         case "tool.revenue":
-            return orbitText("Aralık 2026. 100 lira brüt, 25 lira iade, 75 lira net.",
-                             "December 2026. 100 Turkish lira gross, 25 refunded and 75 net.")
+            return orbitText("Net gelir 75 lira. Brüt 100, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.",
+                             "Net revenue 75 Turkish lira. 100 gross, 25 refunded. The columns run from December 3 to December 17.")
         case "25":
             return orbitText("Üç görevden biri tamamlandı. Sırada CC ve TM notlarını bitirmek var.",
                              "One of three tasks complete. Next, finish the CC and TM notes.")

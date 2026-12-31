@@ -90,20 +90,11 @@ public final class Orbit implements Gallery.Host {
                 }
             });
         }catch(Exception ex){
-            if(ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten"))
-                JOptionPane.showMessageDialog(null,Ui.t("Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla."),"Orbit",JOptionPane.INFORMATION_MESSAGE);
-            else unreadable();
+            boolean inUse=ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten");
+            JOptionPane.showMessageDialog(null,inUse?Ui.t("Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla."):
+                Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
+                "Orbit",inUse?JOptionPane.INFORMATION_MESSAGE:JOptionPane.ERROR_MESSAGE);
         }
-    }
-    /** Orbit cannot update itself here. A newer version may be the one that reads the workspace. */
-    private static void unreadable(){
-        Object[] choices={Ui.t("Son sürümü indir"),Ui.t("Kapat")};
-        int choice=JOptionPane.showOptionDialog(null,
-            Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
-            "Orbit",JOptionPane.DEFAULT_OPTION,JOptionPane.ERROR_MESSAGE,null,choices,choices[1]);
-        if(choice!=0)return;
-        try{Desktop.getDesktop().browse(java.net.URI.create("https://github.com/bedirhancceylan/Orbit/releases/latest"));}
-        catch(IOException|RuntimeException unavailable){/* The address stays on the page of the project. */}
     }
     void start(Path home){
         frame=new JFrame("Orbit");
@@ -156,13 +147,13 @@ public final class Orbit implements Gallery.Host {
         JPanel pane=new JPanel(new BorderLayout());pane.setBackground(Cards.bg);
         pane.setBorder(BorderFactory.createLineBorder(border));pane.add(gallery);
         JPanel title=new JPanel(new BorderLayout());title.setBackground(Cards.side);title.setPreferredSize(new Dimension(0,34));
-        JLabel caption=new CardStyle.Words("     Masaüstüm");Ui.bind(caption,"     Masaüstüm");caption.setForeground(Cards.muted);
-        caption.setFont(CardStyle.font(Font.PLAIN,12));title.add(caption);
+        JLabel caption=new JLabel("     Masaüstüm");Ui.bind(caption,"     Masaüstüm");caption.setForeground(Cards.muted);
+        caption.setFont(new Font("Dialog",Font.PLAIN,12));title.add(caption);
         JPanel buttons=Gallery.plain(new GridLayout(1,3,3,0));
         String[] names={"Küçült","Büyüt","Kaldır"},hints={"Küçült","Büyüt veya geri yükle","Kataloğu kapat"};
         for(int i=0;i<3;i++){
             JButton b=Gallery.glyph(names[i],hints[i],i==1?this::maximize:this::hideCatalog);
-            b.setPreferredSize(new Dimension(44,32));b.setBorder(null);
+            b.setPreferredSize(new Dimension(44,32));b.setBorder(null);b.setFont(new Font("Dialog",Font.PLAIN,18));
             b.setBackground(title.getBackground());b.setForeground(Cards.muted);buttons.add(b);
         }
         releases.title(title,buttons);pane.add(title,BorderLayout.NORTH);
@@ -182,7 +173,7 @@ public final class Orbit implements Gallery.Host {
             public void mouseClicked(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)&&e.getClickCount()==2)maximize();}
         };
         caption.addMouseListener(drag);caption.addMouseMotionListener(drag);
-        JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new CardStyle.Words("  ◢ ");grip.setFont(CardStyle.font(Font.PLAIN,12));
+        JPanel bottom=Gallery.plain(new BorderLayout());JLabel grip=new JLabel("  ◢ ");
         grip.setForeground(border.brighter());grip.setPreferredSize(new Dimension(26,14));
         grip.setCursor(Cursor.getPredefinedCursor(Cursor.SE_RESIZE_CURSOR));
         MouseAdapter size=new MouseAdapter(){

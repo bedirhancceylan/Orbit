@@ -17,9 +17,11 @@ SceneKit sahneleri uygulamanın içinde geometriden üretilir. Üstteki kaydır�
 
 *Hisse fiyatı kartının iki örnek görünümü · Temsili veriler*
 
-**Hisse fiyatı** kartına bir sembol girip fiyatı getir. **Seans grafiği** kartında bir işlem seansındaki beş dakikalık kapanışları inceleyebilirsin. Önceki kapanış gelmezse değişim yüzdesi gösterilmez.
+**Hisse fiyatı** kartı fiyatı, önceki kapanışa göre değişimi ve seansın çizgisini gösterir. **Seans grafiği** kartında bir işlem seansındaki beş dakikalık kapanışları inceleyebilirsin. Kesikli çizgi önceki kapanıştır. İmleci grafiğin üzerinde gezdir veya grafiği seçip ok tuşlarını kullan, ölçümün saati ve fiyatı değişim satırında görünür. Önceki kapanış gelmezse değişim yüzdesi gösterilmez.
 
-Örneğin 10.00 ve 10.10 ölçümleri gelirken 10.05 eksikse çizgi arada kesilir. Tek bir ölçüm nokta olarak kalır. **Kripto fiyatı** kartında 24 saatlik değişim için aradaki saatlik ölçümlerin de eksiksiz olması gerekir.
+**Kripto fiyatı** grafiğinde küçük halka son 24 saatin başlangıcını gösterir. Daha eski ölçümler soluk çizilir. Yüzde yalnızca parlak bölüme aittir.
+
+Örneğin 10.00 ve 10.10 ölçümleri gelirken 10.05 eksikse çizgi arada kesilir. Tek bir ölçüm nokta olarak kalır. Kripto kartında 24 saatlik değişim için aradaki saatlik ölçümlerin de eksiksiz olması gerekir.
 
 ## Çevrimiçi veriler
 
@@ -33,8 +35,8 @@ Kaynaklar IP adresini ve gönderdiğin sorguyu görebilir. Özel bilgi, parola v
 | Hava kirleticileri | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | EU AQI ve mevcutsa PM₂.₅, PM₁₀, O₃, NO₂ ve UV. Sensör yerine model çıktısıdır. |
 | Polen tahmini | Şehir seçimi · [CAMS, Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) | Altı bitki türünün üç günlük en yüksek tahminleri. Bölge veya mevsim için veri gelmezse boş değerler sıfır sayılmaz. |
 | Radar geçmişi | Şehir seçimi · [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) | Son altı ölçüm zamanını incele. Eksik karelerde önceki görüntü tekrarlanmaz. Ölçek seviyesi 7. Kapsama dışı alan ile yağış olmayan alan aynı görünebilir. Altlık haritası, ileri tahmin veya resmî uyarı yok. |
-| Döviz çevir | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Tutarı üst kutuda değiştir. ECB’ye tutar ve baz para gönderilmez. |
-| Seans grafiği | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
+| Döviz çevir | Örnek `TRY` · [ECB günlük referans kurları](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) | EUR bazlı kur tablosundan seçilen para birimine göre hesaplanır. Üstteki tutara tıklayıp değiştir, iki para birimini yanındaki menülerden seç, ortadaki düğmeyle yerlerini değiştir. Kaynak ve hedef para birimi kartta kalır, değişiklik yeni istek göndermez. ECB’ye tutar ve para birimi gönderilmez. |
+| Seans grafiği | Örnek `AAPL` · Yahoo Finance v8 chart | Bir seansın beş dakikalık kapanışları, son değer ve önceki kapanışa göre değişim. Kodu değiştirmek veya otomatik yenilemeyi açmak için karttaki kodun üzerine tıkla. Resmî destek garantisi olmayan uç nokta erişimi kısıtlayabilir. |
 | Kripto fiyatı | Örnek `BTC-USD` · [Coinbase Exchange](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) | En fazla 168 saatlik mum. Son 25 kapanışın her biri birer saat arayla kaydedildiyse 24 saatlik değişim gösterilir. |
 | Maçlar | Örnek `bl1` · [OpenLigaDB](https://www.openligadb.de/) | Seçili ligde maçın durumunu, varsa skoru veya yerel başlangıç zamanını gör. Ertelenen maçların ve henüz açıklanmayan skorların durumu ayrı gösterilir. Puan tablosu ve favori sıralaması yok. |
 

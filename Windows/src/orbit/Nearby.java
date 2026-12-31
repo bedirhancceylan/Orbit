@@ -156,16 +156,16 @@ final class Nearby {
         dialog.setVisible(true);dialog.toFront();
     }
     private static JTextField field(String label){
-        JTextField text=new CardStyle.Field("");text.setColumns(19);
+        JTextField text=new JTextField(19);
         text.getAccessibleContext().setAccessibleName(label);
         text.setToolTipText(label);text.setForeground(Color.WHITE);
         text.setCaretColor(Color.WHITE);text.setBackground(new Color(0x2c3038));
-        text.setBorder(new EmptyBorder(9,11,9,11));text.setFont(CardStyle.font(Font.PLAIN,14));
+        text.setBorder(new EmptyBorder(9,11,9,11));text.setFont(new Font("Dialog",Font.PLAIN,14));
         return text;
     }
     private static JLabel text(String s,int size,Color c){
-        JLabel l=new CardStyle.Words();l.putClientProperty("html.disable",Boolean.TRUE);
-        l.setText(s);l.setForeground(c);l.setFont(CardStyle.font(size>14?Font.BOLD:Font.PLAIN,size));return l;
+        JLabel l=new JLabel();l.putClientProperty("html.disable",Boolean.TRUE);
+        l.setText(s);l.setForeground(c);l.setFont(new Font("Dialog",size>14?Font.BOLD:Font.PLAIN,size));return l;
     }
     private static JPanel row(Component... components){
         var r=Gallery.plain(new FlowLayout(FlowLayout.LEADING,5,1));

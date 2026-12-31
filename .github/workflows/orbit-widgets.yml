@@ -25,13 +25,13 @@ jobs:
         # Standard machines, free for a public repository: macOS 26 and 27.
         mac: [macos-26-intel, macos-26, xcode-27]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 18
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Open the widget gallery
-        timeout-minutes: 15
+        timeout-minutes: 11
         env:
           ORBIT_PROBE: ${{ runner.temp }}/probe
         run: bash .github/widgets/probe.sh
