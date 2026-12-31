@@ -100,7 +100,7 @@ public final class Tools {
                 }
                 super.paintComponent(g);
                 if(getDocument().getLength()==0&&!isFocusOwner()&&!placeholder.isBlank()){
-                    g.setFont(font(12));g.setColor(Cards.muted);g.drawString(Ui.t(placeholder),9,(getHeight()+8)/2);
+                    g.setFont(font(12));g.setColor(Cards.muted);g.drawString(Ui.t(placeholder),Math.max(9,getInsets().left+1),(getHeight()+8)/2);
                 }
                 g.dispose();
             }

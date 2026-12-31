@@ -81,6 +81,38 @@ struct OrbitFormat:Equatable,Sendable {
         return (h<12 ? "ÖÖ ":"ÖS ")+value
     }
 
+    /// Two times share one AM, PM, ÖÖ or ÖS while they stand in the same half of a day.
+    func range(_ start:Date,_ end:Date,zone:TimeZone = .autoupdatingCurrent,twelveHour:Bool?=nil)->String {
+        var a=time(start,zone:zone,twelveHour:twelveHour),b=time(end,zone:zone,twelveHour:twelveHour)
+        if abs(end.timeIntervalSince(start))<12*3600 {
+            if a.suffix(3)==b.suffix(3),[" AM"," PM"].contains(a.suffix(3)) {a.removeLast(3)}
+            if a.prefix(3)==b.prefix(3),["ÖÖ ","ÖS "].contains(a.prefix(3)) {b.removeFirst(3)}
+        }
+        return a+" – "+b
+    }
+
+    /// 14:30’a kadar, 14:46’ya kadar, Until 2:30 PM.
+    func until(_ date:Date,zone:TimeZone = .autoupdatingCurrent,twelveHour:Bool?=nil)->String {
+        let value=time(date,zone:zone,twelveHour:twelveHour)
+        return english ? "Until "+value:value+"’"+ending(date,zone:zone,twelveHour:twelveHour).to+" kadar"
+    }
+    /// 14:30’da boş, 14:44’te boş, Free at 2:30 PM.
+    func free(_ date:Date,zone:TimeZone = .autoupdatingCurrent,twelveHour:Bool?=nil)->String {
+        let value=time(date,zone:zone,twelveHour:twelveHour)
+        return english ? "Free at "+value:value+"’"+ending(date,zone:zone,twelveHour:twelveHour).at+" boş"
+    }
+    /// A Turkish ending follows the number that is spoken last.
+    private func ending(_ date:Date,zone:TimeZone,twelveHour:Bool?)->(to:String,at:String) {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=zone
+        let parts=calendar.dateComponents([.hour,.minute],from:date),h=parts.hour ?? 0,m=parts.minute ?? 0
+        let spoken=m>0 ? m:twelveHour ?? self.twelveHour ? (h+11)%12+1:h
+        // sıfır, bir, iki … dokuz and sıfır, on, yirmi, otuz, kırk, elli
+        let ones=[("a","da"),("e","de"),("ye","de"),("e","te"),("e","te"),("e","te"),("ya","da"),("ye","de"),("e","de"),("a","da")]
+        let tens=[("a","da"),("a","da"),("ye","de"),("a","da"),("a","ta"),("ye","de")]
+        return spoken%10>0 ? ones[spoken%10]:tens[spoken/10]
+    }
+
     func date(_ date:Date,zone:TimeZone = .autoupdatingCurrent,template:String="EEEE d MMMM")->String {
         // Date order follows regional preferences. Month and weekday names
         // always come from the resolved interface language.
