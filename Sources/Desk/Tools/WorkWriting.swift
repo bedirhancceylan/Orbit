@@ -43,6 +43,11 @@ enum WorkNotePage {
         guard !title.isEmpty else { return orbitText("Not ", "Note ") + String(index + 1) }
         return title.count > limit ? title.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…" : title
     }
+    /// Names the note, because the others look the same behind the question.
+    static func question(_ text: String, at index: Int) -> String {
+        let name = title(text, at: index)
+        return orbitText("“\(name)” silinsin mi?", "Delete “\(name)”?")
+    }
     /// Without one note. The one before it is shown next.
     static func removing(_ index: Int, from notes: [String]) -> (notes: [String], index: Int) {
         guard notes.indices.contains(index) else { return (notes, 0) }

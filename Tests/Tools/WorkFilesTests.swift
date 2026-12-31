@@ -240,6 +240,18 @@ final class WorkFilesTests: XCTestCase {
         count.take(.items(0), at: time + 120)
         XCTAssertEqual(count, TrashCount(items: 0, date: time + 120))
     }
+    func testAnUnreadTrashIsNotAnEmptyOne() {
+        let time = Date(timeIntervalSince1970: 1_798_714_800)
+        var count = TrashCount()
+        XCTAssertNil(count.full)
+        count.take(.trouble(.refused), at: time)
+        XCTAssertNil(count.full)
+        count.take(.items(0), at: time)
+        XCTAssertEqual(count.full, false)
+        count.take(.items(3), at: time)
+        count.take(.trouble(.refused), at: time)
+        XCTAssertEqual(count.full, true)
+    }
     func testTheNumberAndItsUnit() {
         OrbitLanguage.english = false
         XCTAssertEqual(TrashCount(items: 12_480).amount, "12.480")

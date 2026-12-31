@@ -77,6 +77,41 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(ClockBreath(elapsed: 10, rhythm: .even).volume, 0)
     }
 
+    func testALateTickNeverSkipsASecond() {
+        // Started 5 ms after a whole second. Every other tick comes 10 ms later.
+        let run = ClockRun(["elapsed": "0", "anchor": "1800000000.005"])
+        var last: Int?, cues = 0
+        for second in 1...601 {
+            let elapsed = run.seconds(Date(timeIntervalSince1970: 1_800_000_000 + Double(second) + (second.isMultiple(of: 2) ? 0.002 : 0.012)))
+            if elapsed != last, ClockBreakCue(previous: last, elapsed: elapsed, eyes: 60, stand: 120, active: true, soundEnabled: true, studyBreak: false) != nil { cues += 1 }
+            last = elapsed
+        }
+        XCTAssertEqual(cues, 10)
+    }
+
+    func testBreathWordsAndRingTurnTogether() {
+        for part in stride(from: 0.05, to: 1, by: 0.15) {
+            let start = ClockMath.second(Date(timeIntervalSince1970: 1_800_000_000 + part))
+            for second in 1...40 {
+                // The words are drawn once a second, the ring all the time.
+                let words = Date(timeIntervalSince1970: 1_800_000_000 + Double(second) + 0.004).timeIntervalSince(start)
+                XCTAssertEqual(ClockBreath(elapsed: words, rhythm: .relaxing).phase, ClockBreath(elapsed: words + 0.9, rhythm: .relaxing).phase, "\(part) \(second)")
+            }
+        }
+    }
+
+    func testEveryQuickGlassCounts() {
+        var options = ["day-2026-12-30": "4", "goal": "8"]
+        for step in [1, 1, -1] { ClockWater.change(&options, "day-2026-12-31", by: step) }
+        XCTAssertEqual(options["day-2026-12-31"], "1")
+        // A new day starts at nothing and cannot take from the day before.
+        ClockWater.change(&options, "day-2027-1-1", by: -1)
+        XCTAssertEqual(options, ["day-2026-12-30": "4", "day-2026-12-31": "1", "day-2027-1-1": "0", "goal": "8"])
+        options["day-2027-1-1"] = "?"
+        ClockWater.change(&options, "day-2027-1-1", by: 1)
+        XCTAssertEqual(options["day-2027-1-1"], "1")
+    }
+
     func testCalendarAcrossDaylightChange() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/New_York")!

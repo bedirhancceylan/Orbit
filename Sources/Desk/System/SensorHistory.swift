@@ -30,6 +30,15 @@ struct SensorTimeline {
         previous = time
     }
 
+    /// The same readings over a shorter time.
+    func recent(_ seconds: TimeInterval) -> Self {
+        guard seconds < window, let now = points.last?.time else { return self }
+        var copy = self
+        copy.window = seconds
+        copy.points.removeAll { $0.time <= now - seconds }
+        return copy
+    }
+
     func runs(_ key: String) -> [[Point]] {
         var result: [[Point]] = []
         var connected = false
