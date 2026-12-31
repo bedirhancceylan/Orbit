@@ -507,6 +507,10 @@ final class Strings {
         labels.put("Yerel ad ·","Local name ·");
         labels.put("Yerel bir dosya veya klasör seç.","Choose a local file or folder.");
         labels.put("Yerel kayıt açılamadı. Paylaşım durdu.","Couldn’t open local storage. Sharing stopped.");
+        labels.put(Peers.PAUSED,"Couldn’t save.\nSharing is paused for everyone until saving works.");
+        labels.put(Peers.WITHHELD,"Sharing stopped. The change isn’t saved yet, Orbit keeps trying.\nSharing stays off even if Orbit closes.");
+        labels.put(Peers.EXPOSED,"Sharing stopped, but the disk accepts no changes.\nCheck free space and keep Orbit open.\nIf it closes now, the old permission may return.");
+        labels.put(Peers.RESTORED,"Orbit closed before saving your last change.\nSharing is off for everyone. Turn it on again where you want.");
         labels.put("Yerleşim","Placement");
         labels.put("Yerleştirmede Explorer simgeleri korunuyor.","Placement avoids icons and cards.");
         labels.put("Yerleştirmede yalnızca kartlar korunuyor.","Placement avoids cards only.");

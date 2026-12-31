@@ -7,8 +7,8 @@ import java.nio.file.attribute.*;
 import java.util.*;
 
 /** Keep pairing material out of exportable boards. Never fall back to a shared file. */
-final class PeerStore {
-    private final Path file;
+class PeerStore {
+    private final Path file,aside;
     private final Map<String,String> cache=new HashMap<>();
     private static final boolean windows=System.getProperty("os.name","").startsWith("Windows");
     String wrap(byte[] k)throws Exception{
@@ -54,7 +54,36 @@ final class PeerStore {
             return value;
         }finally{proc.destroyForcibly();}
     }
-    PeerStore(Path home){file=home.resolve("nearby.local");}
+    PeerStore(Path home){
+        file=home.resolve("nearby.local");
+        // Beside the folder, so a folder that refuses changes cannot refuse this too.
+        aside=home.resolveSibling(home.getFileName()+".nearby-off");
+    }
+    private boolean readOnly()throws IOException{
+        if(windows)return Files.readAttributes(file,DosFileAttributes.class,LinkOption.NOFOLLOW_LINKS).isReadOnly();
+        return !Files.getPosixFilePermissions(file,LinkOption.NOFOLLOW_LINKS).contains(PosixFilePermission.OWNER_WRITE);
+    }
+    private void readOnly(boolean value)throws IOException{
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))throw new IOException();
+        if(windows)Files.setAttribute(file,"dos:readonly",value);
+        else Files.setPosixFilePermissions(file,PosixFilePermissions.fromString(value?"r--------":"rw-------"));
+    }
+    /** Marks a withdrawal the pair file could not take. A read-only file needs neither free
+        space nor a writable folder, and Windows lets no older build replace it, which each of
+        them does before it sends anything. Only if that fails, an empty file beside the folder
+        says the same. Neither holds a name, key or identifier. */
+    boolean withhold(){
+        try{readOnly(true);if(readOnly())return true;}catch(IOException refused){/* Try the other place. */}
+        try{
+            if(Files.notExists(aside,LinkOption.NOFOLLOW_LINKS))Files.createFile(aside);
+            return true;
+        }catch(IOException refused){return false;}
+    }
+    boolean withheld(){
+        try{if(Files.exists(file,LinkOption.NOFOLLOW_LINKS)&&readOnly())return true;}
+        catch(IOException unknown){return true;}
+        return Files.exists(aside,LinkOption.NOFOLLOW_LINKS);
+    }
     Properties read() throws IOException{
         Properties p=new Properties();
         if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return p;
@@ -69,7 +98,15 @@ final class PeerStore {
             // Windows inherits the current profile's LocalAppData permissions. Keys use DPAPI.
             try(OutputStream out=Files.newOutputStream(tmp,LinkOption.NOFOLLOW_LINKS)){p.store(out,null);}
             try(FileChannel channel=FileChannel.open(tmp,StandardOpenOption.WRITE)){channel.force(true);}
-            Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+            // Windows does not replace a read-only file. The other mark covers the moment without this one.
+            boolean marked=windows&&Files.exists(file,LinkOption.NOFOLLOW_LINKS)&&readOnly();
+            if(marked){
+                try{Files.createFile(aside);}catch(IOException exists){/* The moment is short. */}
+                readOnly(false);
+            }
+            try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+            catch(IOException refused){if(marked)readOnly(true);throw refused;}
+            try{Files.deleteIfExists(aside);}catch(IOException kept){/* The next start shares nothing. */}
             cache.values().removeIf(value->!p.containsValue(value));
         }finally{Files.deleteIfExists(tmp);}
     }

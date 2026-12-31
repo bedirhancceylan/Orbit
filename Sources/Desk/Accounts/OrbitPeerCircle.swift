@@ -25,13 +25,23 @@ import Foundation
         let expiry: Date
         let issuer: Bool
     }
-    enum Issue { case invalid, name, full, expired, declined, disconnected, storage, limited, removed }
+    enum Issue {
+        case invalid, name, full, expired, declined, disconnected, storage, limited, removed
+        // The disk refuses changes: status is paused, a withdrawal is marked
+        // for the next start, or not even that was possible.
+        case paused, withheld, exposed
+        // The previous run ended with such a mark.
+        case restored
+    }
     @Published private(set) var people: [Person] = []
     @Published private(set) var offer: Offer?
     @Published private(set) var connected = false
     @Published private(set) var issue: Issue?
+    /// Outranks connection problems until the pair file is written again.
+    @Published private(set) var storageIssue: Issue?
+    var notice: Issue? { storageIssue ?? issue }
     var busy: Bool { sender != nil || (!outbox.isEmpty && storage.retryAfter <= now()) }
-    var needsFinish: Bool { busy || !announced.isEmpty || offer != nil }
+    var needsFinish: Bool { busy || !announced.isEmpty || offer != nil || unsaved }
     var full: Bool { people.count >= 3 }
     var allowed: Int { people.filter(\.sharing).count }
     @Published private(set) var offline = false
@@ -69,6 +79,14 @@ import Foundation
     private var suspended = false
     private var started = false
     private var storageFailed = false
+    // Memory is ahead of the pair file. Withdrawals still leave at once, but no
+    // status does: a permission in the file must not outlive its withdrawal.
+    private var unsaved = false
+    private var withheld = false
+    private var restored = false
+    private var stored = Set<UUID>()
+    private var saveWait = 0, saveStep = 0
+    private var permitted: Set<UUID> { Set(storage.people.filter(\.sharing).map(\.id)) }
     private var pulse: Task<Void, Never>?
     private var listener: Task<Void, Never>?
     private var subscription = UUID()
@@ -119,8 +137,11 @@ import Foundation
     func start() {
         guard !started else { return }
         started = true
+        withheld = vault?.withheld == true
         do { storage = try vault?.load() ?? .init() }
         catch { storageFailed = true; issue = .storage; return }
+        stored = permitted
+        if withheld { restored = true; save() }
         reconcile()
         refresh()
     }
@@ -147,7 +168,7 @@ import Foundation
 
     private func prepare(_ alias: String) -> String? {
         start()
-        guard !storageFailed, !suspended, pending == nil else { return nil }
+        guard !storageFailed, !suspended, pending == nil, !unsaved || save() else { return nil }
         guard !full else { issue = .full; return nil }
         guard let name = OrbitPeerRecord.localName(alias),
               !people.contains(where: { $0.alias.localizedCaseInsensitiveCompare(name) == .orderedSame })
@@ -187,8 +208,12 @@ import Foundation
               storage.people[i].sharing != flag else { return }
         storage.people[i].sharing = flag
         if !flag { forgetSent(id) }
-        guard save() else { present(); return }
-        if flag && connected && !suspended && needsSample { resampleCounters?() }
+        restored = false
+        // A permission that cannot be saved is not given. A withdrawal counts
+        // from now on, whatever the disk says.
+        if !save() {
+            if flag { storage.people[i].sharing = false; save() }
+        } else if flag && connected && !suspended && needsSample { resampleCounters?() }
         reconcile()
         refresh()
     }
@@ -201,7 +226,7 @@ import Foundation
             storage.people[i].sharing = false
             forgetSent(storage.people[i].id)
         }
-        guard save() else { present(); return }
+        save()
         reconcile()
         refresh()
     }
@@ -267,6 +292,7 @@ import Foundation
     }
 
     func finish() async {
+        if unsaved { save() }
         sleep()
         await sender?.value
     }
@@ -277,7 +303,7 @@ import Foundation
         let date = now()
         for person in storage.people {
             let id = person.id
-            if !suspended && person.sharing && local.active {
+            if !suspended && !unsaved && person.sharing && local.active {
                 guard !needsSample else { continue }
                 if !changed, let sent = announced[id], date >= sent, date.timeIntervalSince(sent) < 240 { continue }
                 announced[id] = date
@@ -314,7 +340,7 @@ import Foundation
             let live = connected && !suspended && frame.map {
                 $0.kind.active && $0.sent <= date + 30 && $0.sent + 300 > date
             } == true
-            let active = person.sharing && !suspended && !needsSample && local.active
+            let active = person.sharing && !unsaved && !suspended && !needsSample && local.active
             return Person(id: person.id, alias: person.alias, sharing: person.sharing,
                           status: live ? frame?.kind : nil,
                           outgoing: active ? local : nil,
@@ -325,7 +351,7 @@ import Foundation
     }
 
     private func maintainClock() {
-        if outbox.isEmpty && (suspended || (pending == nil && storage.people.isEmpty)) {
+        if outbox.isEmpty && !unsaved && (suspended || (pending == nil && storage.people.isEmpty)) {
             pulse?.cancel()
             pulse = nil
         } else if pulse == nil {
@@ -341,6 +367,13 @@ import Foundation
 
     func tick() {
         outbox.removeAll { $0.deadline <= now() }
+        if unsaved {
+            saveWait -= 1
+            if saveWait <= 0, !save() {
+                saveStep = min(30, saveStep * 2)
+                saveWait = saveStep
+            }
+        }
         if let item = pending, item.invitation.expiry <= now() {
             cancel()
             if !storageFailed { issue = .expired }
@@ -355,12 +388,27 @@ import Foundation
 
     @discardableResult private func save() -> Bool {
         guard !storageFailed else { return false }
-        do { try vault?.save(storage); return true }
-        catch {
-            storageFailed = true
-            issue = .storage
-            outbox.removeAll()
-            subscribe([])
+        do {
+            try vault?.save(storage)
+            stored = permitted
+            unsaved = false
+            withheld = false
+            if storageIssue != (restored ? .restored : nil) { storageIssue = restored ? .restored : nil }
+            return true
+        } catch {
+            let revoked = !stored.isSubset(of: permitted)
+            if revoked && !withheld { withheld = vault?.withhold() == true }
+            storageIssue = withheld ? .withheld : revoked ? .exposed : .paused
+            if !unsaved {
+                unsaved = true
+                saveStep = 1
+                saveWait = 1
+                // Nobody may keep seeing a status that can no longer be renewed.
+                outbox.removeAll { $0.kind.active }
+                reconcile()
+                present()
+                maintainClock()
+            }
             return false
         }
     }
@@ -530,7 +578,9 @@ import Foundation
         guard !storageFailed, now() >= sendAfter, now() >= storage.retryAfter else { return nil }
         // Removal and invite cancellation can be the final operation, with
         // no subscription left to reconnect. Give them a bounded attempt.
-        return outbox.firstIndex { !linkLost || $0.kind == .remove || $0.kind == .deny }
+        return outbox.firstIndex {
+            (!linkLost || $0.kind == .remove || $0.kind == .deny) && (!unsaved || $0.kind.priority)
+        }
     }
 
     private func flush() {
@@ -549,7 +599,12 @@ import Foundation
                     // A future heartbeat or state change will carry fresh state.
                     continue
                 }
-                guard self.save() else { return }
+                if !self.save(), !item.kind.priority {
+                    // Nothing was sent. Keep the budget, and a pending invitation step.
+                    self.storage.attempts.removeLast()
+                    if !item.kind.active { self.outbox.insert(item, at: 0) }
+                    continue
+                }
                 do {
                     try await relay.publish(item.packet)
                     self.record(item, success: true)
@@ -578,7 +633,7 @@ import Foundation
                               $0.packet.topic == item.packet.topic && ($0.kind == .remove || item.kind != .approve)
                           }) else { continue }
                     if item.kind.active {
-                        guard !self.suspended, !self.needsSample, self.local == item.kind,
+                        guard !self.suspended, !self.unsaved, !self.needsSample, self.local == item.kind,
                               let recipient = item.recipient, self.activeRequest[recipient] == item.id,
                               self.storage.people.contains(where: {
                                   $0.outgoing.topic == item.packet.topic && $0.sharing
