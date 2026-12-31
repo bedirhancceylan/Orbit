@@ -1,26 +1,36 @@
-# Updates an older Orbit from inside the app on disposable computers and records
+# Updates an older Orbit from inside the app on a disposable Mac and records
 # the screen. Read-only. It never signs, publishes or changes a release.
 name: Orbit update rehearsal
 on:
   push:
-    branches: [main, 'check/**']
+    branches: [main]
     paths: ['.github/update/**', '.github/workflows/orbit-update-rehearsal.yml', 'Sources/Desk/Accounts/CommunityAPI.swift']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: orbit-update-rehearsal-${{ github.ref }}
+  group: orbit-update-rehearsal
   cancel-in-progress: true
 jobs:
-  mac:
+  vault:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26-intel
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read a saved session with another build
+        run: bash .github/update/vault.sh
+      - name: Compare one certificate across two builds
+        if: always()
+        run: bash .github/update/identity.sh
+  update:
     if: github.repository == 'bedirhancceylan/Orbit'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { from: orbit-mac-118, state: working }
-          - { from: orbit-mac-118, state: cut }
-          - { from: orbit-mac-118, state: later }
+        state: [fresh, remembered]
     runs-on: macos-26-intel
     timeout-minutes: 12
     steps:
@@ -28,14 +38,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Update from inside Orbit
-        timeout-minutes: 9
+        timeout-minutes: 8
         env:
           ORBIT_REHEARSAL: ${{ runner.temp }}/rehearsal
-        run: bash .github/update/rehearse.sh ${{ matrix.from }} ${{ matrix.state }}
+        run: bash .github/update/rehearse.sh orbit-mac-118 ${{ matrix.state }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: orbit-update-${{ matrix.from }}-${{ matrix.state }}
+          name: orbit-update-${{ matrix.state }}
           path: ${{ runner.temp }}/rehearsal
           if-no-files-found: warn
           retention-days: 1

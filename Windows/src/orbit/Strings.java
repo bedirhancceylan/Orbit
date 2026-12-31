@@ -574,7 +574,6 @@ final class Strings {
         labels.put("Çalışan herhangi bir sayaç, kronometre veya odak turu durumunu paylaşır.","Any running timer, stopwatch or focus session shares your status.");
         labels.put("Çalışma alanı","Workspace");
         labels.put("Çalışma alanı açılamadı.","Couldn’t open workspace.");
-        labels.put("Son sürümü indir","Download the latest version");
         labels.put("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.","Couldn’t open workspace. Existing files are safe. Check your local application data folder.");
         labels.put("Çalışma geçmişi kaydedilemedi.","Couldn’t save study history.");
         labels.put("Çalışma konusu","Study topic");
