@@ -213,7 +213,7 @@ final class ToolOnline {
             }
             void search(){
                 var name=input("","Şehir");
-                CardSheet.form(c,"Şehir seç",name,"Ad ve koordinatlar Open-Meteo’ya gider.","Ara",name,()->{
+                CardSheet.form(c,"Şehir seç",name,"Şehrin adı ve koordinatları Open-Meteo’ya gider.","Ara",name,()->{
                     String query=name.getText().strip();
                     if(query.length()<2||query.length()>120)return "Şehir adını kontrol et.";
                     SwingUtilities.invokeLater(()->find(query));return null;

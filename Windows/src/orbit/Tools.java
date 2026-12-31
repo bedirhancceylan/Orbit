@@ -105,13 +105,17 @@ public final class Tools {
     }
     /** For a field that opens with the caret in it and has no title beside it. */
     static final String HINT="orbit.hint";
+    private static final String WRONG="orbit.error";
+    /** The red frame of a field that has to be corrected. */
+    static void wrong(JComponent field,boolean on){field.putClientProperty(WRONG,on);field.repaint();}
+    static boolean wrong(JComponent field){return Boolean.TRUE.equals(field.getClientProperty(WRONG));}
     static JTextField input(String value,String placeholder){
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
                 var g=(Graphics2D)context.create();Cards.quality(g);
                 g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
                 if(isFocusOwner()){g.setColor(blue);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,16,16);}
-                if(Boolean.TRUE.equals(getClientProperty("orbit.error"))){
+                if(wrong(this)){
                     g.setColor(new Color(0xffad97));g.setStroke(new BasicStroke(2));
                     g.drawRoundRect(4,4,getWidth()-8,getHeight()-8,10,10);
                 }

@@ -275,7 +275,7 @@ final class ToolTime {
             CardSheet.form(c,"Geri sayım",row(name,moment),Ui.t("Tarih ve saat")+": "+example,"Kaydet",name,()->{
                 LocalDateTime goal;
                 // Strict, so the 31st of a short month is a mistake and never the next day.
-                try{goal=LocalDateTime.parse(moment.getText().strip(),format);}catch(DateTimeException e){return Ui.t("Geçerli bir tarih gir.")+" "+example;}
+                try{goal=LocalDateTime.parse(moment.getText().strip(),format);}catch(DateTimeException e){Tools.wrong(moment,true);return Ui.t("Geçerli bir tarih gir.")+" "+example;}
                 if(name.getText().length()>120)return Ui.t("Etiketi kısalt");
                 c.data.setProperty("label",name.getText().strip());c.data.setProperty("target",date.format(goal));c.changed.run();update.run();return null;
             });

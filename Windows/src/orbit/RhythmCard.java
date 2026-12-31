@@ -436,7 +436,7 @@ final class RhythmCard extends JPanel {
             };
             boolean error=changed||failed||!valid&&touched;
             hint.setText(message);hint.setForeground(error?ERROR:SUB);hint.setIcon(error?new Mark("warning",14):null);
-            input.putClientProperty("orbit.error",error);input.repaint();
+            Tools.wrong(input,error);
             input.getAccessibleContext().setAccessibleDescription(message);
             input.setEnabled(!changed);
             clear.setVisible(before.minutes()>0&&!changed);

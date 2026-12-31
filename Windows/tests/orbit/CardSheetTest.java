@@ -180,10 +180,54 @@ public final class CardSheetTest {
         CardSheet.tell(card,"Pano şu anda kullanılamıyor.");button(card,"Tamam").doClick(0);check(!CardSheet.open(card),"read");
         Tools.dispose(card);CardSheet.tell(card,"x");check(!CardSheet.open(card),"a closed card stays silent");
     }
+    private static boolean reads(Container root,String words){return all(root,JTextArea.class).stream().anyMatch(a->words.equals(a.getText()));}
+    /** A question says in both languages what it is about, also to somebody who only hears it. */
+    private static void spoken(){
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var card=card("water",new Properties());
+            for(var words:List.of(List.of("Kart kaldırılsın mı?","Kart ve ayarları bu masaüstünden kalkar.","Kaldır"),List.of("Süre sıfırlansın mı?","Sayaç başa döner.","Sıfırla"),
+                    List.of("Tur sıfırlansın mı?","Geçen çalışma süresi kaydedilir.","Sıfırla"),List.of("Kart kaldırılsın mı?","Bu karttaki doğrulanamayan tur silinir. Kayıtlı geçmişin korunur.","Kaldır"))){
+                var asked=new AtomicInteger();CardSheet.ask(card,words.get(0),words.get(1),words.get(2),asked::incrementAndGet);
+                String question=Ui.t(words.get(0)),detail=Ui.t(words.get(1));
+                check((mode==Ui.Mode.EN)==!detail.equals(words.get(1)),"translated "+detail);
+                check(says(card,question)&&reads(card,detail),mode+" "+detail);
+                var page=all(card,CardSheet.class).get(0);var leave=button(card,Ui.t("Vazgeç"));
+                check(page.getAccessibleContext().getAccessibleName().equals(question+" "+detail)&&leave.getAccessibleContext().getAccessibleDescription().equals(question+" "+detail),"heard "+detail);
+                press(leave,"ENTER");check(!CardSheet.open(card)&&asked.get()==0,"Enter on the way out");
+                CardSheet.ask(card,words.get(0),words.get(1),words.get(2),asked::incrementAndGet);press(button(card,Ui.t(words.get(2))),"ENTER");check(asked.get()==1&&!CardSheet.open(card),"Enter confirms");
+            }
+            CardSheet.tell(card,"Pano şu anda kullanılamıyor.");String words=Ui.t("Pano şu anda kullanılamıyor.");
+            check(button(card,Ui.t("Tamam")).getAccessibleContext().getAccessibleDescription().endsWith(words),"a message is heard");press(button(card,Ui.t("Tamam")),"ENTER");
+            Tools.dispose(card);
+        }
+        Ui.activate(Ui.Mode.TR);
+        var data=new Properties();var card=card("countdown",data);button(card,"Düzenle").doClick(0);var fields=all(card,JTextField.class);
+        fields.get(1).setText("31.04.2031 10:00");fields.get(1).postActionEvent();
+        check(Tools.wrong(fields.get(1))&&!Tools.wrong(fields.get(0))&&fields.get(1).getAccessibleContext().getAccessibleDescription().startsWith("Geçerli bir tarih gir."),"the wrong field is the marked one");
+        fields.get(1).setText("30.04.2031 10:00");check(!Tools.wrong(fields.get(1)),"until it is corrected");
+        fields.get(0).setText("x".repeat(121));fields.get(0).postActionEvent();check(Tools.wrong(fields.get(0))&&!Tools.wrong(fields.get(1)),"a long name");Tools.dispose(card);
+        // Words in a menu stand on its own light plate.
+        var plate=UIManager.getColor("PopupMenu.background");
+        for(var label:List.of(new JLabel("a"),new CardStyle.Words("a"),ReleaseMenu.countNote()))check(contrast(label.getForeground(),plate)>4.5,"menu words "+label.getForeground()+" on "+plate);
+    }
+    private static double light(Color c){
+        double[] v={c.getRed()/255d,c.getGreen()/255d,c.getBlue()/255d};for(int i=0;i<3;i++)v[i]=v[i]<=.03928?v[i]/12.92:Math.pow((v[i]+.055)/1.055,2.4);
+        return .2126*v[0]+.7152*v[1]+.0722*v[2];
+    }
+    private static double contrast(Color a,Color b){double x=light(a)+.05,y=light(b)+.05;return Math.max(x,y)/Math.min(x,y);}
+    /** What an update has to wait for: typed words and open questions, not something to read. */
+    private static void open(){
+        var data=new Properties();var card=card("countdown",data);check(!CardSheet.waiting(card),"at rest");
+        button(card,"Düzenle").doClick(0);check(CardSheet.waiting(card),"a form");button(card,"Vazgeç").doClick(0);check(!CardSheet.waiting(card),"left");
+        CardSheet.ask(CardSheet.surface(card),"Kart kaldırılsın mı?","","Kaldır",()->{});check(CardSheet.waiting(card),"a question above the card");
+        CardSheet.leave(CardSheet.surface(card));check(!CardSheet.waiting(card)&&!CardSheet.open(CardSheet.surface(card)),"closed from outside");
+        CardSheet.tell(card,"Süre kaydedilemedi");check(CardSheet.open(card)&&!CardSheet.waiting(card),"a message holds nothing back");
+        CardSheet.leave(card);CardSheet.show(card,"Tur süreleri",new JLabel());check(CardSheet.open(card)&&!CardSheet.waiting(card),"neither does a list");Tools.dispose(card);
+    }
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            form();cities();zones();choices();reading();colors();goal();units();question();
+            form();cities();zones();choices();reading();colors();goal();units();question();spoken();open();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");

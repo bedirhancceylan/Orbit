@@ -16,10 +16,11 @@ final class CardSheet extends JPanel {
     private final Component middle,before;
     private final JLabel message=Tools.text("",12,Tools.faint);
     private final ResultMotion arrival=ResultMotion.of(this);
-    private Runnable done;
+    /** Whether somebody still has to answer. A message or something to read does not wait. */
+    private final boolean waits;
 
-    private CardSheet(JComponent card,JComponent head,JComponent body,String detail){
-        super(new BorderLayout(8,8));this.card=card;setOpaque(false);
+    private CardSheet(JComponent card,JComponent head,JComponent body,String detail,boolean waits){
+        super(new BorderLayout(8,8));this.card=card;this.waits=waits;setOpaque(false);
         if(card.getInsets().left==0)setBorder(BorderFactory.createEmptyBorder(14,18,14,18));
         before=KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
         var layout=(BorderLayout)card.getLayout();middle=layout.getLayoutComponent(BorderLayout.CENTER);
@@ -30,6 +31,13 @@ final class CardSheet extends JPanel {
         card.revalidate();card.repaint();arrival.start();
     }
     static boolean open(JComponent card){return card.getClientProperty(OPEN)!=null;}
+    /** A form with typed words or a question without an answer, on the card or on its surface. */
+    static boolean waiting(JComponent card){
+        return card.getClientProperty(OPEN) instanceof CardSheet own&&own.waits||
+            surface(card).getClientProperty(OPEN) instanceof CardSheet above&&above.waits;
+    }
+    /** Closes what is open there, as Escape does. */
+    static void leave(JComponent card){if(card.getClientProperty(OPEN) instanceof CardSheet sheet)sheet.close();}
     /** The surface of a card that paints or fills itself. The page covers it and the card stays as it is. */
     static JComponent surface(JComponent card){
         return SwingUtilities.getAncestorOfClass(Cards.Surface.class,card) instanceof JComponent surface?surface:card;
@@ -39,11 +47,22 @@ final class CardSheet extends JPanel {
         message.getAccessibleContext().setAccessibleName(Ui.t(words));
     }
     /** At the foot: what is wrong or worth knowing, then the two ways out. */
-    private void foot(String confirm,Runnable action,boolean leave){
+    private JButton foot(String confirm,Runnable action,boolean leave){
         var ways=Tools.panel(new GridLayout(1,leave?2:1,6,0));
-        if(leave)ways.add(Tools.button("Vazgeç",this::close));
-        var yes=Tools.button(confirm,action);CardStyle.accent(yes,Tools.green);ways.add(yes);
+        if(leave)ways.add(enter(Tools.button("Vazgeç",this::close)));
+        var yes=Tools.button(confirm,action);CardStyle.accent(yes,Tools.green);ways.add(enter(yes));
         var foot=Tools.panel(new BorderLayout(0,6));foot.add(message,BorderLayout.NORTH);foot.add(ways);add(foot,BorderLayout.SOUTH);
+        return (JButton)ways.getComponent(0);
+    }
+    /** Enter presses the button that has the focus, like everywhere in Windows. */
+    private static JButton enter(JButton button){
+        button.registerKeyboardAction(e->button.doClick(0),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);return button;
+    }
+    /** The focus begins on the harmless way out, and whoever cannot see the page hears there what it says. */
+    private void begin(JButton first,String... words){
+        String said=String.join(" ",Arrays.stream(words).map(Ui::t).filter(w->!w.isBlank()).toList());
+        getAccessibleContext().setAccessibleName(said);first.getAccessibleContext().setAccessibleDescription(said);
+        SwingUtilities.invokeLater(()->{if(first.isShowing())first.requestFocusInWindow();});
     }
     void close(){
         if(card.getClientProperty(OPEN)!=this)return;
@@ -52,7 +71,6 @@ final class CardSheet extends JPanel {
         if(middle!=null)((BorderLayout)card.getLayout()).addLayoutComponent(middle,BorderLayout.CENTER);
         card.revalidate();card.repaint();
         if(before!=null&&before.isShowing())before.requestFocusInWindow();
-        if(done!=null)done.run();
     }
     @Override protected void paintChildren(Graphics original){
         double rest=arrival.rest();
@@ -62,22 +80,27 @@ final class CardSheet extends JPanel {
     }
     private static boolean busy(JComponent card){return card instanceof Tools.Card tool&&(tool.preview||tool.closed())||open(card);}
 
-    /** A small form. The answer is null when it was taken, otherwise what is wrong with it. */
+    /** A small form. The answer is null when it was taken, otherwise what is wrong with it. With
+     * more than one field the wrong one is marked, otherwise it is the first. */
     static void form(Tools.Card card,String title,JComponent body,String detail,String confirm,JTextField first,Supplier<String> commit){
         if(busy(card))return;
         // Fields keep their height and stand in the middle of the free room.
         var room=Tools.panel(new GridBagLayout());var whole=new GridBagConstraints();
         whole.weightx=1;whole.fill=GridBagConstraints.HORIZONTAL;room.add(body,whole);
         for(var field:fields(body))field.setPreferredSize(new Dimension(field.getPreferredSize().width,36));
-        var sheet=new CardSheet(card,Tools.text(title,15,Tools.white),room,detail);
+        var sheet=new CardSheet(card,Tools.text(title,15,Tools.white),room,detail,true);
+        Runnable calm=()->{for(var field:fields(body)){Tools.wrong(field,false);field.getAccessibleContext().setAccessibleDescription(Ui.t(detail));}};
         Runnable take=()->{
-            String wrong=commit.get();
-            if(wrong==null)sheet.close();else{sheet.say(wrong,true);first.requestFocusInWindow();}
+            calm.run();String wrong=commit.get();
+            if(wrong==null){sheet.close();return;}
+            var place=fields(body).stream().filter(Tools::wrong).findFirst().orElse(first);
+            sheet.say(wrong,true);Tools.wrong(place,true);
+            place.getAccessibleContext().setAccessibleDescription(Ui.t(wrong));place.requestFocusInWindow();
         };
-        sheet.foot(confirm,take,true);
+        sheet.foot(confirm,take,true);calm.run();
         for(var field:fields(body)){
             field.addActionListener(e->take.run());
-            Tools.listen(field,()->sheet.say(detail,false));
+            Tools.listen(field,()->{calm.run();sheet.say(detail,false);});
         }
         SwingUtilities.invokeLater(()->{first.requestFocusInWindow();first.selectAll();});
     }
@@ -88,11 +111,10 @@ final class CardSheet extends JPanel {
     }
     static void ask(JComponent card,String question,String detail,String confirm,Runnable yes){
         if(busy(card))return;
-        var words=Tools.area(detail,"");words.setEditable(false);words.setFocusable(false);words.setBackground(new Color(0,0,0,0));
+        var words=Tools.area(Ui.t(detail),"");words.setEditable(false);words.setFocusable(false);words.setBackground(new Color(0,0,0,0));
         words.setBorder(null);words.setFont(CardStyle.font(Font.PLAIN,13));words.setForeground(Tools.faint);
-        var sheet=new CardSheet(card,Tools.text(question,15,Tools.white),words,"");
-        sheet.foot(confirm,()->{sheet.close();yes.run();},true);
-        SwingUtilities.invokeLater(()->{if(sheet.isShowing())sheet.requestFocusInWindow();});
+        var sheet=new CardSheet(card,Tools.text(question,15,Tools.white),words,"",true);
+        sheet.begin(sheet.foot(confirm,()->{sheet.close();yes.run();},true),question,detail);
     }
     /** Something that did not work, in words. */
     static void tell(Tools.Card card,String words){if(!card.preview&&!card.closed())tell(card,Tools.originalName(card.kind),words);}
@@ -100,14 +122,14 @@ final class CardSheet extends JPanel {
         if(card.getClientProperty(OPEN) instanceof CardSheet sheet){sheet.say(words,true);return;}
         var text=Tools.area(Ui.t(words),"");text.setEditable(false);text.setFocusable(false);text.setBackground(new Color(0,0,0,0));
         text.setBorder(null);text.setFont(CardStyle.font(Font.PLAIN,14));
-        var sheet=new CardSheet(card,Tools.text(title,15,Tools.white),text,"");sheet.foot("Tamam",sheet::close,false);
+        var sheet=new CardSheet(card,Tools.text(title,15,Tools.white),text,"",false);sheet.begin(sheet.foot("Tamam",sheet::close,false),title,words);
     }
 
     /** Something to read, like the laps of the stopwatch. */
     static void show(JComponent card,String title,JComponent body){
         if(busy(card))return;
-        var leave=Tools.small("Kaldır","Kapat",()->{if(card.getClientProperty(OPEN) instanceof CardSheet sheet)sheet.close();});
-        new CardSheet(card,Tools.row(Tools.text(title,15,Tools.white),leave),body,"");
+        var leave=enter(Tools.small("Kaldır","Kapat",()->leave(card)));
+        new CardSheet(card,Tools.row(Tools.text(title,15,Tools.white),leave),body,"",false).getAccessibleContext().setAccessibleName(Ui.t(title));
         SwingUtilities.invokeLater(leave::requestFocusInWindow);
     }
 
@@ -121,10 +143,9 @@ final class CardSheet extends JPanel {
         // The title of a long list is the field that searches it. A wide card keeps three rows then.
         boolean many=all.size()>10;
         var search=Tools.input("",title);search.putClientProperty(Tools.HINT,true);
-        Runnable close=()->{if(card.getClientProperty(OPEN) instanceof CardSheet sheet)sheet.close();};
         var leave=Tools.panel(new GridLayout(1,extras.length+1,2,0));
-        for(var extra:extras){extra.addActionListener(e->close.run());leave.add(extra);}
-        leave.add(Tools.small("Kaldır","Vazgeç",close));
+        for(var extra:extras){extra.addActionListener(e->leave(card));leave.add(enter(extra));}
+        leave.add(enter(Tools.small("Kaldır","Vazgeç",()->leave(card))));
         list.setOpaque(false);list.setFixedCellHeight(ROW);list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         // Without a fixed width every change of the list measures all of its rows.
         list.setFixedCellWidth(200);list.getAccessibleContext().setAccessibleName(Ui.t(title));
@@ -140,7 +161,7 @@ final class CardSheet extends JPanel {
             }
         };
         frame.setOpaque(false);frame.add(pane);
-        var sheet=new CardSheet(card,Tools.row(many?search:Tools.text(title,15,Tools.white),leave),frame,"");
+        var sheet=new CardSheet(card,Tools.row(many?search:Tools.text(title,15,Tools.white),leave),frame,"",true);
         Runnable filter=()->{
             // A name that begins with what was typed comes before the rows that only contain it.
             String needle=Gallery.normalized(search.getText());var first=new ArrayList<Integer>();var found=new ArrayList<Integer>();
