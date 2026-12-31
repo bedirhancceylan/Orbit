@@ -1,20 +1,18 @@
 import SwiftUI
 
 enum NetworkTrafficStyle {
-    case ink, compact, tool
+    case ink, compact
     var size: CGSize {
         switch self {
         case .ink: return WidgetSize.wide.size
         case .compact: return WidgetSize.wide.sheet
-        case .tool: // Leave room for the local address.
-            return .init(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height - 20)
         }
     }
-    var inset: CGFloat { self == .ink ? 18 : self == .compact ? 14 : 2 }
-    var graphHeight: CGFloat { self == .ink ? 66 : self == .compact ? 52 : 52 }
+    var inset: CGFloat { self == .ink ? 18 : 14 }
+    var graphHeight: CGFloat { self == .ink ? 66 : 52 }
 }
 
-private struct NetworkColors {
+struct NetworkColors {
     let light: Bool
     var down: Color { InkColor.hex(light ? 0x006D72 : 0x65E7E1) }
     var up: Color { InkColor.hex(light ? 0x6B42B9 : 0xC0A8FF) }
@@ -275,7 +273,7 @@ enum NetworkTrace {
     }
 }
 
-private struct NetworkHistory: View, Animatable {
+struct NetworkHistory: View, Animatable {
     let frame: NetworkTrafficFrame
     let colors: NetworkColors
     let compact: Bool

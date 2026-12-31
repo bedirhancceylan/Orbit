@@ -67,17 +67,15 @@ struct LeagueMatch {
     let score:String?
     let postponed:Bool
     let finished:Bool
+    var homeShort:String?
+    var awayShort:String?
+    var matchday:Int?
 
     func result(_ format:OrbitFormat) -> String {
         if postponed {return format.english ? "Postponed":"Ertelendi"}
         if let score {return score}
         guard !finished,let time else {return "–"}
         return format.time(time)
-    }
-
-    func when(_ format:OrbitFormat) -> String {
-        guard let time else {return "–"}
-        return format.date(time,template:"d MMM y")+" "+format.time(time)
     }
 }
 
@@ -414,8 +412,20 @@ enum Feed {
             return try price(samples,interval:300,base:base,unit:currency,quote:latest,quoteTime:stamp,zone:zone)
         case .football:
             guard let matches=json as? [Map],let first=matches.first else {throw SourceProblem.missing}
+            func short(_ team:Map?) -> String? {
+                let name=(team?["shortName"] as? String)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+                return name.isEmpty ? nil:name
+            }
+            // A round of a cup has a number too, but it is not a matchday.
+            func matchday(_ group:Map?) -> Int? {
+                let name=(group?["groupName"] as? String)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
+                guard name.isEmpty || name.localizedCaseInsensitiveContains("Spieltag"),
+                      let number=OrbitPayload.number(group?["groupOrderID"],in:1...99),number.rounded()==number else {return nil}
+                return Int(number)
+            }
             let games=matches.compactMap { game -> LeagueMatch? in
-                guard let a=(game["team1"] as? Map)?["teamName"] as? String,let b=(game["team2"] as? Map)?["teamName"] as? String else {return nil}
+                let home=game["team1"] as? Map,away=game["team2"] as? Map
+                guard let a=home?["teamName"] as? String,let b=away?["teamName"] as? String else {return nil}
                 let scores=game["matchResults"] as? [Map] ?? []
                 let score=scores.first { $0["resultTypeID"] as? Int == 2 } ?? (game["goals"] as? [Map])?.last
                 let x=OrbitPayload.number(score?["pointsTeam1"] ?? score?["scoreTeam1"],in:0...10000)
@@ -425,8 +435,10 @@ enum Feed {
                 else {result=nil}
                 let date=(game["matchDateTimeUTC"] as? String).flatMap{ISO8601DateFormatter().date(from:$0)}
                 let postponed=(game["matchIsPostponed"] as? Bool)==true || (game["matchStatus"] as? String)?.lowercased()=="postponed"
-                let final=(game["matchIsFinished"] as? Bool)==true || scores.contains{$0["resultTypeID"] as? Int==2}
-                return LeagueMatch(home:a,away:b,time:date,score:result,postponed:postponed,finished:final)
+                // The word of the service counts. Without it a final result ends the match.
+                let final=game["matchIsFinished"] as? Bool ?? scores.contains{$0["resultTypeID"] as? Int==2}
+                return LeagueMatch(home:a,away:b,time:date,score:result,postponed:postponed,finished:final,
+                                   homeShort:short(home),awayShort:short(away),matchday:matchday(game["group"] as? Map))
             }
             guard !games.isEmpty else {throw SourceProblem.missing}
             let league=first["leagueName"] as? String ?? ""
@@ -475,9 +487,6 @@ struct SourceTile: View {
         let displayed = tile.isPreview ? SourceExamples.reading(tile.kind) : reading
         let field = Binding(get: { tile.options["query"] ?? hint.example }, set: { val in
             let query=String(val.prefix(54))
-            // macOS commits the field again when focus moves to a credit.
-            // Leaving an unchanged league must not clear the displayed score.
-            if tile.kind == .football && query == (tile.options["query"] ?? hint.example) {return}
             tile.options["query"] = query; clear()
         })
         VStack(spacing: 10) {
@@ -626,8 +635,6 @@ struct SourceTile: View {
             SourceConverter(data:d,preview:tile.isPreview)
         } else if !d.ticks.isEmpty {
             SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
-        } else if !d.matches.isEmpty {
-            SourceMatches(data:d,preview:tile.isPreview)
         } else if tile.kind == .radar {
             SourceRadar(data:d,preview:tile.isPreview)
         } else {
@@ -800,45 +807,6 @@ private struct SourceTemperatureBand:View {
                 ctx.stroke(pin,with:.color(tint),lineWidth:2)
             }
         }.accessibilityHidden(true)
-    }
-}
-
-private struct SourceMatches:View {
-    let data:Reading
-    let preview:Bool
-    @State private var selection:Int?
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    var body:some View {
-        let matches=data.matches, format=OrbitFormat.current
-        ScrollView {
-            VStack(spacing:4) {
-                ForEach(matches.indices,id:\.self) {i in
-                    let match=matches[i]
-                    Button {selection=i} label:{
-                        VStack(spacing:6) {
-                            HStack(spacing:6) {
-                                Text(match.home).frame(maxWidth:.infinity,alignment:.leading)
-                                Text(preview ? MatchExamples.result(match,format:format):match.result(format)).fontWeight(.semibold).monospacedDigit().frame(width:86)
-                                    .contentTransition(reduced ? .identity:.numericText())
-                                    .animation(reduced || match.postponed || match.score==nil ? nil:.easeOut(duration:0.18),
-                                               value:match.score)
-                                Text(match.away).frame(maxWidth:.infinity,alignment:.trailing)
-                            }.lineLimit(1).minimumScaleFactor(0.74)
-                            if selection==i {
-                                HStack {
-                                    Text(match.when(format))
-                                    Spacer()
-                                    if match.finished && !match.postponed {
-                                        Text(orbitText("Bitti","Final"))
-                                    }
-                                }.font(.caption).foregroundStyle(.secondary)
-                            }
-                        }.padding(8).contentShape(Rectangle())
-                            .background(.primary.opacity(selection==i ? 0.12:0.045),in:RoundedRectangle(cornerRadius:8))
-                    }.buttonStyle(.plain).accessibilityAddTraits(selection==i ? .isSelected:[])
-                }
-            }
-        }
     }
 }
 

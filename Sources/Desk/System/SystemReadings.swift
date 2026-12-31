@@ -136,6 +136,8 @@ enum SystemReadings {
         var when: TimeInterval
         var interfaces: [String: Counts]
         var ip: String?
+        /// The connection to which this address belongs.
+        var ipMedium: NetworkLink.Medium?
         var uptime: TimeInterval?
         var failed = false
         var link: NetworkLink?
@@ -415,7 +417,8 @@ enum SystemReadings {
     }
 
     // Executables and arguments are constants. No shell, file paths, credentials or user input.
-    static func command(_ path: String, _ arguments: [String], deadline: TimeInterval = 8) -> String? {
+    // Some tools end with a code of their own when they find nothing. With an empty output that is an answer.
+    static func command(_ path: String, _ arguments: [String], deadline: TimeInterval = 8, emptyStatus: Int32? = nil) -> String? {
         let task = Process(), pipe = Pipe()
         task.executableURL = URL(fileURLWithPath: path)
         task.arguments = arguments
@@ -429,7 +432,8 @@ enum SystemReadings {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
         timeout.cancel()
-        guard task.terminationStatus == 0 else { return nil }
+        let empty = task.terminationReason == .exit && task.terminationStatus == emptyStatus && data.isEmpty
+        guard task.terminationStatus == 0 || empty else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -443,6 +447,10 @@ enum SystemReadings {
             let scheme = [443, 8443].contains(port) ? "https" : "http"
             return URL(string: "\(scheme)://\(address == "*" ? "127.0.0.1" : address):\(port)/")
         }
+    }
+    /// The programs of this account that wait for a connection. lsof ends with 1 when there are none.
+    static func ownListeners() -> [Listener]? {
+        command("/usr/sbin/lsof", ["-nP", "-a", "-u", String(getuid()), "-iTCP", "-sTCP:LISTEN", "-Fpcn"], emptyStatus: 1).map(listeners)
     }
     static func listeners(_ output: String) -> [Listener] {
         var pid: Int?, program = ""

@@ -13,15 +13,17 @@ enum RadarExamples {
 }
 
 enum MatchExamples {
+    /// The morning after the first two matches. No clock of this Mac is asked.
+    static let now=Date(timeIntervalSince1970:1_798_106_400)
     static let matches:[LeagueMatch]=[
-        .init(home:"Atlas",away:"Bora",time:nil,score:"2 – 1",postponed:false,finished:true),
+        .init(home:"Atlas",away:"Bora",time:Date(timeIntervalSince1970:1_798_056_000),
+              score:"2 – 1",postponed:false,finished:true,matchday:15),
+        .init(home:"Mira",away:"Deniz",time:Date(timeIntervalSince1970:1_798_047_000),
+              score:"1 – 1",postponed:false,finished:true,matchday:15),
         .init(home:"Nova",away:"Arda",time:Date(timeIntervalSince1970:1_798_227_000),
-              score:nil,postponed:false,finished:false)
+              score:nil,postponed:false,finished:false,matchday:15)
     ]
-    static func result(_ match:LeagueMatch,format:OrbitFormat = .current)->String {
-        if let time=match.time,!match.finished,!match.postponed,match.score==nil {
-            return format.time(time,zone:.gmt,twelveHour:format.english)
-        }
-        return match.result(format)
+    static func clock(_ format:OrbitFormat = .current)->MatchClock {
+        .init(format:format,zone:.gmt,twelveHour:format.english)
     }
 }
