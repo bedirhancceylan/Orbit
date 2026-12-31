@@ -309,7 +309,9 @@ struct InkSurface: View {
             label(amount,58,22,114,24)
             ForecastInfo(tile:forecastTile).foregroundStyle(C.gray).position(x:192,y:23)
             label(time,208,22,91,17,C.blue,.trailing)
-            label(summary,18,47,284,12,C.white)
+            // A failed refresh keeps the hours and says from when they are.
+            if let feed=forecastTile?.forecasts,!feed.error.isEmpty {label(RainWindow.failed(feed.stamp),18,47,284,12,C.gold)}
+            else {label(summary,18,47,284,12,C.white)}
             if forecastTile != nil,let source=URL(string:"https://open-meteo.com/") {
                 Link(destination:source) {
                     HStack(spacing:4) {

@@ -234,12 +234,19 @@ private struct InkWeather: View {
     @State private var index=0
     @State private var choosing=false
     @State private var listening=false
+    private var hours:[String] {
+        guard case .weather(let reading)=feed.value else {return []}
+        return reading.hourlyRain.map(\.hour)
+    }
     private var state:InkState {
         guard let place=tile.forecastPlace else {
             return .empty(.rain,"",action:orbitText("Şehir seç","Choose city"))
         }
-        if !feed.error.isEmpty {return .empty(.rain,feed.error,action:orbitText("Tekrar dene","Retry"))}
-        guard feed.location==place.coordinates,case .weather(let reading)=feed.value,!reading.hourlyRain.isEmpty else {
+        let known=feed.location==place.coordinates && !hours.isEmpty
+        if !feed.error.isEmpty,!known || !RainWindow.usable(feed.updated,at:.now) {
+            return .empty(.rain,feed.error,action:orbitText("Tekrar dene","Retry"))
+        }
+        guard known,case .weather(let reading)=feed.value else {
             return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
         }
         let rows=reading.hourlyRain
@@ -261,6 +268,7 @@ private struct InkWeather: View {
         .onChange(of:visible,initial:true){_,shown in
             if shown && !listening {listening=true;feed.appear(.weather,place:tile.forecastPlace)}
             if !shown && listening {listening=false;feed.disappear()}
+        }.onChange(of:hours){old,new in index=RainWindow.follow(index,from:old,to:new)
         }.onChange(of:tile.forecastPlace?.coordinates){_,_ in
             index=0
             if visible,let place=tile.forecastPlace {feed.configure(.weather,place:place)}
