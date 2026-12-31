@@ -18,7 +18,21 @@ final class ReleaseMenu {
     private Offer offer;
     private ReleaseNotice notice;
     private ActiveCount count;
+    private JCheckBoxMenuItem take;
     record Offer(ReleaseInfo release,byte[] envelope){}
+    /** One tick a minute and one check an hour. Hours of sleep count too, a computer that
+     * is opened for a few minutes at a time would otherwise never see the end of an hour. */
+    static final class Hourly {
+        static final int TICK=60_000;
+        private long ticked=Long.MIN_VALUE,checked;
+        boolean due(long now){
+            boolean first=ticked==Long.MIN_VALUE,awake=first||now>=ticked&&now-ticked<TICK*5/2;
+            ticked=now;
+            // The first tick after sleep waits for the network. A clock that was set back starts anew.
+            if(!awake||!first&&now>=checked&&now-checked<60*TICK)return false;
+            checked=now;return true;
+        }
+    }
     interface Feed{byte[] read() throws Exception;}
     /** The offer on screen can be hours old. Install what is newest now, so
      * the next start does not begin with another update. */
@@ -57,26 +71,37 @@ final class ReleaseMenu {
     void privacy(JPopupMenu menu){
         if(layout==null)return;
         var group=new JMenu("Gizlilik");
-        group.add(countChoice(app.board.activeCount,on->{
-            app.activeCount(on);
-            if(!on&&count!=null)count.stop();
-            app.status(on?text("Bu kurulum sayıma katılacak.","This installation will take part in the count."):
+        take=countChoice(on->{
+            if(count==null)return;
+            boolean kept=count.choose(on);
+            app.status(!kept?text("Seçimin kaydedilemedi. Orbit’i yeniden açınca tekrar seç.","Your choice could not be saved. Choose again after the next start."):
+                on?text("Bu kurulum sayıma katılacak.","This installation will take part in the count."):
                 text("Bu kurulum artık sayılmayacak.","This installation will no longer be counted."));
-        }));
+        });
+        group.add(take);group.add(countNote());
         menu.add(group);
     }
-    static JCheckBoxMenuItem countChoice(boolean on,java.util.function.Consumer<Boolean> change){
-        var part=new JCheckBoxMenuItem("",on);
+    static JCheckBoxMenuItem countChoice(java.util.function.Consumer<Boolean> change){
+        var part=new JCheckBoxMenuItem("",true);
         Runnable words=()->{
             part.setText(text("Etkin kurulum sayımına katıl","Take part in the count of active installations"));
-            String help=text("Orbit günde, haftada ve ayda bir kez GitHub’dan boş bir dosyayı ister, GitHub isteği sayar. Ad, hesap, cihaz kimliği veya ayar gönderilmez.",
-                "Once a day, a week and a month Orbit asks GitHub for an empty file, and GitHub counts the request. No name, account, device number or setting is sent.");
-            part.setToolTipText("<html><div style='width:240px'>"+help+"</div></html>");
-            part.getAccessibleContext().setAccessibleDescription(help);
+            part.getAccessibleContext().setAccessibleDescription(countHelp());
         };
         words.run();Ui.on(part,words);
         part.addActionListener(e->change.accept(part.isSelected()));
         return part;
+    }
+    static String countHelp(){
+        return text("Orbit günde, haftada ve ayda bir kez GitHub’dan küçük bir dosyayı ister, GitHub isteği sayar. Ad, hesap, cihaz kimliği veya ayar gönderilmez. GitHub, her indirmede olduğu gibi isteğin IP adresini görür.",
+            "Once a day, a week and a month Orbit asks GitHub for a small file, and GitHub counts the request. No name, account, device number or setting is sent. GitHub sees the IP address of the request, as with every download.");
+    }
+    /** Always in sight below the choice, also for a person who uses only the keyboard. */
+    static JLabel countNote(){
+        var note=new JLabel();
+        note.setBorder(BorderFactory.createEmptyBorder(4,14,10,14));
+        Runnable words=()->note.setText("<html><div style='width:230px'>"+countHelp()+"</div></html>");
+        words.run();Ui.on(note,words);
+        return note;
     }
     void title(JPanel title,JPanel buttons){
         if(layout==null){title.add(buttons,BorderLayout.EAST);return;}
@@ -95,8 +120,11 @@ final class ReleaseMenu {
     void start(Path home){
         if(layout==null)return;
         UpdateInstaller.started();
-        count=new ActiveCount(home,()->app.board.activeCount,ActiveCount::send);
-        periodic=new Timer(60*60*1000,e->{
+        count=new ActiveCount(home,ActiveCount::send);
+        if(take!=null)take.setSelected(count.wanted());
+        var hourly=new Hourly();
+        periodic=new Timer(Hourly.TICK,e->{
+            if(!hourly.due(System.currentTimeMillis()))return;
             check(false);
             if(!stopped&&!installing)count.start();
         });

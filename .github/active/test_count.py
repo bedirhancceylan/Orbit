@@ -14,7 +14,7 @@ spec.loader.exec_module(count)
 
 class GitHub:
     def __init__(self):
-        self.releases, self.uploads, self.waits = {}, [], 0
+        self.releases, self.uploads, self.waits, self.broken = {}, [], 0, set()
 
     def __call__(self, *args, check=True):
         if args[:2] == ("release", "create"):
@@ -23,11 +23,12 @@ class GitHub:
             return ""
         if args[:2] == ("release", "upload"):
             files = args[3:args.index("--repo")]
-            assert 0 < len(files) <= count.BATCH
+            assert 0 < len(files) <= count.BATCH and "--clobber" in args
             for path in map(Path, files):
                 assert path.name not in self.releases[args[2]]["assets"], path.name
                 assert path.stat().st_size < 16
                 self.releases[args[2]]["assets"][path.name] = 0
+                self.broken.discard(path.name)
             self.uploads.append(len(files))
             return ""
         if args[:2] == ("release", "edit"):
@@ -37,9 +38,10 @@ class GitHub:
         if "/releases/tags/" in path:
             release = self.releases.get(path.rsplit("/", 1)[1])
             return release["id"] + "\n" if release else None
+        assert 'select(.state == "uploaded")' in args[-1]
         number = path.split("/releases/")[1].split("/")[0]
         release = next(row for row in self.releases.values() if row["id"] == number)
-        return "".join(f"{name}\t{value}\n" for name, value in release["assets"].items())
+        return "".join(f"{name}\t{value}\n" for name, value in release["assets"].items() if name not in self.broken)
 
 
 class Clock(dt.datetime):
@@ -80,6 +82,13 @@ def main():
     for row in ("| Bugün, şu ana kadar | 12 |", "| Dün | 7 |", "| Bu hafta | 1.234 |", "| Bu ay | 2.045 |", "| Geçen hafta | – |", "| 30.12.2026 | 7 |"):
         assert row in notes, row
 
+    # A file whose upload broke off is sent once more, all others stay.
+    assert "releases/tag/orbit-active-2026" in github.releases["orbit-active-2027"]["notes"], "the page of the next year leads here"
+    del new["month-2027-02"]
+    github.broken.add("month-2027-02")
+    run(github, (2026, 12, 31))
+    assert github.uploads[-1] == 1 and not github.broken and new["month-2027-02"] == 0 and old["day-2026-12-31"] == 12
+
     # January still shows the last week and month of the old year.
     new.update({"day-2027-01-01": 9})
     run(github, (2027, 1, 2))
@@ -87,6 +96,9 @@ def main():
     for row in ("| Dün | 9 |", "| Bu hafta | 1.234 |", "| Geçen ay | 2.045 |", "| 31.12.2026 | 12 |"):
         assert row in notes, row
     assert "day-2027-03-03" in new
+    assert "releases/tag/orbit-active-2027" in github.releases["orbit-active-2026"]["notes"], "an old link leads to the new page"
+    run(github, (2027, 6, 1))
+    assert "releases/tag/orbit-active-2027" in github.releases["orbit-active-2026"]["notes"]
 
     # Sixty days without a run still leave a file for every day.
     assert all(f"day-{dt.date(2027, 1, 2) + dt.timedelta(days=n):%Y-%m-%d}" in new for n in range(count.AHEAD + 1))

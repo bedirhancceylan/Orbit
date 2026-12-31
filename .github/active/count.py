@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keeps the empty files that Orbit's installations download once per day, week
+"""Keeps the tiny files that Orbit's installations download once per day, week
 and month, and writes the numbers that GitHub counted into the release text.
 No file holds anything about a person. The only result is a number."""
 import datetime as dt
@@ -33,8 +33,16 @@ def tag(name):
 
 
 def assets(release):
-    rows = gh("api", "--paginate", f"repos/{REPO}/releases/{release}/assets?per_page=100", "--jq", ".[] | [.name, .download_count] | @tsv")
+    # An upload that broke off leaves a name without a file.
+    rows = gh("api", "--paginate", f"repos/{REPO}/releases/{release}/assets?per_page=100",
+              "--jq", '.[] | select(.state == "uploaded") | [.name, .download_count] | @tsv')
     return {name: int(count) for name, count in (row.split("\t") for row in rows.splitlines())}
+
+
+def lead(label, current):
+    """The page of another year shows the way, so an old link stays useful."""
+    gh("release", "edit", label, "--repo", REPO, "--notes",
+       f"Güncel sayılar · Current numbers: https://github.com/{REPO}/releases/tag/{current}")
 
 
 def report(counts, today, now=None):
@@ -46,7 +54,7 @@ def report(counts, today, now=None):
     before = today.replace(day=1) - dt.timedelta(days=1)
     now = now or dt.datetime.now(dt.timezone.utc)
     return f"""Bu yayın bir sürüm değildir. Orbit'in o gün, o hafta ve o ay kaç kurulumda açıldığını sayar.
-Orbit her dönem için bir kez boş bir dosyayı ister, GitHub isteği sayar. Dosyaya veya isteğe kişi, hesap ya da cihaz kimliği eklenmez. Ayarlar → Gizlilik bölümünden kapatılabilir.
+Orbit her dönem için bir kez, içinde yalnızca `Orbit` yazan küçük bir dosyayı ister. GitHub isteği sayar. İsteğe kişi, hesap ya da cihaz kimliği eklenmez. Ayarlar → Gizlilik bölümünden kapatılabilir.
 
 | Dönem | Etkin kurulum |
 | --- | ---: |
@@ -65,7 +73,7 @@ Son güncelleme: {now:%d.%m.%Y %H:%M} UTC · Günler, haftalar ve aylar UTC'ye g
 
 Sayı yaklaşıktır. Aynı kişinin iki bilgisayarı iki kurulum sayılır, çevrimdışı kalan kurulum o gün sayılmaz, dosyayı elle indirmek sayıyı artırır. GitHub, her indirmede olduğu gibi isteğin geldiği IP adresini kendi sunucusunda görür, bu tabloda yalnızca sayı bulunur.
 
-**English** · This is not a version. Orbit asks for one empty file per day, week and month, and GitHub counts the requests. The request holds no person, account or device number. It can be turned off in Settings → Privacy.
+**English** · This is not a version. Orbit asks for one tiny file per day, week and month that only contains the word Orbit, and GitHub counts the requests. The request holds no person, account or device number. It can be turned off in Settings → Privacy. The number is approximate: two computers of one person count as two, a day offline is not counted and a manual download adds to it. GitHub sees the IP address of a request on its own servers, as with every download. This table only has numbers.
 """
 
 
@@ -95,8 +103,11 @@ def main():
             for start in range(0, len(paths), BATCH):
                 if start:
                     time.sleep(50)
-                gh("release", "upload", label, *paths[start:start + BATCH], "--repo", REPO)
+                # Complete files are never in this list, so only a broken one is replaced.
+                gh("release", "upload", label, *paths[start:start + BATCH], "--repo", REPO, "--clobber")
         counts.update(assets(release))
+        if label != current:
+            lead(label, current)
         print(f"{label}: {len(missing)} new files, {len(have) + len(missing)} in total")
     # January still needs the weeks and the month before it.
     before = f"orbit-active-{today.year - 1}"
@@ -104,6 +115,7 @@ def main():
         found = gh("api", f"repos/{REPO}/releases/tags/{before}", "--jq", ".id", check=False)
         if found:
             counts.update(assets(found.strip()))
+            lead(before, current)
     text = report(counts, today)
     gh("release", "edit", current, "--repo", REPO, "--notes", text)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

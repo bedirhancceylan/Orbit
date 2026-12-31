@@ -228,7 +228,21 @@ final class GapWindowTests:XCTestCase {
             XCTAssertTrue(desk.confirmEndGap(tile,request:request))
             XCTAssertEqual(tile.gapTopic(at:s.now),recorded)
             XCTAssertEqual(desk.focus.gapEntry(tile)?.pieces.map(\.topic),[recorded])
+            s.advance(30)
+            XCTAssertTrue(desk.resetGap(tile))
+            XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya","The last choice goes on in the next session")
         }
+        // Taking the topic away during the pause is such a choice too.
+        let bare=Scenario()
+        bare.desk.setGapTopic(bare.tile,"Fizik")
+        bare.start();bare.advance(600);bare.update()
+        XCTAssertTrue(bare.desk.pauseGap(bare.tile))
+        XCTAssertTrue(bare.desk.setGapTopic(bare.tile,""))
+        let end=try XCTUnwrap(bare.desk.beginEndingGap(bare.tile))
+        XCTAssertTrue(bare.desk.confirmEndGap(bare.tile,request:end))
+        XCTAssertEqual(bare.tile.gapTopic(at:bare.now),"Fizik")
+        XCTAssertTrue(bare.desk.resetGap(bare.tile))
+        XCTAssertNil(bare.tile.gapTopic(at:bare.now))
         // A correction in the history reaches the card that still shows the session.
         let s=Scenario(),tile=s.tile
         s.desk.setGapTopic(tile,"Fizik")
@@ -239,6 +253,13 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya")
         XCTAssertTrue(s.desk.resetGap(tile))
         XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya","The next session offers the corrected name")
+        // Also when the session had no topic at first.
+        let plain=Scenario()
+        plain.start();plain.advance(1500);plain.update()
+        plain.tile.acknowledge()
+        XCTAssertTrue(plain.desk.focus.rename(try XCTUnwrap(plain.tile.timer.runID),to:"Kimya"))
+        XCTAssertTrue(plain.desk.resetGap(plain.tile))
+        XCTAssertEqual(plain.tile.gapTopic(at:plain.now),"Kimya")
     }
 
     /// Emptying the topic of a paused card in the history writes no word into it.

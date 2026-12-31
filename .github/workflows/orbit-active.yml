@@ -1,5 +1,5 @@
 # Counts how many installations were open per day, week and month. It works on
-# empty files and GitHub's own download numbers. See Docs/Network.md.
+# tiny files and GitHub's own download numbers. See Docs/Network.md.
 name: Orbit active installations
 on:
   schedule:

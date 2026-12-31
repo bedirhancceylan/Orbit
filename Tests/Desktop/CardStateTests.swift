@@ -7,7 +7,7 @@ import Vision
 /// States that the catalog does not show, side by side for review. Runs only
 /// with ORBIT_CARD_SHEETS. Every value comes from an example.
 final class CardStateTests: XCTestCase {
-    @MainActor private func export(_ name: String, columns: Int, cell: CGSize, _ faces: [(String, AnyView)]) throws {
+    @MainActor func export(_ name: String, columns: Int, cell: CGSize, _ faces: [(String, AnyView)]) throws {
         guard let path = ProcessInfo.processInfo.environment["ORBIT_CARD_SHEETS"] else {
             throw XCTSkip("Set ORBIT_CARD_SHEETS to export card states.")
         }
@@ -401,8 +401,8 @@ final class CardLanguageTests: XCTestCase {
     private static let turkish: Set<String> = ["ve", "ile", "bugün", "yarın", "dün", "gün", "saat", "dakika", "saniye", "dk", "sn", "sa", "mola", "odak",
         "tur", "başlat", "duraklat", "sürdür", "bitir", "bitiş", "kaldı", "geçti", "ekle", "seç", "kapat", "tamam", "yenile", "bağlan", "giriş", "çıkış",
         "ağ", "pil", "bellek", "işlemci", "grafik", "sistem", "boş", "dolu", "örnek", "veri", "yok", "açık", "kapalı", "hedef", "haftalık",
-        "pzt", "sal", "çar", "per", "cum", "cmt", "paz", "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık",
-        "alınan", "gönderilen", "toplam", "ortalama", "tepe", "sıcaklık", "yağış", "bulutlu", "güneşli", "çalışma", "görev", "not", "dosya", "uygulama"]
+        "pzt", "sal", "çar", "cum", "cmt", "paz", "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık",
+        "alınan", "gönderilen", "toplam", "ortalama", "tepe", "sıcaklık", "yağış", "bulutlu", "güneşli", "çalışma", "görev", "dosya", "uygulama"]
     private static let english: Set<String> = ["the", "and", "with", "today", "tomorrow", "yesterday", "days", "hour", "hours", "minutes", "min", "seconds", "break", "round",
         "start", "pause", "resume", "finish", "ends", "left", "elapsed", "add", "choose", "close", "refresh", "connect", "sign", "battery", "memory", "graphics",
         "empty", "full", "sample", "weekly", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "january", "february", "march", "april", "june", "july", "august",
@@ -425,7 +425,7 @@ final class CardLanguageTests: XCTestCase {
             try file.seekToEnd()
             try file.write(contentsOf: Data((line + "\n").utf8))
         }
-        var rows = ["language\tcard\tsuspicious\tall words"]
+        var rows = ["language\tcard\tsuspicious\tall words"], strange: [String] = [], written = 0
         let scenes: Set<CatalogEntry> = [.tool(.hourglass), .tool(.landscape), .tool(.mac), .tool(.concert)]
         for english in [false, true] where part == nil || part == (english ? "en" : "tr") {
             OrbitLanguage.english = english
@@ -439,11 +439,17 @@ final class CardLanguageTests: XCTestCase {
                     let other = english ? Self.turkish : Self.english
                     let found = words.flatMap { $0.lowercased(with: locale).split { !$0.isLetter } }.map(String.init).filter { other.contains($0) }
                     let letters = english ? words.filter { $0.contains { "ğışĞİŞ".contains($0) } } : []
-                    rows.append([english ? "en" : "tr", entry.dragKey, (found + letters).joined(separator: ", "), words.joined(separator: " / ")].joined(separator: "\t"))
+                    // Places keep their name, and a terminal repeats what the command said.
+                    let foreign = entry.dragKey == "tool.terminal" ? [] : (found + letters).filter { !$0.contains("Kadıköy") }
+                    if !foreign.isEmpty { strange.append("\(english ? "en" : "tr") \(entry.dragKey): \(foreign.joined(separator: ", "))") }
+                    if !words.isEmpty { written += 1 }
+                    rows.append([english ? "en" : "tr", entry.dragKey, foreign.joined(separator: ", "), words.joined(separator: " / ")].joined(separator: "\t"))
                 }
             }
         }
         XCTAssertGreaterThan(rows.count, 100, "Every card of the catalog was read")
+        XCTAssertGreaterThan(written, 95, "Almost every card has words")
+        XCTAssertEqual(strange, [], "Words of the other language")
         let name = part.map { "languages-\($0).tsv" } ?? "languages.tsv"
         try rows.joined(separator: "\n").write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }

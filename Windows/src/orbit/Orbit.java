@@ -276,10 +276,6 @@ public final class Orbit implements Gallery.Host {
     }
     @Override public void updates(JPopupMenu menu){releases.settings(menu);}
     @Override public void privacy(JPopupMenu menu){releases.privacy(menu);}
-    void activeCount(boolean on){
-        board.activeCount=on;
-        if(writer!=null)writer.schedule(board.snapshot());
-    }
     boolean updateIdle(){
         if(closing||TimeCards.busyForUpdate()||UpdateGuard.busy(board)||TimeCards.history().unreadable())return false;
         // Cards are dialogs of their own and do not hold back an update.

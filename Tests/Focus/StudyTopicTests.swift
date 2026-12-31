@@ -222,6 +222,20 @@ final class StudyTopicTests: XCTestCase {
         XCTAssertEqual(StudyPalette(rows)["Yeni"], 0)
     }
 
+    /// A choice without its label could not be taken back.
+    func testAChoiceLastsWhileItsLabelIsInSight() {
+        func piece(_ topic: String?, _ seconds: Double) -> StudyPiece { .init(topic: topic, start: day, end: day + seconds, seconds: seconds) }
+        let plain = StudyShare.labels([piece(nil, 600)])
+        XCTAssertTrue(plain.isEmpty, "A day without a topic keeps its two buttons")
+        XCTAssertNil(StudyShare.shown("", in: plain), "Its unclassified time has no label either")
+        let labels = StudyShare.labels([piece("A", 60), piece(nil, 30), piece("A", 60)])
+        XCTAssertEqual(labels, [.init(topic: "A", seconds: 120), .init(topic: nil, seconds: 30)])
+        XCTAssertEqual(StudyShare.shown(StudyTopic.id("A"), in: labels), StudyTopic.id("A"))
+        XCTAssertEqual(StudyShare.shown("", in: labels), "")
+        XCTAssertNil(StudyShare.shown(StudyTopic.id("B"), in: labels))
+        XCTAssertNil(StudyShare.shown(nil, in: labels))
+    }
+
     func testThePointerFindsThePartUnderIt() {
         let archive = archive([(9, 60, "A"), (11, 60, "B")])
         let page = StudyPage(day, at: day + 23 * 3600, archive: archive, live: [])

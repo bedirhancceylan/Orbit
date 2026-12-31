@@ -23,8 +23,19 @@ final class ActiveCountTests: XCTestCase {
         XCTAssertEqual(ActiveCount.due(tomorrow, defaults), ["day-2026-12-31"])
         ActiveCount.finish("day-2026-12-31", defaults)
         XCTAssertEqual(Set(defaults.stringArray(forKey: ActiveCount.counted) ?? []), ["day-2026-12-31", "week-2026-53", "month-2026-12"])
+        // A clock that ran a day ahead and was set right counts no day twice.
+        XCTAssertEqual(ActiveCount.due(today, defaults), [])
+        XCTAssertEqual(ActiveCount.due(date("2027-01-01T10:00:00Z"), defaults), ["day-2027-01-01", "month-2027-01"])
         defaults.set(true, forKey: ActiveCount.declined)
         XCTAssertEqual(ActiveCount.due(date("2027-03-01T10:00:00Z"), defaults), [])
+    }
+
+    func testHoursOfSleepCountTowardsTheNextCheck() {
+        let last = date("2026-12-30T10:00:00Z")
+        XCTAssertFalse(ActiveCount.overdue(last, at: last + 3599))
+        XCTAssertTrue(ActiveCount.overdue(last, at: last + 3600))
+        XCTAssertFalse(ActiveCount.overdue(last, at: last - 7200), "A clock that was set back waits for the timer")
+        XCTAssertTrue(ActiveCount.overdue(.distantPast, at: last))
     }
 
     /// All that leaves the Mac: the name of the period and the word Orbit.

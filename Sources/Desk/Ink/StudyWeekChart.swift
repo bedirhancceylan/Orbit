@@ -362,7 +362,10 @@ private struct StudyWeekBar: View, Animatable {
             let hull = Path(roundedRect: rect, cornerRadius: min(7, height / 2), style: .continuous)
             let extra = height > net
             let glow = extra ? Color.rgb(0xD8C7FF) : StudyTopicInk.light(parts.last?.slot)
+            // The upper edge shines, unless it belongs to something that steps back.
+            let shine = !extra && parts.last?.chosen != false ? 1 : 1 - focus
             var light = context
+            light.opacity = shine
             light.addFilter(.shadow(color: glow.opacity(0.32 * min(1, height / 10)), radius: 4))
             light.fill(Path(roundedRect: CGRect(x: x - 6, y: top, width: 12, height: min(2, height)),
                             cornerRadius: 1), with: .color(glow))
@@ -380,10 +383,8 @@ private struct StudyWeekBar: View, Animatable {
                 }
             }
             context.stroke(hull, with: .color(.white.opacity(0.27)), lineWidth: 1)
-            // The upper edge shines, unless it belongs to something that steps back.
-            let lit = !extra && parts.last?.chosen != false
             context.fill(Path(CGRect(x: left, y: top, width: 22, height: 1.5)),
-                         with: .color(glow.opacity(lit ? 0.95 : 0.95 * (1 - 0.76 * focus))))
+                         with: .color(glow.opacity(0.95 * shine)))
         }
     }
 }

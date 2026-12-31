@@ -126,6 +126,11 @@ struct StudyShare: Equatable, Identifiable {
         }
         return result
     }
+    /// The labels of a day. Without any topic there is nothing to tell apart.
+    static func labels(_ pieces: [StudyPiece]) -> [StudyShare] { pieces.contains { $0.topic != nil } ? of(pieces) : [] }
+    /// A chosen topic stands out as long as its label is in sight. It returns
+    /// with the next day that shows it, so nothing stays dim without a way back.
+    static func shown(_ chosen: String?, in labels: [StudyShare]) -> String? { labels.contains { $0.id == chosen } ? chosen : nil }
 }
 
 extension Tile {
@@ -138,15 +143,22 @@ extension Tile {
         // What was chosen after its last minute never belonged to an ended session.
         if timer.phase == .finished || timer.ringing, let row = desktop?.focus.gapEntry(self) { return StudyTopic.named(row.label) }
         // Before this field existed, a name written in the settings was used.
-        if timer.phase != .ready || options["gapTopicSeen"] == nil { return StudyTopic.named(label) }
-        guard let text = options["gapTopic"].flatMap(StudyTopic.named), let stamp = options["gapTopicAt"].flatMap(Double.init),
-              (-60...Self.gapTopicRest).contains(now.timeIntervalSince1970 - stamp) else { return nil }
-        return text
+        guard timer.phase == .ready, let stamp = gapTopicStamp else { return StudyTopic.named(label) }
+        guard (-60...Self.gapTopicRest).contains(now.timeIntervalSince1970 - stamp) else { return nil }
+        return options["gapTopic"].flatMap(StudyTopic.named)
     }
+    /// The moment of the last choice, also of the choice to have no topic.
+    private var gapTopicStamp: Double? { options["gapTopicAt"].flatMap(Double.init) }
     func rememberGapTopic(_ topic: String?, at now: Date) {
         options["gapTopic"] = topic
-        options["gapTopicAt"] = topic == nil ? nil : String(now.timeIntervalSince1970)
-        options["gapTopicSeen"] = "1"
+        options["gapTopicAt"] = String(now.timeIntervalSince1970)
+    }
+    /// The next session offers the last choice, also one that was made after the
+    /// last minute. An older one gives way to the record, which may have been
+    /// corrected since.
+    func keepGapTopic(of record: FocusEntry?, at now: Date) {
+        let end = record?.spans.last?.end ?? now
+        if (gapTopicStamp ?? 0) < end.timeIntervalSince1970 { rememberGapTopic(gapTopic(at: now), at: end) }
     }
 }
 
@@ -159,7 +171,9 @@ extension Desktop {
         if tile.timer.running || tile.timer.paused {
             focus.setTopic(topic ?? InkDesign.gap.name, for: tile)
         } else if tile.timer.phase == .ready {
-            tile.label = topic ?? ""
+            // The choice waits in the options. An older Orbit would give a label
+            // to every later session.
+            tile.label = ""
         } else {
             guard let run = tile.timer.runID, focus.rename(run, to: topic ?? InkDesign.gap.name) else { return false }
             tile.label = topic ?? InkDesign.gap.name

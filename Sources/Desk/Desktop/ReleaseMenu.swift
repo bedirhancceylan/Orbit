@@ -115,12 +115,8 @@ extension Desktop {
         releaseState = releaseSettings == nil ? .unavailable : .ready
         guard let settings = releaseSettings else { return }
         announceRelease(settings)
-        checkRelease(manual:false)
-        countActive()
-        let poll: @MainActor @Sendable () -> Void = { [weak self] in
-            self?.checkRelease(manual:false)
-            self?.countActive()
-        }
+        pollRelease()
+        let poll: @MainActor @Sendable () -> Void = { [weak self] in self?.pollRelease() }
         let timer = Timer(timeInterval:3600, repeats:true) { _ in
             MainActor.assumeIsolated { poll() }
         }
@@ -128,6 +124,20 @@ extension Desktop {
         timer.fireDate = Date.now.addingTimeInterval(3600)
         RunLoop.main.add(timer, forMode:.common)
         releaseTimer = timer
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(releaseWoke), name:NSWorkspace.didWakeNotification, object:nil)
+    }
+    @MainActor private func pollRelease() {
+        releasePolled = .now
+        checkRelease(manual:false)
+        countActive()
+    }
+    /// The timer stands still while the Mac sleeps. The network needs a moment
+    /// after waking.
+    @MainActor @objc private func releaseWoke() {
+        DispatchQueue.main.asyncAfter(deadline:.now() + 30) { [weak self] in
+            guard let self, !self.quitting, ActiveCount.overdue(self.releasePolled, at:.now) else { return }
+            self.pollRelease()
+        }
     }
 
     private var releaseSettings: (pin:String, build:Int)? {

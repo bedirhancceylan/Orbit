@@ -4,7 +4,7 @@
 
 **macOS · Ders → Nova** · [Kart dizini](../README.md#kartlar)
 
-<img src="../assets/cards/boslugum.png" width="320" alt="Saat 00.19. Nova 01.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
+<img src="../assets/cards/boslugum.png" width="320" alt="Saat 14.19. Nova 15.12’ye kadar 52 tam dakika gösteriyor. Çalışma süresi 25 dakika.">
 
 *Orbit’in macOS önizlemesi · Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-en.png)*
 
@@ -15,12 +15,12 @@
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
-2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 00.19’da başlayan turun bitişi 00.44 olarak görünür.
-3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 00.46’da bitecek şekilde devam eder.
+2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
+3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 14.46’da bitecek şekilde devam eder.
 
-<img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 00.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 00.46.">
+<img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 14.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 14.46.">
 
-<img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="00.19 ile 00.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
+<img src="../assets/cards/boslugum-surdur.png" width="320" alt="Sürdür seçilince aynı şeritte 15 dakikalık geri sayım devam ediyor."> <img src="../assets/cards/boslugum-tamamla.png" width="320" alt="14.19 ile 14.46 arasında 25 dakika çalışma tamamlandı. Yeni aralık düğmesi görünüyor.">
 
 *macOS’ta örnek saatle hızlandırılmış bir turun dört anı.*
 
@@ -29,6 +29,10 @@
 ## Bu süre ne için?
 
 **Başlat**’ın yanındaki **Konu** etiketine tıkla. Dersin, projenin ya da istediğin bir işin adını yaz. Son konuların şeridin üstünde hazır durur ve yazdıkça süzülür. Return adı kaydeder, ikinci Return turu başlatır, Esc vazgeçer.
+
+<img src="../assets/cards/boslugum-konu-yaz.png" width="320" alt="Konu alanı açık. Üstünde Lineer cebir ve Bitirme projesi hazır duruyor."> <img src="../assets/cards/boslugum-konu.png" width="320" alt="Başlat düğmesinin yanında turuncu noktasıyla CS 301 yazıyor.">
+
+*Orbit’in macOS kartı · Örnek konular*
 
 - Boş bırakabilirsin. O süre **Sınıflandırılmamış** olarak kaydedilir.
 - Tur sürerken başlığın yanındaki etiketten konuyu değiştir. O ana kadar çalıştığın süre önceki konuda kalır.
@@ -58,7 +62,7 @@ Bir Mac’te profiller arasında da aynı anda tek sayaç çalışır. Duraklat�
 
 **Bitir**’e dört saniye sonra basarsan **4 sn kaydet** seçeneğini görürsün. Onay vermeni beklerken geçen süre ve molalar toplama girmez. Kaydın tamamlandığında **Kaydedildi** yazısı görünür ve **Yeni aralık** düğmesi açılır.
 
-<img src="../assets/cards/boslugum-erken.png" width="352" alt="Dört saniyelik odak kaydedildi. Hedef 25 dakika olarak kaldı ve Yeni aralık düğmesi etkin.">
+<img src="../assets/cards/boslugum-erken.png" width="320" alt="Dört saniyelik odak kaydedildi. Hedef 25 dakika olarak kaldı ve Yeni aralık düğmesi etkin.">
 
 *Örnek takvim · [İngilizce görünüm](../assets/cards/boslugum-erken-en.png)*
 
@@ -66,7 +70,7 @@ Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre ge
 
 ## Süre nasıl belirlenir?
 
-Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 01.14’teyse iki dakika pay bırakır. Saat 00.19’u birkaç saniye geçtiğinde 01.12’ye kadar **52 tam dakika** kalır.
+Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
 
 Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 

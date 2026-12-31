@@ -141,7 +141,7 @@ struct StudyBubble: View {
         let room = StudyWeekChart.size.width
         HStack(spacing: 5) {
             mark
-            Snug(limit: room - 34) {
+            Snug(limit: room - (mark == nil ? 16 : 34)) {
                 HStack(spacing: 0) {
                     ForEach(parts.indices, id: \.self) { index in
                         switch parts[index] {

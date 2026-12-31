@@ -1,7 +1,7 @@
 import Foundation
 
 /// Counts running installations without knowing any of them. Once a day, a
-/// week and a month Orbit asks GitHub for an empty file that has the name of
+/// week and a month Orbit asks GitHub for a tiny file that has the name of
 /// that period, and GitHub counts the request. Nothing is sent: no name, no
 /// number of this Mac, no settings. The file only exists to be counted.
 enum ActiveCount {
@@ -18,16 +18,17 @@ enum ActiveCount {
         return [String(format: "day-%04d-%02d-%02d", year, month, number), String(format: "week-%04d-%02d", weekYear, weekNumber),
                 String(format: "month-%04d-%02d", year, month)]
     }
+    private static func kind(_ name: String) -> Substring { name.prefix { $0 != "-" } }
     /// Names that this installation has not asked for yet. Only the last name
-    /// of each kind is kept, so no diary of use exists either.
+    /// of each kind is kept, so no diary of use exists either. An earlier one was
+    /// already asked for, or the clock of this Mac ran ahead for a while.
     static func due(_ date: Date, _ defaults: UserDefaults = .standard) -> [String] {
         guard !defaults.bool(forKey: declined) else { return [] }
-        let done = Set(defaults.stringArray(forKey: counted) ?? [])
-        return names(date).filter { !done.contains($0) }
+        let done = defaults.stringArray(forKey: counted) ?? []
+        return names(date).filter { name in !done.contains { kind($0) == kind(name) && $0 >= name } }
     }
     static func finish(_ name: String, _ defaults: UserDefaults = .standard) {
-        let kind = name.prefix { $0 != "-" }
-        let kept = (defaults.stringArray(forKey: counted) ?? []).filter { $0.prefix { $0 != "-" } != kind }
+        let kept = (defaults.stringArray(forKey: counted) ?? []).filter { kind($0) != kind(name) }
         defaults.set(kept + [name], forKey: counted)
     }
     /// The tag has the year of the name. A week can belong to the year before its day.
@@ -64,6 +65,9 @@ enum ActiveCount {
         defer { session.finishTasksAndInvalidate() }
         return ((try? await session.data(for: request))?.1 as? HTTPURLResponse)?.statusCode
     }
+    /// Hours of sleep count too. A Mac that is opened for a few minutes at a
+    /// time would otherwise never see the end of an hour.
+    static func overdue(_ last: Date, at now: Date) -> Bool { now.timeIntervalSince(last) >= 3600 }
     /// A missing file or no network is simply tried again an hour later.
     static func report(_ date: Date = .now, _ defaults: UserDefaults = .standard, ask: (URLRequest) async -> Int? = Self.ask) async {
         for name in due(date, defaults) {
