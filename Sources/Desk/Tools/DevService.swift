@@ -52,6 +52,8 @@ enum DevService {
         var listError: DevFailure?
         var feedTitle: String?
         var entries: [DevEntry] = []
+        /// GitHub sent a whole page, so there can be more than was read.
+        var pageFull = false
         var statusCode: Int?
         var latency: Int?
     }
@@ -78,10 +80,15 @@ enum DevService {
     }
 
     static func githubEntries(_ data: Data, repo: String, pulls: Bool) throws -> [DevEntry] {
+        try githubPage(data, repo: repo, pulls: pulls).entries
+    }
+    /// A page of issues also counts pull requests. Whether it was full is known
+    /// only before they are taken out.
+    static func githubPage(_ data: Data, repo: String, pulls: Bool) throws -> (entries: [DevEntry], full: Bool) {
         let repo = try repoName(repo)
         let decoded = try JSONDecoder().decode([Issue].self, from: data)
         guard decoded.allSatisfy({ $0.number > 0 && !$0.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }) else { throw OrbitNetworkError.malformed }
-        return decoded.compactMap { item in
+        let entries: [DevEntry] = decoded.compactMap { item in
             guard pulls || item.pull_request == nil else { return nil }
             let page = pulls ? "pull" : "issues"
             let url = URL(string: "https://github.com/\(repo)/\(page)/\(item.number)")
@@ -90,6 +97,7 @@ enum DevService {
             return DevEntry(title: item.title, detail: "#\(item.number)" + author + draft, url: url,
                             stableID: item.id, number: item.number, author: item.user?.login,draft: item.draft == true)
         }
+        return (entries, decoded.count >= 30)
     }
 
     static func load(kind: Kind, source: String, network:OrbitNetwork = .shared) async throws -> Result {
@@ -118,8 +126,9 @@ enum DevService {
             let request=OrbitNetwork.Request(url:try endpoint(base+path),format:.json)
             do {
                 let data=try await network.fetch(request).body
-                guard let entries=try? githubEntries(data,repo:repo,pulls:pulls) else {throw OrbitNetworkError.malformed}
-                result.entries=entries
+                guard let page=try? githubPage(data,repo:repo,pulls:pulls) else {throw OrbitNetworkError.malformed}
+                result.entries=page.entries
+                result.pageFull=page.full
             } catch {
                 try Task.checkCancellation()
                 if error is CancellationError {throw error}
@@ -128,9 +137,9 @@ enum DevService {
         case .news:
             let url = try endpoint(source)
             let page = try DevFeed.page(try await network.data(url,as:.xml),base:url)
+            // A feed without headlines is an answer. Only a missing one is a failure.
             result.feedTitle=page.title
             result.entries=page.entries
-            guard !result.entries.isEmpty else { throw OrbitNetworkError.empty }
         case .uptime:
             let request = OrbitNetwork.Request(url:try endpoint(source),format:.status)
             let start = ProcessInfo.processInfo.systemUptime
