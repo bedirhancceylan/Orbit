@@ -92,7 +92,7 @@ extension PublicUpdateTests {
     }
 
     func testTheNextLaunchSaysOnceHowTheUpdateWent() throws {
-        let name = "Orbit.Receipt." + UUID().uuidString
+        let name = scratchSuite("Orbit.Receipt.")
         let defaults = try XCTUnwrap(UserDefaults(suiteName:name))
         defer { defaults.removePersistentDomain(forName:name) }
         XCTAssertNil(ReleaseReceipt.take(defaults))
@@ -126,7 +126,7 @@ extension PublicUpdateTests {
     }
 
     func testLaterLastsOneDayEvenIfTheClockIsSetBack() throws {
-        let name = "Orbit.Pause." + UUID().uuidString
+        let name = scratchSuite("Orbit.Pause.")
         let defaults = try XCTUnwrap(UserDefaults(suiteName:name))
         defer { defaults.removePersistentDomain(forName:name) }
         let now = Date(timeIntervalSinceReferenceDate:820_000_000)
