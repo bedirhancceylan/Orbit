@@ -326,6 +326,10 @@ private struct InkMusic:View {
 }
 
 extension CampusPlan {
+    /// The next shuttle can be days away. Nobody counts those in minutes.
+    static func wait(_ minutes:Int)->String {
+        minutes<600 ? OrbitFormat.current.duration(minutes:minutes):String(minutes/60)+orbitText(" saat"," h")
+    }
     func ink(at date:Date)->InkState {
         let trip=window(at:date)
         guard let route=current,let leave=trip.leave else {
@@ -335,7 +339,7 @@ extension CampusPlan {
         }
         let seconds=leave.timeIntervalSince(date)
         let stamp=CampusClock.format(leave,CampusClock.istanbul.isDate(leave,inSameDayAs:date) ? "HH:mm":"d MMM HH:mm")
-        let remaining=seconds>0 ? String(Int(ceil(seconds/60)))+orbitText(" dk"," min"):trip.headline
+        let remaining=seconds>0 ? Self.wait(Int(ceil(seconds/60))):trip.headline
         return .shuttle(route.direction+" · "+stamp,remaining,min(1,max(0,1-seconds/1800)),scheduled:true,
                         note:trip.remark ?? trip.departures.first.map(CampusPlan.Window.departs))
     }

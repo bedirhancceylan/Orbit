@@ -413,11 +413,24 @@ struct InkGapFace:View {
             }
     }
 
+    /// Shorter ways to say the free time, from the longest to the shortest.
+    private var brief:[String]? {
+        guard ready,plan.source != .free,let slot=plan.slot else {return nil}
+        return [OrbitFormat.current.until(slot.end,twelveHour:twelveHour),time(slot.end)]
+    }
     private var header:some View {
         // During a session the end has its place and a long name gives way.
         let shares=nameable,copy=oldCopy
-        let note=Text(status).font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
-            .lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+        let note=Group {
+            if let brief {
+                // Next to a long free time only the end of it still fits on the line.
+                ViewThatFits(in:.horizontal) {
+                    ForEach([status]+brief,id:\.self) {Text($0).lineLimit(1).fixedSize()}
+                }
+            } else {
+                Text(status).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.trailing)
+            }
+        }.font(.system(size:13.4,weight:.semibold)).tracking(-0.25)
             .foregroundStyle(warning ? colors.warning:colors.sub)
         return HStack(spacing:6) {
             if tile.timer.running,topic != nil {StudyDot(slot:slot(topic),size:10)}
