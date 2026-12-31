@@ -97,6 +97,22 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(june.elevation(23.4, june.longitude), 90, accuracy: 0.3)
     }
 
+    /// Without a sunrise the sun is up or down for the whole day, also in a
+    /// place whose midnight is noon in Greenwich.
+    func testPolarDaysAgreeWithTheHeightAtNoon() throws {
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-01-01T12:00:00Z"))
+        for (lat, lon) in [(69.65, 18.96), (71.29, -156.79), (67.5, 180.0), (-67.0, -179.0)] {
+            var days = 0
+            for day in 0..<365 {
+                let sky = ClockSun(start.addingTimeInterval(Double(day) * 86400))
+                guard sky.interval(lat, lon) == nil else { continue }
+                let height = 90 - abs(lat - sky.declination / ClockSun.degree)
+                XCTAssertEqual(sky.staysUp(lat, lon), height > -0.833, "\(lat) \(lon) \(day)")
+                days += 1
+            }
+            XCTAssertGreaterThan(days, 10)
+        }
+    }
     func testMoonLunationAndHorizon() throws {
         let start = utc("2026-12-18T00:00:00Z")
         let full = ClockMoon.next(0.5, after: start)
