@@ -53,7 +53,17 @@ public final class SpendingTest {
         check("2".equals(data.getProperty(q+"size"))&&"12000 Kira".equals(data.getProperty(q+"1")),"a new purchase is the last change");
         remove(card,0);date[0]=date[0].plusMonths(1);spending.undo.doClick(0);
         check("1".equals(data.getProperty(q+"size"))&&!data.containsKey("m.2027-02.size"),"nothing moves to another month");
+        // A purchase that could not be written says so until a later write goes through.
+        for(boolean ok:new boolean[]{false,true}){
+            spending.amount.setText("7");spending.add();var item=java.util.UUID.randomUUID();var snapshot=new Properties();
+            for(String key:data.stringPropertyNames())snapshot.setProperty(item+".d."+key,data.getProperty(key));
+            card.written(snapshot,item,ok);check(says(card,"Kaydedilemedi")!=ok,"written "+ok);
+        }
         card.dispose();
+    }
+    private static boolean says(java.awt.Container box,String words){
+        for(var part:box.getComponents())if(part instanceof javax.swing.JLabel l&&words.equals(l.getText())||part instanceof java.awt.Container inner&&says(inner,words))return true;
+        return false;
     }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(SpendingTest::verify);
