@@ -4,7 +4,6 @@ import SwiftUI
 /// times have no provider or device timezone, and are never passed to a feed.
 enum RadarExamples {
     static var panelCity:String {orbitText("İstanbul","Istanbul")}
-    static var historyCity:String {orbitText("München","Munich")}
     static let historyFrames=(0..<6).map {Date(timeIntervalSince1970:Double(10*3600+($0-5)*600))}
     static let selected=3
     static func clock(_ date:Date,format:OrbitFormat = .current)->String {
