@@ -65,7 +65,7 @@ final class TimerGate {
             var menu=new JPopupMenu();
             String status=source.status(System.currentTimeMillis());
             menu.getAccessibleContext().setAccessibleName(status);
-            var heading=new CardStyle.Words(status);
+            var heading=new JLabel(status);
             heading.setBorder(BorderFactory.createEmptyBorder(5,8,5,8));
             menu.add(heading);menu.addSeparator();
             menu.add(Ui.t("Karta git")).addActionListener(e->source.reveal());

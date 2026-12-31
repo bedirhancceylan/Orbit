@@ -58,7 +58,7 @@ final class ReleaseMenu {
         badge.setBackground(new Color(0x224339));
         badge.setForeground(new Color(0xaff5d9));
         badge.setBorder(BorderFactory.createEmptyBorder(3,14,3,14));
-        badge.setFont(CardStyle.font(Font.BOLD,12));
+        badge.setFont(new Font(Font.DIALOG,Font.BOLD,12));
         Ui.on(setting,this::refresh);
         refresh();
     }
@@ -97,7 +97,7 @@ final class ReleaseMenu {
     }
     /** Always in sight below the choice, also for a person who uses only the keyboard. */
     static JLabel countNote(){
-        var note=new CardStyle.Words();
+        var note=new JLabel();
         note.setBorder(BorderFactory.createEmptyBorder(4,20,10,14));
         note.setAlignmentX(.5f);
         Runnable words=()->note.setText("<html><div style='width:230px'>"+countHelp()+"</div></html>");

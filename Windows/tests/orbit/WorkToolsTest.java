@@ -2,8 +2,7 @@ package orbit;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
-import java.util.List;
+import java.util.Properties;
 import javax.swing.*;
 import static orbit.ToolsTest.*;
 
@@ -25,28 +24,9 @@ public final class WorkToolsTest {
         check(!find(card,JButton.class,"Kopyala").isEnabled(),"no stale checksum");Tools.dispose(card);
     }
     public static void main(String[] args)throws Exception{
-        check(TextDiff.changes("📚\n12","📚\n13").equals(List.of(new TextDiff.Change(2,2,4,5,4,5,2))),"one digit in the second line");
-        check(TextDiff.changes("a📚","a📖").equals(List.of(new TextDiff.Change(1,1,1,3,1,3,2))),"an emoji is never cut in half");
-        check(TextDiff.changes("x","x").isEmpty(),"equal");
-        var moved=TextDiff.changes("bir\niki\nüç\ndört","bir\nyeni\niki\nüç\nbeş");
-        check(moved.size()==2&&moved.get(0).lineB()==2&&moved.get(1).lineA()==4&&moved.get(1).lineB()==5,"an inserted line moves the others "+moved);
-        check(TextDiff.changes("","a\nb").size()==2&&TextDiff.changes("a\nb\nc","a\nc").size()==1,"missing lines");
-        var random=new Random(7);
-        for(int round=0;round<400;round++){
-            var a=new StringBuilder();var b=new StringBuilder();
-            for(int i=random.nextInt(9);i>=0;i--){a.append("aı📚\n ".charAt(random.nextInt(5)));}
-            for(int i=random.nextInt(9);i>=0;i--){b.append("aı\n b".charAt(random.nextInt(5)));}
-            String x=a.toString(),y=b.toString();
-            for(var change:TextDiff.changes(x,y))
-                check(change.fromA()>=0&&change.fromA()<=change.toA()&&change.toA()<=x.length()&&change.fromB()<=change.toB()&&change.toB()<=y.length(),"range "+change);
-            // Whatever is outside the marked places is the same in both texts.
-            var left=new StringBuilder(x);var right=new StringBuilder(y);var all=new ArrayList<>(TextDiff.changes(x,y));Collections.reverse(all);
-            for(var change:all){left.delete(change.fromA(),change.toA());right.delete(change.fromB(),change.toB());}
-            check(left.toString().replace("\n","").equals(right.toString().replace("\n","")),"every difference is marked");
-        }
-        long began=System.nanoTime();String big=("satır\n").repeat(30_000);
-        check(TextDiff.changes(big+"a",big+"b").size()==1&&TextDiff.changes("x\n"+big+"a","y\n"+big.replace('s','z')+"b").size()>1000,"long texts");
-        check(System.nanoTime()-began<3_000_000_000L,"long texts stay quick");
+        check(ToolWork.firstDifference("📚\n12","📚\n13").equals(new ToolWork.Difference(4,2,4)),"code points");
+        check(ToolWork.firstDifference("📚","📖").equals(new ToolWork.Difference(0,1,1)),"surrogate");
+        check(ToolWork.firstDifference("x","x")==null,"equal");
         check(ToolWork.wordCount("  Bir\t  iki\u00a0üç  ")==3,"words");
         check(ToolWork.epochInstant("1735732800").equals(ToolWork.epochInstant("1735732800000")),"epoch");
         try(var bytes=new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8))){

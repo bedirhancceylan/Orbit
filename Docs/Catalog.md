@@ -110,4 +110,4 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Erişilebilirlik.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
 | [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
 
-Orbit’in masaüstü panelleri uygulama çalışırken görünür. Kilit ekranı, WidgetKit uzantısı, serbest widget editörü ve App Intents ile sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.
+Orbit’in masaüstü panelleri uygulama çalışırken görünür. macOS’un kendi galerisinde ayrıca [altı Orbit widget’ı](Showcase/MacosWidgetlari.md) var. Kilit ekranı, serbest widget editörü ve Kestirmeler uygulamasından sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.

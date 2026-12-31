@@ -450,7 +450,9 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
         try {
-            Cards.quality(g);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if(isFocusOwner()){
                 g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,309,157,60,60);
             }
@@ -491,9 +493,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),LEFT,71,SPAN+10,14,SOFT);
                 if (worker==null) {
                     g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(LEFT-2,91,SPAN,37,28,28);
-                    String action=Ui.t(failed?"Tekrar dene":"Bağlan");
-                    int free=SPAN-g.getFontMetrics(CardStyle.font(Font.BOLD,15)).stringWidth(action);
-                    label(g,action,LEFT-2+free/2,115,SPAN,15,CardStyle.ON);
+                    label(g,failed?Ui.t("Tekrar dene"):Ui.t("Bağlan"),failed?181:198,115,110,15,CardStyle.ON);
                 } else label(g,Ui.t("Oynatıcıda medya başlat."),LEFT,114,SPAN+10,12,SOFT);
                 return;
             }
