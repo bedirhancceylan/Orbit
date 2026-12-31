@@ -604,6 +604,7 @@ final class Strings {
         labels.put("Bir Windows uygulaması veya kısayolu seç.","Choose a Windows app or shortcut.");
         labels.put("Uygulama seç","Choose an app");
         labels.put("bulunamadı, yeniden seç","not found, choose again");
+        labels.put("bulunamadı","not found");
         labels.put("Okuma listen boş","Your reading list is empty");
         labels.put("Sonra okumak istediğin adresi yapıştır.","Paste an address to read later.");
         labels.put("Sık kullandıklarını topla","Gather your favorites");

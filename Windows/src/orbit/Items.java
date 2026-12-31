@@ -1,5 +1,6 @@
 package orbit;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The numbered entries of a card, "item.0" to "item.n", and the one that was taken away
@@ -10,6 +11,10 @@ final class Items {
     private String gone;
     private int place;
     Items(Tools.Card card){this.card=card;}
+    /** Every entry, also one that a filter hides. */
+    List<String> all(){
+        var all=new ArrayList<String>();for(int i=0;i<count();i++)if(!get(i).isEmpty())all.add(get(i));return all;
+    }
     int count(){return Math.max(0,Math.min(MAX,card.number("item.size",0)));}
     String get(int i){return card.get("item."+i,"");}
     boolean full(){return count()>=MAX;}

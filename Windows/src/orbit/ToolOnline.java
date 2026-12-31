@@ -150,7 +150,7 @@ final class ToolOnline {
                 boolean ready=!c.get("date","").isEmpty();
                 credit.setVisible(weather && ready && !c.preview);
                 String receipt=received(c.get("received",""));
-                caption.setText(ready?(weather?(receipt.isBlank()?(c.preview?Ui.clock(LocalTime.of(8,0)):legacyReceipt(c.get("date",""))):receipt):(c.preview?"":"ECB · ")+rateDate(c.get("date",""))):"");
+                caption.setText(ready?(weather?(receipt.isBlank()?(c.preview?Ui.t("Alındı ")+Ui.clock(LocalTime.of(8,0)):legacyReceipt(c.get("date",""))):receipt):(c.preview?"":"ECB · ")+rateDate(c.get("date",""))):"");
                 stamp.setText(receipt);
                 if(weather){
                     String city=c.get("city",Ui.t("Hava durumu"));
