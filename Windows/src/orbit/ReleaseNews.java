@@ -12,6 +12,8 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Çalıştığın konuyu yaz, haftalık grafikte her gün konularının renklerine ayrılsın | Say what you work on and each day of the study chart splits into the colors of its topics
+        Orbit kaç kurulumda açık olduğunu sayıyor, ad ve cihaz kimliği göndermiyor, Ayarlar → Gizlilik’ten kapatabilirsin | Orbit counts how many installations are open, sends no name or device number, and lets you turn it off in Settings → Privacy
         Pil azaldıkça sarıya ve kırmızıya dönüyor, %10’da ve %5’in altında açıkça uyarıyor | The battery turns yellow and red as it empties, with clear warnings at 10% and below 5%
         Günün akışında hayvanlar nehre yürüyerek geliyor, su içiyor ve uzaklaşıyor | Animals walk to the river in Day Progress, drink and leave again
         Müzik kartı şarkı geçişinde ve kısa kesintide hata göstermiyor, eksik kapakları alabiliyor | Music cards survive song changes and short interruptions, and can load missing covers

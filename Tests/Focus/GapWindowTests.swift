@@ -99,6 +99,10 @@ final class GapWindowTests:XCTestCase {
             .init(name:"entering a duration",typing:true),
             .init(name:"naming a topic",naming:true),
             .init(name:"naming with recent topics",naming:true,prepare:{ s in
+                for (days,topic) in [(3.0,"CS 301"),(2,"CS 310"),(1,"A very long name of a project")] {
+                    let id=UUID(),start=s.now-days*86400
+                    s.desk.focus.archive.sessions[id]=FocusEntry(id:id,widget:id,label:topic,started:start,spans:[.init(start:start,end:start+600)],completed:true)
+                }
                 s.desk.setGapTopic(s.tile,"CS 301");s.start();s.advance(300);s.update()
             }),
             .init(name:"running with a topic",prepare:{ s in
@@ -145,6 +149,211 @@ final class GapWindowTests:XCTestCase {
                 XCTAssertGreaterThan(ink,400,name)
                 XCTAssertGreaterThan(Double(visible)/Double(max(1,ink)),0.97,name)
             }
+        }
+    }
+
+    /// The topic goes with the time that is measured, never with time before it.
+    @MainActor func testATopicNamesTheTimeFromTheMomentItIsChosen() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        XCTAssertNil(tile.gapTopic(at:s.now))
+        XCTAssertTrue(desk.setGapTopic(tile,"  CS   301 "))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"CS 301")
+        XCTAssertTrue(s.start())
+        s.advance(600);s.update()
+        let run=try XCTUnwrap(tile.timer.runID),left=s.left
+        XCTAssertTrue(desk.setGapTopic(tile,"CS 310"))
+        XCTAssertEqual(tile.timer.runID,run,"The same session goes on")
+        XCTAssertEqual(s.left,left)
+        s.advance(300);s.update()
+        XCTAssertTrue(desk.setGapTopic(tile,""),"No topic is a choice too")
+        XCTAssertNil(tile.gapTopic(at:s.now))
+        s.advance(120);s.update()
+        XCTAssertTrue(desk.pauseGap(tile))
+        s.advance(900)
+        XCTAssertTrue(desk.setGapTopic(tile,"CS 301"))
+        XCTAssertTrue(desk.resumeGap(tile,at:s.now))
+        s.advance(480);s.update()
+        let entry=try XCTUnwrap(desk.focus.gapEntry(tile))
+        XCTAssertEqual(entry.pieces.map(\.topic),["CS 301","CS 310",nil,"CS 301"])
+        XCTAssertEqual(entry.pieces.map{$0.seconds.rounded()},[600,300,120,480])
+        XCTAssertEqual(entry.pieces.reduce(0){$0+$1.seconds},entry.seconds,accuracy:0.001)
+        XCTAssertTrue(tile.timer.ringing || tile.timer.phase == .finished,"25 minutes of work are over")
+    }
+
+    @MainActor func testATopicWaitsTwoHoursAndNeverNamesTheNextDay() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        desk.setGapTopic(tile,"Fizik")
+        s.start();s.advance(1500);s.update()
+        tile.acknowledge()
+        XCTAssertTrue(desk.resetGap(tile))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Fizik","The next session often continues the subject")
+        XCTAssertEqual(tile.label,"","An older Orbit would name every later session with it")
+        XCTAssertEqual(Tile.gapTopicRest,7200)
+        s.advance(Tile.gapTopicRest)
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Fizik")
+        s.advance(1)
+        XCTAssertNil(tile.gapTopic(at:s.now))
+        XCTAssertTrue(s.start(5))
+        XCTAssertNil(tile.gapTopic(at:s.now))
+        s.advance(300);s.update()
+        let last=try XCTUnwrap(desk.focus.gapEntry(tile))
+        XCTAssertEqual(last.pieces.map(\.topic),[nil])
+        XCTAssertEqual(desk.focus.palette()["Fizik"],0)
+    }
+
+    /// The two hours begin with the end of the work, not with the next click.
+    @MainActor func testASessionThatWaitedOvernightLeavesNoTopic() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        desk.setGapTopic(tile,"Fizik")
+        s.start();s.advance(1500);s.update()
+        tile.acknowledge()
+        s.advance(12*3600)
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Fizik","The ended session is still on the card")
+        XCTAssertTrue(desk.resetGap(tile))
+        XCTAssertNil(tile.gapTopic(at:s.now))
+    }
+
+    /// An ended session shows its record. What was chosen after the last minute
+    /// never had any time, and Done must not write it over the record.
+    @MainActor func testAnEndedSessionShowsWhatWasRecorded() throws {
+        let cases:[(String,String?)]=[("",nil),("Fizik","Fizik")]
+        for (first,recorded) in cases {
+            let s=Scenario(),desk=s.desk,tile=s.tile
+            desk.setGapTopic(tile,first)
+            s.start();s.advance(600);s.update()
+            XCTAssertTrue(desk.pauseGap(tile))
+            XCTAssertTrue(desk.setGapTopic(tile,"Kimya"))
+            XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya","It names the time after the pause")
+            let request=try XCTUnwrap(desk.beginEndingGap(tile))
+            XCTAssertTrue(desk.confirmEndGap(tile,request:request))
+            XCTAssertEqual(tile.gapTopic(at:s.now),recorded)
+            XCTAssertEqual(desk.focus.gapEntry(tile)?.pieces.map(\.topic),[recorded])
+            s.advance(30)
+            XCTAssertTrue(desk.resetGap(tile))
+            XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya","The last choice goes on in the next session")
+        }
+        // Taking the topic away during the pause is such a choice too.
+        let bare=Scenario()
+        bare.desk.setGapTopic(bare.tile,"Fizik")
+        bare.start();bare.advance(600);bare.update()
+        XCTAssertTrue(bare.desk.pauseGap(bare.tile))
+        XCTAssertTrue(bare.desk.setGapTopic(bare.tile,""))
+        let end=try XCTUnwrap(bare.desk.beginEndingGap(bare.tile))
+        XCTAssertTrue(bare.desk.confirmEndGap(bare.tile,request:end))
+        XCTAssertEqual(bare.tile.gapTopic(at:bare.now),"Fizik")
+        XCTAssertTrue(bare.desk.resetGap(bare.tile))
+        XCTAssertNil(bare.tile.gapTopic(at:bare.now))
+        // A correction in the history reaches the card that still shows the session.
+        let s=Scenario(),tile=s.tile
+        s.desk.setGapTopic(tile,"Fizik")
+        s.start();s.advance(1500);s.update()
+        tile.acknowledge()
+        let run=try XCTUnwrap(tile.timer.runID)
+        XCTAssertTrue(s.desk.focus.rename(run,to:"Kimya"))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya")
+        XCTAssertTrue(s.desk.resetGap(tile))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Kimya","The next session offers the corrected name")
+        // Also when the session had no topic at first.
+        let plain=Scenario()
+        plain.start();plain.advance(1500);plain.update()
+        plain.tile.acknowledge()
+        XCTAssertTrue(plain.desk.focus.rename(try XCTUnwrap(plain.tile.timer.runID),to:"Kimya"))
+        XCTAssertTrue(plain.desk.resetGap(plain.tile))
+        XCTAssertEqual(plain.tile.gapTopic(at:plain.now),"Kimya")
+    }
+
+    /// Emptying the topic of a paused card in the history writes no word into it.
+    @MainActor func testAnEmptiedTopicLeavesTheCardWithoutAWord() throws {
+        let s=Scenario(),tile=s.tile
+        s.desk.setGapTopic(tile,"Fizik")
+        s.start();s.advance(600);s.update()
+        XCTAssertTrue(s.desk.pauseGap(tile))
+        let run=try XCTUnwrap(tile.timer.runID)
+        XCTAssertTrue(s.desk.focus.rename(run,to:StudyTopic.name("")))
+        XCTAssertEqual(tile.label,"")
+        XCTAssertNil(tile.gapTopic(at:s.now))
+        XCTAssertEqual(s.desk.focus.gapEntry(tile)?.pieces.map(\.topic),[nil])
+    }
+
+    /// Esc belongs to an open field on the card. The desktop takes it only while
+    /// it has something of its own to cancel.
+    @MainActor func testEscapeReachesTheContentOfACard() throws {
+        final class Listener:NSView {
+            var keys:[UInt16]=[]
+            override var acceptsFirstResponder:Bool {true}
+            override func keyDown(with event:NSEvent) {keys.append(event.keyCode)}
+        }
+        _=NSApplication.shared
+        let s=Scenario(),panel=DeskPanel(s.tile,desk:s.desk,show:false),listener=Listener()
+        defer {panel.close()}
+        panel.contentView?.addSubview(listener)
+        XCTAssertTrue(panel.makeFirstResponder(listener))
+        func escape() throws {
+            panel.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:panel.windowNumber,
+                                                           context:nil,characters:"\u{1b}",charactersIgnoringModifiers:"\u{1b}",isARepeat:false,keyCode:53)))
+        }
+        try escape()
+        XCTAssertEqual(listener.keys,[53])
+        panel.chrome.highlighted=true
+        try escape()
+        XCTAssertEqual(listener.keys,[53],"A selected card is released first")
+    }
+
+    /// A session can be named after its end. One with several topics is
+    /// corrected in the history, where every part keeps its own name.
+    @MainActor func testAFinishedSessionCanStillBeNamed() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        s.start();s.advance(1500);s.update()
+        tile.acknowledge()
+        XCTAssertTrue(desk.setGapTopic(tile,"Bitirme projesi"))
+        XCTAssertEqual(desk.focus.gapEntry(tile)?.pieces.map(\.topic),["Bitirme projesi"])
+        XCTAssertEqual(desk.focus.gapEntry(tile)?.seconds ?? 0,1500,accuracy:0.001)
+        XCTAssertTrue(desk.setGapTopic(tile,""))
+        XCTAssertEqual(desk.focus.gapEntry(tile)?.pieces.map(\.topic),[nil])
+
+        let two=Scenario()
+        two.desk.setGapTopic(two.tile,"A");two.start();two.advance(600);two.update()
+        two.desk.setGapTopic(two.tile,"B");two.advance(900);two.update()
+        two.tile.acknowledge()
+        XCTAssertFalse(two.desk.setGapTopic(two.tile,"C"))
+        XCTAssertEqual(two.desk.focus.gapEntry(two.tile)?.pieces.map(\.topic),["A","B"])
+    }
+
+    @MainActor func testOldLabelsStayAndPreviewsTakeNoTopic() throws {
+        let s=Scenario(),old=Scenario()
+        old.tile.label="Lineer cebir"
+        XCTAssertEqual(old.tile.gapTopic(at:old.now),"Lineer cebir","A name from the settings of an older version")
+        old.start();old.advance(60);old.update()
+        XCTAssertEqual(old.desk.focus.gapEntry(old.tile)?.label,"Lineer cebir")
+        let preview=InkDesign.gap.draft(s.desk)
+        XCTAssertFalse(s.desk.setGapTopic(preview,"CS 301"))
+        s.desk.writable=false
+        XCTAssertFalse(s.desk.setGapTopic(s.tile,"CS 301"))
+        XCTAssertNil(s.tile.gapTopic(at:s.now))
+    }
+
+    /// Return names the time and Return again starts it, without the pointer.
+    @MainActor func testReturnStartsRightAfterNaming() throws {
+        _=NSApplication.shared
+        for armed in [false,true] {
+            let s=Scenario()
+            s.desk.setGapTopic(s.tile,"CS 301")
+            let face=InkGapFace(tile:s.tile,desk:s.desk,plan:s.plan,now:s.now,minutes:25,reference:s.now,visible:true,refresh:{},armed:armed)
+            let host=NSHostingView(rootView:face),box=CGRect(x:0,y:0,width:320,height:168)
+            host.sizingOptions=[]
+            host.frame=box
+            let panel=NSPanel(contentRect:box,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+            panel.isReleasedWhenClosed=false
+            defer {panel.close()}
+            panel.contentView=host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until:.now+0.05)
+            let event=try XCTUnwrap(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:panel.windowNumber,
+                                                     context:nil,characters:"\r",charactersIgnoringModifiers:"\r",isARepeat:false,keyCode:36))
+            _=host.performKeyEquivalent(with:event)
+            RunLoop.main.run(until:.now+0.05)
+            XCTAssertEqual(s.tile.timer.running,armed)
+            if armed {XCTAssertEqual(s.desk.focus.gapEntry(s.tile)?.label,"CS 301")}
         }
     }
 

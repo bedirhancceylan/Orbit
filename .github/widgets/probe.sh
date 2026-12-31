@@ -1,77 +1,67 @@
 #!/bin/bash
-# Checks on a disposable GitHub Mac what macOS allows a free, unnotarized app:
-# does its widget extension reach the gallery, and which panels stay visible
-# while widgets are edited.
+# Shows Orbit's widgets in the real gallery of a disposable GitHub Mac: are they
+# offered, are they drawn on the desktop, do their buttons reach the app, does an
+# update arrive and does a downloaded app behave the same. See Docs/Widgets.md.
 set -uo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && -n ${ORBIT_PROBE:-} ]] || { echo 'Only for a disposable GitHub Mac.' >&2; exit 2; }
-cd "$(dirname "$0")"
-out="$ORBIT_PROBE"; mkdir -p "$out"; work="$(mktemp -d)"
-sw_vers; uname -m
+cd "$(dirname "$0")/../.."
+out="$ORBIT_PROBE"; mkdir -p "$out"; work="$(mktemp -d)"; here=.github/widgets
+sw_vers; uname -m; csrutil status
 sdk="$(xcrun --sdk macosx --show-sdk-path)"; arch="$(uname -m)"
-xcrun swiftc -swift-version 5 ../update/ax.swift -o "$work/ax" || exit 1
-xcrun swiftc -swift-version 5 Hand.swift -o "$work/hand" || exit 1
-xcrun swiftc -swift-version 5 Panels.swift -o "$work/panels" || exit 1
-ax(){ "$work/ax" "$@"; }; hand(){ "$work/hand" "$@"; }; shot(){ screencapture -x "$out/$1.png" 2>/dev/null; }
-app="$HOME/Applications/Orbit Probe.app"; ext="$app/Contents/PlugIns/OrbitProbeWidgets.appex"
-mkdir -p "$app/Contents/MacOS" "$ext/Contents/MacOS" "$HOME/Library/Application Support/OrbitProbe"
-echo 'shared line' > "$HOME/Library/Application Support/OrbitProbe/reading.txt"
-cat > "$work/host.swift" <<'SWIFT'
-import AppKit
-import WidgetKit
-let app = NSApplication.shared
-app.setActivationPolicy(.regular)
-WidgetCenter.shared.reloadAllTimelines()
-WidgetCenter.shared.getCurrentConfigurations { print("configurations", $0) }
-app.run()
-SWIFT
-xcrun swiftc -swift-version 5 -sdk "$sdk" -target "$arch-apple-macosx15.0" "$work/host.swift" -o "$app/Contents/MacOS/Orbit Probe" || exit 1
-xcrun swiftc -swift-version 5 -parse-as-library -application-extension -O -sdk "$sdk" -target "$arch-apple-macosx15.0" \
-    Probe.swift -Xlinker -e -Xlinker _NSExtensionMain -o "$ext/Contents/MacOS/OrbitProbeWidgets" || exit 1
-plist(){ # FILE ID NAME TYPE
-    plutil -create xml1 "$1"
-    for pair in "CFBundleIdentifier=$2" "CFBundleName=$3" "CFBundleDisplayName=$3" "CFBundleExecutable=$3" "CFBundlePackageType=$4" \
-        CFBundleShortVersionString=1.0 CFBundleVersion=1 LSMinimumSystemVersion=15.0 CFBundleInfoDictionaryVersion=6.0; do
-        plutil -insert "${pair%%=*}" -string "${pair#*=}" "$1"
-    done
-    plutil -insert CFBundleSupportedPlatforms -json '["MacOSX"]' "$1"
+for tool in Look Hand; do xcrun swiftc -swift-version 5 "$here/$tool.swift" -o "$work/$tool" || exit 1; done
+look(){ "$work/Look" "$@"; }; hand(){ "$work/Hand" "$@"; }; shot(){ screencapture -x "$out/$1.png" 2>/dev/null; }
+step(){ printf '\n== %s\n' "$*"; }
+id=local.kiyi.desktop register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+diary="$HOME/orbit-orders.txt" installed=/Applications/Orbit.app
+build(){ # NUMBER
+    local app="$work/$1/Orbit.app"
+    mkdir -p "$app/Contents/MacOS"
+    cp Resources/Info.plist "$app/Contents/Info.plist"; plutil -replace CFBundleVersion -string "$1" "$app/Contents/Info.plist"
+    cp "$here/Host.swift" "$work/main.swift"
+    xcrun swiftc -swift-version 5 -sdk "$sdk" -target "$arch-apple-macosx15.0" "$work/main.swift" Sources/Desk/Desktop/{OrbitFormat,WidgetBridge,SystemPlaces}.swift \
+        Sources/Desk/UI/ColorValue.swift Sources/Desk/System/BatteryCharge.swift Sources/Desk/SystemWidgets/Widget{Feed,Orders,Sample}.swift Sources/Desk/SystemWidgets/WidgetInk.swift -o "$app/Contents/MacOS/Orbit" || return 1
+    bash Scripts/widgets.sh "$app" - "$arch" || return 1
+    codesign --force --sign - --timestamp=none "$app" && codesign --verify --deep --strict "$app"
 }
-plist "$app/Contents/Info.plist" local.orbit.probe 'Orbit Probe' APPL
-plist "$ext/Contents/Info.plist" local.orbit.probe.widgets OrbitProbeWidgets 'XPC!'
-plutil -insert NSExtension -json '{"NSExtensionPointIdentifier":"com.apple.widgetkit-extension"}' "$ext/Contents/Info.plist"
-cat > "$work/ext.entitlements" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>com.apple.security.app-sandbox</key><true/>
-<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key><array><string>/Library/Application Support/OrbitProbe/</string></array>
-</dict></plist>
-PLIST
-codesign --force --sign - --timestamp=none --entitlements "$work/ext.entitlements" "$ext" && codesign --force --sign - --timestamp=none "$app" || exit 1
-codesign --verify --deep --strict --verbose=2 "$app"
-"$work/panels" & panels=$!
-sleep 2; shot 01-panels; hand list > "$out/01-panels.txt"
-open "$app"; sleep 6
-echo '== registered'; pluginkit -m -A -D -v -p com.apple.widgetkit-extension | grep -i orbit || echo 'not listed'
-osascript -e 'tell application "Finder" to activate'; sleep 1
-size="$(osascript -e 'tell application "Finder" to get bounds of window of desktop')"; echo "desktop $size"
-hand right 900 420; sleep 2; shot 02-menu; ax Finder dump | grep -i 'menuitem' | head -40 | tee "$out/02-menu.txt"
-# The menu opens at the pointer. "Edit Widgets…" is its fourth line.
-hand click 979 512
-for i in 1 2 4 8; do sleep $i; shot "03-gallery-$i"; done
-hand list > "$out/03-gallery.txt"; ps -axo comm | grep -iE 'notif|widget|chrono|windowmanager|wallpaper' | sort | uniq -c | tee "$out/03-processes.txt"
-ax NotificationCenter dump > "$out/03-gallery-ax.txt" 2>&1
-hand type 'Orbit'; sleep 4; shot 04-search; ax NotificationCenter dump > "$out/04-search-ax.txt" 2>&1
-grep -i 'orbit' "$out/04-search-ax.txt" | head -20
-ax NotificationCenter press 'Orbit' ; sleep 3; shot 05-chosen; ax NotificationCenter dump > "$out/05-chosen-ax.txt" 2>&1
-hand key 53; sleep 1; ax NotificationCenter press 'Done'; sleep 3; shot 06-after; hand list > "$out/06-after.txt"
-# Show Desktop and Mission Control, with the same panels.
-hand key 103; sleep 3; shot 07-show-desktop; hand list > "$out/07-show-desktop.txt"; hand key 103; sleep 2
-open -a 'Mission Control'; sleep 3; shot 08-mission-control; hand list > "$out/08-mission-control.txt"; hand key 53
-echo '== panels'; for f in 01-panels 03-gallery 06-after 07-show-desktop 08-mission-control; do echo "-- $f"; grep '^panels' "$out/$f.txt"; done
-echo '== system'; log show --last 3m --style compact --predicate '(process == "chronod" OR process == "pkd" OR process == "NotificationCenter" OR process == "amfid" OR process == "kernel" OR process == "syspolicyd" OR process == "OrbitProbeWidgets") AND eventMessage CONTAINS[c] "orbit"' 2>/dev/null | cut -c1-400 | tee "$out/system.log" | tail -60
-kill "$panels"; pkill -x 'Orbit Probe'
-# Artifact stores are not reachable from everywhere. Small copies in the log are.
-for f in 03-gallery-4 04-search 05-chosen 06-after; do
-    sips -s format jpeg -s formatOptions 35 -Z 900 "$out/$f.png" --out "$work/$f.jpg" > /dev/null 2>&1 && { echo "== image $f"; base64 -i "$work/$f.jpg" | fold -w 4000; echo "== end"; }
-done
+install(){ # NUMBER [ARGUMENT]
+    pkill -x Orbit; sleep 1; rm -rf "$installed"; ditto "$work/$1/Orbit.app" "$installed"
+    "$register" -u "$work/$1/Orbit.app" 2>/dev/null; "$register" -f -R -trusted "$installed"
+    open "$installed" --args "${2:---turkish}"
+}
+gallery(){ # NAME: the fourth line of the menu of the desktop
+    osascript -e 'tell application "Finder" to activate' -e 'tell application "Finder" to close every window'; sleep 1
+    hand right 900 430; sleep 2; shot "$1-menu"; hand click 979 523
+    for _ in 1 2 3 4 5 6 7 8; do sleep 1; look NotificationCenter find widget-add-sheet-done > /dev/null && { echo 'the gallery is open'; return 0; }; done
+    echo 'the gallery did not open'; return 1
+}
+search(){ local place; place="$(look NotificationCenter find AXSearchField)" && hand click $place; sleep 1; hand type Orbit; sleep 4; }
+add(){ # KIND FAMILY
+    local name="$id.widgets:$1:$2" place
+    look NotificationCenter show "$name"; sleep 1; place="$(look NotificationCenter find "$name")" || { echo "not offered: $1 $2"; return; }
+    hand click $place; sleep 2; echo "added $1 $2 at $place"
+}
+close(){ look NotificationCenter press widget-add-sheet-done || hand key 53; sleep 4; }
+press(){ local place; place="$(look NotificationCenter find "$1")" && hand click $place || echo "no button $1"; sleep 4; }
+
+step build; build 1 || exit 1; build 2 || exit 1
+find "$work/1/Orbit.app/Contents/PlugIns" -type f | sed "s|$work/1/||"; strings -a "$work/1/Orbit.app/Contents/PlugIns/OrbitWidgets.appex/Contents/Resources/Metadata.appintents/extract.actionsdata" | grep -c "$HOME" || true
+step 'notification center'
+launchctl load -w /System/Library/LaunchAgents/com.apple.notificationcenterui.plist 2>&1; sleep 5; pgrep -lx NotificationCenter
+step install; install 1; sleep 6; killall chronod; sleep 4; pluginkit -m -v -p com.apple.widgetkit-extension | grep -i kiyi || echo 'not listed'
+ls -la "$HOME/Library/Application Support/KiyiDesktop/Widgets"
+step gallery; gallery 01 && search; shot 02-search
+look NotificationCenter dump > "$out/02-search.txt" 2>&1; grep -o "$id.widgets:[a-z]*:[A-Za-z]*" "$out/02-search.txt" | sort -u
+look NotificationCenter show "$id.widgets:day:systemSmall"; sleep 1; shot 03-search-end
+step add; for item in 'study systemMedium' 'nova systemMedium' 'tasks systemMedium' 'limits systemMedium' 'day systemSmall' 'countdown systemSmall' 'nova systemSmall' 'study systemSmall' 'limits systemSmall' 'study systemLarge' 'day systemLarge'; do add $item; done
+shot 04-added; close; shot 05-desktop; look NotificationCenter dump > "$out/05-desktop.txt" 2>&1
+step 'buttons'; press 'CS 310'; shot 06-started; press Duraklat; shot 07-paused; press 'Sürdür'; press Tamamla; shot 08-resumed; cat "$diary"
+step 'behind a window'; open -a TextEdit; sleep 4; shot 09-behind; pkill -x TextEdit; osascript -e 'tell application "Finder" to activate'; sleep 2
+step 'an update in English'; install 2 --english; sleep 3; killall chronod; sleep 9; shot 10-english; look NotificationCenter dump > "$out/10-english.txt" 2>&1; grep -ciE 'Today|Resume|Pause' "$out/10-english.txt"
+step 'without Orbit'; pkill -x Orbit; sleep 1; press Pause; shot 11-closed
+step 'a downloaded app, already allowed'
+xattr -r -w com.apple.quarantine "00c1;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$installed"; "$register" -f -R "$installed"; killall chronod; sleep 2; open "$installed"; sleep 8; pgrep -lx Orbit || echo 'does not run'
+gallery 12 && search; shot 12-downloaded; look NotificationCenter dump 2>&1 | grep -o "$id.widgets:[a-z]*:[A-Za-z]*" | sort -u | wc -l; close
+step system; log show --last 9m --style compact --predicate '(process == "chronod" OR process == "OrbitWidgets" OR process == "linkd" OR process == "sandboxd" OR process == "kernel") AND eventMessage CONTAINS[c] "kiyi"' 2>/dev/null | cut -c1-420 > "$out/system.log"
+grep -iE 'deny|denied|crash|exceeded|fail' "$out/system.log" | head -30; ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i orbit
+pkill -x Orbit
 true

@@ -27,17 +27,18 @@ final class CardGuideTests: XCTestCase {
         }
     }
 
-    /// One session of the guide: 25 minutes at 00:19 with an event at 01:14.
+    /// One session of the guide: 25 minutes at 14:19 with an event at 15:14.
     @MainActor func testNovaPictures() throws {
-        let night = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 0, minute: 19, second: 3)))
+        let afternoon = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 14, minute: 19)))
         @MainActor func scenario() -> GapWindowTests.Scenario {
-            let s = GapWindowTests.Scenario(night)
+            let s = GapWindowTests.Scenario(afternoon)
             for (days, topic) in [(4.0, "CS 301"), (3, "CS 310"), (2, "Bitirme projesi"), (1, "Lineer cebir")] {
                 let id = UUID(), start = s.now - days * 86400
                 s.desk.focus.archive.sessions[id] = FocusEntry(id: id, widget: id, label: topic, started: start,
                                                                spans: [.init(start: start, end: start + 3000)], completed: true)
             }
             s.busy(55)
+            s.advance(3)
             return s
         }
         @MainActor func draw(_ name: String, _ s: GapWindowTests.Scenario, naming: Bool = false, typed: String = "") throws {
@@ -72,7 +73,9 @@ final class CardGuideTests: XCTestCase {
             s.update()
             let request = try XCTUnwrap(s.desk.beginEndingGap(s.tile))
             XCTAssertTrue(s.desk.confirmEndGap(s.tile, request: request))
+            s.desk.hasStarted = true
             try draw("boslugum-erken" + ending, s)
+            s.desk.hasStarted = false
         }
     }
 
@@ -80,7 +83,7 @@ final class CardGuideTests: XCTestCase {
     @MainActor func testStudyPictures() throws {
         try inBothLanguages { ending in
             let base = StudyWeekCard.sample
-            func card(hours: Bool = false, chosen: String? = nil) -> StudyWeekCard {
+            @MainActor func card(hours: Bool = false, chosen: String? = nil) -> StudyWeekCard {
                 .init(now: base.now, archive: base.archive, live: [], desk: nil, chosen: chosen, showsHours: hours)
             }
             try save("04-bugunku-calisma" + ending, WidgetSize.square.size, card())

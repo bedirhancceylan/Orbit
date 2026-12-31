@@ -17,6 +17,8 @@ ditto -x -k "$work/old.zip" "$work/old" && mv "$work/old/Orbit.app" "$app"
 build(){ plutil -extract CFBundleVersion raw "$app/Contents/Info.plist" 2>/dev/null; }
 sw_vers; echo "installed build $(build)"; codesign -dvv "$app" 2>&1 | grep -E 'Signature|TeamIdentifier|CDHash='
 data="$HOME/Library/Application Support/KiyiDesktop"
+# This Mac belongs to nobody, so it stays out of the count of active installations.
+defaults write local.kiyi.desktop Orbit.Active.Declined -bool true
 if [[ $2 == remembered ]]; then
     # The state after "Remember me": the item belongs to the old build only.
     chain="$HOME/Library/Keychains/rehearsal.keychain-db"

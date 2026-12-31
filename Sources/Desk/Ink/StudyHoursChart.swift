@@ -8,6 +8,7 @@ struct StudyHoursChart: View {
     let now: Date
     var palette = StudyPalette()
     var chosen: String?
+    var single = false
     var still = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered: Int?
@@ -18,7 +19,7 @@ struct StudyHoursChart: View {
 
     static func range(_ hour: StudyHour, calendar: Calendar) -> String {
         let format = OrbitFormat.current
-        return format.time(hour.start, zone: calendar.timeZone) + " – " + format.time(hour.end, zone: calendar.timeZone)
+        return format.range(hour.start, hour.end, zone: calendar.timeZone)
     }
 
     /// Short marks at midnight, morning, noon and evening.
@@ -59,7 +60,7 @@ struct StudyHoursChart: View {
                 }
             }
             if let hovered, hours.indices.contains(hovered) {
-                StudyBubble(text: Self.range(hours[hovered], calendar: calendar) + " · " + value(hours[hovered]),
+                StudyBubble(parts: Self.brief(hours[hovered], calendar: calendar),
                             center: step * (CGFloat(hovered) + 0.5))
             }
         }
@@ -67,15 +68,30 @@ struct StudyHoursChart: View {
         .onAppear { grown = true }
     }
 
-    private func value(_ hour: StudyHour) -> String {
+    /// Every topic of the hour, and all timers if there were others.
+    static func value(_ hour: StudyHour) -> String {
         if hour.future { return orbitText("Henüz başlamadı", "Upcoming") }
         let shares = StudyShare.of(hour.pieces)
-        if shares.contains(where: { $0.topic != nil }) {
-            return shares.map { StudyTopic.title($0.topic) + " " + StudyTime.text($0.seconds) }.joined(separator: " · ")
-        }
-        let study = StudyTime.text(hour.study)
+        let study = shares.contains { $0.topic != nil }
+            ? shares.map { StudyTopic.title($0.topic) + " " + StudyTime.text($0.seconds) }.joined(separator: " · ") : StudyTime.text(hour.study)
         guard let total = hour.total, total - hour.study >= 1 else { return study }
         return study + orbitText(" · tüm sayaçlar ", " · all timers ") + StudyTime.text(total)
+    }
+    /// What the bubble has room for. The two longest topics keep their names,
+    /// VoiceOver reads the whole hour.
+    static func brief(_ hour: StudyHour, calendar: Calendar) -> [StudyBubble.Part] {
+        let shares = StudyShare.of(hour.pieces), span = range(hour, calendar: calendar)
+        guard !hour.future, shares.contains(where: { $0.topic != nil }) else { return [.figure(span + " · " + value(hour))] }
+        let longest = Set(shares.sorted { $0.seconds > $1.seconds }.prefix(2).map(\.id))
+        var parts: [StudyBubble.Part] = [.figure(span.replacingOccurrences(of: ":00", with: "").replacingOccurrences(of: " – ", with: "–"))]
+        for share in shares where longest.contains(share.id) {
+            parts += [.figure(" · "), .name(StudyTopic.title(share.topic)), .figure(" " + StudyTime.short(share.seconds))]
+        }
+        if shares.count > longest.count { parts.append(.figure(" · +\(shares.count - longest.count)")) }
+        else if shares.count == 1, let total = hour.total, total - hour.study >= 1 {
+            parts.append(.figure(orbitText(" · tüm sayaçlar ", " · all timers ") + StudyTime.short(total)))
+        }
+        return parts
     }
 
     private func column(_ index: Int) -> some View {
@@ -86,15 +102,14 @@ struct StudyHoursChart: View {
             Color.clear
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.white.opacity(hour.future ? 0.025 : 0.06))
                 .frame(height: Self.plot)
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(LinearGradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0x8E77E0)], startPoint: .top, endPoint: .bottom))
-                .frame(height: height(total)).animation(motion, value: height(total))
-            // The parts of an hour stand in the order in which they happened.
-            StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: chosen == nil ? 0 : 1)
-                .frame(height: height(hour.study))
+            // The parts of an hour stand in the order in which they happened, with
+            // the other counters above them, like on the bars of the week.
+            StudyStack(parts: StudyPart.of(hour.pieces, palette: palette, chosen: chosen), focus: single ? 1 : 0,
+                       others: total > 0 ? 1 - hour.study / total : 0)
+                .frame(height: height(total))
                 .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .animation(motion, value: height(hour.study))
-                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: chosen)
+                .animation(motion, value: height(total))
+                .animation(reduced || still ? nil : .easeOut(duration: 0.18), value: single)
         }
         .padding(.horizontal, 1.25)
         .frame(width: step, height: Self.top + Self.plot)
@@ -105,15 +120,19 @@ struct StudyHoursChart: View {
         }
         .accessibilityElement()
         .accessibilityLabel(Self.range(hour, calendar: calendar))
-        .accessibilityValue(value(hour))
+        .accessibilityValue(Self.value(hour))
         .accessibilityHidden(hour.future)
     }
 }
 
 /// The reading under the pointer. It stays inside the chart and never moves
-/// anything else.
+/// anything else. A long name gives way, a figure is never cut.
 struct StudyBubble: View {
-    let text: String
+    enum Part: Equatable {
+        case name(String), figure(String)
+        var text: String { switch self { case .name(let text), .figure(let text): return text } }
+    }
+    let parts: [Part]
     var mark: StudyDot?
     let center: CGFloat
     @State private var width: CGFloat = 0
@@ -122,7 +141,16 @@ struct StudyBubble: View {
         let room = StudyWeekChart.size.width
         HStack(spacing: 5) {
             mark
-            Snug(limit: room - 34) { Text(text).lineLimit(1).truncationMode(.middle) }
+            Snug(limit: room - (mark == nil ? 16 : 34)) {
+                HStack(spacing: 0) {
+                    ForEach(parts.indices, id: \.self) { index in
+                        switch parts[index] {
+                        case .name(let text): Text(verbatim: text).lineLimit(1).truncationMode(.tail)
+                        case .figure(let text): Text(verbatim: text).lineLimit(1).fixedSize().layoutPriority(1)
+                        }
+                    }
+                }
+            }
         }.font(.system(size: 11.5, weight: .semibold)).monospacedDigit().fixedSize()
             .foregroundStyle(Color.rgb(0x0B1020)).padding(.horizontal, 8).frame(height: 19)
             .background(Color.rgb(0xE4F3FF), in: Capsule())
