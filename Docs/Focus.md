@@ -16,9 +16,9 @@ Klasik sayaç, işlem açıkken uyku dahil geçen süreyi Swift ContinuousClock 
 
 ## Konular ve geçmiş
 
-Girdiğin konu, kartla birlikte saklanır. Çalışmaya başladığında turun kaydına yazılır.
+Girdiğin konu, kartla birlikte saklanır. Çalışmaya başladığında turun kaydına yazılır. Nova’da konu yazmak isteğe bağlıdır. Ad vermediğin süre geçmişte ve grafikte **Sınıflandırılmamış** görünür.
 
-Tur sürerken yeni konuyu yazıp Enter’a bas. O ana kadar çalıştığın süre önceki konuda kalır. Sonraki süre yeni konuya eklenir. Tur duraklatılmışsa yeni konuya süre eklenmesi çalışmaya devam ettiğinde başlar. Molada veya tur bittikten sonra yazdığın konu bir sonraki çalışma için geçerlidir. Sayacı sıfırlaman gerekmez.
+Tur sürerken yeni konuyu yazıp Enter’a bas. O ana kadar çalıştığın süre önceki konuda kalır. Sonraki süre yeni konuya eklenir. Tur duraklatılmışsa yeni konuya süre eklenmesi çalışmaya devam ettiğinde başlar. Molada veya tur bittikten sonra yazdığın konu bir sonraki çalışma için geçerlidir. Sayacı sıfırlaman gerekmez. Nova’da ise biten turun başlığındaki etiket o tura ad verir.
 
 Örneğin 25 dakikalık tek turda 10 dakika Fizik, 5 dakika Matematik ve 10 dakika Kimya çalışabilirsin. Arada iki dakika duraklatsan da toplam çalışma süren 25 dakika kalır.
 
@@ -26,13 +26,19 @@ Tur sürerken yeni konuyu yazıp Enter’a bas. O ana kadar çalıştığın sü
 
 Kataloğun solundaki **Günlük çalışma** bölümüne gir. Dar pencerede **… → Günlük çalışma** kullan. Orbit menüsü, Hub, Çalışıyorum kartının **Bugün** göstergesi ve Ders Odak ayarlarındaki **Geçmiş** düğmesi de aynı pencereyi açar. Grafikte günlere tıkla, oklarla birer gün gez veya tarihe basıp takvimden istediğin günü seç. **Bugün** son yedi güne geri döner.
 
-- **Konular** aynı konuya ait turları toplar. Büyük/küçük harf ve fazladan boşluk farkları gruplamayı etkilemez. Günlük satırlar saat, dakika, saniye biçimindedir. Gece yarısını geçen süreler günlere bölünür.
-- **Oturumlar** seçili günle kesişen turları listeler. Tek konulu bir turda kalemle konuyu veya süreyi düzelt ve **Kaydet** seç. Devam eden çalışma için kartın konu alanını kullan.
+- **Konular** aynı konuya ait turları toplar. Büyük/küçük harf ve fazladan boşluk farkları gruplamayı etkilemez. Büyük harfler Türkçede ve İngilizcede farklı yazıldığı için I, ı, İ ve i aynı harf sayılır. Bunun dışındaki her fark ayrı konudur. **CS 301** ile **CS301** iki satırda görünür. Günlük satırlar saat, dakika, saniye biçimindedir. Gece yarısını geçen süreler günlere bölünür.
+- **Oturumlar** seçili günle kesişen turları listeler. Tek konulu bir turda kalemle konuyu veya süreyi düzelt ve **Kaydet** seç. Konu alanını boşaltırsan tur sınıflandırılmamış olur. Devam eden çalışma için kartın konu alanını kullan.
 - Birden fazla konuyla çalıştıysan turun yanındaki oku seç. Bir bölümün adını değiştirdiğinde diğer bölümlerin adı ve süresi korunur. **Süreyi değiştir** ile turu sonundan kısaltabilirsin. **Devam** ile hangi bölümlerin kısalacağını veya silineceğini incele. Son adımda onaylayana kadar kayıt aynı kalır.
 - Örneğin 15 dakika Matematik ve ardından 10 dakika Kimya çalıştın. Toplamı 12 dakikaya indirirsen yalnız 12 dakika Matematik kalır. Düzenleme, gece yarısını geçen bir turun iki güne yayılan tüm bölümlerini kapsar.
 - Konular, gün dökümü ve oturum geçmişi bu Mac’te kalır. [Yakınlar](Showcase/cards/yakinlar.md) ile hesap açmadan çalışma veya mola durumunu paylaşabilirsin. [Özel sunucu hesabında](Accounts.md) paylaşımı açarsan onayladığın arkadaşların bugünkü toplam süreni de görür.
 
 [Haftalık çalışma grafiğini incele](Showcase/cards/04-bugunku-calisma.md)
+
+### Konuların renkleri
+
+Bir konu ilk çalıştığın an bir renk alır ve onu korur. Kart, geçmiş penceresi ve Nova aynı rengi kullanır. Konusuz süre mavidir. Renk kayıtlara yazılmaz, her açılışta geçmişinden yeniden bulunur. Bu yüzden eski bir turun konusunu geçmişte değiştirirsen renkler yeniden dağılabilir.
+
+Sekiz renk var. Dokuzuncu konudan itibaren aynı renkler çerçeve olarak kullanılır, böylece on altı konu birbirinden ayrılır. Yeni konu, boş olan veya iki aydır çalışmadığın bir konudan kalan ilk rengi alır. Hepsi doluysa en uzun süredir çalışmadığın konununkini alır. Eski konuya dönersen o da yeni bir renk alır. Renk tek başına bilgi taşımaz, adını ve süresini her zaman yazıyla da görürsün.
 
 ### Tek turda üç konu
 

@@ -8,14 +8,16 @@ enum StudyTopic {
         let value=clean(text)
         return value.isEmpty ? orbitText("Odak","Focus") : value
     }
+    /// Capital letters never make another topic. A capital I belongs to ı in
+    /// Turkish and to i in English, so all four letters share one key.
     static func key(_ name:String) -> String {
-        name.replacingOccurrences(of:"İ",with:"i").folding(options:.caseInsensitive,locale:nil)
+        name.replacingOccurrences(of:"İ",with:"i").replacingOccurrences(of:"ı",with:"i").folding(options:.caseInsensitive,locale:nil)
     }
     static func grouped(_ values:[String:Double]) -> [String:Double] {
         // Keep a deterministic spelling even when an older archive mixes case.
         var display=[String:String](), result=[String:Double]()
         for raw in values.keys.sorted() {
-            let label=name(raw), id=key(label)
+            let label=shown(raw), id=key(label)
             if display[id]==nil {display[id]=label}
             result[display[id] ?? label,default:0] += values[raw] ?? 0
         }
@@ -77,10 +79,15 @@ extension FocusStore {
     func recentTopics() -> [String] {
         if let cached=recentNames {return cached}
         var newest=[String:(Date,String)]()
+        // A long history repeats few names.
+        var known=[String:(key:String,name:String)?]()
         func include(_ label:String,at time:Date) {
-            let name=StudyTopic.clean(label)
-            let key=StudyTopic.key(name)
-            guard !name.isEmpty,key != "odak",key != "focus" else{return}
+            let topic=known[label] ?? {
+                let made=StudyTopic.named(label).map{(key:StudyTopic.key($0),name:$0)}
+                known[label] = .some(made)
+                return made
+            }()
+            guard let (key,name)=topic else{return}
             if let last=newest[key],last.0>time || (last.0==time && last.1<=name) {return}
             newest[key]=(time,name)
         }

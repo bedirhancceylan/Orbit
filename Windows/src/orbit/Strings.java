@@ -10,6 +10,7 @@ final class Strings {
     static {
         Map<String,String> labels=new HashMap<>();
         labels.put("%.1f GiB boş","%.1f GiB free");
+        labels.put("%d konu","%d topics");
         labels.put("%d gün %02d:%02d:%02d","%d days %02d:%02d:%02d");
         labels.put("+ Bardak","+ Glass");
         labels.put("+ Ekle","+ Add");
@@ -17,6 +18,7 @@ final class Strings {
         labels.put(", seçili",", selected");
         labels.put("1 EUR karşılığı","1 EUR equals");
         labels.put("1 ile 40 arasında tam sayı gir.","Enter a whole number from 1 to 40.");
+        labels.put("1 konu","1 topic");
         labels.put("1 sn – 24 sa","1 s – 24 h");
         labels.put("10 saniye","10 seconds");
         labels.put("1–1440 dakika","1–1440 minutes");
@@ -115,6 +117,7 @@ final class Strings {
         labels.put("Bu aya bir harcama ekle","Add this month’s first expense");
         labels.put("Bu ekranda yeterli boş alan yok.","There isn’t enough space on this display.");
         labels.put("Bu gün için kayıt yok","No entries on this date");
+        labels.put("Bu ad konusuz sayılır.","This name counts as no topic.");
         labels.put("Oturum","Session");
         labels.put("· haftalık","· weekly");
         labels.put("Orbit’in Claude bağlantısı kesilsin mi?","Disconnect Claude from Orbit?");
@@ -132,6 +135,7 @@ final class Strings {
         labels.put("Bu konum açılsın mı?","Open this location?");
         labels.put("Bu öğeler zaten rafta.","Already on the shelf.");
         labels.put("Bugün","Today");
+        labels.put("Bundan sonrasını konusuz say","No topic from this moment on");
         labels.put("Bugün için kısa notlar","Notes for today");
         labels.put("Bugün ·","Today ·");
         labels.put("Büyüt","Maximize");
@@ -153,12 +157,14 @@ final class Strings {
         labels.put("Ders","Study");
         labels.put("Ders notları.pdf","Lecture notes.pdf");
         labels.put("Ders odağı","Study focus");
+        labels.put("Ders odağını başlatınca burada görünür.","Start Study focus and it shows up here.");
         labels.put("Ders programını güncelle","Update study schedule");
         labels.put("Devam et","Resume");
         labels.put("Dijital","Digital");
         labels.put("Dijital saat","Digital clock");
         labels.put("Dil","Language");
         labels.put("Dinle","Listen");
+        labels.put("Diğer konular","More topics");
         labels.put("Disk","Drive");
         labels.put("Disk C:","Drive C:");
         labels.put("Disk kullanımı","Disk usage");
@@ -298,9 +304,12 @@ final class Strings {
         labels.put("Kodumu paylaş","Share my code");
         labels.put("Komut uygulanamadı","Command unavailable");
         labels.put("Konu","Topic");
+        labels.put("Konu:","Topic:");
         labels.put("Konu ve süre gitmez.","Topics and durations stay private.");
+        labels.put("Konu ekle","Add topic");
         labels.put("Konum bulunamadı veya erişilemiyor.","Location unavailable.");
         labels.put("Konumu kilitle","Lock position");
+        labels.put("Konusuz","No topic");
         labels.put("Konuya göre günlük çalışma","Daily study by topic");
         labels.put("Konuyu 80 karaktere indir","Shorten the topic to 80 characters");
         labels.put("Kopyala","Copy");
@@ -335,6 +344,7 @@ final class Strings {
         labels.put("Molada","On a break");
         labels.put("Müzik","Now playing");
         labels.put("Nefes","Breathing");
+        labels.put("Ne için çalıştığını yaz","Say what this time is for");
         labels.put("Neler paylaşılır?","What is shared?");
         labels.put("Nem","Humidity");
         labels.put("Net süre","Net time");
@@ -425,10 +435,10 @@ final class Strings {
         labels.put("Son durum karşı tarafta kısa süre görünebilir.","Your last status may remain visible briefly.");
         labels.put("Son gönderim","Last sent");
         labels.put("Son hareketi geri al · Ctrl+Z","Undo move · Ctrl+Z");
-        labels.put("Son konular","Recent topics");
         labels.put("Sonraki","Next");
         labels.put("Sonraki ay","Next month");
         labels.put("Sonraki aşamaya geç","Skip to next stage");
+        labels.put("Sonraki gün","Next day");
         labels.put("Sonucu kopyala","Copy result");
         labels.put("Sonuç","Result");
         labels.put("Sonuçlar","Results");
@@ -452,9 +462,11 @@ final class Strings {
         labels.put("Bu karttaki doğrulanamayan tur silinecek. Kayıtlı geçmişin korunur.","The unverified session on this card will be deleted. Your saved history stays.");
         labels.put("Süre kaydedilemedi. Tekrar dene.","Can’t save time. Retry.");
         labels.put("Süre, etiket ve alarm sesi","Duration, label and alarm");
+        labels.put("Süre, konu ve alarm sesi","Duration, topic and alarm");
         labels.put("Sıfırla","Reset");
         labels.put("Sık kullandığın uygulamaları seç","Choose your favorite apps");
         labels.put("Sığdır","Fit");
+        labels.put("Sınıflandırılmamış","Unclassified");
         labels.put("Tahmin için bir şehir seç","Choose a city");
         labels.put("Takvim","Calendar");
         labels.put("Tam sayı gir","Enter whole minutes");
@@ -467,7 +479,6 @@ final class Strings {
         labels.put("Tekrar dene","Retry");
         labels.put("Toplam","Total");
         labels.put("Toplam %.1f GiB","Total %.1f GiB");
-        labels.put("Toplam süre","Total time");
         labels.put("Toplu seç","Multi-select");
         labels.put("Kart işlemleri","Card actions");
         labels.put("Tur","Lap");
@@ -503,6 +514,7 @@ final class Strings {
         labels.put("Yağış","Rain");
         labels.put("Yeni ayı kontrol et ve tekrar ekle","Check month and add again");
         labels.put("Yeni görev","New task");
+        labels.put("Yeni konu, kendi rengini alır.","A new topic gets its own color.");
         labels.put("Yeni yıl","New year");
         labels.put("Yeniden yükle","Reload");
         labels.put("Yenile","Refresh");
@@ -529,6 +541,7 @@ final class Strings {
         labels.put("cm / inç","cm / in");
         labels.put("dakika","minutes");
         labels.put("dk","min");
+        labels.put("sa","h");
         labels.put("dk ▾","min ▾");
         labels.put("düşüldü","excluded");
         labels.put("eklendi. Ayarlar için karta sağ tıkla.","added. Right-click to edit.");
@@ -544,8 +557,6 @@ final class Strings {
         labels.put("km/sa","km/h");
         labels.put("km/sa / m/sn","km/h / m/s");
         labels.put("kodla","encode");
-        labels.put("konu toplamı","topic total");
-        labels.put("konu •","topics •");
         labels.put("limitlerin","limits");
         labels.put("ortak","overlap");
         labels.put("saat","hours");
@@ -563,6 +574,7 @@ final class Strings {
         labels.put("Çalışan herhangi bir sayaç, kronometre veya odak turu durumunu paylaşır.","Any running timer, stopwatch or focus session shares your status.");
         labels.put("Çalışma alanı","Workspace");
         labels.put("Çalışma alanı açılamadı.","Couldn’t open workspace.");
+        labels.put("Son sürümü indir","Download the latest version");
         labels.put("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et.","Couldn’t open workspace. Existing files are safe. Check your local application data folder.");
         labels.put("Çalışma geçmişi kaydedilemedi.","Couldn’t save study history.");
         labels.put("Çalışma konusu","Study topic");
@@ -579,6 +591,7 @@ final class Strings {
         labels.put("Ölçüm alınamadı","No reading");
         labels.put("Önceki","Previous");
         labels.put("Önceki ay","Previous month");
+        labels.put("Önceki gün","Previous day");
         labels.put("Önceki konum dolu veya kart kilitli.","The previous position is occupied or this card is locked.");
         labels.put("Önizleme","Preview");
         labels.put("çöz","decode");
