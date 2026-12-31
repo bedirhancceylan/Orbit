@@ -86,7 +86,7 @@ extension Desktop {
             guard let screen=preferredDisplay else{message=orbitText("Ekran bulunamadı","No display found");return}
             board.current.initialized=true
             let starters=current.type.starters
-            let boxes=Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects,ids:starters.map{$0.0})
+            let boxes=Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:reservedPlaces,ids:starters.map{$0.0})
             for (i,pair) in starters.enumerated() {
                 let id=pair.0
                 var row=id.record(style:defaultStyle,scale:boxes.indices.contains(i) ? boxes[i].2 : defaultScale)
@@ -132,7 +132,7 @@ extension Desktop {
         capture()
         var p=current
         p.display=display.displayKey
-        var occupied=iconProtection.rects
+        var occupied=reservedPlaces
         let exposed=p.exposed
         let fixed=Set(exposed.filter{ id in item(id).map(positionLocked) == true })
         for id in fixed {
@@ -210,7 +210,7 @@ extension Desktop {
         guard let screen=preferredDisplay else{return nil}
         let area=screen.visibleFrame,size=tile.windowSize
         let preferred=point ?? CGPoint(x:area.minX+16,y:area.maxY-size.height-16)
-        var boxes=iconProtection.rects
+        var boxes=reservedPlaces
         let ids=current.exposed
         for loc in current.placements where ids.contains(loc.id) && loc.id != tile.id {
             guard let t=item(loc.id) else{continue}
@@ -276,7 +276,7 @@ extension Desktop {
     func split(_ id:UUID) {
         guard writable,let tile=item(id),!tile.locked else{return}
         guard let screen=panels[stack(for:id)?.selected ?? id]?.screen ?? preferredDisplay else{return}
-        let boxes=iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints)
+        let boxes=reservedPlaces+panels.values.filter(\.canFit).flatMap(\.footprints)
         guard let point=FreePlacement(in:screen.visibleFrame,size:tile.windowSize,avoiding:boxes,
                                       density:screen.backingScaleFactor).nearest(to:tile.origin) else{noRoom();return}
         rememberLayout();board.current.unstack(id)
