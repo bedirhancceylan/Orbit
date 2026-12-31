@@ -82,7 +82,7 @@ enum CardSamples {
     31
     """
     static func reminders(now:Date = .now,calendar:Calendar = .current)->[WorkReminderItem] {
-        func due(_ day:Int,_ hour:Int?=nil,_ minute:Int?=nil)->DateComponents? {
+        func due(_ day:Int,_ hour:Int,_ minute:Int)->DateComponents? {
             calendar.date(byAdding:.day,value:day,to:now).map {
                 var parts=calendar.dateComponents([.year,.month,.day],from:$0)
                 parts.hour=hour
@@ -93,8 +93,7 @@ enum CardSamples {
         let list=orbitText("Kişisel","Personal")
         return [.init(id:"1",title:orbitText("Kitabı iade et","Return the book"),due:due(1,16,0),list:list,priority:1,readOnly:false),
                 .init(id:"2",title:orbitText("Çiçekleri sula","Water the plants"),due:due(1,18,30),list:list,priority:0,readOnly:false),
-                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false),
-                .init(id:"4",title:orbitText("Diş hekimini ara","Call the dentist"),due:due(6),list:list,priority:0,readOnly:false)]
+                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false)]
     }
     static var revenue:LocalRevenue {
         let calendar=Calendar(identifier:.gregorian)
@@ -154,8 +153,7 @@ enum CardSamples {
             result.feedTitle=orbitText("Kampüs Bülteni","Campus Bulletin")
             result.entries=[entry("Kış sergisi kapılarını açtı","Winter exhibit opens today",days:0),
                             entry("Yeni dönem takvimi","New term calendar",days:1),
-                            entry("Kütüphane saatleri","Library hours",days:3),
-                            entry("Spor salonu kayıtları açıldı","Gym sign-up opens",days:5)]
+                            entry("Kütüphane saatleri","Library hours",days:3)]
         }
         if let token=session.id {
             session.finish(token,kind:kind,response:result,error:nil,date:now,period:5)

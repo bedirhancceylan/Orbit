@@ -14,27 +14,32 @@ struct DevSourceTile:View {
         _session=State(initialValue:tile.showsExample ? CardSamples.source(tile.kind):.init())
     }
 
+    private var repository:Bool {tile.kind == .github || tile.kind == .pulls}
     private var web:Bool {tile.kind == .web}
     private var site:Bool {tile.kind == .uptime}
     private var title:String {
         switch tile.kind {
+        case .github:return orbitText("GitHub deposu","GitHub repository")
+        case .pulls:return orbitText("Açık PR’lar","Open pull requests")
         case .web:return orbitText("Web görünümü","Web view")
         case .uptime:return orbitText("Site yanıtı","Website response")
-        default:return ""
+        default:return orbitText("Haber akışı","News feed")
         }
     }
     private var action:String {
         switch tile.kind {
         case .web:return orbitText("Sayfayı yükle","Load page")
         case .uptime:return orbitText("İzlemeyi başlat","Start monitoring")
-        default:return ""
+        case .news:return orbitText("Akışı getir","Load feed")
+        default:return orbitText("Depoyu getir","Load repository")
         }
     }
     private var disclosure:String {
         switch tile.kind {
+        case .github,.pulls:return orbitText("Depo adı GitHub’a gönderilir.","The repository name is sent to GitHub.")
         case .web:return orbitText("Sayfa ve içerik sağlayıcıları IP adresini görebilir.","The page and its content providers can see your IP address.")
         case .uptime:return orbitText("Bu oturumda seçtiğin aralıkla HTTPS HEAD isteği gönderilir.","This session sends HTTPS HEAD requests at the selected interval.")
-        default:return ""
+        default:return orbitText("RSS veya Atom yayıncısı IP adresini görebilir.","The RSS or Atom publisher can see your IP address.")
         }
     }
 
@@ -43,7 +48,7 @@ struct DevSourceTile:View {
             if session.id==nil {setup}
             else {
                 HStack(spacing:7) {
-                    Text(host).workType(18,WorkInk.white,.bold)
+                    Text(repository ? session.source:host).workType(18,WorkInk.white,.bold)
                         .truncationMode(.middle).help(session.source)
                     Spacer(minLength:1)
                     if session.busy {ProgressView().controlSize(.small)}
@@ -58,6 +63,8 @@ struct DevSourceTile:View {
                     webFace(url,token:token)
                 } else if site {
                     DevSiteFace(history:session.history,period:period)
+                } else {
+                    DevReadout(kind:tile.kind,session:session)
                 }
                 Spacer(minLength:0)
             }
@@ -104,9 +111,10 @@ struct DevSourceTile:View {
                 WorkInputDrawing(kind:tile.kind,height:35)
             }
             Spacer(minLength:0)
-            Text(orbitText("Herkese açık adres","Public address")).workType(14,WorkInk.gray)
+            Text(repository ? orbitText("Herkese açık depo","Public repository"):
+                    orbitText("Herkese açık adres","Public address")).workType(14,WorkInk.gray)
             HStack(spacing:6) {
-                TextField(String("https://…"),text:$text)
+                TextField(repository ? orbitText("sahip/depo","owner/repository"):"https://…",text:$text)
                     .textFieldStyle(.roundedBorder).disableAutocorrection(true).widgetInput()
                 if tile.options["publicSource"] != nil {
                     WorkButton(orbitText("Adresi unut","Forget address"),symbol:"trash",iconOnly:true) {
@@ -153,7 +161,8 @@ struct DevSourceTile:View {
         guard !tile.isPreview,session.id==nil else{return}
         let value=text.trimmingCharacters(in:.whitespacesAndNewlines)
         do {
-            _=try DevService.endpoint(value)
+            if repository {_=try DevService.repoName(value)}
+            else {_=try DevService.endpoint(value)}
             tile.options["publicSource"]=value
             webError=nil
             validation=nil
@@ -213,6 +222,90 @@ struct DevSiteFace:View {
                     .workType(13,WorkInk.gray)
             }
         }
+    }
+}
+
+struct DevReadout:View {
+    let kind:Kind
+    let session:DevSession
+    private var format:OrbitFormat {OrbitFormat.current}
+    var body:some View {
+        VStack(alignment:.leading,spacing:9) {
+            if let issue=session.failure {problem(issue)}
+            if let result=session.result {
+                if let repo=result.repo {
+                    HStack(spacing:15) {
+                        Label(format.number(Double(repo.stargazers_count),grouping:true),systemImage:"star.fill")
+                            .workType(16,WorkInk.gold,.semibold).workReading(repo.stargazers_count)
+                        Label(format.number(Double(repo.forks_count),grouping:true),systemImage:"arrow.triangle.branch")
+                            .workType(16,WorkInk.ice,.semibold).workReading(repo.forks_count)
+                        Spacer(minLength:1)
+                        Text(repo.default_branch).workType(14,WorkInk.violet).truncationMode(.middle)
+                    }
+                } else if let issue=result.metadataError {
+                    problem(issue,prefix:orbitText("Özet","Summary"))
+                } else if let title=result.feedTitle {
+                    Text(title).workType(16,WorkInk.ice,.semibold)
+                }
+                if let issue=result.listError {
+                    problem(issue,prefix:orbitText("Liste","List"))
+                } else if result.entries.isEmpty {
+                    Text(kind == .pulls ? orbitText("Açık PR yok","No open PRs"):
+                            orbitText("İlk sayfada issue yok","No issues on the first page")).workType(15,WorkInk.gray)
+                } else {
+                    if session.comparison.compared,!session.comparison.added.isEmpty {
+                        Text(orbitText("Son bakıştan beri","Since last check")).workType(13,WorkInk.mint)
+                    }
+                    ScrollView {
+                        LazyVStack(alignment:.leading,spacing:7) {
+                            ForEach(Array(result.entries.enumerated()),id:\.offset){_,item in row(item)}
+                        }.padding(.trailing,5)
+                    }
+                }
+                if let date=session.updated {
+                    HStack {
+                        if kind != .news {Text(orbitText("İlk sayfa","First page")).workType(12,WorkInk.gray)}
+                        Spacer()
+                        Text(format.time(date,seconds:true)).workType(12,WorkInk.gray)
+                    }
+                }
+            }
+        }
+    }
+    @ViewBuilder private func row(_ item:DevEntry)->some View {
+        if let url=item.url {
+            Button {
+                guard session.result?.entries.contains(item)==true else{return}
+                NSWorkspace.shared.open(url)
+            } label:{fields(item)}
+                .buttonStyle(ClockPressure()).help(url.absoluteString)
+        } else {fields(item)}
+    }
+    private func fields(_ item:DevEntry)->some View {
+        VStack(alignment:.leading,spacing:4) {
+            HStack {
+                Text(item.title).font(.system(size:15,weight:.semibold)).lineLimit(2)
+                    .multilineTextAlignment(.leading).foregroundStyle(WorkInk.white)
+                    .workReading(item.title,numeric:false)
+                Spacer(minLength:4)
+                if item.url != nil {Image(systemName:"arrow.up.right").foregroundStyle(WorkInk.ice)}
+            }
+            if let caption=item.caption {
+                HStack {
+                    Text(caption).workType(13,WorkInk.gray).workReading(caption,numeric:false)
+                    if let id=item.stableID,session.comparison.added.contains(id) {
+                        Text(orbitText("Bu listede yeni","New to this list"))
+                            .workType(12,WorkInk.mint,.semibold).layoutPriority(1)
+                    }
+                }
+            }
+            Divider()
+        }.padding(.vertical,3).contentShape(Rectangle())
+    }
+    private func problem(_ error:DevFailure,prefix:String="")->some View {
+        Text((prefix.isEmpty ? "":prefix+" · ")+error.label)
+            .font(.system(size:13,weight:.medium)).foregroundStyle(WorkInk.ember)
+            .fixedSize(horizontal:false,vertical:true)
     }
 }
 
