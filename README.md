@@ -148,7 +148,7 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Clock.md"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="Docs/Showcase/assets/screens/kart-hareketi-m097.webp"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></picture></a><br>
+      <a href="Docs/Clock.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-m097.webp" width="352" alt="Ay evreleri — Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör."></a><br>
       <strong><a href="Docs/Clock.md">Ay evreleri</a></strong><br>
       Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör.
     </td>
