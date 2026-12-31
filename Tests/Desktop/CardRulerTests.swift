@@ -12,10 +12,10 @@ final class CardRulerTests: XCTestCase {
     }
     /// The picture of one window alone, with its transparency.
     @MainActor private func shot(_ window: NSWindow, radius: CGFloat, to url: URL) throws -> Shot {
-        // Some versions of macOS add the shadow to the picture although -o leaves it out.
-        let shadow = window.hasShadow
-        window.hasShadow = false
-        defer { window.hasShadow = shadow }
+        // The shadow is a window of its own that hangs on the card, and the picture would hold both.
+        let others = window.childWindows ?? []
+        others.forEach { window.removeChildWindow($0); $0.orderOut(nil) }
+        defer { others.forEach { window.addChildWindow($0, ordered: .below) } }
         RunLoop.main.run(until: .now + 0.05)
         let tool = Process()
         tool.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

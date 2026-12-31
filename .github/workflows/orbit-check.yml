@@ -56,9 +56,7 @@ jobs:
         timeout-minutes: 16
         env:
           ORBIT_RULER: ${{ runner.temp }}/sheets/ruler
-          ORBIT_SECOND_DISPLAY: ${{ runner.temp }}/second-display
         run: |
-          xcrun clang -fobjc-arc -Wno-everything -framework Foundation -framework CoreGraphics .github/measure/SecondDisplay.m -o "$ORBIT_SECOND_DISPLAY"
           bash .github/cards.sh 840 CardRulerTests
       - name: Read the Turkish words on every card
         if: always() && contains(github.event.head_commit.message, '[words]')
