@@ -19,6 +19,48 @@ struct StudyWeekScale: Equatable {
     }
 }
 
+/// The lines behind the bars stand on round values, and each one says which.
+struct StudyWeekGuides: Equatable {
+    struct Line: Equatable {
+        let seconds: Double
+        let y: CGFloat
+    }
+    /// Room for one line of small text.
+    static let room: CGFloat = 10
+    let lines: [Line]
+    /// Where the goal lies, and where its name stands beside it.
+    let goal: CGFloat?, name: CGFloat?
+
+    init(_ scale: StudyWeekScale, goal minutes: Int?, ground: CGFloat = StudyWeekChart.ground, tallest: CGFloat = StudyWeekChart.tallest) {
+        func height(_ seconds: Double) -> CGFloat { ground - tallest * seconds / scale.seconds }
+        // At most three lines, so two names always fit between them.
+        let steps: [Double] = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720]
+        let step = (steps.first { scale.seconds / 60 / $0 <= 3 } ?? 720) * 60
+        lines = stride(from: step, through: scale.seconds, by: step).map { Line(seconds: $0, y: height($0)) }
+        guard let minutes, Double(minutes * 60) <= scale.seconds else {
+            goal = nil
+            name = nil
+            return
+        }
+        let place = height(Double(minutes * 60))
+        goal = place
+        // The value of a line stays at its line. The name of the goal makes way for it.
+        guard let near = lines.map(\.y).min(by: { abs($0 - place) < abs($1 - place) }), abs(near - place) < Self.room else {
+            name = place
+            return
+        }
+        name = near + (place <= near ? -Self.room : Self.room)
+    }
+
+    func holdsGoal(_ line: Line) -> Bool { goal.map { abs($0 - line.y) < 0.5 } ?? false }
+
+    /// Round values only, so one short unit is enough.
+    static func text(_ seconds: Double) -> String {
+        let minutes = Int(seconds / 60)
+        return minutes < 60 ? OrbitFormat.current.minutes(minutes) : "\(minutes / 60) " + orbitText("sa", "h")
+    }
+}
+
 struct StudyWeekLevel: Equatable {
     var study: Double
     var total: Double
@@ -42,8 +84,11 @@ enum StudyWeekMotion {
 @MainActor
 struct StudyWeekChart: View {
     nonisolated static let size = CGSize(width: 284, height: 118)
-    /// The line that the bars stand on, and the tallest bar above it.
-    nonisolated static let ground: CGFloat = 78, tallest: CGFloat = 66
+    /// The line that the bars stand on, and the tallest bar above it. The name of
+    /// the goal fits above the highest line.
+    nonisolated static let ground: CGFloat = 78, tallest: CGFloat = 62
+    /// The values of the lines stand left of the days.
+    nonisolated static let gutter: CGFloat = 40, step = (size.width - gutter) / 7
     let page: StudyPage
     let selection: Date
     var palette = StudyPalette()
@@ -197,6 +242,7 @@ struct StudyWeekChart: View {
                     }
                 }
             }
+            .padding(.leading, Self.gutter)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .clipped()
@@ -206,7 +252,7 @@ struct StudyWeekChart: View {
                 let piece = height.flatMap { Self.piece(at: $0, of: day, scale: scale) }
                 StudyBubble(parts: piece.map { Self.brief($0, zone: zone) } ?? [.figure(Self.brief(day, zone: zone))],
                             mark: piece.map { StudyDot(slot: palette[$0.topic], size: 7) },
-                            center: Self.size.width / 7 * (CGFloat(hovered) + 0.5)).offset(y: -9)
+                            center: Self.gutter + Self.step * (CGFloat(hovered) + 0.5)).offset(y: -9)
             }
         }
         // Keep the native drag-exclusion marker behind the SwiftUI surface;
@@ -243,10 +289,17 @@ private struct StudyWeekPlot: View {
     let reduced: Bool
     let increasedContrast: Bool
 
-    private let step = StudyWeekChart.size.width / 7
-    private let ice = Color.rgb(0x96DAFF)
+    private let step = StudyWeekChart.step, gutter = StudyWeekChart.gutter
+    private let ice = Color.rgb(0x96DAFF), mint = Color.rgb(0x77EAD2)
+
+    private func mark(_ text: String, _ color: Color, at y: CGFloat, weight: Font.Weight = .medium) -> some View {
+        Text(verbatim: text).font(.system(size: 11, weight: weight)).foregroundStyle(color)
+            .lineLimit(1).minimumScaleFactor(0.85)
+            .frame(width: gutter - 3, alignment: .trailing).position(x: (gutter - 3) / 2, y: y)
+    }
 
     var body: some View {
+        let guides = StudyWeekGuides(scale, goal: page.goal)
         ZStack(alignment: .topLeading) {
             let outline = RoundedRectangle(cornerRadius: 14, style: .continuous)
             outline.fill(LinearGradient(colors: [ice.opacity(0.07), ice.opacity(0.19)],
@@ -257,28 +310,34 @@ private struct StudyWeekPlot: View {
                                          lineWidth: increasedContrast ? 2 : 1.25)
                 }
                 .frame(width: step - 4, height: StudyWeekChart.size.height - 2)
-                .offset(x: step * Double(selected) + 2, y: 1)
+                .offset(x: gutter + step * Double(selected) + 2, y: 1)
                 .animation(StudyWeekMotion.curve(StudyWeekMotion.slide, reduced: reduced), value: selected)
 
             Canvas { context, size in
-                let ground = StudyWeekChart.ground, tallest = StudyWeekChart.tallest
-                for y in [ground - tallest, ground - tallest * 2 / 3, ground - tallest / 3, ground] {
+                let ground = StudyWeekChart.ground
+                for y in guides.lines.map(\.y) + [ground] {
                     var guide = Path()
-                    guide.move(to: CGPoint(x: 5, y: y))
+                    guide.move(to: CGPoint(x: gutter + 1, y: y))
                     guide.addLine(to: CGPoint(x: size.width - 5, y: y))
                     let solid = y == ground
                     context.stroke(guide, with: .color(.white.opacity(solid ? 0.21 : 0.14)),
                                    style: StrokeStyle(lineWidth: solid ? 0.75 : 1, lineCap: .round,
                                                       dash: solid ? [] : [1, 4]))
                 }
-                if let goal = page.goal, Double(goal * 60) <= scale.seconds {
-                    let y = ground - tallest * Double(goal * 60) / scale.seconds
+                if let y = guides.goal {
                     var line = Path()
-                    line.move(to: CGPoint(x: 3, y: y))
+                    line.move(to: CGPoint(x: gutter + 1, y: y))
                     line.addLine(to: CGPoint(x: size.width - 3, y: y))
-                    context.stroke(line, with: .color(Color.rgb(0x77EAD2).opacity(increasedContrast ? 1 : 0.75)),
+                    context.stroke(line, with: .color(mint.opacity(increasedContrast ? 1 : 0.75)),
                                    style: .init(lineWidth: 1.25, lineCap: .round, dash: [5, 4]))
                 }
+            }
+            ForEach(guides.lines, id: \.seconds) { line in
+                // A goal on the line shares its color with the value, so the two read as one.
+                mark(StudyWeekGuides.text(line.seconds), guides.holdsGoal(line) ? mint : Color.rgb(0xA7AFBF), at: line.y)
+            }
+            if let name = guides.name {
+                mark(orbitText("Hedef", "Goal"), mint, at: name, weight: .semibold)
             }
             HStack(spacing: 0) {
                 ForEach(page.days.indices, id: \.self) { index in
@@ -309,7 +368,7 @@ private struct StudyWeekPlot: View {
                     }
                     .frame(width: step, height: StudyWeekChart.size.height)
                 }
-            }
+            }.offset(x: gutter)
         }
         .frame(width: StudyWeekChart.size.width, height: StudyWeekChart.size.height)
     }
