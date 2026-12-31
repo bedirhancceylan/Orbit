@@ -20,7 +20,7 @@ Sorgu, kullanıcı bilgisi veya # içermeyen bir HTTPS adresi gir. Adres bu Mac�
 
 - **Site yanıtı** kartında adresi yaz, 1, 5 veya 15 dakikalık aralığı seç ve **Bağlan**’a tıkla. Kart HTTPS HEAD istekleriyle sitenin yanıt verip vermediğini ve son 24 aralıktaki yanıt sürelerini gösterir. İnce çizgiler kontrol yapılmayan aralıklardır. Bir çubuğun üzerine gelince o kontrolün saatini ve süresini okursun. Site yanıt vermezse son sağlam yanıtın saati alt satırda durur. **Kontrol edilemiyor**, sitenin bu yöntemi kabul etmediğini belirtir. Kare düğmeyle izlemeyi bitir.
 - **Haber akışı** kartında RSS veya Atom adresini gir ve **Akışı getir**’e tıkla. En fazla 40 başlık görürsün. Bağlantılar tarayıcıda açılır.
-- **Web görünümü** kartında **Sayfayı yükle**’ye tıkla. Ölçeği değiştirebilir ve sayfayı elle yenileyebilirsin. Komut dosyası gerektiren içerikler eksik görünebilir.
+- **Web görünümü** kartında **Sayfayı yükle**’ye tıkla. Sayfayı elle yenileyebilir, ölçeği üç nokta menüsünden değiştirebilirsin. Komut dosyası gerektiren içerikler eksik görünebilir.
 
 İstek gönderdiğinde site, yayıncı veya sayfanın içerik sağlayıcıları IP adresini görebilir.
 
