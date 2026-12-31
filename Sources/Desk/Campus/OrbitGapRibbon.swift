@@ -25,9 +25,6 @@ struct OrbitGapRibbon: View {
     var buffer: TimeInterval = 120
     var highlight: CGFloat = 0
     var early = false
-    /// What is painted. Moving bars leave out their own part.
-    enum Part: Sendable { case all, under, over }
-    var part = Part.all
 
     @Environment(\.accessibilityReduceMotion) private var systemReduce
 
@@ -60,7 +57,7 @@ struct OrbitGapRibbon: View {
             pressed: pressed, keyboardFocus: showsKeyboardFocus,
             early: state == .complete && early,
             finish: still || !active || state != .complete ? 0 : min(1, max(0, completion)),
-            highlight: highlight, buffer: buffer.isFinite ? max(0, buffer) : 0, part: part
+            highlight: highlight, buffer: buffer.isFinite ? max(0, buffer) : 0
         )
         Canvas(opaque: false, rendersAsynchronously: false) { graphics, _ in
             #if ORBIT_INK_QA
@@ -86,7 +83,6 @@ private struct OrbitGapSnapshot: Sendable {
     let finish: Double
     let highlight: CGFloat
     let buffer: Double
-    let part: OrbitGapRibbon.Part
 
     private func color(_ hex: Int, _ opacity: Double = 1) -> Color {
         Color(.sRGB, red: Double((hex >> 16) & 255) / 255,
@@ -106,23 +102,20 @@ private struct OrbitGapSnapshot: Sendable {
     func draw(in c: inout GraphicsContext) {
         let start = x(selection?.lowerBound ?? 0)
         let end = x(selection?.upperBound ?? 0)
-        if part != .over {
-            for i in 0...60 {
-                let mark = CGFloat(i) * 280 / 60
-                if i.isMultiple(of:15) {
-                    c.fill(shape(mark-0.56,7,1.12,30,0.55),with:.color(color(0x717784,0.83)))
-                } else if mark < start || mark > end || selection == nil {
-                    c.fill(disc(mark,22,1.32),with:.color(color(0x707780,0.87)))
-                }
-            }
-            if early && end > start { drawResult(from:start,to:end,in:&c) }
-            for interval in busy where !interval.isEmpty {
-                drawBusy(interval,in:&c)
+        for i in 0...60 {
+            let mark = CGFloat(i) * 280 / 60
+            if i.isMultiple(of:15) {
+                c.fill(shape(mark-0.56,7,1.12,30,0.55),with:.color(color(0x717784,0.83)))
+            } else if mark < start || mark > end || selection == nil {
+                c.fill(disc(mark,22,1.32),with:.color(color(0x707780,0.87)))
             }
         }
-        if part == .under { return }
+        if early && end > start { drawResult(from:start,to:end,in:&c) }
+        for interval in busy where !interval.isEmpty {
+            drawBusy(interval,in:&c)
+        }
         if !early && end > start {
-            if part == .all { drawSelection(from:start,to:end,in:&c) }
+            drawSelection(from:start,to:end,in:&c)
             for gap in gaps where !gap.isEmpty {
                 let a = x(gap.lowerBound), w = x(gap.upperBound) - a
                 guard w > 0 else { continue }
