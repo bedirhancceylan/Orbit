@@ -7,6 +7,7 @@ import Foundation
     private var observers:[UUID:([String], Receiver)]=[:]
     private var second:Int64=1_800_000_000
     private(set) var posted=0
+    private(set) var packets:[Packet]=[]
     var publishError:Error?
     var listenError:Error?
     var delayed=false
@@ -17,6 +18,12 @@ import Foundation
         if let publishError {throw publishError}
         if delayed {await withCheckedContinuation {held=$0}}
         posted+=1
+        packets.append(packet)
+        deliver(packet)
+    }
+
+    /// Also hands an old packet over again, with a new service time.
+    func deliver(_ packet:Packet) {
         second+=1
         for (topics,receive) in observers.values where topics.contains(packet.topic) {
             receive(.message(packet,time:second))

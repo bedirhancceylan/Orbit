@@ -24,7 +24,8 @@ final class Peers {
         Person(UUID id,String name,boolean sharing,int state){this(id,name,sharing,state,sharing,CLEAR,0,false);}
     }
     record View(List<Person> friends,String invitation,String code,boolean issuer,long end,
-                boolean online,String notice,int remaining,boolean unavailable,boolean reconnected){
+                boolean online,String notice,int remaining,boolean unavailable,boolean reconnected,
+                boolean unsaved){
         int allowed(){return (int)friends.stream().filter(Person::sharing).count();}
     }
     private static final class Contact {
@@ -84,6 +85,13 @@ final class Peers {
         }
     }
     static final String LOCAL_REMOVAL="Son durum karşı tarafta kısa süre görünebilir.";
+    static final String PAUSED="Kayıt yapılamıyor.\nPaylaşım, kayıt düzelene kadar herkes için durdu.";
+    static final String WITHHELD="Paylaşım durdu. Değişiklik henüz kaydedilemedi, yeniden deneniyor.\n"+
+        "Orbit kapansa bile paylaşım kapalı kalır.";
+    static final String EXPOSED="Paylaşım durdu ama disk hiçbir kaydı kabul etmiyor.\n"+
+        "Boş alanı kontrol et ve Orbit’i açık tut.\nŞimdi kapanırsa eski izin geri gelebilir.";
+    static final String RESTORED="Orbit son değişikliği kaydedemeden kapandı.\n"+
+        "Paylaşım herkes için kapalı. Kişileri kontrol et, istediğine yeniden aç.";
     private static final long LIFETIME=300_000L;
     private final List<Contact> people=new ArrayList<>();
     private final List<Long> attempts=new ArrayList<>();
@@ -96,6 +104,16 @@ final class Peers {
     private String notice="";
     private int state=CLEAR;
     private boolean online,failed,closing,protectedSession;
+    // Memory is ahead of the pair file. Withdrawals still leave at once, but no
+    // status does: a permission in the file must not outlive its withdrawal.
+    private boolean unsaved,withheld,exposed,restored;
+    private Set<UUID> stored=Set.of();
+    private int saveWait,saveStep;
+    private Set<UUID> permitted(){
+        var ids=new HashSet<UUID>();
+        for(Contact c:people)if(c.sharing)ids.add(c.id);
+        return ids;
+    }
     private long reconnectUntil,sampledAt,validUntil;
     // The UI samples at one-second intervals. An unattended gap cannot be
     // treated as a new sample when a socket reconnects or consent changes.
@@ -107,6 +125,7 @@ final class Peers {
     Peers(PeerStore store,Relay relay,LongSupplier clock,Consumer<View> render) {
         this.store=store;this.relay=relay;this.clock=clock;this.render=render;
         try{
+            withheld=store.withheld();
             Properties saved=store.read();
             last=Long.parseLong(saved.getProperty("last","0"));
             for(String t:saved.getProperty("use","").split(","))if(!t.isBlank())attempts.add(Long.parseLong(t));
@@ -117,10 +136,14 @@ final class Peers {
                     store.unwrap(saved.getProperty(id+".key")),Boolean.parseBoolean(saved.getProperty(id+".issuer")));
                 p.sharing=Boolean.parseBoolean(saved.getProperty(id+".share"));
                 p.approved=p.sharing||Boolean.parseBoolean(saved.getProperty(id+".approved"));
+                // The mark does not say who was withdrawn. A missing permission can be given again.
+                if(withheld)p.sharing=false;
                 p.seen=Long.parseLong(saved.getProperty(id+".seen","0"));
                 p.liveUntil=Math.min(clock.getAsLong()+LIFETIME,Long.parseLong(saved.getProperty(id+".until","0")));
                 people.add(p);
             }
+            stored=permitted();
+            if(withheld){restored=true;save();}
         }catch(Exception error){people.clear();block();}
         subscribe();update();
     }
@@ -145,8 +168,16 @@ final class Peers {
                 p.setProperty(c.id+".seen",String.valueOf(c.seen));
                 if(c.liveUntil>0)p.setProperty(c.id+".until",Long.toString(c.liveUntil));
             }
-            store.write(p);return true;
-        }catch(Exception error){block();update();return false;}
+            store.write(p);
+            stored=permitted();unsaved=withheld=exposed=false;
+            return true;
+        }catch(Exception error){
+            boolean revoked=withheld||exposed||!permitted().containsAll(stored);
+            withheld=revoked&&store.withhold();
+            exposed=revoked&&!withheld;
+            if(!unsaved){unsaved=true;saveStep=1;saveWait=1;}
+            update();return false;
+        }
     }
     static String clean(String value){
         String name=value.strip();
@@ -188,6 +219,9 @@ final class Peers {
             if(!ok&&p==pending){pending=null;subscribe();update();}
         });
     }
+    private String shown(){
+        return failed?notice:exposed?EXPOSED:withheld?WITHHELD:unsaved?PAUSED:restored?RESTORED:notice;
+    }
     private void update(){
         long now=clock.getAsLong();
         attempts.removeIf(t->now-t>=86400000L);
@@ -199,11 +233,11 @@ final class Peers {
         boolean issuer=pending!=null&&pending.issuer;
         View v=new View(list,issuer&&pending.in==null?"orbit1-"+format(pending.t):"",
             pending==null?"":pending.check,issuer,pending==null?0:expiry(pending.t),
-            online,notice,Math.max(0,212-attempts.size()),failed,online&&!protectedSession&&now<reconnectUntil);
+            online,shown(),Math.max(0,212-attempts.size()),failed,online&&!protectedSession&&now<reconnectUntil,unsaved);
         if(!v.equals(previous)){previous=v;render.accept(v);}
     }
     void begin(String invite,String name){
-        if(failed || pending!=null || people.size()>=3 || closing)return;
+        if(failed || pending!=null || people.size()>=3 || closing || unsaved&&!save())return;
         notice="";
         long now=clock.getAsLong();
         try{
@@ -234,14 +268,18 @@ final class Peers {
         try{
             people.add(new Contact(UUID.randomUUID(),p.alias,p.shared,p.issuer));
             pending=null;notice="Eklendi. Durumunu paylaşmak için paylaşımı aç.";
-            if(save())subscribe();
+            save();subscribe();
         }catch(Exception error){notice="Eşleştirme tamamlanamadı.";}
     }
     void sharing(UUID id,boolean enabled){
         for(Contact p:people)if(p.id.equals(id)&&p.sharing!=enabled&&!failed){
-            p.sharing=enabled;p.approved|=enabled;notice="";
+            boolean asked=p.approved;
+            p.sharing=enabled;p.approved|=enabled;notice="";restored=false;
             if(!enabled)withdraw(p);
-            if(save())publish(p,clock.getAsLong());
+            // A permission that cannot be saved is not given. A withdrawal counts
+            // from now on, whatever the disk says.
+            if(!save()&&enabled){p.sharing=false;p.approved=asked;}
+            for(Contact c:List.copyOf(people))if(c==p||unsaved)publish(c,clock.getAsLong());
             break;
         }
         update();
@@ -254,7 +292,8 @@ final class Peers {
         if(failed||closing)return;
         notice="";
         for(Contact c:people)if(c.sharing){c.sharing=false;withdraw(c);}
-        if(save())for(Contact c:List.copyOf(people))publish(c,clock.getAsLong());
+        save();
+        for(Contact c:List.copyOf(people))publish(c,clock.getAsLong());
         update();
     }
     void protection(boolean value){protection(value,false,System.nanoTime());}
@@ -272,12 +311,11 @@ final class Peers {
     void remove(UUID id){
         for(Contact p:List.copyOf(people))if(p.id.equals(id)){
             people.remove(p);notice="Arkadaşlıktan çıkarıldı.";
-            if(save()){
-                // Revoke the local key first. Changing subscriptions closes the
-                // current socket, so submit the one removal notice before that.
-                send(p.out,REMOVE,null,ok->{if(!ok&&!failed)notice=LOCAL_REMOVAL;});
-                subscribe();
-            }
+            save();
+            // Revoke the local key first. Changing subscriptions closes the
+            // current socket, so submit the one removal notice before that.
+            send(p.out,REMOVE,null,ok->{if(!ok&&!failed)notice=LOCAL_REMOVAL;});
+            subscribe();
         }
         update();
     }
@@ -319,7 +357,8 @@ final class Peers {
         }
         long now=clock.getAsLong();
         attempts.removeIf(t->now-t>=86400000L);
-        if(failed||attempts.size()>=(kind==REMOVE||kind==CLEAR||kind==NO?220:212)){
+        boolean ending=kind==REMOVE||kind==CLEAR||kind==NO;
+        if(failed||attempts.size()>=(ending?220:212)){
             if(!failed)notice="Günlük paylaşım sınırına ulaştın.";
             done.accept(false);return;
         }
@@ -329,8 +368,14 @@ final class Peers {
             attempts.add(now);
             // A lost response does not prove that the relay rejected a live
             // status. Retain only its expiry so it can still be withdrawn.
+            long live=tracking==null?0:tracking.liveUntil;
             if(tracking!=null&&kind!=CLEAR)tracking.liveUntil=last+LIFETIME;
-            if(!save()){done.accept(false);return;}
+            if(!save()&&!ending){
+                // Nothing was sent. Keep the budget and the previous expiry.
+                attempts.remove(attempts.size()-1);
+                if(tracking!=null)tracking.liveUntil=live;
+                done.accept(false);return;
+            }
             var task=relay.post(channel.topic,packet);
             pendingPosts.add(task);
             task.whenComplete((ok,error)->{
@@ -342,7 +387,7 @@ final class Peers {
         }catch(Exception e){notice="İleti gönderilemedi.";done.accept(false);}
     }
     private void publish(Contact c,long now){
-        int target=c.sharing&&!protectedSession?state:CLEAR;
+        int target=c.sharing&&!protectedSession&&!unsaved?state:CLEAR;
         if(target!=CLEAR&&!current(now))return;
         if(c.inFlight!=0&&c.inFlight!=target){++c.revision;c.inFlight=0;c.outgoing=CLEAR;}
         if(c.retryKind!=target||target==CLEAR&&c.liveUntil<=now)c.retryKind=0;
@@ -370,6 +415,7 @@ final class Peers {
     void refresh(int activity){refresh(activity,clock.getAsLong(),Long.MAX_VALUE);}
     void refresh(int activity,long observed,long until){
         if(failed||closing)return;
+        if(unsaved&&--saveWait<=0&&!save()){saveStep=Math.min(30,saveStep*2);saveWait=saveStep;}
         long now=clock.getAsLong();
         sampledAt=observed;validUntil=until;
         if(pending!=null&&now>=expiry(pending.t)){pending=null;notice="Davetin süresi doldu.";subscribe();}
@@ -379,6 +425,7 @@ final class Peers {
         update();
     }
     CompletableFuture<Void> stop(){
+        if(unsaved)save();
         closing=true;
         state=CLEAR;
         for(Contact c:people)publish(c,clock.getAsLong());
