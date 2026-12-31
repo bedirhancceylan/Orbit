@@ -113,4 +113,18 @@ final class CatalogSpeechTests:XCTestCase {
             XCTAssertTrue(CatalogSpeech.result(.tool(.terminal)).contains(english ? "December 2026":"Aralık 2026"))
         }
     }
+
+    @MainActor func testNovaCaptionNamesTheHoursOfTheCard() throws {
+        let saved=OrbitLanguage.english
+        defer {OrbitLanguage.english=saved}
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let slot=try XCTUnwrap(GapCatalogArtwork.example.slot)
+        for english in [false,true] {
+            OrbitLanguage.english=english
+            let preview=CatalogPreview(desk:desk,tile:CatalogEntry.ink(.gap).draft(in:desk),available:CGSize(width:640,height:680))
+            let caption=try XCTUnwrap(preview.caption),format=OrbitFormat.current
+            XCTAssertTrue(caption.contains(format.time(slot.end)),caption)
+            XCTAssertTrue(caption.contains(format.time(slot.end+120)),caption)
+        }
+    }
 }

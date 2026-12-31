@@ -8,7 +8,7 @@ final class GapRibbonTests:XCTestCase {
         let slot=try XCTUnwrap(plan.slot),busy=try XCTUnwrap(plan.busy.first)
         XCTAssertEqual(calendar.component(.second,from:plan.now),3)
         XCTAssertEqual(calendar.component(.minute,from:slot.end),12)
-        XCTAssertEqual(calendar.component(.hour,from:slot.end),1)
+        XCTAssertEqual(calendar.component(.hour,from:slot.end),15)
         XCTAssertEqual(busy.start.timeIntervalSince(slot.end),120)
         XCTAssertEqual(plan.fullMinutes,52)
         XCTAssertTrue(plan.needsNowLabel)
