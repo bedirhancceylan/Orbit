@@ -360,7 +360,7 @@ struct SensorActivity: View {
                         }.accessibilityLabel(orbitText("Etkinlik Monitörü", "Activity Monitor"))
                             .help(orbitText("Etkinlik Monitörü", "Activity Monitor"))
                     }
-                    SensorCores(cores: data.cores).frame(height: 41)
+                    cores.frame(height: 41)
                     HStack {
                         Text(SystemText.memory).foregroundStyle(p.sub)
                         Spacer()
@@ -375,13 +375,30 @@ struct SensorActivity: View {
                     SystemSegments(left: "CPU", right: "RAM", second: $memory).frame(width: compact ? 98 : 121)
                 }
                 if !compact, !data.cores.isEmpty {
-                    SensorCores(cores: data.cores).frame(height: 25)
+                    cores.frame(height: 25)
                 }
                 processRows
                 Spacer(minLength: 0)
             }
         }.buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.82)
             .padding(compact ? 15 : 2).foregroundStyle(p.text)
+    }
+
+    /// The name stands before the bars, where a time line would begin.
+    private var cores: some View {
+        HStack(spacing: 10) {
+            if !data.cores.isEmpty {
+                Group {
+                    if compact {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(CoreWords.cores)
+                            Text(CoreWords.now)
+                        }
+                    } else { Text(CoreWords.caption(held: false)) }
+                }.font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).fixedSize().accessibilityHidden(true)
+            }
+            SensorCores(cores: data.cores)
+        }
     }
 
     /// Hover and keyboard focus must keep the sample that was offered.
