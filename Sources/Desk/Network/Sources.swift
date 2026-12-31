@@ -36,6 +36,14 @@ struct Reading {
     var radarSlots:[(time:Date,available:Bool)]=[]
     var forecastHours:[(hour:String,temp:Double?)]=[]
     var observedHour:String?
+    /// The clock of the chosen city.
+    var zone:TimeZone?
+    var celsius:Double?
+    var feels:Double?
+    var outlook=[DayOutlook]()
+    var aqi:Double?
+    var pollutants=[PollutantSeries]()
+    var radarPictures=[Date:RadarPicture]()
     var plants=[PlantForecast]()
     var plantDays=[Date]()
     var matches=[LeagueMatch]()
@@ -102,7 +110,8 @@ enum SourceProblem: LocalizedError {
         switch self {
         case .noMatches:return orbitText("Maç yok","No matches")
         case .invalidLeague:return orbitText("Geçersiz lig","Invalid league")
-        case .noForecast:return orbitText("Tahmin yok","No forecast")
+        case .noForecast:return orbitText("Bu konum veya mevsim için polen tahmini yok. Kaynak yalnızca Avrupa’yı kapsar.",
+                                          "No pollen forecast for this place or season. The source covers Europe only.")
         case .coords: return orbitText("Enlem ve boylamı noktalı ondalıkla, virgülle ayırarak yaz.","Use decimal points and separate latitude and longitude with a comma.")
         case .symbol: return orbitText("Geçerli bir simge gir.","Enter a valid symbol.")
         case .missing: return orbitText("Kullanılabilir veri yok.","No usable data.")
@@ -228,6 +237,7 @@ enum Feed {
                 let image=try await network.data(frame.url,as:.radarPNG)
                 try Task.checkCancellation()
                 result.images.append((frame.date,image))
+                result.radarPictures[frame.date]=RadarPicture(image)
                 result.radarSlots.append((frame.date,true))
             } catch {
                 try Task.checkCancellation()
@@ -327,11 +337,18 @@ enum Feed {
                 let apparent=feels.map{SourceFormatting.number($0,format:format)+"°"} ?? "–"
                 return SourceText(headline:SourceFormatting.number(temp,format:format)+" °C",sub:(format.english ? "Feels like ":"Hissedilen ")+apparent,rows:lines)
             }
+            result.zone=PlaceDay.zone(top)
+            result.celsius=temp
+            result.feels=feels
+            result.outlook=days.indices.map { i in
+                DayOutlook(day:days[i],low:low[i],high:high[i],rain:rain.indices.contains(i) ? rain[i]:nil)
+            }
+            result.observedHour=(now["time"] as? String).map{String($0.suffix(5))}
             if let current=now["time"] as? String,let hourly=top["hourly"] as? Map,
                let times=hourly["time"] as? [String],let raw=hourly["temperature_2m"] {
                 let temps=try OrbitPayload.optionalNumbers(raw,in:-130...130)
                 guard times.count==temps.count else {throw OrbitNetworkError.malformed}
-                result.forecastHours=times.indices.filter{times[$0]>current}.prefix(3).map {i in
+                result.forecastHours=times.indices.filter{times[$0]>current}.prefix(12).map {i in
                     (String(times[i].suffix(5)),temps[i])
                 }
             }
@@ -350,6 +367,9 @@ enum Feed {
                     return SourceText(headline:aqi.map{SourceFormatting.number($0,format:format)} ?? "–",sub:format.english ? "European AQI":"Avrupa AQI",rows:rows)
                 }
                 result.observedHour=(now["time"] as? String).map{String($0.suffix(5))}
+                result.zone=PlaceDay.zone(top)
+                result.aqi=aqi
+                result.pollutants=PollutantSeries.read(now:now,hourly:hours)
                 return result
             }
             let fields=["alder","birch","grass","mugwort","olive","ragweed"]
@@ -379,6 +399,7 @@ enum Feed {
             }
             result.plants=plants
             result.plantDays=days.compactMap(SourceFormatting.day)
+            result.zone=PlaceDay.zone(top)
             return result
         case .crypto:
             guard let rows=json as? [[Any]] else {throw SourceProblem.missing}
@@ -462,13 +483,8 @@ struct SourceTile: View {
     @State private var requestID = UUID()
     @State private var updated: Date?
     @State private var automatic = false
-    @State private var reconnectPlace: String?
 
-    private var needsPlace:Bool { [Kind.air, .pollen, .weather, .radar, .landscape].contains(tile.kind) }
-    private var feedInput:String? {
-        if needsPlace {return tile.sourcePlace?.coordinates}
-        return tile.options["query"] ?? Feed.hint(tile.kind).example
-    }
+    private var feedInput:String? {tile.options["query"] ?? Feed.hint(tile.kind).example}
 
     var body: some View {
         let hint = Feed.hint(tile.kind)
@@ -499,10 +515,7 @@ struct SourceTile: View {
                 }
             }
             HStack {
-                if tile.isPreview && needsPlace {
-                    PlaceChooser(current:.init(name:tile.kind == .radar ? RadarExamples.historyCity:"Rettenberg",
-                                               latitude:0,longitude:0)) {_ in}
-                } else if tile.isPreview {
+                if tile.isPreview {
                     // The outline of the live field, without an input.
                     Text(tile.kind == .stocks ? FinanceExamples.stock.code:
                          tile.kind == .crypto ? FinanceExamples.crypto.code:hint.example)
@@ -510,17 +523,6 @@ struct SourceTile: View {
                         .frame(maxWidth:.infinity,alignment:.leading)
                         .background(.primary.opacity(0.06),in:RoundedRectangle(cornerRadius:5))
                         .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(.primary.opacity(0.13)))
-                } else if needsPlace {
-                    PlaceChooser(current: tile.sourcePlace) { match in
-                        let place=match.place
-                        guard place.isValid else { return }
-                        if place.coordinates != feedInput {
-                            let reconnect=reading != nil
-                            clear()
-                            if reconnect { reconnectPlace=place.coordinates }
-                        }
-                        tile.chooseSourcePlace(place)
-                    }
                 } else {
                     TextField(hint.prompt, text: field).textFieldStyle(.roundedBorder).disabled(fetching).widgetInput()
                 }
@@ -541,7 +543,7 @@ struct SourceTile: View {
                 Spacer()
                 Image(systemName: tile.kind.icon).font(.system(size: 37, weight: .light)).foregroundStyle(tile.tint)
                 if feedInput != nil && issue == nil {
-                    if !needsPlace { Text(hint.prompt).font(.headline).lineLimit(1).minimumScaleFactor(0.7) }
+                    Text(hint.prompt).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Text(disclosure(hint.name))
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal,12)
                 }
@@ -554,7 +556,7 @@ struct SourceTile: View {
                     .frame(maxWidth:.infinity,alignment:.leading)
             } else {
                 HStack {
-                    Text(attribution(hint.name)).font(.caption).foregroundStyle(.secondary)
+                    Text(hint.name).font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     if reading != nil { Button(orbitText("Kapat","Close")) { clear() }.buttonStyle(.plain).font(.caption) }
                 }
@@ -568,28 +570,11 @@ struct SourceTile: View {
                 if automatic { refresh() }
             }
         }
-        .onChange(of:tile.options["query"]) { _,newValue in
-            // Refresh only after the connected card's own explicit city selection.
-            let reload=needsPlace && newValue != nil && newValue==reconnectPlace
-            clear()
-            if reload { refresh() }
-        }
+        .onChange(of:tile.options["query"]) { _,_ in clear() }
         .onDisappear { clear() }
     }
 
-    private func attribution(_ name:String) -> String {
-        switch tile.kind {
-        case .air,.pollen:return "CAMS ENSEMBLE · Open-Meteo · CC BY 4.0"
-        case .weather:return "Open-Meteo · CC BY 4.0"
-        default:return name
-        }
-    }
-
     private func disclosure(_ service:String) -> String {
-        if needsPlace {
-            return orbitText("Bağlanınca seçilen konumun koordinatları \(service) ile paylaşılır.",
-                             "Connect to share the selected coordinates with \(service).")
-        }
         if tile.kind == .currencies {
             return orbitText("ECB günlük kurları indirilir. Hesaplama yereldir.",
                              "Downloads daily ECB rates. Conversion stays on this Mac.")
@@ -601,7 +586,7 @@ struct SourceTile: View {
     func clear() {
         requestID = UUID()
         task?.cancel(); task = nil; fetching = false; automatic = false
-        reading = nil; updated = nil; issue = nil; reconnectPlace = nil
+        reading = nil; updated = nil; issue = nil
     }
     func refresh() {
         guard !tile.isPreview,!fetching,let input=feedInput else { return }
@@ -628,178 +613,7 @@ struct SourceTile: View {
             SourceMarket(data:d,crypto:tile.kind == .crypto,tint:tile.tint)
         } else if !d.matches.isEmpty {
             SourceMatches(data:d,preview:tile.isPreview)
-        } else if tile.kind == .radar {
-            SourceRadar(data:d,preview:tile.isPreview)
-        } else {
-            SourceWeather(data:d,kind:tile.kind,tint:tile.tint,preview:tile.isPreview)
         }
-    }
-}
-
-private struct SourceWeather:View {
-    let data:Reading
-    let kind:Kind
-    let tint:Color
-    let preview:Bool
-    @State private var selected:Int?
-    @State private var selectedDay:Date?
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private var motion:Animation? {preview || reduced ? nil:.easeOut(duration:0.18)}
-    var body:some View {
-        let text=data.display()
-        VStack(alignment:.leading,spacing:10) {
-            HStack(spacing:8) {
-                Image(systemName:text.headline == "–" ? "minus":data.symbol)
-                    .font(.title).foregroundStyle(tint).accessibilityHidden(true)
-                    .contentTransition(reduced ? .identity:.opacity)
-                    .animation(motion,value:data.symbol)
-                Text(text.headline).font(.system(size:30,weight:.semibold,design:.rounded)).lineLimit(1)
-                    .monospacedDigit().minimumScaleFactor(0.72)
-                Text(text.sub).font(.system(size:13,weight:.medium)).foregroundStyle(ClockInk.gray)
-                Spacer(minLength:2)
-                if let hour=data.observedHour {Text(SourceFormatting.clock(hour)).monospacedDigit().font(.caption)}
-            }
-            if !data.plants.isEmpty {
-                plantRows
-            } else if !data.forecastHours.isEmpty {
-                Spacer()
-                VStack(spacing:6) {
-                    HStack(spacing:0) {
-                        ForEach(data.forecastHours.indices,id:\.self) {i in
-                            let entry=data.forecastHours[i]
-                            Text(entry.temp.map{OrbitFormat.current.number($0)+"°"} ?? "–")
-                                .font(.system(size:23,weight:.semibold,design:.rounded))
-                                .frame(maxWidth:.infinity)
-                        }
-                    }
-                    SourceTemperatureBand(values:data.forecastHours.map(\.temp),tint:ClockInk.ice)
-                        .frame(minHeight:24,idealHeight:56,maxHeight:72)
-                    HStack(spacing:0) {
-                        ForEach(data.forecastHours.indices,id:\.self) {i in
-                            Text(SourceFormatting.clock(data.forecastHours[i].hour))
-                                .font(.system(size:14,weight:.medium)).foregroundStyle(ClockInk.gray)
-                                .frame(maxWidth:.infinity)
-                        }
-                    }
-                }.monospacedDigit()
-                Spacer()
-            } else {
-                ScrollView {
-                    VStack(spacing:3) {
-                        ForEach(text.rows.indices,id:\.self) {i in
-                            ForecastSelection(preview:preview) {selected=i} label:{
-                                HStack {
-                                    Capsule().fill(selected==i ? ClockInk.ice:ClockInk.track)
-                                        .frame(width:4,height:selected==i ? 19:7)
-                                        .animation(motion,value:selected==i).accessibilityHidden(true)
-                                    Text(text.rows[i]).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                                    Spacer()
-                                    if selected==i,let hour=data.observedHour {
-                                        Text(SourceFormatting.clock(hour)).font(.system(size:12,weight:.semibold))
-                                            .monospacedDigit().foregroundStyle(ClockInk.ice)
-                                    }
-                                }.padding(.horizontal,8).frame(height:31).contentShape(Rectangle())
-                                    .background(selected==i ? ClockInk.ice.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:7))
-                            }.buttonStyle(.plain).accessibilityAddTraits(selected==i ? .isSelected:[])
-                        }
-                    }
-                }
-            }
-        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-    }
-
-    private var plantRows:some View {
-        let maximum=data.plants.flatMap(\.amounts).compactMap{$0}.max() ?? 0
-        return ScrollView {
-            VStack(spacing:0) {
-                HStack(spacing:4) {
-                    Spacer()
-                    ForEach(0..<3,id:\.self) {i in
-                        if data.plantDays.indices.contains(i) {
-                            let day=data.plantDays[i]
-                            ForecastSelection(preview:preview) {selectedDay=selectedDay==day ? nil:day} label:{
-                                Text(OrbitFormat.current.date(day,zone:.gmt,template:"d MMM"))
-                                    .font(.system(size:12,weight:.semibold))
-                                    .foregroundStyle(selectedDay==day ? ClockInk.black:ClockInk.gray)
-                                    .frame(width:57,height:28)
-                                    .background(selectedDay==day ? ClockInk.mint:.clear,in:Capsule())
-                                    .contentShape(Rectangle())
-                            }.buttonStyle(.plain).accessibilityAddTraits(selectedDay==day ? .isSelected:[])
-                        } else {Text("–").frame(width:57,height:28)}
-                    }
-                }.padding(.horizontal,7)
-                ForEach(data.plants.indices,id:\.self) {i in
-                    let plant=data.plants[i]
-                    ForecastSelection(preview:preview) {selected=i} label:{
-                        HStack(spacing:4) {
-                            Text(orbitText(plant.labelTR,plant.labelEN)).lineLimit(1).minimumScaleFactor(0.8)
-                                .fontWeight(selected==i ? .bold:.medium)
-                            Spacer(minLength:0)
-                            ForEach(plant.amounts.indices,id:\.self) {j in
-                                let amount=plant.amounts[j]
-                                let chosen=data.plantDays.indices.contains(j) && selectedDay==data.plantDays[j]
-                                Text(amount.map{SourceFormatting.number($0,format:.current)} ?? "–")
-                                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                                    .frame(width:57,height:28)
-                                    .background(chosen ? ClockInk.mint.opacity(0.16):.clear)
-                                    .overlay(alignment:.bottom) {
-                                        if let amount,amount>0,maximum>0 {
-                                            Capsule().fill(ClockInk.mint).frame(width:48*amount/maximum,height:2)
-                                                .padding(.bottom,2).accessibilityHidden(true)
-                                        }
-                                    }
-                                    .animation(motion,value:chosen)
-                            }
-                        }.padding(.horizontal,7).frame(height:28).contentShape(Rectangle())
-                            .background(selected==i ? ClockInk.ice.opacity(0.13):.clear,in:RoundedRectangle(cornerRadius:7))
-                    }.buttonStyle(.plain).accessibilityAddTraits(selected==i ? .isSelected:[])
-                }
-            }
-        }.scrollBounceBehavior(.basedOnSize)
-    }
-}
-
-// A missing sample breaks the curve. Tiny temperature changes keep a minimum
-// vertical scale rather than being magnified to the full graph height.
-private struct SourceTemperatureBand:View {
-    let values:[Double?]
-    let tint:Color
-
-    var body:some View {
-        Canvas {ctx,size in
-            let samples=values.compactMap{$0}
-            guard let minValue=samples.min(),let maxValue=samples.max() else{return}
-            let mid=(maxValue+minValue)/2
-            let span=max(4,maxValue-minValue)
-            let step=size.width/CGFloat(values.count)
-            var previous:CGPoint?
-            var anchors=[CGPoint]()
-            for (i,value) in values.enumerated() {
-                guard let value else {previous=nil;continue}
-                let x=(CGFloat(i)+0.5)*step
-                let y=size.height/2+(mid-value)/span*max(0,size.height-16)
-                let point=CGPoint(x:x,y:y)
-                if let previous {
-                    let center=(x+previous.x)/2
-                    var segment=Path()
-                    segment.move(to:previous)
-                    segment.addCurve(to:point,control1:CGPoint(x:center,y:previous.y),control2:CGPoint(x:center,y:y))
-                    ctx.stroke(segment,with:.color(tint),style:StrokeStyle(lineWidth:3,lineCap:.round))
-                    segment.addLine(to:CGPoint(x:x,y:size.height))
-                    segment.addLine(to:CGPoint(x:previous.x,y:size.height))
-                    segment.closeSubpath()
-                    ctx.fill(segment,with:.linearGradient(Gradient(colors:[tint.opacity(0.25),.clear]),
-                                                            startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
-                }
-                anchors.append(point)
-                previous=point
-            }
-            for point in anchors {
-                let pin=Path(ellipseIn:CGRect(x:point.x-4,y:point.y-4,width:8,height:8))
-                ctx.fill(pin,with:.color(ClockInk.white))
-                ctx.stroke(pin,with:.color(tint),lineWidth:2)
-            }
-        }.accessibilityHidden(true)
     }
 }
 
@@ -838,58 +652,6 @@ private struct SourceMatches:View {
                     }.buttonStyle(.plain).accessibilityAddTraits(selection==i ? .isSelected:[])
                 }
             }
-        }
-    }
-}
-
-private struct SourceRadar:View {
-    let data:Reading
-    let preview:Bool
-    @State private var frame:Double?
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private func time(_ date:Date)->String {
-        preview ? RadarExamples.clock(date):OrbitFormat.current.time(date)
-    }
-    var body:some View {
-        let count=data.images.count
-        if count>0 {
-            let initial=preview ? RadarExamples.selected:count-1
-            let index=max(0,min(count-1,Int(frame ?? Double(initial))))
-            let pair=data.images[index]
-            VStack(spacing:5) {
-                ZStack {
-                    if preview {
-                        Image(decorative:RadarTerrain.land,scale:1).resizable()
-                        Image(decorative:RadarTerrain.band,scale:1).resizable()
-                    } else if let image=NSImage(data:pair.1) {
-                        Image(nsImage:image).resizable()
-                    } else {Text(orbitText("Radar karesi okunamadı.","Radar frame unavailable."))}
-                    Circle().fill(.white).frame(width:6,height:6)
-                }.aspectRatio(1,contentMode:.fit).background(.black.opacity(0.25),in:RoundedRectangle(cornerRadius:10))
-                HStack(spacing:6) {
-                    Text(time(pair.0)).font(.caption).monospacedDigit()
-                    if count>1 {
-                        WidgetSlider(value:Binding(get:{Double(index)},set:{frame=$0}),in:0...Double(count-1),step:1)
-                            .accessibilityLabel(orbitText("Radar zamanı","Radar time"))
-                    }
-                    Button { frame=nil } label:{Image(systemName:"forward.end.fill")}
-                        .accessibilityLabel(orbitText("Son kare","Last frame")).disabled(index==count-1)
-                }
-                HStack {
-                    ForEach(data.radarSlots.indices,id:\.self) {i in
-                        let slot=data.radarSlots[i]
-                        let selected=slot.available && slot.time==pair.0
-                        Text(slot.available ? time(slot.time):"–")
-                            .foregroundStyle(selected ? ClockInk.ice:ClockInk.gray)
-                            .frame(maxWidth:.infinity).lineLimit(1).minimumScaleFactor(0.8)
-                            .padding(.bottom,4)
-                            .overlay(alignment:.bottom) {
-                                Capsule().fill(ClockInk.ice).frame(width:selected ? 18:0,height:2)
-                                    .animation(reduced || preview ? nil:.easeOut(duration:0.16),value:selected)
-                            }
-                    }
-                }.font(.system(size:12,weight:.medium)).monospacedDigit()
-            }.onChange(of:data.radarSlots.map(\.time)) {_,_ in frame=nil}
         }
     }
 }
@@ -1070,17 +832,37 @@ private struct SourceMarket:View {
 /// Synthetic, in-memory examples for the catalog. No feed, profile or location is consulted.
 enum SourceExamples {
     static func reading(_ kind:Kind) -> Reading? {
-        let t=Date(timeIntervalSince1970:1798192800)
         switch kind {
         case .weather:
-            var value=Reading(headline:"28 °C",sub:orbitText("Hissedilen 26°","Feels like 26°"),symbol:"cloud.fill")
-            value.forecastHours=[("11:00",29),("12:00",30),("13:00",30)]
+            var value=Reading(headline:"28 °C",sub:orbitText("Hissedilen 26°","Feels like 26°"),symbol:"cloud.fill",weatherCode:3)
+            value.zone = .gmt
+            value.celsius=28
+            value.feels=26
+            value.observedHour="10:00"
+            let next:[Double?]=[29,30,30,29,30,31,30,29,27,26,25,24]
+            value.forecastHours=next.enumerated().map {(String($0.offset+11)+":00",$0.element)}
+            let first=SourceFormatting.day("2026-12-29")
+            value.outlook=[.init(day:first,low:22,high:31,rain:60),.init(day:first?.addingTimeInterval(86400),low:21,high:29,rain:70),
+                           .init(day:first?.addingTimeInterval(172800),low:23,high:32,rain:10)]
             return value
         case .air:
             var value=Reading(headline:"34",sub:orbitText("Avrupa AQI","European AQI"),symbol:"aqi.medium")
             value.rows=["PM₂.₅    10 µg/m³","PM₁₀    16 µg/m³","O₃    71 µg/m³","NO₂    14 µg/m³",
                         "UV    "+OrbitFormat.current.number(4.2,digits:1)]
             value.observedHour="10:00"
+            value.zone = .gmt
+            value.aqi=34
+            let night:[Double]=[4.2,5.1,5.8,6,5.6,4.7,3.4,2.1,1,0.3]+Array(repeating:0,count:10)+[0.4,1.1,2.2,3.5]
+            let hours:[PollutantSeries.Substance:[Double?]]=[
+                .fine:ForecastExamples.air.hours.map(\.particles),
+                .coarse:[16,17,19,23,22,21,22,23,25,27,24,19,17,15,11,10,13,15,16,17,18,19,19,17],
+                .ozone:[71,76,82,88,92,94,93,90,84,75,66,60,56,53,51,50,49,48,50,55,61,66,70,73],
+                .nitrogen:[14,12,11,10,9,9,10,12,16,21,24,22,18,14,11,9,8,9,13,19,22,19,16,14],.ultraviolet:night]
+            value.pollutants=PollutantSeries.Substance.allCases.map {substance in
+                let list=hours[substance] ?? []
+                return .init(substance:substance,value:list.first ?? nil,
+                             hours:list.enumerated().map {.init(hour:String(format:"%02d:00",($0.offset+10)%24),value:$0.element)})
+            }
             return value
         case .radar:
             var value=Reading(headline:"",sub:"",symbol:"cloud.rain")
@@ -1096,7 +878,8 @@ enum SourceExamples {
                 .init(labelTR:"Pelin",labelEN:"Mugwort",amounts:[2,nil,4]),
                 .init(labelTR:"Zeytin",labelEN:"Olive",amounts:[5,3,5]),
                 .init(labelTR:"Ambrosia",labelEN:"Ragweed",amounts:[nil,0,12])]
-            value.plantDays=(0..<3).map{t.addingTimeInterval(Double($0)*86400)}
+            value.plantDays=["2026-12-25","2026-12-26","2026-12-27"].compactMap(SourceFormatting.day)
+            value.zone = .gmt
             return value
         case .football:
             var value=Reading(headline:"",sub:"",symbol:"soccerball")
