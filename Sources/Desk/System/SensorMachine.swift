@@ -142,6 +142,15 @@ struct SensorSystem: View {
     }
 }
 
+/// A row of bars without a name looks like the last seconds. These stand side by
+/// side at one moment, one for each core.
+enum CoreWords {
+    static var cores: String { orbitText("Çekirdekler", "Cores") }
+    static var now: String { orbitText("şu an", "now") }
+    /// A sample that is held shows its own time, so it is no longer now.
+    static func caption(held: Bool) -> String { held ? cores : cores + " · " + now }
+}
+
 struct SensorCores: View {
     let cores: [Double]
     var ink = false
@@ -183,6 +192,15 @@ struct SensorCPU: View {
         Text(SystemText.percent(value.cpu)).font(.system(size: size, weight: .bold))
             .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
     }
+    private func named(_ cores: [Double], held: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SensorCores(cores: cores, ink: true)
+            if !cores.isEmpty {
+                Text(CoreWords.caption(held: held)).font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(p.sub).lineLimit(1).fixedSize()
+            }
+        }
+    }
     private func resume(_ stamp: Date) -> some View {
         HStack {
             Text(OrbitFormat.current.time(stamp)).font(.system(size: 15, weight: .bold))
@@ -213,10 +231,10 @@ struct SensorCPU: View {
                                 .frame(maxWidth: .infinity)
                         } else if held == nil {
                             Button { processes = true } label: {
-                                SensorCores(cores: value.cores, ink: true).contentShape(Rectangle())
-                            }.accessibilityLabel(orbitText("Çekirdekler", "Cores")).accessibilityHint(SystemText.processes)
+                                named(value.cores, held: false).contentShape(Rectangle())
+                            }.accessibilityLabel(CoreWords.cores).accessibilityHint(SystemText.processes)
                                 .popover(isPresented: $processes) { SensorProcesses() }
-                        } else { SensorCores(cores: value.cores, ink: true) }
+                        } else { named(value.cores, held: true) }
                     }.frame(height: held == nil ? 72 : 46)
                     HStack {
                         Text(SystemText.memory).foregroundStyle(p.sub)
