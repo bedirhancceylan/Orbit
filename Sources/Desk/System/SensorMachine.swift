@@ -5,13 +5,22 @@ struct SensorSystem: View {
     let compact: Bool
     @State var selected: String?
     @State var historical = false
+    @State private var leading: String?
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
     private var metrics: [MeterReadings.Metric] { data.system.filter { $0.name != "GPU" || $0.number != nil } }
     private var primary: MeterReadings.Metric? {
         guard metrics.contains(where: { $0.number != nil }) else { return nil }
         if let selected, let existing = metrics.first(where: { $0.name == selected }) { return existing }
-        return metrics.max { ($0.number ?? -1) < ($1.number ?? -1) }
+        let leader = Self.leader(metrics, after: leading)
+        return metrics.first { $0.name == leader }
+    }
+    /// The highest value stands in the large ring. Two that are nearly equal must
+    /// not change places with every sample.
+    static func leader(_ metrics: [MeterReadings.Metric], after current: String?) -> String? {
+        guard let top = metrics.max(by: { ($0.number ?? -1) < ($1.number ?? -1) }), let best = top.number else { return nil }
+        if let kept = metrics.first(where: { $0.name == current })?.number, best - kept < 0.05 { return current }
+        return top.name
     }
 
     var body: some View {
@@ -64,6 +73,7 @@ struct SensorSystem: View {
                 }
             } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait) }
         }.buttonStyle(.plain).foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.8)
+            .onChange(of: Self.leader(metrics, after: leading), initial: true) { _, name in leading = name }
             // Keep the chosen metric through fluctuating peaks. If its channel
             // disappears, return to the overview before displaying another trace.
             .onChange(of: historical) { _, enabled in
@@ -274,6 +284,8 @@ struct ProcessSample: Equatable {
     let memory: Bool
     let time: Date
     var value: String { memory ? SystemText.bytes(program.bytes) : OrbitFormat.current.percent(program.load) }
+    /// The load of the Mac above ends at 100 percent, the load of one process does not.
+    static var scale: String { orbitText("%100 bir çekirdeğin tamamıdır", "100% is one full core") }
 }
 
 struct SystemProgramIcon: View {
@@ -378,7 +390,7 @@ struct SensorActivity: View {
                         Text(sample.value).monospacedDigit().layoutPriority(1)
                     }.font(.system(size: 14, weight: .medium)).frame(height: 24)
                         .contentShape(Rectangle())
-                }.focused($focused, equals: i)
+                }.focused($focused, equals: i).help(sample.program.name + " · " + sample.value + (memory ? "" : " · " + ProcessSample.scale))
             }
         }
         .onHover { pointed = $0 }
@@ -408,6 +420,7 @@ struct SensorActivity: View {
                 Text(sample.program.name).font(.system(size: 18, weight: .bold))
                 Text(sample.value + (sample.memory ? " RAM" : " CPU")).font(.system(size: 21, weight: .bold)).foregroundStyle(p.aqua)
                 Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
+                if !sample.memory { Text(ProcessSample.scale).font(.system(size: 12)).foregroundStyle(p.sub) }
             } else {
                 HStack(spacing: 16) {
                     SystemProgramIcon(name: sample.program.name, side: 58)
