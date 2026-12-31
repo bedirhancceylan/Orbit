@@ -155,9 +155,11 @@ final class ToolOnline {
                 if(weather){
                     String city=c.get("city",Ui.t("Hava durumu"));
                     String shortName=city.split("[,·]",2)[0].strip();
-                    title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,139));
-                    title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
                     reload.setVisible(ready);action.setText(Ui.t("Şehir seç"));
+                    // The name takes what the buttons leave.
+                    int room=c.preview?284:276-action.getPreferredSize().width-(ready?8+reload.getPreferredSize().width:0);
+                    title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,room));
+                    title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
                     if(ready){
                         var hours=ForecastStrip.unpack(c.get("hours",""));
                         if(hours.size()>1){
@@ -178,7 +180,7 @@ final class ToolOnline {
                     JPanel cols=grid(1,3);ratesShown.clear();
                     for(String code:new String[]{"TRY","USD","GBP"}){
                         String value=number(c.get(code,"—"));
-                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>99)size--;
+                        int size=22;while(size>12&&title.getFontMetrics(font(size)).stringWidth(value)>90)size--;
                         var rate=result(value,size,white);rate.setHorizontalAlignment(SwingConstants.CENTER);
                         ratesShown.add(rate);cols.add(grid(2,1,center(code,13,blue),rate));
                     }

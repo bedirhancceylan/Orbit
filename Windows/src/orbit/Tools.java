@@ -62,6 +62,8 @@ public final class Tools {
 
     static final Color white=CardStyle.FG, faint=CardStyle.SUB, blue=CardStyle.BLUE,
         green=CardStyle.MINT, coral=CardStyle.ROSE, violet=CardStyle.VIOLET, ink=CardStyle.FIELD;
+    /** What the cards call now. Replaced only by a test that needs the same day every time. */
+    static java.time.Clock time=java.time.Clock.systemDefaultZone();
     static final Locale tr=Locale.forLanguageTag("tr-TR");
     static Font font(int size){return CardStyle.font(size>=15?Font.BOLD:Font.PLAIN,size);}
     static JPanel panel(LayoutManager layout){JPanel p=new JPanel(layout);p.setOpaque(false);return p;}

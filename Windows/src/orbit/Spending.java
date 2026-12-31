@@ -118,7 +118,6 @@ final class Spending {
         return format.format(value)+" ₺";
     }
     private void refresh(){
-        month.setText(selected.format(Ui.pattern("LLLL uuuu")));
         int scroll=rows.scrolled();rows.clear();
         BigDecimal sum=BigDecimal.ZERO;boolean readable=true;
         YearMonth displayed=selected;
@@ -144,6 +143,10 @@ final class Spending {
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
         undo.setVisible(lastId!=null||gone!=null);
         total.setText(readable?currency(sum):"—");
+        // A long sum takes the room of the month, which then has a short name.
+        String name=selected.format(Ui.pattern("LLLL uuuu"));
+        boolean room=month.getFontMetrics(month.getFont()).stringWidth(name)<=276-total.getPreferredSize().width;
+        month.setText(room?name:selected.format(Ui.pattern("LLL uuuu")));
         if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
         else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
         else if(gone!=null)setStatus(Ui.t("Listeden kaldırıldı."),faint);

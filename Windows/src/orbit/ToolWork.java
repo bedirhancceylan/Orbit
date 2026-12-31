@@ -24,7 +24,7 @@ final class ToolWork {
             case "files"->new FileShelf(c);
             case "tasks"->new TaskList(c,System::currentTimeMillis);
             case "reading","apps"->new LinkList(c);
-            case "budget"->new Spending(c,YearMonth::now);
+            case "budget"->new Spending(c,()->YearMonth.now(Tools.time));
             case "note","words"->note(c);
             case "compare"->compare(c);
             case "color"->color(c);
@@ -415,7 +415,7 @@ final class ToolWork {
         return value.replace("-","").length()>10?Instant.ofEpochMilli(v):Instant.ofEpochSecond(v);
     }
     private static void epoch(Card c){
-        JTextField input=input(""+(c.preview?Example.NOW.toEpochSecond():Instant.now().getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
+        JTextField input=input(""+(c.preview?Example.NOW.toEpochSecond():Instant.now(Tools.time).getEpochSecond()),"Unix zamanı");JLabel out=result("",17,blue);out.setHorizontalAlignment(SwingConstants.CENTER);
         JLabel unit=text("",13,faint);
         var editing=new java.time.format.DateTimeFormatter[]{Ui.input(false)};
         Runnable update=()->{
@@ -429,7 +429,7 @@ final class ToolWork {
         };
         input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
         Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,row(input,unit),out));
-        c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now().getEpochSecond())));
+        c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now(Tools.time).getEpochSecond())));
         c.foot(center((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
     }
     static String decimal(double value){

@@ -11,7 +11,7 @@ import java.util.List;
 
 /** Paints like the graphics it stands for and remembers every word with its place. */
 final class WordRecorder extends Graphics2D {
-    /** Where the ink of a text lies, and how much of it the clip lets through. */
+    /** Where the ink of a text lies, and how much of it the clip lets through. That can be nothing. */
     record Word(String text,Font font,Rectangle2D ink,Rectangle2D shown,double alpha){
         boolean cut(){return ink.getWidth()-shown.getWidth()>1.2||ink.getHeight()-shown.getHeight()>1.2;}
     }
@@ -28,8 +28,9 @@ final class WordRecorder extends Graphics2D {
         var place=g.getTransform().createTransformedShape(ink).getBounds2D();
         Shape clip=g.getClip();
         var shown=clip==null?place:place.createIntersection(g.getTransform().createTransformedShape(clip).getBounds2D());
+        if(shown.getWidth()<=0||shown.getHeight()<=0)shown=new Rectangle2D.Double(place.getX(),place.getY(),0,0);
         double alpha=getColor().getAlpha()/255d*(g.getComposite() instanceof AlphaComposite c?c.getAlpha():1);
-        if(shown.getWidth()>0&&shown.getHeight()>0)words.add(new Word(text,getFont(),place,shown,alpha));
+        if(!place.isEmpty())words.add(new Word(text,getFont(),place,shown,alpha));
     }
     @Override public Graphics create(){return new WordRecorder((Graphics2D)g.create(),words,plates);}
     @Override public void drawString(String s,int x,int y){note(s,x,y);g.drawString(s,x,y);}

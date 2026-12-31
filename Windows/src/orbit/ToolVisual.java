@@ -206,7 +206,7 @@ final class ToolVisual {
         var pour=ResultMotion.of(c);
         double[] prior={0};
         Runnable update=()->{
-            n[0]=c.preview?5:c.get("day","").equals(LocalDate.now().toString())?Math.max(0,c.number("cups",0)):0;
+            n[0]=c.preview?5:c.get("day","").equals(LocalDate.now(Tools.time).toString())?Math.max(0,c.number("cups",0)):0;
             target[0]=Math.max(1,Math.min(40,c.number("goal",8)));title.setText(Ui.t("Bugün  ·  ")+n[0]+" / "+target[0]+Ui.t(" bardak"));c.repaint();
         };
         Ui.on(c,update);
@@ -247,7 +247,7 @@ final class ToolVisual {
         }));
         JPanel actions=grid(1,2);
         for(int step:new int[]{-1,1})actions.add(button(step<0?"− Geri al":"+ Bardak",()->{
-            if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now().toString());
+            if(c.preview)return;update.run();int previous=n[0];c.data.setProperty("day",LocalDate.now(Tools.time).toString());
             c.data.setProperty("cups",""+Math.min(999,Math.max(0,n[0]+step)));c.changed.run();update.run();
             if(previous!=n[0]){
                 prior[0]=ResultMotion.between(prior[0],previous,pour.fraction());pour.start();
@@ -271,7 +271,7 @@ final class ToolVisual {
             prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
         };
         c.add(art((g,w,h)->{
-            var now=c.preview?Example.NOW:ZonedDateTime.now();
+            var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
             double target=moonPhase(moonDay(now,offset[0]));
             double phase=target;
             if(phaseShift.running()){
@@ -307,7 +307,7 @@ final class ToolVisual {
             if(c.preview)g.translate(0,18);
             label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
             label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
-            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
+            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusDays(offset[0]));
             int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
             label(g,date,MOON,85,textSize,blue);
         }));

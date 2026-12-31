@@ -28,6 +28,8 @@ public final class CardWordsTest {
             for(int i=0;i<words.size();i++){
                 var w=words.get(i);
                 if(w.cut())found.add("cut "+w.text());
+                // Swing itself writes three dots where a text of a label or a button is too long.
+                if(w.text().endsWith("..."))found.add("dots "+w.text());
                 if(w.text().endsWith("…")&&!state.endsWith("used")&&!List.of("Ölçülüyor…","Measuring…").contains(w.text()))found.add("shortened "+w.text());
                 for(int j=0;j<i;j++){
                     var other=words.get(j);var both=w.ink().createIntersection(other.ink());
@@ -80,11 +82,11 @@ public final class CardWordsTest {
                 data.setProperty("date","2026-12-29");data.setProperty("received",""+Example.NOW.toInstant().toEpochMilli());
             }
             case "budget"->{
-                String month="m."+java.time.YearMonth.now()+".";
+                String month="m."+java.time.YearMonth.now(Tools.time)+".";
                 String[] rows={"100000000 "+subject,"12.5 ","99999.99 "+(en?"Rent":"Kira"),"1 a","2 b","3 c"};
                 for(int i=0;i<rows.length;i++)data.setProperty(month+i,rows[i]);data.setProperty(month+"size",""+rows.length);
             }
-            case "water"->{data.setProperty("day",java.time.LocalDate.now().toString());data.setProperty("cups","38");data.setProperty("goal","40");}
+            case "water"->{data.setProperty("day",java.time.LocalDate.now(Tools.time).toString());data.setProperty("cups","38");data.setProperty("goal","40");}
             case "progress"->data.setProperty("period","3");
             case "units"->data.setProperty("unit","7");
             default->{}
@@ -113,11 +115,22 @@ public final class CardWordsTest {
             if(child instanceof Container c)rows(c,surface,found);
         }
     }
+    private static void at(java.time.LocalDate day){
+        var zone=java.time.ZoneId.systemDefault();Tools.time=java.time.Clock.fixed(day.atTime(22,8,48).atZone(zone).toInstant(),zone);
+    }
+    /** The day of a year whose name is the longest one in the present language. */
+    private static java.time.LocalDate longest(){
+        var metrics=new CardStyle.Words("").getFontMetrics(CardStyle.font(Font.PLAIN,13));var first=java.time.LocalDate.of(2027,1,1);
+        return first.datesUntil(first.plusYears(1)).max(Comparator.comparingInt(day->metrics.stringWidth(Ui.date(day)))).orElseThrow();
+    }
+    /** Not the real clock, or the test would depend on the second and the day it runs. */
     static List<Look> all(){
         var looks=new ArrayList<Look>();
         for(Ui.Mode mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);
-            for(String key:Ink.catalog)for(String state:new String[]{"example","new","used"}){
+            var ordinary=java.time.LocalDate.of(2026,12,29);var longest=longest();
+            for(String key:Ink.catalog)for(String state:new String[]{"example","new","longest","used"}){
+                at(state.equals("longest")?longest:ordinary);
                 var data=state.equals("used")?used(key):new Properties();
                 if(state.equals("used")&&data.isEmpty())continue;
                 JComponent surface=state.equals("example")?Example.surface(key):new Cards.Surface(Cards.create(key,data,()->{},false),0);
@@ -125,10 +138,21 @@ public final class CardWordsTest {
                 Cards.dispose(key,(JComponent)surface.getComponent(0));
             }
         }
-        return looks;
+        Tools.time=java.time.Clock.systemDefaultZone();return looks;
+    }
+    private static boolean blamed(JComponent part,String fault){
+        var card=new JPanel(null);card.setOpaque(false);part.setBounds(100,60,60,30);card.add(part);
+        return look("note","new",new Cards.Surface(card,0)).faults().stream().anyMatch(f->f.startsWith(fault));
+    }
+    /** The reader itself has to see what it promises to see. */
+    private static void reader(){
+        var narrow=new CardStyle.Words("Bir başlık buraya sığmıyor");check(blamed(narrow,"dots "),"words that Swing shortens");
+        check(blamed(new JComponent(){@Override protected void paintComponent(Graphics g){g.setColor(Color.WHITE);g.drawString("Kartın dışında",400,20);}},"cut "),"words beside the card");
+        check(!blamed(new CardStyle.Words("Kısa"),"dots ")&&!blamed(new CardStyle.Words("Kısa"),"cut "),"words with room");
     }
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
+            reader();
             var looks=all();int faults=0;
             for(var look:looks)for(String fault:look.faults()){System.out.println(look.key()+" · "+look.state()+" · "+fault);faults++;}
             if(args.length>0)for(var l:looks)System.out.println("%-13s %-10s %4.0f %4.0f %4.0f %4.0f  smallest %d".formatted(l.key(),l.state(),l.left(),l.top(),l.right(),l.bottom(),l.smallest()));
