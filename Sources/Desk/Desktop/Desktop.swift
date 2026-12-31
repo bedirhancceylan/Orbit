@@ -645,10 +645,20 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         }
         OrbitLanguage.snapshot=OrbitFormat(choice:file.initialLanguage())
         social.adoptSession()
-        if requireFirstLogin() {return}
-        finishLaunching()
+        // The event that says who opened Orbit is only there right now. The desk
+        // follows in the next moment, so macOS counts Orbit as open at once. The
+        // updaters up to build 115 bring the old version back after 15 seconds.
+        let quiet=Self.backgroundLaunch(NSAppleEventManager.shared().currentAppleEvent)
+        DispatchQueue.main.async {[weak self] in
+            MainActor.assumeIsolated {
+                guard let self,!self.quitting,!self.hasStarted,self.admissionWindow==nil else{return}
+                self.reportStanding()
+                if self.requireFirstLogin() {return}
+                self.finishLaunching(quiet:quiet)
+            }
+        }
     }
-    @MainActor func finishLaunching(resumeFriends:Bool=true) {
+    @MainActor func finishLaunching(resumeFriends:Bool=true,quiet:Bool=false) {
         guard !hasStarted,!quitting else{return}
         protectDesktopColumns=true
         restore()
@@ -690,8 +700,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(tick), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         tick()
-        let request=NSAppleEventManager.shared().currentAppleEvent
-        if !Self.backgroundLaunch(request) && !ordered {
+        if !quiet && !ordered {
             show(animateLaunch:!firstRun)
         }
     }
