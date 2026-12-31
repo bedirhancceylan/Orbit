@@ -89,7 +89,7 @@ Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre ge
 
 Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
 
-Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
+Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Dosya yedi günden uzun süre önce okunduysa takvim simgesinde küçük bir uyarı işareti çıkar. Süre yine kullanılabilir. Şeride basınca **Eski veri · 12 Ara** yazısını görürsün. Takvim simgesine basıp **Dosyayı yenile** ile [yeni dosyayı seç](03-siradaki-ve-teslimler.md#eski-kopya). Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 
 <details>
 <summary>Nova · English</summary>
@@ -111,6 +111,8 @@ Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remai
 **Switch without losing progress.** Choose 26 minutes in Nova. Start a three-round Pomodoro with 40 minutes of focus, a 7-minute short break and an 18-minute long break. Twelve minutes into the second focus, Nova shows **Round 2/3** and **28:00**. **Next 7 min break** tells you what comes next and when. During a break, Nova shows the next focus length. Choose **Pause** in Nova. If 26 minutes still fit, choose **Start**. Pause Nova to resume Pomodoro at **28:00**.
 
 One timer runs at a time across profiles on this Mac. A running break counts. Paused sessions and pending alarms leave room to start a different timer.
+
+**Is the calendar file old?** If a file was read more than seven days ago, the calendar icon carries a small warning mark. The free time stays usable. Click the ribbon to see **Old data** with the date, or open the calendar icon and choose **Refresh file**.
 
 </details>
 
