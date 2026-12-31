@@ -82,14 +82,20 @@ extension ClockTile {
         let cities=ClockTowns.rows(tile.options,preview:tile.isPreview)
         let reference=ClockReference(instant:now,zone:.current)
         return VStack(spacing:6) {
-            HStack {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
-                    Text(reference.label(twelveHour:twelveHour))
-                        .clockType(13,C.gray,.medium).help(reference.zone.identifier)
+            ZStack {
+                if let notice {
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                } else {
+                    HStack {
+                        VStack(alignment:.leading,spacing:1) {
+                            Text(orbitText("Dünya saatleri","World clocks")).clockType(18)
+                            Text(reference.label(twelveHour:twelveHour))
+                                .clockType(13,C.gray,.medium).help(reference.zone.identifier)
+                        }
+                        Spacer()
+                        if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
+                    }
                 }
-                Spacer()
-                if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
             }.frame(height:36)
             if cities.isEmpty {
                 Spacer()
@@ -128,12 +134,25 @@ extension ClockTile {
                         Spacer(minLength:2)
                         ClockWorldChooser(tile:tile,cities:cities,replacing:code)
                     }
-                    button("minus",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
-                        ClockTowns.setRows(cities.filter{$0 != code},&tile.options)
+                    // A dash would read like a missing value here.
+                    button("xmark",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
+                        remove(code,city:city)
                     }
                 }.frame(height:60)
                 .overlay(alignment:.bottom){if cities.last != code {Divider()}}
             }
+        }
+    }
+}
+
+extension ClockTile {
+    private func remove(_ code:String,city:String) {
+        let rows=ClockTowns.rows(tile.options)
+        guard live,let place=rows.firstIndex(of:code) else{return}
+        ClockTowns.setRows(rows.filter{$0 != code},&tile.options)
+        notice = .undo(orbitText("\(city) kaldırıldı","\(city) removed")) {
+            guard let next=ClockZones.restoring(code,at:place,in:ClockTowns.rows(tile.options)) else{return}
+            ClockTowns.setRows(next,&tile.options)
         }
     }
 }
@@ -217,6 +236,13 @@ enum ClockZones {
             return result
         }
         return cities.count>=12 ? nil:cities+[id]
+    }
+    /// The city stands where it was, also when another one came or went meanwhile.
+    static func restoring(_ id:String,at place:Int,in cities:[String])->[String]? {
+        guard !cities.contains(id),cities.count<12 else{return nil}
+        var result=cities
+        result.insert(id,at:min(max(0,place),cities.count))
+        return result
     }
     static func description(_ zone:TimeZone,at date:Date,relativeTo reference:TimeZone = .autoupdatingCurrent)->String {
         func day(_ zone:TimeZone)->Int {
