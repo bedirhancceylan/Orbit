@@ -28,7 +28,7 @@ Apple Calendar için macOS, okumayı da kapsayan tam erişim ister. İzin pencer
 
 | Widget | Kullanım ve sınırlar |
 | --- | --- |
-| Kartlı saat | Katlanan rakamlar. Üç nokta menüsünden 12/24 saat ve saniye seçilir. Hareketi Azalt açıkken katlanma atlanır. |
+| Kartlı saat | Katlanan rakamlar. Sağ üstteki ayar düğmesinden 12/24 saat ve saniye seçilir. Hareketi Azalt açıkken katlanma atlanır. |
 | Yazıyla saat | Türkçe veya İngilizce ifade beş dakikalık dilimin başlangıcını, alttaki noktalar üzerine geçen 0–4 dakikayı gösterir. |
 | Dünya saatleri | Artı menüsünden bölge ve şehir seç. Aynı kartta 12 saat dilimine kadar ekleyebilirsin. Farklar Mac’in saatine göredir. |
 | Kronometre | Başlat, tur kaydet, duraklat veya sıfırla. Süreler saniyenin yüzde biri hassasiyetinde gösterilir. En kısa ve en uzun turlar renklidir. CSV düğmesi tur sürelerini ve toplamları seçtiğin dosyaya yazar. |
