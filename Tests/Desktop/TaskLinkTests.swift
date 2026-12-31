@@ -3,35 +3,6 @@ import Engine
 @testable import Desk
 
 final class TaskLinkTests:XCTestCase {
-    /// Behind another window or on a locked screen the tasks may go, the card may not.
-    @MainActor func testACoveredOrLockedCardKeepsItsBody() throws {
-        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
-        let tile=Tile(InkDesign.tasks.draft(desk).record)
-        tile.studyBoard=StudyBoard(rows:[StudyAction(title:"Problem set")])
-        desk.track(tile,restoring:false)
-        @MainActor func picture(_ visible:Bool) throws->(body:Bool,words:Bool) {
-            let bitmap=try CardSheetTests.image(InkTasks(tile:tile,session:tile.studySession,desk:desk,store:desk.focus,visible:visible),WidgetSize.wide.size)
-            var solid=true,bright=false
-            for x in stride(from:4,to:316,by:3) {for y in stride(from:30,to:138,by:3) {
-                guard let color=bitmap.colorAt(x:x,y:y) else{continue}
-                if color.alphaComponent<0.99 {solid=false}
-                if color.brightnessComponent>0.7 {bright=true}
-            }}
-            return (solid,bright)
-        }
-        for visible in [true,false] {
-            let seen=try picture(visible)
-            XCTAssertTrue(seen.body,"visible \(visible)")
-            XCTAssertTrue(seen.words,"visible \(visible)")
-        }
-        desk.sessionStatus(Notification(name:.init("com.apple.screenIsLocked")))
-        RunLoop.main.run(until:.now+0.05)
-        XCTAssertTrue(desk.isDesktopIdle)
-        let locked=try picture(true)
-        XCTAssertTrue(locked.body)
-        XCTAssertFalse(locked.words,"Nobody reads tasks on a locked screen")
-    }
-
     @MainActor func testSameNameCopyStaleRowsAndPauseNeverRetargetTheTimer() throws {
         let path=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let desk=Desktop(file:LayoutFile(url:path))

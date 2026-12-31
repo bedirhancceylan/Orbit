@@ -136,9 +136,9 @@
 
 [Yerel Git](../Work.md) · [GitHub kapsamı](../System.md)
 
-### Yerel sunucular, Terminal ve site yanıtı
+### Yerel sunucular, Terminal ve erişilebilirlik
 
-**macOS** · Geliştirme sunucunun hangi portu dinlediğini ve ona ağdan ulaşılıp ulaşılamadığını gör. **Terminal** kartında desteklenen dokuz salt okunur komuttan birini çalıştır. **Site yanıtı** bir HTTPS adresine HEAD isteği gönderir. Sunucu bu yöntemi kabul etmiyorsa sayfa tarayıcıda yine de açılabilir.
+**macOS** · Geliştirme sunucunun hangi portu dinlediğini gör. **Terminal** kartında desteklenen dokuz salt okunur komuttan birini çalıştır. **Erişilebilirlik** bir HTTPS adresine HEAD isteği gönderir. Sunucu bu yöntemi kabul etmiyorsa sayfa tarayıcıda yine de açılabilir.
 
 [Sunucu ve adres kontrolleri](../System.md) · [Terminal](../Work.md)
 
@@ -196,7 +196,7 @@
 
 **macOS** · **Desk** kartındaki küçük ekrana seçtiğin bir pencereyi yansıt. **Kum saati** ile kalan süreyi, **Mac’im** ile desteklenen cihazlarda pil durumunu izle. **Kır evi** günün saatine göre aydınlanır. **Müzik sahnesi** üzerinden Music veya Spotify’a bağlanıp müziğini yönetebilirsin. Sahne ses analizi yapmaz. Pencere yansıtmayı durdurduğunda Desk kendi çizimine döner.
 
-**Kum saati** görünmediğinde çizim durur. Kartı yeniden gösterdiğinde sayaç kalan süreyi kendi bitiş saatinden hesaplar. **Mac’im** kartında üç boyutlu sahne kullanılamıyorsa sabit bir simge görürsün ve sürgüler gizlenir. Pil düzeyi okunamıyorsa yüzde yerine çizgi görürsün.
+**Kum saati** görünmediğinde çizim durur. Kartı yeniden gösterdiğinde sayaç kalan süreyi kendi bitiş saatinden hesaplar. **Mac’im** kartında üç boyutlu sahne kullanılamıyorsa sabit görünümde kapak sürgüsü gizlenir. Pil düzeyi okunamıyorsa yüzde yerine çizgi görürsün.
 
 [Desk ve pencere seçimi](../Desk.md) · [3B kartlar](../Data.md)
 

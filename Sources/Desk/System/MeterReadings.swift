@@ -71,7 +71,6 @@ struct MeterReadings {
     var up: [Double] = []
     var traffic: NetworkTrafficFrame?
     var localAddress: String?
-    var addressMedium: NetworkLink.Medium?
     var topMemory: [Program] = []
     var memoryUsed: UInt64?
     var memoryTotal: UInt64?
@@ -90,7 +89,7 @@ struct MeterReadings {
 
     func filtered(for query: MeterQuery) -> Self {
         var copy = self
-        if query != .address { copy.localAddress = nil; copy.addressMedium = nil }
+        if query != .address { copy.localAddress = nil }
         if query != .batteries { copy.peripherals = []; copy.power.removeAll { $0.symbol != "laptopcomputer" } }
         if query != .activity { copy.top = []; copy.topMemory = [] }
         if query != .devices { copy.devices = [] }
@@ -181,7 +180,6 @@ struct MeterSource {
         let frame = traffic.consume(value)
         var result = MeterReadings()
         result.localAddress = value.ip
-        result.addressMedium = value.ipMedium
         result.traffic = frame
         result.unavailable = frame.status == .disconnected || frame.status == .unavailable
         if let latest = frame.last {

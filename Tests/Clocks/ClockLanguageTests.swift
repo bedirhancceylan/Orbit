@@ -56,7 +56,7 @@ final class ClockLanguageTests:XCTestCase {
         XCTAssertEqual(ClockZones.delta(zone,at:instant,relativeTo:zone),"Aynı saat")
         XCTAssertEqual(ClockBreath.Rhythm.even.label,"Dengeli nefes")
         XCTAssertEqual(ClockInk.percent(0.701),"%70,1")
-        XCTAssertEqual(ClockInk.percent(0.5),"%50,0","The rows of a card share one form")
+        XCTAssertEqual(ClockInk.percent(0.5),"%50")
         XCTAssertEqual(ClockInk.percent(0.99999),"%99,9")
         OrbitLanguage.snapshot=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
         XCTAssertEqual(ClockBreath.Rhythm.even.label,"Even breathing")

@@ -19,7 +19,7 @@ jobs:
       matrix:
         mac: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 70
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,10 +43,10 @@ jobs:
         run: bash .github/cards.sh 150 CardSheetTests/testCatalogMatchesTheDesktopCardInBothLanguages
       - name: Draw the states of single cards
         if: always()
-        timeout-minutes: 14
+        timeout-minutes: 4
         env:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
-        run: bash .github/cards.sh 780 CardStateTests
+        run: bash .github/cards.sh 150 CardStateTests
       # The Intel Mac reads much slower than the other one. The test writes
       # every card to cards.log, so only a card that hangs ends the step.
       - name: Read the Turkish words on every card

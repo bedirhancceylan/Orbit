@@ -35,9 +35,7 @@ extension WidgetOrder {
             if WidgetFile.stamp != before { return }
         }
         WidgetFile.unanswered = before
-        // Only a widget with buttons looks different without Orbit. The fewer are
-        // drawn, the sooner the next click opens Orbit.
-        for kind in [widget] + [SystemWidget.nova, .tasks].filter({ $0 != widget }) { WidgetCenter.shared.reloadTimelines(ofKind: kind.rawValue) }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 

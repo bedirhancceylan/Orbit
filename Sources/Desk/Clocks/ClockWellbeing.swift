@@ -161,7 +161,7 @@ extension ClockTile {
                     ClockRail(fraction:min(1,passed/Double(duration)),tint:C.ice,count:26).frame(height:12)
                 } else {
                     let total=ClockMath.week(now).reduce(0){$0+int(ClockMath.dayKey($1),0)}
-                    Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60) min \(total%60) s"))
+                    Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60)m \(total%60)s"))
                         .clockType(13,C.gray,.medium)
                     weekBars(now,minimum:60)
                 }

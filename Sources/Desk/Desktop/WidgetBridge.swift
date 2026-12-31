@@ -14,11 +14,6 @@ import notify
     private let reload: (SystemWidget) -> Void, rename: () -> Void
     var obey: (WidgetOrder) -> Void = { _ in }
     var readings: AnyCancellable?, travels: AnyCancellable?
-    /// The widget whose button Orbit answers right now. macOS draws the widgets of
-    /// one app one after the other, so this one goes first and the others wait.
-    var pressed: SystemWidget?
-    var patience = 0.6
-    private var waiting: [SystemWidget] = []
 
     /// Nothing in a build without the widgets.
     convenience init?(beside layout: URL) {
@@ -44,16 +39,7 @@ import notify
         listen(WidgetOrder.all(next))
         // The names in the gallery follow the language of Orbit too.
         if renamed { rename() }
-        guard let pressed else { redraw(changed); return }
-        redraw(changed.filter { $0 == pressed })
-        waiting = SystemWidget.allCases.filter { waiting.contains($0) || $0 != pressed && changed.contains($0) }
-        guard !waiting.isEmpty else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { [weak self] in MainActor.assumeIsolated { self?.catchUp() } }
-    }
-    private func catchUp() {
-        let late = waiting
-        waiting = []
-        redraw(late)
+        changed.forEach(reload)
     }
     /// A new date on the file tells a widget that Orbit is there.
     private func answer() { try? FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path) }
@@ -64,13 +50,11 @@ import notify
         last.session?.ends = nil
         last.closed = true
         publish(last)
-        catchUp()
     }
     /// Orbit asks for a password now. Nothing may stay in sight until then.
     func clear() {
         try? FileManager.default.removeItem(at: file)
         feed = nil
-        waiting = []
         listen([])
         redraw(SystemWidget.allCases)
     }
@@ -84,11 +68,6 @@ import notify
             return true
         } catch { return false }
     }
-    private func hear(_ order: WidgetOrder) {
-        pressed = order.widget
-        defer { pressed = nil }
-        obey(order)
-    }
     /// Only names that the last picture offers are heard at all.
     private func listen(_ next: [WidgetOrder]) {
         guard next != orders else { return }
@@ -97,7 +76,7 @@ import notify
         tokens = next.compactMap { order in
             var token: Int32 = NOTIFY_TOKEN_INVALID
             let status = notify_register_dispatch(order.name, &token, .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.hear(order) }
+                MainActor.assumeIsolated { self?.obey(order) }
             }
             return status == NOTIFY_STATUS_OK ? token : nil
         }

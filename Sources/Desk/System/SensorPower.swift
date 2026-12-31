@@ -422,7 +422,7 @@ struct SensorEnergy: View {
                 Text(orbitText("Pil gücü", "Battery power")).font(.system(size: 16, weight: .bold))
                 Spacer(minLength: 3)
                 if source.netWatts != nil {
-                    SystemSegments(left: orbitText("Şimdi", "Now"), right: orbitText("Son dakika", "Last minute"),
+                    SystemSegments(left: orbitText("Şimdi", "Now"), right: orbitText("Geçmiş", "History"),
                                    second: $historical).frame(width: 158)
                 }
             }
@@ -430,17 +430,15 @@ struct SensorEnergy: View {
                 let peak = historical ? timeline.points.compactMap { $0.values["watts"].map(abs) }.max() ?? 0 : 0
                 let bound = max(50, ceil(max(peak, abs(watts)) / 50) * 50)
                 let tint = watts < 0 ? p.warm : p.mint
-                // At zero nothing flows, which is no success either.
-                let tone = watts == 0 ? p.sub : tint
                 let direction = watts < 0 ? orbitText("Pilden alınan güç", "Power from battery") :
-                    watts > 0 ? orbitText("Pile giden güç", "Power into battery") : orbitText("Pil kullanılmıyor", "Battery idle")
+                    watts > 0 ? orbitText("Pile giden güç", "Power into battery") : orbitText("Denge", "Balanced")
                 let sign = watts < 0 ? "−" : watts > 0 ? "+" : ""
                 let amount = abs(watts) < 0.1 && watts != 0 ? "<" + OrbitFormat.current.number(0.1, digits: 1) :
                     SystemText.one(abs(watts))
                 HStack {
                     Text("\(sign)\(amount) W").font(.system(size: 31, weight: .bold)).monospacedDigit()
                     Spacer(minLength: 4)
-                    Text(direction).font(.system(size: 14, weight: .medium)).foregroundStyle(tone)
+                    Text(direction).font(.system(size: 14, weight: .medium)).foregroundStyle(tint)
                 }
                 if historical {
                     HStack(spacing: 4) {
@@ -471,13 +469,10 @@ struct SensorEnergy: View {
                         Text("+\(Int(bound)) W")
                     }.font(.system(size: 12, weight: .semibold)).foregroundStyle(p.sub)
                 }
-            } else if source.hasBattery == false {
-                Text(orbitText("Bu Mac’te pil yok", "This Mac has no battery")).font(.system(size: 17, weight: .semibold)).frame(height: 24).padding(.top, 14)
             } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.slash").font(.system(size: 15, weight: .semibold)).accessibilityHidden(true)
-                    Text(orbitText("Pil gücü ölçülemedi", "Battery power unavailable")).font(.system(size: 17, weight: .semibold))
-                }.foregroundStyle(p.sub).frame(height: 24).padding(.top, 14)
+                Text("—").font(.system(size: 30, weight: .bold))
+                Label(orbitText("Pil gücü ölçülemedi", "Battery power unavailable"), systemImage: "bolt.slash")
+                    .foregroundStyle(p.sub)
             }
             Spacer(minLength: 0)
         }.lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(p.text).padding(3)

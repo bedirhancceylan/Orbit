@@ -2,7 +2,7 @@
 
 ## Hesap açmadan durum paylaşma
 
-Mac’te **Yakınlar ve hesap…** menüsünü veya **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. [Yakınlar’da eşleşmek](Showcase/cards/yakinlar.md) için davet kodunu yalnızca seçtiğin kişiye gönder. Eşleşme sonrasında paylaşım iki tarafta da kapalıdır. Mac’te **Çalışıyorum** kartının en altındaki satır kaç kişiye izin verdiğini gösterir. [Giden ve gelen durumları](Showcase/cards/yakinlar.md#kiminle-paylaşacağını-seç) görmek veya bir kişinin iznini değiştirmek için bu satıra veya kişinin adına tıkla. Durum iletileri şifrelenerek [ntfy.sh üzerinden](Network.md) gönderilir. Günlük toplamın, konuların ve dosyaların cihazında kalır.
+Mac’te **Yakınlar ve hesap…** menüsünü veya **Çalışıyorum** kartını, Windows’ta **Yakınlar** kartını aç. [Yakınlar’da eşleşmek](Showcase/cards/yakinlar.md) için davet kodunu yalnızca seçtiğin kişiye gönder. Eşleşme sonrasında paylaşım iki tarafta da kapalıdır. Mac’te **Çalışıyorum** kartının sağ üstündeki düğme kaç kişiye izin verdiğini gösterir. [Giden ve gelen durumları](Showcase/cards/yakinlar.md#kiminle-paylaşacağını-seç) görmek veya bir kişinin iznini değiştirmek için bu düğmeye tıkla. Durum iletileri şifrelenerek [ntfy.sh üzerinden](Network.md) gönderilir. Günlük toplamın, konuların ve dosyaların cihazında kalır.
 
 Mac’te **Özel sunucu ve hesap** ayrı bir seçenektir. Bu hesapla paylaşırsan onayladığın sunucu arkadaşların günlük toplamını da görür. Yakınlar’daki kişiler ve tercihler özel hesaba aktarılmaz.
 
