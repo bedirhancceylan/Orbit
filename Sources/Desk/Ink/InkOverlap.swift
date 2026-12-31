@@ -27,6 +27,7 @@ struct OverlapHours: Equatable, Hashable {
 }
 
 struct OverlapCity: Equatable, Hashable {
+    /// A zone, or a zone with one of its towns.
     let id: String
     let zone: TimeZone
     let hours: OverlapHours
@@ -46,21 +47,62 @@ struct OverlapCity: Equatable, Hashable {
         "Shanghai":"Şanghay", "Seoul":"Seul", "Baku":"Bakü",
         "Tehran":"Tahran", "Copenhagen":"Kopenhag", "Bucharest":"Bükreş", "Nicosia":"Lefkoşa"
     ]
+    private static func plain(_ id: String) -> String {
+        String(id.split(separator: "/").last ?? "").replacingOccurrences(of: "_", with: " ")
+    }
     static func label(_ id: String) -> String {
-        let base = String(id.split(separator: "/").last ?? "").replacingOccurrences(of: "_", with: " ")
+        if let town = ClockTowns.town(id) { return town.name }
+        let base = plain(ClockTowns.zone(id))
         return orbitText(turkish[base] ?? base, base)
+    }
+
+    /// Every row of a search with its letters folded once, not at each key.
+    private struct Row {
+        let id: String
+        let name: String
+        /// A space stands before every word, also the first.
+        let words: String
+    }
+    private static let turkishRows = rows(english: false)
+    private static let englishRows = rows(english: true)
+    private static func rows(english: Bool) -> [Row] {
+        var found = [(id: String, name: String, words: String)]()
+        for id in identifiers where !["Asia/Calcutta", "Asia/Katmandu", "Europe/Kiev"].contains(id) {
+            let base = plain(id), other = turkish[base] ?? base
+            let path = id.replacingOccurrences(of: "_", with: " ")
+            found.append((id, english ? base : other,
+                          [base, other, path, path.replacingOccurrences(of: "/", with: " ")].joined(separator: " ")))
+        }
+        // A town does not answer to the city that names its zone, only to the region.
+        for town in ClockTowns.all {
+            found.append((town.place, english ? town.english : town.turkish,
+                          town.words + " " + String(town.zone.prefix { $0 != "/" })))
+        }
+        let locale = Locale(identifier: english ? "en_US" : "tr_TR")
+        let order = Dictionary(uniqueKeysWithValues: featured.enumerated().map { ($1, $0) })
+        return found.sorted {
+            let a = order[$0.id] ?? featured.count, b = order[$1.id] ?? featured.count
+            if a != b { return a < b }
+            let names = $0.name.compare($1.name, options: .caseInsensitive, range: nil, locale: locale)
+            return names == .orderedSame ? $0.id < $1.id : names == .orderedAscending
+        }.map { Row(id: $0.id, name: PanelID.normalized($0.name), words: " " + PanelID.normalized($0.words)) }
     }
     static func matches(_ query: String, excluding other: String) -> [String] {
         let key = PanelID.normalized(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        let choices = identifiers.filter { id in
-            guard id != other, !["Asia/Calcutta", "Asia/Katmandu", "Europe/Kiev"].contains(id) else { return false }
-            return key.isEmpty || PanelID.normalized(label(id) + " " + id.replacingOccurrences(of: "_", with: " ")).contains(key)
+        let other = ClockTowns.zone(other)
+        // The whole name first, so Bali never stands below Balıkesir, then names that begin with
+        // the query, then other words that do, like Napoli for Naples, then the rows that contain it.
+        var ranks = [[String]](repeating: [], count: 4)
+        for row in OrbitLanguage.english ? englishRows : turkishRows where ClockTowns.zone(row.id) != other {
+            if key.isEmpty { ranks[0].append(row.id); continue }
+            guard row.words.contains(key) else { continue }
+            ranks[row.name == key ? 0 : row.name.hasPrefix(key) ? 1 : row.words.contains(" " + key) ? 2 : 3].append(row.id)
         }
-        let front = featured.filter(choices.contains)
-        return front + choices.subtracting(front).sorted { label($0) < label($1) }
+        return ranks.flatMap { $0 }
     }
     init?(_ id: String, hours: OverlapHours = .standard) {
-        guard Self.identifiers.contains(id), let zone = TimeZone(identifier: id) else { return nil }
+        let name = ClockTowns.zone(id)
+        guard Self.identifiers.contains(name) || ClockTowns.town(id) != nil, let zone = TimeZone(identifier: name) else { return nil }
         self.id = id
         self.zone = zone
         self.hours = hours
@@ -130,16 +172,17 @@ struct OverlapPair: Hashable {
         func city(_ side: String, fallback: String) -> OverlapCity {
             let key = "overlap." + side
             let span = OverlapHours(Int(options[key + ".from"] ?? "") ?? -1, Int(options[key + ".until"] ?? "") ?? -1)
-            return OverlapCity(options[key] ?? fallback, hours: span ?? .standard) ?? OverlapCity(fallback)!
+            return OverlapCity(ClockTowns.read(options, key, key + ".city") ?? fallback, hours: span ?? .standard) ?? OverlapCity(fallback)!
         }
         left = city("a", fallback: "Europe/Istanbul")
         let b = city("b", fallback: "Europe/London")
-        right = b.id == left.id ? OverlapCity(left.id == "Europe/London" ? "Europe/Istanbul" : "Europe/London")! : b
+        let zone = ClockTowns.zone(left.id)
+        right = ClockTowns.zone(b.id) == zone ? OverlapCity(zone == "Europe/London" ? "Europe/Istanbul" : "Europe/London")! : b
     }
     func updating(_ options: [String: String]) -> [String: String] {
         var result = options
         for (key, city) in [("overlap.a", left), ("overlap.b", right)] {
-            result[key] = city.id
+            ClockTowns.write(city.id, &result, key, key + ".city")
             result[key + ".from"] = String(city.hours.start)
             result[key + ".until"] = String(city.hours.end)
         }
