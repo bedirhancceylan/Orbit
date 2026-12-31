@@ -156,6 +156,7 @@ public final class Orbit implements Gallery.Host {
         releases.start(home);
         // The damaged file gets its own name now, not at the next edit.
         if(board.recovered())changed();
+        new javax.swing.Timer(15000,e->Ui.zone()).start();
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));

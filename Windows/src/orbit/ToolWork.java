@@ -490,7 +490,8 @@ final class ToolWork {
         input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
         Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,row(input,unit),out));
         c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now(Tools.time).getEpochSecond())));
-        c.foot(center((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
+        var zone=center("",12,faint);Runnable where=()->zone.setText((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId());
+        where.run();Ui.on(c,where);c.foot(zone);
     }
     static String decimal(double value){
         if(!Double.isFinite(value))throw new IllegalArgumentException();

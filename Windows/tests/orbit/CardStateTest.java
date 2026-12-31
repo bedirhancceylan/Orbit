@@ -53,11 +53,21 @@ public final class CardStateTest {
             check(g.words.stream().anyMatch(w->w.text().contains(attempted?"Ölçüm alınamadı":"Ölçüm bekleniyor")),"missing memory is explained");
         }
     }
+    /** The computer stands in another country after a journey. The property is what Java finds out at its start. */
+    private static void zone(){
+        var before=TimeZone.getDefault();Tools.time=Clock.systemDefaultZone();
+        var other=TimeZone.getTimeZone(before.getID().equals("Asia/Tokyo")?"Asia/Dubai":"Asia/Tokyo");
+        try{
+            check(!Ui.zone(),"nothing changed");TimeZone.setDefault(other);System.setProperty("user.timezone",other.getID());Tools.time=Clock.systemDefaultZone();
+            check(Ui.zone()&&TimeZone.getDefault().hasSameRules(before)&&Tools.time.getZone().equals(ZoneId.systemDefault()),"the zone of the computer counts again "+Tools.time);
+            at("2026-12-31T10:00:00");var fixed=Tools.time;TimeZone.setDefault(other);Ui.zone();check(Tools.time==fixed,"a clock of its own stays");
+        }finally{TimeZone.setDefault(before);}
+    }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{heat();counters();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{heat();counters();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
-        System.out.println("Card states · old sensors, first counters passed");
+        System.out.println("Card states · old sensors, first counters, another zone passed");
     }
 }
