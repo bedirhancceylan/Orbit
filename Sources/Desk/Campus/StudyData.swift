@@ -101,7 +101,14 @@ struct StudyBoard: Codable, Equatable {
     mutating func setDone(_ id:UUID, done:Bool, now:Date, submit:(String,Bool) throws -> Void) throws {
         guard let index = rows.firstIndex(where:{$0.id==id}), (rows[index].finished != nil) != done else { return }
         if let key = rows[index].remoteID { try submit(key,done) }
-        rows[index].finished = done ? now : nil
+        if done { rows[index].finished = now } else { reopen(index, now:now) }
+    }
+    /// An older task comes back to the other tasks while three are chosen for today.
+    /// It must not push one of them off the card.
+    mutating func reopen(_ index:Int, now:Date) {
+        let active = today(now)
+        if active.count == 3 && !active.contains(where:{$0.id == rows[index].id}) { rows[index].listed = false }
+        rows[index].finished = nil
     }
     // Sample identities stay stable across redraws and language switches.
     private static let samples = [
