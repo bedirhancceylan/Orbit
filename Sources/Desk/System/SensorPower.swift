@@ -90,6 +90,10 @@ struct SensorBatteries: View {
     }
 }
 
+extension ChargeTint.RGB {
+    var color: Color { Color(red: red, green: green, blue: blue) }
+}
+
 extension SystemReadings.Power {
     /// An adapter answers the call, even before the charge begins to rise.
     var powered: Bool { charging || plugged || adapterWatts != nil }

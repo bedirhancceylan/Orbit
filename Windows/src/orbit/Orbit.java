@@ -90,11 +90,20 @@ public final class Orbit implements Gallery.Host {
                 }
             });
         }catch(Exception ex){
-            boolean inUse=ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten");
-            JOptionPane.showMessageDialog(null,inUse?Ui.t("Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla."):
-                Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
-                "Orbit",inUse?JOptionPane.INFORMATION_MESSAGE:JOptionPane.ERROR_MESSAGE);
+            if(ex.getMessage()!=null&&ex.getMessage().startsWith("Orbit zaten"))
+                JOptionPane.showMessageDialog(null,Ui.t("Orbit zaten açık. Bildirim alanındaki Orbit simgesine tıkla."),"Orbit",JOptionPane.INFORMATION_MESSAGE);
+            else unreadable();
         }
+    }
+    /** Orbit cannot update itself here. A newer version may be the one that reads the workspace. */
+    private static void unreadable(){
+        Object[] choices={Ui.t("Son sürümü indir"),Ui.t("Kapat")};
+        int choice=JOptionPane.showOptionDialog(null,
+            Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
+            "Orbit",JOptionPane.DEFAULT_OPTION,JOptionPane.ERROR_MESSAGE,null,choices,choices[1]);
+        if(choice!=0)return;
+        try{Desktop.getDesktop().browse(java.net.URI.create("https://github.com/bedirhancceylan/Orbit/releases/latest"));}
+        catch(IOException|RuntimeException unavailable){/* The address stays on the page of the project. */}
     }
     void start(Path home){
         frame=new JFrame("Orbit");

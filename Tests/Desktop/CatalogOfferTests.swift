@@ -30,6 +30,27 @@ final class CatalogOfferTests: XCTestCase {
         XCTAssertNil(desk.catalogOffer)
     }
 
+    /// An update is the way out of a layout that only a newer Orbit can read.
+    /// Nothing is written there, so nothing can be lost.
+    @MainActor func testAnUnreadableLayoutNeverHoldsBackAnUpdate() throws {
+        _ = NSApplication.shared
+        for text in ["not a layout", #"{"version":9,"items":[]}"#] {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at:url) }
+            let bytes = Data(text.utf8)
+            try bytes.write(to:url)
+            let desk = Desktop(file:LayoutFile(url:url))
+            desk.restore()
+            XCTAssertTrue(desk.isReadOnly)
+            XCTAssertTrue(desk.canUpdate)
+            XCTAssertNil(desk.releaseObstacle)
+            XCTAssertEqual(try Data(contentsOf:url),bytes)
+        }
+        let waiting = Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        XCTAssertFalse(waiting.canUpdate,"Before the first start there is no desk to replace")
+        XCTAssertNotNil(waiting.releaseObstacle)
+    }
+
     @MainActor func testCatalogActionInBothLanguagesAndToolbarWidths() throws {
         _ = NSApplication.shared
         let original = OrbitLanguage.snapshot
