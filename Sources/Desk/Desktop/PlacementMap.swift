@@ -56,8 +56,12 @@ extension Desktop {
         return boxes
     }
 
+    /// What a new place must leave free: files, and the widgets of macOS that
+    /// would cover the card. Cards that already stand somewhere stay there.
+    var reservedPlaces:[CGRect] {iconProtection.rects + SystemPlaces.current()}
+
     func occupied(excluding tile:Tile)->[CGRect] {
-        iconProtection.rects + widgetObstacles(excluding:tile)
+        reservedPlaces + widgetObstacles(excluding:tile)
     }
 
     func positionLocked(_ tile:Tile)->Bool {

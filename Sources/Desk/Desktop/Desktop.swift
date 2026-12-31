@@ -361,7 +361,7 @@ final class DeskPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
-        case .keyDown where event.keyCode==53:
+        case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
             if hasDrag {cancelDrag()} else if chrome.highlighted {desk?.selectWidgets([])} else {desk?.finishEditing(cancel:true)}
             return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
@@ -420,6 +420,9 @@ final class DeskPanel: NSPanel {
         }
         super.sendEvent(event)
     }
+
+    /// An open field on the card has had the key by now. A card never closes with it.
+    override func cancelOperation(_ sender:Any?) {}
 
     func context() -> NSMenu {
         let m = NSMenu()
@@ -582,6 +585,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var displayRetry:DispatchWorkItem?
     var releaseTimer:Timer?
     var releaseCheckID:UUID?
+    var releasePolled=Date.distantPast
     var releaseNoticePanel:NSPanel?
     var releaseNewsBefore:String?
     /// Share of the running download, for the catalog and the menu.
@@ -590,6 +594,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         didSet { if status != nil && hasStarted && !quitting { configureMainMenu() } }
     }
     var hasStarted=false
+    /// The widgets in the gallery of macOS, if this build has them.
+    var widgets:WidgetBridge?
+    /// A click on a widget that came before the desktop was ready.
+    var widgetRequest:(link:URL,moment:Date)?
     var sequence=0
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
@@ -646,6 +654,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
         startReleaseChecks()
+        let ordered=widgetRequest.flatMap{WidgetOrder(link:$0.link)} != nil
+        startWidgets()
         iconProtection.start(self)
         marquee.start(self)
         let workspace=NSWorkspace.shared.notificationCenter
@@ -679,7 +689,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         NotificationCenter.default.addObserver(self, selector: #selector(displays), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         tick()
         let request=NSAppleEventManager.shared().currentAppleEvent
-        if !Self.backgroundLaunch(request) {
+        if !Self.backgroundLaunch(request) && !ordered {
             show(animateLaunch:!firstRun)
         }
     }
@@ -804,6 +814,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let admissionWindow {admissionWindow.makeKeyAndOrderFront(nil)} else {bringBackCatalog()}
         return true
+    }
+    func application(_ application:NSApplication,open urls:[URL]) {
+        if let link=urls.first {MainActor.assumeIsolated {answer(link)}}
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
@@ -1110,7 +1123,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func addExamples() {
         guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
-        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:reservedPlaces+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {noRoom();return}
         rememberLayout()
         firstRun=false
@@ -1256,7 +1269,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let issue {
             message=nil
             failure=issue.saveMessage
-        } else if failure != nil {failure=nil}
+        } else {
+            if failure != nil {failure=nil}
+            MainActor.assumeIsolated {refreshWidgets()}
+        }
     }
     @discardableResult func commitLayout(_ archive:LayoutFile.Archive)->Bool {
         guard writable,hasStarted,!discardOnQuit,saveIssue?.canRetry != false else{return false}
