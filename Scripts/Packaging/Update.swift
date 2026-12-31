@@ -380,7 +380,9 @@ private func update(_ developer:Developer?,check:Bool) throws {
                                 previousBuild:old,restart:active != nil)
     try developer?.requireIdle()
     if let developer {try JSONEncoder().encode(transaction).write(to:developer.journal,options:.atomic)}
+    #if ORBIT_RELEASE_UPDATE
     var stuck = false
+    #endif
     do {
         #if ORBIT_RELEASE_UPDATE
         // There and back while Orbit is still open. If macOS refuses, nobody loses
@@ -429,10 +431,10 @@ private func update(_ developer:Developer?,check:Bool) throws {
         #if ORBIT_RELEASE_UPDATE
         note("stopped · \(Report.words(error))")
         Report.reason(stuck ? "changed" : error is Refused ? "refused" : error is Deferred ? "busy" : (try? Transaction.identity(target)) == transaction.replacement ? "start" : "changed")
-        #endif
         // Both versions are complete, the old one is open and the new one opens next.
         // Closing the desk now would help nobody.
         if stuck {throw error}
+        #endif
         try transaction.rollback(developer)
         if let developer {try fm.removeItem(at:developer.journal)}
         keepBackup=false
