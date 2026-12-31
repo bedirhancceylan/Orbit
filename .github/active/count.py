@@ -33,10 +33,16 @@ def tag(name):
 
 
 def assets(release):
-    # An upload that broke off leaves a name without a file.
     rows = gh("api", "--paginate", f"repos/{REPO}/releases/{release}/assets?per_page=100",
-              "--jq", '.[] | select(.state == "uploaded") | [.name, .download_count] | @tsv')
-    return {name: int(count) for name, count in (row.split("\t") for row in rows.splitlines())}
+              "--jq", ".[] | [.id, .state, .name, .download_count] | @tsv")
+    ready = {}
+    for number, state, name, count in (row.split("\t") for row in rows.splitlines()):
+        if state == "uploaded":
+            ready[name] = int(count)
+        else:
+            # An upload that broke off leaves a name without a file. It goes, so the file can be sent again.
+            gh("api", "--method", "DELETE", f"repos/{REPO}/releases/assets/{number}")
+    return ready
 
 
 def lead(label, current):
@@ -103,8 +109,7 @@ def main():
             for start in range(0, len(paths), BATCH):
                 if start:
                     time.sleep(50)
-                # Complete files are never in this list, so only a broken one is replaced.
-                gh("release", "upload", label, *paths[start:start + BATCH], "--repo", REPO, "--clobber")
+                gh("release", "upload", label, *paths[start:start + BATCH], "--repo", REPO)
         counts.update(assets(release))
         if label != current:
             lead(label, current)

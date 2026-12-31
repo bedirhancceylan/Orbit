@@ -1,7 +1,7 @@
 # Tries a change on GitHub's own Macs and Windows before it reaches main.
 # Read-only. It never signs, publishes or changes a release. Marks in the
-# commit title ask for more: [intel], [sheets], [words], [windows] or
-# [windows only].
+# commit title ask for more: [intel], [sheets], [words], [package], [windows]
+# or [windows only].
 name: Orbit check
 on:
   push:
@@ -55,6 +55,14 @@ jobs:
           ORBIT_CARD_SHEETS: ${{ runner.temp }}/sheets
           ORBIT_CARD_PART: en
         run: bash .github/cards.sh 330 CardLanguageTests
+      - name: Build and check the package the way a release does
+        if: contains(github.event.head_commit.message, '[package]')
+        timeout-minutes: 25
+        run: |
+          bash Scripts/QA/Channel.sh
+          bash Scripts/QA/PublicUpdate.sh
+          bash Scripts/build.sh --stage
+          bash Scripts/verify.sh --stage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

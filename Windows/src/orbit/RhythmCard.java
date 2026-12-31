@@ -281,7 +281,7 @@ final class RhythmCard extends JPanel {
         }
         /** Empty while there is nothing to tell apart. */
         private List<StudyTopics.Share> topics(){
-            var shares=StudyTopics.shares(day.pieces());
+            var shares=StudyTopics.rounded(StudyTopics.shares(day.pieces()));
             return shares.stream().allMatch(share->share.topic()==null)?List.of():shares;
         }
         @Override public JToolTip createToolTip(){
