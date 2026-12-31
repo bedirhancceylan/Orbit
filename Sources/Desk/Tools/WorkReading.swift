@@ -91,10 +91,18 @@ enum WorkReadingQueue {
         let read = items.map { entry($0, locale: locale) }
         var same = [String: Int]()
         for entry in read { same[entry.headline + "\n" + entry.detail, default: 0] += 1 }
-        return read.map { entry in
-            // Two links with the same words are told apart by their paths.
+        let told = read.map { entry -> Entry in
+            // Two links with the same words are told apart by their paths. The site stays in front of them.
             guard entry.url != nil, same[entry.headline + "\n" + entry.detail, default: 0] > 1 else { return entry }
-            return Entry(address: entry.address, url: entry.url, headline: entry.headline, detail: subtitle(entry.address).plainAddress)
+            let site = entry.detail.hasPrefix("/") ? "" : entry.detail
+            return Entry(address: entry.address, url: entry.url, headline: entry.headline, detail: site + subtitle(entry.address).plainAddress)
+        }
+        var twice = [String: Int]()
+        for entry in told { twice[entry.headline + "\n" + entry.detail, default: 0] += 1 }
+        return told.map { entry in
+            // Only the www or the kind of connection differs. Then the whole address says it.
+            guard entry.url != nil, twice[entry.headline + "\n" + entry.detail, default: 0] > 1 else { return entry }
+            return Entry(address: entry.address, url: entry.url, headline: entry.headline, detail: entry.address.plainAddress)
         }
     }
 
