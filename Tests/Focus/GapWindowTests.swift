@@ -72,6 +72,14 @@ final class GapWindowTests:XCTestCase {
             tile.gapDeparture=GapDeparture(card:card.id,plan:schedule,at:now)
             return card
         }
+        @discardableResult func tasks(_ rows:[(String,String,Int?)]) -> Tile {
+            let card=Tile(PanelID.three.record())
+            var board=StudyBoard()
+            for (title,course,minutes) in rows {board.add(title,course:course,now:now,minutes:minutes)}
+            card.studyBoard=board
+            register(card)
+            return card
+        }
         @discardableResult func start(_ minutes:Int=25) -> Bool {desk.startGap(tile,minutes:minutes,at:now)}
         func advance(_ seconds:TimeInterval) {time.elapsed+=seconds}
         func update() {desk.focus.update(tile,at:now)}
@@ -89,7 +97,7 @@ final class GapWindowTests:XCTestCase {
         }
         struct State {
             let name:String
-            var hour=14.0,typing=false,inspecting=false,naming=false
+            var hour=14.0,typing=false,inspecting=false,naming=false,picking=false
             var prepare:(Scenario)->Void={_ in}
         }
         let states:[State]=[
@@ -107,6 +115,10 @@ final class GapWindowTests:XCTestCase {
             }),
             .init(name:"running with a topic",prepare:{ s in
                 s.desk.setGapTopic(s.tile,"A very long name of a project");s.start();s.advance(300);s.update()
+            }),
+            .init(name:"tasks that fit",prepare:{$0.busy(30);$0.tasks([("Okuma","",15),("Rapor","CS310",40)])}),
+            .init(name:"choosing a task",picking:true,prepare:{ s in
+                s.busy(30);s.tasks([("Okuma","",15),("A very long name of a report that goes on","CS310",40),("Notlar","",10)])
             }),
             .init(name:"details",inspecting:true,prepare:{$0.busy(55)}),
             .init(name:"running",prepare:{$0.start();$0.advance(300);$0.update()}),
@@ -131,7 +143,7 @@ final class GapWindowTests:XCTestCase {
                 XCTAssertEqual(mirrored != nil,state.name.hasSuffix("elsewhere"),state.name)
                 let plan=s.plan,origin=mirrored.map{CounterTimeline($0,now:s.now).origin} ?? plan.origin
                 let face=InkGapFace(tile:s.tile,desk:s.desk,plan:plan,now:s.now,minutes:25,reference:s.now,visible:false,
-                                    refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming)
+                                    refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming,picking:state.picking)
                 let hours=ZStack {
                     colors.card
                     GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:96)
@@ -178,6 +190,61 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(entry.pieces.map{$0.seconds.rounded()},[600,300,120,480])
         XCTAssertEqual(entry.pieces.reduce(0){$0+$1.seconds},entry.seconds,accuracy:0.001)
         XCTAssertTrue(tile.timer.ringing || tile.timer.phase == .finished,"25 minutes of work are over")
+    }
+
+    /// One press sets the topic and the time. Only Start starts.
+    @MainActor func testChoosingATaskSetsTopicAndTimeAndStartsNothing() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        s.busy(30)
+        let list=s.tasks([("Okuma","",15),("Rapor","CS310",40),("Notlar","",nil)]),rows=list.studyBoard.rows
+        let offers=desk.gapTasks(for:tile,plan:s.plan)
+        XCTAssertEqual(offers.map(\.title),["Okuma","Rapor"])
+        XCTAssertEqual(offers.map(\.minutes),[15,28])
+        desk.setGapTopic(tile,"Fizik")
+        XCTAssertTrue(desk.chooseGapTask(tile,rows[1].id,at:s.now))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"CS310")
+        XCTAssertEqual(tile.options["gapMinutes"],"28")
+        XCTAssertEqual(tile.timer.phase,.ready)
+        XCTAssertTrue(desk.focus.archive.sessions.isEmpty)
+        XCTAssertFalse(desk.chooseGapTask(tile,rows[2].id,at:s.now),"No estimate, no offer")
+        XCTAssertFalse(desk.chooseGapTask(tile,UUID(),at:s.now))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"CS310")
+        XCTAssertTrue(s.start(28))
+        XCTAssertEqual(desk.gapTasks(for:tile,plan:s.plan),[],"One task at a time")
+        s.advance(28*60);s.update()
+        let entry=try XCTUnwrap(desk.focus.gapEntry(tile))
+        XCTAssertEqual(entry.pieces.map(\.topic),["CS310"])
+        XCTAssertEqual(entry.seconds,1680,accuracy:0.001,"The record holds the time that was measured, not the estimate")
+        XCTAssertEqual(desk.focus.palette()["CS310"],0)
+        XCTAssertEqual(list.studyBoard.rows,rows,"Nova neither finishes nor changes a task")
+    }
+
+    /// The names on the card may be a second old.
+    @MainActor func testAChosenTaskIsCheckedAgain() throws {
+        let s=Scenario(),desk=s.desk,tile=s.tile
+        s.busy(30)
+        let list=s.tasks([("Okuma","",15),("Rapor","",40)]),rows=list.studyBoard.rows
+        s.advance(600)
+        XCTAssertTrue(desk.chooseGapTask(tile,rows[1].id,at:s.now))
+        XCTAssertEqual(tile.options["gapMinutes"],"18","The part shrinks with the free time")
+        list.studySession.mark(rows[0],done:true,now:s.now)
+        XCTAssertFalse(desk.chooseGapTask(tile,rows[0].id,at:s.now))
+        XCTAssertEqual(tile.gapTopic(at:s.now),"Rapor")
+        s.advance(14*60)
+        XCTAssertEqual(desk.gapTasks(for:tile,plan:s.plan),[],"Four minutes are too short")
+        XCTAssertFalse(desk.chooseGapTask(tile,rows[1].id,at:s.now))
+        // Busy, or free only later.
+        let busy=Scenario()
+        busy.busy(-5);busy.tasks([("Okuma","",15)])
+        XCTAssertEqual(busy.desk.gapTasks(for:busy.tile,plan:busy.plan),[])
+        // Another counter is running.
+        let other=Scenario(),row=other.tasks([("Okuma","",15)]).studyBoard.rows[0]
+        let card=Tile(Record(kind:.stopwatch))
+        card.options["anchor"]=String(other.now.timeIntervalSince1970-960)
+        other.register(card)
+        XCTAssertFalse(other.desk.chooseGapTask(other.tile,row.id,at:other.now))
+        XCTAssertNil(other.tile.options["gapMinutes"])
+        XCTAssertNil(other.tile.gapTopic(at:other.now))
     }
 
     @MainActor func testATopicWaitsTwoHoursAndNeverNamesTheNextDay() throws {

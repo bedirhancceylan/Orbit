@@ -168,7 +168,7 @@ final class CardStateTests: XCTestCase {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         typealias Scenario = GapWindowTests.Scenario
-        @MainActor func face(naming: Bool = false, typed: String = "", _ prepare: @MainActor (Scenario) -> Void = { _ in }) -> AnyView {
+        @MainActor func face(naming: Bool = false, typed: String = "", picking: Bool = false, minutes: Int = 25, _ prepare: @MainActor (Scenario) -> Void = { _ in }) -> AnyView {
             let s = Scenario()
             // What was studied before fills the suggestions and the colours.
             for (days, topic) in [(4.0, "CS 301"), (3, "CS 310"), (2, "Bitirme projesi"), (1, "Lineer cebir")] {
@@ -177,8 +177,8 @@ final class CardStateTests: XCTestCase {
                                                                spans: [.init(start: start, end: start + 3000)], completed: true)
             }
             prepare(s)
-            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: 25, reference: s.now, visible: false,
-                                  refresh: {}, naming: naming, topicInput: typed)
+            let card = InkGapFace(tile: s.tile, desk: s.desk, plan: s.plan, now: s.now, minutes: minutes, reference: s.now, visible: false,
+                                  refresh: {}, naming: naming, topicInput: typed, picking: picking)
             // The model must outlive the picture.
             return AnyView(card.onDisappear { _ = s })
         }
@@ -188,8 +188,22 @@ final class CardStateTests: XCTestCase {
             s.advance(minutes * 60)
             s.update()
         }
+        let tasks: [(String, String, Int?)] = [("Okuma", "", 15), ("Rapor", "CS 310", 40), ("Diferansiyel denklemler ödevinin son bölümü", "", 120)]
         for english in [false, true] {
             OrbitLanguage.english = english
+            try export("nova-tasks-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Tasks fit", face { $0.busy(30); $0.tasks(tasks) }),
+                ("Tasks fit, no plan", face { $0.tasks(tasks) }),
+                ("Tasks fit, two free hours", face { $0.busy(125); $0.tasks(tasks) }),
+                ("Choosing", face(picking: true) { $0.busy(30); $0.tasks(tasks) }),
+                ("Choosing in five minutes", face(picking: true, minutes: 5) { $0.busy(7); $0.tasks(tasks) }),
+                ("Chosen", face(minutes: 28) { s in
+                    s.busy(30)
+                    let list = s.tasks(tasks)
+                    s.desk.chooseGapTask(s.tile, list.studyBoard.rows[1].id, at: s.now)
+                }),
+                ("No task fits", face { $0.busy(6); $0.tasks(tasks) })
+            ])
             try export("nova-topics-" + (english ? "en" : "tr"), columns: 4, cell: .init(width: 320, height: 168), [
                 ("Ready", face()), ("Ready, with a topic", face { $0.desk.setGapTopic($0.tile, "CS 301") }),
                 ("Ready, a long topic", face { $0.desk.setGapTopic($0.tile, "Diferansiyel denklemler") }),
