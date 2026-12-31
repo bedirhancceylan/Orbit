@@ -60,7 +60,7 @@ final class ToolTime {
                 long[] last={Long.MIN_VALUE};
                 c.add(art((g,w,h)->{
                     double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
-                    LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now();
+                    LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now(Tools.time);
                     if(c.kind.equals("clock")){
                         int x=70,y=h/2,r=Math.min(66,h/2-6);
                         g.setColor(new Color(4,12,31,125));g.fillOval(x-r,y-r,2*r,2*r);
@@ -77,7 +77,8 @@ final class ToolTime {
                         hand(g,tick,x,y,54,-10,seconds/60,blue,stroke(2));
                         g.setColor(blue);g.fillOval(x-4,y-4,8,8);
                         var side=(Graphics2D)g.create(141,0,w-141,h);
-                        line(side,Ui.clock(now),w-141,h/2-12,43,white);line(side,Ui.date(now),w-141,h/2+24,13,faint);side.dispose();
+                        String date=Ui.date(now);int size=13;while(size>11&&g.getFontMetrics(font(size)).stringWidth(date)>w-141)size--;
+                        line(side,Ui.clock(now),w-141,h/2-12,43,white);line(side,date,w-141,h/2+24,size,faint);side.dispose();
                     }else if(c.kind.equals("flip")){
                         var format=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss");
                         String stamp=format.format(now),prior=pulse>0?format.format(now.minusSeconds(1)):stamp;
@@ -115,11 +116,11 @@ final class ToolTime {
                             g.fillRoundRect(x-3,43,fm.stringWidth(digits.substring(start,stop))+6,68,16,16);
                         }
                         line(g,digits,w,77,56,white);
-                        line(g,(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId().replace('_',' '),w,h-16,13,faint);
+                        line(g,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)),w,h-16,13,faint);
                     }
                 }));
                 if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,()->{
-                    long value=Instant.now().getEpochSecond()/(c.kind.equals("word")?60:1);
+                    long value=Instant.now(Tools.time).getEpochSecond()/(c.kind.equals("word")?60:1);
                     if(value==last[0])return;
                     if(last[0]!=Long.MIN_VALUE&&value==last[0]+1)secondTick.start();
                     last[0]=value;c.repaint();
@@ -139,42 +140,52 @@ final class ToolTime {
         JPanel rows=grid(3,1);c.add(rows);
         String[] defaults={"Europe/Istanbul","America/New_York","Asia/Tokyo"};
         Runnable[] updates=new Runnable[3];
-        ZonedDateTime[] instant={c.preview?Example.NOW:ZonedDateTime.now()};
+        ZonedDateTime[] instant={c.preview?Example.NOW:ZonedDateTime.now(Tools.time)};
+        // An identifier that this computer does not know falls back to the first choice of its row.
+        java.util.function.IntFunction<ZoneId> stored=row->{try{return ZoneId.of(c.get("zone"+row,defaults[row]));}catch(DateTimeException e){return null;}};
+        java.util.function.IntFunction<String> shown=row->{var zone=stored.apply(row);return zone==null?defaults[row]:zone.getId();};
         for(int i=0;i<3;i++){
             int n=i;String key="zone"+i;
             JLabel city=text("",15,white),timeLabel=result("",19,white),weekday=text("",12,faint);
             updates[i]=()->{
-                boolean fallback=false;
-                ZoneId z;try{z=ZoneId.of(c.get(key,defaults[n]));}catch(DateTimeException e){z=ZoneId.of(defaults[n]);fallback=true;}
-                String id=z.getId(),name=id.substring(id.lastIndexOf('/')+1).replace('_',' ');
-                if(!Ui.en()&&name.equals("Istanbul"))name="İstanbul";
-                String caption=(fallback?"↺ ":"")+name;
-                int size=15;
-                while(size>12&&city.getFontMetrics(font(size)).stringWidth(caption)>104)size--;
-                if(size!=city.getFont().getSize())city.setFont(font(size));
-                city.setText(caption);city.setToolTipText(fallback?Ui.t("Varsayılan · ")+id:id);
+                boolean fallback=stored.apply(n)==null;
+                ZoneId z=ZoneId.of(shown.apply(n));
+                String name=Zones.city(z.getId());
                 ZonedDateTime now=instant[0].withZoneSameInstant(z);
-                weekday.setText(now.format(Ui.pattern("EEE")));
-                timeLabel.setText(Ui.clock(now));
+                weekday.setText(now.format(Ui.pattern("EEE")));timeLabel.setText(Ui.clock(now));
+                // The day stands beside the name, the name takes what the time leaves.
+                int room=284-timeLabel.getPreferredSize().width-weekday.getPreferredSize().width-(c.preview?26:56),size=15;
+                String caption=(fallback?"↺ ":"")+name;
+                while(size>12&&city.getFontMetrics(font(size)).stringWidth(caption)>room)size--;
+                if(size!=city.getFont().getSize())city.setFont(font(size));
+                city.setText(CardStyle.fit(city.getFontMetrics(city.getFont()),caption,room));
+                city.setToolTipText((fallback?Ui.t("Varsayılan · "):"")+Zones.here(z,now.toInstant()));city.getAccessibleContext().setAccessibleName(caption+", "+Ui.date(now)+", "+Ui.clock(now));
             };
-            JButton pick=button("Seç",()->{
+            JButton pick=small("Ara","Şehir seç",()->{
                 if(c.preview)return;
-                String[] zones=ZoneId.getAvailableZoneIds().stream().sorted().toArray(String[]::new);
-                String next=(String)JOptionPane.showInputDialog(c,Ui.t("Şehir ve saat dilimi"),Ui.t("Dünya saati"),JOptionPane.PLAIN_MESSAGE,null,zones,c.get(key,defaults[n]));
-                if(next!=null){c.put(key,next);instant[0]=ZonedDateTime.now();for(Runnable update:updates)update.run();}
+                // The zone of this row comes first, so its own identifier is the one that is found again.
+                var zones=Zones.sorted(shown.apply(n),shown.apply((n+1)%3),shown.apply((n+2)%3));var now=Instant.now(Tools.time);
+                var up=small("Yukarı","Yukarı taşı",()->swap(c,defaults,n,n-1,updates));up.setEnabled(n>0);
+                var down=small("Aşağı","Aşağı taşı",()->swap(c,defaults,n,n+1,updates));down.setEnabled(n<2);
+                CardSheet.choose(c,"Şehir ara",zones.stream().map(id->Zones.choice(id,now)).toList(),zones.indexOf(shown.apply(n)),choice->{
+                    c.put(key,zones.get(choice));instant[0]=ZonedDateTime.now(Tools.time);for(Runnable update:updates)update.run();
+                },up,down);
             });
-            pick.setBorder(BorderFactory.createEmptyBorder(5,4,5,4));
-            timeLabel.setPreferredSize(new Dimension(104,26));timeLabel.setHorizontalAlignment(SwingConstants.RIGHT);
-            weekday.setPreferredSize(new Dimension(30,26));weekday.setHorizontalAlignment(SwingConstants.RIGHT);
-            var action=panel(new GridBagLayout());action.add(pick);
-            var line=row(city,row(weekday,c.preview?timeLabel:row(timeLabel,action)));
+            var place=panel(new FlowLayout(FlowLayout.LEFT,0,0));weekday.setBorder(BorderFactory.createEmptyBorder(0,8,0,0));
+            place.add(city);place.add(weekday);var middle=panel(new GridBagLayout());var left=new GridBagConstraints();
+            left.weightx=1;left.anchor=GridBagConstraints.WEST;middle.add(place,left);
+            var line=row(middle,c.preview?timeLabel:row(timeLabel,pick));
             if(n>0)line.setBorder(BorderFactory.createMatteBorder(1,0,0,0,CardStyle.EDGE));
             rows.add(line);updates[i].run();Ui.on(c,updates[i]);
         }
-        c.tick(1000,()->{instant[0]=ZonedDateTime.now();for(Runnable f:updates)f.run();});
+        c.tick(1000,()->{instant[0]=ZonedDateTime.now(Tools.time);for(Runnable f:updates)f.run();});
+    }
+    private static void swap(Card c,String[] defaults,int from,int to,Runnable[] updates){
+        String first=c.get("zone"+from,defaults[from]),second=c.get("zone"+to,defaults[to]);
+        c.data.setProperty("zone"+from,second);c.put("zone"+to,first);for(var update:updates)update.run();
     }
     private static void calendar(Card c){
-        LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now()};JLabel title=text("",16,white),bottom=text("",13,blue);
+        LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)};JLabel title=text("",16,white),bottom=text("",13,blue);
         bottom.setHorizontalAlignment(SwingConstants.CENTER);
         class Month extends JPanel {
             int from=-1,current=-1;
@@ -212,23 +223,23 @@ final class ToolTime {
                     b.setBackground(new Color(0,0,0,0));
                     b.setForeground(d.getMonth()==first.getMonth()?white:new Color(0x9199a7));
                     b.getAccessibleContext().setAccessibleName(Ui.date(d));
-                    if(d.equals(c.preview?Example.NOW.toLocalDate():LocalDate.now()))CardStyle.accent(b,green);
+                    if(d.equals(c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)))CardStyle.accent(b,green);
                     if(d.equals(picked[0]))days.pick(i+7);
                     var slot=panel(new GridBagLayout());slot.add(b);days.add(slot);
                 }
                 days.revalidate();days.repaint();
             }
         };
-        var previous=button("‹",()->{picked[0]=picked[0].minusMonths(1);draw.run();});
-        var next=button("›",()->{picked[0]=picked[0].plusMonths(1);draw.run();});
+        var previous=sign(button("",()->{picked[0]=picked[0].minusMonths(1);draw.run();}),"Önceki",14);
+        var next=sign(button("",()->{picked[0]=picked[0].plusMonths(1);draw.run();}),"Sonraki",14);
         Ui.tip(previous,"Önceki ay");Ui.tip(next,"Sonraki ay");
         previous.setPreferredSize(new Dimension(34,28));next.setPreferredSize(new Dimension(34,28));
         var navigation=panel(new BorderLayout(5,0));
         navigation.add(previous,BorderLayout.WEST);navigation.add(next,BorderLayout.EAST);
-        navigation.add(button("Bugün",()->{picked[0]=LocalDate.now();draw.run();}));
+        navigation.add(button("Bugün",()->{picked[0]=LocalDate.now(Tools.time);draw.run();}));
         c.top(row(title,navigation));
-        Ui.on(c,draw);draw.run();LocalDate[] today={LocalDate.now()};
-        c.tick(30000,()->{LocalDate now=LocalDate.now();if(now.equals(today[0]))return;
+        Ui.on(c,draw);draw.run();LocalDate[] today={LocalDate.now(Tools.time)};
+        c.tick(30000,()->{LocalDate now=LocalDate.now(Tools.time);if(now.equals(today[0]))return;
             if(picked[0].equals(today[0]))picked[0]=now;today[0]=now;draw.run();});
     }
     static String countdownText(long seconds){
@@ -241,31 +252,36 @@ final class ToolTime {
     private static void countdown(Card c){
         JLabel title=text("",16,white),left=result("",29,blue),when=center("",14,faint);
         left.setHorizontalAlignment(SwingConstants.CENTER);
-        String fallback=date.format((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusYears(1).withDayOfYear(1).atStartOfDay());
+        String fallback=date.format((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusYears(1).withDayOfYear(1).atStartOfDay());
+        var edit=button("Düzenle",()->{});
         Runnable update=()->{
             String name=c.get("label",Ui.t("Yeni yıl"));
-            int labelSize=16;while(labelSize>12&&title.getFontMetrics(font(labelSize)).stringWidth(name)>235)labelSize--;
-            title.setFont(font(labelSize));title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),name,235));
+            int labelSize=16,room=276-edit.getPreferredSize().width;while(labelSize>12&&title.getFontMetrics(font(labelSize)).stringWidth(name)>room)labelSize--;
+            title.setFont(font(labelSize));title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),name,room));
             title.getAccessibleContext().setAccessibleName(name);title.setToolTipText(name.replace('<','‹'));
             try{
                 LocalDateTime goal=LocalDateTime.parse(c.get("target",fallback),date);when.setText(Ui.input(false).format(goal));
-                long t=goal.atZone(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).toEpochSecond()-(c.preview?Example.NOW.toEpochSecond():Instant.now().getEpochSecond());
+                long t=goal.atZone(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).toEpochSecond()-(c.preview?Example.NOW.toEpochSecond():Instant.now(Tools.time).getEpochSecond());
                 String value=countdownText(t);
                 int size=34;
-                while(size>16&&left.getFontMetrics(font(size)).stringWidth(value)>315)size--;
+                while(size>16&&left.getFontMetrics(font(size)).stringWidth(value)>284)size--;
                 left.setForeground(CardStyle.CYAN);left.setFont(font(size));left.setText(value);
             }catch(DateTimeException ex){left.setText(Ui.t("Tarih seç"));}
         };
-        c.top(row(title,button("Düzenle",()->{
+        c.top(row(title,edit));edit.addActionListener(press->{
             var format=Ui.input(false);
-            String example=format.format(LocalDateTime.of(2027,12,31,18,0));
-            String initial=c.get("target",fallback);
+            String example=format.format(LocalDateTime.of(2027,12,31,18,0)),initial=c.get("target",fallback);
             try{initial=format.format(LocalDateTime.parse(initial,date));}catch(DateTimeException ignored){}
-            String input=c.ask(Ui.t("Hedef")+" · "+example,initial);if(input==null)return;
-            try{input=date.format(LocalDateTime.parse(input,format));}catch(DateTimeException e){c.error(Ui.t("Geçerli bir tarih gir.")+" "+example);return;}
-            String name=c.ask(Ui.t("Etiket"),c.get("label",Ui.t("Yeni yıl")));if(name==null)return;
-            c.data.setProperty("label",name.strip());c.data.setProperty("target",input);c.changed.run();update.run();
-        })));
+            var name=input(c.get("label",Ui.t("Yeni yıl")),"Etiket");var moment=input(initial,"Hedef");
+            moment.setPreferredSize(new Dimension(Ui.amPm()?168:146,36));
+            CardSheet.form(c,"Geri sayım",row(name,moment),Ui.t("Tarih ve saat")+": "+example,"Kaydet",name,()->{
+                LocalDateTime goal;
+                // Strict, so the 31st of a short month is a mistake and never the next day.
+                try{goal=LocalDateTime.parse(moment.getText().strip(),format);}catch(DateTimeException e){Tools.wrong(moment,true);return Ui.t("Geçerli bir tarih gir.")+" "+example;}
+                if(name.getText().length()>120)return Ui.t("Etiketi kısalt");
+                c.data.setProperty("label",name.getText().strip());c.data.setProperty("target",date.format(goal));c.changed.run();update.run();return null;
+            });
+        });
         c.add(left);c.foot(when);Ui.on(c,update);update.run();c.tick(1000,update);
     }
     static LocalDate periodStart(ZonedDateTime now,int type){
@@ -290,13 +306,13 @@ final class ToolTime {
             }
         };
         for(int i=0;i<4;i++){int n=i;buttons.add(button(names[i],()->{int old=Math.floorMod(c.number("period",0),4);if(old==n||c.preview)return;
-            var now=ZonedDateTime.now();
+            var now=ZonedDateTime.now(Tools.time);
             before[0]=ResultMotion.between(before[0],progress(now,old),span.fraction());
             c.put("period",""+n);select.run();span.start();c.repaint();}));}
         select.run();
         if(!c.preview)c.foot(buttons);
         c.add(art((g,w,h)->{
-            var now=c.preview?Example.NOW:ZonedDateTime.now();
+            var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
             int n=Math.floorMod(c.number("period",0),4);double ratio=progress(now,n);
             LocalDate end=nextPeriod(periodStart(now,n),n).minusDays(1);
             if(c.preview)h-=24;

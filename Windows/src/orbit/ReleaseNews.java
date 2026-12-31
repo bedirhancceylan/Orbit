@@ -12,6 +12,9 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Windows’ta dosya rafı her dosyanın kendi simgesini gösteriyor ve yerinde olmayanı söylüyor | On Windows, the file shelf shows the icon of every file and tells you which one is no longer in its place
+        Windows’ta Metin karşılaştır bütün farkları buluyor, oklarla birinden diğerine geçiyorsun | On Windows, Compare text finds every difference and the arrows take you from one to the next
+        Windows’ta şehir, renk, birim ve tarih kartın üstünde seçiliyor, listeden kaldırdığını Geri al ile geri getirebiliyorsun | On Windows you choose cities, colors, units and dates on the card itself, and Undo brings back what you removed from a list
         Mac’te yanıt vermeyen tek bir simge artık diğer dosya ve uygulama simgelerini bekletmiyor | On the Mac, a single icon that does not answer no longer keeps the other file and app icons waiting
         Mac’te güncelleme artık yarıda kalmıyor. Yeniden açılınca eski sürüm gelirse bu sürümü bir kez Orbit.dmg ile kur, sonrakiler Orbit içinden kurulur | Updates on the Mac no longer stop halfway. If the old version comes back, install this one once from Orbit.dmg, later ones install inside Orbit
         Her sürümün artık kendi numarası var, güncelleme kurulamazsa Orbit nedenini söylüyor | Every version now has a number of its own, and Orbit tells you why if an update could not be installed

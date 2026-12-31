@@ -19,7 +19,7 @@ public final class ToolsTest {
     }
     static <T> T find(Container root,Class<T> type,String label){
         for(Component child:root.getComponents()){
-            if(type.isInstance(child)&&(label==null||child instanceof JButton b&&label.equals(b.getText())))return type.cast(child);
+            if(type.isInstance(child)&&(label==null||child instanceof JButton b&&(label.equals(b.getText())||label.equals(b.getAccessibleContext().getAccessibleName()))))return type.cast(child);
             if(child instanceof Container sub){T match=find(sub,type,label);if(match!=null)return match;}
         }
         return null;
@@ -51,7 +51,8 @@ public final class ToolsTest {
         Properties tasks=new Properties();tasks.setProperty("item.0","0Ders");tasks.setProperty("item.size","1");
         card=Tools.create("tasks",tasks,()->{},false);
         find(card,JButton.class,"○   Ders").doClick(0);check(tasks.getProperty("item.0").equals("1Ders"),"Check task");
-        find(card,JButton.class,"×").doClick(0);check(!tasks.containsKey("item.0"),"Remove task");Tools.dispose(card);
+        find(card,JButton.class,"Listeden kaldır").doClick(0);check(!tasks.containsKey("item.0"),"Remove task");
+        find(card,JButton.class,"Geri al").doClick(0);check("1Ders".equals(tasks.getProperty("item.0")),"A removed task comes back");Tools.dispose(card);
     }
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(ToolsTest::render);
