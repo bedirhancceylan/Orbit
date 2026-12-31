@@ -50,6 +50,7 @@ enum FinanceExamples {
             result.marketChange=change
             result.marketZone = .gmt
             result.marketTime=close
+            result.marketUnit="USD"
             result.previousPrice=previous
             if isCrypto {result.comparisonTime=ticks.first?.date}
             return result
