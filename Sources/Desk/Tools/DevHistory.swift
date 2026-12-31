@@ -113,11 +113,15 @@ struct DevSession {
                                  failure:error?.cause),period:period)
         } else {
             failure=error
+            // What is known stays when a refresh fails, with the time of its reading.
+            guard var response else{return}
+            if let old=result {
+                if response.metadataError != nil {response.repo=response.repo ?? old.repo}
+                if response.listError != nil,response.entries.isEmpty {response.entries=old.entries}
+            }
+            if kind == .github || kind == .pulls {comparison.observe(response)}
             result=response
-            if let response {
-                if kind == .github || kind == .pulls {comparison.observe(response)}
-                updated=response.listError==nil ? date:nil
-            } else {updated=nil}
+            if response.listError==nil {updated=date}
         }
     }
 }
