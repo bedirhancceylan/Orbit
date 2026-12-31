@@ -292,8 +292,8 @@ enum CatalogSpeech {
             return orbitText("Üç dosya. Taslak.pdf, Deney.csv ve Kıyı.jpg.",
                              "Three files. Draft.pdf, Data.csv and Coast.jpg.")
         case "tool.dropTools":
-            return orbitText("Yüzde 50 ölçekte 2400 çarpı 1800 pikselden 1200 çarpı 900 piksele.",
-                             "At 50 percent scale, 2400 by 1800 pixels becomes 1200 by 900.")
+            return orbitText("Uzun kenar 1200 piksele iniyor. Görsel 2400 çarpı 1800 pikselken 1200 çarpı 900 oluyor.",
+                             "The longer side becomes 1200 pixels. The image goes from 2400 by 1800 to 1200 by 900.")
         case "tool.photos":
             return orbitText("12 fotoğrafın üçüncüsü. Gün batımında gölde bir yelkenli.",
                              "Photo 3 of 12. A sailboat on a lake at sunset.")
