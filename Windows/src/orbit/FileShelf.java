@@ -119,14 +119,10 @@ final class FileShelf {
         if(!reveal&&!asked&&PROGRAMS.contains(name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT))){
             CardSheet.ask(card,"Bu program açılsın mı?",path,"Aç",()->launch(path,false,true));return;
         }
+        if(card.twice(path+reveal))return;
         status.setText(Ui.t("Açılıyor…"));
         card.async(()->{
-            local(file);
-            Desktop desk=Desktop.getDesktop();
-            if(!reveal)desk.open(file);
-            else if(desk.isSupported(Desktop.Action.BROWSE_FILE_DIR))desk.browseFileDirectory(file);
-            else desk.open(file.getParentFile()==null?file:file.getParentFile());
-            return true;
+            local(file);Tools.start.open(file,reveal);return true;
         },ok->status.setText(Ui.t("Dosya veya klasör sürükle.")),()->icons.again(path,()->status.setText(Ui.t("Konum bulunamadı veya erişilemiyor."))));
     }
     static String fitName(FontMetrics metrics,String name,int width){

@@ -68,9 +68,10 @@ final class LinkList {
     private void open(int index,String item){
         if(card.preview||card.closed()||card.busy())return;
         if(icons.gone(item)){icons.again(item,()->{if(icons.gone(item))choose(index);else open(index,item);});return;}
+        if(card.twice(item))return;
         say("Açılıyor…",faint);
         card.async(()->{
-            if(reading)Desktop.getDesktop().browse(ToolWork.safeURL(item));else Desktop.getDesktop().open(new File(item));return true;
+            Tools.start.open(reading?ToolWork.safeURL(item):new File(item),false);return true;
         },ok->say("Açıldı",green),()->{
             if(reading)say("Açılamadı. Bağlantıyı kontrol et.",coral);
             else icons.again(item,()->say("Açılamadı. Uygulamanın yerini kontrol et.",coral));

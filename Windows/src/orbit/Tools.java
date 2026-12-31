@@ -109,6 +109,17 @@ public final class Tools {
     /** The red frame of a field that has to be corrected. */
     static void wrong(JComponent field,boolean on){field.putClientProperty(WRONG,on);field.repaint();}
     static boolean wrong(JComponent field){return Boolean.TRUE.equals(field.getClientProperty(WRONG));}
+    interface Start {void open(Object what,boolean folder) throws Exception;}
+    /** Hands an address or a file to Windows, or shows the folder of the file. Replaced only by a test. */
+    static Start start=(what,folder)->{
+        Desktop desk=Desktop.getDesktop();
+        if(what instanceof java.net.URI address)desk.browse(address);
+        else if(what instanceof java.io.File file){
+            if(!folder)desk.open(file);
+            else if(desk.isSupported(Desktop.Action.BROWSE_FILE_DIR))desk.browseFileDirectory(file);
+            else desk.open(file.getParentFile()==null?file:file.getParentFile());
+        }
+    };
     static JTextField input(String value,String placeholder){
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
@@ -253,6 +264,14 @@ public final class Tools {
                 }
             };
             job.execute();
+        }
+        private String opened;
+        private long openedAt;
+        /** Icons are opened with a double click in Windows. The second half never starts the same thing again. */
+        boolean twice(String what){
+            long now=System.nanoTime();
+            if(what.equals(opened)&&now-openedAt<600_000_000L)return true;
+            opened=what;openedAt=now;return false;
         }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
