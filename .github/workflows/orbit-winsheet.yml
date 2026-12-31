@@ -15,11 +15,12 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: |
-          $java = "$env:JAVA_HOME_17_X64\bin"
-          $files = @(Get-ChildItem Windows/src -Recurse -Filter *.java | ForEach-Object FullName) + (Resolve-Path .github/winsheet/Sheet.java).Path
+          $java = "$env:JAVA_HOME_21_X64\bin"
+          $files = @(Get-ChildItem Windows/src -Recurse -Filter *.java | ForEach-Object FullName) + @(Get-ChildItem .github/winsheet -Filter *.java | ForEach-Object FullName)
           & "$java\javac" -encoding UTF-8 -nowarn -d "$env:RUNNER_TEMP\out" $files
           if (Test-Path Windows/resources) { Copy-Item Windows/resources/* "$env:RUNNER_TEMP\out" -Recurse -Force }
           $env:LOCALAPPDATA = "$env:RUNNER_TEMP\data"; New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null
+          & "$java\java" "-Dfile.encoding=UTF-8" "-Dstdout.encoding=UTF-8" --add-exports java.desktop/sun.font=ALL-UNNAMED -cp "$env:RUNNER_TEMP\out" orbit.Letters "$env:RUNNER_TEMP\out" "$env:RUNNER_TEMP\sheets"
           foreach ($scale in '1.0', '1.5') {
             & "$java\java" "-Dfile.encoding=UTF-8" "-Dsun.java2d.uiScale=$scale" -cp "$env:RUNNER_TEMP\out" orbit.Sheet "$env:RUNNER_TEMP\sheets\$scale"
             & "$java\java" "-Dfile.encoding=UTF-8" "-Dorbit.fractional=true" "-Dsun.java2d.uiScale=$scale" -cp "$env:RUNNER_TEMP\out" orbit.Sheet "$env:RUNNER_TEMP\sheets\$scale-fractional"
