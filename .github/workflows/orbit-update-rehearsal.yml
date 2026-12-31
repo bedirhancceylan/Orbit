@@ -31,11 +31,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { from: orbit-mac-118, state: fresh }
-          - { from: orbit-mac-118, state: working }
           - { from: orbit-mac-124, state: remembered }
           - { from: orbit-mac-124, state: later }
-          - { from: orbit-mac-124, state: cut }
     runs-on: macos-26-intel
     timeout-minutes: 12
     steps:

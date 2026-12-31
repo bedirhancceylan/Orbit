@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""profile.py seed FILE | compare BEFORE AFTER
+"""profile.py seed FILE [quiet] | compare BEFORE AFTER [quiet]
 An invented desk for the update rehearsal: a running and a paused counter, notes,
-places, study history and a goal. After an update every part must still be there."""
+places, study history and a goal. After an update every part must still be there.
+On a quiet desk nothing runs, because Orbit never interrupts a running counter
+with the card about a new version."""
 import json
 import sys
 import time
@@ -9,7 +11,7 @@ import time
 EPOCH = 978307200  # Seconds from 1970 to 2001, where Orbit's dates begin.
 
 
-def seed(path):
+def seed(path, quiet):
     now = time.time() - EPOCH
     run = "0A3F3C11-5B0E-4C55-9A43-0D6B4C1C0001"
     base = {"compact": False, "locked": False, "floating": False, "finish": "Gece", "accent": "Gökyüzü", "scale": 1, "options": {}}
@@ -17,7 +19,7 @@ def seed(path):
     items = [
         # Runs for 40 more minutes, so it is still running after the update.
         dict(base, id="0A3F3C11-5B0E-4C55-9A43-0D6B4C1C000A", kind="timer", panel=5, origin=[40, 560], label="Seminer",
-             timer=dict(timer, minutes=90, activeMinutes=90, runID=run, phase={"running": {"until": now + 2400}})),
+             timer=dict(timer, minutes=90, activeMinutes=90, runID=run, phase={"paused": {"remaining": 2400}} if quiet else {"running": {"until": now + 2400}})),
         dict(base, id="0A3F3C11-5B0E-4C55-9A43-0D6B4C1C000B", kind="timer", panel=5, origin=[40, 372], label="Rapor", locked=True,
              timer=dict(timer, minutes=25, activeMinutes=25, runID="0A3F3C11-5B0E-4C55-9A43-0D6B4C1C0002", phase={"paused": {"remaining": 754}})),
         dict(base, id="0A3F3C11-5B0E-4C55-9A43-0D6B4C1C000C", kind="note", origin=[372, 560], label="", options={"workItems": "[\"Kütüphane kartını yenile\"]"},
@@ -46,7 +48,7 @@ def read(path):
     return data, {row["id"]: row for row in data["items"]}, sessions
 
 
-def compare(before, after):
+def compare(before, after, quiet):
     (old, cards, history), (new, now_cards, now_history) = read(before), read(after)
     wrong = []
     for key, card in cards.items():
@@ -79,13 +81,15 @@ def compare(before, after):
     running = sum("running" in row["timer"]["phase"] for row in cards.values())
     print(f"{len(cards)} cards, {running} running, {len(history)} sessions before; {len(now_cards)} cards, {len(now_history)} sessions after")
     print("\n".join("CHANGED " + line for line in wrong) or "SAME cards, places, notes, counters, history and goal")
-    return 1 if wrong or not cards or not running or not history else 0
+    return 1 if wrong or not cards or bool(running) == quiet or not history else 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["seed"] and len(sys.argv) == 3:
-        seed(sys.argv[2])
-    elif sys.argv[1:2] == ["compare"] and len(sys.argv) == 4:
-        sys.exit(compare(sys.argv[2], sys.argv[3]))
+    quiet = sys.argv[-1] == "quiet"
+    words = sys.argv[1:-1] if quiet else sys.argv[1:]
+    if words[:1] == ["seed"] and len(words) == 2:
+        seed(words[1], quiet)
+    elif words[:1] == ["compare"] and len(words) == 3:
+        sys.exit(compare(words[1], words[2], quiet))
     else:
         sys.exit(__doc__)

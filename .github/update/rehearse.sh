@@ -11,7 +11,7 @@ set -uo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && -n ${ORBIT_REHEARSAL:-} ]] || { echo 'Only for a disposable GitHub Mac.' >&2; exit 2; }
 [[ $# == 2 && $1 =~ ^orbit-mac-[0-9]+$ && $2 =~ ^(fresh|remembered|working|later|cut)$ ]] || exit 2
 cd "$(dirname "$0")"
-state="$2" out="$ORBIT_REHEARSAL"; mkdir -p "$out"
+state="$2" out="$ORBIT_REHEARSAL" quiet=; mkdir -p "$out"
 work="$(mktemp -d)"
 app=/Applications/Orbit.app
 [[ ! -e $app ]] || { echo 'Orbit is already installed here.' >&2; exit 2; }
@@ -44,7 +44,9 @@ if [[ $state == remembered ]]; then
         "$(openssl rand -base64 16)" "$(openssl rand -base64 32)" "$remembered" > "$data/account.json"
     chmod 600 "$data/account.json"
 elif [[ $state != fresh ]]; then
-    mkdir -p -m 700 "$data"; python3 -I profile.py seed "$data/layout.json"; chmod 600 "$data/layout.json"
+    # The card about a new version waits while a counter runs, so "later" needs a quiet desk.
+    [[ $state != later ]] || quiet=quiet
+    mkdir -p -m 700 "$data"; python3 -I profile.py seed "$data/layout.json" $quiet; chmod 600 "$data/layout.json"
 fi
 shot(){ screencapture -x "$out/$1.png" 2>/dev/null; }
 see(){ shot "$1"; ax Orbit dump > "$out/$1.txt" 2>&1; }
@@ -81,7 +83,9 @@ offer='Update available|Yeni sürüm mevcut'
 says "$offer" 03-catalog 'the newer version is offered'
 
 if [[ $state == later ]]; then
-    press Later 'Daha sonra'; sleep 2; see 04-later
+    says 'Update Now|Şimdi Güncelle' 03-catalog 'the card in the corner offers the update'
+    press Later 'Daha sonra' || failed=1
+    sleep 2; see 04-later
     hides 'Update Now|Şimdi Güncelle' 04-later 'the notice is gone after Later'
     osascript -e 'tell application "Orbit" to quit' || pkill -x Orbit; sleep 4
     open "$app"; sleep 14; see 05-again
@@ -104,7 +108,7 @@ if [[ $state == cut ]]; then
     ends "$(build)" "$first" 'the installed Orbit is untouched'
     codesign --verify --deep --strict "$app" && echo 'PASS its signature is intact' || failed=1
     pgrep -x Orbit > /dev/null && echo 'PASS Orbit goes on' || failed=1
-    python3 -I profile.py compare "$out/before.json" "$data/layout.json" || failed=1
+    python3 -I profile.py compare "$out/before.json" "$data/layout.json" $quiet || failed=1
     sudo pfctl -q -d; sudo dnctl -q flush
     press 'Try Again' 'Yeniden dene' 'Update available' 'Yeni sürüm' || failed=1
     sleep 3; press 'Update Now' 'Şimdi Güncelle'
@@ -123,7 +127,8 @@ ends "$agent" 0 'no password window'
 ends "$(ls -d /Applications/.OrbitUpdate.* 2>/dev/null | wc -l | tr -d ' ')" 0 'nothing is left over'
 codesign --verify --deep --strict "$app" && echo 'PASS the new signature' || failed=1
 hides 'Update Now|Şimdi Güncelle' 90-after 'the same version is not offered again'
-if [[ -f "$out/before.json" ]]; then sleep 2; cp "$data/layout.json" "$out/after.json"; python3 -I profile.py compare "$out/before.json" "$out/after.json" || failed=1; fi
+# An account without cards has nothing to compare.
+if [[ -f "$out/before.json" && $state != remembered ]]; then sleep 2; cp "$data/layout.json" "$out/after.json"; python3 -I profile.py compare "$out/before.json" "$out/after.json" $quiet || failed=1; fi
 osascript -e 'tell application "Orbit" to quit' || pkill -x Orbit; sleep 4
 open "$app"; sleep 14; open "$app"; sleep 5; see 92-restart
 hides "$offer" 92-restart 'nor after a new start'
