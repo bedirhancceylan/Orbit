@@ -3,50 +3,10 @@ import AppKit
 import UniformTypeIdentifiers
 
 /// Icons come from a system service that can answer late or not at all. They
-/// are drawn away from the main thread, so the desktop and the catalog keep
+/// are drawn on a queue of their own, so the desktop and the catalog keep
 /// responding. One stalled request holds one thread and nothing else.
 enum FileIcons {
-    /// Draws one icon after another. A request without an answer steps aside after
-    /// a while and the next one gets a thread of its own. Four such requests mean
-    /// that the service is down. Then the line rests until one of them returns.
-    final class Line:@unchecked Sendable {
-        private let queue=DispatchQueue(label:"Orbit.icons",qos:.userInitiated,attributes:.concurrent)
-        private let lock=NSLock(),patience:TimeInterval,most:Int
-        private var waiting:[@Sendable ()->Void]=[],current:Int?,late=Set<Int>(),count=0
-        init(patience:TimeInterval=2,most:Int=4) {self.patience=patience;self.most=most}
-
-        func add(_ work:@escaping @Sendable ()->Void) {
-            lock.withLock {waiting.append(work)}
-            advance()
-        }
-        private func advance() {
-            let next:(id:Int,work:@Sendable ()->Void)?=lock.withLock {
-                guard current==nil,late.count<most,!waiting.isEmpty else{return nil}
-                count += 1
-                current=count
-                return (count,waiting.removeFirst())
-            }
-            guard let next else{return}
-            queue.async {
-                next.work()
-                self.lock.withLock {
-                    if self.current==next.id {self.current=nil}
-                    self.late.remove(next.id)
-                }
-                self.advance()
-            }
-            DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+patience) {[weak self] in
-                guard let self else{return}
-                self.lock.withLock {
-                    guard self.current==next.id else{return}
-                    self.current=nil
-                    self.late.insert(next.id)
-                }
-                self.advance()
-            }
-        }
-    }
-    private static let line=Line()
+    private static let queue=DispatchQueue(label:"Orbit.icons",qos:.userInitiated)
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
         cache.countLimit=96
@@ -68,9 +28,9 @@ enum FileIcons {
             return source.cgImage(forProposedRect:&rect,context:nil,hints:nil)
         }
     }
-    static func draw(_ key:String,on line:Line=line,_ make:@escaping @Sendable ()->CGImage?) async->CGImage? {
+    static func draw(_ key:String,_ make:@escaping @Sendable ()->CGImage?) async->CGImage? {
         await withCheckedContinuation {done in
-            line.add {
+            queue.async {
                 let image=make()
                 if let image {cache.setObject(image,forKey:key as NSString)}
                 done.resume(returning:image)

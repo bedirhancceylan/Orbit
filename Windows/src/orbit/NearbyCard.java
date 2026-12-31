@@ -63,9 +63,9 @@ final class NearbyCard extends JPanel {
     static String state(int code){return code==WORK?Ui.t("Çalışıyor"):code==BREAK?Ui.t("Molada"):Ui.t("Güncel durum yok");}
     @Override protected void paintComponent(Graphics graphics){
         Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
-        g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,19));g.drawString(Ui.t("Yakınlar"),20,28);
+        g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,15));g.drawString(Ui.t("Yakınlar"),18,29);
         g.setFont(CardStyle.font(Font.PLAIN,13));g.setColor(Cards.muted);
-        g.drawString(permission(list),20,47);
+        g.drawString(permission(list),18,48);
 
         if(list.isEmpty()){
             g.setStroke(new BasicStroke(2));g.setColor(mint);
@@ -79,7 +79,7 @@ final class NearbyCard extends JPanel {
         for(int i=0;i<list.size();i++){
             var p=list.get(i);double t=preview||i>=changes.length?0:changes[i].rest();
             int y=106+(2*i-list.size()+1)*18;
-            if(i>0){g.setColor(new Color(0x303640));g.drawLine(20,y-18,300,y-18);}
+            if(i>0){g.setColor(new Color(0x303640));g.drawLine(18,y-18,302,y-18);}
             Color shade=p.state()==WORK?mint:p.state()==BREAK?amber:Cards.muted;
             g.setStroke(new BasicStroke((float)(2+t),BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(shade);
             if(t>0)g.draw(new Ellipse2D.Double(24-3*t,y-11-3*t,22+6*t,22+6*t));
@@ -94,7 +94,7 @@ final class NearbyCard extends JPanel {
             while(n>0&&g.getFontMetrics().stringWidth(alias.substring(0,n)+(n<alias.length()?"…":""))>112)n=alias.offsetByCodePoints(n,-1);
             g.drawString(alias.substring(0,n)+(n<alias.length()?"…":""),58,y+5);
             g.setColor(shade);g.setFont(CardStyle.font(Font.PLAIN,13));
-            String status=state(p.state());g.drawString(status,300-g.getFontMetrics().stringWidth(status),y+5);
+            String status=state(p.state());g.drawString(status,302-g.getFontMetrics().stringWidth(status),y+5);
         }
         g.dispose();
     }

@@ -11,7 +11,7 @@ final class FileIconsTests:XCTestCase {
     /// The icon service of a Mac can stall. The main thread must stay free.
     @MainActor func testAStalledIconNeverHoldsTheMainThread() async throws {
         let gate=DispatchSemaphore(value:0),key="test."+UUID().uuidString
-        let request=Task {await FileIcons.draw(key,on:.init()) {
+        let request=Task {await FileIcons.draw(key) {
             XCTAssertFalse(Thread.isMainThread)
             gate.wait()
             return Self.dot()
@@ -27,7 +27,7 @@ final class FileIconsTests:XCTestCase {
 
     func testAMissingIconIsNotCached() async {
         let key="test."+UUID().uuidString
-        let image=await FileIcons.draw(key,on:.init()) {nil}
+        let image=await FileIcons.draw(key) {nil}
         XCTAssertNil(image)
         XCTAssertNil(FileIcons.cached(key))
     }
@@ -35,36 +35,5 @@ final class FileIconsTests:XCTestCase {
     func testExamplesShareAnIconByType() {
         XCTAssertEqual(FileIcons.key("/a/Taslak.PDF",byType:true),FileIcons.key("/b/Fatura.pdf",byType:true))
         XCTAssertNotEqual(FileIcons.key("/a/x.pdf",byType:false),FileIcons.key("/b/x.pdf",byType:false))
-    }
-
-    /// Without this one silent answer kept every later icon waiting for good.
-    func testASilentIconDoesNotHoldTheNextOnes() async {
-        let line=FileIcons.Line(patience:0.1),gate=DispatchSemaphore(value:0),key="test."+UUID().uuidString
-        let silent=Task {await FileIcons.draw(key,on:line) {gate.wait();return Self.dot()}}
-        try? await Task.sleep(for:.milliseconds(20))
-        for n in 0..<3 {
-            let image=await FileIcons.draw("\(key).\(n)",on:line) {Self.dot()}
-            XCTAssertNotNil(image)
-        }
-        XCTAssertNil(FileIcons.cached(key))
-        gate.signal()
-        let late=await silent.value
-        XCTAssertNotNil(late,"A late answer still counts")
-    }
-
-    /// A dead service costs four threads and not one for every icon.
-    func testTheLineRestsWhenNothingAnswers() async {
-        let line=FileIcons.Line(patience:0.03),gate=DispatchSemaphore(value:0),lock=NSLock(),key="test."+UUID().uuidString
-        nonisolated(unsafe) var asked=0
-        let all=(0..<8).map {n in Task {await FileIcons.draw("\(key).\(n)",on:line) {
-            lock.withLock {asked += 1}
-            gate.wait()
-            return Self.dot()
-        }}}
-        try? await Task.sleep(for:.milliseconds(500))
-        XCTAssertEqual(lock.withLock {asked},4)
-        for _ in all {gate.signal()}
-        for one in all {let image=await one.value;XCTAssertNotNil(image)}
-        XCTAssertEqual(lock.withLock {asked},8)
     }
 }

@@ -300,13 +300,10 @@ enum WidgetOrder: Equatable {
         case .task(let id, let done): return "task." + id.uuidString + (done ? ".done" : ".open")
         }
     }
-    /// Every program on this Mac shares these names. Tests take a channel of their
-    /// own, so they neither hear each other nor give orders to a running Orbit.
-    nonisolated(unsafe) static var channel = "local.kiyi.desktop.widget."
-    var name: String { Self.channel + words }
+    var name: String { "local.kiyi.desktop.widget." + words }
     /// Follows every order. A running Orbit always answers it, also when the
     /// order came too late to change anything.
-    static var call: String { channel + "hello" }
+    static let call = "local.kiyi.desktop.widget.hello"
     /// The same order as an address, for an Orbit that has to be started first.
     var link: URL { SystemWidget.link(words) }
     init?(link: URL) {

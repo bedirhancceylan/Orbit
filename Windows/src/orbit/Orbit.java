@@ -292,7 +292,7 @@ public final class Orbit implements Gallery.Host {
             if(window instanceof Dialog && window.isShowing() && !desktop.tiles.containsKey(window))return false;
         for(var tile:desktop.tiles.values()){
             var view=tile.view();
-            if(TimeCards.editing(view) || view instanceof Tools.Card tool && tool.busy())return false;
+            if(TimeCards.editing(view) || CardSheet.waiting(view) || view instanceof Tools.Card tool && tool.busy())return false;
         }
         return true;
     }
