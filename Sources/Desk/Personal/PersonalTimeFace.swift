@@ -164,10 +164,8 @@ struct PersonalCountdownFace: View {
                             Circle().fill(colors[i]).frame(width: 6, height: 6)
                             Text(names[i+1]).font(.system(size: 13.5, weight: .medium)).opacity(0.85)
                             Spacer(minLength: 0)
-                            Text(String(format: "%02d",counts[i+1]))
+                            RollingDigits(text: String(format: "%02d",counts[i+1]), height: 24, still: reduced)
                                 .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
-                                .contentTransition(reduced ? .identity : .numericText(countsDown: true))
-                                .animation(reduced ? nil : .easeOut(duration: 0.14), value: counts[i+1])
                         }
                         .frame(height: 26)
                         .accessibilityElement(children: .ignore)
