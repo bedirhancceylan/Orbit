@@ -66,7 +66,13 @@ public final class FileIconsTest {
         Thread.sleep(200);var other=new CountDownLatch(1);
         new SwingWorker<Void,Void>(){protected Void doInBackground(){other.countDown();return null;}}.execute();
         check(other.await(5,TimeUnit.SECONDS),"other cards wait for the drive");
-        hold.countDown();FileIcons.there=java.io.File::exists;EventQueue.invokeAndWait(()->Tools.dispose(card[0]));
+        // Two more cards on that drive, and the next one still learns what is gone.
+        var more=new JComponent[3];
+        EventQueue.invokeAndWait(()->{for(int i=0;i<2;i++)more[i]=Cards.create("files",shelf(paths),()->{},false);});
+        FileIcons.there=file->{if(file.getPath().contains("kopuk"))try{hold.await();}catch(InterruptedException over){/* the end */}return false;};
+        EventQueue.invokeAndWait(()->more[2]=Cards.create("files",shelf(List.of("/yakın/Yok.pdf")),()->{},false));
+        try{until(()->missing(more[2],"Yok.pdf"),"other shelves wait for the drive");}finally{hold.countDown();FileIcons.there=java.io.File::exists;}
+        EventQueue.invokeAndWait(()->{Tools.dispose(card[0]);for(var one:more)Tools.dispose(one);});
     }
     /** While one lost app is looked up the others start, and nobody asks for it twice. */
     private static void waiting(Path home)throws Exception{

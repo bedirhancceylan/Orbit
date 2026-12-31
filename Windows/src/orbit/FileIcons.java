@@ -13,9 +13,8 @@ import javax.swing.filechooser.FileSystemView;
  * its place. A slow drive never holds up the card and a long list is drawn again a few times only. */
 final class FileIcons {
     private static final int BATCH=50;
-    // Threads of its own, because a drive that does not answer would hold up music, weather and all other work.
-    private static final ThreadPoolExecutor LISTS=new ThreadPoolExecutor(2,2,10,TimeUnit.SECONDS,new LinkedBlockingQueue<>(),FileIcons::thread);
-    static {LISTS.allowCoreThreadTimeOut(true);}
+    // One thread for each card, because a drive that does not answer would hold up the other cards and all other work.
+    private final ThreadPoolExecutor lists=new ThreadPoolExecutor(1,1,10,TimeUnit.SECONDS,new LinkedBlockingQueue<>(),FileIcons::thread);
     private static Thread thread(Runnable work){var t=new Thread(work,"Orbit files");t.setDaemon(true);return t;}
     /** Replaced only by a test. */
     static Predicate<File> there=File::exists;
@@ -25,7 +24,7 @@ final class FileIcons {
     private final javax.swing.Timer draw;
     /** Changed only repaints what the rows say. It leaves messages, rows and the keyboard where they are. */
     FileIcons(Tools.Card card,Runnable changed){
-        this.card=card;draw=new javax.swing.Timer(40,e->{if(!card.closed())changed.run();});draw.setRepeats(false);
+        this.card=card;lists.allowCoreThreadTimeOut(true);draw=new javax.swing.Timer(40,e->{if(!card.closed())changed.run();});draw.setRepeats(false);
     }
     Icon of(String path){return icons.get(path);}
     boolean gone(String path){return gone.contains(path);}
@@ -33,7 +32,7 @@ final class FileIcons {
         if(card.preview)return;
         var fresh=new ArrayList<String>();for(String path:paths)if(asked.add(path))fresh.add(path);
         for(int i=0;i<fresh.size();i+=BATCH){
-            var part=List.copyOf(fresh.subList(i,Math.min(fresh.size(),i+BATCH)));LISTS.execute(()->read(part,null));
+            var part=List.copyOf(fresh.subList(i,Math.min(fresh.size(),i+BATCH)));lists.execute(()->read(part,null));
         }
     }
     /** Looks once more, because a drive may be back or a file may have moved just now. Somebody
