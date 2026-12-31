@@ -1,14 +1,18 @@
 import SwiftUI
 import IOKit.pwr_mgt
 
-/// Memory only. Stop and lock never modify the system pasteboard.
+/// Memory only. Stop ends the recording and keeps the list, forget ends both.
+/// Neither of them modifies the system pasteboard.
 struct WorkClipboardHistory {
     private(set) var active=false
     private(set) var items=[String]()
     private(set) var version=0
     mutating func start(at version:Int){active=true;self.version=version}
     mutating func clear(at version:Int){items=[];self.version=version}
-    mutating func stop(){self=Self()}
+    /// Leaves out what this card itself wrote to the pasteboard.
+    mutating func skip(to version:Int){self.version=version}
+    mutating func stop(){active=false}
+    mutating func forget(){self=Self()}
     mutating func receive(_ text:String?,at version:Int,blocked:Bool)->Bool {
         guard active,version != self.version else{return false}
         self.version=version
@@ -34,14 +38,16 @@ struct WorkClipboard:View {
                 Text(orbitText("Pano geçmişi","Clipboard history")).workType(18,WorkInk.white,.bold)
                 Spacer()
                 if history.active {
-                    WorkButton(orbitText("Temizle","Clear"),symbol:"trash",iconOnly:true){
-                        history.clear(at:NSPasteboard.general.changeCount)
+                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill",
+                               hint:orbitText("Yeni metinleri almayı bırakır, liste kalır","Stops adding texts and keeps the list")) {
+                        history.stop()
                         feedback=nil
                     }
-                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){stop()}
+                } else if !history.items.isEmpty {
+                    WorkButton(orbitText("Sürdür","Resume"),symbol:"play.fill"){start()}
                 }
             }
-            if !history.active {
+            if !history.active && history.items.isEmpty {
                 Spacer()
                 WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
@@ -50,22 +56,20 @@ struct WorkClipboard:View {
                     .fixedSize(horizontal:false,vertical:true)
                     .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
                 Spacer()
-                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill") {
-                    history.start(at:NSPasteboard.general.changeCount)
-                }
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill"){start()}
             } else if history.items.isEmpty {
                 Spacer()
                 Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
-                Text(orbitText("Durdurunca geçmiş silinir.","Stopping clears the history.")).workType(14,WorkInk.gray)
+                Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray)
                 Spacer()
             } else {
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:7) {
                         ForEach(history.items,id:\.self){item in
                             Button {
-                                guard history.active,history.items.contains(item) else{return}
+                                guard history.items.contains(item) else{return}
                                 feedback=workCopyConfirmed(item)
-                                history.start(at:NSPasteboard.general.changeCount)
+                                history.skip(to:NSPasteboard.general.changeCount)
                             } label:{
                                 HStack {
                                     VStack(alignment:.leading,spacing:4) {
@@ -85,19 +89,27 @@ struct WorkClipboard:View {
                     }.padding(.trailing,history.items.count>3 ? 4:0)
                 }.widgetInput(scrollOnly:true)
             }
-            if history.active {
+            if history.active || !history.items.isEmpty {
                 HStack {
-                    Text("\(history.items.count) / 20").workType(13,WorkInk.gray).monospacedDigit()
-                    Spacer()
+                    Text("\(history.items.count) / 20"+(history.active ? "":orbitText(" · Durduruldu"," · Stopped")))
+                        .workType(13,WorkInk.gray).monospacedDigit()
                     if let feedback {
                         Text(feedback ? orbitText("Kopyalandı","Copied"):orbitText("Bu öğe atlandı.","Item skipped."))
                             .workType(13,WorkInk.gray)
                     }
-                }
+                    Spacer()
+                    if !history.items.isEmpty {
+                        WorkButton(orbitText("Listeyi sil","Delete list"),symbol:"trash",quiet:true) {
+                            history.clear(at:NSPasteboard.general.changeCount)
+                            feedback=nil
+                        }
+                    }
+                }.frame(height:30)
             }
         }
-        .onDisappear {stop()}
-        .workHideSensitive{stop()}
+        // Texts can be private. They do not outlive the card or an unlocked session.
+        .onDisappear {forget()}
+        .workHideSensitive{forget()}
         .task(id:history.active){
             guard history.active,!example else{return}
             while !Task.isCancelled {
@@ -112,7 +124,8 @@ struct WorkClipboard:View {
             }
         }
     }
-    private func stop(){history.stop();feedback=nil}
+    private func start(){history.start(at:NSPasteboard.general.changeCount);feedback=nil}
+    private func forget(){history.forget();feedback=nil}
 }
 
 struct WorkSecret:View {

@@ -2,7 +2,7 @@ import XCTest
 @testable import Desk
 
 final class WorkPrivateTests:XCTestCase {
-    func testClipboardOptInTwentyAndStop() {
+    func testClipboardOptInAndTwenty() {
         var store=WorkClipboardHistory()
         XCTAssertFalse(store.receive("before",at:1,blocked:false))
         store.start(at:2)
@@ -16,12 +16,39 @@ final class WorkPrivateTests:XCTestCase {
         XCTAssertTrue(store.receive("text 3",at:26,blocked:false))
         XCTAssertEqual(store.items.count,20)
         XCTAssertEqual(store.items.first,"text 3")
-        store.stop()
-        XCTAssertFalse(store.active)
-        XCTAssertEqual(store.items,[])
-        XCTAssertFalse(store.receive("after",at:27,blocked:false))
         XCTAssertTrue(WorkPrivatePasteboard.blocked.contains("org.nspasteboard.ConcealedType"))
         XCTAssertTrue(WorkPrivatePasteboard.blocked.contains("org.nspasteboard.TransientType"))
+    }
+    func testStopKeepsTheClipboardListAndForgetLeavesNothing() {
+        var store=WorkClipboardHistory()
+        store.start(at:1)
+        XCTAssertTrue(store.receive("first",at:2,blocked:false))
+        XCTAssertTrue(store.receive("second",at:3,blocked:false))
+        store.stop()
+        XCTAssertFalse(store.active)
+        XCTAssertEqual(store.items,["second","first"])
+        XCTAssertFalse(store.receive("after",at:4,blocked:false))
+        // Copying a row of the stopped list must not start the recording again.
+        store.skip(to:5)
+        XCTAssertFalse(store.active)
+        XCTAssertFalse(store.receive("after",at:6,blocked:false))
+        // What was copied in the meantime stays unread.
+        store.start(at:6)
+        XCTAssertFalse(store.receive("after",at:6,blocked:false))
+        XCTAssertTrue(store.receive("third",at:7,blocked:false))
+        XCTAssertEqual(store.items,["third","second","first"])
+        store.clear(at:8)
+        XCTAssertTrue(store.active)
+        XCTAssertEqual(store.items,[])
+        XCTAssertTrue(store.receive("fourth",at:9,blocked:false))
+        for running in [true,false] {
+            if !running {store.stop()}
+            store.forget()
+            XCTAssertFalse(store.active)
+            XCTAssertEqual(store.items,[])
+            store.start(at:10)
+            XCTAssertTrue(store.receive("fifth",at:11,blocked:false))
+        }
     }
     @MainActor func testAPasswordSaysWhetherItWasCopied() {
         let saved=OrbitLanguage.english
