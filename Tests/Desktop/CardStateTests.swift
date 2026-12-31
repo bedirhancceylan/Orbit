@@ -401,8 +401,8 @@ final class CardLanguageTests: XCTestCase {
     private static let turkish: Set<String> = ["ve", "ile", "bugün", "yarın", "dün", "gün", "saat", "dakika", "saniye", "dk", "sn", "sa", "mola", "odak",
         "tur", "başlat", "duraklat", "sürdür", "bitir", "bitiş", "kaldı", "geçti", "ekle", "seç", "kapat", "tamam", "yenile", "bağlan", "giriş", "çıkış",
         "ağ", "pil", "bellek", "işlemci", "grafik", "sistem", "boş", "dolu", "örnek", "veri", "yok", "açık", "kapalı", "hedef", "haftalık",
-        "pzt", "sal", "çar", "per", "cum", "cmt", "paz", "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık",
-        "alınan", "gönderilen", "toplam", "ortalama", "tepe", "sıcaklık", "yağış", "bulutlu", "güneşli", "çalışma", "görev", "not", "dosya", "uygulama"]
+        "pzt", "sal", "çar", "cum", "cmt", "paz", "ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık",
+        "alınan", "gönderilen", "toplam", "ortalama", "tepe", "sıcaklık", "yağış", "bulutlu", "güneşli", "çalışma", "görev", "dosya", "uygulama"]
     private static let english: Set<String> = ["the", "and", "with", "today", "tomorrow", "yesterday", "days", "hour", "hours", "minutes", "min", "seconds", "break", "round",
         "start", "pause", "resume", "finish", "ends", "left", "elapsed", "add", "choose", "close", "refresh", "connect", "sign", "battery", "memory", "graphics",
         "empty", "full", "sample", "weekly", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "january", "february", "march", "april", "june", "july", "august",
@@ -415,11 +415,22 @@ final class CardLanguageTests: XCTestCase {
         let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
-        var rows = ["language\tcard\tsuspicious\tall words"]
+        // Reading takes seconds per card on a Mac without a neural engine. A
+        // workflow reads one language at a time and follows the progress.
+        let part = ProcessInfo.processInfo.environment["ORBIT_CARD_PART"], log = folder.appendingPathComponent("cards.log")
+        func note(_ line: String) throws {
+            if !FileManager.default.fileExists(atPath: log.path) { try Data().write(to: log) }
+            let file = try FileHandle(forWritingTo: log)
+            defer { try? file.close() }
+            try file.seekToEnd()
+            try file.write(contentsOf: Data((line + "\n").utf8))
+        }
+        var rows = ["language\tcard\tsuspicious\tall words"], strange: [String] = [], written = 0
         let scenes: Set<CatalogEntry> = [.tool(.hourglass), .tool(.landscape), .tool(.mac), .tool(.concert)]
-        for english in [false, true] {
+        for english in [false, true] where part == nil || part == (english ? "en" : "tr") {
             OrbitLanguage.english = english
             for entry in desk.catalog("", group: .all) where !scenes.contains(entry) {
+                try note("READ \(english ? "en" : "tr") \(entry.dragKey)")
                 try autoreleasepool {
                     let tile = entry.draft(in: desk), size = CatalogArtwork.footprint(tile.size)
                     let picture = try CardSheetTests.image(CatalogArtwork(tile: tile).background(Color.black), size, scale: 3)
@@ -428,10 +439,18 @@ final class CardLanguageTests: XCTestCase {
                     let other = english ? Self.turkish : Self.english
                     let found = words.flatMap { $0.lowercased(with: locale).split { !$0.isLetter } }.map(String.init).filter { other.contains($0) }
                     let letters = english ? words.filter { $0.contains { "ğışĞİŞ".contains($0) } } : []
-                    rows.append([english ? "en" : "tr", entry.dragKey, (found + letters).joined(separator: ", "), words.joined(separator: " / ")].joined(separator: "\t"))
+                    // Places keep their name, and a terminal repeats what the command said.
+                    let foreign = entry.dragKey == "tool.terminal" ? [] : (found + letters).filter { !$0.contains("Kadıköy") }
+                    if !foreign.isEmpty { strange.append("\(english ? "en" : "tr") \(entry.dragKey): \(foreign.joined(separator: ", "))") }
+                    if !words.isEmpty { written += 1 }
+                    rows.append([english ? "en" : "tr", entry.dragKey, foreign.joined(separator: ", "), words.joined(separator: " / ")].joined(separator: "\t"))
                 }
             }
         }
-        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("languages.tsv"), atomically: true, encoding: .utf8)
+        XCTAssertGreaterThan(rows.count, 100, "Every card of the catalog was read")
+        XCTAssertGreaterThan(written, 95, "Almost every card has words")
+        XCTAssertEqual(strange, [], "Words of the other language")
+        let name = part.map { "languages-\($0).tsv" } ?? "languages.tsv"
+        try rows.joined(separator: "\n").write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
 }
