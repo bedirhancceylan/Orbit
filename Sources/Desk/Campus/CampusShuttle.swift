@@ -124,18 +124,33 @@ struct CampusPlan: Codable, Equatable {
         return route
     }
     enum State: Equatable {
-        case choose, invalid, expired, later, noService, holiday, lastPassed, tomorrow, otherDay, waiting, go, reduced
+        case choose, invalid, expired, later, noService, holiday, lastPassed, missed, tomorrow, otherDay, waiting, go, reduced
     }
     struct Window: Equatable {
         var state:State
         var departures:[Date] = []
         var leave:Date?
         var minutes:Int?
+        /// Leaves later than now, but the walk alone takes longer than that.
+        var missed:Date?
         var exception = false
         var alertDate:Date? {
             guard [.waiting,.tomorrow,.otherDay].contains(state), let left = minutes, left>0 else { return nil }
             return leave
         }
+    }
+    /// The buffer is a wish, the walk is not. A departure counts until the walk no longer fits.
+    func reaches(_ departure:Date,at date:Date) -> Bool {
+        departure > date && departure.timeIntervalSince(date) >= Double(walk)*60
+    }
+    /// An alert stays valid as long as its own departure is in the timetable,
+    /// also on a day without service in between.
+    func keeps(alarm:Date) -> Bool {
+        guard let route = current,alarm.timeIntervalSinceReferenceDate.isFinite,
+              [route.first,route.last].allSatisfy({$0.timeIntervalSinceReferenceDate.isFinite}),
+              (0...180).contains(walk),(0...120).contains(buffer) else { return false }
+        let ride = alarm.addingTimeInterval(Double(walk+buffer)*60), day = calDay(ride)
+        return route.times(day).contains { CampusClock.istanbul.date(byAdding:.minute,value:$0,to:day) == ride }
     }
     func window(at date:Date) -> Window {
         guard let route = current else { return Window(state: favorite == nil ? .choose : .invalid) }
@@ -155,19 +170,22 @@ struct CampusPlan: Codable, Equatable {
         if route.times(today).isEmpty {
             return Window(state:special ? .holiday:.noService,exception:special)
         }
-        var rides:[Date] = []
+        var rides:[Date] = [], missed:Date?
         for offset in 0...366 {
             guard let day = cal.date(byAdding:.day,value:offset,to:today), day <= end else { break }
             let dep = route.times(day)
             guard dep.allSatisfy({ (0..<1440).contains($0) }) else { return Window(state:.invalid) }
             for minute in Set(dep).sorted() {
                 guard let time = cal.date(byAdding:.minute,value:minute,to:day), time > date else { continue }
+                guard reaches(time,at:date) else { missed = time; continue }
                 rides.append(time)
                 if rides.count == 2 { break }
             }
             if rides.count == 2 { break }
         }
-        guard let firstRide = rides.first else { return Window(state:.lastPassed,exception:special) }
+        guard let firstRide = rides.first else {
+            return Window(state:missed == nil ? .lastPassed:.missed,missed:missed,exception:special)
+        }
         let leave = firstRide.addingTimeInterval(-Double(walk+buffer)*60)
         let daysAhead = cal.dateComponents([.day],from:today,to:calDay(leave)).day ?? 0
         let delta = leave.timeIntervalSince(date)
@@ -177,7 +195,7 @@ struct CampusPlan: Codable, Equatable {
         else if daysAhead > 1 { state = .otherDay }
         else if daysAhead == 1 { state = .tomorrow }
         else { state = .waiting }
-        return Window(state:state,departures:rides,leave:leave,minutes:Int(ceil(max(0,delta)/60)),exception:special)
+        return Window(state:state,departures:rides,leave:leave,minutes:Int(ceil(max(0,delta)/60)),missed:missed,exception:special)
     }
     private func calDay(_ date:Date) -> Date { CampusClock.istanbul.startOfDay(for:date) }
     static let exampleMoment = CampusClock.date(2026,12,28,18,5)

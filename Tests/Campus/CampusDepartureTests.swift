@@ -11,7 +11,7 @@ final class CampusDepartureTests:XCTestCase {
         XCTAssertEqual(trip.leave,date+12*60)
         for english in [false,true] {
             OrbitLanguage.english=english
-            guard case let .shuttle(direction,remaining,_,_) = plan.ink(at:date) else {
+            guard case let .shuttle(direction,remaining,_,_,_) = plan.ink(at:date) else {
                 return XCTFail("Expected a departure")
             }
             XCTAssertTrue(direction.contains(try XCTUnwrap(plan.current).direction))
@@ -51,5 +51,161 @@ final class CampusDepartureTests:XCTestCase {
         XCTAssertEqual(plan.window(at:date).departures.first,CampusClock.date(2026,12,28,10))
         plan.overrides["sample"]=["2026-12-28":[]]
         XCTAssertTrue(plan.window(at:date).departures.isEmpty)
+    }
+
+    private func words(_ english:Bool,_ body:() throws -> Void) rethrows {
+        let prior=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=prior}
+        // The hour format must not depend on the region of the machine.
+        OrbitLanguage.snapshot=OrbitFormat(choice:english ? .english:.turkish,region:Locale(identifier:"en_US"))
+        try body()
+    }
+
+    func testAShuttleOutOfReachGivesWayToTheNextOne() throws {
+        let plan=CampusPlan.example
+        func at(_ hour:Int,_ minute:Int)->Date {CampusClock.date(2026,12,28,hour,minute)}
+        // Eight minutes of walking still fit at 18:22, the buffer is already used up.
+        for minute in [18,22] {
+            let trip=plan.window(at:at(18,minute))
+            XCTAssertEqual(trip.state,.reduced)
+            XCTAssertEqual(trip.departures.first,at(18,30))
+            XCTAssertNil(trip.missed)
+        }
+        XCTAssertEqual(plan.window(at:at(18,22)+1).departures,[at(19,30)])
+        for minute in [23,24,27,29] {
+            let now=at(18,minute),trip=plan.window(at:now)
+            XCTAssertEqual(trip.state,.waiting)
+            XCTAssertEqual(trip.departures,[at(19,30)])
+            XCTAssertEqual(trip.leave,at(19,17))
+            XCTAssertEqual(trip.alertDate,at(19,17))
+            XCTAssertEqual(trip.missed,at(18,30))
+            XCTAssertEqual(GapDeparture(card:UUID(),plan:plan,at:now)?.departure,at(19,30))
+        }
+        let after=plan.window(at:at(18,30))
+        XCTAssertEqual(after.departures,[at(19,30)])
+        XCTAssertNil(after.missed)
+        for english in [false,true] {
+            words(english) {
+                let now=at(18,24),trip=plan.window(at:now)
+                XCTAssertEqual(trip.headline,english ? "Leave in 53 min":"53 dk sonra çık")
+                XCTAssertEqual(trip.notes(plan.current),[english ? "You can’t make the 6:30 PM shuttle anymore":"18:30 servisine artık yetişemezsin"])
+                guard case let .shuttle(title,remaining,_,_,note)=plan.ink(at:now) else {return XCTFail("Expected a departure")}
+                XCTAssertTrue(title.hasSuffix(english ? "7:17 PM":"19:17"),title)
+                XCTAssertEqual(remaining,english ? "53 min":"53 dk")
+                XCTAssertEqual(note,english ? "Too late for 6:30 PM":"18:30 için geç")
+                guard case let .shuttle(_,_,_,_,none)=plan.ink(at:at(18,5)) else {return XCTFail("Expected a departure")}
+                XCTAssertNil(none)
+                XCTAssertEqual(trip.alertText?.contains(english ? "7:17 PM":"19:17"),false)
+                XCTAssertEqual(trip.alertText?.contains(english ? "7:30 PM":"19:30"),true)
+            }
+        }
+    }
+
+    func testTheLastShuttleOfTheTermOutOfReachSaysSo() {
+        let plan=CampusPlan.example,ride=CampusClock.date(2026,12,28,19,30)
+        let trip=plan.window(at:ride-60)
+        XCTAssertEqual(trip.state,.missed)
+        XCTAssertEqual(trip.missed,ride)
+        XCTAssertTrue(trip.departures.isEmpty)
+        XCTAssertNil(trip.leave)
+        XCTAssertNil(trip.alertDate)
+        XCTAssertEqual(plan.window(at:ride).state,.lastPassed)
+        for english in [false,true] {
+            words(english) {
+                XCTAssertEqual(trip.headline,english ? "No more shuttles today":"Bugün başka sefer yok")
+                guard case let .empty(_,message,action)=plan.ink(at:ride-60) else {return XCTFail("No departure is left")}
+                XCTAssertEqual(message,english ? "No more shuttles today. You can’t make the 7:30 PM shuttle anymore."
+                                               :"Bugün başka sefer yok. 19:30 servisine artık yetişemezsin.")
+                XCTAssertEqual(action,english ? "View schedule":"Tarifeyi aç")
+            }
+        }
+    }
+
+    func testWalkOfZeroAndALongWalk() {
+        var plan=CampusPlan.example
+        let ride=CampusClock.date(2026,12,28,18,30)
+        plan.walk=0
+        XCTAssertEqual(plan.window(at:ride-60).state,.reduced)
+        XCTAssertEqual(plan.window(at:ride-1).departures.first,ride)
+        XCTAssertNil(plan.window(at:ride).missed)
+        XCTAssertEqual(plan.window(at:ride).departures,[ride+3600])
+        plan.buffer=0
+        XCTAssertEqual(plan.window(at:ride-60).minutes,1)
+        XCTAssertEqual(plan.window(at:ride).departures,[ride+3600])
+        plan.walk=8
+        XCTAssertEqual(plan.window(at:ride-8*60).state,.go)
+        // Both shuttles still leave, none can be reached. The later one is named.
+        plan.walk=90
+        XCTAssertEqual(plan.window(at:ride-60).state,.missed)
+        XCTAssertEqual(plan.window(at:ride-60).missed,ride+3600)
+    }
+
+    func testOutOfReachAroundMidnight() {
+        var plan=CampusPlan.example
+        plan.custom[0].last=CampusClock.date(2026,12,29)
+        plan.custom[0].byDay[3]=[5,600]
+        let ride=CampusClock.date(2026,12,29,0,5),next=CampusClock.date(2026,12,29,10)
+        XCTAssertEqual(plan.window(at:ride-8*60).departures.first,ride)
+        let before=plan.window(at:ride-7*60)
+        XCTAssertEqual(before.state,.tomorrow)
+        XCTAssertEqual(before.missed,ride)
+        XCTAssertEqual(before.departures,[next])
+        words(false) {
+            XCTAssertEqual(before.notes(plan.current),["00:05 servisine artık yetişemezsin","Bugün başka sefer yok"])
+        }
+        let past=plan.window(at:ride-120)
+        XCTAssertEqual(past.state,.waiting)
+        XCTAssertEqual(past.missed,ride)
+        words(true) {XCTAssertEqual(past.notes(plan.current),["You can’t make the 12:05 AM shuttle anymore"])}
+    }
+
+    func testFridayEveningGoesOnToSundayAndKeepsItsAlert() throws {
+        let plan=CampusPlan(favorite:"levent-out")
+        let friday=CampusClock.date(2026,12,25,19,35),sunday=CampusClock.date(2026,12,27,19,40)
+        let trip=plan.window(at:friday)
+        XCTAssertEqual(trip.state,.otherDay)
+        XCTAssertEqual(trip.missed,CampusClock.date(2026,12,25,19,40))
+        XCTAssertEqual(trip.departures.first,sunday)
+        for english in [false,true] {
+            words(english) {
+                XCTAssertEqual(trip.notes(plan.current).last,english ? "No more shuttles today":"Bugün başka sefer yok")
+                guard case let .shuttle(_,_,_,_,note)=plan.ink(at:friday) else {return XCTFail("Expected Sunday")}
+                XCTAssertEqual(note,english ? "No more today":"Bugün başka sefer yok")
+            }
+        }
+        // Saturday has no service. That must not take back an alert for Sunday.
+        let alarm=try XCTUnwrap(trip.alertDate)
+        XCTAssertEqual(plan.window(at:CampusClock.date(2026,12,26,12)).state,.noService)
+        XCTAssertTrue(plan.keeps(alarm:alarm))
+        XCTAssertFalse(plan.keeps(alarm:alarm+60))
+        var changed=plan
+        changed.overrides["levent-out"]=["2026-12-27":[]]
+        XCTAssertFalse(changed.keeps(alarm:alarm))
+        changed=plan
+        changed.walk=Int.max
+        XCTAssertFalse(changed.keeps(alarm:alarm))
+        changed.favorite=nil
+        XCTAssertFalse(changed.keeps(alarm:alarm))
+    }
+
+    func testAfterTheTermNoRouteShowsATimeAndTheCardLeadsToTheSource() {
+        for route in CampusRoute.officialRoutes {
+            let plan=CampusPlan(favorite:route.id)
+            for now in [CampusClock.date(2026,12,31),CampusClock.date(2026,12,31,18,24),CampusClock.date(2027,3,1,8)] {
+                let trip=plan.window(at:now)
+                XCTAssertEqual(trip,CampusPlan.Window(state:.expired))
+                XCTAssertNil(GapDeparture(card:UUID(),plan:plan,at:now))
+                XCTAssertFalse(plan.keeps(alarm:now))
+                for english in [false,true] {
+                    words(english) {
+                        guard case let .empty(_,message,action)=plan.ink(at:now) else {return XCTFail("The term is over")}
+                        XCTAssertTrue(message.hasPrefix(english ? "Schedule expired. Last valid day: ":"Tarife bitti. Son geçerli gün: "),message)
+                        XCTAssertTrue(message.contains("2026"),message)
+                        XCTAssertFalse(message.contains(":0") || message.contains("AM") || message.contains("PM"),message)
+                        XCTAssertEqual(action,english ? "Find current times":"Güncel saatleri bul")
+                    }
+                }
+            }
+        }
     }
 }

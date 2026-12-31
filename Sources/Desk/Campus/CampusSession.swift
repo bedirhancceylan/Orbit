@@ -277,7 +277,7 @@ final class CampusSession: ObservableObject {
         let plan = tile.campusPlan
         if badPlan {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:[alertID(tile)])
-        } else if let alarm = plan.alarm, alarm > Date(), plan.window(at:.now).alertDate != alarm {
+        } else if let alarm = plan.alarm, alarm > Date(), !plan.keeps(alarm:alarm) {
             cancelAlert(tile)
             tile.campusPlan.alarm = nil
         }
@@ -302,10 +302,13 @@ final class CampusSession: ObservableObject {
                     self?.noteMessage = { orbitText("Bildirim izni kapalı. Sistem Ayarları → Bildirimler → Orbit.","Alerts disabled. System Settings → Notifications → Orbit.") }
                     return
                 }
-                guard let tile,tile.campusPlan.window(at:.now).alertDate == when else { return }
+                guard let tile else { return }
+                let trip = tile.campusPlan.window(at:.now)
+                guard trip.alertDate == when,let body = trip.alertText else { return }
                 let content = UNMutableNotificationContent()
                 content.title = "Orbit"
-                content.body = orbitText("Servis için çıkış zamanı. Resmî tarifeyi kontrol et.","Time to leave for the shuttle. Check the official timetable.")
+                // The time stays true if a sleeping Mac shows the alert late.
+                content.body = body
                 let components = CampusClock.istanbul.dateComponents([.timeZone,.year,.month,.day,.hour,.minute],from:when)
                 let trigger = UNCalendarNotificationTrigger(dateMatching:components,repeats:false)
                 try await center.add(.init(identifier:key,content:content,trigger:trigger))

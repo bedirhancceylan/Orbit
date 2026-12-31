@@ -88,6 +88,8 @@ struct GapPlan: Equatable {
         slot=first
     }
 
+    /// The chosen shuttle has not left yet, but it can no longer be reached.
+    var missed:Date? {source == .unavailable && limits.departure==nil ? selection?.departure:nil}
     var fullMinutes:Int {max(0,Int((slot?.duration ?? 0)/60))}
     var capacity:Int {min(Self.longest,fullMinutes)}
     var needsNowLabel:Bool {
@@ -148,6 +150,12 @@ extension Desktop {
                     previous:previous,origin:origin,sourceIDs:sources.map(\.id),selection:verified)
         }
         if picked != nil && verified==nil && run==nil {return make(.unavailable)}
+        // A choice that has slipped away is named, but its leave time no longer counts.
+        // A session that runs already keeps its plan.
+        if run==nil,let verified,source?.campusPlan.reaches(verified.departure,at:now)==false {
+            return GapPlan(at:now,events:[],source:.unavailable,origin:origin,
+                           sourceIDs:sources.map(\.id),selection:verified)
+        }
         if departureOnly {return make(verified==nil ? .unavailable:.free)}
         for tile in sources {
             let agenda=tile.campusAgenda,session=tile.campus
