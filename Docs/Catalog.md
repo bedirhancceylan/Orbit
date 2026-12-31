@@ -36,7 +36,7 @@ Bu tablo 73 araç görünümünün [katalogda](../Sources/Desk/UI/CatalogEntry.s
 | Günlük | Takvim, Anımsatıcılar, Hava durumu, Hava kalitesi, Yağış radarı, Haberler, Akıllı ev |
 | [Saat ve sayaç](Showcase/assets/screens/katalog-saat-ve-sayac.webp) | Kronometre, Pomodoro, Kum saati, Geri sayım, Kartlı saat, Sade saat, Kelime saati, Dünya saati, Saat, Dönem ilerlemesi, Günün akışı |
 | Çalışma alanı | Not, Okuma listesi, Uygulamalar, Kestirmeler, Pano, Dosya rafı, Klasör, Çöp Sepeti, Web sayfası |
-| [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Site yanıtı, Terminal, Metin karşılaştır |
+| [Geliştirme](Showcase/assets/screens/katalog-gelistirme.webp) | GitHub, Git projesi, Pull request’ler, Yerel sunucular, Erişilebilirlik, Terminal, Metin karşılaştır |
 | Sistem | Sistem, İşlemci yükü, Pil, Pil gücü, Sıcaklık, Giriş aygıtları, Kamera ve mikrofon, Ağ etkinliği, Diskler, USB ve ekranlar, Time Machine, Uygulama süresi, Hız testi |
 | Sağlık | Molalar, Nefes, Su, Polen |
 | Finans | Döviz, Hisse, Kripto, Gelir |
@@ -107,7 +107,7 @@ Ayrıntılar [hava ve radar](Forecast.md), [sistem ölçümleri](Meter.md) ve [t
 | [Clocks and timers](Clock.md) | 8 | **Kronometre, Pomodoro, Geri sayım, Kartlı saat, Kelime saati, Dünya saati, Dönem ilerlemesi, Günün akışı.** Kronometre turları CSV’ye aktarır. Kelime saati İngilizcedir. Dünya saati 12 bölgeye kadar destekler. |
 | [Wellbeing](Clock.md) | 4 | **Molalar, Nefes, Su ve [Polen](Data.md).** İlk üçü kullanıcının başlattığı yerel oturumlardır. Sağlık hizmetlerinden veri almazlar. Polen tahmini konuma ve mevsime bağlıdır. |
 | [Tools and data](Work.md) | 15 | **Pano, Dosya rafı, Klasör, Çöp Sepeti, Hesap makinesi, Birim çevirici, [Döviz, Hisse, Kripto](Data.md), Parola üreteci, Araç kutusu, Dosya araçları, Gelir, Terminal, Metin karşılaştır.** Pano takibi en fazla 20 benzersiz metin tutar. Çöp yalnızca sayılır. Gelir yerel CSV’den okunur. Terminal dokuz salt okunur komutla sınırlıdır. |
-| [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Site yanıtı.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
+| [For developers](System.md) | 3 | **Yerel sunucular, Pull request’ler ve Erişilebilirlik.** Kullanıcının yerel TCP dinleyicileri, herkese açık GitHub PR’ları ve HTTPS HEAD sonuçları desteklenir. |
 | [Ambient and visuals](Clock.md) | 6 | **Dünya haritası, Ay, Güneş, [Futbol](Data.md), Yıldızlar ve [Ayna](Work.md).** Dünya haritası şematiktir. Gök hesapları yaklaşıktır. Futbol OpenLigaDB maçlarını gösterir. Ayna, kamera izniyle yerel önizleme açar ve kayıt yapmaz. |
 
 Orbit’in masaüstü panelleri uygulama çalışırken görünür. macOS’un kendi galerisinde ayrıca [altı Orbit widget’ı](Showcase/MacosWidgetlari.md) var. Kilit ekranı, serbest widget editörü ve Kestirmeler uygulamasından sayaç başlatma bulunmuyor. [Doğrulama notu](Validation.md) hangi davranışların test edildiğini açıklar.

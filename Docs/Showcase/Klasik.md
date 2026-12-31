@@ -136,9 +136,9 @@
 
 [Yerel Git](../Work.md) · [GitHub kapsamı](../System.md)
 
-### Yerel sunucular, Terminal ve site yanıtı
+### Yerel sunucular, Terminal ve erişilebilirlik
 
-**macOS** · Geliştirme sunucunun hangi portu dinlediğini ve ona ağdan ulaşılıp ulaşılamadığını gör. **Terminal** kartında desteklenen dokuz salt okunur komuttan birini çalıştır. **Site yanıtı** bir HTTPS adresine HEAD isteği gönderir. Sunucu bu yöntemi kabul etmiyorsa sayfa tarayıcıda yine de açılabilir.
+**macOS** · Geliştirme sunucunun hangi portu dinlediğini gör. **Terminal** kartında desteklenen dokuz salt okunur komuttan birini çalıştır. **Erişilebilirlik** bir HTTPS adresine HEAD isteği gönderir. Sunucu bu yöntemi kabul etmiyorsa sayfa tarayıcıda yine de açılabilir.
 
 [Sunucu ve adres kontrolleri](../System.md) · [Terminal](../Work.md)
 
