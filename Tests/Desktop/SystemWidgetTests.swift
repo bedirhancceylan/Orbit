@@ -4,6 +4,10 @@ import AppKit
 
 /// Orbit's side of the widgets in the gallery of macOS.
 final class SystemWidgetTests: XCTestCase {
+    /// The names are heard on the whole Mac. These tests speak on a channel of their own.
+    override func setUp() { WidgetOrder.channel = "local.kiyi.desktop.test.\(UUID().uuidString)." }
+    override func tearDown() { WidgetOrder.channel = "local.kiyi.desktop.widget." }
+
     private func folder() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true) }
 
     @MainActor func testTheFileIsWrittenOnlyForAVisibleChange() throws {
