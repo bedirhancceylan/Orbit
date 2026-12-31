@@ -35,8 +35,8 @@ enum CatalogSpeech {
             return orbitText("Kampüsten Kadıköy’e servis 18.30’da kalkıyor. Çıkış 12 dakika sonra, saat 18.17’de.",
                              "The shuttle from campus to Kadıköy departs at 6:30 PM. Leave in 12 minutes, at 6:17 PM.")
         case "27":
-            return orbitText("Sayaçların çalışırken günlük süreni takip et. Sunucu gerekmez.",
-                             "Track your daily time while your timers run. No server needed.")
+            return orbitText("Bugün 1 saat 35 dakika çalıştın. Deniz çalışıyor, Mira molada. Ada’nın durumu yok.",
+                             "You studied 1 hour and 35 minutes today. Deniz is working and Mira is on a break. Ada has no status.")
         case "28":
             return orbitText("Beş saatlik hakkın yüzde 68’i kaldı. 3 saat sonra yenilenir. Haftalık hakkın yüzde 42’si kaldı. 2 gün sonra yenilenir.",
                              "68 percent of the five-hour allowance remains. It resets in 3 hours. 42 percent of the weekly allowance remains. It resets in 2 days.")
@@ -146,11 +146,11 @@ enum CatalogSpeech {
                              "December 25, birch 38, grass 6, alder 0. December 26, birch 34, grass 4, alder 0. " +
                              "December 27, birch 22, grass 8, alder 0.")
         case "tool.currencies":
-            return orbitText("18 Aralık kuru ile 2,50 avro, 2,84725 ABD doları.",
-                             "At the December 18 exchange rate, 2 euros and 50 cents is 2.84725 US dollars.")
+            return orbitText("Örnek kurla 2,50 avro yaklaşık 2,85 ABD doları. 1 avro, 1,1389 ABD doları.",
+                             "At the example rate, 2 euros and 50 cents is about 2.85 US dollars. 1 euro is 1.1389 US dollars.")
         case "tool.stocks":
-            return orbitText("EX, 24,20 ABD doları. Önceki kapanıştan bu yana yüzde 5,22 artış.",
-                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close.")
+            return orbitText("EX, 24,20 ABD doları. Önceki kapanışa göre yüzde 5,22 artış. Seans grafiği 10.00 ile 16.00 arasını gösteriyor.",
+                             "EX, 24 dollars and 20 cents. Up 5.22 percent since the previous close. The chart runs from 10 AM to 4 PM.")
         case "tool.crypto":
             return orbitText("EX-USD, 26,40 ABD doları. Son 24 saatte yüzde 10 artış.",
                              "EX-USD, 26 dollars and 40 cents. Up 10 percent in 24 hours.")
@@ -236,8 +236,8 @@ enum CatalogSpeech {
             return orbitText("Kulaklığın ses düzeyi yüzde 72, dahili mikrofonun giriş düzeyi yüzde 45.",
                              "Headphone volume 72 percent, internal microphone input 45 percent.")
         case "tool.mac":
-            return orbitText("Mac’in pili yüzde 74 ve şarj oluyor.",
-                             "Mac battery at 74 percent and charging.")
+            return orbitText("Mac’in pili yüzde 74 ve şarj oluyor. Dolmasına 48 dakika var.",
+                             "Mac battery at 74 percent and charging. 48 minutes until full.")
         case "tool.mirror":
             return orbitText("Kamera kapalı.",
                              "Camera off.")
@@ -260,8 +260,8 @@ enum CatalogSpeech {
             return orbitText("example.org, Kıyı atölyesi. Suluboya ile kıyı çizimleri.",
                              "example.org, Coast studio. Coastal sketches in watercolor.")
         case "tool.github":
-            return orbitText("studio/atlas, main dalı. 128 yıldız, 16 fork. 37 numaralı Harita kontrastı.",
-                             "studio/atlas, main branch. 128 stars and 16 forks. Number 37, Improve map contrast.")
+            return orbitText("studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı.",
+                             "studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast.")
         case "tool.git":
             return orbitText("feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.",
                              "On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.")
@@ -269,17 +269,17 @@ enum CatalogSpeech {
             return orbitText("example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. Son 24 aralıkta 22 kontrol yapıldı, biri hatalı.",
                              "example.org is responding and answered in 120 milliseconds. 22 checks in the last 24 intervals, 1 failed.")
         case "tool.terminal":
-            return orbitText("cal komutunun son çıktısı. Ocak 2027 takvimi.",
-                             "Last output from cal. January 2027 calendar.")
+            return orbitText("Takvim, Ocak 2027.",
+                             "Calendar for January 2027.")
         case "tool.revenue":
-            return orbitText("Aralık 2026. 100 lira brüt, 25 lira iade, 75 lira net.",
-                             "December 2026. 100 Turkish lira gross, 25 refunded and 75 net.")
+            return orbitText("Net gelir 75 lira. Brüt 100, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.",
+                             "Net revenue 75 Turkish lira. 100 gross, 25 refunded. The columns run from December 3 to December 17.")
         case "25":
             return orbitText("Üç görevden biri tamamlandı. Sırada CC ve TM notlarını bitirmek var.",
                              "One of three tasks complete. Next, finish the CC and TM notes.")
         case "tool.reminders":
-            return orbitText("Üç anımsatıcı. Yarın 16.00’da kitabı iade et, 18.30’da çiçekleri sula.",
-                             "Three reminders. Tomorrow, return the book at 4 PM and water the plants at 6:30 PM.")
+            return orbitText("Dört anımsatıcı. Sıradaki, yarın 16.00’da kitabı iade et. 18.30’da çiçekleri sula.",
+                             "Four reminders. Next, return the book tomorrow at 4 PM. Water the plants at 6:30 PM.")
         case "tool.apps":
             return orbitText("Altı uygulama. Calendar, Notes, Music, Mail, Maps ve Photos.",
                              "Six apps. Calendar, Notes, Music, Mail, Maps and Photos.")
@@ -299,8 +299,8 @@ enum CatalogSpeech {
             return orbitText("12 fotoğrafın üçüncüsü. Gün batımında gölde bir yelkenli.",
                              "Photo 3 of 12. A sailboat on a lake at sunset.")
         case "tool.landscape":
-            return orbitText("Çam ağaçları arasında bir kır evi sahnesi.",
-                             "A cottage scene among pine trees.")
+            return orbitText("Gündüz ışığında bir kır evi. İstanbul 21 derece, parçalı bulutlu.",
+                             "A cottage in daylight. Istanbul, 21 degrees Celsius and partly cloudy.")
         case "7":
             return orbitText("İşlemci yükü yüzde 76, bellek kullanımı yüzde 61, disk kullanımı yüzde 69, grafik işlemci yükü yüzde 41.",
                              "CPU load 76 percent, memory usage 61 percent, disk usage 69 percent and GPU load 41 percent.")
@@ -311,8 +311,8 @@ enum CatalogSpeech {
             return orbitText("Mac’in pili yüzde 87 ve şarj oluyor. Kulaklığın pili yüzde 72, farenin pili yüzde 58.",
                              "Mac battery at 87 percent and charging. Headphone battery at 72 percent and mouse battery at 58 percent.")
         case "tool.news":
-            return orbitText("Kampüs Bülteni. Kış sergisi kapılarını açtı. Yeni dönem takvimi. Kütüphane saatleri.",
-                             "Campus Bulletin. Winter exhibit opens today. New term calendar. Library hours.")
+            return orbitText("Kampüs Bülteni. Kış sergisi kapılarını açtı. Yeni dönem takvimi. Kütüphane saatleri. Spor salonu kayıtları açıldı.",
+                             "Campus Bulletin. Winter exhibit opens today. New term calendar. Library hours. Gym sign-up opens.")
         case "tool.simpleClock":
             return orbitText("Saat ","") + OrbitFormat.current.time(date) + "."
         case "tool.note":
@@ -325,11 +325,11 @@ enum CatalogSpeech {
             return orbitText("12 öğe.",
                              "12 items.")
         case "tool.pulls":
-            return orbitText("studio/atlas. 48 numaralı Hafta görünümü açık. 46 numaralı Saat dilimi taslak.",
-                             "studio/atlas. Number 48, Week view, is open. Number 46, Time zone, is a draft.")
+            return orbitText("studio/atlas. Üç açık PR, ikisi hazır. 48 numaralı Hafta görünümü hazır, 46 numaralı Saat dilimi taslak.",
+                             "studio/atlas. Three open PRs, two of them ready. Number 48, Week view, is ready. Number 46, Time zone, is a draft.")
         case "tool.compare":
-            return orbitText("Bir fark. size değeri 12’den 16’ya çıktı.",
-                             "One change. The value of size changed from 12 to 16.")
+            return orbitText("İki fark. Buluşma saati 14.00 yerine 15.30. Süre bir saat yerine iki saat.",
+                             "Two changes. The meeting moved from 2:00 to 3:30. The length changed from one hour to two hours.")
         case "tool.battery":
             return orbitText("Mac’in pili yüzde 87 ve şarj oluyor. Dolmasına 18 dakika kaldı.",
                              "Mac battery at 87 percent and charging. 18 minutes until full.")

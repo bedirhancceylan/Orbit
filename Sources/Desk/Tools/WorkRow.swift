@@ -103,6 +103,8 @@ struct WorkRows<Item: Identifiable, Row: View>: View {
 struct WorkPager: View {
     @Binding var page: Int
     let count: Int
+    /// What is turned here, like a page or a quote.
+    var word = ("sayfa", "page")
     @State private var over = false
 
     static func turned(_ page: Int, by step: Int, of count: Int) -> Int { count > 0 ? ((page + step) % count + count) % count : 0 }
@@ -120,10 +122,10 @@ struct WorkPager: View {
             .onMoveCommand { way in
                 if way == .left { page = Self.turned(shown, by: -1, of: count) } else if way == .right { page = Self.turned(shown, by: 1, of: count) }
             }
-            .accessibilityLabel(orbitText("Sayfa \(shown + 1) / \(count)", "Page \(shown + 1) of \(count)"))
-            .accessibilityHint(orbitText("Sonraki sayfa", "Next page"))
+            .accessibilityLabel(orbitText("\(word.0.capitalized) \(shown + 1) / \(count)", "\(word.1.capitalized) \(shown + 1) of \(count)"))
+            .accessibilityHint(orbitText("Sonraki \(word.0)", "Next \(word.1)"))
             .accessibilityAdjustableAction { page = Self.turned(shown, by: $0 == .decrement ? -1 : 1, of: count) }
-            .help(orbitText("Sonraki sayfa", "Next page"))
+            .help(orbitText("Sonraki \(word.0)", "Next \(word.1)"))
             .onChange(of: count) { _, now in if page >= now { page = max(0, now - 1) } }
         }
     }

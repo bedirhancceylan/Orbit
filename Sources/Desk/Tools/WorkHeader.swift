@@ -176,19 +176,3 @@ struct WorkField: View {
         .widgetInput().textEntry()
     }
 }
-
-/// The way to type one new entry in the place of the header.
-struct WorkEntry: View {
-    let prompt: String
-    @Binding var text: String
-    var action = orbitText("Ekle", "Add")
-    let submit: () -> Void
-    let cancel: () -> Void
-    var body: some View {
-        HStack(spacing: 8) {
-            WorkField(prompt: prompt, text: $text, submit: submit)
-            WorkButton(action, WorkInk.ice, size: .regular, action: submit).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            WorkButton(orbitText("Vazgeç", "Cancel"), symbol: "xmark", iconOnly: true, size: .regular, action: cancel).keyboardShortcut(.cancelAction)
-        }.frame(height: 32)
-    }
-}

@@ -15,6 +15,7 @@ struct SceneMotion: Equatable {
 /// and the actual clock/player remain mounted outside the illustration.
 struct SceneStill: View {
     let kind: Kind
+    var diameter: CGFloat = 152
     private var symbol: String {
         switch kind {
         case .landscape: return "house.and.flag.fill"
@@ -25,8 +26,8 @@ struct SceneStill: View {
     }
     var body: some View {
         ZStack {
-            Circle().fill(.primary.opacity(0.05)).frame(width:152,height:152)
-            Image(systemName:symbol).font(.system(size:74,weight:.medium))
+            Circle().fill(.primary.opacity(0.05)).frame(width:diameter,height:diameter)
+            Image(systemName:symbol).font(.system(size:diameter*74/152,weight:.medium))
                 .symbolRenderingMode(.hierarchical)
         }.frame(maxWidth:.infinity,maxHeight:.infinity).accessibilityHidden(true)
     }

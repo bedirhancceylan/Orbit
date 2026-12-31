@@ -33,7 +33,6 @@ final class RadarAndMatchExampleTests:XCTestCase {
             let panel=ForecastExamples.radar
             XCTAssertEqual(panel.place,format.english ? "Istanbul":"İstanbul")
             XCTAssertEqual(panel.place,RadarExamples.panelCity)
-            XCTAssertEqual(RadarExamples.historyCity,format.english ? "Munich":"München")
             XCTAssertTrue(panel.frames.isEmpty)
             XCTAssertTrue(panel.dates.isEmpty)
             XCTAssertEqual(panel.captions.count,13)

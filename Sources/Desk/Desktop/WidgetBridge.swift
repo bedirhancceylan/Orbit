@@ -84,6 +84,11 @@ import notify
             return true
         } catch { return false }
     }
+    private func hear(_ order: WidgetOrder) {
+        pressed = order.widget
+        defer { pressed = nil }
+        obey(order)
+    }
     /// Only names that the last picture offers are heard at all.
     private func listen(_ next: [WidgetOrder]) {
         guard next != orders else { return }
@@ -92,7 +97,7 @@ import notify
         tokens = next.compactMap { order in
             var token: Int32 = NOTIFY_TOKEN_INVALID
             let status = notify_register_dispatch(order.name, &token, .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.obey(order) }
+                MainActor.assumeIsolated { self?.hear(order) }
             }
             return status == NOTIFY_STATUS_OK ? token : nil
         }

@@ -55,8 +55,11 @@ enum CardSamples {
         for (i,text) in texts.enumerated() {_=history.receive(text,at:i+1,blocked:false)}
         return history
     }
-    static var diff:[WorkDiff]? {
-        WorkDiff.compare("let columns = 2\nlet size = 12\nlet gap = 8","let columns = 2\nlet size = 16\nlet gap = 8",words:false)
+    static var diff:WorkDiffResult? {
+        WorkDiffResult.compare(orbitText("Buluşma salı 14.00\nYer: B salonu\nSunumu Ece yapacak\nSüre: bir saat",
+                                         "Meet Tuesday 2:00\nRoom B\nEce presents\nLength: one hour"),
+                               orbitText("Buluşma salı 15.30\nYer: B salonu\nSunumu Ece yapacak\nSüre: iki saat",
+                                         "Meet Tuesday 3:30\nRoom B\nEce presents\nLength: two hours"),words:false)
     }
     static var git:WorkStatus {
         WorkStatus("""
@@ -87,7 +90,7 @@ enum CardSamples {
     31
     """
     static func reminders(now:Date = .now,calendar:Calendar = .current)->[WorkReminderItem] {
-        func due(_ day:Int,_ hour:Int,_ minute:Int)->DateComponents? {
+        func due(_ day:Int,_ hour:Int?=nil,_ minute:Int?=nil)->DateComponents? {
             calendar.date(byAdding:.day,value:day,to:now).map {
                 var parts=calendar.dateComponents([.year,.month,.day],from:$0)
                 parts.hour=hour
@@ -98,7 +101,11 @@ enum CardSamples {
         let list=orbitText("Kişisel","Personal")
         return [.init(id:"1",title:orbitText("Kitabı iade et","Return the book"),due:due(1,16,0),list:list,priority:1,readOnly:false),
                 .init(id:"2",title:orbitText("Çiçekleri sula","Water the plants"),due:due(1,18,30),list:list,priority:0,readOnly:false),
-                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false)]
+                .init(id:"3",title:orbitText("Bilet al","Buy the ticket"),due:due(3,12,0),list:list,priority:0,readOnly:false),
+                .init(id:"4",title:orbitText("Diş hekimini ara","Call the dentist"),due:due(6),list:list,priority:0,readOnly:false)]
+    }
+    static var revenueRead:Date {
+        Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:19,minute:11)) ?? .distantPast
     }
     static var revenue:LocalRevenue {
         let calendar=Calendar(identifier:.gregorian)
@@ -155,7 +162,8 @@ enum CardSamples {
             result.feedTitle=orbitText("Kampüs Bülteni","Campus Bulletin")
             result.entries=[entry("Kış sergisi kapılarını açtı","Winter exhibit opens today",days:0),
                             entry("Yeni dönem takvimi","New term calendar",days:1),
-                            entry("Kütüphane saatleri","Library hours",days:3)]
+                            entry("Kütüphane saatleri","Library hours",days:3),
+                            entry("Spor salonu kayıtları açıldı","Gym sign-up opens",days:5)]
         }
         if let token=session.id {
             session.finish(token,kind:kind,response:result,error:nil,date:now,period:5)

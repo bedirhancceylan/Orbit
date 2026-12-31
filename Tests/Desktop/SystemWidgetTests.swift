@@ -91,7 +91,15 @@ final class SystemWidgetTests: XCTestCase {
             bridge.publish(feed)
             bridge.pressed = nil
         }
-        press(.start(nil)) { $0.session = .init(topic: $0.recent[1], ends: .now + 1500, left: 1500, total: 1500) }
+        // The real way of a click, through the notification system of macOS.
+        bridge.obey = { _ in
+            feed.session = .init(topic: feed.recent[1], ends: .now + 1500, left: 1500, total: 1500)
+            bridge.publish(feed)
+        }
+        let start = WidgetOrder.start(feed.recent[1].mark)
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(start.name as CFString), nil, nil, true)
+        let end = Date.now + 3
+        while drawn.isEmpty, Date.now < end { RunLoop.main.run(until: .now + 0.01) }
         XCTAssertEqual(drawn, [.nova])
         RunLoop.main.run(until: .now + 0.4)
         XCTAssertEqual(drawn, [.nova, .study])
