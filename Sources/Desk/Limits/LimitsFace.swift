@@ -146,10 +146,10 @@ private struct ActiveLimitsFace:View {
             VStack(spacing:8) {
                 ForEach(reading.featured(at:now)) { window in
                     LimitGauge(window:window, tint:provider.tint,
-                               current:warning == nil && !reading.isStale(at:now),single:provider == .claude,now:now)
+                               current:warning == nil && !reading.isStale(at:now),warm:provider == .claude,now:now)
                         .id(window.label)
                 }
-            }.help(reading.presentation(at:now).map{$0.label+" · "+$0.percentage}.joined(separator:"\n"))
+            }.help(reading.presentation(at:now).map{$0.label+" · "+(LimitWindowDisplay.left($0.remaining) ?? $0.percentage)}.joined(separator:"\n"))
             HStack(spacing:6) {
                 if session.busy {ProgressView().controlSize(.mini)}
                 if let warning {
@@ -227,8 +227,8 @@ struct LimitGauge: View {
     let window: LimitWindowDisplay
     let tint: Color
     let current: Bool
-    /// Keep every meter in the provider's hue, without a second accent.
-    var single = false
+    /// The provider's own hue is close to amber, so little left turns red instead.
+    var warm = false
     var now:Date = .now
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -237,11 +237,14 @@ struct LimitGauge: View {
               number.isFinite, (0...100).contains(number) else { return nil }
         return number / 100
     }
+    /// The color follows the value alone. Neither the place of a window nor its name changes it.
+    static func color(_ fraction: Double?, tint: Color, low: Color) -> Color {
+        (fraction ?? 1) < 0.15 ? low : tint
+    }
 
     var body: some View {
         let fraction = Self.fraction(window)
-        let low = single ? Color.rgb(0xff6b57) : Metrics.amber
-        let color = (fraction ?? 1) < 0.15 ? low : window.id == 0 || single ? tint : Metrics.mint
+        let color = Self.color(fraction, tint: tint, low: warm ? Color.rgb(0xff6b57) : Metrics.amber)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(window.label).font(.system(size: 13.5, weight: .semibold))
@@ -250,7 +253,7 @@ struct LimitGauge: View {
                 Text(fraction == nil ? "—" : window.percentage)
                     .font(.system(size: 28, weight: .bold, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.58)
-                if fraction != nil { Text(orbitText("kaldı","left")).font(.system(size: 12, weight: .medium)) }
+                if fraction != nil { Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .medium)) }
             }
             GeometryReader { geo in
                 if let fraction {
@@ -264,7 +267,7 @@ struct LimitGauge: View {
             }.frame(height: 8).accessibilityHidden(true)
             Group {
                 if let renewal = window.renewal {
-                    Label(LimitClock.remaining(until:window.reset,at:now) ?? renewal, systemImage:"arrow.clockwise")
+                    Label(LimitClock.remaining(until:window.reset,at:now) ?? renewal, systemImage:"clock")
                         .monospacedDigit().help(renewal).accessibilityLabel(renewal)
                 } else { Text(orbitText("Zaman belirtilmedi","No reset time")) }
             }.font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
