@@ -127,17 +127,8 @@ struct StudyShare: Equatable, Identifiable {
         }
         return result
     }
-    /// Labels show whole minutes below their sum. Rounding each one down would
-    /// lose a minute or two, so the parts closest to a full minute receive them.
-    static func rounded(_ shares: [StudyShare]) -> [StudyShare] {
-        var minutes = shares.map { Int(max(0, $0.seconds)) / 60 }
-        let missing = Int(shares.reduce(0) { $0 + max(0, $1.seconds) }) / 60 - minutes.reduce(0, +)
-        let rest = shares.indices.map { shares[$0].seconds - Double(minutes[$0] * 60) }
-        for index in shares.indices.sorted(by: { (rest[$1], $0) < (rest[$0], $1) }).prefix(max(0, missing)) { minutes[index] += 1 }
-        return shares.indices.map { minutes[$0] > 0 ? .init(topic: shares[$0].topic, seconds: Double(minutes[$0] * 60)) : shares[$0] }
-    }
     /// The labels of a day. Without any topic there is nothing to tell apart.
-    static func labels(_ pieces: [StudyPiece]) -> [StudyShare] { pieces.contains { $0.topic != nil } ? rounded(of(pieces)) : [] }
+    static func labels(_ pieces: [StudyPiece]) -> [StudyShare] { pieces.contains { $0.topic != nil } ? of(pieces) : [] }
     /// A chosen topic stands out as long as its label is in sight. It returns
     /// with the next day that shows it, so nothing stays dim without a way back.
     static func shown(_ chosen: String?, in labels: [StudyShare]) -> String? { labels.contains { $0.id == chosen } ? chosen : nil }

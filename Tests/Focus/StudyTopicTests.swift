@@ -242,23 +242,27 @@ final class StudyTopicTests: XCTestCase {
         XCTAssertNil(StudyPalette(rows)["Fizik"])
     }
 
-    /// The small minutes below a total add up to it.
-    func testLabelsAddUpToTheirSum() {
-        func minutes(_ seconds: [Double]) -> [Double] {
-            StudyShare.rounded(seconds.enumerated().map { .init(topic: "T\($0.offset)", seconds: $0.element) }).map { $0.seconds / 60 }
+    /// The label of a topic, the strip above it and the bubble say the same.
+    func testOneTopicHasOneFigureEverywhere() {
+        let page = StudyPage(day, at: day + 23 * 3600, archive: archive([(9, 601.0 / 60, "CS 301"), (9.5, 899.0 / 60, "CS 310"), (11, 20, "cs 310"), (12, 5, "Nova")]), live: [])
+        let bar = page.days.first { !$0.pieces.isEmpty }!, labels = StudyShare.labels(bar.pieces)
+        XCTAssertEqual(labels.map(\.topic), ["CS 301", "CS 310", nil], "Capital letters make no second topic")
+        XCTAssertEqual(bar.pieces.count, 3, "Neighbours of one topic are one part")
+        for label in labels {
+            let week = page.week(of: label.id)
+            XCTAssertEqual(week.study, label.seconds, accuracy: 0.001)
+            XCTAssertEqual(week.record, label.seconds, accuracy: 0.001)
+            XCTAssertEqual(week.best?.day, bar.day)
         }
-        XCTAssertEqual(minutes([601, 899]), [10, 15], "25 minutes, not 24")
-        XCTAssertEqual(minutes([59, 59, 62]), [1, 1, 1])
-        XCTAssertEqual(minutes([1200, 300]), [20, 5])
-        XCTAssertEqual(minutes([]), [])
-        XCTAssertEqual(StudyShare.rounded([.init(topic: "A", seconds: 45)]).map(\.seconds), [45], "Less than a minute stays in seconds")
-        var random = SystemRandomNumberGenerator()
-        for _ in 0..<500 {
-            let parts = (0..<Int.random(in: 1...9, using: &random)).map { _ in Double.random(in: 0...5000, using: &random) }
-            let shown = minutes(parts), whole = Int(parts.reduce(0, +)) / 60
-            XCTAssertEqual(shown.filter { $0 >= 1 }.reduce(0, +), Double(whole))
-            XCTAssertTrue(zip(shown, parts).allSatisfy { abs($0 * 60 - $1) < 60 })
-        }
+        XCTAssertEqual(page.week(of: StudyTopic.id("CS 301")).study, 601, accuracy: 0.001)
+        XCTAssertEqual(page.week(of: StudyTopic.id("Fizik")).study, 0)
+        XCTAssertNil(page.week(of: StudyTopic.id("Fizik")).best)
+    }
+
+    func testHoursThatHaveNotComeAreMarked() {
+        let hours = StudyPage.hours(of: day, at: day + 9.5 * 3600, archive: archive([(8, 30, "A")]), live: [])
+        XCTAssertEqual(hours.map(\.future), (0..<24).map { $0 > 9 }, "The running hour is not a coming one")
+        XCTAssertEqual(hours.firstIndex { !$0.pieces.isEmpty }, 8)
     }
 
     /// A choice without its label could not be taken back.

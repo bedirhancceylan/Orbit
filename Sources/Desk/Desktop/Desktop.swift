@@ -493,7 +493,9 @@ final class DeskPanel: NSPanel {
             }
             m.command(orbitText("Sıfırla","Reset")) { [weak tile] in
                 guard let tile else { return }
-                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) } else { tile.reset() }
+                if tile.kind == .pomodoro { ClockRun.reset(&tile.options) }
+                // An ended Nova keeps its topic for the next session, like its own button.
+                else if tile.desktop?.resetGap(tile) != true { tile.reset() }
             }
         }
         let styles = m.child(orbitText("Görünüm","Appearance"))
@@ -594,10 +596,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         didSet { if status != nil && hasStarted && !quitting { configureMainMenu() } }
     }
     var hasStarted=false
-    /// The widgets in the gallery of macOS, if this build has them.
-    var widgets:WidgetBridge?
-    /// Orbit was started by a click on a widget.
-    var widgetToOpen:SystemWidget?
     var sequence=0
     private var writerTicket:Int?
     @Published private(set) var saveIssue:LayoutFile.Problem?
@@ -654,7 +652,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if resumeFriends && StudyAlerts.available && !social.authenticated {social.resume()}
         configureMenus()
         startReleaseChecks()
-        startWidgets()
         iconProtection.start(self)
         marquee.start(self)
         let workspace=NSWorkspace.shared.notificationCenter
@@ -813,9 +810,6 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let admissionWindow {admissionWindow.makeKeyAndOrderFront(nil)} else {bringBackCatalog()}
         return true
-    }
-    func application(_ application:NSApplication,open urls:[URL]) {
-        if let kind=urls.first.flatMap(SystemWidget.init(link:)) {MainActor.assumeIsolated {open(kind)}}
     }
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
         guard canTerminateForUpdate() else{return .terminateCancel}
@@ -1122,7 +1116,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     }
     func addExamples() {
         guard writable,!quitting,!arranging,placement==nil,let screen = NSScreen.main else { return }
-        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:reservedPlaces+panels.values.filter(\.canFit).flatMap(\.footprints))
+        let layout = Self.sampleLayout(in:screen.visibleFrame,scale:defaultScale,occupied:iconProtection.rects+panels.values.filter(\.canFit).flatMap(\.footprints))
         if layout.isEmpty {noRoom();return}
         rememberLayout()
         firstRun=false
@@ -1268,10 +1262,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let issue {
             message=nil
             failure=issue.saveMessage
-        } else {
-            if failure != nil {failure=nil}
-            MainActor.assumeIsolated {refreshWidgets()}
-        }
+        } else if failure != nil {failure=nil}
     }
     @discardableResult func commitLayout(_ archive:LayoutFile.Archive)->Bool {
         guard writable,hasStarted,!discardOnQuit,saveIssue?.canRetry != false else{return false}
