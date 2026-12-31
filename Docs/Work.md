@@ -100,7 +100,7 @@ Aynı dosyada 1 Ocak tarihli 7 TL’lik bir işlem daha olduğunu ve dosyayı 31
 
 Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 
-`tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
+`tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Virgüllü dosyada **1,234**, noktalı virgüllü dosyada **1.234** iki anlama gelebilir. Dosyadaki başka bir tutar bunu açıklamıyorsa satır hesaba katılmaz ve atlanan satırlarda görünür. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
 
 ## Test kapsamı
 
