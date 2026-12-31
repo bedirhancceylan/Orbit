@@ -75,6 +75,36 @@ final class SystemWidgetTests: XCTestCase {
         XCTAssertEqual(WidgetFeed.read(try Data(contentsOf: bridge.file))?.closed, true)
     }
 
+    /// macOS draws the widgets of one app one after the other.
+    @MainActor func testThePressedWidgetIsDrawnFirst() throws {
+        let place = folder()
+        defer { try? FileManager.default.removeItem(at: place) }
+        var drawn: [SystemWidget] = []
+        let bridge = WidgetBridge(folder: place) { drawn.append($0) }
+        bridge.patience = 0.1
+        var feed = WidgetFeed.sample(.now)
+        bridge.publish(feed)
+        drawn = []
+        func press(_ order: WidgetOrder, _ change: (inout WidgetFeed) -> Void) {
+            bridge.pressed = order.widget
+            change(&feed)
+            bridge.publish(feed)
+            bridge.pressed = nil
+        }
+        press(.start(nil)) { $0.session = .init(topic: $0.recent[1], ends: .now + 1500, left: 1500, total: 1500) }
+        XCTAssertEqual(drawn, [.nova])
+        RunLoop.main.run(until: .now + 0.4)
+        XCTAssertEqual(drawn, [.nova, .study])
+        drawn = []
+        press(.pause) { $0.session?.ends = nil }
+        press(.task(feed.tasks[1].id, done: true)) { $0.tasks[1].done = true }
+        XCTAssertEqual(drawn, [.nova, .tasks])
+        bridge.leave()
+        XCTAssertEqual(drawn.filter { $0 == .study }, [.study], "Orbit quits, nothing waits any more")
+        RunLoop.main.run(until: .now + 0.4)
+        XCTAssertEqual(drawn.filter { $0 == .study }, [.study])
+    }
+
     /// Orbit's own data in the shape of the widgets.
     @MainActor func testTheFeedShowsWhatOrbitKnows() throws {
         let s = GapWindowTests.Scenario(), desk = s.desk

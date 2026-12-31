@@ -11,10 +11,10 @@ extension CardStateTests {
         for english in [false, true] {
             OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish, region: Locale(identifier: "en_US"))
             let scene = WeatherScene(), sheet = StateSheet(), language = english ? "en" : "tr", cell = WidgetSize.square.size
-            func weather(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.weather, change) }
-            func air(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.air, change) }
-            func pollen(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.pollen, change) }
-            func radar(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.radar, change) }
+            @MainActor func weather(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.weather, change) }
+            @MainActor func air(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.air, change) }
+            @MainActor func pollen(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.pollen, change) }
+            @MainActor func radar(_ change: (inout Reading) -> Void = { _ in }) throws -> Reading { try scene.reading(.radar, change) }
             let long = ForecastPlace(name: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch", latitude: 53.2, longitude: -4.2)
 
             try sheet.add("Example", scene.example(.weather))
@@ -80,7 +80,7 @@ extension CardStateTests {
             try sheet.add("Fresh", scene.card(.pollen, pollen()))
             try sheet.add("Tomorrow", scene.face(PollenFace(reading: pollen(), now: scene.now, day: scene.today.addingTimeInterval(86400))))
             try sheet.add("Plant chosen", scene.face(PollenFace(reading: pollen(), now: scene.now, plant: "Ragweed")))
-            func plants(_ amounts: [Double?], _ count: Int = 6) throws -> Reading {
+            @MainActor func plants(_ amounts: [Double?], _ count: Int = 6) throws -> Reading {
                 try pollen { $0.plants = $0.plants.prefix(count).map { PlantForecast(labelTR: $0.labelTR, labelEN: $0.labelEN, amounts: amounts) } }
             }
             try sheet.add("Large amount", scene.card(.pollen, pollen { $0.plants[2] = PlantForecast(labelTR: "Kızılağaç", labelEN: "Alder", amounts: [1234, 0.4, 99.5]) }))

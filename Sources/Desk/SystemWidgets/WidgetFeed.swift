@@ -301,6 +301,11 @@ enum WidgetOrder: Equatable {
         }
     }
     var name: String { "local.kiyi.desktop.widget." + words }
+    /// The widget with this button.
+    var widget: SystemWidget {
+        if case .task = self { return .tasks }
+        return .nova
+    }
     /// Follows every order. A running Orbit always answers it, also when the
     /// order came too late to change anything.
     static let call = "local.kiyi.desktop.widget.hello"

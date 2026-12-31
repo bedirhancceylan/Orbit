@@ -32,14 +32,14 @@ extension CardStateTests {
     @MainActor func testAppStates() throws {
         let names = ["Calendar", "Notes", "Music", "Mail", "Maps", "Photos", "System Settings", "Reminders", "Safari", "Calculator"]
         let paths = names.map { "/System/Applications/\($0).app" }
-        func face(_ items: [String], light: Bool = false, dropping: Bool = false, _ change: (FileList) -> Void = { _ in }) -> AnyView {
+        @MainActor func face(_ items: [String], light: Bool = false, dropping: Bool = false, _ change: (FileList) -> Void = { _ in }) -> AnyView {
             let tile = fileTile(.apps, items, light: light)
             let list = FileList(tile, room: AppGrid.perPage)
             change(list)
             return fileCard(tile, AppsTile(tile: tile, list: list, dropping: dropping))
         }
-        func first(_ count: Int) -> [String] { Array(paths.prefix(count)) }
-        func none(_ dropping: Bool) -> AnyView {
+        @MainActor func first(_ count: Int) -> [String] { Array(paths.prefix(count)) }
+        @MainActor func none(_ dropping: Bool) -> AnyView {
             let tile = fileTile(.apps)
             return fileCard(tile, AppsTile(tile: tile, dropping: dropping))
         }
@@ -66,13 +66,13 @@ extension CardStateTests {
                          orbitText("Notlar.txt", "Notes.txt"), orbitText("Sunum.key", "Slides.key"), orbitText("Yedek.zip", "Backup.zip"), "Atlas.png"]
             let files = names.map { "/Ders/" + $0 }
             let long = "/Ders/" + orbitText("Diferansiyel denklemler dönem sonu proje raporu son hali 2026.pdf", "Differential equations end of term project report final 2026.pdf")
-            func face(_ items: [String], light: Bool = false, dropping: Bool = false, _ change: (FileList) -> Void = { _ in }) -> AnyView {
+            @MainActor func face(_ items: [String], light: Bool = false, dropping: Bool = false, _ change: (FileList) -> Void = { _ in }) -> AnyView {
                 let tile = fileTile(.dropZone, items, light: light)
                 let list = FileList(tile, room: ShelfBoards.perPage)
                 change(list)
                 return fileCard(tile, ShelfTile(tile: tile, list: list, dropping: dropping))
             }
-            func first(_ count: Int) -> [String] { Array(files.prefix(count)) }
+            @MainActor func first(_ count: Int) -> [String] { Array(files.prefix(count)) }
             let empty = fileTile(.dropZone)
             try export("files-shelf" + ending, columns: 4, cell: bigCell, [
                 ("Empty", fileCard(empty, ShelfTile(tile: empty))),
@@ -92,12 +92,12 @@ extension CardStateTests {
         let time = Date(timeIntervalSince1970: 1_798_714_800)
         try eachLanguage { ending in
             let source = orbitText("/Ders/Diferansiyel denklemler ve uygulamaları", "/Course/Differential equations and applications")
-            func entry(_ name: String, _ size: Int64?, folder: Bool = false) -> WorkFileIndex.Entry { .init(path: source + "/" + name, size: size, folder: folder) }
+            @MainActor func entry(_ name: String, _ size: Int64?, folder: Bool = false) -> WorkFileIndex.Entry { .init(path: source + "/" + name, size: size, folder: folder) }
             let rows = [entry(orbitText("Bölüm 1", "Chapter 1"), nil, folder: true), entry("Atlas.png", 1_860_000),
                         entry(orbitText("Dönem sonu proje raporunun son düzeltilmiş hali.pdf", "End of term project report with the last corrections.pdf"), 4_200_000),
                         entry(orbitText("Kısayol", "Alias"), nil), entry(orbitText("Notlar.txt", "Notes.txt"), 812)]
             let many = rows + (6...48).map { entry(orbitText("Ödev", "Homework") + " \($0).pdf", Int64($0) * 31_000) }
-            func face(_ items: [WorkFileIndex.Entry]?, new: Int = 0, light: Bool = false, slow: Bool = false, notice: WorkNotice? = nil,
+            @MainActor func face(_ items: [WorkFileIndex.Entry]?, new: Int = 0, light: Bool = false, slow: Bool = false, notice: WorkNotice? = nil,
                       then: FolderReading.Answer? = nil) -> AnyView {
                 let tile = fileTile(.folder, light: light)
                 tile.options["source"] = source
@@ -109,7 +109,7 @@ extension CardStateTests {
                 if let then { reading.take(then, source: source, last: time) }
                 return fileCard(tile, FolderTile(tile: tile, reading: reading, slow: slow, notice: notice))
             }
-            func first(_ count: Int) -> [WorkFileIndex.Entry] { Array(rows.prefix(count)) }
+            @MainActor func first(_ count: Int) -> [WorkFileIndex.Entry] { Array(rows.prefix(count)) }
             let unset = fileTile(.folder)
             try export("files-folder" + ending, columns: 4, cell: bigCell, [
                 ("Not chosen", fileCard(unset, FolderTile(tile: unset))), ("Reading", face(nil, slow: true)),
@@ -126,7 +126,7 @@ extension CardStateTests {
     @MainActor func testTrashStates() throws {
         let now = Date.now
         let yesterday = now.addingTimeInterval(-86_400), older = now.addingTimeInterval(-518_400)
-        func face(_ view: WorkTrash, light: Bool = false) -> AnyView { fileCard(fileTile(.trash, light: light), view) }
+        @MainActor func face(_ view: WorkTrash, light: Bool = false) -> AnyView { fileCard(fileTile(.trash, light: light), view) }
         try eachLanguage { ending in
             try export("files-trash" + ending, columns: 3, cell: .init(width: 320, height: 168), [
                 ("Example", face(.init(example: true))), ("Not counted", face(.init())), ("First count", face(.init(counting: true))),
