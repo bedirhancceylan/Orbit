@@ -107,6 +107,10 @@ public final class DesktopSmoke {
         step(()->button(queue,"Başlat").doClick(0));keyboard(queue,at->at==button(queue,"Duraklat"),"A round that has begun");
         step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The task of the round is out of sight"));
 
+        var sky=tile("stars");var stars=ToolVisual.motion(sky.view());Thread.sleep(120);double[] seen=new double[1];
+        step(()->{sky.window().setVisible(false);seen[0]=stars.time();});Thread.sleep(400);step(()->sky.window().setVisible(true));
+        step(()->check(seen[0]>0&&stars.time()-seen[0]<.3,"Hidden stars went on for "+(stars.time()-seen[0])+" s"));
+
         var files=tile("files","item.0","C:\\rapor1.txt","item.1","C:\\kapak.txt","item.2","C:\\rapor2.txt","item.3","C:\\rapor3.txt","item.size","4");
         step(()->all(files.view(),JButton.class).stream().filter(b->"Ara".equals(b.getText())).findFirst().orElseThrow().doClick(0));
         step(()->all(files.view(),JTextField.class).get(0).setText("rapor"));
