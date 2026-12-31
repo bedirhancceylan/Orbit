@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct DevSourceTile:View {
     @ObservedObject var tile:Tile
@@ -6,23 +7,28 @@ struct DevSourceTile:View {
     @State private var period=5
     @State private var session:DevSession
     @State private var validation:DevSourceError?
+    @State private var webError:OrbitNetworkError?
+    @State private var zoom=0.8
     init(tile:Tile) {
         self.tile=tile
         _session=State(initialValue:tile.showsExample ? CardSamples.source(tile.kind):.init())
     }
 
     private var repository:Bool {tile.kind == .github || tile.kind == .pulls}
+    private var web:Bool {tile.kind == .web}
     private var site:Bool {tile.kind == .uptime}
     private var title:String {
         switch tile.kind {
         case .github:return orbitText("GitHub deposu","GitHub repository")
         case .pulls:return orbitText("Açık PR’lar","Open pull requests")
+        case .web:return orbitText("Web görünümü","Web view")
         case .uptime:return orbitText("Site yanıtı","Website response")
         default:return orbitText("Haber akışı","News feed")
         }
     }
     private var action:String {
         switch tile.kind {
+        case .web:return orbitText("Sayfayı yükle","Load page")
         case .uptime:return orbitText("İzlemeyi başlat","Start monitoring")
         case .news:return orbitText("Akışı getir","Load feed")
         default:return orbitText("Depoyu getir","Load repository")
@@ -31,6 +37,7 @@ struct DevSourceTile:View {
     private var disclosure:String {
         switch tile.kind {
         case .github,.pulls:return orbitText("Depo adı GitHub’a gönderilir.","The repository name is sent to GitHub.")
+        case .web:return orbitText("Sayfa ve içerik sağlayıcıları IP adresini görebilir.","The page and its content providers can see your IP address.")
         case .uptime:return orbitText("Bu oturumda seçtiğin aralıkla HTTPS HEAD isteği gönderilir.","This session sends HTTPS HEAD requests at the selected interval.")
         default:return orbitText("RSS veya Atom yayıncısı IP adresini görebilir.","The RSS or Atom publisher can see your IP address.")
         }
@@ -46,12 +53,15 @@ struct DevSourceTile:View {
                     Spacer(minLength:1)
                     if session.busy {ProgressView().controlSize(.small)}
                     WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
-                        session.refresh()
+                        webError=nil
+                        session.refresh(web:web)
                     }.disabled(session.busy)
                     WorkButton(site ? orbitText("Durdur","Stop"):orbitText("Kapat","Close"),
                                symbol:site ? "stop.fill":"xmark",iconOnly:!site) {close()}
                 }
-                if site {
+                if web,let url=try? DevService.endpoint(session.source),let token=session.id {
+                    webFace(url,token:token)
+                } else if site {
                     DevSiteFace(history:session.history,period:period)
                 } else {
                     DevReadout(kind:tile.kind,session:session)
@@ -69,7 +79,7 @@ struct DevSourceTile:View {
         .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))){_ in close()}
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)){_ in close()}
         .task(id:session.id) {
-            guard !tile.isPreview,let token=session.id else{return}
+            guard !tile.isPreview,!web,let token=session.id else{return}
             let source=session.source,kind=tile.kind
             repeat {
                 guard !Task.isCancelled,session.id==token else{return}
@@ -130,6 +140,23 @@ struct DevSourceTile:View {
                 .disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
         }
     }
+    @ViewBuilder private func webFace(_ url:URL,token:UUID)->some View {
+        if webError != nil {
+            Spacer(minLength:0)
+            Text(orbitText("Sayfa yüklenemedi.","Couldn’t load the page.")).workType(17,WorkInk.ember)
+            WorkButton(orbitText("Tarayıcıda aç","Open in browser"),symbol:"arrow.up.right") {NSWorkspace.shared.open(url)}
+        } else {
+            Group {
+                if tile.isPreview {ExamplePage()}
+                else {DevWebPage(url:url,zoom:zoom,error:Binding(get:{webError},set:{if session.id==token {webError=$0}}))}
+            }.id(token).clipShape(RoundedRectangle(cornerRadius:12))
+            HStack {
+                Image(systemName:"textformat.size.smaller")
+                WidgetSlider(value:$zoom,in:0.4...1.4,step:0.1).controlSize(.small).accessibilityLabel(orbitText("Ölçek","Zoom"))
+                Text(OrbitFormat.current.percent(zoom*100)).workType(13,WorkInk.gray).workReading(zoom)
+            }
+        }
+    }
     private func start() {
         guard !tile.isPreview,session.id==nil else{return}
         let value=text.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -137,12 +164,14 @@ struct DevSourceTile:View {
             if repository {_=try DevService.repoName(value)}
             else {_=try DevService.endpoint(value)}
             tile.options["publicSource"]=value
+            webError=nil
             validation=nil
-            session.start(value)
+            session.start(value,web:web)
         } catch {validation=error as? DevSourceError ?? .invalidURL}
     }
     private func close() {
         session.stop()
+        webError=nil
         validation=nil
     }
 }
@@ -277,5 +306,68 @@ struct DevReadout:View {
         Text((prefix.isEmpty ? "":prefix+" · ")+error.label)
             .font(.system(size:13,weight:.medium)).foregroundStyle(WorkInk.ember)
             .fixedSize(horizontal:false,vertical:true)
+    }
+}
+
+struct DevWebPage: NSViewRepresentable {
+    let url: URL
+    let zoom: Double
+    @Binding var error: OrbitNetworkError?
+
+    func makeCoordinator() -> Coordinator { Coordinator(url, error: $error) }
+    func makeNSView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = context.coordinator
+        view.pageZoom = zoom
+        view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20))
+        return view
+    }
+    func updateNSView(_ view: WKWebView, context: Context) { view.pageZoom = zoom }
+    static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
+        view.navigationDelegate = nil
+        view.stopLoading()
+    }
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+        let url: URL
+        var error: Binding<OrbitNetworkError?>
+        init(_ url: URL, error: Binding<OrbitNetworkError?>) { self.url = url; self.error = error }
+        func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard action.targetFrame?.isMainFrame == true, action.request.url == url,
+                  action.request.httpMethod == "GET", action.navigationType == .other else {
+                if action.targetFrame?.isMainFrame == true && action.navigationType == .other {
+                    error.wrappedValue = .denied
+                }
+                decisionHandler(.cancel); return
+            }
+            decisionHandler(.allow)
+        }
+        func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            guard response.isForMainFrame,response.response.url==url,
+                  let http=response.response as? HTTPURLResponse,(200...299).contains(http.statusCode),
+                  response.canShowMIMEType else {
+                if response.isForMainFrame {error.wrappedValue = .connection}
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
+        func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
+                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust {
+                completionHandler(.performDefaultHandling, nil)
+            } else { completionHandler(.cancelAuthenticationChallenge, nil) }
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError problem: Error) {
+            if (problem as NSError).code != NSURLErrorCancelled { error.wrappedValue = OrbitNetworkError.describe(problem) }
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError problem: Error) {
+            error.wrappedValue = OrbitNetworkError.describe(problem)
+        }
     }
 }
