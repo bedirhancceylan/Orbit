@@ -24,6 +24,19 @@ public final class WorkToolsTest {
         card=Tools.create("checksum",new Properties(),()->{},false);
         check(!find(card,JButton.class,"Kopyala").isEnabled(),"no stale checksum");Tools.dispose(card);
     }
+    /** Every kind of difference leaves a mark that can be seen in at least one of the two texts. */
+    private static void marks(){
+        for(String[] pair:new String[][]{{"bir\niki","bir\n\niki"},{"bir\niki","bir\niki\n"},{"\nbir","bir"},{"","\n"},{"a b","a c"},{"a","a b"}}){
+            var card=Tools.create("compare",new Properties(),()->{},false);var texts=new ArrayList<JTextArea>();areas(card,texts);
+            texts.get(0).setText(pair[0]);texts.get(1).setText(pair[1]);card.setSize(Tools.size("compare"));Cards.layout(card);Cards.layout(card);
+            var image=new java.awt.image.BufferedImage(card.getWidth(),card.getHeight(),java.awt.image.BufferedImage.TYPE_INT_ARGB);var g=image.createGraphics();card.printAll(g);g.dispose();
+            int seen=0;for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++)if((image.getRGB(x,y)&0xffffff)==0xb4546e)seen++;
+            check(seen>60,"a mark of "+seen+" pixels in "+List.of(pair));Tools.dispose(card);
+        }
+    }
+    private static void areas(java.awt.Container box,List<JTextArea> found){
+        for(var part:box.getComponents()){if(part instanceof JTextArea text)found.add(text);if(part instanceof java.awt.Container inner)areas(inner,found);}
+    }
     public static void main(String[] args)throws Exception{
         check(TextDiff.changes("📚\n12","📚\n13").equals(List.of(new TextDiff.Change(2,2,4,5,4,5,2))),"one digit in the second line");
         check(TextDiff.changes("a📚","a📖").equals(List.of(new TextDiff.Change(1,1,1,3,1,3,2))),"an emoji is never cut in half");
@@ -31,6 +44,15 @@ public final class WorkToolsTest {
         var moved=TextDiff.changes("bir\niki\nüç\ndört","bir\nyeni\niki\nüç\nbeş");
         check(moved.size()==2&&moved.get(0).lineB()==2&&moved.get(1).lineA()==4&&moved.get(1).lineB()==5,"an inserted line moves the others "+moved);
         check(TextDiff.changes("","a\nb").size()==2&&TextDiff.changes("a\nb\nc","a\nc").size()==1,"missing lines");
+        var edits=TextDiff.changes("Bugün hava çok güzel, yarın yağmur yağacak","Bugün hava cok güzel, yarın yagmur yağacak");
+        check(edits.equals(List.of(new TextDiff.Change(1,1,11,12,11,12,12),new TextDiff.Change(1,1,30,31,30,31,31))),"two edits in one line are two "+edits);
+        check(TextDiff.changes("a\nb","a\n\nb").equals(List.of(new TextDiff.Change(2,2,2,2,2,3,1))),"an empty line has a place to mark "+TextDiff.changes("a\nb","a\n\nb"));
+        check(TextDiff.changes("a","a\n").equals(List.of(new TextDiff.Change(1,2,1,1,1,2,1))),"a last line break too "+TextDiff.changes("a","a\n"));
+        for(int lines:new int[]{1990,2010,5000}){
+            var before=new StringBuilder("ilk\n");for(int i=0;i<lines;i++)before.append("satır ").append(i).append('\n');
+            String after=before.toString().replace("ilk\n","ilk\nyeni\n").replace("satır "+(lines-5)+"\n","satır x\n");
+            check(TextDiff.changes(before.toString(),after).size()==2,lines+" lines "+TextDiff.changes(before.toString(),after).size());
+        }
         var random=new Random(7);
         for(int round=0;round<400;round++){
             var a=new StringBuilder();var b=new StringBuilder();
@@ -41,7 +63,7 @@ public final class WorkToolsTest {
                 check(change.fromA()>=0&&change.fromA()<=change.toA()&&change.toA()<=x.length()&&change.fromB()<=change.toB()&&change.toB()<=y.length(),"range "+change);
             // Whatever is outside the marked places is the same in both texts.
             var left=new StringBuilder(x);var right=new StringBuilder(y);var all=new ArrayList<>(TextDiff.changes(x,y));Collections.reverse(all);
-            for(var change:all){left.delete(change.fromA(),change.toA());right.delete(change.fromB(),change.toB());}
+            for(var change:all){left.delete(change.fromA(),change.toA());right.delete(change.fromB(),change.toB());check(change.toA()>change.fromA()||change.toB()>change.fromB(),"nothing to see at "+change+" of "+x+" and "+y);}
             check(left.toString().replace("\n","").equals(right.toString().replace("\n","")),"every difference is marked");
         }
         long began=System.nanoTime();String big=("satır\n").repeat(30_000);
@@ -52,7 +74,7 @@ public final class WorkToolsTest {
         try(var bytes=new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8))){
             check(ToolWork.digest(bytes).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),"standard fixture");
         }
-        SwingUtilities.invokeAndWait(WorkToolsTest::widgets);
+        SwingUtilities.invokeAndWait(()->{widgets();marks();});
         System.out.println("Work tools · Unicode, local files, stale outputs, epoch units and text markers passed");
     }
 }

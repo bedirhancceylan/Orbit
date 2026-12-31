@@ -122,8 +122,15 @@ final class ToolWork {
         var picked=Tools.files(c,title,false,kinds);return picked.length==0?null:picked[0];
     }
     private static void mark(JTextArea field,int from,int to,boolean current){
-        try{field.getHighlighter().addHighlight(from,to,new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(current?new Color(0xb4546e):new Color(0x5e3244)));}
-        catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
+        var tint=current?new Color(0xb4546e):new Color(0x5e3244);
+        try{
+            // A line break has no width of its own, so it gets the one of a letter.
+            boolean end=to==from+1&&field.getText(from,1).equals("\n");
+            field.getHighlighter().addHighlight(from,to,!end?new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(tint):(g,first,last,room,text)->{
+                try{var place=text.modelToView2D(first).getBounds();g.setColor(tint);g.fillRect(place.x,place.y,8,place.height);}
+                catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
+            });
+        }catch(javax.swing.text.BadLocationException invalid){throw new IllegalStateException(invalid);}
     }
     private static void show(JTextArea field,int place){
         try{
