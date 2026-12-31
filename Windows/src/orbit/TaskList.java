@@ -223,8 +223,7 @@ final class TaskList {
         }else{
             head.add(summary,BorderLayout.EAST);
             if(stage==TaskFocus.Stage.DRAFT){
-                var cancel=button("×",this::escape);
-                cancel.setToolTipText(Ui.t("Vazgeç"));cancel.getAccessibleContext().setAccessibleName(Ui.t("Vazgeç"));
+                var cancel=small("Kaldır","Vazgeç",this::escape);
                 var source=focus.blocker();
                 if(source!=null){
                     footer.add(text(source.reason(),14,faint),BorderLayout.NORTH);

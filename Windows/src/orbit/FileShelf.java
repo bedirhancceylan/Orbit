@@ -154,11 +154,8 @@ final class FileShelf {
             open.setToolTipText(" "+path);open.getAccessibleContext().setAccessibleName(name);
             open.setHorizontalAlignment(SwingConstants.LEADING);
             open.setIconTextGap(9);open.setIcon(new Glyph("Dosya",16));
-            var show=button("",()->launch(path,true));show.setIcon(new Glyph("Klasör",16));show.setForeground(blue);
-            show.setToolTipText(Ui.t("Klasörde göster"));show.getAccessibleContext().setAccessibleName(Ui.t("Klasörde göster"));
-            var remove=button("",()->remove(index));remove.setIcon(new Glyph("Kaldır",16));remove.setForeground(faint);
-            remove.setToolTipText(Ui.t("Raftan kaldır"));remove.getAccessibleContext().setAccessibleName(Ui.t("Raftan kaldır"));
-            show.setIconTextGap(0);remove.setIconTextGap(0);
+            var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(blue);
+            var remove=small("Kaldır","Raftan kaldır",()->remove(index));
             open.setPreferredSize(new Dimension(180,37));
             rows.append(row(open,grid(1,2,show,remove)));
         }

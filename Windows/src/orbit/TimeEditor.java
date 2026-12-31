@@ -59,7 +59,7 @@ final class TimeEditor extends JPanel {
         topic.getAccessibleContext().setAccessibleName(Ui.t(titles[1]));topic.addActionListener(e->save.run());
         recent=model.focus?model.history.recent():List.of();
         clear=control("Konusuz",()->pick(""));clear.setBorder(BorderFactory.createEmptyBorder(5,12,5,12));Ui.tip(clear,"Bundan sonrasını konusuz say");
-        more=control("›",()->{turned=following;suggest();});Ui.tip(more,"Diğer konular");
+        more=Tools.sign(control("",()->{turned=following;suggest();}),"Sonraki",13);Ui.tip(more,"Diğer konular");
         more.setFont(Tools.font(16));more.setPreferredSize(new Dimension(28,28));more.setVisible(false);
         chips.add(names);chips.add(more);
         if(model.focus){

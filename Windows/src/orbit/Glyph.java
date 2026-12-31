@@ -63,6 +63,8 @@ record Glyph(String name,int size) implements Icon {
             }
             case "Yukarı" -> g.draw(line(6,15,12,9,18,15));
             case "Aşağı" -> g.draw(line(6,9,12,15,18,9));
+            case "Önceki" -> g.draw(line(15,6,9,12,15,18));
+            case "Sonraki" -> g.draw(line(9,6,15,12,9,18));
             case "Kaldır" -> {g.drawLine(6,6,18,18);g.drawLine(6,18,18,6);}
             case "Toplu seç" -> {
                 g.drawRoundRect(3,3,14,14,3,3);g.draw(line(7,10,9,12,13,8));g.draw(line(21,8,21,21,8,21));

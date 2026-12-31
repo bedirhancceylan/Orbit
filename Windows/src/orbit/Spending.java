@@ -118,12 +118,10 @@ final class Spending {
                     throw new IllegalArgumentException();
                 sum=sum.add(value);price.setText(currency(value));
             }catch(IllegalArgumentException e){label.setText(Ui.t("Kayıt okunamadı"));readable=false;}
-            JButton remove=button("×",()->{
+            JButton remove=small("Kaldır","Listeden kaldır",()->{
                 roll();
                 if(displayed.equals(selected)&&item.equals(card.get(key(i),"")))remove(i);
             });
-            remove.getAccessibleContext().setAccessibleName(Ui.t("Listeden kaldır"));remove.setToolTipText(Ui.t("Listeden kaldır"));
-            remove.setForeground(coral);
             rows.append(row(row(label,price),remove));
         }
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");

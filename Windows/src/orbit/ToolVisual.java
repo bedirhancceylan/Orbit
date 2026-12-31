@@ -426,9 +426,6 @@ final class ToolVisual {
         }
     }
     static void stars(Graphics2D g,int w,int h,double time,double highlight){
-        g.setPaint(new RadialGradientPaint(w*.45f,h*.6f,Math.max(1,w*.49f),new float[]{0,1},
-            new Color[]{new Color(89,81,176,78),new Color(17,22,34,0)}));
-        g.fillRect(0,0,w,h);
         var point=new Ellipse2D.Double();
         for(int layer=0;layer<2;layer++)for(int i=1;i<=(layer==0?218:98);i++){
             double z=1-((i*.618+layer*.46+time*(layer==0?.026:.085))%1);

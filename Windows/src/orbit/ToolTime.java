@@ -225,8 +225,8 @@ final class ToolTime {
                 days.revalidate();days.repaint();
             }
         };
-        var previous=button("‹",()->{picked[0]=picked[0].minusMonths(1);draw.run();});
-        var next=button("›",()->{picked[0]=picked[0].plusMonths(1);draw.run();});
+        var previous=sign(button("",()->{picked[0]=picked[0].minusMonths(1);draw.run();}),"Önceki",14);
+        var next=sign(button("",()->{picked[0]=picked[0].plusMonths(1);draw.run();}),"Sonraki",14);
         Ui.tip(previous,"Önceki ay");Ui.tip(next,"Sonraki ay");
         previous.setPreferredSize(new Dimension(34,28));next.setPreferredSize(new Dimension(34,28));
         var navigation=panel(new BorderLayout(5,0));
