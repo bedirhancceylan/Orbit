@@ -239,7 +239,7 @@ extension ClockTile {
                 }
                 HStack(spacing:5) {
                     ForEach(0..<current.rounds,id:\.self) {i in
-                        Capsule().fill(i<=current.round ? accent:C.track).frame(height:6)
+                        PhaseRound(done:current.done(i),current:i==current.round,accent:accent).frame(height:6)
                     }
                 }.accessibilityHidden(true)
                 HStack(spacing:5) {
@@ -429,6 +429,23 @@ private struct ClockPeriodRow:View {
     }
     private func date(_ instant:Date)->String {
         OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
+    }
+}
+
+/// The outline names the current round, only its passed focus time fills it.
+private struct PhaseRound:View {
+    let done:Double
+    let current:Bool
+    let accent:Color
+    var body:some View {
+        GeometryReader {room in
+            ZStack(alignment:.leading) {
+                Rectangle().fill(ClockInk.track)
+                Rectangle().fill(accent).frame(width:room.size.width*CGFloat(done))
+            }
+        }
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(current ? accent:Color.clear,lineWidth:1))
     }
 }
 

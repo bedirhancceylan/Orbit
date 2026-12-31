@@ -68,6 +68,21 @@ final class ClockTests: XCTestCase {
         XCTAssertEqual(state(7800 * 100 + 17).remaining, 1483)
     }
 
+    func testARoundFillsOnlyWithItsOwnFocus() {
+        func done(_ seconds: Double) -> [Double] {
+            let cycle = ClockCycle(elapsed: seconds, focusMinutes: 25, restMinutes: 5, longMinutes: 15)
+            return (0..<cycle.rounds).map(cycle.done)
+        }
+        XCTAssertEqual(done(0), [0, 0, 0, 0], "Nothing is done before the start")
+        XCTAssertEqual(done(750), [0.5, 0, 0, 0])
+        XCTAssertEqual(done(1500), [1, 0, 0, 0], "The break does not begin the round again")
+        XCTAssertEqual(done(1799), [1, 0, 0, 0])
+        XCTAssertEqual(done(1800), [1, 0, 0, 0])
+        XCTAssertEqual(done(1800 + 375), [1, 0.25, 0, 0])
+        XCTAssertEqual(done(6900), [1, 1, 1, 1])
+        XCTAssertEqual(done(7800), [0, 0, 0, 0])
+    }
+
     func testBreathRhythmsAndSkippedHold() {
         XCTAssertEqual(ClockBreath(elapsed: 4, rhythm: .box).phase, 1)
         XCTAssertEqual(ClockBreath(elapsed: 16, rhythm: .box).phase, 0)

@@ -83,6 +83,12 @@ struct ClockCycle {
         remaining = length - (focus ? position : position - work)
         step = Int(elapsed / total) * rounds * 2 + round * 2 + (focus ? 0 : 1)
     }
+
+    /// How much of the focus of a round is done, from 0 to 1. Its break adds nothing.
+    func done(_ index: Int) -> Double {
+        guard index == round else { return index < round ? 1 : 0 }
+        return focus ? min(1, max(0, 1 - remaining / length)) : 1
+    }
 }
 
 enum ClockMath {
