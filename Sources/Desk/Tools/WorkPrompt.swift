@@ -108,7 +108,7 @@ struct WorkPrompt: View {
                 ForEach(0..<3, id: \.self) { row in
                     GridRow {
                         ForEach(WorkLocalCommand.allCases[row * 3..<row * 3 + 3], id: \.self) { command in
-                            WorkQuestion(command: command) { choose(command) }
+                            WorkQuestionButton(command: command) { choose(command) }
                         }
                     }
                 }
@@ -286,7 +286,7 @@ struct WorkPrompt: View {
 }
 
 /// One question of the first page.
-private struct WorkQuestion: View {
+private struct WorkQuestionButton: View {
     let command: WorkLocalCommand
     let action: () -> Void
     @State private var over = false
