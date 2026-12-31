@@ -147,6 +147,10 @@ struct ClockSun {
         let halfDay = acos(value) / Self.degree * 240
         return DateInterval(start: noon.addingTimeInterval(-halfDay), duration: halfDay * 2)
     }
+
+    /// For a date without sunrise. The same height as above decides, because
+    /// at the edge of the polar day the midnight sun stands just below zero.
+    func staysUp(_ lat: Double, _ lon: Double) -> Bool { elevation(lat, lon) > -0.833 }
 }
 
 struct ClockBreath {
