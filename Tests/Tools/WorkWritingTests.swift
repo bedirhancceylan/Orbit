@@ -75,6 +75,15 @@ final class WorkWritingTests:XCTestCase {
         OrbitLanguage.english = true
         XCTAssertEqual(WorkNotePage.title("", at: 1), "Note 2")
     }
+    func testTheQuestionNamesTheNote() {
+        let saved = OrbitLanguage.english
+        defer { OrbitLanguage.english = saved }
+        OrbitLanguage.english = false
+        XCTAssertEqual(WorkNotePage.question("Kütüphane\nSaat 10", at: 1), "“Kütüphane” silinsin mi?")
+        XCTAssertEqual(WorkNotePage.question("", at: 1), "“Not 2” silinsin mi?")
+        OrbitLanguage.english = true
+        XCTAssertEqual(WorkNotePage.question("Library", at: 0), "Delete “Library”?")
+    }
     /// 4.5 is the limit for text of any size, on the dark cards and on Pearl.
     func testEveryNoteColourIsReadable() {
         func light(_ rgb: Int) -> Double {

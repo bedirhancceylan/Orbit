@@ -56,7 +56,7 @@ struct WorkNote: View {
                 WorkMenu(orbitText("Not seçenekleri", "Note options"), commands(values, index, style))
             }.frame(height: 32).workChange(editing)
         }
-        .alert(orbitText("Bu not silinsin mi?", "Delete this note?"), isPresented: $confirm) {
+        .alert(WorkNotePage.question(values[index], at: index), isPresented: $confirm) {
             Button(orbitText("Vazgeç", "Cancel"), role: .cancel) {}
             Button(orbitText("Sil", "Delete"), role: .destructive, action: remove)
         }
