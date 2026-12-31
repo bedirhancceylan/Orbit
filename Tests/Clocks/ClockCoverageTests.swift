@@ -14,7 +14,7 @@ final class ClockCoverageTests:XCTestCase {
         let base=["ON İKİ","BİR","İKİ","ÜÇ","DÖRT","BEŞ","ALTI","YEDİ","SEKİZ","DOKUZ","ON","ON BİR"]
         let h=hour%12
         if step==0 {return "SAAT "+base[h]}
-        if step==6 {return "SAAT "+base[h]+" BUÇUK"}
+        if step==6 {return h==0 ? "SAAT YARIM":"SAAT "+base[h]+" BUÇUK"}
         let minutes=["","BEŞ","ON","ÇEYREK","YİRMİ","YİRMİ BEŞ"][min(step,12-step)]
         if step<6 {
             let hours=["ON İKİYİ","BİRİ","İKİYİ","ÜÇÜ","DÖRDÜ","BEŞİ","ALTIYI","YEDİYİ","SEKİZİ","DOKUZU","ONU","ON BİRİ"]
