@@ -137,11 +137,19 @@ private func validate(_ app: URL) throws -> Int {
     return build
 }
 
+/// The kernel's word on a process. AppKit can report an app as open long after it
+/// has quit. The updaters up to build 125 waited for AppKit alone, saw no end within
+/// 15 seconds and opened the old version again without having replaced anything.
+private func alive(_ pid:pid_t) -> Bool {
+    var path = [CChar](repeating:0,count:4 * Int(MAXPATHLEN))
+    return proc_pidpath(pid,&path,UInt32(path.count)) > 0 || errno != ESRCH
+}
+
 private func running() throws -> NSRunningApplication? {
     #if ORBIT_UPDATE_TESTS
     return nil
     #else
-    let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated }
+    let list = NSRunningApplication.runningApplications(withBundleIdentifier:identifier).filter { !$0.isTerminated && alive($0.processIdentifier) }
     guard let instance = list.first else {return nil}
     guard list.count == 1, instance.bundleURL?.path == target.path,
           instance.executableURL?.path == target.appendingPathComponent(binary).path else {
@@ -190,7 +198,7 @@ private func launch() throws {
             seen += 1
             // A system question can hold the first launch until somebody answers it.
             RunLoop.main.run(until: Date().addingTimeInterval(current.isFinishedLaunching ? 2 : 6))
-            if !current.isTerminated {note("open after \(asked) requests"); return}
+            if alive(current.processIdentifier) {note("open after \(asked) requests"); return}
             note("closed again, start \(seen)")
             break
         }
@@ -216,10 +224,12 @@ private func closeNormally(_ app:NSRunningApplication, developer:Developer?) thr
         guard !app.isActive else {throw Deferred("Çalışan uygulama korundu.")}
         try requireLiveHandoff()
     }
-    guard app.terminate() else {throw Deferred("Orbit çıkışı reddetti.")}
+    let pid=app.processIdentifier
+    guard app.terminate() || !alive(pid) else {throw Deferred("Orbit çıkışı reddetti.")}
     let deadline=Date().addingTimeInterval(15)
-    while !app.isTerminated && Date()<deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
-    guard app.isTerminated else {throw Deferred("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
+    while alive(pid) && Date()<deadline {RunLoop.main.run(until:Date().addingTimeInterval(0.1))}
+    guard !alive(pid) else {throw Deferred("Orbit kapanmadı. Zorla kapatma yapılmadı.")}
+    if !app.isTerminated {note("AppKit still reports the closed Orbit as open")}
 }
 
 // RENAME_SWAP exchanges two complete directories on the same file system.

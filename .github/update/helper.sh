@@ -1,5 +1,5 @@
 #!/bin/bash
-# helper.sh: runs the real updater of older versions and of this one in /Applications of a
+# helper.sh [close]: runs the real updater of older versions and of this one in /Applications of a
 # disposable GitHub Mac, against new versions that open well, slowly, once or never, and
 # against a macOS that refuses the change. Uses a key of its own and no network.
 set -uo pipefail
@@ -46,6 +46,13 @@ try(){ # OLD HOW EXPECTED
     [[ $(ls -d /Applications/.OrbitUpdate.* 2>/dev/null | wc -l) -eq 0 ]] || echo '        something is left over'
     chflags nouchg "$target" 2>/dev/null; rm -rf "$folder"
 }
+if [[ ${1:-} == close ]]; then
+    # Does the updater notice that Orbit has closed? Up to 125 it asked AppKit alone.
+    # What the old one does here is a finding and no failure.
+    for n in 1 2 3; do try 115 good '2 open closed1'; done; failed=0
+    for n in 1 2 3 4 5; do try this good '2 open closed1'; done
+    pkill -9 -x Orbit; rm -rf "$target"; exit $failed
+fi
 echo '== what the old updaters do, known behaviour'
 try 115 good '2 open closed1'
 try 115 slow '1 open closed1'
