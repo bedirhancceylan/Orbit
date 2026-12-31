@@ -15,6 +15,10 @@ struct ClockRun {
         ClockMath.duration(offset + max(0, anchor.map { now.timeIntervalSince1970 - $0 } ?? 0))
     }
 
+    /// Whole seconds for a card that is drawn once a second. The late start of a
+    /// tick must not skip one of them, because a reminder can stand on it.
+    func seconds(_ now: Date) -> Int { Int(elapsed(ClockMath.second(now))) }
+
     func toggle(_ now: Date, options: inout [String: String]) {
         options["elapsed"] = String(elapsed(now))
         options["anchor"] = running ? nil : String(now.timeIntervalSince1970)
@@ -66,6 +70,9 @@ enum ClockMath {
     static func duration(_ seconds: TimeInterval) -> TimeInterval {
         (0...1e12).contains(seconds) ? seconds : 0
     }
+
+    /// The start of this second.
+    static func second(_ date: Date) -> Date { Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)) }
 
     static func timestamp(_ raw: String?) -> TimeInterval? {
         guard let raw, let stamp = Double(raw),

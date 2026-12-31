@@ -42,7 +42,7 @@ extension ClockBreath.Rhythm {
 
 extension ClockTile {
     func breaks(_ now:Date)->some View {
-        let elapsed=Int(run.elapsed(now))
+        let elapsed=run.seconds(now)
         let eyes=min(120,max(1,int("eyes",20)))*60
         let stand=min(120,max(1,int("stand",50)))*60
         return VStack(spacing:11) {
@@ -149,7 +149,10 @@ extension ClockTile {
                         guard live else{return}
                         if let breathStart {
                             recordBreathing(breathStart,seconds:min(duration,Int(Date.now.timeIntervalSince(breathStart))))
-                        } else {self.breathStart = .now}
+                        } else {
+                            // The words change on whole seconds and the ring has to turn with them.
+                            self.breathStart=ClockMath.second(.now)
+                        }
                     }
                     if !running {
                         button("slider.horizontal.3",orbitText("Ritim seç","Choose rhythm")) {showOptions.toggle()}
