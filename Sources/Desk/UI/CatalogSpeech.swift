@@ -133,11 +133,11 @@ enum CatalogSpeech {
             return orbitText("Münih, saat 09.40 radar görüntüsü.",
                              "Munich radar image at 9:40 AM.")
         case "tool.servers":
-            return orbitText("Node, yerel 3000 numaralı bağlantı noktası. Python 8080, Postgres 5432.",
-                             "Node on local port 3000. Python on port 8080 and Postgres on port 5432.")
+            return orbitText("Üç yerel sunucu. Node 3000, Postgres 5432, Python 8080 numaralı bağlantı noktasında. Üçüne de yalnız bu Mac ulaşır.",
+                             "Three local servers. Node on port 3000, Postgres on port 5432, Python on port 8080. Only this Mac reaches them.")
         case "tool.network":
-            return orbitText("Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
-                             "Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
+            return orbitText("Wi‑Fi bağlı. Bu Mac’in ağ adresi 192.0.2.18. Saniyede 1 megabayt alınıyor, 0,3 megabayt gönderiliyor.",
+                             "Connected by Wi‑Fi. This Mac’s network address is 192.0.2.18. Receiving 1 megabyte per second and sending 0.3 megabytes per second.")
         case "tool.pollen":
             return orbitText("Rettenberg’de metreküp başına en yüksek polen sayıları. " +
                              "25 Aralık’ta huş 38, çimen 6, kızılağaç 0. 26 Aralık’ta huş 34, çimen 4, kızılağaç 0. " +
@@ -158,8 +158,8 @@ enum CatalogSpeech {
             return orbitText("1 metre yaklaşık 3,281 fit.",
                              "1 meter is approximately 3.281 feet.")
         case "tool.football":
-            return orbitText("Atlas, Bora’yı 2’ye 1 yendi. Nova ile Arda saat 19.30’da oynuyor.",
-                             "Atlas beat Bora 2 to 1. Nova plays Arda at 7:30 PM.")
+            return orbitText("Bundesliga, 15. hafta. Atlas, Bora’yı 2’ye 1 yendi. Mira ile Deniz 1’e 1 berabere kaldı. Nova ile Arda cuma saat 19.30’da oynuyor.",
+                             "Bundesliga, matchday 15. Atlas beat Bora 2 to 1. Mira and Deniz drew 1 to 1. Nova plays Arda on Friday at 7:30 PM.")
         case "tool.quote":
             return orbitText("Bugün neyi biraz daha iyi anlayabilirsin?",
                              "What could you understand a little better today?")
@@ -266,8 +266,8 @@ enum CatalogSpeech {
             return orbitText("feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.",
                              "On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.")
         case "tool.uptime":
-            return orbitText("example.org yanıtı HTTP 200, 120 milisaniye. Boşluklar kontrol olmadığını gösterir.",
-                             "example.org answered HTTP 200 in 120 milliseconds. Gaps indicate missing checks.")
+            return orbitText("example.org yanıt veriyor, 120 milisaniye içinde yanıtladı. Son 24 aralıkta 22 kontrol yapıldı, biri hatalı.",
+                             "example.org is responding and answered in 120 milliseconds. 22 checks in the last 24 intervals, 1 failed.")
         case "tool.terminal":
             return orbitText("cal komutunun son çıktısı. Ocak 2027 takvimi.",
                              "Last output from cal. January 2027 calendar.")
@@ -281,8 +281,8 @@ enum CatalogSpeech {
             return orbitText("Üç anımsatıcı. Yarın 16.00’da kitabı iade et, 18.30’da çiçekleri sula.",
                              "Three reminders. Tomorrow, return the book at 4 PM and water the plants at 6:30 PM.")
         case "tool.apps":
-            return orbitText("Üç uygulama. Calendar, Notes ve Music.",
-                             "Three apps. Calendar, Notes and Music.")
+            return orbitText("Altı uygulama. Calendar, Notes, Music, Mail, Maps ve Photos.",
+                             "Six apps. Calendar, Notes, Music, Mail, Maps and Photos.")
         case "tool.shortcut":
             return orbitText("Dört kestirme. Odak, Akşam, Not al ve Sunum.",
                              "Four shortcuts. Focus, Evening, Note and Present.")
@@ -319,8 +319,8 @@ enum CatalogSpeech {
             return orbitText("Sergi afişini bitir. Baskı için iki renk seç. Cuma, provayı al.",
                              "Finish the poster. Pick two colors for print. Friday, collect the proof.")
         case "tool.folder":
-            return orbitText("Stüdyo klasöründe üç dosya. Sunum.pdf, Atlas.png ve Notlar.txt.",
-                             "Three files in the Studio folder. Slides.pdf, Atlas.png and Notes.txt.")
+            return orbitText("Stüdyo klasöründe üç dosya. Sunum.pdf, Atlas.png ve Notlar.txt. Atlas.png yeni.",
+                             "Three files in the Studio folder. Slides.pdf, Atlas.png and Notes.txt. Atlas.png is new.")
         case "tool.trash":
             return orbitText("12 öğe.",
                              "12 items.")

@@ -19,7 +19,7 @@ enum CardSamples {
                                      orbitText("Not al","Note"),orbitText("Sunum","Present")])
         case .home:return items([orbitText("Gece","Night"),orbitText("Masa lambası","Desk lamp"),
                                  orbitText("Perdeler","Curtains"),orbitText("Film","Movie")])
-        case .apps:return items(["Calendar","Notes","Music"].map{"/System/Applications/\($0).app"})
+        case .apps:return items(["Calendar","Notes","Music","Mail","Maps","Photos"].map(app))
         case .dropZone:return items([orbitText("Taslak.pdf","Draft.pdf"),orbitText("Deney.csv","Data.csv"),
                                      orbitText("Kıyı.jpg","Coast.jpg")].map{"/"+$0})
         case .folder:return ["source":orbitText("/Stüdyo","/Studio")]
@@ -27,6 +27,9 @@ enum CardSamples {
         default:return [:]
         }
     }
+    private static func app(_ name:String)->String {"/System/Applications/\(name).app"}
+    /// Two of the apps above are open, so that the mark explains itself.
+    static var running:Set<String> {[app("Notes"),app("Music")]}
     private static func items(_ list:[String])->[String:String] {
         guard let data=try? JSONEncoder().encode(list) else{return [:]}
         return ["workItems":String(decoding:data,as:UTF8.self)]
@@ -40,6 +43,7 @@ enum CardSamples {
         list.update([.init(path:source+orbitText("/Sunum.pdf","/Slides.pdf"),size:4_200_000),
                      .init(path:source+"/Atlas.png",size:1_860_000),
                      .init(path:source+orbitText("/Notlar.txt","/Notes.txt"),size:3_100)],source:source)
+        list.newPaths=[source+"/Atlas.png"]
         return list
     }
     static var clipboard:WorkClipboardHistory {

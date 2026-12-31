@@ -4,7 +4,6 @@ import WebKit
 struct DevSourceTile:View {
     @ObservedObject var tile:Tile
     @State private var text=""
-    @State private var period=5
     @State private var session:DevSession
     @State private var validation:DevSourceError?
     @State private var webError:OrbitNetworkError?
@@ -16,20 +15,17 @@ struct DevSourceTile:View {
 
     private var repository:Bool {tile.kind == .github || tile.kind == .pulls}
     private var web:Bool {tile.kind == .web}
-    private var site:Bool {tile.kind == .uptime}
     private var title:String {
         switch tile.kind {
         case .github:return orbitText("GitHub deposu","GitHub repository")
         case .pulls:return orbitText("Açık PR’lar","Open pull requests")
         case .web:return orbitText("Web görünümü","Web view")
-        case .uptime:return orbitText("Site yanıtı","Website response")
         default:return orbitText("Haber akışı","News feed")
         }
     }
     private var action:String {
         switch tile.kind {
         case .web:return orbitText("Sayfayı yükle","Load page")
-        case .uptime:return orbitText("İzlemeyi başlat","Start monitoring")
         case .news:return orbitText("Akışı getir","Load feed")
         default:return orbitText("Depoyu getir","Load repository")
         }
@@ -38,7 +34,6 @@ struct DevSourceTile:View {
         switch tile.kind {
         case .github,.pulls:return orbitText("Depo adı GitHub’a gönderilir.","The repository name is sent to GitHub.")
         case .web:return orbitText("Sayfa ve içerik sağlayıcıları IP adresini görebilir.","The page and its content providers can see your IP address.")
-        case .uptime:return orbitText("Bu oturumda seçtiğin aralıkla HTTPS HEAD isteği gönderilir.","This session sends HTTPS HEAD requests at the selected interval.")
         default:return orbitText("RSS veya Atom yayıncısı IP adresini görebilir.","The RSS or Atom publisher can see your IP address.")
         }
     }
@@ -56,13 +51,10 @@ struct DevSourceTile:View {
                         webError=nil
                         session.refresh(web:web)
                     }.disabled(session.busy)
-                    WorkButton(site ? orbitText("Durdur","Stop"):orbitText("Kapat","Close"),
-                               symbol:site ? "stop.fill":"xmark",iconOnly:!site) {close()}
+                    WorkButton(orbitText("Kapat","Close"),symbol:"xmark",iconOnly:true) {close()}
                 }
                 if web,let url=try? DevService.endpoint(session.source),let token=session.id {
                     webFace(url,token:token)
-                } else if site {
-                    DevSiteFace(history:session.history,period:period)
                 } else {
                     DevReadout(kind:tile.kind,session:session)
                 }
@@ -81,22 +73,17 @@ struct DevSourceTile:View {
         .task(id:session.id) {
             guard !tile.isPreview,!web,let token=session.id else{return}
             let source=session.source,kind=tile.kind
-            repeat {
+            guard !Task.isCancelled,session.id==token else{return}
+            session.begin(token)
+            do {
+                let result=try await DevService.load(kind:kind,source:source)
                 guard !Task.isCancelled,session.id==token else{return}
-                session.begin(token)
-                do {
-                    let result=try await DevService.load(kind:kind,source:source)
-                    guard !Task.isCancelled,session.id==token else{return}
-                    session.finish(token,kind:kind,response:result,error:nil,date:.now,period:period)
-                } catch {
-                    guard !Task.isCancelled,session.id==token else{return}
-                    let problem:OrbitNetworkError=error is DevSourceError ? .malformed:.describe(error)
-                    session.finish(token,kind:kind,response:nil,error:.init(cause:problem),date:.now,period:period)
-                }
-                if kind != .uptime {break}
-                do {try await Task.sleep(for:.seconds(period*60))}
-                catch {return}
-            } while !Task.isCancelled && session.id==token
+                session.finish(token,kind:kind,response:result,error:nil,date:.now,period:1)
+            } catch {
+                guard !Task.isCancelled,session.id==token else{return}
+                let problem:OrbitNetworkError=error is DevSourceError ? .malformed:.describe(error)
+                session.finish(token,kind:kind,response:nil,error:.init(cause:problem),date:.now,period:1)
+            }
         }
     }
 
@@ -124,11 +111,6 @@ struct DevSourceTile:View {
                     }
                 }
             }
-            if site {
-                Picker(orbitText("Aralık","Interval"),selection:$period) {
-                    ForEach([1,5,15],id:\.self) {Text(OrbitFormat.current.minutes($0)).tag($0)}
-                }.pickerStyle(.segmented)
-            }
             if let message=validation?.errorDescription {
                 Text(message).font(.callout).foregroundStyle(WorkInk.ember).fixedSize(horizontal:false,vertical:true)
             }
@@ -136,7 +118,7 @@ struct DevSourceTile:View {
                                           "Saved on this Mac. You start it each time."))
                 .font(.system(size:13)).foregroundStyle(WorkInk.gray).fixedSize(horizontal:false,vertical:true)
             Spacer(minLength:0)
-            WorkButton(action,WorkInk.ice,symbol:site ? "play.fill":"arrow.down") {start()}
+            WorkButton(action,WorkInk.ice,symbol:"arrow.down") {start()}
                 .disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
         }
     }
@@ -173,55 +155,6 @@ struct DevSourceTile:View {
         session.stop()
         webError=nil
         validation=nil
-    }
-}
-
-struct DevSiteFace:View {
-    let history:DevSiteHistory
-    let period:Int
-    private var format:OrbitFormat {OrbitFormat.current}
-    var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            if let last=history.latest {
-                HStack {
-                    Text(orbitText("Son kontrol","Last checked")).workType(14,WorkInk.gray)
-                    Spacer()
-                    Text(format.time(last.date,seconds:true)).workType(14)
-                }
-                Text(last.title).workType(42,last.success ? WorkInk.mint:WorkInk.ember,.bold,minimum:0.6)
-                if let detail=last.detail {Text(detail).workType(15,WorkInk.gray)}
-            } else {Text(orbitText("İlk kontrol bekleniyor","Waiting for the first check")).workType(16,WorkInk.gray)}
-            Spacer(minLength:2)
-            HStack(spacing:4) {
-                ForEach(0..<24,id:\.self) {i in
-                    let item=history.samples[i]
-                    Group {
-                        if let item {
-                            if item.success {
-                                RoundedRectangle(cornerRadius:3).fill(WorkInk.mint.gradient).frame(height:42)
-                            } else {
-                                VStack(spacing:4) {
-                                    Capsule().fill(item.code==nil ? WorkInk.pink:WorkInk.ember).frame(height:23)
-                                    Circle().fill(item.code==nil ? WorkInk.pink:WorkInk.ember).frame(height:8)
-                                }
-                            }
-                        } else {Capsule().fill(WorkInk.track).frame(height:3)}
-                    }
-                    .frame(maxWidth:.infinity)
-                    .workReading(i==23 ? item?.date:nil,numeric:false)
-                    .help(item.map{format.time($0.date,seconds:true)+" · "+$0.title} ?? orbitText("Kontrol yok","Not checked"))
-                }
-            }.frame(height:44)
-            HStack {
-                Text(orbitText("24 aralık","24 intervals")).workType(13,WorkInk.gray)
-                Spacer()
-                Text(format.minutes(period)).workType(13,WorkInk.gray)
-            }
-            if let response=history.lastResponse,history.latest?.code==nil {
-                Text(orbitText("Son yanıt","Last response")+" · "+response.title+" · "+format.time(response.date,seconds:true))
-                    .workType(13,WorkInk.gray)
-            }
-        }
     }
 }
 
@@ -309,7 +242,7 @@ struct DevReadout:View {
     }
 }
 
-private struct DevWebPage: NSViewRepresentable {
+struct DevWebPage: NSViewRepresentable {
     let url: URL
     let zoom: Double
     @Binding var error: OrbitNetworkError?

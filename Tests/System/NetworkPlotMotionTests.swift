@@ -96,13 +96,13 @@ extension NetworkPlotMotionTests {
             XCTAssertEqual(bits.up, .init(number: english ? "280.3":"280,3", unit: "kbps"))
             XCTAssertEqual(bytes.down, .init(number: english ? "53.2":"53,2", unit: "kB/s"))
             XCTAssertEqual(bytes.up, .init(number: "35", unit: "kB/s"))
-            for style in [NetworkTrafficStyle.ink, .compact, .tool] {
-                let box = CGRect(x: 0, y: 0, width: 220, height: style.graphHeight - 6)
+            for height in [NetworkTrafficStyle.ink.graphHeight, NetworkTrafficStyle.compact.graphHeight, NetworkToolFace.graph] {
+                let box = CGRect(x: 0, y: 0, width: 220, height: height - 6)
                 let down = frame.point(rate, incoming: true, edge: frame.now, plot: box)
                 let up = frame.point(rate, incoming: false, edge: frame.now, plot: box)
                 XCTAssertEqual(1 - down.y / box.height, 0.8516, accuracy: 1e-6)
                 XCTAssertEqual(1 - up.y / box.height, 0.560608, accuracy: 1e-6)
-                XCTAssertGreaterThan(up.y - down.y, 10)
+                XCTAssertGreaterThan(up.y - down.y, height / 6)
                 XCTAssertEqual(down.x, box.maxX)
             }
         }

@@ -48,6 +48,7 @@ extension SystemReadings.Network {
                     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
                     if getnameinfo(p, socklen_t(p.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
                         result.ip = String(cString: host)
+                        result.ipMedium = NetworkMedia.shared.medium(name)
                     }
                 }
             case AF_INET6:
