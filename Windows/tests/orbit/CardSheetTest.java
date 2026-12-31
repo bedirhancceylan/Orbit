@@ -154,6 +154,18 @@ public final class CardSheetTest {
         }
         Ui.activate(Ui.Mode.TR);
     }
+    /** The Mac has the same cities below the same zones, letter by letter. */
+    private static void sameOnTheMac() throws Exception {
+        var file=java.nio.file.Path.of("Sources","Desk","Clocks","ClockTowns.swift");
+        for(var at=java.nio.file.Path.of("").toAbsolutePath();at!=null;at=at.getParent())if(java.nio.file.Files.exists(at.resolve(file))){file=at.resolve(file);break;}
+        String code=java.nio.file.Files.readString(file);int start=code.indexOf("table:[String]=[")+16;
+        var there=new ArrayList<String>();var texts=java.util.regex.Pattern.compile("\"([^\"]*)\"").matcher(code.substring(start,code.indexOf(']',start)));
+        while(texts.find())there.add(texts.group(1));
+        for(int i=0;i<Math.max(there.size(),Zones.TOWNS.length);i++){
+            String mac=i<there.size()?there.get(i):"nothing",here=i<Zones.TOWNS.length?Zones.TOWNS[i]:"nothing";
+            check(mac.equals(here),"the Mac says "+mac+" for "+here);
+        }
+    }
     /** The city keeps its name in a saved layout, beside a zone that every version can read. */
     private static void kept() throws Exception {
         var data=new Properties();int[] saves={0};
@@ -337,7 +349,7 @@ public final class CardSheetTest {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
             form();cities();zones();towns();earlier();
-            try{kept();}catch(Exception e){throw new AssertionError(e);}choices();reading();colors();goal();units();question();spoken();open();reset();
+            try{kept();sameOnTheMac();}catch(Exception e){throw new AssertionError(e);}choices();reading();colors();goal();units();question();spoken();open();reset();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");

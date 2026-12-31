@@ -24,7 +24,8 @@ final class Zones {
     }
     /** Well-known cities that are no names of the database, below the zone whose clock they have.
      * One reads "Turkish=English=another spelling", a name that is the same in both stands alone.
-     * The English name is what a layout keeps, so it stays as it is once it was released. */
+     * The English name is what a layout keeps, so it stays as it is once it was released.
+     * ClockTowns.swift holds the same list for the Mac. */
     static final String[] TOWNS={
         "Europe/Istanbul","Ankara|İzmir=Izmir|Bursa|Antalya|Adana|Konya|Gaziantep|Şanlıurfa|Kocaeli=Kocaeli=İzmit|Mersin|Diyarbakır|Hatay=Hatay=Antakya|Manisa|Kayseri|Samsun|Balıkesir|Kahramanmaraş|Van|Aydın|Tekirdağ|Sakarya=Sakarya=Adapazarı|Denizli|Muğla|Eskişehir|Mardin|Trabzon|Ordu|Malatya|Erzurum",
         "Asia/Famagusta","Girne=Kyrenia","Asia/Nicosia","Limasol=Limassol|Larnaka=Larnaca",

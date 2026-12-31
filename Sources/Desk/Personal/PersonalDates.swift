@@ -47,7 +47,8 @@ struct PersonalDateModel {
         self.date = now
         let override = options["12h"] ?? (referenceDefaults ? "0" : nil)
         twelve = format.usesTwelveHour(override)
-        let reading = ClockDayReading(date: now, calendar: cal, twelveHour: override)
+        let reading = ClockDayReading(date: now, calendar: cal, twelveHour: override,
+                                      town: ClockTowns.day(options).flatMap(ClockTowns.town))
         dayReading = reading
         if !preview, let place, place.isValid {
             let solar = ClockSun(now)

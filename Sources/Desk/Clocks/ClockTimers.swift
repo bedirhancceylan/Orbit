@@ -324,7 +324,7 @@ extension ClockTile {
     }
 
     func day(_ now:Date)->some View {
-        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:tile.options["pZone"],twelveHour:tile.options["12h"]))
+        ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:ClockTowns.day(tile.options),twelveHour:tile.options["12h"]))
     }
 }
 
