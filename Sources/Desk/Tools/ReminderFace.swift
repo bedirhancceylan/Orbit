@@ -102,8 +102,10 @@ struct ReminderFace: View {
             }.workType(13, WorkInk.gray).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
         } else {
             HStack(spacing: 8) {
+                // It keeps its width when it stands alone. A second click then meets Cancel.
                 button(item, .complete, WorkInk.mint).frame(width: 108)
-                button(item, .tomorrow, WorkInk.white)
+                if ReminderChange.offered(item, now: now).contains(.tomorrow) { button(item, .tomorrow, WorkInk.white) }
+                else { Spacer(minLength: 0) }
             }
         }
     }
@@ -113,7 +115,7 @@ struct ReminderFace: View {
 
     private func row(_ item: WorkReminderItem) -> some View {
         let due = item.due.flatMap { ReminderDue($0, now: now) }
-        let ways: [ReminderChange] = item.readOnly || question != nil || loading ? [] : [.complete, .tomorrow]
+        let ways: [ReminderChange] = question != nil || loading ? [] : ReminderChange.offered(item, now: now)
         return WorkRow(title: item.title, detail: due?.short, place: .trailing(150), height: ReminderLayout.row, help: help(item),
                        action: (orbitText("Ayrıntıyı göster", "Show details"), { chosen = item.id })) {
             ReminderMark(item: item, late: item.late(now))
@@ -192,7 +194,8 @@ private struct ReminderText: View {
     }
 }
 
-/// What kind of entry a row holds. The colour says that its time has passed.
+/// What kind of entry a row holds. The colour says that its time has passed. A
+/// plain one has a dot, because a ring would promise to complete it.
 private struct ReminderMark: View {
     let item: WorkReminderItem
     let late: Bool
@@ -203,7 +206,7 @@ private struct ReminderMark: View {
             } else if item.readOnly {
                 Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(late ? WorkInk.ember : WorkInk.gray)
             } else {
-                Circle().strokeBorder(late ? WorkInk.ember : WorkInk.gray, lineWidth: 1.5).frame(width: 10, height: 10)
+                Circle().fill(late ? WorkInk.ember : WorkInk.gray).frame(width: 6, height: 6)
             }
         }.frame(width: 16, height: 16).accessibilityHidden(true)
     }

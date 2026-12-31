@@ -145,6 +145,12 @@ struct WorkReminders:View {
         prepare(item,change)
     }
     private func prepare(_ item:WorkReminderItem,_ change:ReminderChange) {
+        // It can have reached tomorrow somewhere else in the meantime.
+        guard ReminderChange.offered(item,now:.now).contains(change) else {
+            question=nil
+            refresh()
+            return
+        }
         let plan=change == .tomorrow ? WorkReminderPlan(now:.now,original:item.due):nil
         guard change != .tomorrow || plan != nil else {
             question=nil
