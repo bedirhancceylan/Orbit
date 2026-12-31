@@ -1,0 +1,18 @@
+# One measurement: does GitHub merge requests that come from one address?
+name: Orbit count probe
+on:
+  push:
+    branches: ['check/**']
+permissions: {}
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: |
+          root=https://github.com/bedirhancceylan/Orbit/releases/download
+          for i in 1 2 3; do curl -s https://api.ipify.org | sha256sum | cut -c1-6; sleep 1; done | sort -u | wc -l
+          date -u +%H:%M:%S
+          for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' $root/orbit-mac-115/Orbit-Windows.json; sleep 1; done
+          for i in 1 2 3; do curl -s -o /dev/null -w '%{http_code} ' $root/orbit-mac-118/Orbit-Windows.json; sleep 60; done
+          for i in 1 2 3; do curl -s https://api.ipify.org | sha256sum | cut -c1-6; sleep 1; done | sort -u | wc -l

@@ -116,11 +116,7 @@ extension Desktop {
         guard let settings = releaseSettings else { return }
         announceRelease(settings)
         checkRelease(manual:false)
-        countActive()
-        let poll: @MainActor @Sendable () -> Void = { [weak self] in
-            self?.checkRelease(manual:false)
-            self?.countActive()
-        }
+        let poll: @MainActor @Sendable () -> Void = { [weak self] in self?.checkRelease(manual:false) }
         let timer = Timer(timeInterval:3600, repeats:true) { _ in
             MainActor.assumeIsolated { poll() }
         }
@@ -255,15 +251,10 @@ extension Desktop {
         showReleaseNotice(.waiting(reason))
     }
 
-    /// In a folder for applications, where an update can replace it.
-    static func installed(_ app:URL) -> Bool {
-        ["/Applications/Orbit.app", URL.homeDirectory.appendingPathComponent("Applications/Orbit.app").path].contains(app.path)
-    }
-
     @MainActor private func installRelease(_ offer:ReleaseOffer) {
         guard let settings = releaseSettings else { releaseState = .unavailable; return }
         let app = Bundle.main.bundleURL
-        guard Self.installed(app) else {
+        guard ["/Applications/Orbit.app", URL.homeDirectory.appendingPathComponent("Applications/Orbit.app").path].contains(app.path) else {
             releaseNotice(ReleaseMenuState.outsideApplications.title)
             return
         }

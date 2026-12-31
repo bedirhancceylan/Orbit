@@ -75,12 +75,7 @@ struct GapEndRequest:Equatable {
                   expected.limits.end==plan.limits.end else {return false}
         }
         guard tile.gapDeparture==plan.selection else {return false}
-        let topic=tile.gapTopic(at:now)
-        tile.rememberGapTopic(topic,at:now)
-        // A topic that was forgotten leaves no trace. A name that says nothing
-        // about the work, like the old name of this card, stays as it was.
-        let quiet=tile.label.isEmpty || StudyTopic.named(tile.label) != nil ? InkDesign.gap.name:tile.label
-        focus.start(tile:tile,label:topic ?? quiet,minutes:minutes)
+        focus.start(tile:tile,label:tile.label.isEmpty ? InkDesign.gap.name:tile.label,minutes:minutes)
         guard tile.timer.running,let id=tile.timer.runID else {return false}
         tile.gapRun=GapRun(widget:tile.id,id:id,started:focus.gapEntry(tile)?.started ?? now,
                            target:Double(minutes*60),originalLeave:plan.selection?.leave,
@@ -251,10 +246,6 @@ struct GapEndRequest:Equatable {
 
     @discardableResult func resetGap(_ tile:Tile) -> Bool {
         guard ownsGap(tile),saveIssue==nil,!retryingSave,tile.timer.phase == .finished else {return false}
-        // The next session often continues the same subject. The label itself is
-        // emptied, an older Orbit would give it to every later session.
-        tile.keepGapTopic(of:focus.gapEntry(tile),at:focus.now())
-        if StudyTopic.named(tile.label) != nil {tile.label=""}
         tile.reset()
         tile.gapRun=nil
         tile.gapDeparture=nil
