@@ -61,7 +61,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Yağış radarı · Depolama**
 
-<img src="assets/screens/kart-gorunumu-m017.webp" width="320" alt="Yağış radarı · İstanbul için güncel yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/kart-gorunumu-m018.webp" width="320" alt="Depolama · Yerel diskte 309 gigabayt, Arşiv’de 1,34 terabayt boş alan.">
+<img src="assets/screens/kart-gorunumu-m017.webp" width="320" alt="Yağış radarı · Örnek bir şehrin çizilmiş yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/kart-gorunumu-m018.webp" width="320" alt="Depolama · Yerel diskte 309 gigabayt, Arşiv’de 1,34 terabayt boş alan.">
 
 **İşlemci ve bellek · Aylık takvim**
 

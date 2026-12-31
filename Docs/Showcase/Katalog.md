@@ -36,7 +36,7 @@ Aynı depo için iki farklı kartı incele. **GitHub deposu** yıldız ve fork s
 
 **⌘F** ile aramayı aç. Kartın adını yazıp **↓** ve **Return** ile ayrıntıyı incele. **Esc** ile kapattığında aradığın sözcük kutuda kalır.
 
-**Maçlar** kartında Atlas’ın Bora’yı 2–1 yendiğini büyük, Mira ile Deniz’in beraberliğini ve Nova ile Arda’nın cuma 19.30’daki maçını altında görürsün. **Yağış radarı** örneği İstanbul’u gösterir. Bu örnekler için konumunu paylaşman gerekmez.
+**Maçlar** kartında Atlas’ın Bora’yı 2–1 yendiğini büyük, Mira ile Deniz’in beraberliğini ve Nova ile Arda’nın cuma 19.30’daki maçını altında görürsün. **Yağış radarı** örneğindeki kara parçası, yağış ve şehir gerçek değildir, altında **Örnek veri** yazar. Bu örnekler için konumunu paylaşman gerekmez.
 
 **Ses çıkışı** kartındaki örnek kulaklığın sesi %62’dir. Önizlemeyi açmak, bağlı aygıtını veya müzik çalarını değiştirmez.
 
