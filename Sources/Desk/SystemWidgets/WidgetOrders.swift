@@ -1,5 +1,6 @@
 import AppIntents
-import AppKit
+import Foundation
+import WidgetKit
 
 /// The file that Orbit writes for its widgets, seen from their sandbox.
 enum WidgetFile {
@@ -8,40 +9,42 @@ enum WidgetFile {
         let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
         return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent(WidgetFeed.folder, isDirectory: true).appendingPathComponent(WidgetFeed.file)
     }
-    static func read() -> WidgetFeed? { WidgetFeed.read(try? Data(contentsOf: url)) }
+    static func read() -> WidgetFeed? {
+        var feed = WidgetFeed.read(try? Data(contentsOf: url))
+        if let stamp, let unanswered, abs(stamp.timeIntervalSince(unanswered)) < 0.001 { feed?.closed = true }
+        return feed
+    }
     static var stamp: Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+    /// The state of the file at which nobody answered. Orbit did not say goodbye
+    /// then. Its next start writes the file anew and ends this.
+    static var unanswered: Date? {
+        get { UserDefaults.standard.object(forKey: "Orbit.Widgets.Unanswered") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "Orbit.Widgets.Unanswered") }
+    }
 }
 
 extension WidgetOrder {
     /// Waits a moment for the answer, so that the widget shows it at once.
     func send() async {
         let before = WidgetFile.stamp
-        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
-        if await answered(since: before, tenths: 15) { return }
-        // Orbit is closed. It starts in the background with this order.
-        let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        guard app.pathExtension == "app", NSRunningApplication.runningApplications(withBundleIdentifier: "local.kiyi.desktop").isEmpty else { return }
-        let quietly = NSWorkspace.OpenConfiguration()
-        quietly.activates = false
-        quietly.addsToRecentItems = false
-        guard (try? await NSWorkspace.shared.open([link], withApplicationAt: app, configuration: quietly)) != nil else { return }
-        _ = await answered(since: before, tenths: 120)
-    }
-    private func answered(since before: Date?, tenths: Int) async -> Bool {
-        for _ in 0..<tenths {
-            try? await Task.sleep(for: .milliseconds(100))
-            if WidgetFile.stamp != before { return true }
+        for word in [name, Self.call] {
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(word as CFString), nil, nil, true)
         }
-        return false
+        for _ in 0..<15 {
+            try? await Task.sleep(for: .milliseconds(100))
+            if WidgetFile.stamp != before { return }
+        }
+        WidgetFile.unanswered = before
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
 struct StartNovaIntent: AppIntent {
     static let title: LocalizedStringResource = "Start a session"
     static let isDiscoverable = false
-    @Parameter(title: "Topic") var topic: Int?
+    @Parameter(title: "Topic") var topic: String?
     init() {}
-    init(_ topic: Int?) { self.topic = topic }
+    init(_ topic: String?) { self.topic = topic }
     func perform() async throws -> some IntentResult {
         await WidgetOrder.start(topic).send()
         return .result()
@@ -64,10 +67,17 @@ struct ToggleTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Finish a task"
     static let isDiscoverable = false
     @Parameter(title: "Task") var task: String
-    init() { task = "" }
-    init(_ id: UUID) { task = id.uuidString }
+    @Parameter(title: "Done") var done: Bool
+    init() {
+        task = ""
+        done = true
+    }
+    init(_ id: UUID, done: Bool) {
+        task = id.uuidString
+        self.done = done
+    }
     func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: task) { await WidgetOrder.task(id).send() }
+        if let id = UUID(uuidString: task) { await WidgetOrder.task(id, done: done).send() }
         return .result()
     }
 }

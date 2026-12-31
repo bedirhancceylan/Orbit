@@ -35,6 +35,13 @@ private struct TopicName: View {
     }
 }
 
+private extension View {
+    func goal(_ share: Double) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(orbitText("Günlük hedef", "Daily goal"))
+            .accessibilityValue(OrbitFormat.current.percent((share * 100).rounded(.down)))
+    }
+}
+
 private struct RingShare: View {
     let share: Double
     var line: CGFloat = 4
@@ -47,24 +54,41 @@ private struct RingShare: View {
     }
 }
 
+/// Gives Orbit an order. A button reaches only an Orbit that runs. While it is
+/// closed the same place is a link that opens it with the order.
+private struct OrderButton<Intent: AppIntent, Label: View>: View {
+    let order: WidgetOrder
+    let intent: Intent
+    @ViewBuilder let label: () -> Label
+    @Environment(\.widgetWay) private var way
+    var body: some View {
+        switch way {
+        case .buttons: Button(intent: intent, label: label).buttonStyle(.plain)
+        case .links: Link(destination: order.link, label: label)
+        case .whole: label()
+        }
+    }
+}
+
 /// A button in the shape that the cards use.
-private struct Pill<Order: AppIntent>: View {
+private struct Pill<Intent: AppIntent>: View {
     let title: String
     let symbol: String
-    let order: Order
+    let order: WidgetOrder
+    let intent: Intent
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         // Behind another app macOS draws a widget in one colour. A filled shape
         // would swallow its own label there.
         let filled = mode == .fullColor
-        Button(intent: order) {
+        OrderButton(order: order, intent: intent) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .bold))
                 Text(verbatim: title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(filled ? Color.rgb(0x06211C) : .white).frame(maxWidth: .infinity).frame(height: 32)
             .background(filled ? WidgetInk.nova : .white.opacity(0.2), in: Capsule())
-        }.buttonStyle(.plain)
+        }
     }
 }
 
@@ -116,6 +140,11 @@ private struct WeekBars: View {
                 }
             }
         }
+        .accessibilityElement(children: .ignore).accessibilityLabel(orbitText("Bu hafta", "This week")).accessibilityValue(words)
+    }
+    private var words: String {
+        let format = OrbitFormat.current
+        return feed.days.prefix(7).filter { $0.start <= now }.map { format.date($0.start, zone: feed.calendar.timeZone, template: "EEEE") + " " + format.duration(minutes: Int($0.study) / 60) }.joined(separator: ", ")
     }
 }
 
@@ -168,7 +197,7 @@ struct StudyWidgetFace: View {
                     Spacer(minLength: 8)
                     if let share = feed.share(now) {
                         RingShare(share: share, line: 5).frame(width: 56, height: 56)
-                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13).padding(.horizontal, 9) }
+                            .overlay { Figure(OrbitFormat.current.percent((share * 100).rounded(.down)), 13).padding(.horizontal, 9) }.goal(share)
                     }
                 }
                 WeekBars(feed: feed, now: now).padding(.top, 12)
@@ -179,14 +208,16 @@ struct StudyWidgetFace: View {
     }
     private func head(_ ring: CGFloat) -> some View {
         HStack(spacing: 4) {
-            if let session = feed.session, session.ends != nil { TopicName(topic: session.topic) }
-            else { Caption(text: orbitText("Bugün", "Today"), color: WidgetInk.ice) }
+            Caption(text: orbitText("Bugün", "Today"), color: WidgetInk.ice)
             Spacer(minLength: 2)
-            if let share = feed.share(now) { RingShare(share: share).frame(width: ring, height: ring) }
+            if let share = feed.share(now) { RingShare(share: share).frame(width: ring, height: ring).goal(share) }
         }.frame(height: ring)
     }
     @ViewBuilder private var note: some View {
-        if let goal = feed.goal {
+        if let session = feed.session, session.ends != nil, session.left > 0 {
+            // What is being studied right now.
+            TopicName(topic: session.topic, size: 12)
+        } else if let goal = feed.goal {
             let left = Double(goal * 60) - today.study
             Text(verbatim: left <= 0 ? orbitText("Günlük hedef tamam", "Daily goal reached") : orbitText("Hedefe \(time(left + 59))", "\(time(left + 59)) to go"))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).minimumScaleFactor(0.8)
@@ -236,19 +267,21 @@ struct NovaWidgetFace: View {
                 Spacer(minLength: 4)
                 ProgressView(timerInterval: ends.addingTimeInterval(-max(1, session.total))...ends, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                     .tint(WidgetInk.nova).padding(.bottom, 6)
-                Pill(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: HoldNovaIntent(paused: false))
+                Pill(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
             } else {
                 Figure(String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60), 34)
                 Spacer(minLength: 4)
                 ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(.white.opacity(0.5)).padding(.bottom, 6)
-                Pill(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: HoldNovaIntent(paused: true))
+                if session.check == true { Pill(title: orbitText("Kontrol et", "Check again"), symbol: "calendar", order: .resume, intent: HoldNovaIntent(paused: true)) }
+                else { Pill(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true)) }
             }
         } else {
             Caption(text: "Nova", color: WidgetInk.nova).frame(height: 18)
             Figure(OrbitFormat.current.minutes(feed.minutes), 34)
-            Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet)
+            if feed.session == nil, let ready = feed.ready { TopicName(topic: ready, size: 12) }
+            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
             Spacer(minLength: 4)
-            Pill(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: StartNovaIntent(nil))
+            Pill(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
     }
     @ViewBuilder private var side: some View {
@@ -264,15 +297,15 @@ struct NovaWidgetFace: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Caption(text: orbitText("Konuyla başlat", "Start with a topic")).frame(height: 18)
-                ForEach(Array(feed.recent.prefix(3).enumerated()), id: \.offset) { index, topic in
-                    Button(intent: StartNovaIntent(index)) {
+                ForEach(Array(feed.recent.prefix(3).enumerated()), id: \.offset) { _, topic in
+                    OrderButton(order: .start(topic.mark), intent: StartNovaIntent(topic.mark)) {
                         HStack(spacing: 0) {
                             TopicName(topic: topic)
                             Spacer(minLength: 4)
                             Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(WidgetInk.quiet)
                         }
                         .padding(.horizontal, 10).frame(height: 30).background(.white.opacity(0.1), in: Capsule())
-                    }.buttonStyle(.plain)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -301,14 +334,14 @@ struct TasksWidgetFace: View {
                 HStack {
                     Figure("\(done)/\(feed.tasks.count)", 25)
                     Spacer(minLength: 4)
-                    RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28)
+                    RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true)
                 }
                 Spacer(minLength: 2)
                 if let next = feed.tasks.first(where: { !$0.done }) {
                     Caption(text: orbitText("Sıradaki", "Next"))
                     Text(verbatim: name(next)).font(.system(size: 15, weight: .semibold)).lineLimit(3).minimumScaleFactor(0.85)
                 } else {
-                    Text(verbatim: orbitText("Bugünün üçü de tamam.", "All three are done.")).font(.system(size: 15, weight: .semibold)).lineLimit(3)
+                    Text(verbatim: orbitText("Bugünün işleri tamam.", "Everything for today is done.")).font(.system(size: 15, weight: .semibold)).lineLimit(3)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
@@ -327,16 +360,19 @@ struct TasksWidgetFace: View {
     private func name(_ task: WidgetFeed.Task) -> String { task.title.isEmpty ? orbitText("Anımsatıcı", "Reminder") : task.title }
     private func row(_ task: WidgetFeed.Task) -> some View {
         HStack(spacing: 9) {
-            if task.own { Button(intent: ToggleTaskIntent(task.id)) { mark(task) }.buttonStyle(.plain) } else { mark(task) }
+            if task.own { OrderButton(order: .task(task.id, done: !task.done), intent: ToggleTaskIntent(task.id, done: !task.done)) { mark(task) } } else { mark(task) }
             Text(verbatim: name(task)).font(.system(size: 14, weight: .semibold)).strikethrough(task.done).foregroundStyle(task.done ? WidgetInk.quiet : .white).lineLimit(1)
             Spacer(minLength: 6)
-            Text(verbatim: task.course).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).layoutPriority(1)
+            if !task.course.isEmpty {
+                // The task comes first. A long course gives way.
+                Text(verbatim: task.course).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).frame(maxWidth: 104, alignment: .trailing).fixedSize(horizontal: task.course.count < 13, vertical: false)
+            }
         }.frame(height: 24)
     }
     private func mark(_ task: WidgetFeed.Task) -> some View {
         Image(systemName: task.done ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .medium))
             .foregroundStyle(task.done ? WidgetInk.mint : .white.opacity(0.75)).frame(width: 24, height: 24).contentShape(Rectangle())
-            .accessibilityLabel(task.done ? orbitText("Tamamlandı", "Done") : orbitText("Tamamla", "Finish"))
+            .accessibilityLabel(name(task)).accessibilityValue(task.done ? orbitText("Tamamlandı", "Done") : orbitText("Yapılacak", "To do"))
     }
 }
 
@@ -357,11 +393,11 @@ struct LimitsWidgetFace: View {
                        symbol: "gauge.with.dots.needle.33percent", color: WidgetInk.rose)
         }
     }
-    private func title(_ window: WidgetFeed.Limit.Window) -> String {
-        guard let minutes = window.minutes else { return orbitText("Limit", "Limit") }
-        if minutes == 10080 { return orbitText("Haftalık", "Weekly") }
-        if minutes % 1440 == 0 { return orbitText("\(minutes / 1440) gün", minutes == 1440 ? "1 day" : "\(minutes / 1440) days") }
-        return orbitText("\(minutes / 60) saat", minutes < 120 ? "1 hour" : "\(minutes / 60) hours")
+    /// What is left, or nothing once the period of the reading is over.
+    private func left(_ window: WidgetFeed.Limit.Window) -> Double? { window.ended(now) ? nil : window.left }
+    private func read(_ limit: WidgetFeed.Limit) -> String {
+        let format = OrbitFormat.current
+        return WidgetFeed.calendar().isDate(limit.read, inSameDayAs: now) ? format.time(limit.read) : format.date(limit.read, template: "d MMM")
     }
     private func color(_ left: Double) -> Color { left <= 10 ? Color.rgb(0xFF6B5E) : left <= 30 ? WidgetInk.sand : WidgetInk.rose }
     /// One large ring for the shorter window and a bar for each further one.
@@ -371,34 +407,40 @@ struct LimitsWidgetFace: View {
                 Caption(text: limit.name, color: WidgetInk.rose)
                 Spacer(minLength: 4)
                 // An old reading says so instead of pretending to be live.
-                if now.timeIntervalSince(limit.read) >= WidgetFeed.Limit.fresh { Text(verbatim: OrbitFormat.current.time(limit.read)).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
+                if !limit.windows.isEmpty, now.timeIntervalSince(limit.read) >= WidgetFeed.Limit.fresh { Text(verbatim: read(limit)).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
             }
             Spacer(minLength: 6)
+            if limit.windows.isEmpty {
+                Text(verbatim: orbitText("Kalan hakkın, Orbit’teki kart görünürken okunur.", "What is left is read while the card in Orbit is visible."))
+                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(5)
+            }
             HStack(spacing: 18) {
                 ForEach(Array(limit.windows.prefix(large).enumerated()), id: \.offset) { _, window in ring(window).frame(maxWidth: .infinity) }
             }
             Spacer(minLength: 6)
             ForEach(Array(limit.windows.dropFirst(large).prefix(1).enumerated()), id: \.offset) { _, window in
                 HStack(spacing: 6) {
-                    Text(verbatim: title(window)).foregroundStyle(WidgetInk.quiet)
+                    Text(verbatim: window.title).foregroundStyle(WidgetInk.quiet)
                     Spacer(minLength: 2)
                     Text(verbatim: percent(window)).monospacedDigit()
                 }.font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
                 Capsule().fill(.white.opacity(0.14)).frame(height: 5).overlay(alignment: .leading) {
-                    GeometryReader { room in Capsule().fill(color(window.left ?? 0)).frame(width: room.size.width * min(1, max(0, (window.left ?? 0) / 100))) }
+                    GeometryReader { room in Capsule().fill(color(left(window) ?? 0)).frame(width: room.size.width * min(1, max(0, (left(window) ?? 0) / 100))) }
                 }.padding(.top, 3)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    private func percent(_ window: WidgetFeed.Limit.Window) -> String { window.left.map { OrbitFormat.current.percent($0.rounded(.down)) } ?? "—" }
+    private func percent(_ window: WidgetFeed.Limit.Window) -> String { left(window).map { OrbitFormat.current.percent($0.rounded(.down)) } ?? "—" }
     private func ring(_ window: WidgetFeed.Limit.Window) -> some View {
         HStack(spacing: 10) {
-            RingShare(share: min(1, max(0, (window.left ?? 0) / 100)), line: 6, color: color(window.left ?? 0)).frame(width: 58, height: 58)
+            RingShare(share: min(1, max(0, (left(window) ?? 0) / 100)), line: 6, color: color(left(window) ?? 0)).frame(width: 58, height: 58)
                 .overlay { Figure(percent(window), 15).padding(.horizontal, 8) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title(window)).font(.system(size: 12, weight: .semibold))
+                Text(verbatim: window.title).font(.system(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
                 if let reset = window.reset, reset > now {
                     Text(reset, style: .relative).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(2).minimumScaleFactor(0.8)
+                } else if window.ended(now) {
+                    Text(verbatim: orbitText("Yeni dönem", "New period")).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(2).minimumScaleFactor(0.8)
                 }
             }
             Spacer(minLength: 0)
@@ -415,7 +457,8 @@ struct CountdownWidgetFace: View {
 
     var body: some View {
         let ahead = feed.targets.filter { $0.date > now }
-        if let first = ahead.first {
+        // Without a further date the last one of today says that it has come.
+        if let first = ahead.first ?? feed.targets.last(where: { WidgetFeed.calendar().isDate($0.date, inSameDayAs: now) }) {
             HStack(alignment: .top, spacing: 18) {
                 main(first)
                 if space != .small, ahead.count > 1 {
@@ -424,7 +467,11 @@ struct CountdownWidgetFace: View {
                             HStack(spacing: 8) {
                                 Text(verbatim: target.title).lineLimit(1)
                                 Spacer(minLength: 4)
-                                Text(verbatim: short(target)).monospacedDigit().foregroundStyle(WidgetInk.sand)
+                                Group {
+                                    // Less than a day counts by itself, so it is never old.
+                                    if days(target) > 0 { Text(verbatim: short(target)) }
+                                    else { Text(timerInterval: now...target.date, countsDown: true).multilineTextAlignment(.trailing).frame(width: 66, alignment: .trailing) }
+                                }.monospacedDigit().foregroundStyle(WidgetInk.sand)
                             }.font(.system(size: 13, weight: .semibold))
                         }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -435,11 +482,9 @@ struct CountdownWidgetFace: View {
                        symbol: "calendar.badge.clock", color: WidgetInk.sand)
         }
     }
-    private func days(_ target: WidgetFeed.Target) -> Int { feed.calendar.dateComponents([.day], from: now, to: target.date).day ?? 0 }
-    private func short(_ target: WidgetFeed.Target) -> String {
-        let count = days(target)
-        return count > 0 ? orbitText("\(count) gün", count == 1 ? "1 day" : "\(count) days") : OrbitFormat.current.duration(minutes: max(1, Int(target.date.timeIntervalSince(now)) / 60))
-    }
+    // The same division as on the card.
+    private func days(_ target: WidgetFeed.Target) -> Int { Int(target.date.timeIntervalSince(now)) / 86400 }
+    private func short(_ target: WidgetFeed.Target) -> String { orbitText("\(days(target)) gün", days(target) == 1 ? "1 day" : "\(days(target)) days") }
     private func main(_ target: WidgetFeed.Target) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: target.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(WidgetInk.sand).lineLimit(2).minimumScaleFactor(0.85)
@@ -447,16 +492,18 @@ struct CountdownWidgetFace: View {
             if days(target) > 0 {
                 Figure("\(days(target))", 50, steady: false)
                 Text(verbatim: orbitText("gün", days(target) == 1 ? "day" : "days") + " " + hours(target)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            } else {
+            } else if target.date > now {
                 Figure(Text(timerInterval: now...target.date, countsDown: true), 32)
+            } else {
+                Figure(orbitText("Süre doldu", "Time’s up"), 26, steady: false)
             }
             Spacer(minLength: 4)
-            Text(verbatim: OrbitFormat.current.date(target.date, zone: feed.calendar.timeZone, template: "d MMMM") + " · " + OrbitFormat.current.time(target.date, zone: feed.calendar.timeZone))
+            Text(verbatim: OrbitFormat.current.date(target.date, zone: WidgetFeed.here, template: "d MMMM") + " · " + OrbitFormat.current.time(target.date, zone: WidgetFeed.here))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func hours(_ target: WidgetFeed.Target) -> String {
-        let count = feed.calendar.dateComponents([.day, .hour], from: now, to: target.date).hour ?? 0
+        let count = Int(target.date.timeIntervalSince(now)) % 86400 / 3600
         return count > 0 ? orbitText("\(count) saat", count == 1 ? "1 hour" : "\(count) hours") : ""
     }
 }
@@ -492,7 +539,8 @@ struct DayWidgetFace: View {
             Capsule().fill(.white.opacity(0.28)).frame(height: 3).overlay(alignment: .leading) {
                 GeometryReader { room in Capsule().fill(.white).frame(width: max(3, room.size.width * share)) }
             }.padding(.top, 5)
-        }.foregroundStyle(.white)
+        }
+        .foregroundStyle(.white).accessibilityElement(children: .combine).accessibilityHint(DayWidgetScene.light(now, calendar).description(english: format.english))
     }
 }
 
@@ -502,10 +550,13 @@ struct DayWidgetScene: View {
     var body: some View {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let parts = calendar.dateComponents([.hour, .minute], from: now)
         return ZStack {
-            RiverScene(light: RiverLight(hour: parts.hour ?? 12, minute: parts.minute ?? 0), still: true, phase: 0)
+            RiverScene(light: Self.light(now, calendar), still: true, phase: 0)
             RiverShade(compact: true)
         }
+    }
+    static func light(_ now: Date, _ calendar: Calendar) -> RiverLight {
+        let parts = calendar.dateComponents([.hour, .minute], from: now)
+        return RiverLight(hour: parts.hour ?? 12, minute: parts.minute ?? 0)
     }
 }

@@ -19,9 +19,11 @@ struct OrbitProvider: TimelineProvider {
         OrbitLanguage.snapshot = OrbitFormat(choice: feed?.language ?? .system)
         return feed
     }
+    /// Shown without its words while the real picture is made. Invented data
+    /// belongs to the gallery only.
     func placeholder(in context: Context) -> OrbitEntry {
-        _ = open()
-        return .init(date: .now, feed: .sample(.now))
+        let feed = open()
+        return .init(date: .now, feed: context.isPreview ? .sample(.now) : feed?.at(.now))
     }
     func getSnapshot(in context: Context, completion: @escaping (OrbitEntry) -> Void) {
         let feed = open()
@@ -31,7 +33,7 @@ struct OrbitProvider: TimelineProvider {
         let feed = open(), moments = kind.moments(feed, from: .now)
         // Orbit asks for new pictures when something changes. The end of the
         // list only matters while Orbit is closed.
-        completion(.init(entries: moments.map { .init(date: $0, feed: feed?.at($0)) }, policy: .after(moments.last! + 60)))
+        completion(.init(entries: moments.map { .init(date: $0, feed: feed?.at($0)) }, policy: .after(SystemWidget.again(after: moments))))
     }
 }
 
@@ -42,17 +44,16 @@ private struct OrbitSheet<Face: View, Ground: View>: View {
     @ViewBuilder let ground: () -> Ground
     @Environment(\.widgetFamily) private var family
 
+    private var space: WidgetSpace { family == .systemSmall ? .small : family == .systemLarge ? .large : .medium }
     var body: some View {
         Group {
-            if let feed = entry.feed {
-                face(feed, family == .systemSmall ? .small : family == .systemLarge ? .large : .medium)
-            } else { WidgetWelcome() }
+            if let feed = entry.feed { face(feed, space).environment(\.widgetWay, .of(feed, space)) } else { WidgetWelcome() }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark)
         // A date that counts by itself would speak the language of the Mac.
         .environment(\.locale, OrbitFormat.current.locale)
         .containerBackground(for: .widget) { ground() }
-        .widgetURL(kind.link)
+        .widgetURL(kind.address(entry.feed, space))
     }
 }
 
@@ -103,8 +104,10 @@ struct CountdownWidget: Widget {
 }
 struct DayWidget: Widget {
     var body: some WidgetConfiguration {
-        SystemWidget.day.configuration([.systemSmall, .systemMedium, .systemLarge], face: { DayWidgetFace(now: $1, zone: $0.calendar.timeZone, space: $2) },
-                                       ground: { feed, now in DayWidgetScene(now: now, zone: feed?.calendar.timeZone ?? .current) })
+        // The river is what this widget shows, so it stays behind another app too.
+        SystemWidget.day.configuration([.systemSmall, .systemMedium, .systemLarge], face: { DayWidgetFace(now: $1, zone: $0.dayZone, space: $2) },
+                                       ground: { feed, now in DayWidgetScene(now: now, zone: feed?.dayZone ?? .current) })
+            .containerBackgroundRemovable(false)
     }
 }
 

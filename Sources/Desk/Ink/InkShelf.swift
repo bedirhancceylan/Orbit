@@ -234,23 +234,14 @@ struct InkShelf:View {
 /// Advertise copy only, for both one item and a whole stack.
 struct ShelfDrag:NSViewRepresentable {
     var urls:[URL]
-    /// The icon of the one item. Without it a plain sheet follows the pointer.
-    var picture:CGImage?
     var click:()->Void
-    init(urls:[URL],picture:CGImage?=nil,click:@escaping ()->Void) {
-        self.urls=urls
-        self.picture=picture
-        self.click=click
-    }
     func makeNSView(context:Context)->Source {Source()}
     func updateNSView(_ view:Source,context:Context) {
         view.urls=context.environment.isEnabled ? urls:[]
-        view.picture=picture
         view.click=click
     }
     final class Source:NSView,NSDraggingSource {
         var urls=[URL]()
-        var picture:CGImage?
         var click:(()->Void)?
         private var origin:CGPoint?
         override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
@@ -267,12 +258,6 @@ struct ShelfDrag:NSViewRepresentable {
             let point=convert(cursor,from:nil)
             let payload=urls.prefix(ShelfItems.limit).enumerated().map {offset,url in
                 let item=NSDraggingItem(pasteboardWriter:url as NSURL)
-                if urls.count==1,let picture {
-                    let side=min(bounds.width,bounds.height,64)
-                    item.setDraggingFrame(CGRect(x:point.x-side/2,y:point.y-side/2,width:side,height:side),
-                                          contents:NSImage(cgImage:picture,size:CGSize(width:side,height:side)))
-                    return item
-                }
                 let image=NSImage(systemSymbolName:url.isFileURL ? "doc.fill":"link",accessibilityDescription:nil)
                 let shift=CGFloat(min(3,offset))*4
                 item.setDraggingFrame(CGRect(x:point.x-14+shift,y:point.y-18+shift,width:28,height:36),contents:image)
