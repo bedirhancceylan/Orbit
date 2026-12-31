@@ -248,10 +248,10 @@ public final class TimeCards {
             if (Ink.active(this) && !m.watch) {
                 if(y<104)return EDIT;
                 if(x<104)return TOGGLE;
-                if(x<138)return RESET;
-                if(x<171)return EDIT;
-                if(m.focus)return x<201?PRESET:x<230?PRESET+1:x<281?HISTORY:SKIP;
-                return PRESET+Math.min(4,(x-171)/28);
+                if(x<136)return RESET;
+                if(x<167)return EDIT;
+                if(m.focus)return x<193?PRESET:x<219?PRESET+1:x<269?HISTORY:SKIP;
+                return PRESET+Math.min(4,(x-167)/27);
             }
             if (y>=111) {
                 if (m.watch) return x<109 ? LAP:x<205 ? LAPS:RESET;
@@ -417,13 +417,13 @@ public final class TimeCards {
             else Ink.dial(g,243,62,fraction);
             g.setColor(pressed==TOGGLE?tint.darker():tint);g.fillRoundRect(17,113,86,36,36,36);
             text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Devam et"):Ui.t("Başlat"),20,136,80,14,true,Ink.black);
-            icon(g,121,131,false);icon(g,155,131,true);
+            icon(g,120,131,false);icon(g,151,131,true);
             if(m.focus) {
-                text(g,"25",172,136,29,14,true,m.duration(0)==1500000?tint:WHITE);
-                text(g,"50",201,136,29,14,true,m.duration(0)==3000000?tint:WHITE);
-                text(g,Ui.t("Geçmiş"),230,136,50,12,true,WHITE);
-                text(g,Ui.t("Atla"),281,136,32,12,true,WHITE);
-            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],171+i*28,136,28,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
+                text(g,"25",167,136,26,14,true,m.duration(0)==1500000?tint:WHITE);
+                text(g,"50",193,136,26,14,true,m.duration(0)==3000000?tint:WHITE);
+                text(g,Ui.t("Geçmiş"),219,136,50,12,true,WHITE);
+                text(g,Ui.t("Atla"),269,136,34,12,true,WHITE);
+            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],167+i*27,136,27,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
         }
         /** What the time is for, or the break that is running. The shape says that it can be pressed. */
         private void topic(Graphics2D g,int x,int y,int height,int most,int size,Color rest){

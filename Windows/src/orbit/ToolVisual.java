@@ -261,6 +261,8 @@ final class ToolVisual {
         return cycles-Math.floor(cycles);
     }
     static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
+    /** The middle of the room beside the moon. */
+    private static final int MOON=199;
     private static void moon(Card c){
         int[] offset={0},prior={0};
         var phaseShift=ResultMotion.of(c);
@@ -303,14 +305,18 @@ final class ToolVisual {
             }
             texture.dispose();
             if(c.preview)g.translate(0,18);
-            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),218,33,20,white);
-            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),218,61,13,faint);
+            label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
+            label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
             String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now()).plusDays(offset[0]));
-            int textSize=13;while(textSize>10&&g.getFontMetrics(font(textSize)).stringWidth(date)>202)textSize--;
-            label(g,date,218,85,textSize,blue);
+            int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
+            label(g,date,MOON,85,textSize,blue);
         }));
-        if(!c.preview)c.foot(grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),
-            button("Yarın ›",()->move.accept(offset[0]+1))));c.tick(60000,c::repaint);
+        if(!c.preview){
+            var days=grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),button("Yarın ›",()->move.accept(offset[0]+1)));
+            for(var day:days.getComponents())((JButton)day).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
+            c.foot(days);
+        }
+        c.tick(60000,c::repaint);
     }
     private static final String MOTION="orbit.motion";
     static final class Motion {
