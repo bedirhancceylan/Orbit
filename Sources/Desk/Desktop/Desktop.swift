@@ -652,6 +652,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         DispatchQueue.main.async {[weak self] in
             MainActor.assumeIsolated {
                 guard let self,!self.quitting,!self.hasStarted,self.admissionWindow==nil else{return}
+                self.reportStanding()
                 if self.requireFirstLogin() {return}
                 self.finishLaunching(quiet:quiet)
             }

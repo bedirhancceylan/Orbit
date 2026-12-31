@@ -42,7 +42,7 @@ Bu komut `.build/Staged/Orbit.app` dosyasının geçici bir kopyasını ayrı bi
 1. Orbit menüsünden Orbit’ten çık.
 2. [Orbit.dmg](https://github.com/bedirhancceylan/Orbit/releases/latest/download/Orbit.dmg) dosyasını indirip aç.
 3. Orbit’i **Applications** klasörüne sürükle ve **Değiştir**’i seç.
-4. Orbit’i Applications klasöründen aç.
+4. Orbit’i Applications klasöründen aç. macOS doğrulayamadığını söylerse **Sistem Ayarları → Gizlilik ve Güvenlik** bölümünün altında Orbit için **Yine de Aç**’ı seç. Paket Apple tarafından onaylı olmadığı için bu soru ilk açılışta gelebilir.
 
 Kartların, ayarların, sayaçların ve çalışma geçmişin uygulamanın içinde değil kullanıcı klasöründe durur, bu yüzden yerinde kalır. Sonraki sürümler Orbit’in içinden kurulur. macOS buna izin vermezse Orbit açık kalır ve hangi ayarın gerektiğini yazar.
 

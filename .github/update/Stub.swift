@@ -15,11 +15,18 @@ final class Stub: NSObject, NSApplicationDelegate {
         case "crash": abort()
         case "crash-once":
             if !files.fileExists(atPath: "/tmp/orbit-crashed") { files.createFile(atPath: "/tmp/orbit-crashed", contents: nil); abort() }
+        case "crash-later": DispatchQueue.main.asyncAfter(deadline: .now() + 2) { abort() }
         case "slow": Thread.sleep(forTimeInterval: 22)
         case "slow-after": DispatchQueue.main.async { Thread.sleep(forTimeInterval: 22) }
         default: break
         }
         note("ready")
+        if info["Behaviour"] as? String != "mute" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+                UserDefaults.standard.set(Int(info["CFBundleVersion"] as? String ?? ""), forKey: "Orbit.Release.Stands")
+                note("stands")
+            }
+        }
         guard let folder = try? String(contentsOfFile: "/tmp/orbit-go", encoding: .utf8) else { return }
         try? files.removeItem(atPath: "/tmp/orbit-go")
         let task = Process()
