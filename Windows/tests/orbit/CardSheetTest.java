@@ -224,10 +224,19 @@ public final class CardSheetTest {
         CardSheet.tell(card,"Süre kaydedilemedi");check(CardSheet.open(card)&&!CardSheet.waiting(card),"a message holds nothing back");
         CardSheet.leave(card);CardSheet.show(card,"Tur süreleri",new JLabel());check(CardSheet.open(card)&&!CardSheet.waiting(card),"neither does a list");Tools.dispose(card);
     }
+    /** The time runs out while the question stands above it. */
+    private static void reset(){
+        var data=new Properties();data.setProperty("time.duration0","60000");data.setProperty("sound","4");
+        var view=TimeCards.create("timer",data,()->{},false);var surface=new Cards.Surface(view,0);surface.setSize(Cards.size("timer"));Cards.layout(surface);
+        InteractionTest.click(view,56,56);check("running".equals(data.getProperty("time.state")),"runs");
+        InteractionTest.click(view,290,81);check(says(surface,"Süre sıfırlansın mı?"),"asks");
+        TimeCards.settleDeadline(view,System.currentTimeMillis()+120_000);check("done".equals(data.getProperty("time.state")),"over "+data);
+        button(surface,"Sıfırla").doClick(0);check("idle".equals(data.getProperty("time.state")),"the answer counts "+data);TimeCards.dispose(view);
+    }
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            form();cities();zones();choices();reading();colors();goal();units();question();spoken();open();
+            form();cities();zones();choices();reading();colors();goal();units();question();spoken();open();reset();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");

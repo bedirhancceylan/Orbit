@@ -305,7 +305,8 @@ public final class TimeCards {
             if ((cmd==RESET || cmd>=PRESET) && m.active()) {
                 CardSheet.ask(CardSheet.surface(this),m.focus?"Tur sıfırlansın mı?":"Süre sıfırlansın mı?",
                     m.focus?"Geçen çalışma süresi kaydedilir.":m.watch?"Ölçülen süre ve turlar silinir.":"Sayaç başa döner.","Sıfırla",()->{
-                        if(!disposed&&!shielded&&m.active())apply(cmd,System.currentTimeMillis());
+                        // The time may have run out and ring below the question. The answer still counts.
+                        if(!disposed&&!shielded)apply(cmd,System.currentTimeMillis());
                     });
                 return;
             }

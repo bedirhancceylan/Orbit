@@ -537,6 +537,8 @@ final class WindowsDesktop implements AWTEventListener {
         entry.accept(Ui.t("Kartı kaldır…"),()->{
             TaskFocus task=TaskFocus.from(t.view);
             boolean lost=task!=null&&task.unverified(),study=!lost&&(task!=null&&task.occupied()||TimeCards.removeActive(t.view));
+            // A page of the card may be open there, like the laps. It holds nothing typed.
+            CardSheet.leave(t.surface);
             CardSheet.ask(t.surface,"Kart kaldırılsın mı?",lost?"Bu karttaki doğrulanamayan tur silinir. Kayıtlı geçmişin korunur.":
                 study?"Geçen çalışma süresi önce kaydedilir.":"Kart ve ayarları bu masaüstünden kalkar.",study?"Bitir ve kaldır":"Kaldır",()->{
                 if(!tiles.containsValue(t))return;
