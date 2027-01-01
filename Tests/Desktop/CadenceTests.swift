@@ -6,6 +6,8 @@ final class CadenceTests: XCTestCase {
     func testLowPowerHalvesTheFrames() {
         XCTAssertEqual(Cadence.interval(Cadence.drift, saving: false), 1 / 30, accuracy: 1e-9)
         XCTAssertEqual(Cadence.interval(Cadence.scene, saving: true), 1 / 15, accuracy: 1e-9)
+        XCTAssertEqual(Cadence.interval(Cadence.sky, saving: false), 1 / 15, accuracy: 1e-9)
+        XCTAssertEqual(Cadence.interval(Cadence.sky, saving: true), 1 / 7.5, accuracy: 1e-9)
     }
 
     /// A schedule without a limit runs as fast as the display, up to 144 times a second.

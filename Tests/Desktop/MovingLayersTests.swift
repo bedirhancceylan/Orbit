@@ -111,6 +111,34 @@ import XCTest
         }
     }
 
+    /// The layers of the river are recorded from the painted scene. Nothing may get lost there.
+    func testTheRiverLooksLikeThePaintedRiver() throws {
+        let sheet = CGSize(width: 252, height: 252)
+        // Drinking, turning around, walking, diving, and a night with fireflies and a meteor.
+        for (hour, second) in [(9, 2.0), (9, 52.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
+            let light = RiverLight(hour: hour, minute: 20), date = 820_454_400 - RiverVisit.handover + second
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date)
+            XCTAssertEqual(RiverVisit.clock(Date(timeIntervalSinceReferenceDate: date)), second, accuracy: 1e-6)
+            let moving = try picture(RiverScene(light: light, still: false), sheet)
+            let result = distance(moving, try picture(RiverScene(light: light, still: true, phase: second), sheet))
+            XCTAssertLessThan(result.worst, 0.45, "\(light.visitor) at \(second)")
+            XCTAssertLessThan(result.mean, 0.005, "\(light.visitor) at \(second)")
+        }
+    }
+
+    /// With Reduce Motion, without a window in sight and in the catalog the scene is only painted.
+    func testAStillRiverHasNoLayers() {
+        func stages(_ still: Bool) -> Int {
+            let host = NSHostingView(rootView: RiverScene(light: RiverLight(hour: 9, minute: 0), still: still).frame(width: 252, height: 252))
+            host.frame = CGRect(x: 0, y: 0, width: 252, height: 252)
+            host.layoutSubtreeIfNeeded()
+            func count(_ view: NSView) -> Int { (view is RiverStage ? 1 : 0) + view.subviews.map(count).reduce(0, +) }
+            return count(host)
+        }
+        XCTAssertEqual(stages(true), 0)
+        XCTAssertEqual(stages(false), 2)
+    }
+
     /// Every round has to join on to itself, or the motion would jump once in each.
     func testEveryWaveClosesItsRound() {
         for provider in [LimitProvider.codex, .claude] {
