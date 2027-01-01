@@ -186,6 +186,16 @@ import XCTest
         }
     }
 
+    func testTheHandsOfTheClockCardPointLikeThePaintedHands() throws {
+        for stamp in [820_497_601.0, 820_497_600 + 3 * 3600 + 27 * 60 + 41] {
+            let model = PersonalDateModel(date: Date(timeIntervalSinceReferenceDate: stamp), preview: false, options: ["pZone": "UTC"])
+            func dial(_ reduced: Bool) throws -> NSBitmapImageRep { try picture(PersonalTick(date: model, reduced: reduced), CGSize(width: 96, height: 96)) }
+            let result = distance(try dial(false), try dial(true))
+            XCTAssertLessThan(result.worst, 0.45)
+            XCTAssertLessThan(result.mean, 0.006)
+        }
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
