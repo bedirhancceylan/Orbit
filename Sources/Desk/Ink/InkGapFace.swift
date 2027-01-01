@@ -415,7 +415,7 @@ struct InkGapFace:View {
         if plan.source == .unavailable {return orbitText("Planı düzenle","Edit plans")}
         if ready && plan.source == .free {return ""}
         if suggests {return GapLead.free(plan.fullMinutes)}
-        return ready ? orbitText("2 saatte yer yok","No slot in 2 hr"):""
+        return ready ? orbitText("2 saatte yer yok","No slot in 2 h"):""
     }
 
     var body:some View {
