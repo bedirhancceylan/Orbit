@@ -251,79 +251,102 @@ struct SensorInputs: View {
     }
 }
 
+/// The power that flows into the battery or out of it, and its last minute.
 struct SensorEnergy: View {
     let source: SystemReadings.Power
     var timeline = SensorTimeline()
     @State var historical = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+
+    /// With its sign, because the direction is half of the reading.
+    static func amount(_ watts: Double) -> String {
+        let sign = watts < 0 ? "−" : watts > 0 ? "+" : ""
+        return sign + (abs(watts) < 0.1 && watts != 0 ? "<" + OrbitFormat.current.number(0.1, digits: 1) : SystemText.one(abs(watts)))
+    }
+    static func direction(_ watts: Double) -> String {
+        watts < 0 ? orbitText("Pilden alınan güç", "Power from battery") :
+            watts > 0 ? orbitText("Pile giden güç", "Power into battery") : orbitText("Pil kullanılmıyor", "Battery idle")
+    }
+    /// The same scale on both sides of zero, in steps of 50 watts.
+    static func bound(_ watts: Double, _ peak: Double = 0) -> Double { max(50, ceil(max(peak, abs(watts)) / 50) * 50) }
+
+    private var watts: Double? { source.netWatts.flatMap { $0.isFinite ? $0 : nil } }
+    private func show(_ history: Bool) {
+        withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.motion(.change, reduced: reduced)) { historical = history }
+    }
+
     var body: some View {
         let p = SystemPalette(scheme)
         // Temperatures share these readings and keep five minutes of them.
         let timeline = self.timeline.recent(60)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(orbitText("Pil gücü", "Battery power")).font(.system(size: 16, weight: .bold))
-                Spacer(minLength: 3)
-                if source.netWatts != nil {
-                    SystemSegments(left: orbitText("Şimdi", "Now"), right: orbitText("Son dakika", "Last minute"),
-                                   second: $historical).frame(width: 158)
-                }
-            }
-            if let watts = source.netWatts, watts.isFinite {
-                let peak = historical ? timeline.points.compactMap { $0.values["watts"].map(abs) }.max() ?? 0 : 0
-                let bound = max(50, ceil(max(peak, abs(watts)) / 50) * 50)
-                let tint = watts < 0 ? p.warm : p.mint
-                // At zero nothing flows, which is no success either.
-                let tone = watts == 0 ? p.sub : tint
-                let direction = watts < 0 ? orbitText("Pilden alınan güç", "Power from battery") :
-                    watts > 0 ? orbitText("Pile giden güç", "Power into battery") : orbitText("Pil kullanılmıyor", "Battery idle")
-                let sign = watts < 0 ? "−" : watts > 0 ? "+" : ""
-                let amount = abs(watts) < 0.1 && watts != 0 ? "<" + OrbitFormat.current.number(0.1, digits: 1) :
-                    SystemText.one(abs(watts))
-                HStack {
-                    Text("\(sign)\(amount) W").font(.system(size: 31, weight: .bold)).monospacedDigit()
-                    Spacer(minLength: 4)
-                    Text(direction).font(.system(size: 14, weight: .medium)).foregroundStyle(tone)
-                }
-                if historical {
-                    HStack(spacing: 4) {
-                        VStack(alignment: .trailing, spacing: 0) {
-                            Text("+\(Int(bound))")
-                            Spacer(minLength: 0)
-                            Text("0 W")
-                            Spacer(minLength: 0)
-                            Text("−\(Int(bound))")
-                        }.font(.system(size: 11, weight: .medium)).foregroundStyle(p.sub)
-                        SystemHistory(timeline: timeline, key: "watts", tint: tint, scale: bound, centered: true)
-                    }.frame(height: 49)
-                } else {
-                    GeometryReader { proxy in
-                        let w = proxy.size.width / 2
-                        let value = watts / bound * w
-                        ZStack {
-                            Capsule().fill(p.plate).frame(height: 12)
-                            Capsule().fill(tint).frame(width: abs(value), height: 12).offset(x: value / 2)
-                            Capsule().fill(p.text).frame(width: 2)
+        Arriving(ready: watts != nil) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(orbitText("Pil gücü", "Battery power")).cardText(.label, p.sub)
+                    if let watts {
+                        CardNumber(run: run, value: watts, unit: "W", color: p.text, quiet: p.sub) { Self.amount($0) }
+                            .accessibilityElement(children: .ignore).accessibilityLabel(Self.amount(watts) + " W")
+                    } else {
+                        Text(source.hasBattery == false ? orbitText("Bu Mac’te pil yok", "This Mac has no battery") : orbitText("Pil gücü ölçülemedi", "Battery power unavailable"))
+                            .cardText(.title, p.text).frame(height: 44)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) {
+                        if let watts {
+                            VStack(alignment: .trailing, spacing: 9) {
+                                CardSegments(options: [false, true], selection: historical,
+                                             title: { $0 ? orbitText("Son dakika", "Last minute") : orbitText("Şimdi", "Now") }) { show($0) }
+                                Text(Self.direction(watts)).cardText(.note, p.sub)
+                            }.padding(.top, 3)
                         }
-                    }.frame(height: 23).animation(reduced ? nil : .easeOut(duration: 0.16), value: watts)
-                    HStack {
-                        Text("−\(Int(bound)) W")
-                        Spacer()
-                        Text("0 W")
-                        Spacer()
-                        Text("+\(Int(bound)) W")
-                    }.font(.system(size: 12, weight: .semibold)).foregroundStyle(p.sub)
-                }
-            } else if source.hasBattery == false {
-                Text(orbitText("Bu Mac’te pil yok", "This Mac has no battery")).font(.system(size: 17, weight: .semibold)).frame(height: 24).padding(.top, 14)
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.slash").font(.system(size: 15, weight: .semibold)).accessibilityHidden(true)
-                    Text(orbitText("Pil gücü ölçülemedi", "Battery power unavailable")).font(.system(size: 17, weight: .semibold))
-                }.foregroundStyle(p.sub).frame(height: 24).padding(.top, 14)
-            }
-            Spacer(minLength: 0)
-        }.lineLimit(1).minimumScaleFactor(0.72).foregroundStyle(p.text).padding(3)
+                    }
+                if let watts {
+                    // Into the battery is the good way. Out of it is neither good nor bad.
+                    let tint = watts > 0 ? p.mint : p.lilac
+                    if historical {
+                        let bound = Self.bound(watts, timeline.points.compactMap { $0.values["watts"].map(abs) }.max() ?? 0)
+                        VStack(spacing: 4) {
+                            HeatTrace(timeline: timeline, key: "watts", mark: tint, run: run, band: .init(low: -bound, high: bound), zero: 0, pace: 0.18)
+                            HStack {
+                                if let span = SystemTrend.span(timeline, "watts") { Text(span).cardText(.note, p.faint) }
+                                Spacer(minLength: 8)
+                                Text("−\(Int(bound)) – +\(Int(bound)) W").cardText(.note, p.faint)
+                            }.frame(height: 15)
+                        }.padding(.top, 8).transition(.opacity)
+                    } else {
+                        let bound = Self.bound(watts)
+                        VStack(spacing: 8) {
+                            ZStack {
+                                Capsule().fill(p.plate)
+                                PowerBar(share: watts / bound, run: run).fill(tint).clipShape(Capsule()).animation(reduced ? nil : .brief(0.18), value: watts)
+                                Rectangle().fill(p.text).frame(width: 1, height: 16)
+                            }.frame(height: 8)
+                            HStack {
+                                Text("−\(Int(bound)) W")
+                                Spacer()
+                                Text("0")
+                                Spacer()
+                                Text("+\(Int(bound)) W")
+                            }.cardText(.note, p.faint).frame(height: 15)
+                        }.frame(maxHeight: .infinity, alignment: .bottom).transition(.opacity)
+                    }
+                } else { Spacer(minLength: 0) }
+            // The card already leaves 16 points around its content.
+            }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
+        }.foregroundStyle(p.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Grows from the middle to the side of its direction.
+    private struct PowerBar: Shape {
+        var share: Double, run: Double
+        var animatableData: AnimatablePair<Double, Double> {
+            get { .init(share, run) }
+            set { (share, run) = (newValue.first, newValue.second) }
+        }
+        func path(in rect: CGRect) -> Path {
+            let way = rect.width / 2 * min(1, max(-1, share)) * CardArrival.share(run)
+            return Path(CGRect(x: rect.midX + min(0, way), y: rect.minY, width: abs(way), height: rect.height))
+        }
     }
 }
