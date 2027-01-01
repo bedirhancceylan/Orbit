@@ -127,6 +127,20 @@ import XCTest
         }
     }
 
+    /// The menu offers to stop a card only while something on it goes on moving, and then also the way back.
+    func testTheMotionOfACardCanBePaused() {
+        let tile = Tile(PanelID.weather.record())
+        XCTAssertFalse(tile.canPauseMotion, "Nothing moves before there is a forecast")
+        tile.motionAvailable = true
+        XCTAssertTrue(tile.canPauseMotion)
+        tile.motionPaused = true
+        tile.motionAvailable = false
+        XCTAssertTrue(tile.canPauseMotion)
+        XCTAssertTrue(Tile(Record(kind: .speedTest)).canPauseMotion)
+        XCTAssertFalse(Tile(Record(kind: .calculator)).canPauseMotion)
+        XCTAssertFalse(Tile(Record(kind: .speedTest), preview: true).canPauseMotion)
+    }
+
     /// A line that overshoots would show a temperature that nobody forecast.
     func testTheLineStaysBetweenTwoHours() {
         for degrees in [[12, 14, 15, 15, 14, 13, 12, 12, 12, 12, 12], [-40, 40, -40, 40], [0, 0, 1, 30, 31, 31], [5]] {
