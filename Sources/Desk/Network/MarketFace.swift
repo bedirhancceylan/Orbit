@@ -189,6 +189,8 @@ struct MarketTrace: View {
     @State private var turn = 0.0
     @State private var start = 0.0
     @State private var memory = MarketDrawing.Memory()
+    /// How many prices came that were higher than all others on the card.
+    @State private var highs = 0
     @Environment(\.workStill) private var still
 
     /// The mark follows the pointer closely. What a key did is there at once.
@@ -202,7 +204,10 @@ struct MarketTrace: View {
                 }
             }
             .animation(Self.follow(still), value: chosen)
-            .onChange(of: plot.samples.map(\.price)) {
+            .overlay(alignment: .topLeading) {
+                if let last = plot.points.last { PeakRing(turn: Double(highs), goal: Double(highs), color: color).offset(x: last.x - PeakRing.side / 2, y: last.y - PeakRing.side / 2) }
+            }
+            .onChange(of: plot.samples.map(\.price)) { old, new in
                 // The new line starts from the one that is seen now, also in the middle of a change.
                 guard !still, let shown = memory.shown, shown.size == plot.size else {
                     former = []
@@ -211,7 +216,28 @@ struct MarketTrace: View {
                 former = plot.points.map { shown.height(at: $0.x) }
                 start = memory.turn
                 withAnimation(CardLook.motion(.arrive, reduced: false)) { turn += 1 }
+                guard plot.peaks, new.count != old.count || new.last != old.last else { return }
+                // It starts when the line has arrived.
+                withAnimation(CardLook.motion(.arrive, reduced: false)?.speed(0.5).delay(0.2)) { highs += 1 }
             }
+    }
+}
+
+/// A new price above all others lets the dot of now send out one ring.
+private struct PeakRing: View, Animatable {
+    static let side: CGFloat = 32
+    var turn: Double
+    let goal: Double
+    let color: Color
+    var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+    var body: some View {
+        // 1 when it leaves the dot, 0 when it is gone.
+        let left = min(1, max(0, goal - turn)), width = Self.side - 24 * CGFloat(left)
+        Circle().strokeBorder(color, lineWidth: 1.5).frame(width: width, height: width).frame(width: Self.side, height: Self.side)
+            .opacity(left).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
