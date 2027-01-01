@@ -2,8 +2,11 @@
 """Tries the cards of Orbit with real key events on a disposable GitHub Mac and reads after every step
 which control has the keyboard. The desk is invented, nothing is connected to an account.
 
-keys.py prove TAG       one minute with a published release: do clicks and keys arrive at all?
-keys.py try APP [NAME]  every card, or only the ones whose name begins with NAME
+keys.py prove TAG       one minute with a published release: do clicks and keys arrive at all, and which click brings the
+                        keys to a card? The ways are only written down, they do not stop the run.
+keys.py try APP [NAME]  the same ways as a check, then every card, or only the ones whose name begins with NAME
+
+Two things are told apart: who gets the keys (a letter lands in TextEdit or it does not) and which control is marked.
 
 Writes results.md, results.tsv, steps.log and a picture after every check to $ORBIT_MEASURE.
 Ends with an error if something differs, but only after the last card."""
@@ -29,25 +32,31 @@ class Table:
         self.rows = []
 
     def add(self, card, step, expected, found, ok):
-        self.rows.append((card, step, expected, found, bool(ok)))
-        print(f"{'ok  ' if ok else 'NOT '} {card} · {step} · expected {expected} · found {found}", flush=True)
+        """`ok` is None for something that is only written down."""
+        ok = None if ok is None else bool(ok)
+        self.rows.append((card, step, expected, found, ok))
+        print(f"{'info' if ok is None else 'ok  ' if ok else 'NOT '} {card} · {step} · expected {expected} · found {found}", flush=True)
 
     @property
     def wrong(self):
-        return [row for row in self.rows if not row[4]]
+        return [row for row in self.rows if row[4] is False]
+
+    @property
+    def checks(self):
+        return [row for row in self.rows if row[4] is not None]
 
     def markdown(self):
         def cell(text):
             return str(text).replace("|", "¦").replace("\n", " ")
-        lines = [f"{len(self.rows) - len(self.wrong)} of {len(self.rows)} as expected", "", "| | card | step | expected | found |", "|---|---|---|---|---|"]
-        return "\n".join(lines + ["| " + " | ".join(["✓" if row[4] else "✗"] + [cell(part) for part in row[:4]]) + " |" for row in self.rows]) + "\n"
+        lines = [f"{len(self.checks) - len(self.wrong)} of {len(self.checks)} as expected", "", "| | card | step | expected | found |", "|---|---|---|---|---|"]
+        return "\n".join(lines + ["| " + " | ".join(["·" if row[4] is None else "✓" if row[4] else "✗"] + [cell(part) for part in row[:4]]) + " |" for row in self.rows]) + "\n"
 
     def write(self, folder):
         with open(os.path.join(folder, "results.md"), "w", encoding="utf-8") as file:
             file.write(self.markdown())
         with open(os.path.join(folder, "results.tsv"), "w", encoding="utf-8") as file:
             for row in self.rows:
-                file.write("\t".join([*(re.sub(r"\s+", " ", str(part)) for part in row[:4]), "ok" if row[4] else "not ok"]) + "\n")
+                file.write("\t".join([*(re.sub(r"\s+", " ", str(part)) for part in row[:4]), "info" if row[4] is None else "ok" if row[4] else "not ok"]) + "\n")
 
 
 class Stop(Exception):
@@ -117,6 +126,42 @@ def seed(desk):
         json.dump(desk, file, ensure_ascii=False)
 
 
+class Typist:
+    """TextEdit in front, where somebody types while the cards lie on the desktop behind it."""
+    BOX = (60, 90, 480, 320)
+
+    def __init__(self):
+        os.makedirs(FILES, exist_ok=True)
+        path = os.path.join(FILES, "Yazi.txt")
+        with open(path, "w", encoding="utf-8") as file:
+            file.write("Orbit ")
+        run("open", "-e", path)
+        end = time.time() + 20
+        while time.time() < end:
+            self.process = (run("pgrep", "-x", "TextEdit").split() or ["0"])[0]
+            if self.process != "0" and tool("text", self.process).get("there"):
+                break
+            time.sleep(0.5)
+        tool("place", self.process, *self.BOX)
+        time.sleep(0.5)
+
+    def text(self):
+        return tool("text", self.process).get("text", "")
+
+    def front(self):
+        """A click into the text, as somebody does who goes on writing."""
+        x, y, w, h = self.BOX
+        tool("click", x + w // 2, y + h // 2, x + w // 2, y + h // 2)
+        time.sleep(0.3)
+
+    def hears(self):
+        """Types a letter. True if it landed here and not in a card."""
+        before = self.text()
+        tool("type", "k")
+        time.sleep(0.25)
+        return self.text() != before
+
+
 # One card and what a person does with it.
 
 def words(row):
@@ -128,8 +173,8 @@ def says(row, pattern):
 
 
 class Card:
-    def __init__(self, name, table, out):
-        self.name, self.table, self.out = name, table, out
+    def __init__(self, name, table, out, typist=None, look=False):
+        self.name, self.table, self.out, self.typist, self.look = name, table, out, typist, look
         self.lost = None
         self.process, self.box, self.pictures, self.log = "0", (0, 0, 0, 0), 0, open(os.path.join(out, "steps.log"), "a", encoding="utf-8")
 
@@ -163,6 +208,9 @@ class Card:
         if ready and not self.wait(lambda: self.find(ready), 15):
             self.picture("not-ready", whole=True)
             raise Stop(f"{ready} did not appear")
+        if self.look:  # Nobody has come to the card, so nothing on it may look as if Space would press it.
+            row = self.focus()
+            self.table.add(self.name, "before anybody comes", "no control is marked", self.tell(row), not words(row))
 
     def picture(self, name, whole=False):
         self.pictures += 1
@@ -201,12 +249,31 @@ class Card:
 
     # Hands
 
-    def quiet(self):
-        """The empty rim at the top of every card. No control lies there, so the click only brings the card to the front."""
-        self.click(self.box[0] + self.box[2] // 2, self.box[1] + 6)
+    def empty(self):
+        """The place on the card that is farthest from every control. The button for the settings comes at the top when
+        the pointer is over the card, so that strip does not count."""
+        x, y, w, h = self.box
+        roles = ("AXButton", "AXMenuButton", "AXPopUpButton", "AXTextField", "AXTextArea", "AXSlider", "AXCheckBox", "AXRadioButton", "AXLink")
+        taken = [row for row in self.list() if row["role"] in roles and row["w"] < w - 4] + [{"x": x + w // 2 - 50, "y": y, "w": 100, "h": 32}]
+
+        def far(point):
+            return min(max(row["x"] - point[0], point[0] - row["x"] - row["w"], row["y"] - point[1], point[1] - row["y"] - row["h"]) for row in taken)
+        places = [(x + w * i // 24, y + h * j // 24) for i in range(2, 23) for j in range(2, 23)]
+        return max(places, key=lambda point: (min(far(point), 40), -abs(point[0] - x - w // 2) - abs(point[1] - y - h // 2)))
+
+    def quiet(self, step="a click on a quiet place"):
+        """Brings the card to the front as a person does, and says who has the keys then."""
+        if self.typist:
+            self.typist.front()
+        place = self.empty()
+        self.click(*place)
         time.sleep(0.4)
         row = self.focus()
-        self.note(f"click on a quiet place, the card has the keys: {row.get('key')}, keyboard on {self.tell(row)}")
+        self.note(f"{step} at {place[0] - self.box[0]},{place[1] - self.box[1]}, accessibility calls the card key: {row.get('key')}, marked: {self.tell(row)}")
+        if self.typist:
+            gone = not self.typist.hears()
+            self.table.add(self.name, step, "the card has the keys, no control is marked",
+                           ("the card has the keys, " if gone else "TextEdit still has the keys, ") + self.tell(self.focus()), gone and not words(row))
         return row
 
     def click(self, x, y):
@@ -306,7 +373,7 @@ def reading(card):
 
 
 def shelf_files():
-    shutil.rmtree(FILES, ignore_errors=True)
+    shutil.rmtree(os.path.join(FILES, "Ders"), ignore_errors=True)
     os.makedirs(os.path.join(FILES, "Ders"))
     paths = [os.path.join(FILES, f"Deneme {number}.txt") for number in (1, 2, 3)]
     for path in paths + [os.path.join(FILES, "Ders", "Not.txt")]:
@@ -338,6 +405,75 @@ def shelf(card):
     gone = card.wait(lambda: not card.find(UNDO), 75)
     card.table.add(card.name, "nobody presses Geri al", "gone after about 60 s", f"{'gone' if gone else 'still there'} after {time.time() - waited:.0f} s", gone and time.time() - waited > 45)
     card.expect("the message has left", "Dosya ekle", ADD_FILE)
+
+
+def ways(card, navigation_on, check):
+    """Every way to a card that a person may try, and what Tab, Space and Esc do after it."""
+    kind, typist = "navigation on" if navigation_on else "navigation off", card.typist
+
+    def told(step, expected, found, ok):
+        # Without keyboard navigation nothing is expected, the finding is only written down.
+        card.table.add(card.name, f"{kind}: {step}", expected if check and navigation_on else "–", found, ok if check and navigation_on else None)
+    card.open(layout("stopwatch"), ready=START)
+    typist.front()
+    row = card.focus()
+    told("before any click", "no control is marked", card.tell(row), not words(row))
+    for name in ("the quiet middle", "the left rim", "a button"):
+        typist.front()
+        if not typist.hears():
+            raise Stop("a click into TextEdit does not bring the keys back to it")
+        if name == "a button":
+            button = card.find(f"{START}|{PAUSE}|{RESUME}", ("AXButton",))
+            place = (button["x"] + button["w"] // 2, button["y"] + button["h"] // 2) if button else None
+        else:
+            place = card.empty() if name == "the quiet middle" else (card.box[0] + 5, card.box[1] + card.box[3] // 2)
+        if not place:
+            raise Stop("the stopwatch has no button")
+        card.click(*place)
+        time.sleep(0.4)
+        first = card.focus()
+        gone = not typist.hears()
+        card.press(TAB)
+        time.sleep(0.25)
+        second, before = card.focus(), buttons(card, [START, PAUSE, RESUME])
+        card.press(SPACE)
+        time.sleep(0.4)
+        works = buttons(card, [START, PAUSE, RESUME]) != before
+        told(f"click on {name}", "keys in the card, nothing marked, Tab marks a control, Space presses it",
+             f"keys {'in the card' if gone else 'in TextEdit'}, marked {words(first) or 'nothing'}, after Tab {words(second) or 'nothing'}, Space {'works' if works else 'does nothing'}"
+             f" (accessibility calls the card key: {first.get('key')})", gone and not words(first) and words(second) and works)
+        card.picture(f"{kind} {name}")
+    card.press(ESCAPE)
+    time.sleep(0.4)
+    row, back = card.focus(), typist.hears()
+    told("Esc", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row))
+    card.click(*card.empty())
+    card.press(TAB)
+    typist.front()
+    row, back = card.focus(), typist.hears()
+    told("click into TextEdit after Tab", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row))
+    x, y = card.empty()
+    tool("drag", x, y, x + 70, y + 20)
+    time.sleep(0.6)
+    back = typist.hears()
+    told("the card was moved", "keys in TextEdit", "keys in TextEdit" if back else "keys not in TextEdit", back)
+
+
+def field(card, navigation_on):
+    """Typing into a card after a click on its plus, only written down."""
+    card.open(layout("reading", options={"workItems": json.dumps(LINKS)}), ready=ADD_LINK)
+    card.typist.front()
+    row, before = card.find(ADD_LINK, ("AXButton",)), card.typist.text()
+    if not row:
+        raise Stop("no plus on the reading list")
+    card.click(row["x"] + row["w"] // 2, row["y"] + row["h"] // 2)
+    time.sleep(0.6)
+    tool("type", "https")
+    time.sleep(0.4)
+    typed = next((words(row) for row in card.list() if row["role"] == "AXTextField"), "no field")
+    leaked = card.typist.text()[len(before):]
+    card.table.add(card.name, f"navigation {'on' if navigation_on else 'off'}: typing after a click on the plus", "–", f"field “{typed[:40]}”, TextEdit got “{leaked}”", None)
+    card.picture("field")
 
 
 START, PAUSE, RESUME, RESET = "^(Başlat|Start)$", "^(Duraklat|Pause)$", "^(Sürdür|Resume)$", "^(Sıfırla|Reset)$"
@@ -498,8 +634,8 @@ CARDS = [("study", study), ("stopwatch", stopwatch), ("reading", reading), ("pro
          ("command", command), ("message", message), ("website", website), ("shelf", shelf)]
 
 
-def go(name, work, table, out):
-    began, card = time.time(), Card(name, table, out)
+def go(name, work, table, out, typist=None, look=False):
+    began, card = time.time(), Card(name, table, out, typist, look)
     try:
         work(card)
     except Stop as reason:
@@ -518,19 +654,27 @@ def install(source):
 
 def prove(tag, table, out):
     def work(card):
+        """Mouse and keys arrive somewhere. Without that no other row means anything."""
+        card.typist.front()
+        heard = card.typist.hears()
+        table.add(card.name, "a letter typed into TextEdit", "it arrives", "it arrives" if heard else "nothing arrives", heard)
         card.open(layout("stopwatch"), ready=START)
-        card.quiet()
-        card.reach(START, "Başlat")
-        card.tap("Space on Başlat", "Duraklat", PAUSE)
-        row = card.find(PAUSE, ("AXButton",))
+        row = card.find(START, ("AXButton",))
+        if not row:
+            raise Stop("no such button")
         card.click(row["x"] + row["w"] // 2, row["y"] + row["h"] // 2)
-        found = card.wait(lambda: card.find(RESUME), 3)
-        table.add(card.name, "a click on Duraklat", "Sürdür", "Sürdür" if found else buttons(card, [START, PAUSE, RESUME]), found)
+        found = card.wait(lambda: card.find(PAUSE), 3)
+        table.add(card.name, "a click on Başlat", "Duraklat", buttons(card, [START, PAUSE, RESUME]), found)
     run("curl", "-fsSL", "-o", "/tmp/orbit.zip", f"https://github.com/bedirhancceylan/Orbit/releases/download/{tag}/Orbit-macOS.zip", check=True)
     run("ditto", "-x", "-k", "/tmp/orbit.zip", "/tmp/release", check=True)
     install("/tmp/release/Orbit.app")
     hosts(QUIET)
-    go("prove", work, table, out)
+    typist = Typist()
+    go("prove", work, table, out, typist)
+    for on in (True, False):
+        navigation(on)
+        go("ways", lambda card: ways(card, on, check=False), table, out, typist)
+    go("ways", lambda card: field(card, False), table, out, typist)
 
 
 def main(words_):
@@ -557,16 +701,23 @@ def main(words_):
         else:
             install(words_[1])
             hosts(QUIET)
+            typist = Typist()
             wanted = words_[2] if len(words_) > 2 else ""
+            if "ways".startswith(wanted):
+                go("ways", lambda card: ways(card, True, check=True), table, out, typist)
+                go("ways", lambda card: field(card, True), table, out, typist)
             for name, work in CARDS:
                 if name.startswith(wanted):
-                    go(name, work, table, out)
+                    go(name, work, table, out, typist, look=True)
             if "mouse".startswith(wanted):
                 off = navigation(False)
                 table.add("the Mac", "keyboard navigation for the mouse", "off", "off" if off else "on", off)
+                go("ways", lambda card: ways(card, False, check=True), table, out, typist)
+                go("ways", lambda card: field(card, False), table, out, typist)
                 go("mouse", mouse, table, out)
     finally:
         run("pkill", "-x", "Orbit")
+        run("pkill", "-x", "TextEdit")
         hosts()
         run("defaults", "delete", "-g", "AppleKeyboardUIMode")
         shutil.rmtree(FILES, ignore_errors=True)
@@ -575,8 +726,8 @@ def main(words_):
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
                 file.write(f"## Keys, {words_[0]}\n\n{table.markdown()}\n")
-    if table.wrong or len(table.rows) < 4:
-        sys.exit(f"{len(table.wrong)} of {len(table.rows)} differ.")
+    if table.wrong or len(table.checks) < 4:
+        sys.exit(f"{len(table.wrong)} of {len(table.checks)} differ.")
 
 
 if __name__ == "__main__":

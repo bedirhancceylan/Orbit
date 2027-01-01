@@ -90,8 +90,14 @@ final class DeskPanel: NSPanel {
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !KeyReturn.running }
     override var canBecomeMain: Bool { false }
+    /// Keyboard navigation of macOS. A test sets its own.
+    static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
+    /// Somebody has clicked this card or brought the keys to it since it came on the screen.
+    private var visited=false
+    /// Taken only so that Esc can cancel a drag.
+    private var borrowed=false
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -110,6 +116,7 @@ final class DeskPanel: NSPanel {
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         level = Self.desktopLevel
+        NotificationCenter.default.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
@@ -131,8 +138,10 @@ final class DeskPanel: NSPanel {
         }
         orderFrontRegardless()
         updateShadow()
+        if !visited,!isKeyWindow,Self.navigation() {makeFirstResponder(nil)}
     }
     func conceal() {
+        visited=false
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -295,6 +304,8 @@ final class DeskPanel: NSPanel {
         groupMove=nil;press=nil;moving=false
         group?.finish(commit:commit)
         desk?.resumeReflow()
+        if DeskKeys.giveBack(borrowed:borrowed,key:isKeyWindow,active:NSApp.isActive) {KeyReturn.run()}
+        borrowed=false
     }
 
     func cancelDrag() {
@@ -322,10 +333,49 @@ final class DeskPanel: NSPanel {
         return inputAreas.allObjects.contains{$0.window === self && $0.contains(point,scroll:scroll)}
     }
 
+    /// A click brings the keys along, so Tab goes on from here. Orbit stays behind the app in front. No control is
+    /// marked before Tab, so a Space that was meant for the other app presses nothing.
+    private func takeKeys() {
+        visited=true
+        guard DeskKeys.take(navigation:Self.navigation(),key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return}
+        makeKey()
+        if !(firstResponder is NSText) {makeFirstResponder(nil)}
+    }
+    /// Esc gives them back when nothing on the card needs it.
+    private func giveKeysBack()->Bool {
+        guard DeskKeys.giveBack(navigation:Self.navigation(),key:isKeyWindow,active:NSApp.isActive) else{return false}
+        makeFirstResponder(nil)
+        KeyReturn.run()
+        return true
+    }
+
+    override func becomeKey() {
+        visited=true
+        super.becomeKey()
+    }
+    /// AppKit offers the first control of a new window the focus. On a desk of cards that marked one on every card,
+    /// although Space would not have pressed any of them.
+    @discardableResult override func makeFirstResponder(_ responder:NSResponder?)->Bool {
+        if responder != nil,DeskKeys.refuse(navigation:Self.navigation(),visited:visited) {return false}
+        return super.makeFirstResponder(responder)
+    }
+    /// The next key window is known only after this one has let go.
+    @objc private func keysMoved() {
+        DispatchQueue.main.async {[weak self] in self?.unmark()}
+    }
+    /// The keys went to another app, another card or the catalog, so no control of this one is marked any more. A
+    /// popover, a menu or a question of the card takes them only for a while. A text that is half written stays open.
+    private func unmark() {
+        guard !isKeyWindow,firstResponder !== self,!(firstResponder is NSText) else{return}
+        let other=NSApp.keyWindow
+        if other==nil || other is DeskPanel || other===desk?.window {makeFirstResponder(nil)}
+    }
+
     /// Native menus can start a nested tracking loop on mouse-down. Keep the
     /// original up available to that loop. If it wasn't consumed, forward it
     /// to the same SwiftUI view immediately, exactly once.
     private func click(_ down:NSEvent,_ up:NSEvent) {
+        takeKeys()
         NSApp.postEvent(up,atStart:true)
         super.sendEvent(down)
         // AppKit copies posted events and rounds their timestamps to nanoseconds.
@@ -364,7 +414,7 @@ final class DeskPanel: NSPanel {
             moving=true
             desk?.iconProtection.refresh()
             groupMove=GroupMove(source:self,grab:grab)
-            if !isKeyWindow {makeKey()}
+            if !isKeyWindow {borrowed=true;makeKey()}
             moveFrame()
             if !up {
                 let link=displayLink(target:self,selector:#selector(moveFrame))
@@ -430,6 +480,7 @@ final class DeskPanel: NSPanel {
                event.modifierFlags.intersection([.command,.shift,.option]).isEmpty,
                let slider=slider(at:event.locationInWindow) {
                 trackingSlider=slider;ownsSliderGesture=true
+                takeKeys()
                 slider.mouseDown(with:event)
                 return
             }
@@ -440,13 +491,18 @@ final class DeskPanel: NSPanel {
                 grab=event.locationInWindow
                 return
             }
+            if event.type == .leftMouseDown {takeKeys()}
         default: break
         }
         super.sendEvent(event)
     }
 
     /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {}
+    override func cancelOperation(_ sender:Any?) {_=giveKeysBack()}
+    override func keyDown(with event:NSEvent) {
+        if event.keyCode==53,giveKeysBack() {return}
+        super.keyDown(with:event)
+    }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {

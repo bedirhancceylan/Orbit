@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 
 // The hands and the eyes of keys.py. For a disposable Mac only.
-// state | mode | start APP | card PID | click X Y AWAYX AWAYY | tap CODE [shift] | hold CODE SECONDS | type TEXT |
-// focus PID X Y W H | list PID X Y W H. X Y W H is the card on the screen. Every answer is one line of JSON.
+// state | mode | start APP | card PID | click X Y AWAYX AWAYY | drag X Y X Y | tap CODE [shift] | hold CODE SECONDS | type TEXT |
+// focus PID X Y W H | list PID X Y W H | place PID X Y W H | text PID
+// X Y W H is the card on the screen, for place the wanted window. Every answer is one line of JSON.
 let words = CommandLine.arguments
 func number(_ place: Int) -> Double { words.count > place ? Double(words[place]) ?? 0 : 0 }
 func answer(_ value: Any) {
@@ -82,7 +83,8 @@ func target() -> (app: AXUIElement, card: CGRect) {
 
 switch words.count > 1 ? words[1] : "" {
 case "state":
-    answer(["sees": AXIsProcessTrusted(), "presses": CGPreflightPostEventAccess(), "navigation": NSApplication.shared.isFullKeyboardAccessEnabled])
+    answer(["sees": AXIsProcessTrusted(), "presses": CGPreflightPostEventAccess(), "navigation": NSApplication.shared.isFullKeyboardAccessEnabled,
+            "front": NSWorkspace.shared.frontmostApplication?.localizedName ?? ""])
 case "mode":
     // The largest plain mode up to 1920 x 1200. It stays for the session.
     let display = CGMainDisplayID()
@@ -124,6 +126,16 @@ case "click":
     post(mouse(.leftMouseUp, point), 70_000)
     // A pointer that stays over the card stops the time of its messages and lights its buttons.
     post(mouse(.mouseMoved, CGPoint(x: number(4), y: number(5))))
+    answer([:] as [String: Any])
+case "drag":
+    let from = CGPoint(x: number(2), y: number(3)), to = CGPoint(x: number(4), y: number(5))
+    post(mouse(.mouseMoved, from), 120_000)
+    post(mouse(.leftMouseDown, from), 70_000)
+    for step in 1...12 {
+        let share = Double(step) / 12
+        post(mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)), 30_000)
+    }
+    post(mouse(.leftMouseUp, to), 70_000)
     answer([:] as [String: Any])
 case "tap":
     let shift = words.count > 3 && words[3] == "shift"
@@ -176,6 +188,19 @@ case "focus":
     }
     row["key"] = element(app, kAXFocusedWindowAttribute).map { near(frame($0), card) } ?? false
     answer(row)
+case "place":
+    let (app, wanted) = target()
+    var point = wanted.origin, size = wanted.size, done = false
+    if let first = (value(app, kAXWindowsAttribute) as? [AXUIElement])?.first, let place = AXValueCreate(.cgPoint, &point), let extent = AXValueCreate(.cgSize, &size) {
+        AXUIElementSetAttributeValue(first, kAXSizeAttribute as CFString, extent)
+        done = AXUIElementSetAttributeValue(first, kAXPositionAttribute as CFString, place) == .success
+    }
+    answer(["done": done])
+case "text":
+    // What was typed into the other app.
+    var found: String?
+    walk(target().app) { if found == nil, text($0, kAXRoleAttribute) == kAXTextAreaRole { found = value($0, kAXValueAttribute) as? String ?? "" } }
+    answer(["there": found != nil, "text": found ?? ""])
 case "list":
     let (app, card) = target()
     var rows: [[String: Any]] = []
