@@ -44,6 +44,29 @@ public final class RowMotionTest {
     }
     private static void on(Runnable step)throws Exception{SwingUtilities.invokeAndWait(step);}
     private static List<Integer> full;
+    /** A key that somebody pressed, with what it does. */
+    private static final class Typed extends java.awt.event.KeyEvent implements ActiveEvent{
+        private final transient Runnable work;
+        Typed(Component source,Runnable work){super(source,KEY_TYPED,0,0,VK_UNDEFINED,'7');this.work=work;}
+        @Override public void dispatch(){work.run();}
+    }
+    /** The result of the calculator rolls when a button is pressed and stands at once for whoever types. */
+    private static void result()throws Exception{
+        var number=new ToolWork.Rolling(28,CardLook.TEXT);
+        on(()->{number.setPreferredSize(new Dimension(200,40));number.setText("= 12");desk=new Desk(number);picture(desk);number.setText("= 15");picture(desk);check(number.moving(),"rolls");});
+        Thread.sleep(350);
+        on(()->check(!number.moving(),"and comes to rest"));
+        Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new Typed(number,()->number.setText("= 7")));
+        on(()->{
+            check(number.getText().equals("= 7")&&!number.moving(),"what is typed stands at once");
+            card=(Tools.Card)Tools.create("calculator",new Properties(),()->{},false);var shown=ToolsTest.find(card,ToolWork.Rolling.class,null);
+            press("1",0);press("2",0);check(shown.getText().equals("= 12"),"counts along "+shown.getText());
+            // Half an expression is no mistake: the last result only steps back.
+            press("+",0);check(shown.getText().equals("= 12")&&shown.getForeground().equals(CardLook.QUIET),"waits for the next number "+shown.getText());
+            press("3",0);check(shown.getText().equals("= 15")&&shown.getForeground().equals(CardLook.TEXT),"goes on "+shown.getText());
+            press("+",0);press("=",0);check(shown.getText().equals(Ui.t("İşlemi kontrol et"))&&shown.getForeground().equals(CardLook.CRITICAL),"a mistake when it is asked for");Tools.dispose(card);
+        });
+    }
     private static int mint(int x,int y,int width,int height){
         var image=picture(desk);int count=0;
         for(int i=x;i<x+width;i++)for(int j=y;j<y+height;j++){var c=new Color(image.getRGB(i,j));if(c.getGreen()>170&&c.getRed()<170)count++;}
@@ -101,7 +124,7 @@ public final class RowMotionTest {
             check(!rows.moving(),"nothing runs on a closed card");
             open("files",new Properties(),true);check(plates().size()==4&&!rows.moving(),"an example stands still "+plates());Tools.dispose(card);
         });
-        finish();
-        System.out.println("Rows · one arrival, a gap that closes, a way back half way, search, less motion and examples passed");
+        finish();result();
+        System.out.println("Rows · one arrival, a gap that closes, a way back half way, search, less motion, examples, a finished task and a rolling result passed");
     }
 }
