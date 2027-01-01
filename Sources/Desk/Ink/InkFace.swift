@@ -489,8 +489,8 @@ private struct InkLimits:View {
     }
     var body:some View {
         let ticking=linked.contains{let s=session($0);return s.connected && (s.reading != nil || s.retryAt != nil)}
-        // Two vessels say their time in minutes. One limit alone and the wait for another try count seconds.
-        let seconds=tile.ringProviders.count != 2 || inspecting != nil || linked.contains{session($0).retryAt != nil}
+        // The limits say their time in minutes. Only the wait for another try counts seconds.
+        let seconds=linked.contains{session($0).retryAt != nil}
         return Group {
             if ticking {
                 // A new reading comes between two ticks, so the time is the one of this moment.
