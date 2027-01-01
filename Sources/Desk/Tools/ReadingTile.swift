@@ -14,6 +14,7 @@ struct ReadingTile: View {
     @State private var over: Bool
     /// Shows for a moment where a link stands that was just added or found.
     @State private var mark: String?
+    @State private var way = ReadingWay()
     @FocusState private var focus: String?
     /// The keyboard is on “Mark as read” of the link on top.
     @FocusState private var ending: Bool
@@ -40,7 +41,7 @@ struct ReadingTile: View {
             if let order = turn.order(entries) {
                 VStack(spacing: 4) {
                     line(entries.count).frame(height: 36)
-                    list(order.next, order.waiting).disabled(typing)
+                    Arriving(ready: true) { list(order.next, order.waiting, $0) }.disabled(typing)
                         .overlay(alignment: .top) {
                             if typing { WorkTypingHint(text: refused ?? hint, failed: refused != nil).transition(.opacity) }
                         }.workChange(typing)
@@ -84,17 +85,20 @@ struct ReadingTile: View {
 
     // MARK: The links
 
-    private func list(_ next: Entry, _ waiting: [Entry]) -> some View {
+    /// The link on top leads, the two places below it follow.
+    private func list(_ next: Entry, _ waiting: [Entry], _ run: Double) -> some View {
         VStack(spacing: 8) {
-            block(next, alone: waiting.isEmpty)
+            block(next, alone: waiting.isEmpty).fileArrival(run, 0, of: 3)
             if waiting.count == 1 {
-                row(waiting[0], tall: true).frame(height: 88)
+                row(waiting[0], tall: true).frame(height: 88).fileArrival(run, 1, of: 3)
             } else if !waiting.isEmpty {
                 ScrollViewReader { reader in
-                    WorkRows(items: waiting, height: 44, visible: 2, lined: true) { row($0, tall: false) }
+                    WorkRows(items: waiting, height: 44, visible: 2, lined: true) { entry in
+                        row(entry, tall: false).fileArrival(run, entry.id == waiting[0].id ? 1 : 2, of: 3).transition(passage(entry))
+                    }
                         .onChange(of: mark) { _, link in
                             guard let link else { return }
-                            withAnimation(still ? nil : .easeOut(duration: 0.18)) { reader.scrollTo(link) }
+                            withAnimation(CardLook.travel(reduced: still)) { reader.scrollTo(link) }
                         }
                         .onMoveCommand { way in
                             guard way == .up || way == .down, let index = waiting.firstIndex(where: { $0.id == focus }) else { return }
@@ -106,7 +110,10 @@ struct ReadingTile: View {
                         }
                 }
             }
-        }.workChange(waiting.map(\.id))
+        }.animation(CardLook.travel(reduced: still), value: waiting.map(\.id))
+    }
+    private func passage(_ entry: Entry) -> AnyTransition {
+        AnyTransition(ReadingPassage(way: way, link: entry.address)).animation(still ? nil : .linear(duration: CardArrival.length))
     }
     private func block(_ entry: Entry, alone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -114,7 +121,7 @@ struct ReadingTile: View {
                 WorkInputDrawing(kind: .reading, active: over, height: 72).padding(.top, 4)
                 Spacer(minLength: 0)
             }
-            ZStack { words(entry).id(entry.id).transition(.opacity) }
+            ZStack(alignment: .top) { words(entry).id(entry.id).transition(passage(entry)) }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
                 ReadingAction(title: orbitText("Aç", "Open"), symbol: "arrow.up.right", main: true, hint: orbitText("Tarayıcıda aç", "Open in browser")) { open(entry) }
@@ -126,9 +133,9 @@ struct ReadingTile: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity).frame(height: alone ? 248 : 152)
-        .background(WorkInk.violet.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(WorkInk.plate, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(mark == entry.id ? 1 : 0).allowsHitTesting(false) }
-        .workChange(entry.id).workChange(mark)
+        .animation(CardLook.travel(reduced: still), value: entry.id).workChange(mark)
         .workCommands(commands(entry))
     }
     private func words(_ entry: Entry) -> some View {
@@ -136,10 +143,10 @@ struct ReadingTile: View {
             HStack(spacing: 0) {
                 Text(turn.opened == entry.address ? orbitText("Açıldı", "Opened") : orbitText("Sırada", "Up next")).fixedSize()
                 if !entry.detail.isEmpty { Text(verbatim: " · " + entry.detail).truncationMode(.middle) }
-            }.workType(13, WorkInk.violet, minimum: 1).frame(height: 17).workReading(turn.opened, numeric: false)
+            }.workType(13, WorkInk.gray, minimum: 1).frame(height: 17).workReading(turn.opened, numeric: false)
             Button { open(entry) } label: {
-                Text(verbatim: entry.headline).font(.system(size: 28, weight: .semibold)).tracking(-0.7).foregroundStyle(WorkInk.white)
-                    .lineLimit(2).multilineTextAlignment(.leading)
+                ReadingWords(text: entry.headline, ink: WorkInk.white)
+                    .font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).lineLimit(2).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
             }
             .buttonStyle(ClockPressure()).disabled(entry.url == nil).frame(height: 70).help(entry.address)
@@ -165,12 +172,17 @@ struct ReadingTile: View {
         }
         // The way back to a link that was just read stays open.
         if notice?.tone == .bad { notice = nil }
+        way.read = nil
         turn.open(entry.address)
     }
     private func read(_ entry: Entry, keyboard: Bool = false) {
         guard !tile.isPreview, let rest = turn.read(entry.address, in: tile.workItems) else { return }
+        way.read = entry.address
         tile.workItems = rest.items
-        notice = .undo(orbitText("Okundu", "Marked as read"), keyboard: keyboard) { tile.workItems = turn.restore(rest.removal, in: tile.workItems) }
+        notice = .undo(orbitText("Okundu", "Marked as read"), keyboard: keyboard) {
+            way.read = nil
+            tile.workItems = turn.restore(rest.removal, in: tile.workItems)
+        }
     }
     private func startTyping() {
         guard !tile.isPreview else { return }
@@ -206,7 +218,63 @@ struct ReadingTile: View {
     }
 }
 
-/// A capsule that shares the width of the block. WorkButton is as wide as its words.
+/// How one link follows another. One that was read gets a line through its words and leaves, any other one only steps
+/// aside. The next one comes up as soon as the place is free.
+enum ReadingStep {
+    /// `way` runs from -1 over 0, where the link stands on the card, to 1, where it has left.
+    nonisolated static func look(_ way: Double, read: Bool) -> (strike: Double, opacity: Double, shift: Double) {
+        func share(_ value: Double, _ start: Double, _ end: Double) -> Double { min(1, max(0, (value - start) / (end - start))) }
+        if way < 0 {
+            let left = 1 - share(1 + way, 0.5, 1), come = 1 - left * left * left
+            return (0, come, 14 * (1 - come))
+        }
+        return read ? (share(way, 0, 0.35), 1 - share(way, 0.3, 0.55), 0) : (0, 1 - share(way, 0, 0.3), 0)
+    }
+}
+/// Names the link that was just read. A view that leaves keeps its last picture, so it asks only when it moves.
+private final class ReadingWay { var read: String? }
+
+private struct ReadingPassage: Transition {
+    let way: ReadingWay
+    let link: String
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(ReadingMove(way: phase.value, read: phase == .didDisappear && way.read == link))
+    }
+}
+private struct ReadingMove: ViewModifier, Animatable {
+    var way: Double
+    let read: Bool
+    var animatableData: Double { get { way } set { way = newValue } }
+    func body(content: Content) -> some View {
+        let look = ReadingStep.look(way, read: read)
+        content.environment(\.readingStrike, look.strike).opacity(look.opacity).offset(y: look.shift)
+    }
+}
+private struct ReadingStrikeKey: EnvironmentKey { static let defaultValue = 0.0 }
+private extension EnvironmentValues {
+    /// How far the line through a title has come.
+    var readingStrike: Double {
+        get { self[ReadingStrikeKey.self] }
+        set { self[ReadingStrikeKey.self] = newValue }
+    }
+}
+/// The words of a title. The line that ends it lies on a second, clear copy, so it follows every line of the text.
+private struct ReadingWords: View {
+    let text: String
+    let ink: Color
+    @Environment(\.readingStrike) private var strike
+    var body: some View {
+        Text(verbatim: text).foregroundStyle(ink).opacity(1 - 0.4 * strike)
+            .overlay(alignment: .topLeading) {
+                if strike > 0 {
+                    Text(verbatim: text).strikethrough(true, color: ink).foregroundStyle(.clear)
+                        .mask(alignment: .leading) { Rectangle().scaleEffect(x: strike, anchor: .leading) }.accessibilityHidden(true)
+                }
+            }
+    }
+}
+
+/// Shares the width of the block. WorkButton is as wide as its words.
 private struct ReadingAction: View {
     let title: String
     let symbol: String
@@ -224,8 +292,8 @@ private struct ReadingAction: View {
                 if main { Image(systemName: symbol) }
             }.workType(13, main ? WorkInk.black : WorkInk.white, .semibold)
                 .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
-                .background(main ? WorkInk.ice : WorkInk.white.opacity(over ? 0.18 : 0.12), in: Capsule()).contentShape(Capsule())
-                .animation(still ? nil : .easeOut(duration: 0.12), value: over)
+                .background(main ? WorkInk.ice : WorkInk.white.opacity(over ? 0.16 : 0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous)).contentShape(Rectangle())
+                .animation(CardLook.motion(.press, reduced: still), value: over)
         }.buttonStyle(ClockPressure()).onHover { over = $0 }.help(hint).accessibilityLabel(title)
     }
 }
@@ -273,11 +341,11 @@ private struct ReadingRow: View {
         .workHover($over).workChange(marked).workCommands(commands).help(entry.address)
     }
     private func title(_ lines: Int) -> some View {
-        Text(verbatim: entry.headline).font(.system(size: 15, weight: .semibold)).foregroundStyle(WorkInk.white)
+        ReadingWords(text: entry.headline, ink: WorkInk.white).font(CardLook.Role.title.font)
             .lineLimit(lines).truncationMode(.tail).multilineTextAlignment(.leading)
     }
     private var site: some View {
-        Text(verbatim: entry.detail).font(.system(size: 12, weight: .medium)).foregroundStyle(WorkInk.gray).lineLimit(1).truncationMode(.middle)
+        Text(verbatim: entry.detail).font(CardLook.Role.note.font).foregroundStyle(WorkInk.gray).lineLimit(1).truncationMode(.middle)
     }
     /// Always there for Tab, but drawn only while someone is on the row. VoiceOver
     /// has the same command on the row itself.
