@@ -120,7 +120,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Dünya haritası · Ay evreleri**
 
-<img src="assets/screens/katalog-ornek-m096-tr.webp" width="320" alt="Yerel saat 14.05. İstanbul’da 17.05, Londra’da 14.05, New York’ta 09.05 ve Tokyo’da 23.05."> <img src="assets/screens/katalog-ornek-m097-tr.webp" width="320" alt="İstanbul’da son dördün, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay.">
+<img src="assets/screens/katalog-ornek-m096-tr.webp" width="320" alt="Yerel saat 14.05. İstanbul’da 17.05, Londra’da 14.05, New York’ta 09.05 ve Tokyo’da 23.05."> <img src="assets/screens/katalog-ornek-m097-tr.webp" width="320" alt="İstanbul’da küçülen şişkin ay, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay.">
 
 **Güneş saatleri · Bugünün Üçü · kitaplar**
 
@@ -378,7 +378,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **World Map · Moon Phases**
 
-<img src="assets/screens/katalog-ornek-m096-en.webp" width="320" alt="Local time 2:05 PM. 5:05 PM in Istanbul, 2:05 PM in London, 9:05 AM in New York and 11:05 PM in Tokyo."> <img src="assets/screens/katalog-ornek-m097-en.webp" width="320" alt="Istanbul, last quarter, 62.8 percent illuminated. New moon on January 7 and full moon on January 22.">
+<img src="assets/screens/katalog-ornek-m096-en.webp" width="320" alt="Local time 2:05 PM. 5:05 PM in Istanbul, 2:05 PM in London, 9:05 AM in New York and 11:05 PM in Tokyo."> <img src="assets/screens/katalog-ornek-m097-en.webp" width="320" alt="Istanbul, waning gibbous, 62.8 percent illuminated. New moon on January 7 and full moon on January 22.">
 
 **Sunrise & Sunset · Today’s Three · Books**
 

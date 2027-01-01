@@ -14,7 +14,7 @@
 
 ## Hareket hangi bilgiyi gösteriyor?
 
-<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da son dördün, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <img src="assets/screens/kart-gorunumu-m115.webp" width="320" alt="Metin Merceği · 47 kelime okundu. Altta Kopyala düğmesi var.">
+<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da küçülen şişkin ay, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <img src="assets/screens/kart-gorunumu-m115.webp" width="320" alt="Metin Merceği · 47 kelime okundu. Altta Kopyala düğmesi var.">
 
 **Metin Merceği** bir belgeyi okurken tarama çizgisi sayfanın üzerinden geçer. Örnekte 47 kelime okundu. **Ay evreleri** kartı hareketsizdir. İstanbul örneğinde Ay’ın %62,8’i aydınlık, sonraki dolunay 22 Ocak’ta.
 
@@ -240,7 +240,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Ay evreleri · Güneş saatleri**
 
-<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da son dördün, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <img src="assets/screens/kart-gorunumu-m098.webp" width="320" alt="Güneş saatleri · İstanbul’da gün doğumu 08.28, gün batımı 17.43. Gündüz 9 saat 15 dakika.">
+<img src="assets/screens/kart-gorunumu-m097.webp" width="320" alt="Ay evreleri · İstanbul’da küçülen şişkin ay, %62,8 aydınlık. 7 Ocak yeni ay, 22 Ocak dolunay."> <img src="assets/screens/kart-gorunumu-m098.webp" width="320" alt="Güneş saatleri · İstanbul’da gün doğumu 08.28, gün batımı 17.43. Gündüz 9 saat 15 dakika.">
 
 **Yıldızlar · Ayna**
 
