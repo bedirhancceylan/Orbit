@@ -192,7 +192,7 @@ struct ShelfPaletteLoader:View {
                         Button(orbitText("Tekrar dene","Try again")){attempt+=1}
                     }
                 }.foregroundStyle(.white).environment(\.colorScheme,.dark)
-            } else {ProgressView().controlSize(.small)}
+            } else {ProgressView().controlSize(.small).lateSign()}
         }.frame(width:320,height:168).clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
         .task(id:attempt) {
             preview=nil;problem=nil

@@ -205,7 +205,7 @@ struct ForecastSettings:View {
                             Button(orbitText("Bağlantıyı kes","Disconnect")){tile.disconnectForecast()}
                         }
                         Spacer()
-                        if feed.loading {ProgressView().controlSize(.small)}
+                        if feed.loading {ProgressView().controlSize(.small).lateSign()}
                         if !tile.isPreview || !same {
                             Button(action:{
                                 if same {feed.load(id,point.coordinates)}

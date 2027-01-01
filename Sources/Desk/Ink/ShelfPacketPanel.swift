@@ -16,7 +16,7 @@ struct ShelfPacketPanel:View {
         VStack(alignment:.leading,spacing:14) {
             if reading {
                 ProgressView(orbitText("Sayfalar hazırlanıyor…","Preparing pages…"))
-                    .frame(maxWidth:.infinity,minHeight:90)
+                    .lateSign().frame(maxWidth:.infinity,minHeight:90)
                 cancel
             } else if let saved {
                 Label(orbitText("PDF kaydedildi.","PDF saved."),systemImage:"checkmark.circle.fill")

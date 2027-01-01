@@ -125,7 +125,7 @@ struct PlaceBrowser: View {
     @ViewBuilder private var results: some View {
         let matches = rows
         if search.loading {
-            ProgressView(orbitText("Şehirler aranıyor…", "Searching cities…")).frame(maxWidth: .infinity)
+            ProgressView(orbitText("Şehirler aranıyor…", "Searching cities…")).lateSign().frame(maxWidth: .infinity)
         } else if let message = search.problem {
             VStack(spacing: 9) {
                 Image(systemName: "wifi.exclamationmark").font(.title)

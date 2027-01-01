@@ -217,7 +217,7 @@ struct PersonalPlayer: View {
             } else if player.link == .changing {
                 Spacer(minLength:0)
                 skip
-            } else { ProgressView().controlSize(.small) }
+            } else { ProgressView().controlSize(.small).lateSign() }
         }.frame(maxWidth:.infinity,alignment:.leading)
     }
 
@@ -226,7 +226,7 @@ struct PersonalPlayer: View {
         HStack(spacing:0) {
             button("backward.fill",orbitText("Önceki","Previous"),.back)
             Spacer(minLength:0)
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).lateSign()
             Spacer(minLength:0)
             button("forward.fill",orbitText("Sonraki","Next"),.next)
         }
