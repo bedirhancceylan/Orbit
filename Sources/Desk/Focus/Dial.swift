@@ -81,8 +81,6 @@ enum DialLayout {
         let middle = WidgetSize.wide.sheet.height - inset - control / 2
         return CGRect(x: inset + CGFloat(index) * (width + gap), y: middle - height / 2, width: width, height: height)
     }
-    /// The size of the time in points of the card. From a hundred minutes on it has more digits than room for the large size.
-    static func digits(_ text: String) -> CGFloat { text.count > 6 ? 29 : text.count > 5 ? 35 : 44 }
 }
 
 private struct DialReadout: View {
@@ -127,7 +125,7 @@ private struct DialReadout: View {
         let label = tile.durationAction
         return Button(action: edit) {
             HStack(spacing: 5) {
-                DialFigure(run: run, seconds: timer.remaining(at: now), running: timer.running, still: reduce || tile.isPreview)
+                CounterFigure(run: run, seconds: timer.remaining(at: now), running: timer.running, still: reduce || tile.isPreview, zoom: WidgetSize.sheetZoom)
                 ZStack {
                     Image(systemName: "pencil").font(.system(size: 11, weight: .medium))
                         .foregroundStyle(over == .duration || focused == .duration ? InkColor.hex(CardLook.text) : quiet)
@@ -249,11 +247,15 @@ private struct DialReadout: View {
 
 /// The time of the counter. It counts up while the card arrives, later only the digits that differ roll on, and each of
 /// the last ten seconds beats once.
-private struct DialFigure: View, Animatable {
+struct CounterFigure: View, Animatable {
+    /// Where the arrival of the card stands.
     var run: Double
     let seconds: Double
     let running: Bool
     let still: Bool
+    /// How much larger the card shows its sheet.
+    var zoom: CGFloat = 1
+    var color = InkColor.hex(CardLook.text)
     @State private var way = CardNumber.Way()
     var animatableData: Double {
         get { run }
@@ -263,9 +265,11 @@ private struct DialFigure: View, Animatable {
         let total = Int(ceil(seconds))
         return String(format: "%d:%02d", total / 60, total % 60)
     }
+    /// In points of the card. From a hundred minutes on a time has more digits than room for the large size.
+    nonisolated static func size(_ text: String) -> CGFloat { text.count > 6 ? 29 : text.count > 5 ? 35 : 44 }
 
     var body: some View {
-        let text = Self.text(seconds), size = DialLayout.sheet(DialLayout.digits(text)), beat = running ? SecondBeat.count(ceil(seconds)) : 0
+        let text = Self.text(seconds), size = Self.size(text) / zoom, beat = running ? SecondBeat.count(ceil(seconds)) : 0
         HStack(spacing: 0) {
             if run < 1 {
                 Text(Self.text(seconds * CardArrival.share(run))).transition(.identity)
@@ -274,7 +278,7 @@ private struct DialFigure: View, Animatable {
             }
         }
         .font(.system(size: size, weight: .medium)).tracking(size * CardLook.Role.hero.tracking / 44).monospacedDigit().lineLimit(1).fixedSize()
-        .foregroundStyle(InkColor.hex(CardLook.text))
+        .foregroundStyle(color)
         .modifier(SecondBeat(count: beat)).animation(beat > 0 ? CardLook.motion(.arrive, reduced: still) : nil, value: beat)
     }
 }
@@ -310,7 +314,7 @@ private struct DialClose: View {
     }
 }
 /// A check that draws itself once, for a counter that came to its end.
-private struct DoneCheck: View {
+struct DoneCheck: View {
     let tint: Color
     let still: Bool
     @State private var drawn = 0.0
