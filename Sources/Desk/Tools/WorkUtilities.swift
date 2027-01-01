@@ -157,6 +157,8 @@ struct WorkSecret:View {
     }
     static let lengths=8...32
     static func count(_ length:Int)->String {orbitText("\(length) karakter","\(length) characters")}
+    /// Between minus and plus there is room for about eleven letters. VoiceOver says the whole word.
+    static func label(_ length:Int)->String {orbitText("\(length) karakter","\(length) chars")}
     /// The password leads. Below it stands how long it is, and at the lower right the next step:
     /// generate one, then copy it.
     var body:some View {
@@ -192,7 +194,7 @@ struct WorkSecret:View {
             HStack(spacing:0) {
                 HStack(spacing:0) {
                     step("minus",orbitText("Kısalt","Shorter"),-1)
-                    Text(Self.count(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity)
+                    Text(Self.label(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity).accessibilityLabel(Self.count(length))
                     step("plus",orbitText("Uzat","Longer"),1)
                 }.frame(width:130,height:32).background(WorkInk.plate,in:Capsule())
                     // A held button repeats only if the press reaches it at once and does not wait for a drag of the card.
