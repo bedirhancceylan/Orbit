@@ -70,6 +70,8 @@ struct WorkConverter:View {
     @State private var base:Double?
     /// Each swap is half a circle.
     @State private var turns=0.0
+    /// The number that was just copied. The button says so for a moment.
+    @State private var copied:String?
     @FocusState private var typing:Bool
     @Environment(\.workStill) private var still
     init(tile:Tile,text:String="1") {
@@ -135,6 +137,7 @@ struct WorkConverter:View {
 
     var body:some View {
         let output=converted(to),plate=Self.plate(units),room=WidgetSize.width-2*CardLook.inset-plate-10
+        let done=copied != nil && copied==output?.full
         return Arriving(ready:true) {run in
             VStack(spacing:0) {
                 title
@@ -153,13 +156,18 @@ struct WorkConverter:View {
                 Spacer(minLength:0)
                 HStack {
                     Spacer(minLength:0)
-                    WorkButton(orbitText("Kopyala","Copy"),WorkInk.ice,symbol:"doc.on.doc",size:.regular) {
-                        if let output {workCopy(output.full)}
+                    WorkButton(WorkSecret.copyTitle(done ? true:nil),WorkInk.ice,symbol:done ? "checkmark":"doc.on.doc",size:.regular) {
+                        if let output {copied=workCopyConfirmed(output.full) ? output.full:nil}
                     }.disabled(output==nil)
                 }
             }
             // The name on top begins four points below its box.
         }.padding([.horizontal,.bottom],CardLook.inset-WidgetSize.inset)
+            .task(id:copied) {
+                guard copied != nil else{return}
+                do {try await Task.sleep(for:.seconds(1.7))} catch{return}
+                copied=nil
+            }
     }
     private var title:some View {
         WorkTitleMenu(title:WorkUnit.groupTitle(group),label:orbitText("Ölçü","Measurement"),detail:orbitText("Birim çevirici","Unit converter"),
