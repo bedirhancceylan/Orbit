@@ -230,7 +230,7 @@ struct SensorStorage: View {
                         return
                     }
                 } label: {
-                    Text(orbitText("Finder’da aç", "Show in Finder")).cardText(.label, p.onMint).frame(maxWidth: .infinity).frame(height: 36)
+                    Text(orbitText("Finder’da aç", "Open in Finder")).cardText(.label, p.onMint).frame(maxWidth: .infinity).frame(height: 36)
                         .background(p.mint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                 }
             }

@@ -457,7 +457,7 @@ struct SensorAudioChannel: View {
             Group {
                 if let percent { bar(percent, target) }
                 else if selected {
-                    Text(value.fixed ? orbitText("Düzey ayarlanamıyor", "Volume fixed") : SystemText.unavailable).cardText(.note, p.faint)
+                    Text(value.fixed ? orbitText("Ses denetimi yok", "No volume control") : SystemText.unavailable).cardText(.note, p.faint)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }.frame(height: VolumeWay.knob)

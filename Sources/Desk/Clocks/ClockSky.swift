@@ -180,7 +180,7 @@ extension ClockTile {
                                                   "Sunrise \(event(span.start)), sunset \(event(span.end))"))
                 VStack(spacing:0) {
                     skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),previous.map {shown.change(from:ClockSolarDisplay($0))})
-                        .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday")).skyPart(run,1,of:4)
+                        .help(orbitText("Düne göre fark","Change since yesterday")).skyPart(run,1,of:4)
                     if let day,let twilight {
                         skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start)).skyPart(run,2,of:4)
                         skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end)).skyPart(run,3,of:4)
