@@ -19,6 +19,7 @@ struct UpcomingFace: View {
         CampusSession.canRefresh(preview:tile.isPreview,visible:visible,idle:tile.desktop?.isDesktopIdle == true)
     }
     @ObservedObject private var session:CampusSession
+    @Environment(\.accessibilityReduceMotion) private var reduced
     init(tile:Tile) {
         self.tile = tile
         self.session = tile.campus
@@ -26,10 +27,12 @@ struct UpcomingFace: View {
     var body:some View {
         Group {
             if tile.isPreview {
-                face(.preview,at:CampusClock.date(2026,12,28,9,20))
+                face(.preview,at:CampusClock.date(2026,12,28,9,20),1)
             } else {
                 TimelineView(.everyMinute) { time in
-                    face(tile.campusAgenda,at:time.date)
+                    Arriving(ready:visible) { run in
+                        face(tile.campusAgenda,at:time.date,run).environment(\.campusRun,run)
+                    }
                 }
                 .task(id:live ? tile.campusAgenda.calendarID:nil) {
                     guard live,tile.campusAgenda.calendarID != nil else { return }
@@ -43,81 +46,108 @@ struct UpcomingFace: View {
                 .background(MeterVisibility(visible:$visible))
                 .onDisappear {visible=false}
             }
-        }.frame(width:252,height:252)
-            .buttonStyle(.plain)
+        }
+        // In the points of the card. The sheet of this panel is smaller and grows with the card.
+        .frame(width:WidgetSize.width,height:WidgetSize.square.height)
+        .scaleEffect(1/WidgetSize.sheetZoom).frame(width:WidgetSize.sheetWidth,height:WidgetSize.sheetWidth)
+        .buttonStyle(CardPress())
     }
-    private func face(_ agenda:CampusAgenda,at now:Date) -> some View {
+    private func face(_ agenda:CampusAgenda,at now:Date,_ run:Double) -> some View {
         // A hidden card can outlive an access grant. Guard the first frame before its refresh task runs.
         let granted = !tile.isPreview && agenda.calendarID != nil && CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
-        let items = agenda.visibleEvents(at:now,live:granted ? session.live : [])
-        let error = !tile.isPreview && (session.accessError != nil || session.badAgenda)
+        let live = granted ? session.live : []
+        let items = agenda.visibleEvents(at:now,live:live)
+        let line = CampusDayLine(agenda.events(live:live).filter { agenda.enabled.contains($0.kind) },at:now)
         return VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:7) {
-                Button {
-                    tile.options["orbitMode"] = nil
-                } label: {
-                    Image(systemName:"calendar")
-                        .font(.system(size:14,weight:.medium)).frame(width:24,height:26)
-                        .contentShape(Rectangle())
-                }.help(orbitText("Ay görünümüne dön","Back to month")).accessibilityLabel(orbitText("Ay görünümü","Month view"))
-                Text(orbitText("Sıradaki","Up next")).font(.system(size:15,weight:.semibold))
-                Spacer()
-                if error { Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(Metrics.amber).help(session.accessError ?? "") }
-                Button { tile.desktop?.show(tile) } label: {
-                    Image(systemName:"plus").font(.system(size:13,weight:.semibold))
-                        .frame(width:26,height:26).background(.white.opacity(0.12),in:Circle())
-                }.accessibilityLabel(orbitText("Etkinlik ekle","Add event"))
-            }.overlay(alignment:.bottomLeading) {
-                // Between the title and the first event, where nothing has to move.
-                if !tile.isPreview,!session.badAgenda,
-                   let copy = agenda.doubtful(Array(items.prefix(4)),at:now,failed:session.failedCopy) {
-                    CampusCopyButton(tile:tile,session:session,copy:copy,now:now,look:.line).offset(x:31,y:9)
-                }
-            }.padding(.bottom,9)
-            if !tile.isPreview && session.partialCalendar {
-                Text(orbitText("Kısmi takvim","Partial calendar")).font(.caption).foregroundStyle(Metrics.amber)
-            }
+            head(agenda,items,at:now)
             if let first = items.first {
                 Button { tile.desktop?.show(tile) } label: {
-                    VStack(alignment:.leading,spacing:3) {
-                        HStack(alignment:.firstTextBaseline,spacing:5) {
-                            Text(first.timeLeft(at:now))
-                                .readingChange(first.timeLeft(at:now), numbers: true)
-                                .font(.system(size:first.pastDue(at:now) ? 15:30,weight:.semibold,design:.rounded)).monospacedDigit()
-                                .lineLimit(1).minimumScaleFactor(0.72)
+                    VStack(alignment:.leading,spacing:0) {
+                        lead(first,at:now).id(first.id).transition(arrival).padding(.top,6)
+                        Spacer(minLength:0)
+                        if let line {
+                            CampusDayBand(line:line,now:line.place(now),run:run)
+                                .animation(CardLook.travel(reduced:reduced),value:line.place(now))
                             Spacer(minLength:0)
-                            Text(first.kind.label).font(.system(size:12,weight:.semibold)).lineLimit(1)
-                                .foregroundStyle(first.kind.accent).layoutPriority(1)
                         }
-                        Text(first.title).font(.system(size:14.5,weight:.semibold)).lineLimit(1)
-                        Text(first.kind == .homework ? first.deadlineStamp(at:now):detail(first)).font(.system(size:11.5,weight:.medium)).monospacedDigit()
-                            .lineLimit(1).opacity(0.74)
-                        Spacer(minLength:5)
-                        ForEach(Array(items.dropFirst().prefix(3))) { entry in
-                            Rectangle().fill(.white.opacity(0.11)).frame(height:0.7)
-                            HStack(spacing:6) {
-                                Circle().fill(entry.kind.accent).frame(width:6,height:6)
-                                Text(entry.title).font(.system(size:12.5,weight:.medium)).lineLimit(1)
-                                Spacer(minLength:1)
-                                Text(rowTime(entry,at:now)).font(.system(size:11.5,weight:.medium))
-                                    .monospacedDigit().opacity(0.8).lineLimit(1).fixedSize()
-                            }.frame(height:23)
-                        }
-                    }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+                        rows(items,at:now,run)
+                    }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).contentShape(Rectangle())
+                        // When the first entry is over, the next one takes its place and the others close the gap.
+                        .animation(CardLook.travel(reduced:reduced),value:items.prefix(4).map(\.id))
                 }.accessibilityElement(children:.combine)
-            } else {
-                Spacer()
-                VStack(spacing:10) {
-                    Image(systemName:error ? "calendar.badge.exclamationmark":"calendar.badge.plus")
-                        .font(.system(size:26)).foregroundStyle(error ? Metrics.amber:Metrics.cyan)
-                    Text(emptyMessage(agenda,error:error)).font(.callout).multilineTextAlignment(.center)
-                    Button(orbitText("Etkinlik ekle","Add event")) { tile.desktop?.show(tile) }
-                        .font(.system(size:13,weight:.medium)).padding(.horizontal,14).padding(.vertical,7)
-                        .background(.white.opacity(0.12),in:Capsule())
-                }.frame(maxWidth:.infinity)
-                Spacer()
+            } else { empty(agenda) }
+        }.padding(.horizontal,CardLook.inset).padding(.top,12).padding(.bottom,13)
+    }
+    private var arrival:AnyTransition {
+        .asymmetric(insertion:.offset(y:12).combined(with:.opacity),removal:.opacity)
+    }
+    /// What is wrong with the calendar, which the card says beside its name.
+    private var problem:String? {
+        if tile.isPreview {return nil}
+        if let error = session.accessError {return error}
+        if session.badAgenda {return orbitText("Kaynağı kontrol et","Check the source")}
+        return session.partialCalendar ? orbitText("Kısmi takvim","Partial calendar"):nil
+    }
+    private func head(_ agenda:CampusAgenda,_ items:[CampusEvent],at now:Date) -> some View {
+        let copy = tile.isPreview || session.badAgenda ? nil:agenda.doubtful(Array(items.prefix(4)),at:now,failed:session.failedCopy)
+        return HStack(spacing:4) {
+            Button {
+                tile.options["orbitMode"] = nil
+            } label: {
+                Image(systemName:"calendar").font(.system(size:14,weight:.medium)).foregroundStyle(InkColor.hex(CardLook.quiet))
+                    .frame(width:24,height:28).contentShape(Rectangle())
+            }.help(orbitText("Ay görünümüne dön","Back to month")).accessibilityLabel(orbitText("Ay görünümü","Month view")).padding(.leading,-4)
+            Text(orbitText("Sıradaki","Up next")).cardText(.label)
+            if let problem {
+                Image(systemName:"exclamationmark.triangle.fill").font(.system(size:12)).foregroundStyle(InkColor.hex(CardLook.caution))
+                    .padding(.leading,4).help(problem).accessibilityLabel(problem)
+                if copy == nil,session.partialCalendar,session.accessError == nil { Text(problem).cardText(.note,InkColor.hex(CardLook.caution)) }
             }
-        }.padding(16).frame(width:252,height:252)
+            Spacer(minLength:0)
+            if let copy { CampusCopyButton(tile:tile,session:session,copy:copy,now:now,look:.line) }
+            Button { tile.desktop?.show(tile) } label: {
+                Image(systemName:"plus").font(.system(size:14,weight:.medium)).frame(width:28,height:28).contentShape(Rectangle())
+            }.help(orbitText("Etkinlik ekle","Add event")).accessibilityLabel(orbitText("Etkinlik ekle","Add event")).padding(.trailing,-7)
+        }.frame(height:28)
+    }
+    private func lead(_ first:CampusEvent,at now:Date) -> some View {
+        let late = first.pastDue(at:now)
+        return VStack(alignment:.leading,spacing:0) {
+            HStack(alignment:.firstTextBaseline,spacing:12) {
+                if late {
+                    Text(first.timeLeft(at:now)).cardText(.figure,InkColor.hex(CardLook.critical),minimum:0.7).frame(height:44)
+                } else {
+                    InkEventLead(minutes:first.minutesLeft(at:now),words:first.timeLeft(at:now),
+                                 color:first.start <= now && !first.allDay ? InkColor.hex(CardLook.accent):nil)
+                }
+                Spacer(minLength:0)
+                Text(first.kind.label).cardText(.label,first.kind.accent).layoutPriority(1)
+            }.frame(height:44)
+            Text(first.title).cardText(.title).padding(.top,6)
+            Text(first.kind == .homework ? first.deadlineStamp(at:now):detail(first)).cardText(.note,InkColor.hex(CardLook.quiet)).padding(.top,3)
+        }
+    }
+    private func rows(_ items:[CampusEvent],at now:Date,_ run:Double) -> some View {
+        let rest = Array(items.dropFirst().prefix(3).enumerated())
+        return VStack(spacing:0) {
+            ForEach(rest,id:\.element.id) { index,entry in
+                HStack(spacing:8) {
+                    Circle().fill(entry.kind.accent).frame(width:6,height:6)
+                    Text(entry.title).cardText(.label,InkColor.hex(CardLook.text))
+                    Spacer(minLength:4)
+                    Text(rowTime(entry,at:now)).cardText(.note,InkColor.hex(CardLook.quiet)).fixedSize()
+                }.frame(height:28)
+                    .overlay(alignment:.top) { if index > 0 { Rectangle().fill(.white.opacity(0.08)).frame(height:1).padding(.leading,14) } }
+                    .arrives(run,index+1,of:4).transition(arrival)
+            }
+        }
+    }
+    private func empty(_ agenda:CampusAgenda) -> some View {
+        VStack(spacing:16) {
+            Text(emptyMessage(agenda,error:problem != nil)).font(CardLook.Role.title.font).foregroundStyle(InkColor.hex(CardLook.text))
+                .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+            Button(orbitText("Etkinlik ekle","Add event")) { tile.desktop?.show(tile) }.buttonStyle(PlateButton(main:true,height:36))
+        }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.bottom,18)
     }
     private func detail(_ item:CampusEvent) -> String {
         let day = CampusClock.format(item.start,"d MMM",zone:item.zone)

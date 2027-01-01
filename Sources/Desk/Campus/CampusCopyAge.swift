@@ -46,8 +46,8 @@ struct CampusCopyButton:View {
                         .foregroundStyle(InkColor.hex(0xffb861)).background(InkColor.hex(0x28292e),in:Capsule())
                 }.frame(height:28).contentShape(Rectangle())
             case .line:
-                Snug(limit:150) {words(10)}.foregroundStyle(Metrics.amber)
-                    .frame(height:24,alignment:.bottom).contentShape(Rectangle())
+                Snug(limit:150) {words(12)}.foregroundStyle(InkColor.hex(CardLook.caution))
+                    .frame(height:28).contentShape(Rectangle())
             }
         }.buttonStyle(.plain).disabled(session.importBusy).help(help)
             .accessibilityLabel(title+". "+help)

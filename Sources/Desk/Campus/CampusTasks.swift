@@ -16,6 +16,11 @@ extension CampusEvent {
         let day=today ? orbitText("Bugün","Today"):CampusClock.format(start,"d MMM yyyy",zone:zone)
         return day+" · "+timeLabel
     }
+    /// What a card can count down. A day away nobody counts minutes, and what has begun has none left.
+    func minutesLeft(at now:Date) -> Int? {
+        let delta=start.timeIntervalSince(now)
+        return allDay || delta<=0 || delta>=86400 ? nil:Int(ceil(delta/60))
+    }
 }
 
 extension CampusAgenda {
