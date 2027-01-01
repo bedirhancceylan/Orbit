@@ -129,6 +129,32 @@ final class PlacementTests:XCTestCase {
         }
     }
 
+    @MainActor func testReopeningAPanelDoesNotRestartItsArrival() throws {
+        try isolated { desk, bounds in
+            let previous = EndlessMotion.held
+            defer { EndlessMotion.held = previous }
+            EndlessMotion.held = .init(media: 100, date: 820_497_600)
+            let tile = Tile(Record(kind: .convert, origin: bounds.origin))
+            let panel = desk.install(tile)
+            panel.contentView?.layoutSubtreeIfNeeded()
+            let deadline = Date.now + 1
+            while !tile.cardArrival.over(at: 101), Date.now < deadline { RunLoop.main.run(until: .now + 0.01) }
+            XCTAssertTrue(tile.cardArrival.over(at: 101), "The first host started the wave on the tile")
+            XCTAssertTrue(tile.cardArrival.joins(at: 100.01), "Another part joins the same wave")
+            let saved = tile.record
+            panel.conceal()
+            XCTAssertNil(panel.contentView)
+            EndlessMotion.held = .init(media: 100.2, date: 820_497_600.2)
+            panel.present()
+            XCTAssertNotNil(panel.contentView)
+            XCTAssertFalse(tile.cardArrival.joins(at: 100.2), "Even a quick hide and show ends the wave")
+            XCTAssertEqual(tile.record, saved)
+            let restored = Tile(saved)
+            restored.cardArrival.conceal()
+            XCTAssertTrue(restored.cardArrival.joins(at: 101), "A fresh tile hidden before its first reading still arrives")
+        }
+    }
+
     @MainActor func testInterruptedDragRestoresLevelAndIgnoresLateRelease() throws {
         try isolated {desk,bounds in
             let tile=Tile(PanelID.timer.record())
