@@ -47,6 +47,9 @@ final class IslandModel {
     private let night = NSColor(srgbRed: 0.09, green: 0.12, blue: 0.23, alpha: 1)
     private let pine = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.38, alpha: 1)
     private var upper: SCNNode?, lower: SCNNode?, stream: SCNNode?, lid: SCNNode?, window: SCNNode?
+    /// What is turned over stands on its base: the side that it shows, its tilt and the glass itself.
+    private let side = SCNNode(), tilt = SCNNode(), glass = SCNNode()
+    private var edges: [SCNNode] = []
     /// The sun or the moon. Only the cottage has one.
     private(set) var ball: SCNNode?
     private(set) var cloud: SCNNode?
@@ -125,14 +128,19 @@ final class IslandModel {
     private func hourglass() {
         put(SCNCylinder(radius: 1.40, height: 0.28), night, 0, -0.14, 0)
         put(SCNTorus(ringRadius: 1.34, pipeRadius: 0.028), bronze, 0, 0, 0)
+        base.addChildNode(side)
+        side.addChildNode(tilt)
+        tilt.addChildNode(glass)
+        side.position.y = CGFloat(GlassTurn.middle)
+        glass.pivot = SCNMatrix4MakeTranslation(0, CGFloat(GlassTurn.middle), 0)
         for s: CGFloat in [-1, 1] {
-            put(SCNCylinder(radius: 1.25, height: 0.21), bronze, 0, 1.9 + s * 1.73, 0)
-            put(SCNTorus(ringRadius: 1.08, pipeRadius: 0.046), sand, 0, 1.9 + s * 1.59, 0)
-            let glass = put(SCNCone(topRadius: 1, bottomRadius: 0.07, height: 1.63), glassInk, 0, 1.9 + s * 0.81, 0, shine: 0.55)
-            glass.eulerAngles.z = s > 0 ? 0 : .pi
-            glass.castsShadow = false
-            glass.renderingOrder = 2
-            let material = glass.geometry?.firstMaterial
+            put(SCNCylinder(radius: 1.25, height: 0.21), bronze, 0, 1.9 + s * 1.73, 0, parent: glass)
+            put(SCNTorus(ringRadius: 1.08, pipeRadius: 0.046), sand, 0, 1.9 + s * 1.59, 0, parent: glass)
+            let bulb = put(SCNCone(topRadius: 1, bottomRadius: 0.07, height: 1.63), glassInk, 0, 1.9 + s * 0.81, 0, shine: 0.55, parent: glass)
+            bulb.eulerAngles.z = s > 0 ? 0 : .pi
+            bulb.castsShadow = false
+            bulb.renderingOrder = 2
+            let material = bulb.geometry?.firstMaterial
             material?.lightingModel = .phong
             material?.transparency = 0.07
             material?.writesToDepthBuffer = false
@@ -140,11 +148,11 @@ final class IslandModel {
         }
         for n in 0..<3 {
             let a = CGFloat(n) * 2 * .pi / 3
-            put(SCNCylinder(radius: 0.062, height: 3.5), bronze, 1.13 * sin(a), 1.9, -1.13 * cos(a))
+            put(SCNCylinder(radius: 0.062, height: 3.5), bronze, 1.13 * sin(a), 1.9, -1.13 * cos(a), parent: glass)
         }
-        upper = put(SCNCone(topRadius: 0.95, bottomRadius: 0.03, height: 1.58), sand, 0, 2.69, 0)
-        lower = put(SCNCone(topRadius: 0, bottomRadius: 0.95, height: 1.58), sand, 0, 1.11, 0)
-        stream = put(SCNCylinder(radius: 0.023, height: 1.58), sand, 0, 1.11, 0)
+        upper = put(SCNCone(topRadius: 0.95, bottomRadius: 0.03, height: 1.58), sand, 0, 2.69, 0, parent: glass)
+        lower = put(SCNCone(topRadius: 0, bottomRadius: 0.95, height: 1.58), sand, 0, 1.11, 0, parent: glass)
+        stream = put(SCNCylinder(radius: 0.023, height: 1.58), sand, 0, 1.11, 0, parent: glass)
         stream?.opacity = 0
     }
 
@@ -161,6 +169,7 @@ final class IslandModel {
             let turn = SCNNode()
             turn.eulerAngles.y = side
             scene.rootNode.addChildNode(turn)
+            edges.append(turn)
             let length = 1.63 * sqrt(1 + slope * slope)
             let line = put(SCNCylinder(radius: 0.011, height: length), glassInk, 0, 1.9 + s * 0.81, 0.535, parent: turn)
             line.eulerAngles.x = s * atan(slope)
@@ -291,15 +300,26 @@ final class IslandModel {
     private func pour(_ pose: IslandPose, after old: IslandPose?, calm: Bool) {
         // The sand only rises after a reset. Then it returns once. Every other
         // change follows the clock and needs no movement of its own.
-        let returns = pose.sand > (old?.sand ?? pose.sand) + 0.02
-        ease(calm || !returns ? 0 : 0.35) {
+        let returns = pose.sand > (old?.sand ?? pose.sand) + 0.02, turns = !calm && GlassTurn.begins(old?.sand ?? 1, pose.sand)
+        ease(calm || turns || !returns ? 0 : 0.35) {
+            // The sand still lies below while the glass turns over.
+            if turns { turnOver() }
             let a = max(0.001, cbrt(pose.sand)), b = max(0.001, cbrt(1 - pose.sand))
             upper?.scale = SCNVector3(a, a, a)
             lower?.scale = SCNVector3(b, b, b)
             upper?.position.y = CGFloat(1.9 + a * 0.79)
             lower?.position.y = CGFloat(0.32 + b * 0.79)
         }
-        ease(calm ? 0 : 0.15) { stream?.opacity = pose.pouring ? 1 : 0 }
+        ease(calm || turns ? 0 : 0.15) { stream?.opacity = pose.pouring ? 1 : 0 }
+    }
+    private func turnOver() {
+        GlassTurn.play(side: side, tilt: tilt, glass: glass, edges: edges, angle: Double(base.eulerAngles.y))
+        for part in [upper, lower].compactMap({ $0 }) {
+            GlassTurn.keep(part, "scale", NSValue(scnVector3: part.scale))
+            GlassTurn.keep(part, "position", NSValue(scnVector3: part.position))
+        }
+        // Nothing falls on the way.
+        if let stream { GlassTurn.keep(stream, "opacity", 0) }
     }
 
     private func shine(_ pose: IslandPose, after old: IslandPose?, calm: Bool) {
