@@ -144,7 +144,13 @@ public final class InteractionTest {
             ((JMenuItem)TimeCards.more(view).getComponent(0)).doClick(0);check(TimeCards.editing(view),"the editor");
             Cards.dispose(key,view);
         }
-        var watch=Cards.create("stopwatch",new Properties(),()->{},false);check(TimeCards.more(watch).getComponentCount()==0,"the stopwatch shows all it has");Cards.dispose("stopwatch",watch);
+        // The stopwatch shows all it has, and each command once.
+        var watch=Cards.create("stopwatch",new Properties(),()->{},false);watch.setSize(Cards.size("stopwatch"));check(TimeCards.more(watch).getComponentCount()==0,"no menu");
+        var above=new HashSet<String>();var row=new HashSet<String>();
+        for(int y=1;y<watch.getHeight();y+=3)for(int x=1;x<watch.getWidth();x+=3)
+            (y<111?above:row).add(watch.getToolTipText(new MouseEvent(watch,MouseEvent.MOUSE_MOVED,1,0,x,y,0,false)));
+        check(row.equals(Set.of("Sıfırla","Tur kaydet","Tur sürelerini gör"))&&above.equals(Set.of("Başlat / devam et")),"one place for each "+above+" "+row);
+        Cards.dispose("stopwatch",watch);
     }
     static void weather(){
         String current="\"current\":{\"temperature_2m\":9.2,\"relative_humidity_2m\":62,\"wind_speed_10m\":8.3}";
