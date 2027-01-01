@@ -1,0 +1,41 @@
+# Tries the cards with real key events on a disposable Mac: who has the keyboard after every step? Changes nothing.
+name: Orbit soak
+on:
+  push:
+    branches: ['verify/orbit-keys-and-galleries']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  keys:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build this branch
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: bash Scripts/build.sh --stage
+      - name: Try the cards
+        timeout-minutes: 15
+        env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: python3 -I .github/measure/keys.py try "$GITHUB_WORKSPACE/.build/Staged/Orbit.app"
+  windows:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the bundled Windows app
+        shell: pwsh
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: ./Windows/build.ps1 -Jdk $env:JAVA_HOME_21_X64
