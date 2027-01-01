@@ -157,26 +157,27 @@ struct SensorCores: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.cardIsLive) private var live
+    @Environment(\.displayScale) private var density
     var body: some View {
         let p = SystemPalette(scheme)
         let colors = ink ? [InkColor.hex(0xE3D7FF), InkColor.hex(0x8454D5)] : [p.aqua, p.lilac]
         GeometryReader { proxy in
-            let step = proxy.size.width / CGFloat(max(1, cores.count))
-            let width = max(1, step * 0.78)
-            if live && !reduced {
-                ReadingBars(shares: cores, colors: colors, plate: p.plate, upright: true, duration: 0.20)
+            if live {
+                // Layers know where a pixel begins on a card of any size.
+                ReadingBars(shares: cores, colors: colors, plate: p.plate, upright: true, duration: reduced ? nil : 0.20)
             } else {
-                HStack(spacing: max(0, step - width)) {
+                let size = proxy.size, far = CGPoint(x: size.width * density, y: size.height * density)
+                let columns = ReadingColumns(cores.count, in: size, from: .zero, to: far)
+                HStack(spacing: columns.step - columns.width) {
                     ForEach(cores.indices, id: \.self) { index in
-                        let value = min(1, max(0, cores[index]))
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: min(4, width / 3)).fill(p.plate)
-                            RoundedRectangle(cornerRadius: min(4, width / 3))
+                            RoundedRectangle(cornerRadius: min(4, columns.width / 3)).fill(p.plate)
+                            RoundedRectangle(cornerRadius: min(4, columns.width / 3))
                                 .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-                                .frame(height: proxy.size.height * value)
-                        }.frame(width: width)
+                                .frame(height: columns.length(cores[index]))
+                        }.frame(width: columns.width, height: columns.height)
                     }
-                }
+                }.offset(x: columns.first, y: columns.top)
             }
         }.animation(reduced || live ? nil : .brief(0.20), value: cores)
             .accessibilityHidden(true)

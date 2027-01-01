@@ -74,11 +74,17 @@ class LayerStage: NSView {
     /// Pixels for one point of a layer.
     var density: CGFloat { window?.backingScaleFactor ?? 2 }
     /// Points on the display for one point of this stage. A card is shown in the size that its owner chose.
-    final var zoom: CGFloat {
-        guard let layer, let whole = window?.contentView?.layer else { return 1 }
-        // The scale can lie in the views or only in their layers. The one without it says one.
-        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [layer.convert(point, to: whole).width, convert(point, to: nil).width]
-        return sides.filter { $0.isFinite && $0 > 0 }.max { abs(log($0)) < abs(log($1)) } ?? 1
+    final var zoom: CGFloat { scale?.side ?? 1 }
+    /// The same point of this stage in its window.
+    final func place(_ point: CGPoint) -> CGPoint {
+        guard let layer, let whole = window?.contentView?.layer else { return point }
+        return scale?.layers == false ? convert(point, to: nil) : layer.convert(point, to: whole)
+    }
+    /// The scale can lie in the views or only in their layers. The one without it says one.
+    private var scale: (layers: Bool, side: CGFloat)? {
+        guard let layer, let whole = window?.contentView?.layer else { return nil }
+        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [(layers: true, side: layer.convert(point, to: whole).width), (layers: false, side: convert(point, to: nil).width)]
+        return sides.filter { $0.side.isFinite && $0.side > 0 }.max { abs(log($0.side)) < abs(log($1.side)) }
     }
     /// Pixels for one point of a picture that is not painted again when the card is shown larger.
     /// Two of them at least keep a thin line even while it moves between the pixels of a display.
