@@ -91,6 +91,8 @@ final class DeskPanel: NSPanel {
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
+    /// While the card is held or comes down.
+    var lift: LiftShadow?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     /// Keyboard navigation of macOS. A test sets its own.
@@ -335,12 +337,15 @@ final class DeskPanel: NSPanel {
         #else
         let rect=target
         #endif
-        if frame != rect {setFrame(rect,display:true)}
+        let before=frame
+        if before != rect {setFrame(rect,display:true)}
         updateShadow()
+        if before.size != rect.size {grow(from:before)}
     }
     func dragLevel(_ value:NSWindow.Level) {
         level=value
         shade?.level=value
+        lift?.level(value)
     }
     func refreshDragMap() {groupMove?.refresh(reproject:true)}
     private func resetDrag(commit:Bool=false) {
