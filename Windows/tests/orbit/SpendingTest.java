@@ -114,6 +114,8 @@ public final class SpendingTest {
         back.doClick(0);check(says(card,"Şubat 2027")&&!after.isEnabled(),"the new month");
         // The press is about the month in sight, not about one that has begun a moment ago.
         date[0]=date[0].plusMonths(1);before.doClick(0);check(says(card,"Ocak 2027"),"the month before February");
+        // This month is the one that runs now, even if it began after the card was drawn. What is written next belongs to it.
+        date[0]=date[0].plusMonths(1);back.doClick(0);check(says(card,"Nisan 2027")&&!back.isVisible()&&!after.isEnabled(),"this month began a moment ago");
         // A clock that is set back leaves no month to come.
         date[0]=december;form.undo.doClick(0);check(says(card,"Aralık 2026")&&!after.isEnabled()&&!back.isVisible(),"a clock that was set back");
         card.dispose();

@@ -4,7 +4,7 @@
 
 <img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova · 52 dakika boş. 25 dakikalık tur ve CS 310 konusu seçili."> <img src="assets/screens/kart-gorunumu-w01.webp" width="320" alt="Ders odağı · İlk odak turu, 11 dakika 55 saniye kaldı.">
 
-*Solda Mac’te Nova, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örnekleri macOS üzerinde çizildi.*
+*Solda Mac’te Nova, sağda Windows’ta Ders odağı. Örnek verilerle alınan SwiftUI ve Swing katalog görüntüleri. Windows örneklerini kartların kendi kodu Windows dışında çizdi. Windows’ta yazı tipi farklı görünür.*
 
 ## Bir çalışma aralığı seç
 
@@ -344,19 +344,19 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Görevler · Not**
 
-<img src="assets/screens/kart-gorunumu-w22.webp" width="320" alt="Görevler · Ders programı güncellendi. Üç görevden ikisi açık."> <img src="assets/screens/kart-gorunumu-w23.webp" width="320" alt="Not · Bugün için kısa notlar. Proje taslağı ve sunum.">
+<img src="assets/screens/kart-gorunumu-w22.webp" width="320" alt="Görevler · Ders programı güncellendi. Üç görevden ikisi açık."> <img src="assets/screens/kart-gorunumu-w23.webp" width="320" alt="Not · “Bugün için kısa notlar” ve “Proje taslağını tamamla.” yazıyor. Sağ üstte Kopyala düğmesi var.">
 
 **Okuma listesi · Dosya rafı**
 
-<img src="assets/screens/kart-gorunumu-w24.webp" width="320" alt="Okuma listesi · Okuma listesinde tasarım, makale ve mimari bağlantıları."> <img src="assets/screens/kart-gorunumu-w25.webp" width="320" alt="Dosya rafı · Rafta ders notları, proje klasörü ve ödev taslağı var.">
+<img src="assets/screens/kart-gorunumu-w24.webp" width="320" alt="Okuma listesi · Okuma listesinde tasarım, makale ve mimari bağlantıları."> <img src="assets/screens/kart-gorunumu-w25.webp" width="320" alt="Dosya rafı · Rafta Araştırma notları.pdf, Sunum.pptx, Kapak.png ve Proje dosyaları klasörü var.">
 
 **Uygulamalar · Metin sayacı**
 
-<img src="assets/screens/kart-gorunumu-w26.webp" width="320" alt="Uygulamalar · Not Defteri, Hesap Makinesi ve Paint için üç kısayol."> <img src="assets/screens/kart-gorunumu-w27.webp" width="320" alt="Metin sayacı · Örnek notta 10 sözcük, 63 karakter ve 3 satır var.">
+<img src="assets/screens/kart-gorunumu-w26.webp" width="320" alt="Uygulamalar · Notepad, Calculator ve Paint için üç kısayol."> <img src="assets/screens/kart-gorunumu-w27.webp" width="320" alt="Metin sayacı · Örnek notta 7 sözcük, 48 karakter ve 3 satır var.">
 
 **Hesap makinesi · Birim çevirici**
 
-<img src="assets/screens/kart-gorunumu-w28.webp" width="320" alt="Hesap makinesi · 200’e yüzde 10 eklenince sonuç 220."> <img src="assets/screens/kart-gorunumu-w29.webp" width="320" alt="Birim çevirici · 100 santigrat derece 212 Fahrenheit dereceye eşit.">
+<img src="assets/screens/kart-gorunumu-w28.webp" width="320" alt="Hesap makinesi · 128 ile 24’ün toplamı 152. Altında tuşlar var."> <img src="assets/screens/kart-gorunumu-w29.webp" width="320" alt="Birim çevirici · 100 santigrat derece 212 Fahrenheit dereceye eşit.">
 
 **Renk seçici · Sistem özeti**
 
@@ -385,19 +385,19 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Metin karşılaştır · Metin kodlama**
 
-<img src="assets/screens/kart-gorunumu-w39.webp" width="320" alt="Metin karşılaştır · İlk metin farkı birinci satırda, 22. karakterde."> <img src="assets/screens/kart-gorunumu-w40.webp" width="320" alt="Metin kodlama · Orbit metni ve Base64 karşılığı.">
+<img src="assets/screens/kart-gorunumu-w39.webp" width="320" alt="Metin karşılaştır · Tek fark birinci satırda, 22. karakterde."> <img src="assets/screens/kart-gorunumu-w40.webp" width="320" alt="Metin kodlama · Orbit metni ve Base64 karşılığı.">
 
 **Unix zamanı · SHA-256 özeti**
 
-<img src="assets/screens/kart-gorunumu-w41.webp" width="320" alt="Unix zamanı · Unix zamanı 1798542320 saniye. İstanbul’da 29 Aralık 2026, 14.05.20."> <img src="assets/screens/kart-gorunumu-w42.webp" width="320" alt="SHA-256 özeti · Örnek metnin SHA-256 özeti iki satırda gösteriliyor.">
+<img src="assets/screens/kart-gorunumu-w41.webp" width="320" alt="Unix zamanı · Unix zamanı 1798542320 saniye. İstanbul’da 29 Aralık 2026, 14.05.20."> <img src="assets/screens/kart-gorunumu-w42.webp" width="320" alt="SHA-256 özeti · Örnek bir SHA-256 özeti. Altında Dosya seç düğmesi var.">
 
 **Yıldızlar · Ay evresi**
 
-<img src="assets/screens/kart-gorunumu-w43.webp" width="320" alt="Yıldızlar · Koyu gökyüzünde yıldızlar."> <img src="assets/screens/kart-gorunumu-w44.webp" width="320" alt="Ay evresi · Ayın aydınlık oranı yaklaşık %72.">
+<img src="assets/screens/kart-gorunumu-w43.webp" width="320" alt="Yıldızlar · Koyu gökyüzünde yıldızlar. Sağ altta Duraklat düğmesi var."> <img src="assets/screens/kart-gorunumu-w44.webp" width="320" alt="Ay evresi · Ayın aydınlık oranı yaklaşık %72.">
 
 **Dönen küp · Fotoğraf**
 
-<img src="assets/screens/kart-gorunumu-w45.webp" width="320" alt="Dönen küp · Mavi ve beyaz kenarları görünen tel kafes küp."> <img src="assets/screens/kart-gorunumu-w46.webp" width="320" alt="Fotoğraf · Dağların arkasında gün batımı ve göldeki yansıma.">
+<img src="assets/screens/kart-gorunumu-w45.webp" width="320" alt="Dönen küp · Turkuazdan mora geçen kenarlarıyla tel kafes küp. Sağ altta Duraklat düğmesi var."> <img src="assets/screens/kart-gorunumu-w46.webp" width="320" alt="Fotoğraf · Dağların arkasında gün batımı ve göldeki yansıma.">
 
 **Çalışma ritmi**
 

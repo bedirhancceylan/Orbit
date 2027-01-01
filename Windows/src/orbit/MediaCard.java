@@ -446,6 +446,8 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         FontMetrics metrics=g.getFontMetrics();
         g.drawString(CardStyle.fit(metrics,text,width),x,y);
     }
+    /** What is left in whole seconds, so that it makes the whole song with the time that has been played. */
+    static long remaining(long position,long length) {return Math.max(0,length/1000-position/1000)*1000;}
     static String mmss(long ms) {long s=ms/1000;return s/60+":"+(s%60<10?"0":"")+s%60;}
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
@@ -523,7 +525,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             g.setColor(scrubbing?new Color(0x89d5ff):WHITE);
             if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(LEFT+progress-radius,81-radius,radius*2+1,radius*2+1));
                 label(g,mmss(pos),LEFT,101,70,12,SOFT);
-                String remaining="−"+mmss(Math.max(0,s.length-pos));
+                String remaining="−"+mmss(remaining(pos,s.length));
                 int start=LEFT+SPAN-g.getFontMetrics(CardStyle.font(Font.PLAIN,12)).stringWidth(remaining);
                 label(g,remaining,start,101,80,12,SOFT);
             }

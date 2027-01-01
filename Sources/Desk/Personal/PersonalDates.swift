@@ -188,19 +188,39 @@ struct PersonalDateModel {
     }
 }
 
+/// Every full minute while the card can be seen. A covered card gets the moment at which it
+/// was covered and no other one.
+struct DayMinutes: TimelineSchedule, Equatable {
+    let running: Bool
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
+        guard running else { return AnySequence(CollectionOfOne(start)) }
+        let minute = Date(timeIntervalSince1970: (start.timeIntervalSince1970 / 60).rounded(.down) * 60)
+        return AnySequence(sequence(first: minute) { $0 + 60 })
+    }
+}
+
 struct PersonalDates: View {
     @ObservedObject var tile: Tile
     let id: PanelID
     @State private var visible = false
     @State private var suspended = false
+    /// The day card was seen once. From then on its river has layers.
+    @State private var seen = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         Group {
-            if tile.isPreview || !visible || (id == .day && suspended) {
+            if id == .day && !tile.isPreview {
+                // One view, seen or not. Another one for a covered card would record its river again.
+                TimelineView(DayMinutes(running: visible && !suspended)) { time in
+                    face(PersonalDateModel(tile: tile, date: time.date))
+                }
+                .onChange(of: visible && !suspended, initial: true) { _, running in if running { seen = true } }
+            } else if tile.isPreview || !visible {
                 face(PersonalDateModel(tile: tile, date: .now))
             } else {
-                let step = id == .day || id == .calendar ? 60.0 : 1.0
+                let step = id == .calendar ? 60.0 : 1.0
                 let anchor = (Date.now.timeIntervalSince1970 / step).rounded(.down) * step
                 TimelineView(.periodic(from: Date(timeIntervalSince1970: anchor), by: step)) { time in
                     face(PersonalDateModel(tile: tile, date: time.date))
@@ -231,8 +251,7 @@ struct PersonalDates: View {
         case .clock:
             PersonalTimeFace(date: date, reduced: reduced || tile.isPreview)
         case .day:
-            let animated = RiverScene.animates(visible: visible && !suspended, preview: tile.isPreview, reduced: reduced)
-            PersonalDayPanel(tile: tile, date: date, reduced: !animated)
+            PersonalDayPanel(tile: tile, date: date, reduced: reduced || tile.isPreview, seen: seen && !tile.isPreview, paused: !visible || suspended)
         case .calendar:
             PersonalMonthFace(date: date, reduced: reduced || tile.isPreview) { value in
                 guard !tile.isPreview else { return }

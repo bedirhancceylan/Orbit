@@ -24,7 +24,7 @@ struct RollingDigits: View {
                         .transition(.asymmetric(insertion: .offset(y: (down ? -0.45 : 0.45) * height).combined(with: .opacity),
                                                 removal: .offset(y: (down ? 0.45 : -0.45) * height).combined(with: .opacity)))
                 }
-                .animation(still ? nil : .easeOut(duration: 0.14), value: digit)
+                .animation(still ? nil : .brief(0.14), value: digit)
             }
         }
         .accessibilityElement(children: .ignore)
