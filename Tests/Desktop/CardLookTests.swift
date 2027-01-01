@@ -73,6 +73,14 @@ final class CardLookTests: XCTestCase {
         }
     }
 
+    /// With more contrast a card gets an edge. It is seen on the card and on a desktop of the same tone.
+    func testTheEdgeForMoreContrastIsSeen() {
+        XCTAssertGreaterThan(contrast(CardEdge.ink(light: false), CardLook.ground), 4.5)
+        XCTAssertGreaterThan(contrast(CardEdge.ink(light: false), 0x000000), 4.5)
+        XCTAssertGreaterThan(contrast(CardEdge.ink(light: true), CardLook.Light.ground), 4.5)
+        XCTAssertGreaterThan(contrast(CardEdge.ink(light: true), 0xFFFFFF), 4.5)
+    }
+
     /// Glass lets a part of the desktop through. The worst one for off white words is plain white.
     func testWordsStayReadableOnGlassAboveAWhiteDesktop() {
         for stop in DesktopTint.glass + DesktopTint.frost {

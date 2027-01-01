@@ -14,6 +14,7 @@ struct Card: View {
         // and lose its clipboard history or a text that is half written.
         .disabled(covered).allowsHitTesting(!covered).accessibilityHidden(covered)
         .overlay {if covered {CardCover(tile:tile).transition(.opacity)}}
+        .overlay {CardEdge(tile:tile)}
     }
 
     @ViewBuilder private var face: some View {

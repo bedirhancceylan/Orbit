@@ -40,6 +40,21 @@ struct WidgetSurface<Content: View>: View {
     }
 }
 
+/// The edge of a card for somebody who asked macOS for more contrast. Without it a dark card ends nowhere on a dark desktop.
+struct CardEdge: View {
+    @ObservedObject var tile: Tile
+    @Environment(\.colorSchemeContrast) private var contrast
+    /// Only a card without a panel and without a black face can have the light finish.
+    nonisolated static func ink(light: Bool) -> Int { light ? CardLook.Light.quiet : CardLook.quiet }
+    var body: some View {
+        if contrast == .increased {
+            RoundedRectangle(cornerRadius: tile.cardRadius, style: .continuous)
+                .strokeBorder(InkColor.hex(Self.ink(light: tile.finish == .pearl && tile.panel == nil && tile.inkDesign == nil)), lineWidth: 1)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
 struct SurfaceShadow: View {
     let size: CGSize
     let style: Finish
