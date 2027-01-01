@@ -342,13 +342,23 @@ extension CampusPlan {
     static func wait(_ minutes:Int)->String {
         minutes<600 ? OrbitFormat.current.duration(minutes:minutes):String(minutes/60)+orbitText(" saat"," h")
     }
+    // All leave times and Istanbul midnight fall on whole minutes. Anchor
+    // both readings per minute to the clock, independent of when the card opens.
+    static func inkInterval(at date:Date)->DateInterval {
+        let step:TimeInterval=30
+        let start=(date.timeIntervalSinceReferenceDate/step).rounded(.down)*step
+        return DateInterval(start:Date(timeIntervalSinceReferenceDate:start),duration:step)
+    }
     func ink(at date:Date)->InkState {
-        let trip=window(at:date)
+        var trip=window(at:date)
         guard let route=current,let leave=trip.leave else {
             let notes=trip.notes(current)
             let message=notes.isEmpty ? trip.headline:([trip.headline]+notes).joined(separator:". ")+"."
             return .empty(.shuttle,message,action:trip.remedy)
         }
+        // A wake-up can be late. Keep "Leave now" for its first reading,
+        // but always decide whether the walk still fits using the actual time.
+        if trip.state == .reduced && leave >= Self.inkInterval(at:date).start {trip.state = .go}
         let seconds=leave.timeIntervalSince(date)
         let stamp=CampusClock.format(leave,CampusClock.istanbul.isDate(leave,inSameDayAs:date) ? "HH:mm":"d MMM HH:mm")
         let remaining=seconds>0 ? Self.wait(Int(ceil(seconds/60))):trip.headline
@@ -359,10 +369,19 @@ extension CampusPlan {
 private struct InkShuttle:View {
     @ObservedObject var tile:Tile
     let visible:Bool
+    @State private var tick=Date.now
     var body:some View {
-        InkReadings(minimumInterval:30,paused:!visible){tick in
-            InkMotion(state:tile.campusPlan.ink(at:tick),visible:visible){_ in tile.desktop?.show(tile)}
-        }.task(id:visible){if visible {tile.campus.validateAlert(tile)}}
+        InkMotion(state:tile.campusPlan.ink(at:visible ? tick:.now),visible:visible){_ in tile.desktop?.show(tile)}
+            .task(id:visible) {
+                guard visible else {return}
+                tile.campus.validateAlert(tile)
+                while !Task.isCancelled {
+                    let now=Date.now
+                    tick=now
+                    let delay=CampusPlan.inkInterval(at:now).end.timeIntervalSince(now)
+                    do {try await Task.sleep(for:.seconds(delay))} catch {return}
+                }
+            }
     }
 }
 
