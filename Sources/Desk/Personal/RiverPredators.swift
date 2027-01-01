@@ -10,8 +10,8 @@ extension RiverBrush {
         let mane = visitor == .lions
         let spots = visitor == .leopard || visitor == .cheetah || visitor == .jaguar
         let pointed = dog || visitor == .lynx || visitor == .caracal
-        let body: Color
-        let dark: Color
+        let body: RiverTint
+        let dark: RiverTint
         switch visitor {
         case .panther: body = deep; dark = black
         case .wolf: body = tone(0x467298, 0xa16c62, 0x809294); dark = deep
@@ -181,7 +181,7 @@ extension RiverBrush {
             for i in 0..<3 { perch.oval(x+Double(i)*2.6,-0.2,1.1,2.5,edge) }
         }
         let look = pose.gaze
-        let head = breast.at(2.4*look,-37,turn: 5*look + 2*sin(pose.time*0.78))
+        let head = breast.at(2.4*look,-37,turn: 5*look + 2*pose.sway)
         if horned {
             head.shape("-19 0 m -26 -28 l -3 -14 l 8 -10 l 27 -28 l 19 0 l h", shade)
             head.shape("-19 -12 m -23 -22 l -11 -14 l h 15 -11 m 23 -22 l 19 -9 l h", edge)
@@ -194,8 +194,8 @@ extension RiverBrush {
             disc.shape("0 -3 m 9 -22 27 -7 17 5 c 13 11 5 13 0 16 c h", cream)
             disc.oval(9,0,8.3,8.4,black)
             let eye = disc.at(9,0,1,max(0.04,1-pose.blink))
-            eye.oval(0,0,6.3,6.4,Color(red:1,green:0.68,blue:0.12))
-            eye.oval(sin(pose.time)*side,0,3.9,4.6,black)
+            eye.oval(0,0,6.3,6.4,RiverTint(red:1,green:0.68,blue:0.12))
+            eye.oval(pose.glance*side,0,3.9,4.6,black)
             eye.oval(-1.7*side,-2.7,1.55,1.55,.white)
             if horned { disc.shape("1 -1 m 0 -7 4 -11 18 -11 c 14 -8 9 -8 1 -1 c h", edge) }
         }
