@@ -102,7 +102,7 @@ struct ConnectionCenter:View {
             }
             Button(orbitText("Vazgeç","Cancel"),role:.cancel){}
         } message:{ _ in
-            let affected=addresses.map(\.modeTitle).joined(separator:", ")
+            let affected=addresses.map(\.shownTitle).joined(separator:", ")
             Text([desk.current.title,affected,sharedNotice].filter{!$0.isEmpty}.joined(separator:"\n"))
         }
     }
@@ -172,7 +172,7 @@ struct ConnectionCenter:View {
                     HStack(spacing:10) {
                         Image(systemName:tile.kind.icon).foregroundStyle(style.accent).frame(width:22)
                         VStack(alignment:.leading,spacing:3) {
-                            Text(tile.modeTitle).font(ShellStyle.action)
+                            Text(tile.shownTitle).font(ShellStyle.action)
                             if let detail=tile.marketInstrument {Text(detail).foregroundStyle(style.muted)}
                         }
                         Spacer(minLength:6)
