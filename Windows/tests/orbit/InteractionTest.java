@@ -111,6 +111,14 @@ public final class InteractionTest {
             Cards.dispose(key,view);
         }
     }
+    /** A row is one plate. Its commands stand beside it as words and signs. */
+    static void rows(){
+        for(String key:List.of("tasks","files","reading","apps")){
+            var view=Cards.create(key,CardWordsTest.used(key),()->{},false);view.setSize(Cards.size(key));Cards.layout(view);
+            var list=ToolsTest.find(view,RowList.class,null);
+            check(list.row(0)!=null&&plates((Container)list.row(0))==1,"one plate in a row of "+key);Cards.dispose(key,view);
+        }
+    }
     /** The study cards show what is used in every round. The rest waits in one menu, for the keyboard and a screen reader too. */
     static void more(){
         for(String key:List.of("pomodoro","ink.pomodoro")){
@@ -178,7 +186,7 @@ public final class InteractionTest {
     }
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("orbit-actions-");
-        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();more();weather();});}
+        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();rows();more();weather();});}
         finally{Files.delete(base);}
         System.out.println("Interactions · "+checks+" checks passed");
     }
