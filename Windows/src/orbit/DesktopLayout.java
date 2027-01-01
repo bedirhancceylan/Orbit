@@ -50,13 +50,14 @@ final class DesktopLayout {
         if(!visible.equals(base))blocked.add(visible);
     }
 
-    /** Cards that grew to the shared size may cover each other. Every card
-     * that still has its place keeps it, locked ones first. The others take
-     * the nearest free place, and that becomes their own. Runs once. */
-    static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens){
+    /** Cards that grew may cover others. Every card that still has its place
+     * keeps it, locked ones first and grown ones last. The others take the
+     * nearest free place, and that becomes their own. Two cards that did not
+     * grow stay as they are, whatever lies between them. Runs once. */
+    static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens,Set<String> kinds){
         List<Board.Item> order=new ArrayList<>(items);
-        order.sort(Comparator.comparing((Board.Item item)->!item.locked));
-        List<Rectangle> taken=new ArrayList<>();
+        order.sort(Comparator.comparing((Board.Item item)->!item.locked).thenComparing(item->kinds.contains(item.kind)));
+        List<Board.Item> seated=new ArrayList<>();
         List<Board.Item> homeless=new ArrayList<>();
         Set<Board.Item> moved=new LinkedHashSet<>();
         for(var item:order){
@@ -64,9 +65,11 @@ final class DesktopLayout {
             // A card of a screen that is not connected waits for its screen.
             boolean known=screens.stream().anyMatch(s->s.contains(home.x,home.y));
             if(!known)continue;
-            if(fits(home,screens)&&taken.stream().noneMatch(home::intersects))taken.add(home);
+            boolean grown=kinds.contains(item.kind);
+            if((!grown||fits(home,screens))&&seated.stream().noneMatch(other->(grown||kinds.contains(other.kind))&&home.intersects(other.preferredFrame())))seated.add(item);
             else homeless.add(item);
         }
+        List<Rectangle> taken=new ArrayList<>(seated.stream().map(Board.Item::preferredFrame).toList());
         for(var item:homeless){
             Point home=item.preferredFrame().getLocation(),best=null;
             for(Rectangle area:screens){
