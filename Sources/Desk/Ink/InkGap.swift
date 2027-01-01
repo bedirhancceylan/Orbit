@@ -21,10 +21,13 @@ struct GapLimits:Equatable {
 
 /// Start and end are absolute instants, never screen positions or clock labels.
 struct GapPlan: Equatable {
-    static let horizon:TimeInterval=7200
+    /// How far Nova looks ahead. The band, its hours and every share of it follow from this one number.
+    static let horizon:TimeInterval=4*3600
+    /// From one hour under the band to the next. Five of them stand there.
+    static let mark=horizon/4
     static let lead:TimeInterval=120
     static let shortest=5
-    static let longest=90
+    static let longest=150
     enum Source {case free,agenda,loading,unavailable}
     let now:Date
     let origin:Date
