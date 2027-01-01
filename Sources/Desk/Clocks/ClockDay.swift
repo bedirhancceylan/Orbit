@@ -146,7 +146,7 @@ struct ClockDayArc:View,Animatable {
             HalfCircle().stroke(ClockInk.track,style:line)
             HalfCircle().trim(from:0,to:share).stroke(ClockInk.gray,style:line)
             // The line of the mark crosses the arc towards the middle, its dot lies on it.
-            NowMark(value:2,color:ClockInk.mint).frame(height:16).offset(y:-60)
+            NowMark(value:2,color:ClockInk.mint,line:ClockInk.white).frame(height:16).offset(y:-60)
                 .rotationEffect(.degrees(180*share-90)).position(x:68,y:68)
         }.frame(width:Self.size.width,height:Self.size.height).accessibilityHidden(true)
     }

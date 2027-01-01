@@ -227,7 +227,7 @@ struct ClockDayLine:View,Animatable {
             let x=Self.place(fraction,run:run,in:room.size.width),middle=room.size.height/2
             Capsule().fill(ClockInk.track).frame(height:4).position(x:room.size.width/2,y:middle)
             Capsule().fill(ClockInk.gray).frame(width:x,height:4).position(x:x/2,y:middle)
-            NowMark(value:middle,color:ClockInk.mint).position(x:x,y:middle)
+            NowMark(value:middle,color:ClockInk.mint,line:ClockInk.white).position(x:x,y:middle)
         }.frame(height:12).accessibilityHidden(true)
     }
 }

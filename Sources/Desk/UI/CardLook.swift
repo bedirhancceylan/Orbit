@@ -86,9 +86,11 @@ struct NowMark: View {
     /// Where the value stands, from the top of the chart. Nothing for a mark without a value.
     var value: CGFloat?
     var color = InkColor.hex(CardLook.accent)
+    /// The ink of the line. A card that can be light gives its own text colour, off white would disappear there.
+    var line = InkColor.hex(CardLook.text)
     var body: some View {
         GeometryReader { room in
-            Rectangle().fill(InkColor.hex(CardLook.text).opacity(0.35)).frame(width: 1)
+            Rectangle().fill(line.opacity(0.35)).frame(width: 1)
                 .position(x: room.size.width / 2, y: room.size.height / 2)
             if let value { Circle().fill(color).frame(width: 8, height: 8).position(x: room.size.width / 2, y: value) }
         }.frame(width: 8).accessibilityHidden(true)

@@ -237,7 +237,7 @@ private struct SiteChart: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .overlay(alignment: .trailing) {
             if good {
-                NowMark(value: SiteChecks.room - checks.height(newest?.latency ?? 0), color: WorkInk.mint).opacity(run).transition(.opacity)
+                NowMark(value: SiteChecks.room - checks.height(newest?.latency ?? 0), color: WorkInk.mint, line: WorkInk.white).opacity(run).transition(.opacity)
             }
         }
         // Another check may come while the bars are still on their way.

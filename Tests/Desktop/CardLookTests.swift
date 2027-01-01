@@ -15,6 +15,11 @@ final class CardLookTests: XCTestCase {
         let first = light(a) + 0.05, second = light(b) + 0.05
         return max(first, second) / min(first, second)
     }
+    private func value(_ color: NSColor?) -> Int {
+        guard let ink = color?.usingColorSpace(.sRGB) else { return -1 }
+        func part(_ share: CGFloat) -> Int { Int((min(1, max(0, share)) * 255).rounded()) }
+        return part(ink.redComponent) << 16 | part(ink.greenComponent) << 8 | part(ink.blueComponent)
+    }
 
     func testEveryRoleOfTextIsReadable() {
         for ink in [CardLook.text, CardLook.quiet, CardLook.faint, CardLook.accent, CardLook.caution, CardLook.critical] {
@@ -51,9 +56,7 @@ final class CardLookTests: XCTestCase {
         func hex(_ color: Color, _ light: Bool) -> Int {
             var ink: NSColor?
             NSAppearance(named: light ? .aqua : .darkAqua)?.performAsCurrentDrawingAppearance { ink = NSColor(color).usingColorSpace(.sRGB) }
-            guard let ink else { return -1 }
-            func part(_ value: CGFloat) -> Int { Int((value * 255).rounded()) }
-            return part(ink.redComponent) << 16 | part(ink.greenComponent) << 8 | part(ink.blueComponent)
+            return value(ink)
         }
         for light in [false, true] {
             let p = SystemPalette(light ? .light : .dark)
@@ -67,6 +70,17 @@ final class CardLookTests: XCTestCase {
                 XCTAssertEqual(hex(clock, light), wanted, "\(light) \(String(wanted, radix: 16))")
                 XCTAssertEqual(hex(system, light), wanted, "\(light) \(String(wanted, radix: 16))")
             }
+        }
+    }
+
+    /// The line of the mark was off white on every card. On a light one it was not there.
+    @MainActor func testTheLineOfNowIsSeenInBothFinishes() throws {
+        for light in [false, true] {
+            let ground = light ? CardLook.Light.ground : CardLook.ground
+            let mark = NowMark(value: nil, line: ClockInk.white).frame(height: 20).background(Color.rgb(ground))
+            let picture = try CardSheetTests.image(mark.environment(\.colorScheme, light ? .light : .dark), .init(width: 8, height: 20), scale: 2)
+            let line = (0..<picture.pixelsWide).map { contrast(value(picture.colorAt(x: $0, y: picture.pixelsHigh / 2)), ground) }.max() ?? 0
+            XCTAssertGreaterThan(line, 1.8, light ? "light" : "dark")
         }
     }
 

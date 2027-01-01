@@ -274,14 +274,9 @@ private struct MarketDrawing: View, Animatable {
     }
 }
 
-/// The shared mark at one sample. Its line is made for dark cards, the light finish needs one of its own.
+/// The shared mark at one sample.
 private struct MarketMark: View {
     let place: CGPoint
     let color: Color
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        NowMark(value: place.y, color: color)
-            .background { if scheme == .light { Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1) } }
-            .offset(x: place.x - 4)
-    }
+    var body: some View { NowMark(value: place.y, color: color, line: WorkInk.white).offset(x: place.x - 4) }
 }
