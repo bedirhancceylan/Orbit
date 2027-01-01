@@ -150,6 +150,8 @@ final class CardSheetTests:XCTestCase {
                                 to:URL(fileURLWithPath:path).appendingPathComponent("differs-\(name)-\(kind).png"))
                         }
                     }
+                    // The log shows how far below the limits each card stays and that a scene has colour.
+                    note(String(format:"DRAWN %@ changed %.5f mean %.5f painted %.3f",name,difference.changed,difference.mean,difference.painted))
                     XCTAssertLessThan(difference.changed,0.01,name)
                     XCTAssertLessThan(difference.mean,0.006,name)
                     XCTAssertGreaterThan(difference.painted,0.004,name+" is blank")
