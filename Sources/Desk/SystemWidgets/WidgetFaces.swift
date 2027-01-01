@@ -401,57 +401,68 @@ struct NovaWidgetFace: View {
 struct TasksWidgetFace: View {
     let feed: WidgetFeed
     let space: WidgetSpace
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var done: Int { feed.tasks.filter(\.done).count }
+    /// The text of these two ends with a line of letters, the list ends with a mark.
+    private var below: Bool { feed.tasks.isEmpty || space == .small }
 
     var body: some View {
         Group {
             if feed.tasks.isEmpty {
                 Invitation(title: orbitText("Bugünün Üçü", "Today’s Three"), text: orbitText("Orbit’teki karta bugünün üç işini ekle.", "Add three things for today on the card in Orbit."),
                            symbol: "checklist")
-            } else if space == .small {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Figure("\(done)/\(feed.tasks.count)", 25)
-                        Spacer(minLength: 4)
-                        RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true)
-                    }
-                    Spacer(minLength: 2)
-                    if let next = feed.tasks.first(where: { !$0.done }) {
-                        Caption(text: orbitText("Sıradaki", "Next"))
-                        Text(verbatim: name(next)).font(.system(size: 15, weight: .semibold)).lineLimit(3).minimumScaleFactor(0.85)
-                    } else {
-                        Text(verbatim: orbitText("Bugünün işleri tamam.", "Everything for today is done.")).font(.system(size: 15, weight: .semibold)).lineLimit(3)
-                    }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Caption(text: orbitText("Bugünün Üçü", "Today’s Three"), color: WidgetInk.mint)
-                        Spacer()
-                        Caption(text: "\(done)/\(feed.tasks.count)", color: .white)
-                    }
-                    Spacer(minLength: 4)
-                    VStack(alignment: .leading, spacing: 8) { ForEach(feed.tasks.prefix(3)) { row($0) } }
-                    Spacer(minLength: 0)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else if space == .small { single } else { list }
+        }.widgetInset(textBelow: below)
+    }
+    private var single: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 4) {
+                WidgetFigure([.init(words: "\(done)", number: true), .init(words: " / \(feed.tasks.count)", number: false)]).invalidatableContent()
+                Spacer(minLength: 4)
+                RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true).padding(.top, 3)
             }
-        }.widgetInset()
+            Spacer(minLength: 2)
+            // A finished task leaves upwards and the next one follows it.
+            Group {
+                if let next = feed.tasks.first(where: { !$0.done }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: orbitText("Sıradaki", "Next")).widgetText(.note)
+                        Text(verbatim: name(next)).widgetText(.title, lines: 3, minimum: 0.85)
+                    }.id(next.id)
+                } else {
+                    Text(verbatim: orbitText("Bugünün işleri tamam", "Everything for today is done")).widgetText(.title, lines: 3)
+                }
+            }.transition(reduced ? .opacity : .push(from: .bottom))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(verbatim: orbitText("Bugünün Üçü", "Today’s Three")).widgetText(.label)
+                Spacer()
+                Text(verbatim: "\(done) / \(feed.tasks.count)").widgetText(.label, .text).contentTransition(.opacity).invalidatableContent()
+            }.frame(height: 16)
+            Spacer(minLength: 4)
+            VStack(alignment: .leading, spacing: 8) { ForEach(feed.tasks.prefix(3)) { row($0) } }
+            Spacer(minLength: 0)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func name(_ task: WidgetFeed.Task) -> String { task.title.isEmpty ? orbitText("Anımsatıcı", "Reminder") : task.title }
     private func row(_ task: WidgetFeed.Task) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 8) {
             if task.own { OrderButton(order: .task(task.id, done: !task.done), intent: ToggleTaskIntent(task.id, done: !task.done)) { mark(task) } } else { mark(task) }
-            Text(verbatim: name(task)).font(.system(size: 14, weight: .semibold)).strikethrough(task.done).foregroundStyle(task.done ? WidgetInk.quiet : .white).lineLimit(1)
+            Text(verbatim: name(task)).strikethrough(task.done).widgetText(.title, task.done ? .quiet : .text, minimum: 1)
             Spacer(minLength: 6)
             if !task.course.isEmpty {
                 // The task comes first. A long course gives way.
-                Text(verbatim: task.course).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).frame(maxWidth: 104, alignment: .trailing).fixedSize(horizontal: task.course.count < 13, vertical: false)
+                Text(verbatim: task.course).widgetText(.note, .quiet, minimum: 1).frame(maxWidth: 104, alignment: .trailing).fixedSize(horizontal: task.course.count < 13, vertical: false)
             }
         }.frame(height: 24)
     }
     private func mark(_ task: WidgetFeed.Task) -> some View {
         Image(systemName: task.done ? "checkmark.circle.fill" : "circle").font(.system(size: 19, weight: .medium))
-            .foregroundStyle(task.done ? WidgetInk.mint : .white.opacity(0.75)).frame(width: 24, height: 24).contentShape(Rectangle())
+            .foregroundStyle(task.done ? WidgetTone.accent : .quiet).widgetAccentable(task.done).contentTransition(.opacity)
+            .frame(width: 24, height: 24, alignment: .leading).contentShape(Rectangle())
             .accessibilityLabel(name(task)).accessibilityValue(task.done ? orbitText("Tamamlandı", "Done") : orbitText("Yapılacak", "To do"))
     }
 }
