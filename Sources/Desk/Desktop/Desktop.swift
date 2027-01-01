@@ -382,18 +382,19 @@ final class DeskPanel: NSPanel {
         makeKey()
         return true
     }
-    /// A press on a card has opened a text, a file panel or a preview, and the press itself may have left the keys in
+    /// A press on a card has opened a text or a preview, and the press itself may have left the keys in
     /// the app in front. The catalog and a popover have keys of their own.
     static func askForKeys() {
         guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
         pressed?.opens()
     }
-    /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too.
-    @discardableResult private func opens()->Bool {
+    /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too. A
+    /// question waits for an answer, so it always gets the keys.
+    @discardableResult private func opens(question:Bool=false)->Bool {
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
         if !isKeyWindow {lent=false}
-        guard !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
+        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
         lent=true
         offered=firstResponder
         return true
@@ -421,7 +422,7 @@ final class DeskPanel: NSPanel {
         if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
     }
-    @objc private func questionOpens() {opens()}
+    @objc private func questionOpens() {opens(question:true)}
     @objc private func popoverOpened(_ note:Notification) {
         guard let opened=note.object as? NSPopover,let child=opened.contentViewController?.view.window,child.parent===self else{return}
         popover=opened
@@ -1632,7 +1633,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         let discard=alert.addButton(withTitle:orbitText("Kaydetmeden çık","Quit without saving"))
         discard.hasDestructiveAction=true
         discard.keyEquivalent=""
-        if alert.runModal() == .alertSecondButtonReturn {return true}
+        if alert.runInFront() == .alertSecondButtonReturn {return true}
         // The choice is in the catalog, which may be closed.
         if undecided {bringBackCatalog()}
         return false

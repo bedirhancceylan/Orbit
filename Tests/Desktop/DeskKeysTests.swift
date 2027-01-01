@@ -45,6 +45,19 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(spare(focused:true),"Somebody types or uses the arrows")
         XCTAssertFalse(spare(dragging:true),"Esc ends the move")
     }
+    func testAQuestionBringsOrbitForwardAndTheFormerAppBack() {
+        XCTAssertEqual(DeskKeys.question(away:true,keys:false,windows:false),.comesForward)
+        XCTAssertEqual(DeskKeys.question(away:true,keys:false,windows:true),.quiet,"The catalog stays behind the other windows")
+        XCTAssertEqual(DeskKeys.question(away:true,keys:true,windows:false),.quiet,"A popover would close")
+        for keys in [false,true] {
+            for windows in [false,true] {XCTAssertEqual(DeskKeys.question(away:false,keys:keys,windows:windows),.stays)}
+            XCTAssertEqual(DeskKeys.answered(front:1,own:1,former:7,keys:keys),.formerApp)
+            XCTAssertEqual(DeskKeys.answered(front:9,own:1,former:7,keys:keys),.nothing,"Somebody went to a third app")
+            XCTAssertEqual(DeskKeys.answered(front:1,own:1,former:nil,keys:keys),.nothing,"Orbit was in front before")
+        }
+        XCTAssertEqual(DeskKeys.answered(front:7,own:1,former:7,keys:true),.window)
+        XCTAssertEqual(DeskKeys.answered(front:7,own:1,former:7,keys:false),.release)
+    }
     func testEscapeTakesOneStepAtATime() {
         for navigation in [false,true] {
             for typing in [false,true] {
@@ -281,15 +294,14 @@ final class DeskKeysTests:XCTestCase {
             }
         }
     }
-    @MainActor func testAQuestionThatComesLateTakesNoKeys() throws {
+    @MainActor func testWhatOpensLateTakesNoKeysButAQuestionDoes() throws {
         try card(navigation:false) {first,_ in
             try click(first)
             DeskPanel.sinceKey={0}
             RunLoop.main.run(until:Date()+0.05)
-            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
             DeskPanel.askForKeys()
             XCTAssertFalse(first.isKeyWindow,"The letters go on into the app in front")
-            DeskPanel.sinceKey={.infinity}
+            // Return in the app in front could do anything there.
             NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
             guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
         }

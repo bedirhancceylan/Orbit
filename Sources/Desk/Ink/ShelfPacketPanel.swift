@@ -85,7 +85,9 @@ struct ShelfPacketPanel:View {
                 panel.message=orbitText("Yeni bir dosya adı seç. Mevcut dosyalar korunur.",
                                         "Choose a new file name. Existing files are preserved.")
                 dialog=panel
+                let question=DeskQuestion(panel)
                 let response=await panel.begin()
+                question.end()
                 dialog=nil
                 guard response == .OK,let destination=panel.url,!Task.isCancelled else{return}
                 let writer=Task.detached(priority:.userInitiated) {
