@@ -241,6 +241,49 @@ import XCTest
         }
     }
 
+    /// Low Power Mode can begin while a motion runs. It keeps its place and takes half the frames.
+    func testEveryLayerFollowsLowPowerMode() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let start = EndlessMotion.Moment(media: 5000, date: 820_497_600), now = Date(timeIntervalSinceReferenceDate: start.date)
+        EndlessMotion.held = start
+        func paint(_ color: Color) -> CGColor { CGColor(gray: 1, alpha: 1) }
+        let white = Color.white.resolve(in: EnvironmentValues()), room = CGRect(x: 0, y: 0, width: 320, height: 168)
+        let hands = ClockHandStage(frame: room), light = StageGlowView(frame: room), record = TurningLabelStage(frame: room)
+        let bars = GapCounterBarStage(frame: room), dial = InkLayerHost(frame: room), river = RiverStage(frame: CGRect(x: 0, y: 0, width: 252, height: 252))
+        // What a card tells its layers with every second.
+        func second() {
+            hands.show(white, white)
+            light.show(white, 0.3)
+            record.show(TurningLabel(image: nil, phase: 0, start: now))
+            bars.show(GapCounterBars(bars: [.init(x: 20, unit: 0.4, tint: .white, opacity: nil)], elapsed: 60, now: now), paint)
+            dial.configure(.timer(left: 762.5, total: 1500, running: true, caption: "", study: false, rest: false, canSet: false), now)
+            river.show(.init(light: RiverLight(hour: 9, minute: 20), part: .life, saving: Cadence.saving))
+        }
+        func motions(_ stage: NSView) -> [CAAnimation] {
+            func all(_ layer: CALayer) -> [CAAnimation] {
+                (layer.animationKeys() ?? []).sorted().compactMap { layer.animation(forKey: $0) } + (layer.sublayers ?? []).flatMap(all)
+            }
+            return stage.layer.map(all) ?? []
+        }
+        let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("river", river)]
+        second()
+        let before = stages.map { motions($0.1) }
+        for (stage, motions) in zip(stages, before) {
+            XCTAssertFalse(motions.isEmpty, stage.0)
+            XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 30 }, stage.0)
+        }
+        Cadence.held = true
+        NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+        RunLoop.main.run(until: .now + 0.05)
+        second()
+        for (stage, old) in zip(stages, before) {
+            let new = motions(stage.1)
+            XCTAssertTrue(new.allSatisfy { $0.preferredFrameRateRange.maximum == 15 }, stage.0)
+            XCTAssertEqual(new.map(\.beginTime), old.map(\.beginTime), stage.0)
+        }
+    }
+
     func testThePetalsCloseTheirRound() {
         for ring in 0...7 {
             for progress in [0.0, 0.4, 1] {

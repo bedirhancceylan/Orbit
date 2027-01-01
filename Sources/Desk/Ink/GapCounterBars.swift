@@ -37,6 +37,9 @@ struct GapCounterBars: NSViewRepresentable {
     /// Media time at which the wave was at its start.
     private var began = -1.0
 
+    /// The next second finds no bars and plays all of them in the new pace.
+    override func changePace() { bars = [] }
+
     /// Every second brings the same bars again. Only one that the time has reached changes.
     func show(_ next: GapCounterBars, _ color: (Color) -> CGColor) {
         let moment = EndlessMotion.moment, period = OrbitGapRibbon.period

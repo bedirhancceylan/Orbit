@@ -11,7 +11,11 @@ enum Cadence {
     /// Clouds need fewer frames than legs.
     static let sky = 15.0
 
-    static func interval(_ frames: Double, saving: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> TimeInterval {
+    /// A test switches the mode of the Mac with this.
+    static var held: Bool?
+    static var saving: Bool { held ?? ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    static func interval(_ frames: Double, saving: Bool = Cadence.saving) -> TimeInterval {
         1 / (saving ? frames / 2 : frames)
     }
 }

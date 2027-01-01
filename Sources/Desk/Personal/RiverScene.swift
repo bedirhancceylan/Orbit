@@ -90,7 +90,7 @@ struct RiverScene: View {
 
     var body: some View {
         let live = !still && phase == nil
-        let look = RiverLayers.Look(light: light, part: .sky, saving: ProcessInfo.processInfo.isLowPowerModeEnabled, frozen: frozen, paused: paused)
+        let look = RiverLayers.Look(light: light, part: .sky, saving: Cadence.saving, frozen: frozen, paused: paused)
         ZStack {
             if !live || ready.count < 2 {
                 RiverPainting(light: light, phase: phase ?? 0, whole: whole || !live, leaves: live).equatable()
