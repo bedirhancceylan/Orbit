@@ -17,6 +17,38 @@ final class ReelTests: XCTestCase {
         return deck
     }
 
+    /// Keep the panel off the user's screen and deliver its occlusion changes synchronously.
+    private final class ClockPanel: NSPanel {
+        var exposed=false {
+            didSet { NotificationCenter.default.post(name:NSWindow.didChangeOcclusionStateNotification,object:self) }
+        }
+        override var occlusionState:NSWindow.OcclusionState { exposed ? [.visible]:[] }
+    }
+
+    @MainActor func testClockStopsWhileMountedAndResumesOnlyWhenExposed() throws {
+        _=NSApplication.shared
+        let rect=NSRect(x:0,y:0,width:10,height:10)
+        let panel=ClockPanel(contentRect:rect,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        panel.isReleasedWhenClosed=false
+        let host=TapeClock.Host(frame:rect)
+        host.tick={_ in}
+        defer {TapeClock.dismantleNSView(host,coordinator:());panel.contentView=nil;panel.close()}
+        panel.contentView=host
+        XCTAssertNil(host.link)
+        panel.exposed=true
+        let first=try XCTUnwrap(host.link)
+        panel.exposed=true
+        XCTAssertTrue(host.link === first)
+        panel.exposed=false
+        XCTAssertNil(host.link)
+        panel.exposed=true
+        let second=try XCTUnwrap(host.link)
+        XCTAssertFalse(second === first)
+        TapeClock.dismantleNSView(host,coordinator:())
+        panel.exposed=true
+        XCTAssertNil(host.link)
+    }
+
     /// A running tape repaints its packs a few times in a second and not with every frame.
     @MainActor func testThePacksWaitUntilTheyLookDifferent() {
         func drawing(_ seconds:Double,flowing:Bool)->TapeFrame {TapeDrawing(frame:TapeFrame(seconds:seconds,duration:200),flowing:flowing).settled}
