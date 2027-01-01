@@ -157,7 +157,7 @@ public final class CardLookTest {
     private static void insets(){
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);
-            for(String kind:List.of("ink.cpu","cpu","ram","disks","system","heat")){
+            for(String kind:List.of("ink.cpu","cpu","ram","disks","system","heat","ink.music","music")){
                 var room=room(Cards.sample(kind));
                 for(double side:room)check(side>=CardLook.INSET-2.5&&side<=CardLook.INSET+1.5,kind+" in "+mode+" "+Arrays.toString(room));
             }
