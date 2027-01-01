@@ -116,9 +116,10 @@ struct StudyWeekCard:View {
                 let day=date(value.day,"d MMMM y")
                 let study=StudyTime.text(value.study)
                 let all=value.total.map{StudyTime.text($0)} ?? orbitText("eksik geçmiş","incomplete history")
+                let later=calendar.isDate(value.day,inSameDayAs:now) ? orbitText(" Onayladığın ana kadarki süre temizlenir, sonrası sayılmaya devam eder."," Time up to the moment you confirm is cleared. What follows still counts."):""
                 return Alert(title:Text(orbitText(day+" sıfırlansın mı?","Reset "+day+"?")),
                              message:Text(orbitText("Net ders "+study+" · Tüm sayaçlar "+all+". Yalnızca karttaki toplamlar sıfırlanır. Oturumların geçmişte kalır.",
-                                                    "Study "+study+" · All timers "+all+". Only the card totals reset. Your sessions stay in history.")),
+                                                    "Study "+study+" · All timers "+all+". Only the card totals reset. Your sessions stay in history.")+later),
                              primaryButton:.destructive(Text(orbitText("Günü sıfırla","Reset day"))){apply(item,undo:false)},
                              secondaryButton:.cancel(Text(orbitText("Vazgeç","Cancel"))))
             }
@@ -155,7 +156,7 @@ struct StudyWeekCard:View {
                 Group {
                     if saveFailed {Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(.orange)}
                     else if day.future {Text(orbitText("Henüz başlamadı","Upcoming"))}
-                    else if day.reset {Text(orbitText("Kartta sıfırlandı","Card reset")).foregroundStyle(mint)}
+                    else if day.reset {Text(StudyWeekChart.resetNote(day,zone:calendar.timeZone)).monospacedDigit().foregroundStyle(mint)}
                     else if day.total==nil {Text(orbitText("Eksik geçmiş","Incomplete history"))}
                     else if showsHours ? day.hasOthers:page.days.contains(where:\.hasOthers) {
                         HStack(spacing:5) {
