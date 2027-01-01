@@ -10,7 +10,7 @@ private struct ThreeActivity<Content:View>:View {
             Color.clear.accessibilityHidden(true)
         } else if !tile.isPreview,let timer=desk.linkedStudyTimer(for:tile),
                   let row=tile.studySession.linkedTask(for:timer) {
-            StudyTaskActive(tile:tile,timer:timer,row:row)
+            StudyTaskActive(tile:tile,timer:timer,row:row,square:true)
         } else {rows()}
     }
 }
@@ -39,89 +39,139 @@ struct ThreeFace:View {
     @ObservedObject private var session:StudySession
     @State private var resumeID:UUID?
     @State private var focusID:UUID?
+    @State private var over:UUID?
+    @State private var overHead=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private static let row:CGFloat=60
     private var sample:Bool { tile.isPreview }
+    private var edit:String { orbitText("Görevleri düzenle","Edit tasks") }
     init(tile:Tile) {
         self.tile = tile
         self.session = tile.studySession
     }
     var body:some View {
-        Group {
-            if !sample,let desk=tile.desktop {
-                ThreeActivity(tile:tile,desk:desk,store:desk.focus) {list}
-            } else {list}
-        }.frame(width:252,height:252).buttonStyle(.plain)
-            .allowsHitTesting(!sample).accessibilityHidden(sample)
+        TimelineView(.everyMinute) { context in
+            // It stands around everything that a locked screen takes away, so the card arrives once.
+            Arriving(ready:true) { run in
+                if !sample,let desk=tile.desktop {
+                    ThreeActivity(tile:tile,desk:desk,store:desk.focus) {list(context.date,run)}
+                } else {list(context.date,run)}
+            }
+        }
+        // In the points of the card. The sheet of this panel is smaller and grows with the card.
+        .frame(width:WidgetSize.width,height:WidgetSize.square.height)
+        .scaleEffect(1/WidgetSize.sheetZoom).frame(width:WidgetSize.sheetWidth,height:WidgetSize.sheetWidth)
+        .buttonStyle(CardPress())
+        .allowsHitTesting(!sample).accessibilityHidden(sample)
     }
 
-    private var list:some View {
-        TimelineView(.everyMinute) { context in
-            let rows = sample ? StudyBoard.example.rows : tile.studyBoard.today(context.date)
+    private func list(_ now:Date,_ run:Double) -> some View {
+        let rows = sample ? StudyBoard.example.rows : tile.studyBoard.today(now)
+        return VStack(alignment:.leading,spacing:0) {
+            head(rows,run)
+            Spacer(minLength:0)
             VStack(spacing:0) {
-                HStack {
+                ForEach(Array(rows.enumerated()),id:\.element.id) { index,row in
+                    cardRow(row).frame(height:Self.row)
+                        .overlay(alignment:.top) { if index > 0 { line } }
+                        .arrives(run,index+1,of:4)
+                        .transition(.asymmetric(insertion:.offset(y:12).combined(with:.opacity),removal:.opacity))
+                }
+                if rows.count < 3 {
+                    add(first:rows.isEmpty).frame(height:Self.row)
+                        .overlay(alignment:.top) { if !rows.isEmpty { line } }
+                        .arrives(run,rows.count+1,of:4)
+                }
+            }.frame(height:3*Self.row,alignment:.top)
+                // A task that goes away leaves, and the others close the gap.
+                .animation(CardLook.travel(reduced:reduced),value:rows.map(\.id))
+        }.padding(.horizontal,CardLook.inset).padding(.top,CardLook.inset-3).padding(.bottom,8)
+    }
+    /// Between two tasks, below their words.
+    private var line:some View {
+        Rectangle().fill(.white.opacity(0.08)).frame(height:1).padding(.leading,34)
+    }
+
+    private func head(_ rows:[StudyAction],_ run:Double) -> some View {
+        let done = rows.filter { $0.finished != nil }.count
+        return VStack(alignment:.leading,spacing:14) {
+            HStack(alignment:.top,spacing:12) {
+                Button { tile.desktop?.show(tile) } label: {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(orbitText("Bugün","Today")).cardText(.label)
+                        if rows.isEmpty {
+                            Text(orbitText("En çok üç görev seç","Choose up to three tasks")).cardText(.title).frame(height:44)
+                        } else {
+                            CardNumber(run:run,value:Double(done),unit:"/ \(rows.count)") { OrbitFormat.current.number($0) }
+                        }
+                    }.contentShape(Rectangle())
+                }.workHover($overHead).help(edit).accessibilityLabel(edit)
+                    .accessibilityValue(orbitText("\(rows.count) görevden \(done) tanesi tamamlandı","\(done) of \(rows.count) tasks done"))
+                Spacer(minLength:0)
+                if !session.message.isEmpty || session.authorization != nil {
                     Button { tile.desktop?.show(tile) } label: {
-                        Label(orbitText("Bugün","Today"),systemImage:"checklist")
-                            .font(.system(size:17,weight:.semibold,design:.rounded))
-                    }.accessibilityLabel(orbitText("Görevleri düzenle","Edit tasks"))
-                    Spacer()
-                    let done = rows.filter { $0.finished != nil }.count
-                    Text("\(done)/\(rows.count)").font(.system(size:19,weight:.medium,design:.rounded)).monospacedDigit()
-                        .accessibilityLabel(orbitText("\(rows.count) görevden \(done) tanesi tamamlandı","\(done) of \(rows.count) tasks done"))
-                }.frame(height:31)
-                Spacer(minLength:6)
-                ForEach(0..<3,id:\.self) { index in
-                    if index > 0 { Rectangle().fill(.white.opacity(0.12)).frame(height:1) }
-                    if rows.indices.contains(index) {
-                        cardRow(rows[index]).frame(height:60)
-                    } else {
-                        Button { tile.desktop?.show(tile) } label:{
-                            HStack(spacing:11) {
-                                Image(systemName:"plus.circle").font(.system(size:19)).frame(width:27)
-                                Text(orbitText("Görev seç","Choose a task")).font(.system(size:14,weight:.medium))
-                                Spacer()
-                            }.frame(height:60).opacity(0.68).contentShape(Rectangle())
-                        }
+                        Text(orbitText("Bağlantıyı kontrol et","Check connection")).cardText(.label,InkColor.hex(CardLook.caution)).contentShape(Rectangle())
                     }
-                }
-            }.frame(width:220,height:220)
-                .overlay(alignment:.bottom) {
-                    if !session.message.isEmpty || session.authorization != nil {
-                        Button { tile.desktop?.show(tile) } label: {
-                            Label(orbitText("Bağlantıyı kontrol et","Check connection"),systemImage:"exclamationmark.triangle")
-                                .font(.caption).padding(6).background(.black.opacity(0.90),in:Capsule())
-                        }
-                    }
-                }
+                } else { finish(!rows.isEmpty && done == rows.count) }
+            }
+            ZStack {
+                TaskSteps(done:Double(max(1,rows.count)),count:max(1,rows.count)).fill(.white.opacity(0.1))
+                TaskSteps(done:Double(done),run:run,count:max(1,rows.count)).fill(InkColor.hex(CardLook.accent))
+                    .animation(CardLook.travel(reduced:reduced),value:done)
+            }.frame(height:4).accessibilityHidden(true)
+        }
+    }
+    /// The one moment of the day at which nothing is open any more. Its check follows the one of the last task.
+    private func finish(_ all:Bool) -> some View {
+        HStack(spacing:6) {
+            CheckMark().trim(from:0,to:all ? 1:0)
+                .stroke(InkColor.hex(CardLook.accent),style:.init(lineWidth:2,lineCap:.round,lineJoin:.round)).frame(width:11,height:9)
+            Text(orbitText("Hepsi tamam","All done")).cardText(.label,InkColor.hex(CardLook.text)).opacity(all ? 1:0)
+        }.animation(CardLook.motion(.arrive,reduced:reduced)?.delay(all ? 0.3:0),value:all).accessibilityHidden(!all)
+    }
+
+    private func add(first:Bool) -> some View {
+        let ink = InkColor.hex(first ? CardLook.accent:CardLook.quiet)
+        return Button { tile.desktop?.show(tile) } label:{
+            HStack(spacing:0) {
+                Image(systemName:"plus").font(.system(size:13,weight:.medium)).foregroundStyle(ink)
+                    .frame(width:22,height:22).background(.white.opacity(0.07),in:Circle()).padding(.trailing,12)
+                Text(orbitText("Görev seç","Choose a task")).cardText(.title,ink)
+                Spacer(minLength:0)
+            }.frame(maxHeight:.infinity).contentShape(Rectangle())
         }
     }
 
     private func cardRow(_ row:StudyAction) -> some View {
         let ready = row.remoteID == nil || session.remote.contains(where:{$0.id == row.remoteID})
-        return HStack(spacing:8) {
-            StudyCheck(row:row,session:session).disabled(!ready)
+        return HStack(spacing:0) {
+            StudyCheck(row:row,session:session).disabled(!ready).padding(.leading,-6).padding(.trailing,6)
             Button { tile.desktop?.show(tile) } label:{
                 VStack(alignment:.leading,spacing:3) {
-                    Text(session.name(row)).font(.system(size:13.6,weight:.medium)).lineLimit(2).minimumScaleFactor(0.91)
-                        .strikethrough(row.finished != nil)
-                        .opacity(row.finished == nil ? 1 : 0.70)
+                    TaskTitle(text:session.name(row),done:row.finished != nil)
                     if !row.course.isEmpty || row.remoteID != nil {
                         Text(row.course.isEmpty ? orbitText("Anımsatıcılar","Reminders") : row.course)
-                            .font(.system(size:11.5,weight:.semibold)).lineLimit(1)
-                            .foregroundStyle(row.finished != nil ? Metrics.mint : .white.opacity(0.68))
+                            .cardText(.note,InkColor.hex(CardLook.quiet))
                     }
-                }.multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
+                }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
                     .contentShape(Rectangle())
-            }
+            }.accessibilityHint(edit)
             if !sample && session.hasResumePoint(for:row) {
                 StudyResumeMarker { resumeID=row.id }
             }
             if !sample,session.focusCandidate(row.id) != nil {
                 let label=orbitText("Bu işle çalış","Focus on this")
                 Button {focusID=row.id} label:{
-                    Image(systemName:"timer").font(.system(size:16)).opacity(0.8)
+                    Image(systemName:"timer").font(.system(size:16)).foregroundStyle(InkColor.hex(over == row.id ? CardLook.text:CardLook.quiet))
                         .frame(width:32,height:32).contentShape(Rectangle())
-                }.accessibilityLabel(label+" · "+session.name(row)).help(label)
+                }.padding(.trailing,-8).accessibilityLabel(label+" · "+session.name(row)).help(label)
             }
         }
+        .background {
+            RoundedRectangle(cornerRadius:12,style:.continuous).fill(.white.opacity(over == row.id ? 0.05:0))
+                .padding(.horizontal,-10).padding(.vertical,3).animation(CardLook.motion(.press,reduced:reduced),value:over)
+        }
+        .onHover { over = $0 ? row.id:over == row.id ? nil:over }
         .studyResumePopover(tile:tile,id:row.id,selection:$resumeID,focus:$focusID)
         .modifier(ThreeDraft(tile:tile,session:session,id:row.id,selection:$focusID))
     }
@@ -139,18 +189,15 @@ private struct StudyCheck:View {
     let row:StudyAction
     @ObservedObject var session:StudySession
     @State private var confirming = false
+    @Environment(\.isEnabled) private var enabled
     var body:some View {
         let done = row.finished != nil
         Button {
             if row.remoteID != nil { confirming = true }
             else { session.mark(row,done:!done) }
         } label:{
-            Image(systemName:done ? "checkmark.circle.fill" : "circle")
-                .font(.system(size:20,weight:.regular))
-                .foregroundStyle(done ? Metrics.mint : Color.primary.opacity(0.78))
-                .frame(width:28,height:34).contentShape(Rectangle())
-                .readingChange(done)
-        }.buttonStyle(.plain)
+            TaskMark(done:done).opacity(enabled ? 1:0.42).frame(width:34,height:34).contentShape(Rectangle())
+        }.buttonStyle(CardPress())
         .accessibilityLabel(session.name(row))
         .accessibilityValue(done ? orbitText("Tamamlandı","Completed") : orbitText("Açık","Open"))
         .help(done ? orbitText("Geri al","Undo") : orbitText("Tamamla","Complete"))
