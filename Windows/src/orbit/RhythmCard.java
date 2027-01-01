@@ -285,7 +285,8 @@ final class RhythmCard extends JPanel {
             // A chosen topic stands out as long as its name is in sight, so nothing stays dim without a way back.
             String only=labels.stream().map(share->StudyTopics.id(share.topic())).filter(id->id.equals(bright)).findFirst().orElse(null);
             plot.show(week,day.date(),currentGoal,only,hourly,note(day,coming));
-            sentence(only);
+            // An empty week has said so in its chart.
+            total.setVisible(week.days().stream().anyMatch(each->each.net()>0));sentence(only);
             String list=day.date()+" "+only;boolean other=!list.equals(listed);
             if(listed!=null&&!listed.startsWith(day.date().toString()))turned=0;
             listed=list;topics(labels,only,other);
@@ -298,7 +299,7 @@ final class RhythmCard extends JPanel {
             long left=currentGoal*60000L-day.net();
             String whole=StudyDay.amount(currentGoal*60000L),rest=StudyDay.amount(Math.max(60000,(left+59999)/60000*60000));
             var words=coming?Ui.t("Henüz başlamadı"):!day.known()?Ui.t("Bu günden kayıt yok"):action!=null?"":
-                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s · %s kaldı").formatted(whole,rest);
+                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s").formatted(whole)+" · "+Ui.t("%s kaldı").formatted(rest);
             if(detail.getFontMetrics(detail.getFont()).stringWidth(words)>detail.getWidth())words=Ui.t("%s kaldı").formatted(rest);
             detail.setText(words);detail.setVisible(action==null);link.setVisible(action!=null);
             if(action==null)return;
