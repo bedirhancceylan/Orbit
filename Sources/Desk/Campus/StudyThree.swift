@@ -351,7 +351,7 @@ struct ThreeSettings:View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if row.assignmentKey != nil && row.finished != nil {
-                    Text(orbitText("Orbit'te tamamlandı","Completed in Orbit")).font(.caption)
+                    Text(orbitText("Orbit’te tamamlandı","Completed in Orbit")).font(.caption)
                 }
                 if row.start > now {
                     Text(OrbitFormat.current.date(row.start,template:"d MMM yyyy")).font(.caption).foregroundStyle(.secondary)

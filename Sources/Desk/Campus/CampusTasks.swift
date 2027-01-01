@@ -150,7 +150,7 @@ struct CampusTaskButton:View {
             let label=orbitText("Görev oluştur","Create task")
             if let card=desk.taskCard(for:event) {
                 if card.readableStudyBoard?.task(for:event)?.finished != nil {
-                    Text(orbitText("Orbit'te tamamlandı","Completed in Orbit")).font(.caption)
+                    Text(orbitText("Orbit’te tamamlandı","Completed in Orbit")).font(.caption)
                 }
                 Button(orbitText("Göreve git","Go to task")) {
                     if desk.taskCard(for:event) === card {desk.show(card)}
