@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Desk
 
@@ -181,6 +182,28 @@ final class StudyWeekTests:XCTestCase {
     }
 
     /// English in the United States showed "21 – Dec 27".
+    @MainActor func testAnArrowThatComesToRestHandsTheKeyboardToTheOther() {
+        // Back to the first week, and forward to this one.
+        XCTAssertEqual(StudyWeekCard.arrow(-7,earliest:true,latest:false),7)
+        XCTAssertEqual(StudyWeekCard.arrow(7,earliest:false,latest:true),-7)
+        // In between, on the other arrow or elsewhere on the card nothing moves.
+        for rest in [(false,false),(true,false),(false,true),(true,true)] {
+            XCTAssertNil(StudyWeekCard.arrow(nil,earliest:rest.0,latest:rest.1))
+            XCTAssertEqual(StudyWeekCard.arrow(-7,earliest:false,latest:rest.1),-7)
+            XCTAssertEqual(StudyWeekCard.arrow(7,earliest:rest.0,latest:false),7)
+        }
+        // With a single week there is nowhere to go.
+        XCTAssertEqual(StudyWeekCard.arrow(-7,earliest:true,latest:true),-7)
+        XCTAssertEqual(StudyWeekCard.arrow(7,earliest:true,latest:true),7)
+    }
+    @MainActor func testOnlyTheKeyboardMarksAnArrow() {
+        XCTAssertTrue(StudyWeekCard.marks(-7,already:false,after:.keyDown))
+        // The mark goes along, whether the key is still down or not.
+        XCTAssertTrue(StudyWeekCard.marks(7,already:true,after:.keyUp))
+        XCTAssertFalse(StudyWeekCard.marks(7,already:false,after:.leftMouseUp))
+        XCTAssertFalse(StudyWeekCard.marks(7,already:false,after:nil))
+        XCTAssertFalse(StudyWeekCard.marks(nil,already:true,after:.keyDown))
+    }
     func testAWeekNamesASharedMonthOnceAndOnItsOuterSide() throws {
         var calendar=Calendar(identifier:.gregorian)
         calendar.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))

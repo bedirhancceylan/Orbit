@@ -18,6 +18,9 @@ struct StudyWeekCard:View {
     @State private var failed:Failure?
     @State var showsHours=false
     @State private var editsGoal=false
+    /// The arrow under the keyboard, by the days it goes, and whether a key brought it there.
+    @FocusState private var arrowFocus:Int?
+    @State private var arrowMark=false
     private let mint=Color.rgb(0x77ead2)
     private var calendar:Calendar {archive.calendar}
     private var current:Date {selection ?? calendar.startOfDay(for:now)}
@@ -216,21 +219,40 @@ struct StudyWeekCard:View {
     private func controls(_ page:StudyPage)->some View {
         let first=page.days[0].day,latest=first>=StudyPage.monday(now,in:calendar),earliest=desk != nil && !page.earlier
         return HStack(spacing:0) {
-            // The arrows keep their place while the dates change their width.
-            arrow(-7).disabled(earliest).opacity(earliest ? 0.3:1).padding(.leading,-7)
-            arrow(7).disabled(latest).opacity(latest ? 0.3:1)
+            // The arrows keep their place while the dates change their width. One that comes to rest stays enabled
+            // until the other has the keyboard, which a disabled control would drop.
+            arrow(-7).disabled(earliest && arrowFocus != -7).opacity(earliest ? 0.3:1).padding(.leading,-7)
+            arrow(7).disabled(latest && arrowFocus != 7).opacity(latest ? 0.3:1)
             Text(Self.span(first,page.days[6].day,format:format,calendar:calendar)).font(.system(size:13,weight:.semibold))
                 .monospacedDigit().minimumScaleFactor(0.8).padding(.leading,4)
             Spacer(minLength:6)
             StudySwitch(hours:$showsHours,still:reduced || desk==nil)
+        }.onChange(of:[earliest,latest]) {_,rest in arrowFocus=Self.arrow(arrowFocus,earliest:rest[0],latest:rest[1])}
+            .onChange(of:arrowFocus) {_,arrow in arrowMark=Self.marks(arrow,already:arrowMark,after:NSApp?.currentEvent?.type)}
+    }
+    /// Which arrow has the keyboard when one of them comes to rest: the other one, as long as that leads somewhere.
+    static func arrow(_ focused:Int?,earliest:Bool,latest:Bool)->Int? {
+        switch focused {
+        case -7 where earliest && !latest:7
+        case 7 where latest && !earliest: -7
+        default:focused
         }
+    }
+    /// The mark goes along from one arrow to the other. The release of a key may be what moved it.
+    static func marks(_ arrow:Int?,already:Bool,after event:NSEvent.EventType?)->Bool {
+        arrow != nil && (already || KeyboardMark.shows(true,after:event))
     }
     private func arrow(_ delta:Int)->some View {
         Button {move(delta)} label:{
             Image(systemName:delta<0 ? "chevron.left":"chevron.right")
                 .font(.system(size:12,weight:.bold)).frame(width:24,height:24).contentShape(Rectangle())
-        }.accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
+        }.focused($arrowFocus,equals:delta).focusEffectDisabled()
+            .accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
             .help(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
+            .overlay {
+                RoundedRectangle(cornerRadius:7,style:.continuous).strokeBorder(WorkInk.ice,lineWidth:2)
+                    .opacity(arrowMark && arrowFocus==delta ? 1:0).allowsHitTesting(false)
+            }
     }
     /// An empty week says so once, in the place of its bars.
     private func note(_ page:StudyPage)->String? {
