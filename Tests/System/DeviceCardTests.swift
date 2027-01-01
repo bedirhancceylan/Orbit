@@ -64,4 +64,17 @@ final class DeviceCardTests: XCTestCase {
             CardMotionTests.check(try CardMotionTests.ink(panel(SensorDevices(data: data, compact: true), size), size.size), "devices \(english)", size.size)
         }
     }
+
+    /// Only the name of the card has an edge here. The two inputs stand in the middle of their halves.
+    @MainActor func testTheInputsKeepTheirDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let ink = try CardMotionTests.ink(tool(.cameraMic, SystemPreview.sample))
+            XCTAssertEqual(ink.minX, CardLook.inset, accuracy: 2)
+            XCTAssertEqual(ink.minY, CardLook.inset, accuracy: 2)
+            XCTAssertGreaterThanOrEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset - 2)
+        }
+    }
 }
