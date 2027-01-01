@@ -39,6 +39,9 @@ extension Tile {
         Binding(get: { self.options[key] ?? fallback }, set: { self.options[key] = $0 })
     }
 
+    /// Not removed, neither from this profile nor from all of them. A late answer asks this, because the
+    /// closures of a card outlive it.
+    var isOnDesk: Bool { desktop.map { $0.item(id) === self && $0.current.contains(id) } ?? false }
     var workItems: [String] {
         get {
             guard let raw = options["workItems"] else { return [] }

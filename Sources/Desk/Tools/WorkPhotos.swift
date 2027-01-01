@@ -175,7 +175,7 @@ struct WorkPhotos:View {
         state = .unreachable
     }
     private func open(_ file:String) {
-        FileReach.shared.press(file,on:tile.id,FileReach.readable) {answer in
+        FileReach.shared.press(file,on:tile.id,shown:{[weak tile] in tile?.isOnDesk == true},FileReach.readable) {answer in
             guard path==file else{return}
             if answer == .silent {
                 photo=nil

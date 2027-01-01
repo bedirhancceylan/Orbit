@@ -37,21 +37,22 @@ import Foundation
     }
 
     /// One press on a file of a card. The same press again does nothing until this one has its answer.
-    /// `slow` comes once when the disk takes long enough to say so.
-    func press(_ path: String, on card: UUID, _ check: @escaping Check = FileReach.exists, slow: @escaping @MainActor () -> Void = {},
-               then: @escaping @MainActor (Answer) -> Void) {
+    /// `slow` comes once when the disk takes long enough to say so. Neither of them comes for a card that
+    /// is not `shown` any more, because nobody expects a file to open from it.
+    func press(_ path: String, on card: UUID, shown: @escaping @MainActor () -> Bool = { true }, _ check: @escaping Check = FileReach.exists,
+               slow: @escaping @MainActor () -> Void = {}, then: @escaping @MainActor (Answer) -> Void) {
         let key = card.uuidString + path
         guard pressed.insert(key).inserted else { return }
         Task {
             let wait = Task {
                 try await Task.sleep(for: .seconds(hint))
                 try Task.checkCancellation()
-                slow()
+                if shown() { slow() }
             }
             let answer = await ask(path, check)
             wait.cancel()
             pressed.remove(key)
-            then(answer)
+            if shown() { then(answer) }
         }
     }
     func ask(_ path: String, _ check: @escaping Check) async -> Answer {
