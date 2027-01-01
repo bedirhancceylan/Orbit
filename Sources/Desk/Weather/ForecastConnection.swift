@@ -183,6 +183,12 @@ struct ForecastSettings:View {
     @State private var point: ForecastPlace?
     @ObservedObject var feed:ForecastSession
     init(tile:Tile,id:PanelID){self.tile=tile;self.id=id;self.feed=tile.forecasts}
+    /// The moment in the city that the values on the card belong to.
+    private var measured:ForecastCityTime? {
+        guard id == .weather,let place=tile.forecastPlace,feed.location==place.coordinates,
+              case .weather(let model)? = feed.value else {return nil}
+        return model.measured
+    }
     var body:some View {
         if id != .desk {
             VStack(alignment:.leading,spacing:9) {
@@ -217,6 +223,9 @@ struct ForecastSettings:View {
                 if tile.isPreview,let place=tile.forecastPlace {
                     Label(place.displayName,systemImage:"checkmark.circle").foregroundStyle(.green)
                 }
+                if let measured {
+                    LabeledContent(orbitText("Veri zamanı","Data time"),value:measured.label(year:true)).font(.callout).monospacedDigit()
+                }
                 if !feed.error.isEmpty {Text(feed.error).font(.caption).foregroundStyle(.orange)}
                 if id == .radar {
                     Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!)
@@ -226,6 +235,8 @@ struct ForecastSettings:View {
                         if id == .air {Link("CAMS ENSEMBLE",destination:URL(string:"https://open-meteo.com/en/docs/air-quality-api")!)}
                         Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
                     }.font(.caption)
+                    Text(orbitText("Veriler yuvarlanarak grafikle gösterilir.","Values are rounded and charted."))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .onAppear {
