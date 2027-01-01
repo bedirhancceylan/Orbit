@@ -658,6 +658,7 @@ final class Strings {
         labels.put("Günlük hedefi değiştir…","Change the daily goal…");
         labels.put("Haftada öne çıkar","Highlight in the week");
         labels.put("Hedef %s","Goal %s");
+        labels.put("%s eksik","%s short");
         labels.put("Hedef %s · tamam","Goal %s · reached");
         labels.put("tamam","reached");
         labels.put("Henüz başlamadı","Upcoming");

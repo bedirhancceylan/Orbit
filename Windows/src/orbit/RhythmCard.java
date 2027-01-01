@@ -299,13 +299,15 @@ final class RhythmCard extends JPanel {
             long left=currentGoal*60000L-day.net();
             String whole=StudyDay.amount(currentGoal*60000L),rest=StudyDay.amount(Math.max(60000,(left+59999)/60000*60000));
             var words=coming?Ui.t("Henüz başlamadı"):!day.known()?Ui.t("Bu günden kayıt yok"):action!=null?"":
-                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s").formatted(whole)+" · "+Ui.t("%s kaldı").formatted(rest);
-            if(detail.getFontMetrics(detail.getFont()).stringWidth(words)>detail.getWidth())words=Ui.t("%s kaldı").formatted(rest);
+                left<=0?Ui.t("Hedef %s · tamam").formatted(whole):Ui.t("Hedef %s").formatted(whole)+" · "+left(day,rest);
+            if(detail.getFontMetrics(detail.getFont()).stringWidth(words)>detail.getWidth())words=left(day,rest);
             detail.setText(words);detail.setVisible(action==null);link.setVisible(action!=null);
             if(action==null)return;
             link.setText(Ui.t(action));link.setForeground(goalError?WRONG:ACCENT);
             link.setSize(link.getFontMetrics(link.getFont()).stringWidth(link.getText())+4,HIGH);
         }
+        /** Nothing is left of a day that is over. What was missing stays missing. */
+        private String left(Rhythm.Day day,String rest){return Ui.t(day.date().isBefore(week.now())?"%s eksik":"%s kaldı").formatted(rest);}
         /** An empty week says so once, in the place of its bars. */
         private String note(Rhythm.Day day,boolean coming){
             if(hourly)return day.net()>0?"":Ui.t(coming?"Henüz başlamadı":"Bu gün için kayıt yok");

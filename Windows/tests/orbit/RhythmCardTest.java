@@ -152,7 +152,7 @@ public final class RhythmCardTest {
         var card=Shown.of(weeks(),120,at(DAY,14,0));
         same("Hedef 2 sa · 1 sa 25 dk kaldı",card.says("detail"),"what is left");same("Günlük hedef · 2 sa · %29",card.part("edit").getAccessibleContext().getAccessibleName(),"the ring in words");
         check(!card.part("link").isVisible(),"no invitation with a goal");
-        card.press("day0");same("Hedef 2 sa · 2 sa kaldı",card.says("detail"),"what is left");check(card.part("total").isVisible(),"the week has time");
+        card.press("day0");same("Hedef 2 sa · 2 sa eksik",card.says("detail"),"nothing is left of a day that is over");check(card.part("total").isVisible(),"the week has time");
         card.press("day1");same("Hedef 2 sa · tamam",card.says("detail"),"reached");
         card.press("edit");check(find(card.shell,"minutes")!=null,"the ring opens the editor");card.key("ESCAPE");same("29 Ara Sal",card.says("date"),"and the day is still chosen");
         card.host.dispose();
