@@ -120,6 +120,11 @@ final class CardMotion {
         }
         return since==OFF||since==0||!allowed()?1:Math.min(1,(now-since)/(double)MOMENT);
     }
+    /** The same for what has no state to compare, like the next song. */
+    void happens(String name){moments.put(name,allowed()?nanos.getAsLong():0L);wake();}
+    double happened(String name){
+        Long since=moments.get(name);return since==null||since<=0||!allowed()?1:Math.max(0,Math.min(1,(now-since)/(double)MOMENT));
+    }
     /** A light that runs once over a row of parts while a moment lasts. */
     static double glow(double moment,int part,int of){
         double away=moment*1.5-.25-(of<2?0:part/(of-1.));return moment>=1?0:Math.max(0,1-Math.abs(away)*5);
