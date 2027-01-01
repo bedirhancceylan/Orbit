@@ -32,6 +32,17 @@ final class WorkCalculationTests:XCTestCase {
         }
     }
 
+    /// A result never loses a digit without saying so. Only one that is too long is cut, and its help says all of it.
+    func testEveryDigitOfAResultIsSeen() {
+        XCTAssertEqual(WorkCalculator.size("220"),28)
+        for count in 1...25 {
+            let size=WorkCalculator.size(String(repeating:"8",count:count)) ?? 0
+            XCTAssertGreaterThanOrEqual(size,15)
+            XCTAssertLessThanOrEqual(CGFloat(count)*size*0.64,240.001)
+        }
+        XCTAssertNil(WorkCalculator.size(String(repeating:"8",count:26)))
+    }
+
     func testRegionalNumbersPreserveSeparators() throws {
         XCTAssertEqual(try WorkMath.number("1.234,50",format:tr),1234.5)
         XCTAssertEqual(try WorkMath.number("1,234.50",format:en),1234.5)
