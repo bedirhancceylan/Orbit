@@ -229,12 +229,8 @@ struct InkSurface: View {
                 label("\(Int((load*100).rounded()))%",19,77,116,45)
                 label("RAM",22,126,45,16,C.gray)
                 label(ram,70,126,215,16)
-            case let .shuttle(route,remaining,_,scheduled,note):
-                label(route,22,24,220,17)
-                // The note begins at 144. "Leave soon" would touch it.
-                label(remaining,20,56,scheduled ? 116:130,31,C.gold)
-                if scheduled {label(note ?? orbitText("Tarifeye göre","Scheduled"),144,45,119,14,C.white,.trailing)}
-                control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
+            case let .shuttle(route,remaining,_,_,note):
+                InkShuttleFace(route:route,remaining:remaining,note:note ?? orbitText("Tarifeye göre","Scheduled"),action:action)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
                     quota(i,q).position(x:QuotaRing.center(i,count:values.count),y:84)
@@ -243,6 +239,8 @@ struct InkSurface: View {
                 NetworkTrafficFace(frame: frame, style: .ink)
             case let .empty(.upcoming,message,option):
                 InkPrompt(title:message,detail:orbitText("Bugün için bir kayıt ekle.","Add an event for today."),button:option,action:action)
+            case let .empty(.shuttle,message,option):
+                InkShuttlePause(message:message,option:option,action:action)
             case let .empty(kind,message,option):
                 VStack(alignment:.leading,spacing:4) {
                     Text(kind.name).cardText(.title)
