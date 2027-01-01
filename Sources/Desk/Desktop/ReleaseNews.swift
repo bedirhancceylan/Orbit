@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Windows’ta güncelleme bildirimi büyürken artık zıplamıyor ve alçak ekranlarda başlığı da görünür kalıyor | On Windows, the update notice no longer jumps while it grows, and its heading stays in sight on low screens
     Mac’te klavyeyle kullanırken Geri al veya Devam et gibi bir düğme kaybolunca odak kartta kalıyor | On the Mac, the keyboard focus stays on the card when a button like Undo or Resume goes away
     Kart ararken adı yazdığına uyan kartlar önce geliyor, örneğin Windows’ta saat yazınca önce saatler çıkıyor | Card search puts matching names first, so on Windows “clock” lists the clocks before the timers
     Mac’te Sıradaki ve teslimler, seçtiğin ödevi teslim zamanından sonra 15 dakika daha gösteriyor | On the Mac, Upcoming & Deadlines shows homework you turned to for 15 more minutes after its deadline
