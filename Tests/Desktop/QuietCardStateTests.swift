@@ -188,4 +188,25 @@ extension CardStateTests {
                     ("Very small", face(["group": "6", "6to": "hafta"], "1")), ("Not a number", face([:], "12a"))]
         }
     }
+
+    /// A card of the clock family at one moment, in one city.
+    @MainActor private func clock(_ kind: Kind, _ stamp: String, _ options: [String: String] = [:]) -> AnyView {
+        let tile = Tile(Record(kind: kind), preview: true)
+        tile.options = options
+        return AnyView(ClockTile(tile: tile, instant: ISO8601DateFormatter().date(from: stamp + "Z") ?? .distantPast).padding(WidgetSize.inset))
+    }
+    @MainActor private func city(_ name: String, _ zone: String, _ place: String) -> [String: String] { ["city": name, "skyZone": zone, "skyCoordinates": place] }
+
+    @MainActor func testSunStates() throws {
+        try sheet("sun", .square) { _ in
+            let berlin = self.city("Petropavlovsk-Kamchatski", "Europe/Berlin", "52.5, 13.4"), north = self.city("Tromsø", "Europe/Oslo", "69.65, 18.96")
+            var cells = [(String, AnyView)]()
+            cells.append(("Afternoon", self.clock(.sun, "2026-12-29T14:05:00")))
+            cells.append(("Evening", self.clock(.sun, "2026-12-29T20:05:00")))
+            cells.append(("Before the sunrise, long name, clocks change", self.clock(.sun, "2026-03-29T01:12:00", berlin)))
+            cells.append(("Midsummer in the north", self.clock(.sun, "2026-06-21T10:00:00", north)))
+            cells.append(("Short day in the north", self.clock(.sun, "2026-11-24T10:00:00", north)))
+            return cells
+        }
+    }
 }

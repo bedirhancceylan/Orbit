@@ -115,14 +115,13 @@ extension ClockTile {
     }
 
     private func placeMenu(_ city:ClockPlace?)->some View {
+        // The same sign, name and arrow as on every card of a place.
         Button {showOptions=true} label:{
-            HStack(spacing:7) {
-                Image(systemName:"magnifyingglass").clockType(13,C.ice)
-                Text(city?.title ?? orbitText("Şehir seç","Choose city")).clockType(14,C.white,.medium)
-                Spacer(minLength:1)
-                Image(systemName:"chevron.down").clockType(10,C.gray)
-            }.padding(.horizontal,12).frame(width:170,height:32)
-                .background(C.plate,in:Capsule()).contentShape(Capsule())
+            HStack(spacing:6) {
+                Image(systemName:"location.fill").font(.system(size:12,weight:.semibold)).foregroundStyle(C.ice)
+                Text(city?.title ?? orbitText("Şehir seç","Choose city")).clockType(15,C.white,.semibold,minimum:0.9)
+                Image(systemName:"chevron.down").font(.system(size:11,weight:.semibold)).foregroundStyle(C.gray)
+            }.frame(height:32).contentShape(Rectangle())
         }
         .help(orbitText("Bu kart için şehir seç","Choose the city for this card"))
         .popover(isPresented:$showOptions) {
@@ -155,55 +154,60 @@ extension ClockTile {
         let previous=yesterday.interval(city.lat,city.lon)
         let day=sky.interval(city.lat,city.lon,altitude:6)
         let twilight=sky.interval(city.lat,city.lon,altitude:-4)
-        return VStack(spacing:9) {
+        return VStack(alignment:.leading,spacing:0) {
             HStack {
                 placeMenu(city)
-                Spacer()
-                Text(time(now,zone:city.zone)).clockType(23)
-            }
+                Spacer(minLength:8)
+                Text(time(now,zone:city.zone)).clockType(15,C.gray).help(orbitText("Şehirdeki saat","Time in the city"))
+            }.frame(height:32)
             if let interval {
-                let shown=ClockSolarDisplay(interval)
-                let progress=min(1,max(0,now.timeIntervalSince(interval.start)/max(1,interval.duration)))
-                ClockArc(fraction:progress,solar:true).frame(height:86)
-                    .opacity(interval.contains(now) ? 1:0.54)
-                HStack {
-                    Label(event(interval.start),systemImage:"sunrise.fill").clockType(19,C.gold)
+                let shown=ClockSolarDisplay(interval),up=interval.contains(now)
+                let next=ClockNextSun(now,yesterday:previous,today:interval,
+                                      tomorrow:ClockSun(solarDate.addingTimeInterval(86400)).interval(city.lat,city.lon))
+                Text(next?.words(from:now) ?? orbitText("Güneş battı","The Sun has set")).clockType(26,C.white,.bold,minimum:0.7).frame(height:34).padding(.top,6)
+                ClockArc(fraction:up ? now.timeIntervalSince(interval.start)/max(1,interval.duration):0,solar:true,marked:up).frame(height:92)
+                HStack(spacing:6) {
+                    Image(systemName:"sunrise.fill").foregroundStyle(C.gold)
+                    Text(event(interval.start))
                     Spacer()
-                    Label(event(interval.end),systemImage:"sunset.fill").clockType(19,C.ember)
-                }
-                Divider()
-                HStack {
-                    Text(orbitText("Gündüz  ","Daylight  ")+C.duration(shown.minutes)).clockType(15,C.white,.medium)
-                    Spacer()
-                    if let previous {
-                        Text(shown.change(from:ClockSolarDisplay(previous))).clockType(14,C.gray,.medium)
-                            .help(orbitText("Düne göre","Since yesterday"))
-                            .accessibilityLabel(orbitText("Düne göre","Since yesterday"))
-                            .accessibilityValue(shown.change(from:ClockSolarDisplay(previous)))
+                    Text(event(interval.end))
+                    Image(systemName:"sunset.fill").foregroundStyle(C.ember)
+                }.clockType(15,C.white).frame(height:20).accessibilityElement(children:.ignore)
+                    .accessibilityLabel(orbitText("Gün doğumu \(event(interval.start)), gün batımı \(event(interval.end))",
+                                                  "Sunrise \(event(interval.start)), sunset \(event(interval.end))"))
+                VStack(spacing:0) {
+                    skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),previous.map {shown.change(from:ClockSolarDisplay($0))})
+                        .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday"))
+                    if let day,let twilight {
+                        skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start))
+                        skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end))
                     }
-                }
-                if let day,let twilight {
-                    Text(orbitText("Altın saatler","Golden hours")).clockType(13,C.gray)
-                    HStack(spacing:4) {
-                        Text("\(event(twilight.start)) – \(event(day.start))")
-                        Spacer(minLength:3)
-                        Image(systemName:"sun.max.fill").foregroundStyle(C.gold).accessibilityHidden(true)
-                        Spacer(minLength:3)
-                        Text("\(event(day.end)) – \(event(twilight.end))")
-                    }.clockType(16,C.white,.medium)
-                }
-                let offsets=ClockSolarDisplay.offsets(interval.start,interval.end,zone:city.zone)
-                Text(offsets ?? orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
+                }.padding(.top,10)
+                Spacer(minLength:0)
+                Text(ClockSolarDisplay.offsets(interval.start,interval.end,zone:city.zone) ?? orbitText("Yaklaşık yerel saatler","Approximate local times"))
+                    .clockType(11,C.gray,.medium)
             } else {
                 Spacer()
                 let up=sky.staysUp(city.lat,city.lon)
-                Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
-                    .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
-                Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
-                    .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).multilineTextAlignment(.center)
+                VStack(spacing:14) {
+                    Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
+                        .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
+                    Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
+                        .font(.system(size:15,weight:.medium)).foregroundStyle(C.gray).multilineTextAlignment(.center)
+                }.frame(maxWidth:.infinity)
                 Spacer()
             }
         }
+    }
+
+    /// One question and its answer. Every row of the sky cards stands on the same two edges.
+    private func skyRow(_ title:String,_ value:String,_ extra:String?=nil)->some View {
+        HStack(alignment:.firstTextBaseline,spacing:8) {
+            Text(title).clockType(13,C.gray,.medium)
+            Spacer(minLength:4)
+            Text(value).clockType(14,C.white)
+            if let extra {Text(extra).clockType(13,C.gray,.medium)}
+        }.frame(height:22).accessibilityElement(children:.combine)
     }
 
     private func moon(_ now:Date,city:ClockPlace)->some View {
