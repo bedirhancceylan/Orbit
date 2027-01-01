@@ -468,6 +468,7 @@ final class CardStateTests: XCTestCase {
                 ("Half", ink(power(0.5, minutes: 260))), ("35%", ink(power(0.35, minutes: 170))), ("28%", ink(power(0.28, minutes: 130))), ("20%", ink(power(0.2, minutes: 95))),
                 ("16%", ink(power(0.16, minutes: 74))), ("11%", ink(power(0.11, minutes: 48))), ("10%", ink(power(0.1, minutes: 41))), ("7%, no estimate", ink(power(0.07))),
                 ("4%", ink(power(0.04, minutes: 9))), ("1%, no estimate", ink(power(0.01))), ("4%, charging", ink(power(0.04, charging: true, minutes: 96))), ("Full", ink(power(1, plugged: true))),
+                ("74%, charging", ink(power(0.74, charging: true, minutes: 48))), ("No battery", ink({ var none = SystemReadings.Power(); none.hasBattery = false; return none }())), ("Not available", ink(.init())),
                 ("Details 16%", details(power(0.16, minutes: 74), .dark)), ("Details 9%", details(power(0.09, minutes: 31), .dark)),
                 ("Details 3%, light", details(power(0.03, minutes: 7), .light)), ("Details 25%, light", details(power(0.25, minutes: 110), .light))
             ])
