@@ -429,7 +429,14 @@ final class DeskPanel: NSPanel {
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
         if !isKeyWindow {lent=false;claimed=false}
-        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
+        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()) else{return false}
+        // AppKit can make the panel key before attaching a SwiftUI popover.
+        // In that case bringKeys is a no-op, but an unclaimed loan still has to end.
+        if isKeyWindow {
+            if !typing && !claimed && !Self.navigation() && former != nil {lent=true}
+            return true
+        }
+        guard bringKeys(asked:true) else{return false}
         lent=true
         return true
     }
@@ -466,6 +473,10 @@ final class DeskPanel: NSPanel {
     override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
         if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
+    }
+    override func removeChildWindow(_ child:NSWindow) {
+        super.removeChildWindow(child)
+        if child !== shade && lent {openedClosed()}
     }
     @objc private func questionOpens() {opens(question:true)}
     @objc private func popoverOpened(_ note:Notification) {
