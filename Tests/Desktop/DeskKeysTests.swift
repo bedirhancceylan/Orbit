@@ -2,7 +2,7 @@ import AppKit
 import XCTest
 @testable import Desk
 
-/// A card takes the keys with a click and gives them back with Esc. They never come to it by themselves.
+/// A card takes the keys with a click. They never come to it by themselves.
 final class DeskKeysTests:XCTestCase {
     func testOnlyAClickWithKeyboardNavigationBringsTheKeys() {
         XCTAssertTrue(DeskKeys.take(navigation:true,key:false,covered:false,arranging:false))
@@ -11,19 +11,7 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.take(navigation:true,key:false,covered:true,arranging:false))
         XCTAssertFalse(DeskKeys.take(navigation:true,key:false,covered:false,arranging:true))
     }
-    func testEscGivesThemToTheAppInFront() {
-        XCTAssertTrue(DeskKeys.giveBack(navigation:true,key:true,active:false))
-        XCTAssertFalse(DeskKeys.giveBack(navigation:true,key:true,active:true),"Orbit itself is in front")
-        XCTAssertFalse(DeskKeys.giveBack(navigation:true,key:false,active:false))
-        XCTAssertFalse(DeskKeys.giveBack(navigation:false,key:true,active:false),"A field keeps them as before")
-    }
 
-    func testAMovedCardGivesThemBackWithoutEsc() {
-        XCTAssertTrue(DeskKeys.giveBack(borrowed:true,key:true,active:false))
-        XCTAssertFalse(DeskKeys.giveBack(borrowed:false,key:true,active:false),"Somebody had come to this card before")
-        XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:true,active:true))
-        XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:false,active:false))
-    }
     func testAHeldKeyPressesOneButtonOnce() {
         for code in [UInt16(49),36,76] {
             XCTAssertTrue(DeskKeys.ignores(repeated:true,code:code,typing:false))
@@ -77,10 +65,6 @@ final class DeskKeysTests:XCTestCase {
                 clickCount:1,pressure:type == .leftMouseUp ? 0:1)))
         }
     }
-    @MainActor private func escape(_ panel:NSPanel) throws {
-        panel.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:panel.windowNumber,
-            context:nil,characters:"\u{1b}",charactersIgnoringModifiers:"\u{1b}",isARepeat:false,keyCode:53)))
-    }
 
     @MainActor func testOnlyTheFirstPressOfAHeldKeyReachesAControl() throws {
         _=NSApplication.shared
@@ -104,7 +88,7 @@ final class DeskKeysTests:XCTestCase {
         for again in [false,true,true] {try press(49," ",again:again)}
         XCTAssertEqual(text.keys,[49,49,49])
     }
-    @MainActor func testAClickOnAQuietPlaceAndEscInARealWindow() throws {
+    @MainActor func testAClickOnAQuietPlaceInARealWindow() throws {
         try card {first,second in
             XCTAssertFalse(first.isKeyWindow || second.isKeyWindow,"Nobody has clicked a card")
             try click(first)
@@ -112,11 +96,7 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertTrue(first.firstResponder === first,"No control is marked before Tab")
             try click(second)
             XCTAssertTrue(second.isKeyWindow)
-            guard !NSApp.isActive else{throw XCTSkip("The process is in front")}
-            try escape(second)
-            XCTAssertFalse(first.isKeyWindow || second.isKeyWindow,"No other card steps in")
-            XCTAssertTrue(second.canBecomeKey)
-            XCTAssertTrue(second.isVisible)
+            XCTAssertTrue(second.firstResponder === second)
         }
     }
     @MainActor func testAControlIsMarkedOnlyWhereTheKeysAre() throws {
