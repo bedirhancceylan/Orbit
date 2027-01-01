@@ -3,10 +3,17 @@ import XCTest
 
 final class CardLookTests: XCTestCase {
     private func light(_ hex: Int) -> Double {
-        let parts = [hex >> 16, hex >> 8 & 255, hex & 255].map { Double($0) / 255 }.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
-        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+        func linear(_ shift: Int) -> Double {
+            let part = Double(hex >> shift & 255) / 255
+            return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+        }
+        let red: Double = linear(16) * 0.2126, green: Double = linear(8) * 0.7152, blue: Double = linear(0) * 0.0722
+        return red + green + blue
     }
-    private func contrast(_ a: Int, _ b: Int) -> Double { (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05) }
+    private func contrast(_ a: Int, _ b: Int) -> Double {
+        let first = light(a) + 0.05, second = light(b) + 0.05
+        return max(first, second) / min(first, second)
+    }
 
     func testEveryRoleOfTextIsReadable() {
         for ink in [CardLook.text, CardLook.quiet, CardLook.faint, CardLook.accent, CardLook.caution, CardLook.critical] {
