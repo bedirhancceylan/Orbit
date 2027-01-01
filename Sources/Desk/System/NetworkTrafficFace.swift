@@ -14,7 +14,7 @@ struct NetworkColors {
     var upMark: Color { p.lilac }
     var text: Color { p.text }
     var secondary: Color { p.sub }
-    var background: Color { InkColor.hex(light ? 0xF5F6F8 : CardLook.ground) }
+    var background: Color { InkColor.hex(light ? CardLook.Light.ground : CardLook.ground) }
     func trace(mirrored: Bool, apart: Bool) -> NetworkTraceLayers.Look {
         .init(down: NSColor(down), up: NSColor(up), upMark: NSColor(upMark), idle: NSColor(secondary).withAlphaComponent(0.7),
               core: NSColor(background), ink: NSColor(text), mirrored: mirrored, apart: apart)
