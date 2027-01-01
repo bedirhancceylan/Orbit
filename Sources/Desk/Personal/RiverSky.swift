@@ -89,17 +89,21 @@ extension RiverBrush {
         let ink = tone(0x0a1b3d, 0x4c1f3c, 0x1b4a59, 0.86 * RiverLight.smooth((sky.daylight - 0.45) / 0.3))
         let tall = sky.visitor.rawValue % 3 == 0
         // All of them keep their distance, so the herd moves as one. The first is the last to come.
-        let places = (0..<6).map { Double($0) * 19 + sin(Double($0) * 2.2) * 5 + 150 }, first = places.max() ?? 0
+        let places: [Double] = (0..<6).map { i -> Double in
+            let n = Double(i), drift: Double = sin(n * 2.2) * 5
+            return 150 + n * 19 + drift
+        }
+        let first: Double = places.max() ?? 0
         travel(1.7, 470, start: first, "herd") { way, x in
             let herd = places.indices.map { i -> (n: Double, RiverBrush) in
-                let scale = i == 4 ? 0.62 : 0.86 + 0.1 * sin(Double(i) * 1.7)
+                let wave: Double = sin(Double(i) * 1.7), scale: Double = i == 4 ? 0.62 : 0.86 + 0.1 * wave
                 return (Double(i), way.at(x - 110 + places[i] - first, 113.5, scale, scale))
             }
             for (n, one) in herd {
                 one.film("legs", every: 2 * .pi / 2.4, from: -n * 1.3 / 2.4, frames: Cadence.sky) { legs, share in
                     for (j, foot) in [-3.6, -2.4, 2.4, 3.6].enumerated() {
                         // Turned and stretched, so that the foot stays on the ground.
-                        let lean = asin(1.1 / 4 * sin(2 * .pi * share + Double(j) * 1.6))
+                        let phase: Double = 2 * .pi * share + Double(j) * 1.6, lean: Double = asin(1.1 / 4 * sin(phase))
                         var limb = Path()
                         limb.move(to: .zero)
                         limb.addLine(to: CGPoint(x: 0, y: 4))
