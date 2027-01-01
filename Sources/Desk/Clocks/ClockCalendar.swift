@@ -59,7 +59,7 @@ extension ClockTile {
             }.frame(height:34)
         }
     }
-    /// A field that is switched off would draw its prompt as bright as a note.
+    /// The prompt of a field is brighter in a picture than in a window. As text an example looks the same in both.
     @ViewBuilder private func dayNote(_ key:String)->some View {
         let prompt=orbitText("Gün notu","Day note"),note=tile.options[key] ?? ""
         if tile.isPreview {

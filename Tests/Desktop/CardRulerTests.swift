@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -199,6 +200,46 @@ final class CardRulerTests: XCTestCase {
                          words(neighbour.frame.size)].joined(separator: "\t"))
         }
         try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("usage.tsv"), atomically: true, encoding: .utf8)
+    }
+
+    /// The fields of an example in the catalog against those of the card, both in real windows and on a light
+    /// and a dark Mac. A prompt of the system looks like this only here: a picture drawn beside the
+    /// screen leaves out that it is dimmed.
+    @MainActor func testFieldsOfAnExampleLookLikeTheOnesOnTheDesktop() throws {
+        guard let path = ProcessInfo.processInfo.environment["ORBIT_RULER"] else { throw XCTSkip("Set ORBIT_RULER to measure every card on a disposable Mac.") }
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = NSApplication.shared.setActivationPolicy(.accessory)
+        let desk = Desktop(file: LayoutFile(url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let room = try XCTUnwrap(NSScreen.screens.first).visibleFrame
+        defer { NSApp.appearance = nil }
+        /// The brightest point of an area of the card, which is 320 points wide and high.
+        @MainActor func brightest(_ view: AnyView, _ area: CGRect, _ name: String) throws -> Double {
+            let window = NSWindow(contentRect: CGRect(x: room.minX + 120, y: room.minY + 160, width: 320, height: 320), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = false
+            window.contentView = NSHostingView(rootView: view)
+            defer { window.contentView = nil; window.close() }
+            window.orderFrontRegardless()
+            takeEvents(for: 0.4)
+            let file = folder.appendingPathComponent(name + ".png"), scale = try shot(window, radius: 36, to: file).scale
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+            var top: CGFloat = 0
+            for y in Int(area.minY * scale)..<Int(area.maxY * scale) {
+                for x in Int(area.minX * scale)..<Int(area.maxX * scale) { top = max(top, bitmap.colorAt(x: x, y: y)?.brightnessComponent ?? 0) }
+            }
+            return Double(top) * 255
+        }
+        for (look, name) in [(NSAppearance.Name.aqua, "light"), (NSAppearance.Name.darkAqua, "dark")] {
+            NSApp.appearance = NSAppearance(named: look)
+            for (kind, area) in [(Kind.convert, CGRect(x: 28, y: 88, width: 18, height: 30)), (Kind.calendar, CGRect(x: 70, y: 270, width: 60, height: 24))] {
+                let example = try brightest(AnyView(CatalogArtwork(tile: CatalogEntry.tool(kind).draft(in: desk))), area, "field-\(kind.rawValue)-\(name)-catalog")
+                let card = try brightest(AnyView(DesktopFace(tile: Tile(Record(kind: kind)), desk: desk, chrome: PanelChrome())), area, "field-\(kind.rawValue)-\(name)-desktop")
+                XCTAssertEqual(example, card, accuracy: 12, "\(kind.rawValue) on a \(name) Mac")
+            }
+        }
     }
 
     /// A card on the second display when that display is unplugged and comes back.
