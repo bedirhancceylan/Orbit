@@ -63,7 +63,7 @@ struct DevWebTile: View {
         VStack(spacing: 8) {
             WorkHeader(url.host ?? address, detail: status, middle: true, hint: [address, age.help(now)].filter { !$0.isEmpty }.joined(separator: "\n"), notice: $notice) {
                 WorkButton(orbitText("Yenile", "Refresh"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: visit.phase == .refreshing) { visit.load() }
-                    .keyboardRest(visit.busy, dim: 1)
+                    .keyboardRest(visit.busy, dim: visit.phase == .refreshing ? 1 : 0.42)
                 WorkMenu(orbitText("Sayfa seçenekleri", "Page options"), commands(url))
             }
             ZStack {
