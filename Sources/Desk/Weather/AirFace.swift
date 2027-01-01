@@ -136,10 +136,10 @@ private struct AirScaleBar: View, Animatable {
         .frame(width: AirScale.room, height: 6)
         .overlay(alignment: .leading) {
             if let place = AirScale.position(index) {
-                let start = AirScale.marker / 2
+                let start = AirScale.marker / 2, way = start + (place - start) * CGFloat(CardArrival.share(run))
                 Circle().fill(WorkInk.black).frame(width: AirScale.marker + 4, height: AirScale.marker + 4)
                     .overlay { Circle().fill(WorkInk.white).frame(width: AirScale.marker, height: AirScale.marker) }
-                    .offset(x: start + (place - start) * CardArrival.share(run) - AirScale.marker / 2 - 2)
+                    .offset(x: way - start - 2)
                     .animation(CardLook.travel(reduced: still || reduced), value: index)
             }
         }
@@ -157,7 +157,7 @@ private struct AirDraw: Shape {
     }
     /// The curve may leave its place by a few points, its first hour too.
     func path(in rect: CGRect) -> Path {
-        let share = CardArrival.share(run, index, of: count)
+        let share = CGFloat(CardArrival.share(run, index, of: count))
         return Path(CGRect(x: rect.minX - 6, y: rect.minY - 6, width: (rect.width + 12) * share, height: rect.height + 12))
     }
 }
