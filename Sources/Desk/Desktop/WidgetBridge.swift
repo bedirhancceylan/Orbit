@@ -20,6 +20,8 @@ import notify
     /// one app one after the other, so this one goes first and the others wait.
     var pressed: SystemWidget?
     var patience = 0.6
+    /// Puts the bytes in their place. A test can let the disk refuse.
+    var store: (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     private var waiting: [SystemWidget] = []
 
     /// Nothing in a build without the widgets.
@@ -40,7 +42,12 @@ import notify
 
     func publish(_ next: WidgetFeed) {
         let old = feed?.at(next.written), changed = SystemWidget.allCases.filter { !$0.same(old, next) }
-        guard !changed.isEmpty, let data = next.data(), data.count <= WidgetFeed.limit, write(data) else { return }
+        guard !changed.isEmpty, let data = next.data(), data.count <= WidgetFeed.limit else { return }
+        guard write(data) else {
+            // A full disk still lets a file go. What has to be covered now must not stay in sight.
+            if next.covered != nil { withdraw() }
+            return
+        }
         let known = feed ?? remembered, renamed = known?.language != next.language || known?.english != next.english
         feed = next
         if next.covered == nil { uncovered = next }
@@ -71,19 +78,24 @@ import notify
     }
     /// Orbit asks for a password now. Nothing may stay in sight until then.
     func clear() {
+        uncovered = nil
+        withdraw()
+    }
+    /// The widgets are empty until the next state can be written.
+    private func withdraw() {
+        let shown = feed != nil || FileManager.default.fileExists(atPath: file.path)
         try? FileManager.default.removeItem(at: file)
         feed = nil
-        uncovered = nil
         waiting = []
         listen([])
-        redraw(SystemWidget.allCases)
+        if shown { redraw(SystemWidget.allCases) }
     }
     func redraw(_ kinds: [SystemWidget]) { kinds.forEach(reload) }
     private func write(_ data: Data) -> Bool {
         let files = FileManager.default, folder = file.deletingLastPathComponent()
         do {
             try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try data.write(to: file, options: .atomic)
+            try store(data, file)
             try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
             return true
         } catch { return false }

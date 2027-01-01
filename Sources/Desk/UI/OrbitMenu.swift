@@ -432,14 +432,18 @@ extension Desktop {
             if !t.followsStyle && t.finish==defaultStyle {t.followsStyle=true}
             if !t.followsScale && t.scale==defaultScale {t.followsScale=true}
         }
-        for i in board.profiles.indices where board.profiles[i].id != board.active {
-            let profile=board.profiles[i]
+        func joined(_ old:OrbitProfile)->OrbitProfile {
+            var profile=old
             for n in profile.placements.indices {
                 guard let t=item(profile.placements[n].id),t.panel==nil else{continue}
-                if profile.placements[n].finish==profile.style ?? preferences.style {board.profiles[i].placements[n].followsStyle=true}
-                if profile.placements[n].scale==profile.scale ?? preferences.scale {board.profiles[i].placements[n].followsScale=true}
+                if profile.placements[n].finish==profile.style ?? preferences.style {profile.placements[n].followsStyle=true}
+                if profile.placements[n].scale==profile.scale ?? preferences.scale {profile.placements[n].followsScale=true}
             }
+            return profile
         }
+        for i in board.profiles.indices where board.profiles[i].id != board.active {board.profiles[i]=joined(board.profiles[i])}
+        // A tool that "Undo layout" brings back would otherwise stay behind for good.
+        if let undo=board.undo {board.undo=joined(undo)}
     }
     func refreshDefaults() {
         for p in current.placements {

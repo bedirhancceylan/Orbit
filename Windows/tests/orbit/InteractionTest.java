@@ -111,6 +111,37 @@ public final class InteractionTest {
             Cards.dispose(key,view);
         }
     }
+    /** A row is one plate. Its commands stand beside it as words and signs. */
+    static void rows(){
+        for(String key:List.of("tasks","files","reading","apps")){
+            var view=Cards.create(key,CardWordsTest.used(key),()->{},false);view.setSize(Cards.size(key));Cards.layout(view);
+            var list=ToolsTest.find(view,RowList.class,null);
+            check(list.row(0)!=null&&plates((Container)list.row(0))==1,"one plate in a row of "+key);Cards.dispose(key,view);
+        }
+    }
+    /** The study cards show what is used in every round. The rest waits in one menu, for the keyboard and a screen reader too. */
+    static void more(){
+        for(String key:List.of("pomodoro","ink.pomodoro")){
+            var view=Cards.create(key,new Properties(),()->{},false);view.setSize(Cards.size(key));
+            var said=new HashSet<String>();
+            for(int y=1;y<view.getHeight();y+=3)for(int x=1;x<view.getWidth();x+=3)
+                said.add(view.getToolTipText(new MouseEvent(view,MouseEvent.MOUSE_MOVED,1,0,x,y,0,false)));
+            check(said.contains("Kart işlemleri")&&said.contains("Başlat / devam et")&&said.contains("Konuya göre günlük çalışma"),"on the card "+key+" "+said);
+            check(!said.contains("Sıfırla")&&!said.contains("Sonraki aşamaya geç"),"not on the card "+key+" "+said);
+            var menu=new ArrayList<String>();
+            for(var part:TimeCards.more(view).getComponents())menu.add(part instanceof JMenuItem item?item.getText():"-");
+            check(menu.equals(List.of("Süre, konu ve alarm sesi","Sonraki aşamaya geç","-","Sıfırla")),"in the menu "+menu);
+            for(String stroke:List.of("CONTEXT_MENU","shift F10"))check(view.getActionForKeyStroke(KeyStroke.getKeyStroke(stroke))!=null,"menu of the keyboard "+stroke);
+            var words=new ArrayList<String>();var actions=view.getAccessibleContext().getAccessibleAction();
+            for(int i=0;i<actions.getAccessibleActionCount();i++)words.add(actions.getAccessibleActionDescription(i));
+            check(words.contains("Sıfırla")&&words.contains("Sonraki aşamaya geç"),"every command for a screen reader "+words);
+            ((JMenuItem)TimeCards.more(view).getComponent(1)).doClick(0);
+            check(view.getAccessibleContext().getAccessibleName().startsWith("Mola"),"the next stage "+view.getAccessibleContext().getAccessibleName());
+            ((JMenuItem)TimeCards.more(view).getComponent(0)).doClick(0);check(TimeCards.editing(view),"the editor");
+            Cards.dispose(key,view);
+        }
+        var timer=Cards.create("timer",new Properties(),()->{},false);check(TimeCards.more(timer).getComponentCount()==0,"other clocks show all they have");Cards.dispose("timer",timer);
+    }
     static void weather(){
         String current="\"current\":{\"temperature_2m\":9.2,\"relative_humidity_2m\":62,\"wind_speed_10m\":8.3}";
         String hourly="\"hourly\":{\"time\":[\"2026-02-03T23:00\",\"2026-02-04T00:00\"],\"temperature_2m\":[9.2,8.1],\"precipitation_probability\":[15,42]}";
@@ -132,12 +163,30 @@ public final class InteractionTest {
         check(credit.getToolTipText().contains("Open-Meteo · CC BY 4.0")
             && credit.getToolTipText().equals(credit.getAccessibleContext().getAccessibleName()),"accessible source and license");
         Tools.dispose(widget);
+        // With a forecast the card has one command. The name of the city leads to another one, and the values keep their place.
+        state.setProperty("city","İzmir · Türkiye");
+        widget=Tools.create("weather",state,()->{throw new AssertionError("inspection saved");},false);widget.setSize(Cards.size("weather"));Cards.layout(widget);
+        check(plates(widget)==1,"one plate");check(!button(widget,"Şehir seç").isVisible(),"no second command beside it");
+        var place=button(widget,"İzmir");check(place.isVisible()&&place.getAccessibleContext().getAccessibleName().equals("İzmir · Türkiye, Şehir seç"),"the city in words");
+        place.doClick(0);check(CardSheet.open(widget),"another city");CardSheet.leave(widget);check(!CardSheet.open(widget)&&button(widget,"İzmir").isVisible(),"back to the same city");
+        Tools.dispose(widget);
+        var empty=Tools.create("weather",new Properties(),()->{},false);check(button(empty,"Şehir seç").isVisible()&&plates(empty)==1,"the first city has a button");Tools.dispose(empty);
         var preview=Tools.create("weather",new Properties(),()->{},true);
         check(!button(preview,"Open-Meteo ↗").isVisible(),"no credit for synthetic data");Tools.dispose(preview);
     }
+    /** Visible buttons that stand out with a plate of their own. */
+    private static int plates(Container root){
+        int count=0;
+        for(var child:root.getComponents()){
+            if(!child.isVisible())continue;
+            if(child instanceof JButton b&&b.getBackground().getAlpha()>0)count++;
+            if(child instanceof Container c)count+=plates(c);
+        }
+        return count;
+    }
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("orbit-actions-");
-        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();weather();});}
+        try{SwingUtilities.invokeAndWait(()->{model();editors();files(base);entries();rows();more();weather();});}
         finally{Files.delete(base);}
         System.out.println("Interactions · "+checks+" checks passed");
     }

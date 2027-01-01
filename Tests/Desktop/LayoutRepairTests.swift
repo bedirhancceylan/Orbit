@@ -132,6 +132,31 @@ final class LayoutRepairTests:XCTestCase {
         }
     }
 
+    /// The last good copy can be the only whole one. A damaged or foreign file never takes its place.
+    func testOnlyAFileThatWasReadInFullBecomesTheLastGoodCopy() throws {
+        let archive=sample(),good=try JSONEncoder().encode(archive)
+        let start=Int(day.timeIntervalSinceReferenceDate)
+        let damaged=try changed(archive,#""end":\#(start+60),"start":\#(start)"#,#""end":\#(start),"start":\#(start)"#)
+        let file=try store(damaged)
+        try good.write(to:file.backup)
+        var open=try XCTUnwrap(file.load())
+        try file.commit(open)
+        XCTAssertEqual(try Data(contentsOf:file.unread),damaged)
+        XCTAssertEqual(try Data(contentsOf:file.backup),good)
+        // From now on the file is whole, and the copy follows one save behind.
+        let repaired=try Data(contentsOf:file.url)
+        open.items[0].label="next"
+        try file.commit(open)
+        XCTAssertEqual(try Data(contentsOf:file.backup),repaired)
+
+        let mine=try Data(contentsOf:file.url),foreign=Data("{".utf8)
+        try foreign.write(to:file.url)
+        open.items[0].label="mine"
+        try file.overrule(open)
+        XCTAssertEqual(try Data(contentsOf:file.contested),foreign)
+        XCTAssertEqual(try Data(contentsOf:file.backup),mine)
+    }
+
     func testAFinishedSessionWithoutAnyTimeLeavesAlone() throws {
         var archive=sample()
         let empty=FocusEntry(id:UUID(),widget:UUID(),label:"D",started:day,spans:[.init(start:day,end:day)],completed:true)
@@ -166,6 +191,25 @@ final class LayoutRepairTests:XCTestCase {
         assertSame(try recover(JSONEncoder().encode(archive),.setting),expected)
     }
 
+    func testADamagedLayoutStillSpeaksTheLanguageOfThePerson() throws {
+        var archive=sample()
+        archive.board?.english=true
+        let good=try JSONEncoder().encode(archive),file=try store(good)
+        XCTAssertEqual(file.initialLanguage(),.english)
+        for broken in [Data(),Data(good.dropLast(20))] {
+            try broken.write(to:file.url)
+            try? FileManager.default.removeItem(at:file.backup)
+            XCTAssertEqual(file.initialLanguage(),.system,"Nobody chose Turkish")
+            try good.write(to:file.backup)
+            XCTAssertEqual(file.initialLanguage(),.english)
+        }
+        // A deleted layout starts a new desk. An old copy has no say in it.
+        try FileManager.default.removeItem(at:file.url)
+        XCTAssertEqual(file.initialLanguage(),.system)
+        try Data(#"{"version":1,"items":[]}"#.utf8).write(to:file.url)
+        XCTAssertEqual(file.initialLanguage(),.turkish,"Layouts without a board come from the time with one language")
+    }
+
     @MainActor func testDeskStaysWritableAndNamesWhatIsMissing() throws {
         let file=try store(changed(sample(),#""favorites":[5]"#,#""favorites":[5,77]"#))
         let raw=try Data(contentsOf:file.url),desk=Desktop(file:file)
@@ -197,7 +241,10 @@ final class LayoutRepairTests:XCTestCase {
         XCTAssertTrue(desk.isReadOnly)
         XCTAssertEqual(try Data(contentsOf:file.url),broken)
         file.inject=nil
+        XCTAssertNil(desk.hotkeys.call)
         XCTAssertNil(desk.useBackup(backup))
+        XCTAssertNotNil(desk.hotkeys.call,"The shortcuts of the backup work without a new start")
+        XCTAssertNotNil(desk.coverKeys.call)
         XCTAssertTrue(desk.writable)
         XCTAssertNil(desk.failure)
         XCTAssertEqual(desk.items.map(\.id),backup.archive.items.map(\.id))

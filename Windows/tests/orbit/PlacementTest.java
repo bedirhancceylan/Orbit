@@ -74,11 +74,11 @@ public final class PlacementTest {
             var pinned=board.items.get(4).frame();
             Properties old=board.snapshot();
             old.remove("cards");board.save(old);
-            check(!DesktopLayout.spread(board.items,SCREEN).isEmpty(),"Nothing moved");
+            check(!DesktopLayout.spread(board.items,SCREEN,Set.copyOf(Cards.list)).isEmpty(),"Nothing moved");
             equal(pinned,board.items.get(4).preferredFrame());
             equal(Set.copyOf(board.items),DesktopLayout.fitScreens(board.items,SCREEN));
             var settled=frames(board.items);
-            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN));
+            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN,Set.copyOf(Cards.list)));
             equal(settled,frames(board.items));
             var frames=frames(board.items);
             for(int a=0;a<frames.size();a++){
@@ -91,10 +91,38 @@ public final class PlacementTest {
             check(board.items.get(4).locked,"Lost lock");
         }
         try(Board board=new Board(home)){
-            check(!board.sized&&!board.snapshot().containsKey("cards"),"An older workspace asks for the change");
-            board.sized=true;board.save(board.snapshot());
+            check(board.grown().equals(Set.copyOf(Cards.list))&&!board.snapshot().containsKey("cards"),"An older workspace asks for the change");
+            board.sized();board.save(board.snapshot());
         }
-        try(Board board=new Board(home)){check(board.sized,"The change runs once");}
+        try(Board board=new Board(home)){check(board.grown().isEmpty(),"The change runs once");}
+    }
+    private static Board.Item item(String kind,int x,int y){return new Board.Item(kind,new Point(x,y));}
+    /** The study card got a second row. It looks for a place itself, and every other card stays where it was put. */
+    private static void tallerStudyCard(Path home)throws Exception{
+        try(Board board=new Board(home)){
+            board.items.addAll(List.of(item("rhythm",24,24),item("timer",24,204),item("note",368,24),item("timer",400,30),item("rhythm",1056,24)));
+            Properties old=board.snapshot();old.setProperty("cards","320");board.save(old);
+        }
+        try(Board board=new Board(home)){
+            equal(Set.of("rhythm"),board.grown());
+            equal("320",board.snapshot().getProperty("cards"));
+            var before=frames(board.items);
+            var moved=DesktopLayout.spread(board.items,SCREEN,board.grown());
+            equal(Set.of(board.items.get(0)),moved);
+            for(int i=1;i<5;i++)equal(before.get(i),board.items.get(i).preferredFrame());
+            var place=board.items.get(0).preferredFrame();
+            check(SCREEN.get(0).contains(place)&&board.items.stream().skip(1).noneMatch(other->other.preferredFrame().intersects(place)),"Its own free place "+place);
+            board.sized();board.save(board.snapshot());
+        }
+        try(Board board=new Board(home)){check(board.grown().isEmpty(),"Once for the taller card too");}
+        // One that is locked keeps its place, and the card below it makes room.
+        var pinned=item("rhythm",24,24);pinned.locked=true;var below=item("timer",24,204);
+        equal(Set.of(below),DesktopLayout.spread(List.of(below,pinned),SCREEN,Set.of("rhythm")));
+        check(pinned.preferredFrame().getLocation().equals(new Point(24,24))&&!pinned.preferredFrame().intersects(below.preferredFrame()),"Locked in its place");
+        // At the lower edge of the screen it moves up by itself.
+        int bottom=SCREEN.get(0).y+SCREEN.get(0).height-168;var edge=item("rhythm",24,bottom);
+        equal(Set.of(edge),DesktopLayout.spread(List.of(edge),SCREEN,Set.of("rhythm")));
+        check(SCREEN.get(0).contains(edge.preferredFrame())&&edge.preferredFrame().x==24,"Still in its column "+edge.preferredFrame());
     }
 
     private static void defaultLayout(Path home)throws Exception{
@@ -421,7 +449,7 @@ public final class PlacementTest {
             defaultLayout(root.resolve("legacy"));
             optIn(root.resolve("first"),root.resolve("second"));
             locks(root.resolve("locks"));
-            olderSizes(root.resolve("sizes"));
+            olderSizes(root.resolve("sizes"));tallerStudyCard(root.resolve("taller"));
         }finally{
             try(var files=Files.walk(root)){
                 for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);

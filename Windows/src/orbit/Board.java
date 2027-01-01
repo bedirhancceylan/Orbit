@@ -50,8 +50,12 @@ final class Board implements AutoCloseable {
     boolean protectIcons=true;
     boolean autoShift;
     boolean reduceMotion;
-    /** False once for a workspace from the time of smaller cards. */
-    boolean sized=true;
+    /** The sizes that every place on this desk was chosen for. A card that grows gives this a new value. */
+    private static final String SIZES="320.2",BEFORE="320";
+    private String sizes=SIZES;
+    /** The kinds that have grown since this desk was saved. Each of them needs its room once. */
+    Set<String> grown(){return SIZES.equals(sizes)?Set.of():BEFORE.equals(sizes)?Set.of("rhythm"):Set.copyOf(Cards.list);}
+    void sized(){sizes=SIZES;}
     Ui.Mode language=Ui.Mode.SYSTEM;
     Board(Path home) throws IOException {this(home,false);}
     /** With anew, a file without anything usable leaves an empty desk. It is kept at the first save. */
@@ -95,7 +99,7 @@ final class Board implements AutoCloseable {
         reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
-        sized=Integer.toString(WidgetSize.WIDTH).equals(root.getProperty("cards"));
+        sizes=root.getProperty("cards");
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
         items.addAll(file.items);
     }
@@ -122,7 +126,7 @@ final class Board implements AutoCloseable {
         root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));
         root.setProperty("autoShift",Boolean.toString(autoShift));
-        if(sized)root.setProperty("cards",Integer.toString(WidgetSize.WIDTH));
+        if(sizes!=null)root.setProperty("cards",sizes);
         StringJoiner order=new StringJoiner(",");
         for(Item item:items) {
             order.add(item.id.toString());

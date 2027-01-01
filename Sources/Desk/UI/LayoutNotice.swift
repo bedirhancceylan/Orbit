@@ -89,7 +89,7 @@ struct LayoutNotice:View {
             }
             if desk.isReadOnly || desk.saveIssue?.canRetry==true {
                 Button(orbitText("Yeniden dene","Retry")) {
-                    if desk.isReadOnly {refused=nil;desk.restore()} else {desk.retrySave()}
+                    if desk.isReadOnly {refused=nil;desk.openAgain()} else {desk.retrySave()}
                 }.buttonStyle(ShellButton()).disabled(desk.retryingSave)
             }
         }
