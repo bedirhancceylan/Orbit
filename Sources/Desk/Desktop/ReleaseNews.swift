@@ -5,6 +5,11 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te yağış kartı her gün aynı ölçeği kullanıyor, AI limitlerinde yüzdenin kalan hak olduğu yazıyor | On the Mac, the rain card keeps one scale every day, and AI limits say that the percentage is what is left
+    Mac’te kronometre turları ve kaldırılan şehir Geri al ile dönüyor, mola uyarısı 5 dakika ertelenebiliyor | On the Mac, Undo brings back stopwatch laps and a removed city, and a break reminder can be snoozed for 5 minutes
+    Bozuk bir kayıt artık masanı kapatmıyor, okunabilen kartlar açılıyor ve eski dosya saklanıyor | One damaged part no longer closes your desk, every readable card opens and the old file is kept
+    Yakınlar’da kapattığın paylaşım, kayıt yapılamasa da hemen duruyor ve kayıt yeniden deneniyor | Sharing that you turn off in Close Friends stops at once, even if saving fails, and saving is tried again
+    Mac’te sunumdan önce not, takvim, görev ve kişi kartlarını tek işlemle ört, sayaçlar açık kalsın | On the Mac, cover notes, calendar, tasks and people with one action before you present, while timers stay in view
     Mac’te rakamlar değişirken bellek artık birikmiyor, uzun süre açık kalan masa daha hafif | On the Mac, changing numbers no longer pile up memory, so a desk that stays open for long is lighter
     Mac’te görevine tahmini süre yaz, Nova boş zamanına sığanı ya da uzun işin ilk bölümünü önersin | On the Mac, give a task an estimated time and Nova offers what fits your free time, or the first part of a longer one
     Mac’te kampüs servisi yetişemeyeceğin sefer yerine sıradakini gösteriyor | On the Mac, the campus shuttle skips a departure that you can no longer reach
