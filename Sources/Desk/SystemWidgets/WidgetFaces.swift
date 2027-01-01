@@ -236,7 +236,7 @@ struct StudyWidgetFace: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: orbitText("Bugünkü çalışma", "Study today")).widgetText(.label)
+                        Text(verbatim: orbitText("Bugünkü çalışma", "Studied today")).widgetText(.label)
                         WidgetFigure(time(today.study))
                     }
                     Spacer(minLength: 8)
@@ -329,7 +329,7 @@ struct NovaWidgetFace: View {
             Text(verbatim: "Nova").widgetText(.label).frame(height: 16)
             WidgetFigure(OrbitFormat.current.minutes(feed.minutes)).invalidatableContent()
             if feed.session == nil, let ready = feed.ready { TopicName(topic: ready, role: .note) }
-            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).widgetText(.note) }
+            else { Text(verbatim: feed.session == nil ? orbitText("Odak süresi", "Focus time") : orbitText("Tamamlandı", "Finished")).widgetText(.note) }
             Spacer(minLength: 4)
             MainButton(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
