@@ -13,6 +13,10 @@ struct SystemPalette {
     /// A measure that is neither good nor bad.
     var lilac: Color { color(0xC9CCD2, 0x505969) }
     var warm: Color { color(CardLook.caution, 0x974800) }
+    var critical: Color { color(CardLook.critical, 0xBE1E1E) }
+    var faint: Color { color(CardLook.faint, 0x5F6878) }
+    /// A line that only shows its shape.
+    var trace: Color { color(0x8F939B, 0x6B7484) }
     var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
     var background: Color { color(CardLook.ground, 0xF8F9FC) }
     func resource(_ key: String) -> Color {

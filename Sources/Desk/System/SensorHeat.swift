@@ -1,35 +1,10 @@
 import SwiftUI
 
-/// Every colour on the card stands for a temperature. Blue is cool, turquoise
-/// and green are everyday values, yellow and orange are warm. Red is reserved
-/// for the critical state that macOS itself reports.
+/// A temperature is neither good nor bad until it is too high. Red is reserved for the critical state that macOS itself
+/// reports.
 enum HeatScale {
-    struct Tone: Equatable {
-        let red, green, blue: Double
-        init(_ hex: Int) {
-            red = Double(hex >> 16 & 255) / 255; green = Double(hex >> 8 & 255) / 255; blue = Double(hex & 255) / 255
-        }
-        private init(_ r: Double, _ g: Double, _ b: Double) { red = r; green = g; blue = b }
-        func mixed(_ other: Tone, _ t: Double) -> Tone {
-            .init(red + (other.red - red) * t, green + (other.green - green) * t, blue + (other.blue - blue) * t)
-        }
-        var color: Color { Color(.sRGB, red: red, green: green, blue: blue) }
-    }
-    private static let dark = [0x93D2FF, 0x5FE6DA, 0x86EFAE, 0xFFD666, 0xFF9450].map(Tone.init)
-    private static let light = [0x1668A8, 0x00706F, 0x1C7141, 0x7C5A00, 0xA84300].map(Tone.init)
-
     /// A battery is hot long before a processor is even warm.
-    static func anchors(_ source: HeatSource) -> [Double] {
-        source == .battery ? [14, 24, 31, 38, 45] : [32, 46, 60, 78, 95]
-    }
-    static func tone(_ celsius: Double, _ source: HeatSource, light isLight: Bool) -> Tone {
-        let tones = isLight ? light : dark, stops = anchors(source)
-        guard let above = stops.firstIndex(where: { celsius < $0 }) else { return tones[tones.count - 1] }
-        guard above > 0 else { return tones[0] }
-        let t = (celsius - stops[above - 1]) / (stops[above] - stops[above - 1])
-        return tones[above - 1].mixed(tones[above], t)
-    }
-    static func critical(light isLight: Bool) -> Color { InkColor.hex(isLight ? 0xBE1E1E : 0xFF5F57) }
+    static func hot(_ celsius: Double, _ source: HeatSource) -> Bool { celsius >= (source == .battery ? 45 : 95) }
 }
 
 /// The visible band follows the readings in steps of two degrees. A flat
@@ -37,6 +12,9 @@ enum HeatScale {
 struct HeatBand: Equatable {
     let low: Double
     let high: Double
+    init(low: Double, high: Double) { (self.low, self.high) = (low, high) }
+    /// From 0 at the foot of the band to 1 at its top.
+    func share(_ value: Double) -> Double { (value - low) / (high - low) }
     init(_ values: [Double]) {
         let bottom = values.min() ?? 0, top = values.max() ?? 0
         let room = max(8, (top - bottom) * 1.25)
@@ -46,78 +24,136 @@ struct HeatBand: Equatable {
     }
 }
 
+/// The outline of a trace at evenly spaced places, from 0 at the foot to 1 at the top. Two sources share the same places,
+/// so one outline can turn into the other.
+struct HeatShape: Equatable {
+    static let places = 57
+    var heights: [Double?]
+
+    init(heights: [Double?]) { self.heights = heights }
+    init(_ runs: [[CGPoint]], now: Double, window: Double, band: HeatBand) {
+        heights = (0..<Self.places).map { place in
+            let time = now - window * (1 - Double(place) / Double(Self.places - 1))
+            for run in runs {
+                guard let after = run.firstIndex(where: { $0.x >= time }) else { continue }
+                guard after > 0 else { if run[0].x == time { return band.share(run[0].y) } else { continue } }
+                let a = run[after - 1], b = run[after]
+                return band.share(a.y + (b.y - a.y) * (time - a.x) / (b.x - a.x))
+            }
+            return nil
+        }
+    }
+    /// How much of the new outline is there. A change may begin in the middle of another one.
+    static func share(_ turn: Double, from start: Double, to goal: Double) -> Double {
+        goal > start ? min(1, max(0, (turn - start) / (goal - start))) : 1
+    }
+    /// Where only one of the two has a reading, that one is shown.
+    func toward(_ other: Self, _ share: Double) -> Self {
+        .init(heights: zip(heights, other.heights).map { a, b in
+            guard let a, let b else { return a ?? b }
+            return a + (b - a) * share
+        })
+    }
+}
+
 struct HeatTrace: View {
     let timeline: SensorTimeline
     let key: String
-    let source: HeatSource
+    /// The dot of now. It has the colour of the number when that is too high.
+    var mark: Color
+    /// Where the arrival of the card stands. The line draws itself from left to right.
+    var run = 1.0
+    @State private var former: HeatShape?
+    /// Every other source is one turn further. `start` is where the newest one began.
+    @State private var turn = 0.0
+    @State private var start = 0.0
+    @State private var memory = HeatCurve.Memory()
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         let edge = timeline.edge(for: key)
         let band = HeatBand(timeline.points.compactMap { $0.values[key] })
         HeatCurve(runs: timeline.runs(key).map { $0.map { .init(x: $0.time, y: $0.values[key] ?? 0) } },
-                  window: timeline.window, source: source, edge: edge, time: edge.now, low: band.low, high: band.high)
-            .animation(reduced || edge.previous == nil ? nil : .easeOut(duration: 0.45), value: edge.now)
+                  window: timeline.window, edge: edge, mark: mark, former: former, memory: memory, start: start, goal: turn,
+                  time: edge.now, run: run, turn: turn, low: band.low, high: band.high)
+            .animation(reduced || edge.previous == nil ? nil : .brief(0.4), value: edge.now)
+            .onChange(of: key) {
+                // The other source starts from the outline that is seen now, also in the middle of a change.
+                let still = reduced || NSApp?.currentEvent?.type == .keyDown
+                former = still ? nil : memory.shown
+                start = still ? turn + 1 : memory.turn
+                withAnimation(still ? nil : CardLook.motion(.arrive, reduced: false)) { turn += 1 }
+            }
             .accessibilityHidden(true)
     }
 }
 
 private struct HeatCurve: View, Animatable {
+    /// What was drawn last.
+    final class Memory {
+        var shown: HeatShape?
+        var turn = 0.0
+    }
     let runs: [[CGPoint]]
     let window: TimeInterval
-    let source: HeatSource
     let edge: ReadingEdge
+    let mark: Color
+    let former: HeatShape?
+    let memory: Memory
+    let start: Double, goal: Double
     var time: TimeInterval
+    var run: Double
+    var turn: Double
     var low: Double
     var high: Double
     @Environment(\.colorScheme) private var scheme
-    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { .init(time, .init(low, high)) }
-        set { time = newValue.first; low = newValue.second.first; high = newValue.second.second }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, AnimatablePair<Double, Double>>> {
+        get { .init(.init(run, turn), .init(time, .init(low, high))) }
+        set {
+            (run, turn) = (newValue.first.first, newValue.first.second)
+            (time, low, high) = (newValue.second.first, newValue.second.second.first, newValue.second.second.second)
+        }
     }
     var body: some View {
         Canvas { context, size in
             guard window > 0, high > low else { return }
-            let light = scheme == .light
-            let now = edge.time(at: time)
-            let area = CGRect(x: 0, y: 5, width: size.width - 6, height: size.height - 8)
-            func place(_ point: CGPoint) -> CGPoint {
-                .init(x: area.maxX - area.width * (now - point.x) / window,
-                      y: area.maxY - area.height * (point.y - low) / (high - low))
-            }
-            // The height of a point is its temperature, so the colour of the
-            // line is a measurement and not decoration.
-            let shades = (0...6).map { step -> Gradient.Stop in
-                let part = Double(step) / 6
-                return .init(color: HeatScale.tone(high - (high - low) * part, source, light: light).color, location: part)
-            }
-            let paint = GraphicsContext.Shading.linearGradient(.init(stops: shades), startPoint: .init(x: 0, y: area.minY),
-                                                              endPoint: .init(x: 0, y: area.maxY))
-            for run in runs {
-                var points = run.map(place)
-                let newest = run.last.map { Double($0.x) == edge.now } ?? false
-                if now < edge.now, newest, points.count > 1 {
-                    let last = points.count - 1
-                    points[last].y = edge.reveal(points[last].y, from: points[last - 1].y, at: now)
+            let p = SystemPalette(scheme), now = edge.time(at: time), band = HeatBand(low: low, high: high)
+            // The dot of now ends at the edge of the card and never leaves the picture.
+            let area = CGRect(x: 0, y: 4, width: size.width - 4, height: size.height - 8)
+            func place(_ x: Double, _ share: Double) -> CGPoint { .init(x: area.minX + area.width * x, y: area.maxY - area.height * share) }
+            let shape = HeatShape(runs, now: now, window: window, band: band)
+            let morph = HeatShape.share(turn, from: start, to: goal)
+            memory.turn = turn
+            var lines: [[CGPoint]], end: CGPoint?
+            if morph < 1, let former {
+                let mixed = former.toward(shape, morph)
+                memory.shown = mixed
+                lines = [[]]
+                for (index, height) in mixed.heights.enumerated() {
+                    if let height { lines[lines.count - 1].append(place(Double(index) / Double(HeatShape.places - 1), height)) }
+                    else if lines.last?.isEmpty == false { lines.append([]) }
                 }
-                guard let first = points.first, let end = points.last else { continue }
-                let line = HeatPath.smooth(points)
-                if points.count > 1 {
-                    var fill = line
-                    fill.addLine(to: .init(x: end.x, y: size.height))
-                    fill.addLine(to: .init(x: first.x, y: size.height))
-                    fill.closeSubpath()
-                    context.drawLayer { layer in
-                        layer.fill(fill, with: paint)
-                        layer.blendMode = .destinationIn
-                        layer.fill(Path(CGRect(origin: .zero, size: size)),
-                                   with: .linearGradient(.init(colors: [.black.opacity(light ? 0.30 : 0.34), .clear]),
-                                                         startPoint: .init(x: 0, y: area.minY), endPoint: .init(x: 0, y: size.height)))
+                end = mixed.heights.last?.map { place(1, $0) }
+            } else {
+                memory.shown = shape
+                lines = runs.map { $0.map { place(1 - (now - $0.x) / window, band.share($0.y)) } }
+                if let newest = runs.last?.last, Double(newest.x) == edge.now, var last = lines.last, let point = last.last {
+                    if now < edge.now, last.count > 1 {
+                        last[last.count - 1].y = edge.reveal(point.y, from: last[last.count - 2].y, at: now)
+                        lines[lines.count - 1] = last
                     }
-                    context.stroke(line, with: paint, style: .init(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                    end = lines.last?.last
                 }
-                if newest {
-                    context.fill(Path(ellipseIn: .init(x: end.x - 3.6, y: end.y - 3.6, width: 7.2, height: 7.2)), with: paint)
-                }
+            }
+            let drawn = CardArrival.share(run, 1, of: 2)
+            var pen = context
+            if drawn < 1 { pen.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * drawn, height: size.height))) }
+            for line in lines where line.count > 1 {
+                pen.stroke(HeatPath.smooth(line), with: .color(p.trace), style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            if let end {
+                // The mark lands together with the line.
+                context.opacity = min(1, max(0, drawn * 5 - 4))
+                context.fill(Path(ellipseIn: .init(x: end.x - 4, y: end.y - 4, width: 8, height: 8)), with: .color(mark))
             }
         }
     }
@@ -152,6 +188,7 @@ struct SensorTemperature: View {
     @Binding var choice: String
     var refresh: (() -> Void)?
     @State private var expanded = false
+    @State private var over = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -191,25 +228,43 @@ struct SensorTemperature: View {
         case .gpu: return orbitText("Grafik işlemci sıcaklığı", "GPU temperature")
         }
     }
+    /// The name above the number. It stands beside the switch, so it is shorter than the title.
+    private func label(_ source: HeatSource) -> String {
+        switch source {
+        case .battery where power.heat?.source == .virtual: return orbitText("Pil, tahmini", "Battery, estimated")
+        case .gpu: return orbitText("GPU sıcaklığı", "GPU temperature")
+        default: return title(source)
+        }
+    }
     private var status: String {
         guard let state = power.thermalLabel else { return orbitText("Ayrıntılar", "Details") }
-        return orbitText("Sistem · ", "System · ") + state
+        return orbitText("Sistem ", "System ") + state.lowercased(with: OrbitFormat.current.locale)
     }
-    private func tint(_ value: Double, _ source: HeatSource) -> Color {
-        power.thermal == .critical ? HeatScale.critical(light: p.light)
-            : HeatScale.tone(value, source, light: p.light).color
+    private func tint(_ value: Double, _ source: HeatSource) -> Color? {
+        power.thermal == .critical ? p.critical : HeatScale.hot(value, source) ? p.warm : nil
     }
 
     var body: some View {
-        let sources = Self.sources(data)
-        Group {
-            if let source = Self.selection(choice, in: sources) {
-                VStack(spacing: 0) {
-                    header(sources, source)
-                    if expanded { details(source) } else { reading(source) }
+        let sources = Self.sources(data), selected = Self.selection(choice, in: sources)
+        // Around both pages, so the way back from the details is no second arrival.
+        Arriving(ready: selected != nil) { run in
+            if let source = selected {
+                if expanded {
+                    VStack(spacing: 0) {
+                        HStack {
+                            if sources.count > 1 { segments(sources, source) } else { Text(title(source)).cardText(.title, p.text) }
+                            Spacer(minLength: 4)
+                            close
+                        }.frame(height: 28)
+                        details(source)
+                    }.padding(.top, 3).transition(.opacity)
+                } else {
+                    reading(sources, source, run: run).transition(.opacity)
                 }
             } else { HeatStateFace(state: power.thermal, label: power.thermalLabel, recent: recent, refresh: refresh) }
-        }.padding(.horizontal, 3).foregroundStyle(p.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 3)
+            .foregroundStyle(p.text).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// A sensor that answered a moment ago is silent, not missing.
@@ -222,62 +277,60 @@ struct SensorTemperature: View {
             .map { Self.name($0.0) + " · " + Self.last($0.1, window: data.observations.window) }
     }
 
-    private func header(_ sources: [HeatSource], _ selected: HeatSource) -> some View {
-        HStack(spacing: 2) {
-            if sources.count == 1 || selected == .battery && power.heat?.source == .virtual && expanded {
-                Text(title(selected)).font(.system(size: 15, weight: .bold))
-            } else {
-                ForEach(sources, id: \.self) { source in
-                    let on = source == selected
-                    Button { choice = source.rawValue } label: {
-                        Text(Self.name(source)).font(.system(size: 13, weight: on ? .bold : .medium))
-                            .foregroundStyle(on ? p.text : p.sub)
-                            .padding(.horizontal, 9).frame(height: 24)
-                            .background(on ? p.plate : .clear, in: Capsule()).contentShape(Capsule())
-                    }.buttonStyle(.plain).accessibilityAddTraits(on ? [.isSelected] : [])
-                        .accessibilityLabel(title(source))
-                }
-            }
-            Spacer(minLength: 4)
-            Button { withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { expanded.toggle() } } label: {
-                HStack(spacing: 5) {
-                    if !expanded { Text(status) }
-                    Image(systemName: expanded ? "xmark" : "chevron.right").font(.system(size: 10, weight: .bold))
-                }.frame(minWidth: 24, minHeight: 24).contentShape(Rectangle())
-            }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                .accessibilityLabel(expanded ? orbitText("Kapat", "Close") : status)
-        }.frame(height: 24).lineLimit(1).minimumScaleFactor(0.8)
+    private func segments(_ sources: [HeatSource], _ selected: HeatSource) -> some View {
+        CardSegments(options: sources, selection: selected, title: { Self.name($0) }, spoken: { title($0) }) { choice = $0.rawValue }
+    }
+    private func toggle() { withAnimation(CardLook.motion(.change, reduced: reduced)) { expanded.toggle() } }
+    private var close: some View {
+        Button(action: toggle) {
+            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub).frame(width: 28, height: 28).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).accessibilityLabel(orbitText("Kapat", "Close")).help(orbitText("Kapat", "Close"))
+    }
+    /// Quiet as long as macOS is calm. It opens the details.
+    private var system: some View {
+        Button(action: toggle) {
+            Text(status).cardText(.note, power.thermal == .critical ? p.critical : power.thermal == .serious ? p.warm : over ? p.text : p.faint)
+                .frame(minHeight: 20).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).onHover { over = $0 }.animation(CardLook.motion(.press, reduced: reduced), value: over)
+            .accessibilityLabel(status).accessibilityHint(orbitText("Ayrıntılar", "Details")).help(orbitText("Ayrıntılar", "Details"))
     }
 
-    private func reading(_ source: HeatSource) -> some View {
-        let values = data.observations.points.compactMap { $0.values[key(source)] }
+    private func reading(_ sources: [HeatSource], _ source: HeatSource, run: Double) -> some View {
+        let values = data.observations.points.compactMap { $0.values[key(source)] }, value = value(source), several = sources.count > 1
         return VStack(spacing: 0) {
-            if let value = value(source) {
-                let shown = SystemText.one(value)
-                HStack(alignment: .top, spacing: 3) {
-                    // Balances the unit so that the number itself is centred.
-                    Text("°C").hidden()
-                    Text(shown).font(.system(size: 54, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .contentTransition(reduced ? .identity : .number)
-                    Text("°C").foregroundStyle(p.sub).padding(.top, 9)
-                }.font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .foregroundStyle(tint(value, source)).frame(height: 56)
-                    .animation(reduced ? nil : .easeInOut(duration: 0.5), value: value)
-                    .animation(reduced ? nil : .easeInOut(duration: 0.3), value: source)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(title(source)).accessibilityValue(shown + " °C")
-                Text(range(values, source)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                    .monospacedDigit().frame(height: 15)
-            } else {
-                // A graphics unit that switched itself off has no temperature. Orbit keeps asking.
-                Text(orbitText("Ölçüm bekleniyor", "Waiting for a reading")).font(.system(size: 22, weight: .semibold, design: .rounded))
-                    .frame(height: 56).accessibilityLabel(title(source) + ", " + orbitText("ölçüm bekleniyor", "waiting for a reading"))
-                Text(Self.last(data.observations.latest(key(source)), window: data.observations.window))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).monospacedDigit().frame(height: 15)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(label(source)).cardText(.label, p.sub)
+                if let value {
+                    CardNumber(run: run, value: value, unit: "°C", color: tint(value, source) ?? p.text, quiet: p.sub) { OrbitFormat.current.number($0, digits: 1) }
+                        .animation(CardLook.motion(.change, reduced: reduced), value: tint(value, source) == nil)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(title(source)).accessibilityValue(SystemText.one(value) + " °C")
+                } else {
+                    // A graphics unit that switched itself off has no temperature. Orbit keeps asking.
+                    Text(orbitText("Ölçüm bekleniyor", "Waiting for a reading")).cardText(.title, p.text)
+                        .frame(height: 44).accessibilityLabel(title(source) + ", " + orbitText("ölçüm bekleniyor", "waiting for a reading"))
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            // Beside the number and not in one row with it. A number of three digits is wider than the room next to the switch.
+            .overlay(alignment: .topTrailing) {
+                VStack(alignment: .trailing, spacing: 6) {
+                    if several { segments(sources, source) }
+                    system
+                }.padding(.top, several ? 3 : 0)
             }
-            HeatTrace(timeline: data.observations, key: key(source), source: source).id(key(source))
-                .frame(maxHeight: .infinity)
-        }.lineLimit(1).minimumScaleFactor(0.8)
+            HeatTrace(timeline: data.observations, key: key(source), mark: value.flatMap { tint($0, source) } ?? p.mint, run: run)
+                .frame(maxHeight: .infinity).padding(.top, 8).padding(.bottom, 4)
+            HStack(spacing: 8) {
+                if value != nil {
+                    if let span = span(source) { Text(span).cardText(.note, p.faint) }
+                    Spacer(minLength: 0)
+                    if let range = Self.range(values) { Text(range).cardText(.note, p.faint) }
+                } else {
+                    Text(Self.last(data.observations.latest(key(source)), window: data.observations.window)).cardText(.note, p.faint)
+                    Spacer(minLength: 0)
+                }
+            }.frame(height: 15)
+        }
     }
 
     /// An old value never stands alone. Its age says that it is no measurement of now.
@@ -290,15 +343,14 @@ struct SensorTemperature: View {
         return orbitText("Son okuma \(time) önce · \(value)", "Last reading \(time) ago · \(value)")
     }
 
-    private func range(_ values: [Double], _ source: HeatSource) -> String {
-        if source == .battery, power.heat?.source == .virtual { return title(source) }
-        guard let low = values.min(), let high = values.max(), high - low >= 0.1 else { return title(source) }
-        let span = SystemText.one(low) + "–" + SystemText.one(high) + "°"
-        // Name the time that was measured, not the width of the chart.
-        let seconds = Double(data.observations.measured(key(source)))
-        let full = seconds > data.observations.window * 0.9
-        let time = SystemText.duration(full ? data.observations.window : seconds)
-        return orbitText("Son \(time)  ", "Last \(time)  ") + span
+    /// Name the time that was measured, not the width of the chart.
+    private func span(_ source: HeatSource) -> String? {
+        let seconds = Double(data.observations.measured(key(source))), window = data.observations.window
+        return seconds < 1 ? nil : SystemText.duration(seconds > window * 0.9 ? window : seconds)
+    }
+    static func range(_ values: [Double]) -> String? {
+        guard let low = values.min(), let high = values.max(), high - low >= 0.1 else { return nil }
+        return SystemText.one(low) + " – " + SystemText.one(high) + "°"
     }
 
     private func details(_ source: HeatSource) -> some View {
@@ -315,7 +367,7 @@ struct SensorTemperature: View {
                 row(orbitText("Son ölçüm", "Last reading"), OrbitFormat.current.time(measured - latest.age, seconds: true))
             }
             Spacer(minLength: 0)
-        }.padding(.top, 10).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
+        }.padding(.top, 10).font(CardLook.Role.label.font).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
     }
     private func warmest(_ source: HeatSource) -> (Double, Int)? {
         switch source {
@@ -357,46 +409,41 @@ struct HeatStateFace: View {
         default: return nil
         }
     }
-    private func color(_ level: Int, _ p: SystemPalette) -> Color {
-        level == 3 ? HeatScale.critical(light: p.light)
-            : HeatScale.tone(HeatScale.anchors(.cpu)[[1, 3, 4][min(2, max(0, level))]], .cpu, light: p.light).color
-    }
+    private func color(_ level: Int, _ p: SystemPalette) -> Color { level == 3 ? p.critical : level == 2 ? p.warm : p.lilac }
     private func note(_ level: Int?) -> String {
         switch level {
-        case 0: return orbitText("Mac’in rahat çalışıyor.", "Your Mac is running comfortably.")
-        case 1: return orbitText("Biraz ısındı. Performans etkilenmiyor.", "A little warm. Performance is not affected.")
-        case 2: return orbitText("Sıcak. macOS hızı düşürebilir.", "Hot. macOS may slow things down.")
-        case 3: return orbitText("Çok sıcak. Ağır işleri durdur.", "Very hot. Stop heavy tasks.")
-        default: return orbitText("Isıl durum okunamadı.", "Can’t read the thermal state.")
+        case 0: return orbitText("Mac’in rahat çalışıyor", "Your Mac is running comfortably")
+        case 1: return orbitText("Biraz ısındı, performans etkilenmiyor", "A little warm, performance is not affected")
+        case 2: return orbitText("macOS hızı düşürebilir", "macOS may slow things down")
+        case 3: return orbitText("Ağır işleri durdur", "Stop heavy tasks")
+        default: return orbitText("Isıl durum okunamadı", "Can’t read the thermal state")
         }
     }
     var body: some View {
         let p = SystemPalette(scheme), level = Self.level(state)
         VStack(spacing: 0) {
             HStack {
-                Text(orbitText("Isıl durum", "Thermal state")).font(.system(size: 15, weight: .bold))
+                Text(orbitText("Isıl durum", "Thermal state")).cardText(.label, p.sub)
                 Spacer()
                 if let refresh {
                     Button(action: refresh) {
                         Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
                             .frame(width: 28, height: 24).contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(p.sub).accessibilityLabel(orbitText("Yeniden dene", "Retry"))
+                    }.buttonStyle(CardPress()).foregroundStyle(p.sub).accessibilityLabel(orbitText("Yeniden dene", "Retry"))
                         .help(orbitText("Yeniden dene", "Retry"))
                 }
-            }.frame(height: 24)
-            Spacer(minLength: 0)
-            Text(label ?? orbitText("Okunamadı", "Unavailable")).font(.system(size: label == nil ? 28 : 42, weight: .semibold, design: .rounded))
-                .foregroundStyle(level.map { color($0, p) } ?? p.sub)
-            Text(note(level)).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub).padding(.top, 1)
+            }.frame(height: 16)
+            Text(label ?? orbitText("Okunamadı", "Unavailable")).cardText(.figure, level.map { $0 < 2 ? p.text : color($0, p) } ?? p.sub)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            Text(note(level)).cardText(.label, p.sub).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 2)
             Spacer(minLength: 8)
             HStack(spacing: 4) {
                 ForEach(0..<4, id: \.self) { index in
                     Capsule().fill(index <= (level ?? -1) ? color(index, p) : p.plate).frame(height: index == level ? 7 : 4)
                 }
             }.frame(height: 7).accessibilityHidden(true)
-            Text(recent ?? orbitText("Bu Mac sıcaklık değeri paylaşmıyor.", "This Mac does not share a temperature."))
-                .font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(p.sub).padding(.top, 7)
-        }.lineLimit(1).minimumScaleFactor(0.8)
-            .animation(reduced ? nil : .easeInOut(duration: 0.4), value: level)
+            Text(recent ?? orbitText("Bu Mac sıcaklık değeri paylaşmıyor", "This Mac does not share a temperature"))
+                .cardText(.note, p.faint).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+        }.animation(CardLook.motion(.change, reduced: reduced), value: level)
     }
 }

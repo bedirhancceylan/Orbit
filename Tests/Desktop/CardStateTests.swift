@@ -482,7 +482,7 @@ final class CardStateTests: XCTestCase {
             var data = SystemPreview.sample
             change(&data)
             return AnyView(SensorTool(kind: .temperature, data: data, heat: .constant(choice), refresh: {})
-                .frame(width: 320, height: 168).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
+                .padding(WidgetSize.inset).frame(width: 320, height: 168).background(light ? Color.white : Color(red: 0.035, green: 0.043, blue: 0.063))
                 .environment(\.colorScheme, light ? .light : .dark))
         }
         for english in [false, true] {
@@ -490,6 +490,7 @@ final class CardStateTests: XCTestCase {
             try export("temperature-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
                 ("Battery", face()), ("CPU", face("cpu")), ("GPU", face("gpu")),
                 ("Battery, light", face(light: true)), ("CPU, light", face("cpu", light: true)),
+                ("Hot", face("cpu") { $0.powerSource?.thermal = .serious; $0.heat?.cpu = .init(value: 98.7, warmest: 104, count: 12) }),
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),
