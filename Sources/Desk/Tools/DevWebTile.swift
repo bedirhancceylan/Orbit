@@ -72,7 +72,7 @@ struct DevWebTile: View {
                     VStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text(orbitText("Yükleniyor…", "Loading…")).workType(13, WorkInk.gray)
-                    }.accessibilityHidden(true).transition(.opacity)
+                    }.lateSign().accessibilityHidden(true).transition(.opacity)
                 }
                 if tile.isPreview {
                     if visit.shown { ExamplePage() }

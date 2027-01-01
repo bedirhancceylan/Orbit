@@ -258,7 +258,7 @@ struct WorkGit:View {
                 Spacer()
                 // A look that only finds out whether it is back does not take the message away.
                 if let trouble {Text(trouble.message).workType(17,WorkInk.ember)}
-                else if busy {ProgressView().controlSize(.small)}
+                else if busy {ProgressView().controlSize(.small).lateSign()}
                 else {
                     WorkInputDrawing(kind:.git).frame(maxWidth:.infinity,alignment:.center)
                     Text(orbitText("Güvendiğin yerel bir Git klasörü seç.","Choose a trusted local Git folder."))

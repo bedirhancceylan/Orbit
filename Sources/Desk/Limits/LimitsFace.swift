@@ -164,7 +164,7 @@ private struct ActiveLimitsFace:View {
                     Text(orbitText("Tekrar dene","Try again")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
                 }.focused($focused,equals:.retry).opacity(rest ? 0.42:1)
             }
-            if session.busy {ProgressView().controlSize(.mini)}
+            if session.busy {ProgressView().controlSize(.mini).lateSign()}
         }.frame(height:warning == nil ? 16:30,alignment:.bottom)
     }
 
