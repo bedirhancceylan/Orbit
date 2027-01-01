@@ -66,7 +66,7 @@ extension CampusAgenda {
         let i=min(max(0,index),max(0,items.count-1))
         guard items.indices.contains(i) else {
             if partial && permitted {
-                return .empty(.upcoming,orbitText("Kısmi takvim","Partial calendar"),action:orbitText("Kaynağı kontrol et","Check the source"))
+                return .empty(.upcoming,orbitText("Takvim eksik okundu","Calendar incomplete"),action:orbitText("Kaynağı kontrol et","Check the source"))
             }
             let expired=saved.contains{enabled.contains($0.kind) && !$0.active(at:now)}
             let message=denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):

@@ -265,7 +265,7 @@ struct InkAssignmentView:View {
                     .accessibilityLabel(orbitText("Kaynağı kontrol et","Check the source")).padding(.trailing,-8)
             }.frame(height:28)
             if warns {
-                Text(event.partial ? orbitText("Kısmi takvim","Partial calendar"):orbitText("Takvim erişimi yok","Calendar unavailable"))
+                Text(event.partial ? orbitText("Takvim eksik okundu","Calendar incomplete"):orbitText("Takvim erişimi yok","Calendar unavailable"))
                     .cardText(.note,InkColor.hex(CardLook.caution)).padding(.top,10)
             }
         }.cardInset(textBelow:warns).frame(width:320,height:168)
@@ -284,7 +284,7 @@ struct InkEventView:View {
     /// An entry that has begun has no time left. It is what counts now.
     private var begun:Bool {event.minutes == nil && event.position == 1}
     private var hint:String {
-        if event.partial {return orbitText("Kısmi takvim","Partial calendar")}
+        if event.partial {return orbitText("Takvim eksik okundu","Calendar incomplete")}
         return event.denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):orbitText("Kayıt ekle","Add event")
     }
     var body:some View {
