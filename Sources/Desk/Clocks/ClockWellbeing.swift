@@ -78,7 +78,7 @@ extension ClockTile {
         let phase=OrbitLanguage.english ? ["Inhale","Hold","Exhale","Rest"]:["Nefes al","Tut","Nefes ver","Bekle"]
         return HStack(spacing:12) {
             ZStack {
-                TimelineView(.animation(minimumInterval:1/60,paused:!moving || !running)) { frame in
+                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || !running)) { frame in
                     let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
                     let volume=moving && running ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
                     BreathLines(volume:volume)
