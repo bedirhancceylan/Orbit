@@ -7,9 +7,12 @@ struct RiverVisit: Equatable {
     enum Way {
         case walk, swim, sink, stay
         /// Second of a round at which a visitor changes its side. Nobody sees it then.
-        var seam: Double { self == .walk ? 72 : self == .swim ? 62 : 0 }
+        var seam: Double { self == .walk ? RiverVisit.back : self == .swim ? RiverVisit.gone : 0 }
     }
     static let round = 90.0, handover = 66.0
+    /// Seconds of a round: a walker turns away from the water, goes, is out of sight, comes back
+    /// and stands at the water again. The layers show fifteen moments of a second, so nobody hurries.
+    static let turn = 46.2, go = 49.4, gone = 63.3, back = 68.5, here = 82.0
     /// Ground covered by one full cycle of the legs.
     static let pace = 39.0
 
@@ -34,30 +37,38 @@ struct RiverVisit: Equatable {
         guard way != .stay, time.isFinite else { return }
         let rest = time.truncatingRemainder(dividingBy: Self.round)
         let t = rest < 0 ? rest + Self.round : rest
-        calm = t < 60 ? 1 - RiverLight.smooth((t - 50.4) / 1.6) : RiverLight.smooth((t - 82) / 1.6)
+        calm = t < 60 ? 1 - RiverLight.smooth((t - Self.turn + 1.6) / 1.6) : RiverLight.smooth((t - 82.4) / 1.6)
         if way == .sink {
             depth = t < 66 ? RiverLight.smooth((t - 53) / 5) : 1 - RiverLight.smooth((t - 74) / 6)
             return
         }
         let turns = way == .walk, distance = turns ? 205.0 : 252
         switch t {
-        case ..<52, 82...: break
-        case ..<53: if turns { facing = cos(.pi * (t - 52)) }
-        case ..<62:
-            let p = (t - 53) / 9
-            move(distance * RiverLight.smooth(p), p)
+        case ..<Self.turn, Self.here...: break
+        case ..<Self.go where turns: facing = cos(.pi * (t - Self.turn) / (Self.go - Self.turn))
+        case ..<Self.gone:
+            let start = turns ? Self.go : Self.turn, p = (t - start) / (Self.gone - start)
+            move(distance * Self.glide(p), p)
             facing = turns ? -1 : 1
             offset *= turns ? -1 : 1
             if !turns { depth = RiverLight.smooth(p * 2.2) }
-        case ..<72:
+        case ..<Self.back:
             offset = -distance
             facing = turns ? -1 : 1
         default:
-            let p = (t - 72) / 10
-            move(distance * RiverLight.smooth(p), p)
+            let p = (t - Self.back) / (Self.here - Self.back)
+            move(distance * Self.glide(p), p)
             offset -= distance
         }
         away = abs(offset) >= distance - 1
+    }
+
+    /// A way at one even pace, with a fifth of it to begin and a fifth to end.
+    static func glide(_ p: Double) -> Double {
+        let soft = 0.2, top = 1 / (1 - soft), rest = min(p, 1 - p)
+        guard rest < soft else { return top * (p - soft / 2) }
+        let edge = top * rest * rest / (2 * soft)
+        return p < 0.5 ? edge : 1 - edge
     }
 
     private mutating func move(_ length: Double, _ p: Double) {
