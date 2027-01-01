@@ -129,4 +129,25 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testBreakStates() throws {
+        try sheet("breaks", columns: 3, .wide) { _ in
+            let buttons = WorkMenu(orbitText("Seçenekler", "Options"), [])
+            func face(_ elapsed: Int, running: Bool = true, eyes: Int = 20, stand: Int = 50, back: Int? = nil) -> AnyView {
+                AnyView(BreakFace(eye: ClockBreakWait(elapsed: elapsed, period: eyes * 60, back: back), stand: ClockBreakWait(elapsed: elapsed, period: stand * 60, back: nil),
+                                  every: (eyes, stand), elapsed: elapsed, running: running) { buttons }.padding(WidgetSize.inset))
+            }
+            func prompt(_ reminder: ClockBreakReminder) -> AnyView {
+                AnyView(BreakPrompt(title: reminder.title, take: {}, postpone: {}) { buttons }.padding(WidgetSize.inset))
+            }
+            var cells = [(String, AnyView)]()
+            cells.append(("Before the start", face(0, running: false)))
+            cells.append(("12:40 in", face(760)))
+            cells.append(("Stand up next", face(2875)))
+            cells.append(("Put off", face(1500, back: 1752)))
+            cells.append(("Long intervals, paused", face(48_056, running: false, eyes: 120, stand: 119)))
+            cells.append(("Both are due", prompt(.both)))
+            return cells
+        }
+    }
 }

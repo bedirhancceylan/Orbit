@@ -193,6 +193,14 @@ final class ClockCoverageTests:XCTestCase {
         XCTAssertEqual(options,[:])
         XCTAssertEqual(ClockSnooze(["eyeSnooze":"nan","standSnooze":"-4"]),ClockSnooze())
     }
+    func testTheBreakThatComesFirstLeadsTheCard() {
+        func wait(_ elapsed:Int,_ period:Int,_ back:Int?=nil)->ClockBreakWait {ClockBreakWait(elapsed:elapsed,period:period*60,back:back)}
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(0,20),wait(0,50)))
+        XCTAssertFalse(ClockBreakWait.eyeLeads(wait(2700,20),wait(2700,50)),"15 minutes against 5")
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(0,50),wait(0,50)),"Both together")
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(2700,20,2760),wait(2700,50)),"What was put off comes before")
+    }
+
     func testABreakRowSaysHowLongTheWaitReallyIs() {
         let plain=ClockBreakWait(elapsed:300,period:1200,back:nil)
         XCTAssertEqual(plain.left,900)
