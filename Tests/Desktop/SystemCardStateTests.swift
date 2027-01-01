@@ -202,6 +202,15 @@ final class SystemCardInsetTests: XCTestCase {
         try check([("backup", CardStateTests.tool(.timeMachine, SystemPreview.sample))])
     }
 
+    @MainActor func testTheAppUsageKeepsItsDistanceToTheEdge() throws {
+        var day = UsageDay(now: .now)
+        day.values = ["Draft": 4320, "Sketch": 2700, "Read": 1080]
+        func card(_ day: UsageDay, tracking: Bool) -> AnyView {
+            CardStateTests.card(SensorUsageFace(day: day, tracking: tracking).frame(width: 288, height: 136).padding(WidgetSize.inset))
+        }
+        try check([("counting", card(day, tracking: true)), ("before the start", card(UsageDay(now: .now), tracking: false))])
+    }
+
     func testOnlyAFullPartIsAmber() {
         for light in [false, true] {
             let palette = SystemPalette(light ? .light : .dark)
