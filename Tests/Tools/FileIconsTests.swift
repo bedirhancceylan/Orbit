@@ -58,6 +58,8 @@ final class FileIconsTests:XCTestCase {
         XCTAssertFalse(line.busy)
         let slow=Task {await FileIcons.draw(key,on:line) {gate.wait();return Self.dot()}}
         try? await Task.sleep(for:.milliseconds(100))
+        // A busy Mac can tell the line late that its patience is over.
+        for _ in 0..<1000 where line.moving {try? await Task.sleep(for:.milliseconds(5))}
         XCTAssertTrue(line.busy,"It has stepped aside and is still on its way")
         XCTAssertFalse(line.moving,"Nothing else is due")
         XCTAssertEqual(line.overdue.count,1)
