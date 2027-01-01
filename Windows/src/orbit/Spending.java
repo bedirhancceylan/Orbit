@@ -116,7 +116,7 @@ final class Spending {
         roll();
         var change=last.get(selected);if(change==null)return;
         if(change.gone!=null){restore(change);return;}
-        for(int i=0;i<count();i++)if(change.added.equals(card.get(token(i),""))){remove(i,null);return;}
+        for(int i=0;i<count();i++)if(change.added.equals(card.get(token(i),""))){amount.requestFocusInWindow();remove(i,null);return;}
     }
     private void restore(Change change){
         int n=count(),at=Math.min(change.place,n);
