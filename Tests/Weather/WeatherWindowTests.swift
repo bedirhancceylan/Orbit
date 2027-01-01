@@ -44,18 +44,12 @@ final class WeatherWindowTests:XCTestCase {
         XCTAssertEqual(RainWindow.follow(4,from:night,to:later),3)
     }
 
-    @MainActor func testAFailedRefreshKeepsHoursThatStillLieAhead() {
-        let saved=OrbitLanguage.snapshot
-        defer {OrbitLanguage.snapshot=saved}
+    func testAFailedRefreshKeepsHoursThatStillLieAhead() {
         let now=Date(timeIntervalSince1970:1_800_000_000)
         XCTAssertTrue(RainWindow.usable(now-900,at:now))
         XCTAssertFalse(RainWindow.usable(now-10*3600,at:now))
         XCTAssertFalse(RainWindow.usable(now+60,at:now))
         XCTAssertFalse(RainWindow.usable(nil,at:now))
-        OrbitLanguage.english=false
-        XCTAssertEqual(RainWindow.failed("14:05"),"Yenilenemedi · 14:05 verisi")
-        OrbitLanguage.english=true
-        XCTAssertEqual(RainWindow.failed("2:05 PM"),"Couldn’t refresh · data from 2:05 PM")
     }
 
     func testForecastUsesTheFollowingHourlyTotalAndPreservesUnknownValues() throws {

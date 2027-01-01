@@ -338,11 +338,8 @@ enum ForecastLabels {
 /// The labels already refer to the forecast city's wall clock. Missing amounts
 /// stay missing, including when an earlier hour might have been wet.
 enum RainWindow {
-    static func amount(_ mm:Double?) -> String {
-        guard let mm else {return "–"}
-        let value=SourceFormatting.number(mm,format:.current,digits:0...6)
-        return value+" mm"
-    }
+    static func amount(_ mm:Double?) -> String {mm.map {figure($0)+" mm"} ?? "–"}
+    static func figure(_ mm:Double) -> String {SourceFormatting.number(mm,format:.current,digits:0...6)}
 
     /// The rain of one hour in words: how strong it is and how much falls.
     static func hour(_ mm:Double?) -> String {
@@ -389,9 +386,6 @@ enum RainWindow {
     /// but not when its last hours have begun.
     static func usable(_ received:Date?,at now:Date) -> Bool {
         received.map {(0..<36_000).contains(now.timeIntervalSince($0))} ?? false
-    }
-    static func failed(_ stamp:String) -> String {
-        orbitText("Yenilenemedi · \(stamp) verisi","Couldn’t refresh · data from \(stamp)")
     }
 
     static func tick(_ hour:String) -> String {

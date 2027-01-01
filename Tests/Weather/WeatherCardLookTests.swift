@@ -30,6 +30,22 @@ import XCTest
         }
     }
 
+    func testTheRainCardKeepsTheSameDistance() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let hours = (10...20).map { "\($0):00" }, wet: [Double?] = [1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0, 0, 0.4, 1.4, 62]
+        for choice in [OrbitLanguageChoice.turkish, .english] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: choice)
+            for values in [wet, Array(repeating: 0, count: 11)] {
+                let box = try CardInk.bounds(InkSurface(state: .rain(hours, values, selected: 0, calm: RainCalm.hour(values))))
+                XCTAssertEqual(box.minX, CardLook.inset, accuracy: 1.5)
+                XCTAssertEqual(box.minY, CardLook.inset, accuracy: 1.5)
+                XCTAssertEqual(box.maxX, WidgetSize.width - CardLook.inset, accuracy: 1.5)
+                XCTAssertTrue((146.5...152).contains(box.maxY), "\(box.maxY)")
+            }
+        }
+    }
+
     func testTheSkyFollowsTheCodesOfTheForecast() {
         let kinds: [(ClosedRange<Int>, SkyScene.Kind)] = [(0...0, .clear), (1...2, .few), (3...3, .cloudy), (45...45, .fog), (51...67, .rain), (71...77, .snow),
                                                           (80...82, .rain), (85...86, .snow), (95...99, .storm)]
