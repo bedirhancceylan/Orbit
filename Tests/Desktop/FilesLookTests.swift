@@ -24,6 +24,16 @@ final class FilesLookTests: XCTestCase {
     @MainActor func testTheFilesKeepTheirDistanceToTheEdge() throws {
         try eachLanguage { CardMotionTests.check(try CardMotionTests.ink(panel(.files)), "files \($0)") }
     }
+    /// A list ends where its texts end, so only its other three sides are fixed.
+    @MainActor private func checkList(_ ink: CGRect, _ name: String, _ size: CGSize = WidgetSize.wide.size, inset: CGFloat = CardLook.inset) {
+        for (side, distance) in [("left", ink.minX), ("right", size.width - ink.maxX), ("top", ink.minY)] {
+            XCTAssertEqual(distance, inset, accuracy: 2, name + " " + side)
+        }
+        XCTAssertGreaterThanOrEqual(size.height - ink.maxY, inset - 2, name + " bottom")
+    }
+    @MainActor func testTheClipboardKeepsItsDistanceToTheEdge() throws {
+        try eachLanguage { checkList(try CardMotionTests.ink(panel(.clipboard)), "clipboard \($0)") }
+    }
     func testTheLastPageHoldsANewFile() {
         for count in 1...9 { XCTAssertTrue(PersonalFilePage(items: count, selected: count).range.contains(count - 1)) }
     }
