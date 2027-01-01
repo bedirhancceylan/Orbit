@@ -81,6 +81,8 @@ struct FolderTile: View {
         var entered: Date?
         var click = SingleClick()
     }
+    /// For all folder cards together, so two of them never wait for the same share twice.
+    private static let reader = DiskReader(FolderReading.read)
     @ObservedObject var tile: Tile
     @State private var reading: FolderReading
     @State private var notice: WorkNotice?
@@ -288,8 +290,7 @@ struct FolderTile: View {
     private func watch(_ target: Key) async {
         guard target.visible, !target.path.isEmpty else { return }
         while !Task.isCancelled {
-            let answer = await Task.detached(priority: .utility) { FolderReading.read(target.path) }.value
-            guard !Task.isCancelled, target == key else { return }
+            guard let answer = await Self.reader.read(target.path), !Task.isCancelled, target == key else { return }
             var next = reading
             next.take(answer, source: target.path, last: moments.read)
             if next.loss == nil { moments.read = .now }

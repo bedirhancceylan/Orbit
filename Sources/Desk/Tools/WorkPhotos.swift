@@ -12,6 +12,9 @@ struct WorkPhotoMotion:Equatable {
 }
 
 struct WorkPhotos:View {
+    /// For all photo cards together, so two of them never wait for the same share twice.
+    private static let lists=DiskReader{try? WorkFileIndex.photos($0)}
+    private static let pictures=DiskReader(WorkFileIndex.thumbnail)
     @ObservedObject var tile:Tile
     @State private var paths:[String]
     @State private var current:Int
@@ -112,8 +115,7 @@ struct WorkPhotos:View {
             clear()
             guard key.live,!key.source.isEmpty else{state = .unselected;return}
             state = .loading
-            let files=await Task.detached(priority:.utility){try? WorkFileIndex.photos(key.source)}.value
-            guard !Task.isCancelled,key==load else{return}
+            guard let files=await Self.lists.read(key.source),!Task.isCancelled,key==load else{return}
             guard let files else{state = .failed;return}
             paths=files
             current=files.firstIndex(where:{$0==selected}) ?? 0
@@ -123,8 +125,7 @@ struct WorkPhotos:View {
             let key=load
             guard key.live,let file=path else{return}
             if selected != file {photo=nil;state = .loading}
-            let image=await Task.detached(priority:.utility){WorkFileIndex.thumbnail(file)}.value
-            guard !Task.isCancelled,key==load,path==file else{return}
+            guard let image=await Self.pictures.read(file),!Task.isCancelled,key==load,path==file else{return}
             selected=file
             photo=image
             state=image==nil ? .failed:.ready
