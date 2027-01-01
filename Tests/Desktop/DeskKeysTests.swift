@@ -24,6 +24,15 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:true,active:true))
         XCTAssertFalse(DeskKeys.giveBack(borrowed:true,key:false,active:false))
     }
+    func testAHeldKeyPressesOneButtonOnce() {
+        for code in [UInt16(49),36,76] {
+            XCTAssertTrue(DeskKeys.ignores(repeated:true,code:code,typing:false))
+            XCTAssertFalse(DeskKeys.ignores(repeated:false,code:code,typing:false),"A press of its own always works")
+            XCTAssertFalse(DeskKeys.ignores(repeated:true,code:code,typing:true),"Spaces and lines in a text")
+        }
+        // Tab, the arrows and Delete go on for as long as they are held.
+        for code in [UInt16(48),51,123,124,125,126] {XCTAssertFalse(DeskKeys.ignores(repeated:true,code:code,typing:false))}
+    }
     func testNoControlIsOfferedBeforeSomebodyComes() {
         XCTAssertTrue(DeskKeys.refuse(navigation:true,visited:false))
         XCTAssertFalse(DeskKeys.refuse(navigation:true,visited:true))
@@ -31,7 +40,13 @@ final class DeskKeysTests:XCTestCase {
     }
 
     private final class Control:NSView {
+        var keys=[UInt16]()
         override var acceptsFirstResponder:Bool {true}
+        override func keyDown(with event:NSEvent) {keys.append(event.keyCode)}
+    }
+    private final class Page:NSTextView {
+        var keys=[UInt16]()
+        override func keyDown(with event:NSEvent) {keys.append(event.keyCode)}
     }
     @MainActor private func card(_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
@@ -67,6 +82,28 @@ final class DeskKeysTests:XCTestCase {
             context:nil,characters:"\u{1b}",charactersIgnoringModifiers:"\u{1b}",isARepeat:false,keyCode:53)))
     }
 
+    @MainActor func testOnlyTheFirstPressOfAHeldKeyReachesAControl() throws {
+        _=NSApplication.shared
+        let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {try? FileManager.default.removeItem(at:file)}
+        let desk=Desktop(file:LayoutFile(url:file)),panel=DeskPanel(Tile(Record(kind:.stopwatch)),desk:desk,show:false)
+        defer {panel.close()}
+        let control=Control(frame:CGRect(x:0,y:0,width:10,height:10)),text=Page(frame:CGRect(x:0,y:20,width:60,height:20))
+        panel.contentView?.addSubview(control)
+        panel.contentView?.addSubview(text)
+        func press(_ code:UInt16,_ letter:String,again:Bool) throws {
+            panel.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,windowNumber:panel.windowNumber,
+                context:nil,characters:letter,charactersIgnoringModifiers:letter,isARepeat:again,keyCode:code)))
+        }
+        XCTAssertTrue(panel.makeFirstResponder(control))
+        for again in [false,true,true,false] {try press(49," ",again:again)}
+        try press(36,"\r",again:true)
+        try press(0,"a",again:true)
+        XCTAssertEqual(control.keys,[49,49,0])
+        XCTAssertTrue(panel.makeFirstResponder(text))
+        for again in [false,true,true] {try press(49," ",again:again)}
+        XCTAssertEqual(text.keys,[49,49,49])
+    }
     @MainActor func testAClickOnAQuietPlaceAndEscInARealWindow() throws {
         try card {first,second in
             XCTAssertFalse(first.isKeyWindow || second.isKeyWindow,"Nobody has clicked a card")

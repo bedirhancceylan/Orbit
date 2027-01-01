@@ -431,6 +431,16 @@ final class DeskPanel: NSPanel {
         }
     }
 
+    /// Space and Return belong to a text and to a web page for as long as they are held.
+    private var typing:Bool {
+        if firstResponder is NSText {return true}
+        var view=firstResponder as? NSView
+        while let here=view {
+            if here is WKWebView {return true}
+            view=here.superview
+        }
+        return false
+    }
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
@@ -438,6 +448,7 @@ final class DeskPanel: NSPanel {
             return
         // A field below the cover may still have the focus.
         case .keyDown where tile.covered:return
+        case .keyDown where DeskKeys.ignores(repeated:event.isARepeat,code:event.keyCode,typing:typing):return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
             abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
             desk?.stack(for:tile.id) != nil && !tracksContent(event):
