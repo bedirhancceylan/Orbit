@@ -44,7 +44,7 @@ extension Tile {
         guard forecastPlace != nil else{return orbitText("Konum seç","Choose location")}
         if forecasts.loading {return orbitText("Yenileniyor","Refreshing")}
         if !forecasts.error.isEmpty {
-            return forecasts.value == nil ? orbitText("Bağlanamadı","Disconnected") : orbitText("Güncel değil","Stale")
+            return forecasts.value == nil ? orbitText("Bağlanamadı","Disconnected") : orbitText("Güncel değil","Out of date")
         }
         if forecasts.value == nil {return orbitText("Konum hazır","Location ready")}
         return orbitText("Bağlı","Connected")

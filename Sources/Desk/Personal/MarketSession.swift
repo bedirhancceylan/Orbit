@@ -56,7 +56,7 @@ import SwiftUI
         if issue != nil {return hasData ? orbitText("Son kayıt","Cached"):orbitText("Bağlanamadı","Unavailable")}
         guard connected else{return hasData ? orbitText("Son kayıt","Cached"):orbitText("Bağlan","Connect")}
         guard let time=downloaded,hasData else{return orbitText("Bağlantı hazır","Ready")}
-        return (0..<interval).contains(-time.timeIntervalSinceNow) ? provider : orbitText("Güncel değil","Stale")
+        return (0..<interval).contains(-time.timeIntervalSinceNow) ? provider : orbitText("Güncel değil","Out of date")
     }
     static func normalize(_ symbol:String) -> String {
         symbol.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()

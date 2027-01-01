@@ -15,7 +15,7 @@ struct DevFailure:Equatable {
             let day=format.date(retry,template:"d MMM")
             return orbitText("Yenileme sınırı · ","Retry after ")+day+" · "+format.time(retry,seconds:true)
         }
-        return cause.errorDescription ?? orbitText("Yüklenemedi.","Couldn't load.")
+        return cause.errorDescription ?? orbitText("Yüklenemedi.","Couldn’t load.")
     }
 }
 

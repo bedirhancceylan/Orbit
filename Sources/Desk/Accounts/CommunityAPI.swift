@@ -9,7 +9,7 @@ enum FriendState:String, Codable {
         switch self {
         case .idle: return orbitText("Çevrimiçi","Online")
         case .study: return orbitText("Çalışıyor","Studying")
-        case .rest: return orbitText("Molada","On break")
+        case .rest: return orbitText("Molada","On a break")
         case .away: return orbitText("Dışarıda","Away")
         }
     }
