@@ -132,8 +132,26 @@ public final class InteractionTest {
         check(credit.getToolTipText().contains("Open-Meteo · CC BY 4.0")
             && credit.getToolTipText().equals(credit.getAccessibleContext().getAccessibleName()),"accessible source and license");
         Tools.dispose(widget);
+        // With a forecast the card has one command. The name of the city leads to another one, and the values keep their place.
+        state.setProperty("city","İzmir · Türkiye");
+        widget=Tools.create("weather",state,()->{throw new AssertionError("inspection saved");},false);widget.setSize(Cards.size("weather"));Cards.layout(widget);
+        check(plates(widget)==1,"one plate");check(!button(widget,"Şehir seç").isVisible(),"no second command beside it");
+        var place=button(widget,"İzmir");check(place.isVisible()&&place.getAccessibleContext().getAccessibleName().equals("İzmir · Türkiye, Şehir seç"),"the city in words");
+        place.doClick(0);check(CardSheet.open(widget),"another city");CardSheet.leave(widget);check(!CardSheet.open(widget)&&button(widget,"İzmir").isVisible(),"back to the same city");
+        Tools.dispose(widget);
+        var empty=Tools.create("weather",new Properties(),()->{},false);check(button(empty,"Şehir seç").isVisible()&&plates(empty)==1,"the first city has a button");Tools.dispose(empty);
         var preview=Tools.create("weather",new Properties(),()->{},true);
         check(!button(preview,"Open-Meteo ↗").isVisible(),"no credit for synthetic data");Tools.dispose(preview);
+    }
+    /** Visible buttons that stand out with a plate of their own. */
+    private static int plates(Container root){
+        int count=0;
+        for(var child:root.getComponents()){
+            if(!child.isVisible())continue;
+            if(child instanceof JButton b&&b.getBackground().getAlpha()>0)count++;
+            if(child instanceof Container c)count+=plates(c);
+        }
+        return count;
     }
     public static void main(String[] args)throws Exception{
         Path base=Files.createTempDirectory("orbit-actions-");
