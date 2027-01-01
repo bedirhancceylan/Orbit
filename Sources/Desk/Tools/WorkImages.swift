@@ -136,7 +136,6 @@ extension WorkImageEngine {
 }
 
 private struct WorkImageResult {
-    var input:CGImage?
     var inputSize=""
     var data:Data?
     var thumbnail:CGImage?
@@ -164,7 +163,6 @@ private struct WorkImageResult {
                 let cg=try WorkImageEngine.thumbnail(source,side:mode == .resize ? side:nil)
                 data=try WorkImageEngine.encode(cg,type:type)
                 result.inputSize=try WorkImageEngine.pixels(source)
-                result.input=try WorkImageEngine.thumbnail(source,side:384)
             }
         }
         guard let output=CGImageSourceCreateWithData(data as CFData,nil),
@@ -180,24 +178,18 @@ private struct WorkImageResult {
     }
 }
 
-struct WorkImagePair:View {
-    let source:CGImage
-    let inputSize:String
-    let destination:CGImage
-    let outputSize:String
+/// How large the picture was and how large it will be. The picture itself stands once above it.
+struct WorkImageSizes:View {
+    let from:String
+    let to:String
     var body:some View {
-        HStack(spacing:9) {
-            thumb(source,inputSize,WorkInk.gray)
-            Image(systemName:"arrow.right").foregroundStyle(WorkInk.ice)
-            thumb(destination,outputSize,WorkInk.ice).workArrival()
-        }
-    }
-    private func thumb(_ image:CGImage,_ pixels:String,_ tint:Color)->some View {
-        VStack(spacing:5) {
-            Image(decorative:image,scale:1).resizable().interpolation(.high).scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius:7)).frame(maxWidth:.infinity,maxHeight:.infinity)
-            Text(pixels).workType(13,tint).monospacedDigit()
-        }
+        HStack(spacing:8) {
+            if !from.isEmpty {
+                Text(verbatim:from).workType(13,WorkInk.gray)
+                Image(systemName:"arrow.right").font(.system(size:11,weight:.semibold)).foregroundStyle(WorkInk.gray).accessibilityHidden(true)
+            }
+            Text(verbatim:to+" px").workType(13,from.isEmpty ? WorkInk.gray:WorkInk.ice,.semibold).workReading(to)
+        }.monospacedDigit().accessibilityElement(children:.combine)
     }
 }
 
@@ -216,58 +208,47 @@ struct WorkImages:View {
     @State private var targeted=false
     init(example:Bool=false) {
         guard example,let photo=CardSamples.photo else{return}
-        _result=State(initialValue:WorkImageResult(input:photo,inputSize:"2400 × 1800",data:Data(),
-                                                   thumbnail:photo,pixels:"1200 × 900"))
+        _result=State(initialValue:WorkImageResult(inputSize:"2400 × 1800",data:Data(),thumbnail:photo,pixels:"1200 × 900"))
     }
     private var fileType:UTType {mode == .writeQR ? .png:UTType(filenameExtension:format) ?? .png}
     private var reading:Bool {mode == .readQR || mode == .text}
+    /// The name says what happens, the picture is the result, and the next step is always the
+    /// button at the lower right: choose a file, then save or copy what came out of it.
     var body:some View {
-        VStack(alignment:.leading,spacing:9) {
-            HStack(spacing:6) {
-                Text(orbitText("Dosya araçları","File tools")).workType(16,WorkInk.white,.bold)
-                Spacer(minLength:1)
-                Picker(orbitText("İşlem","Action"),selection:$mode){
-                    ForEach(WorkImageAction.allCases,id:\.self){action in Text(action.title).tag(action)}
-                }.labelsHidden().fixedSize().widgetInput()
-            }
+        VStack(spacing:0) {
+            HStack(spacing:8) {
+                WorkTitleMenu(title:mode.title,label:orbitText("İşlem","Action"),commands:WorkImageAction.allCases.map {action in
+                    WorkCommand(action.title,checked:action == mode) {mode=action}
+                })
+                if result != nil,mode != .writeQR {
+                    WorkButton(orbitText("Başka dosya seç","Choose another file"),symbol:"folder",iconOnly:true,size:.regular,action:pick)
+                }
+            }.frame(height:32)
             if mode == .writeQR {
-                HStack {
+                HStack(spacing:8) {
                     TextField(orbitText("Metin veya adres","Text or address"),text:$qrInput)
                         .textFieldStyle(.roundedBorder).onSubmit{process()}.widgetInput()
-                    WorkButton(orbitText("Oluştur","Create"),WorkInk.ice){process()}.disabled(qrInput.isEmpty)
+                    WorkButton(orbitText("Oluştur","Create"),result == nil ? WorkInk.ice:nil,size:.regular){process()}.disabled(qrInput.isEmpty)
+                }.frame(height:32).padding(.top,8)
+            }
+            Group {
+                if let result {preview(result)}
+                else if job != nil {ProgressView()}
+                else {empty}
+            }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.top,8)
+            line.frame(height:24)
+            HStack(spacing:6) {
+                if mode == .resize {
+                    MoneyChoice(orbitText("Uzun kenar","Longer side"),code:String(length)+" px",width:90,
+                                [800,1200,1600,2400,3200].map {side in WorkCommand(String(side)+" px",checked:side == length) {length=side}})
                 }
-            } else {controls}
-            if mode == .pdf,pages>1 {
-                Stepper(orbitText("Sayfa","Page")+" \(page) / \(pages)",value:$page,in:1...pages).widgetInput()
-            }
-            if job != nil {
-                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
-            } else if let result {preview(result)}
-            else {
-                Spacer()
-                if mode == .writeQR {
-                    Image(systemName:"qrcode").font(.system(size:55,weight:.medium))
-                        .foregroundStyle(WorkInk.ice).frame(maxWidth:.infinity).accessibilityHidden(true)
-                } else {
-                    WorkInputDrawing(kind:.dropTools,active:targeted,height:83).frame(maxWidth:.infinity)
+                if !reading,mode != .writeQR {
+                    MoneyChoice(orbitText("Biçim","Format"),code:format.uppercased(),width:72,
+                                ["png","jpg","heic"].map {type in WorkCommand(type.uppercased(),checked:type == format) {format=type}})
                 }
-                Text(prompt).font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
-                    .fixedSize(horizontal:false,vertical:true)
-                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
-                Spacer()
-            }
-            if let message=problem?.errorDescription {
-                Text(message).workType(13,WorkInk.ember)
-            } else if let saved {
-                Text(saved ? orbitText("Kaydedildi.","Saved."):orbitText("Yeni, yazılabilir bir ad seç.","Choose a new, writable name."))
-                    .workType(13,saved ? WorkInk.mint:WorkInk.ember)
-            }
-            if let text=result?.text,!text.isEmpty {
-                WorkButton(orbitText("Metni kopyala","Copy text"),symbol:"doc.on.doc"){workCopy(text)}
-            }
-            if result?.data != nil {
-                WorkButton(orbitText("Yeni kaydet…","Save as new…"),WorkInk.ice,symbol:"square.and.arrow.down"){save()}
-            }
+                Spacer(minLength:0)
+                next
+            }.frame(height:32).padding(.top,6)
         }
         .disabled(job != nil)
         .overlay(RoundedRectangle(cornerRadius:14).stroke(WorkInk.ice.opacity(targeted && mode != .writeQR ? 1:0),lineWidth:2)
@@ -301,27 +282,60 @@ struct WorkImages:View {
             } catch {
                 guard !Task.isCancelled,job==id else{return}
                 problem=error as? WorkImageError ?? .cannotConvert
+                result=nil
             }
             job=nil
         }
     }
-    private var controls:some View {
-        HStack(spacing:6) {
-            WorkButton(orbitText("Dosya seç","Choose file"),symbol:"folder") {
-                if let url=workChoose(mode == .pdf ? [.pdf]:[.image]).first {load(url)}
+    private var empty:some View {
+        VStack(spacing:12) {
+            if mode == .writeQR {
+                Image(systemName:"qrcode").font(.system(size:55,weight:.medium)).foregroundStyle(WorkInk.ice).accessibilityHidden(true)
+            } else {
+                WorkInputDrawing(kind:.dropTools,active:targeted,height:83)
             }
-            Spacer(minLength:0)
-            if mode == .resize {
-                Picker(orbitText("Kenar","Edge"),selection:$length) {
-                    ForEach([800,1200,1600,2400,3200],id:\.self){Text(String($0)+" px").tag($0)}
-                }.labelsHidden().fixedSize().widgetInput()
-            }
-            if !reading {
-                Picker(orbitText("Biçim","Format"),selection:$format) {
-                    ForEach(["png","jpg","heic"],id:\.self){Text($0.uppercased()).tag($0)}
-                }.labelsHidden().fixedSize().widgetInput()
-            }
+            Text(prompt).font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                .fixedSize(horizontal:false,vertical:true).multilineTextAlignment(.center)
         }
+    }
+    /// One line for what the result is, or for why there is none.
+    private var line:some View {
+        HStack(spacing:6) {
+            if let message=problem?.errorDescription {Text(message).workType(13,WorkInk.ember,.semibold)}
+            else if saved == false {Text(orbitText("Yeni, yazılabilir bir ad seç.","Choose a new, writable name.")).workType(13,WorkInk.ember,.semibold)}
+            else if let result,result.thumbnail != nil {WorkImageSizes(from:result.inputSize,to:result.pixels)}
+            Spacer(minLength:0)
+            if job != nil,result != nil {ProgressView().controlSize(.mini)}
+            if mode == .pdf,pages>1 {pager}
+        }
+    }
+    private var pager:some View {
+        HStack(spacing:2) {
+            turn("chevron.left",orbitText("Önceki sayfa","Previous page"),page-1)
+            Text(verbatim:"\(page) / \(pages)").workType(13,WorkInk.white,.semibold).monospacedDigit().fixedSize()
+                .accessibilityLabel(orbitText("Sayfa \(page) / \(pages)","Page \(page) of \(pages)"))
+            turn("chevron.right",orbitText("Sonraki sayfa","Next page"),page+1)
+        }
+    }
+    private func turn(_ symbol:String,_ title:String,_ target:Int)->some View {
+        let possible=(1...max(1,pages)).contains(target)
+        return Button {page=target} label:{
+            Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:26,height:24).contentShape(Rectangle())
+        }.buttonStyle(ClockPressure()).disabled(!possible).accessibilityLabel(title).help(title)
+    }
+    @ViewBuilder private var next:some View {
+        if let text=result?.text,!text.isEmpty {
+            WorkButton(orbitText("Metni kopyala","Copy text"),WorkInk.ice,symbol:"doc.on.doc",size:.regular){workCopy(text)}
+        } else if result?.data != nil {
+            WorkButton(saved == true ? orbitText("Kaydedildi","Saved"):orbitText("Kaydet…","Save…"),saved == true ? WorkInk.mint:WorkInk.ice,
+                       symbol:saved == true ? "checkmark":"square.and.arrow.down",size:.regular,
+                       hint:orbitText("Yeni bir dosyaya kaydeder. Kaynak değişmez.","Saves a new file. The original stays as it is."),action:save)
+        } else if mode != .writeQR {
+            WorkButton(orbitText("Dosya seç","Choose file"),WorkInk.ice,symbol:"folder",size:.regular,action:pick)
+        }
+    }
+    private func pick() {
+        if let url=workChoose(mode == .pdf ? [.pdf]:[.image]).first {load(url)}
     }
     private var prompt:String {
         if mode == .writeQR {return orbitText("Kodu çevrimdışı PNG olarak oluştur.","Create an offline PNG code.")}
@@ -330,16 +344,12 @@ struct WorkImages:View {
     }
     @ViewBuilder private func preview(_ value:WorkImageResult)->some View {
         if let thumb=value.thumbnail {
-            if let input=value.input {
-                WorkImagePair(source:input,inputSize:value.inputSize,destination:thumb,outputSize:value.pixels)
-            } else {
-                Image(decorative:thumb,scale:1).resizable().interpolation(mode == .writeQR ? .none:.high)
-                    .scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity)
-                Text(value.pixels+" px").workType(13,WorkInk.gray)
-            }
+            Image(decorative:thumb,scale:1).resizable().interpolation(mode == .writeQR ? .none:.high)
+                .scaledToFit().clipShape(RoundedRectangle(cornerRadius:10,style:.continuous))
         } else if !value.text.isEmpty {
             ScrollView {
-                Text(value.text).textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
+                Text(value.text).font(.system(size:14,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
             }.widgetInput(scrollOnly:true)
         } else {
             Text(orbitText("Okunabilir veri bulunamadı.","No readable content found."))
@@ -349,15 +359,18 @@ struct WorkImages:View {
     private func clear(){result=nil;problem=nil;saved=nil;job=nil}
     private func load(_ url:URL){
         guard job==nil else{return}
+        clear()
         source=url
         page=1
         pages=1
         process()
     }
+    /// The last picture stays until the new one is there, so a change of size does not blink.
     private func process(){
         guard job==nil else{return}
-        clear()
-        guard mode == .writeQR ? !qrInput.isEmpty:source != nil else{return}
+        problem=nil
+        saved=nil
+        guard mode == .writeQR ? !qrInput.isEmpty:source != nil else{result=nil;return}
         job=UUID()
     }
     private func save() {

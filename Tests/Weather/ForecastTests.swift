@@ -4,7 +4,8 @@ import XCTest
 final class ForecastTests: XCTestCase {
     func testDeterministicFixtures() {
         let weather = ForecastExamples.weather
-        XCTAssertEqual(weather.hours.map(\.degrees), [28,29,30,30,29])
+        XCTAssertEqual(weather.hours.map(\.degrees), [28,29,30,30,29,30,31,30,29,27,26])
+        XCTAssertEqual(weather.hours.count,weather.hourlyRain.count,"Every hour on the curve has its rain")
         XCTAssertEqual(weather.days.map(\.name), ["Tue","Wed","Thu","Fri","Sat","Sun","Mon"])
         XCTAssertEqual(weather.days.map(\.low).min(), 19)
         XCTAssertEqual(weather.days.map(\.high).max(), 32)
@@ -47,7 +48,7 @@ final class ForecastTests: XCTestCase {
         let bytes = try JSONSerialization.data(withJSONObject: sample)
         let reading = try ForecastWebProvider.parse(.weather,at:"41,29",bytes)
         guard case .weather(let value) = reading else { return XCTFail("Hava yanıtı bekleniyor") }
-        XCTAssertEqual(value.hours.map(\.degrees),[20,10,11,12,13])
+        XCTAssertEqual(value.hours.map(\.degrees),[20]+Array(10...19))
         XCTAssertEqual(value.days.first?.name,"Tue")
         XCTAssertEqual(value.days.count,7)
         XCTAssertEqual(value.rise,"06:00")

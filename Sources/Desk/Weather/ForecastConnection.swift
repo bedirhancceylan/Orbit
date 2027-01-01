@@ -96,14 +96,11 @@ final class ForecastSession:ObservableObject {
     @Published var loading=false
     @Published var updated:Date?
     var stamp:String {updated.map { Self.stamp($0) } ?? ""}
-    /// The card has room for one of the two.
-    var badge:String {updated.map { Self.stamp($0,short:true) } ?? ""}
     /// A reading from another day carries its date, so it is never taken for one of today.
-    static func stamp(_ date:Date,short:Bool=false,now:Date = .now,calendar:Calendar = .current,format:OrbitFormat = .current)->String {
+    static func stamp(_ date:Date,now:Date = .now,calendar:Calendar = .current,format:OrbitFormat = .current)->String {
         let time=format.time(date,zone:calendar.timeZone)
         if calendar.isDate(date,inSameDayAs:now) {return time}
-        let day=format.date(date,zone:calendar.timeZone,template:"d MMM")
-        return short ? day:day+" "+time
+        return format.date(date,zone:calendar.timeZone,template:"d MMM")+" "+time
     }
     var request:Task<Void,Never>?
     var generation=UUID()
@@ -183,6 +180,12 @@ struct ForecastSettings:View {
     @State private var point: ForecastPlace?
     @ObservedObject var feed:ForecastSession
     init(tile:Tile,id:PanelID){self.tile=tile;self.id=id;self.feed=tile.forecasts}
+    /// The moment in the city that the values on the card belong to.
+    private var measured:ForecastCityTime? {
+        guard id == .weather,let place=tile.forecastPlace,feed.location==place.coordinates,
+              case .weather(let model)? = feed.value else {return nil}
+        return model.measured
+    }
     var body:some View {
         if id != .desk {
             VStack(alignment:.leading,spacing:9) {
@@ -217,6 +220,9 @@ struct ForecastSettings:View {
                 if tile.isPreview,let place=tile.forecastPlace {
                     Label(place.displayName,systemImage:"checkmark.circle").foregroundStyle(.green)
                 }
+                if let measured {
+                    LabeledContent(orbitText("Veri zamanı","Data time"),value:measured.label(year:true)).font(.callout).monospacedDigit()
+                }
                 if !feed.error.isEmpty {Text(feed.error).font(.caption).foregroundStyle(.orange)}
                 if id == .radar {
                     Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!)
@@ -226,6 +232,8 @@ struct ForecastSettings:View {
                         if id == .air {Link("CAMS ENSEMBLE",destination:URL(string:"https://open-meteo.com/en/docs/air-quality-api")!)}
                         Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
                     }.font(.caption)
+                    Text(orbitText("Veriler yuvarlanarak grafikle gösterilir.","Values are rounded and charted."))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .onAppear {

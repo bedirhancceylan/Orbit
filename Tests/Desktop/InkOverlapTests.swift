@@ -79,6 +79,32 @@ final class InkOverlapTests: XCTestCase {
         XCTAssertEqual(empty.total,0)
     }
 
+    /// The hours below the ribbon belong to the first city, also on a day of 23 or 25 hours.
+    func testTheRibbonNamesEveryHourOnce() {
+        let usual = OverlapDay(pair:pair("Europe/Istanbul","Europe/London"),at:utc("2026-12-29T12:00:00"))
+        XCTAssertEqual(usual.marks(0..<1440,every:360),[0,360,720,1080])
+        XCTAssertEqual(usual.marks(1000..<1120,every:30).map {usual.minutes[$0].a},[1020,1050,1080,1110])
+        let longer = OverlapDay(pair:pair("America/New_York","UTC"),at:utc("2026-11-01T12:00:00"))
+        XCTAssertEqual(longer.minutes.count,1500)
+        XCTAssertEqual(longer.marks(0..<1500,every:360),[0,420,780,1140])
+        XCTAssertEqual(longer.marks(0..<1500,every:60).count,24,"One o’clock comes twice and is named once")
+        let shorter = OverlapDay(pair:pair("America/New_York","UTC"),at:utc("2026-03-08T12:00:00"))
+        XCTAssertEqual(shorter.marks(0..<1380,every:360),[0,300,660,1020])
+    }
+
+    /// A date only stands at a city whose day is not the one between the arrows.
+    @MainActor func testADateIsNotSaidTwice() {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        OrbitLanguage.english = false
+        let cities = pair("Europe/Istanbul","Asia/Tokyo"), noon = utc("2026-12-29T09:00:00"), late = utc("2026-12-29T20:30:00")
+        let shown = cities.left.dayName(noon)
+        XCTAssertNil(cities.left.note(noon,noon,shown:shown))
+        XCTAssertNil(cities.right.note(noon,noon+1800,shown:shown))
+        XCTAssertEqual(cities.right.note(late,late,shown:shown),"30 Ara")
+        XCTAssertEqual(cities.left.note(late,late+1800,shown:shown),"29 Ara–30 Ara")
+    }
+
     func testNavigationSelectionReturnToNowAndSwap() {
         let instant = utc("2026-03-07T18:11:00")
         var cursor = OverlapCursor(pair:pair("America/New_York","Europe/London"),date:instant)

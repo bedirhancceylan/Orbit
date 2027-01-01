@@ -16,7 +16,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
     /// Data-rich panels use the points of the card itself instead of a sheet.
     var room: CGSize {
         switch self {
-        case .air, .weather, .friends, .limits, .countdown, .currency, .stock: size
+        case .air, .weather, .friends, .limits, .activity, .countdown, .currency, .stock: size
         default: widgetSize.sheet
         }
     }

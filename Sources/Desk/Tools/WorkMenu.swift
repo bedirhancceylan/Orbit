@@ -78,6 +78,40 @@ struct WorkMenu: View {
     }
 }
 
+/// A card whose name chooses what it shows. The native menu lies under the words,
+/// because a menu draws its own label too small.
+struct WorkTitleMenu: View {
+    let title: String
+    /// What the choice is about, for the help and for VoiceOver.
+    let label: String
+    var detail: String?
+    var enabled = true
+    let commands: [WorkCommand]
+    @State private var over = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(verbatim: title).workType(17, WorkInk.white, .bold, minimum: 0.85)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
+            }
+            if let detail { Text(verbatim: detail).workType(12, WorkInk.gray) }
+        }
+        .frame(height: detail == nil ? 32 : 36).accessibilityHidden(true)
+        .overlay {
+            GeometryReader { room in
+                Menu { WorkCommandList(commands: commands) } label: {
+                    Color.clear.frame(width: room.size.width, height: room.size.height).contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: room.size.width, height: room.size.height)
+                .disabled(!enabled).accessibilityLabel(label).accessibilityValue(title).help(label)
+            }
+        }
+        .widgetInput().onHover { over = $0 }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // MARK: Right click
 
 /// The desktop panel answers every right click with the menu of the card, so a
