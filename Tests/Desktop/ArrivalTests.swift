@@ -18,10 +18,11 @@ import XCTest
         let face: Bool
         let memory: ArrivalMemory?
         let log: Log
+        var live = true, still = false
         var body: some View {
             ZStack {
                 if face { Arriving(ready: true) { run in Probe(run: run, log: log) } }
-            }.environment(\.cardIsLive, true).environment(\.arrivalMemory, memory)
+            }.environment(\.cardIsLive, live).environment(\.workStill, still).environment(\.arrivalMemory, memory)
         }
     }
     private func show<V: View>(_ host: NSHostingView<V>, _ size: CGSize) -> NSWindow {
@@ -53,6 +54,17 @@ import XCTest
             wait(0.2)
             XCTAssertEqual(log.runs.contains(0), !kept)
             XCTAssertEqual(log.runs.last, 1)
+        }
+    }
+
+    func testAnExampleAndACardWithPausedMotionShowTheEnd() {
+        for (live, still) in [(false, false), (true, true)] {
+            let log = Log(), host = NSHostingView(rootView: Card(face: true, memory: nil, log: log, live: live, still: still))
+            let window = show(host, CGSize(width: 20, height: 20))
+            defer { window.close() }
+            wait(0.2)
+            XCTAssertFalse(log.runs.isEmpty)
+            XCTAssertTrue(log.runs.allSatisfy { $0 == 1 }, "\(live) \(still): \(log.runs)")
         }
     }
 

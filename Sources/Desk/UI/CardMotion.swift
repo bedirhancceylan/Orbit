@@ -21,18 +21,20 @@ extension EnvironmentValues {
 }
 
 /// Lets a card arrive once, with its first data. A refresh, a cover that goes away and another value never repeat it.
-/// Examples and pictures stand still at the end of it. With less motion the card only fades in.
+/// Examples, pictures and a card whose motion was paused stand still at the end of it. With less motion the card only
+/// fades in.
 struct Arriving<Content: View>: View {
     let ready: Bool
     @ViewBuilder let content: (Double) -> Content
     @State private var arrived = false
     @Environment(\.cardIsLive) private var live
     @Environment(\.arrivalMemory) private var memory
+    @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var there: Bool { arrived || memory?.done == true }
 
     var body: some View {
-        content(there || reduced || !live ? 1 : 0)
+        content(there || reduced || still || !live ? 1 : 0)
             .opacity(reduced && live && ready && !there ? 0 : 1)
             .onChange(of: ready, initial: true) { _, ready in
                 guard ready, live, !there else { return }
@@ -56,6 +58,7 @@ struct CardNumber: View, Animatable {
     var quiet: Color?
     let text: (Double) -> String
     @State private var way = Way()
+    @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     /// Remembers the last value, so a new one knows from which side it comes.
@@ -83,7 +86,7 @@ struct CardNumber: View, Animatable {
             if run < 1 {
                 Text(text(value * CardArrival.share(run))).transition(.identity)
             } else {
-                RollingDigits(text: text(value), height: size, down: way.falls(value), still: reduced).transition(.identity)
+                RollingDigits(text: text(value), height: size, down: way.falls(value), still: reduced || still).transition(.identity)
             }
             if !unitFirst, !unit.isEmpty { small }
         }
