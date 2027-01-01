@@ -199,7 +199,7 @@ extension MeterReadings {
             if let traffic {return .network(traffic)}
         default:break
         }
-        return .empty(design,unavailable ? orbitText("Ölçüm alınamadı","Unavailable"):orbitText("Ölçülüyor…","Measuring…"),action:nil)
+        return .empty(design,unavailable ? SystemText.unavailable:SystemText.wait,action:nil)
     }
 }
 

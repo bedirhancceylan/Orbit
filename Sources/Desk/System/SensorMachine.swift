@@ -32,7 +32,7 @@ struct SensorSystem: View {
                         .cardText(.label, p.sub)
                     if let primary {
                         if compact || historical { lead(primary, run) }
-                    } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait).cardText(.title, p.text) }
+                    } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .topTrailing) {
                         if primary != nil {
