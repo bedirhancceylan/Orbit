@@ -32,6 +32,8 @@ private struct LiveSystemTool: View {
     @ObservedObject var session: MeterSession
     @State private var client = UUID()
     @State private var visible = false
+    /// A hidden card gives its readings back, and its face goes with them.
+    @State private var arrival = ArrivalMemory()
     private var query: MeterQuery? {
         switch kind {
         case .system: return .system
@@ -57,6 +59,7 @@ private struct LiveSystemTool: View {
                            refresh: session.refreshDevices)
             } else { Text(SystemText.wait).font(.system(size: 15, weight: .medium)) }
         }
+        .environment(\.arrivalMemory, arrival)
         .background(MeterVisibility(visible: $visible))
         .onChange(of: visible, initial: true) { _, on in session.observe(client, query: query, enabled: on) }
         .onDisappear { session.observe(client, query: query, enabled: false) }

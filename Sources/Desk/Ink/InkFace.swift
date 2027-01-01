@@ -208,6 +208,8 @@ private struct InkMeter:View {
     @ObservedObject var session:MeterSession
     let visible:Bool
     @State private var client=UUID()
+    /// A hidden card gives its readings back, and its face goes with them.
+    @State private var arrival=ArrivalMemory()
     private var channel:PanelID {design == .cpu ? .cpu:design.panel}
     var body:some View {
         Group {
@@ -221,7 +223,7 @@ private struct InkMeter:View {
                     Text(SystemText.wait).cardText(.title).frame(height:44)
                 }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).background(InkColor.hex(CardLook.ground))
             }
-        }.onChange(of:visible,initial:true){_,enabled in
+        }.environment(\.arrivalMemory,arrival).onChange(of:visible,initial:true){_,enabled in
             session.request(client,kind:channel,enabled:enabled,preview:false)
         }.onDisappear {session.request(client,kind:channel,enabled:false,preview:false)}
     }

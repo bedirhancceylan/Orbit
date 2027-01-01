@@ -13,6 +13,13 @@ enum CardArrival {
     }
 }
 
+/// Kept by a card that takes its face away while nobody can see it. The next face knows from it that the card has arrived.
+final class ArrivalMemory { var done = false }
+
+extension EnvironmentValues {
+    @Entry var arrivalMemory: ArrivalMemory? = nil
+}
+
 /// Lets a card arrive once, with its first data. A refresh, a cover that goes away and another value never repeat it.
 /// Examples and pictures stand still at the end of it. With less motion the card only fades in.
 struct Arriving<Content: View>: View {
@@ -20,14 +27,17 @@ struct Arriving<Content: View>: View {
     @ViewBuilder let content: (Double) -> Content
     @State private var arrived = false
     @Environment(\.cardIsLive) private var live
+    @Environment(\.arrivalMemory) private var memory
     @Environment(\.accessibilityReduceMotion) private var reduced
+    private var there: Bool { arrived || memory?.done == true }
 
     var body: some View {
-        content(arrived || reduced || !live ? 1 : 0)
-            .opacity(reduced && live && ready && !arrived ? 0 : 1)
+        content(there || reduced || !live ? 1 : 0)
+            .opacity(reduced && live && ready && !there ? 0 : 1)
             .onChange(of: ready, initial: true) { _, ready in
-                guard ready, live, !arrived else { return }
+                guard ready, live, !there else { return }
                 withAnimation(.linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length)) { arrived = true }
+                memory?.done = true
             }
     }
 }

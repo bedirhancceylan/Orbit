@@ -56,6 +56,8 @@ struct MeterFace: View {
     @ObservedObject private var session: MeterSession
     @State private var client = UUID()
     @State private var visible = false
+    /// A hidden card gives its readings back, and its face goes with them.
+    @State private var arrival = ArrivalMemory()
     init(tile:Tile,id:PanelID) {
         self.tile = tile
         self.id = id
@@ -85,7 +87,7 @@ struct MeterFace: View {
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).environment(\.arrivalMemory, arrival)
         .background {
             if live && id != .caffeine { MeterVisibility(visible:$visible) }
         }
