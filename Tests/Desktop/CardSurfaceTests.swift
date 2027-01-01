@@ -57,7 +57,9 @@ final class CardSurfaceTests:XCTestCase {
         }
         other.scale=1.25
         desk.board.profiles.append(other)
+        desk.board.undo=desk.board.current
         desk.changeDefaults {desk.preferences.scale=1.5}
+        XCTAssertEqual(desk.board.undo?.placements.map(\.followsScale),[true,false,true],"Undo brings no tool back that stays behind for good")
         XCTAssertEqual([old,own,main].map(\.scale),[1.5,1.25,1.5])
         XCTAssertEqual(desk.board.profiles.last?.placements.map(\.followsScale),[false,true,true])
         desk.changeDefaults {desk.preferences.scale=0.75}

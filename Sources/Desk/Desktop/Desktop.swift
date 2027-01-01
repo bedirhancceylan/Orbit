@@ -1371,9 +1371,21 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {closeSessions()}
         editing=nil
         saveIssue=nil;failure=nil
-        restore()
-        tick()
+        openAgain()
         return nil
+    }
+    /// Reads the file once more while Orbit runs. The menu bar, the shortcuts and the
+    /// alarms were made for the desk before, and the new one can have others.
+    func openAgain() {
+        guard !quitting,saveIssue==nil else{return}
+        restore()
+        if status != nil {
+            configureMainMenu()
+            setParked(catalogInMenuBar)
+        }
+        hotkeys.stop();coverKeys.stop()
+        registerShortcuts()
+        tick()
     }
     /// Only offered while the layout cannot be opened for editing.
     func useBackup(_ backup:LayoutFile.Backup)->LayoutFile.Problem? {
@@ -1382,8 +1394,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         catch {return error as? LayoutFile.Problem ?? .temporary}
         MainActor.assumeIsolated {closeSessions()}
         failure=nil
-        restore()
-        tick()
+        openAgain()
         return nil
     }
     private func finishWrite(_ issue:LayoutFile.Problem?) {
