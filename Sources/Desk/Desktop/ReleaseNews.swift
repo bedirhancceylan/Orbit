@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Çalışma kartında geri gidiş artık ilk kaydının haftasında bitiyor, boş haftalarda kaybolmuyorsun | In the study card, going back now ends at the week of your first record instead of endless empty weeks
     Windows’ta kronometrenin tur listesi açıkken toplam süre listenin üstünde akmaya devam ediyor | On Windows, the stopwatch keeps its total running above the list while you look at your laps
     Windows’ta aylık harcamada oklarla önceki aylara geçebilir, unuttuğun gideri o aya ekleyebilirsin | On Windows, use the arrows in monthly spending to open earlier months and add what you forgot there
     Mac’te Sıradaki ve teslimler, seçtiğin kaydı o bitene kadar gösteriyor ve nereden geldiğini ipucunda söylüyor | On the Mac, Upcoming & Deadlines stays on the entry you chose until it ends, and its tooltip names the source

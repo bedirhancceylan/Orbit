@@ -82,10 +82,12 @@ struct StudyWeekCard:View {
         selection=day
     }
     private func move(_ count:Int) {
-        if let target=calendar.date(byAdding:.day,value:count,to:current),
-           StudyPage.monday(target,in:calendar)<=StudyPage.monday(now,in:calendar) {
-            select(target)
-        }
+        guard let target=calendar.date(byAdding:.day,value:count,to:current) else{return}
+        let week=StudyPage.monday(target,in:calendar)
+        guard week<=StudyPage.monday(now,in:calendar) else{return}
+        // The week of the first record is the last one on the way back.
+        if week<StudyPage.monday(current,in:calendar),!StudyPage(current,at:now,archive:archive,live:live).earlier {return}
+        select(target)
     }
     private func apply(_ request:Request,undo:Bool) {
         guard let desk,request.column.day==current else{return}
@@ -212,10 +214,10 @@ struct StudyWeekCard:View {
 
     /// What the chart shows. Both belong to it, so both stand right above it.
     private func controls(_ page:StudyPage)->some View {
-        let first=page.days[0].day,latest=first>=StudyPage.monday(now,in:calendar)
+        let first=page.days[0].day,latest=first>=StudyPage.monday(now,in:calendar),earliest=desk != nil && !page.earlier
         return HStack(spacing:0) {
             // The arrows keep their place while the dates change their width.
-            arrow(-7).padding(.leading,-7)
+            arrow(-7).disabled(earliest).opacity(earliest ? 0.3:1).padding(.leading,-7)
             arrow(7).disabled(latest).opacity(latest ? 0.3:1)
             Text(Self.span(first,page.days[6].day,format:format,calendar:calendar)).font(.system(size:13,weight:.semibold))
                 .monospacedDigit().minimumScaleFactor(0.8).padding(.leading,4)
