@@ -61,7 +61,8 @@ struct GapHourRow:View {
                 Text(verbatim:ticks[i]).cardText(.note,here ? colors.text:nil,minimum:0.78)
                     .fontWidth(period ? .condensed:.standard)
                     .frame(width:edge ? 46:50,alignment:edge ? (i==0 ? .leading:.trailing):.center)
-                    .position(x:edge ? x+(i==0 ? 1:-1)*(period ? 19:23):x,y:8)
+                    // Half of its width, so the first and the last hour end at the inset of the card.
+                    .position(x:edge ? x+(i==0 ? 1:-1)*23:x,y:8)
             }
         }.frame(width:280,height:16).allowsHitTesting(false)
             .accessibilityElement(children:.ignore)
