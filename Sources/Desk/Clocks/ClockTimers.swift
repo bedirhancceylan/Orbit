@@ -137,7 +137,7 @@ extension ClockTile {
                         lapHistory(laps,arrival).transition(.opacity)
                     }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
-                    .animation(CardLook.motion(.change,reduced:!moving),value:empty)
+                    .animation(CardLook.motion(.change,reduced:glide == nil),value:empty)
             }
         }
         // The content room already keeps 16 points, and a line of text begins three points below its box.
@@ -165,8 +165,8 @@ extension ClockTile {
                 }.transition(.opacity)
             }
         }.frame(height:35,alignment:.top)
-            .animation(CardLook.motion(.change,reduced:!moving),value:notice?.id)
-            .animation(CardLook.motion(.change,reduced:!moving),value:laps.totals.isEmpty)
+            .animation(CardLook.motion(.change,reduced:glide == nil),value:notice?.id)
+            .animation(CardLook.motion(.change,reduced:glide == nil),value:laps.totals.isEmpty)
     }
 
     /// Redrawn for the hundredths only while it runs and can be seen.
