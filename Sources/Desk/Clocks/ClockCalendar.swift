@@ -135,11 +135,11 @@ struct ClockMonthFace:View {
     @ViewBuilder private func note(_ key:String)->some View {
         let prompt=orbitText("Gün notu","Day note"),note=tile.options[key] ?? ""
         if tile.isPreview {
-            Text(verbatim:note.isEmpty ? prompt:note).clockType(13,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
+            Text(verbatim:note.isEmpty ? prompt:note).clockType(14,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
                 .frame(maxWidth:.infinity,alignment:.leading)
         } else {
             TextField(prompt,text:Binding(get:{tile.options[key] ?? ""},set:{tile.options[key]=$0}))
-                .textFieldStyle(.plain).clockType(13,C.white,.regular)
+                .textFieldStyle(.plain).clockType(14,C.white,.regular)
         }
     }
 }
