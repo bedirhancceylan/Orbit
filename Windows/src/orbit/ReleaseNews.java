@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te rakamlar değişirken bellek artık birikmiyor, uzun süre açık kalan masa daha hafif | On the Mac, changing numbers no longer pile up memory, so a desk that stays open for long is lighter
         Mac’te görevine tahmini süre yaz, Nova boş zamanına sığanı ya da uzun işin ilk bölümünü önersin | On the Mac, give a task an estimated time and Nova offers what fits your free time, or the first part of a longer one
         Mac’te kampüs servisi yetişemeyeceğin sefer yerine sıradakini gösteriyor | On the Mac, the campus shuttle skips a departure that you can no longer reach
         Mac’te yedi günden eski takvim dosyası Sıradaki kartında tarihiyle görünüyor, basınca yenisini seçiyorsun | On the Mac, Upcoming shows the date of a calendar file older than seven days, and a press lets you choose the new one

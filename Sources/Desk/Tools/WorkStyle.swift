@@ -142,7 +142,7 @@ private struct WorkReadingChange<Value:Equatable>:ViewModifier {
     let numeric:Bool
 
     func body(content:Content)->some View {
-        content.contentTransition(reduced ? .identity:(numeric ? .numericText():.opacity))
+        content.contentTransition(reduced ? .identity:(numeric ? .number:.opacity))
             .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
     }
 }

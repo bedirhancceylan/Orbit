@@ -248,7 +248,7 @@ struct SensorTemperature: View {
                     // Balances the unit so that the number itself is centred.
                     Text("°C").hidden()
                     Text(shown).font(.system(size: 54, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .contentTransition(reduced ? .identity : .numericText(value: value))
+                        .contentTransition(reduced ? .identity : .number)
                     Text("°C").foregroundStyle(p.sub).padding(.top, 9)
                 }.font(.system(size: 18, weight: .semibold, design: .rounded))
                     .foregroundStyle(tint(value, source)).frame(height: 56)

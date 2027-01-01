@@ -192,7 +192,7 @@ struct StudyGoalRing: View {
                     Text(OrbitFormat.current.percent((progress.share * 100).rounded(.down)))
                         .font(.system(size: 11.5, weight: .bold, design: .rounded)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.7).frame(width: 29)
-                        .contentTransition(reduced || still ? .identity : .numericText())
+                        .contentTransition(reduced || still ? .identity : .number)
                 }
             } else {
                 Circle().strokeBorder(Self.mint.opacity(0.7), style: .init(lineWidth: 1.5, dash: [3, 3]))
