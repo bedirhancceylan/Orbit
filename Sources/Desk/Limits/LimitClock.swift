@@ -11,6 +11,12 @@ enum LimitClock {
         return days>0 ? String(days)+orbitText("g ","d ")+clock:clock
     }
 
+    /// When a period begins anew, as a sentence. A bare time needs a symbol to be understood.
+    static func renewal(_ window:LimitWindowDisplay,at now:Date)->String {
+        if !window.refreshing,let span=remaining(until:window.reset,at:now) {return orbitText(span+" sonra yenilenir","Resets in "+span)}
+        return window.renewal ?? orbitText("Yenilenme zamanı yok","No reset time")
+    }
+
     static func age(_ measured:Date,at now:Date)->String {
         let seconds=now.timeIntervalSince(measured)
         guard seconds.isFinite,seconds >= -5 else{return "—"}

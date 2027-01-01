@@ -36,10 +36,11 @@ extension LimitReading {
         guard let index else{return nil}
         return presentation(at:date).first{$0.id==firstIndex+index}
     }
-    /// The tabbed card has room for three meters. Keep the session and the
+    /// The card with bars has room for three meters. Keep the session and the
     /// week, then the model-specific limit that is closest to running out.
+    /// Each keeps its place. A period that runs out turns red where it stands.
     func featured(at date:Date)->[LimitWindowDisplay] {
-        let rows=presentation(at:date)
+        let rows=presentation(at:date).sorted {$0.id<$1.id}
         guard rows.count>3 else{return rows}
         let named=Set(windows.indices.filter{if case .named = windows[$0].scope {return true};return false}.map{firstIndex+$0})
         let plain=rows.filter{!named.contains($0.id)}.prefix(3)

@@ -52,4 +52,21 @@ extension CardStateTests {
                     ("Season, unknown sun", face("İzmir", worst, old, .season)), ("No hours", face("İzmir", empty, fresh))]
         }
     }
+    @MainActor func testLimitBarsStates() throws {
+        try sheet("limits-bars", .square) { _ in
+            let now = Date(timeIntervalSince1970: 1_798_609_140)
+            func face(_ provider: LimitProvider, _ windows: [LimitWindow]) -> AnyView {
+                let reading = LimitReading(windows: windows, date: now - 20)
+                return AnyView(LimitBars(windows: reading.featured(at: now), provider: provider, fresh: true, now: now).padding(.top, 48).padding(WidgetSize.inset))
+            }
+            func period(_ minutes: Int, _ left: Double, _ reset: Double?, _ scope: LimitWindow.Scope? = nil) -> LimitWindow {
+                LimitWindow(minutes: minutes, remaining: left, reset: reset.map { now + $0 }, scope: scope)
+            }
+            return [("Two periods", face(.codex, [period(300, 68, 10_800), period(10_080, 42, 172_800)])),
+                    ("First one over", face(.codex, [period(300, 0, 10_800), period(10_080, 42, 172_800)])),
+                    ("Three, little left", face(.claude, [period(300, 4, 2_350, .session), period(10_080, 94.5, 604_799), period(10_080, 12, 172_800, .named("Sonnet"))])),
+                    ("Refreshing, full, no time", face(.codex, [period(300, 68, -5), period(10_080, 100, nil)])),
+                    ("Only the week", face(.codex, [period(10_080, 0.0004, 604_799)]))]
+        }
+    }
 }
