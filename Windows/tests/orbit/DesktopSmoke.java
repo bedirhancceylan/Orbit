@@ -179,6 +179,10 @@ public final class DesktopSmoke {
         });
 
         laps();
+        // An arrow that comes to rest and a way back that goes hand the keyboard on.
+        var costs=tile("budget");press(costs,"Önceki ay",0);keyboard(costs,at->at==button(costs,"Önceki ay"),"The month before");
+        press(costs,"Sonraki ay",0);keyboard(costs,at->at==button(costs,"Önceki ay"),"The last arrow");
+        press(costs,"Önceki ay",0);press(costs,"Bu aya dön",0);keyboard(costs,at->at==all(costs.view(),JTextField.class).get(0),"Back to this month");
         var watch=tile("stopwatch");step(()->CardSheet.show(watch.surface(),"Tur süreleri",new JLabel()));
         remove(watch);step(()->check(CardSheet.waiting(watch.view()),"No question above an open page"));
         // A press at the place of the entry that was chosen just before does not answer.

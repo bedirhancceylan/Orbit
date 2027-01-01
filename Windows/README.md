@@ -72,7 +72,7 @@ Zamanlayıcı ve Ders odağı kartlarındaki **…** düğmesi süre ayarını v
 
 **Günlük kullanım.** Analog, dijital, kartlı, kelime ve dünya saatleri, geri sayım, dönem ilerlemesi, takvim, görevler, notlar, okuma listesi, dosya ve uygulama kısayolları, fotoğraf ve metin sayacı bulunur. Dünya saatinde Ankara, Pekin veya San Francisco gibi şehirleri Türkçe ya da İngilizce adıyla ara. Kart, seçtiğin şehrin adını gösterir. Arama internet kullanmaz. Nefes ve su takibi yereldir. Sistem kartları CPU, bellek ve Orbit’in çalışma ortamını barındıran diskle ilgili ölçümler gösterir. Takvimde ok tuşlarıyla günler ve haftalar arasında ilerlersin. Ay evresi yaklaşık hesaplanır. Küp ve yıldız animasyonlarını duraklatabilirsin.
 
-**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz. Aylık harcamada **Geri al** son değişikliği geri çevirir. Kaldırdığın kayıt yerine döner, yeni eklediğin kayıt silinir.
+**Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz. Aylık harcamada **‹** ve **›** ayı değiştirir, **Bu ay** bugünkü aya döner. Yazdığın harcama gösterilen aya eklenir. **Geri al** gösterilen aydaki son değişikliği geri çevirir. Kaldırdığın kayıt yerine döner, yeni eklediğin kayıt silinir.
 
 Şehir, birim, renk, tarih ve hedef gibi seçimler kartın üstünde açılır. **Esc** veya **Vazgeç** hiçbir şeyi değiştirmeden geri döner.
 

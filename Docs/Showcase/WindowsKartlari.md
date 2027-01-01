@@ -50,6 +50,8 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 
 TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin üzerine 240 TL kitap eklediğinde bu ayki toplam **445 TL** olur. Bir kaydı yanlışlıkla kaldırdıysan **Geri al**’ı seç.
 
+Sağ üstteki oklarla önceki aylara geç. Yazdığın harcama, adı ve toplamı görünen aya eklenir. Unuttuğun bir gideri böyle sonradan girebilirsin. **Bu ay** seni içinde bulunduğun aya döndürür. Gelecek aylar açılmaz.
+
 ## Dosya rafı
 
 <img src="assets/windows-kartlari/dosya-rafi.png" width="320" alt="Taslak.pdf, Deney.csv ve Kıyı.jpg satırlarında klasörde gösterme ve raftan kaldırma simgeleri bulunuyor.">
