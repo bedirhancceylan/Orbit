@@ -64,6 +64,14 @@ struct StudyWeekCard:View {
         return Self(now:now,archive:archive,live:[],desk:nil)
     }
 
+    /// A month that both days share stands once, on its outer side: 21 – 27 Dec or Dec 21 – 27.
+    static func span(_ first:Date,_ last:Date,format:OrbitFormat,calendar:Calendar)->String {
+        func text(_ day:Date,_ template:String)->String {format.date(day,zone:calendar.timeZone,template:template)}
+        let from=text(first,"d MMM"),to=text(last,"d MMM")
+        guard calendar.isDate(first,equalTo:last,toGranularity:.month) else {return from+" – "+to}
+        let day=text(first,"d")
+        return from.hasPrefix(day) ? day+" – "+to:from+" – "+text(last,"d")
+    }
     private func date(_ date:Date,_ template:String)->String {
         format.date(date,zone:calendar.timeZone,template:template)
     }
@@ -127,8 +135,7 @@ struct StudyWeekCard:View {
 
     private func header(_ page:StudyPage)->some View {
         let first=page.days[0].day,last=page.days[6].day
-        let same=calendar.isDate(first,equalTo:last,toGranularity:.month)
-        let title=date(first,same ? "d":"d MMM")+" – "+date(last,"d MMM")
+        let title=Self.span(first,last,format:format,calendar:calendar)
         return HStack(spacing:3) {
             arrow(-7)
             Text(title).font(.system(size:15,weight:.bold)).minimumScaleFactor(0.72).monospacedDigit()
@@ -215,7 +222,7 @@ struct StudyWeekCard:View {
                 Text(title).font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.7))
             }
             Text(value).font(.system(size:12.5,weight:.semibold,design:.rounded)).monospacedDigit()
-                .contentTransition(reduced ? .identity:.numericText())
+                .contentTransition(reduced ? .identity:.number)
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
         }.minimumScaleFactor(0.68).padding(.horizontal,5).frame(maxWidth:.infinity).frame(height:31)
             .accessibilityElement(children:.combine)
@@ -225,7 +232,7 @@ struct StudyWeekCard:View {
             Text(title).font(.system(size:12,weight:.semibold)).foregroundStyle(color)
             Text(value.map{StudyTime.text($0)} ?? "—")
                 .font(.system(size:20,weight:.semibold,design:.rounded)).monospacedDigit()
-                .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.numericText())
+                .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.number)
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value.map{Int($0)})
         }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
     }

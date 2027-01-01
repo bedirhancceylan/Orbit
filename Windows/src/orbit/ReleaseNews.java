@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te rakamlar değişirken bellek artık birikmiyor, uzun süre açık kalan masa daha hafif | On the Mac, changing numbers no longer pile up memory, so a desk that stays open for long is lighter
         Mac’te yağış kartı her gün aynı ölçeği kullanıyor, AI limitlerinde yüzdenin kalan hak olduğu yazıyor | On the Mac, the rain card keeps one scale every day, and AI limits say that the percentage is what is left
         Mac’te kronometre turları ve kaldırılan şehir Geri al ile dönüyor, mola uyarısı 5 dakika ertelenebiliyor | On the Mac, Undo brings back stopwatch laps and a removed city, and a break reminder can be snoozed for 5 minutes
         Bozuk bir kayıt artık masanı kapatmıyor, okunabilen kartlar açılıyor ve eski dosya saklanıyor | One damaged part no longer closes your desk, every readable card opens and the old file is kept

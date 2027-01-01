@@ -13,9 +13,9 @@ enum LimitClock {
 
     static func age(_ measured:Date,at now:Date)->String {
         let seconds=now.timeIntervalSince(measured)
-        guard seconds.isFinite,seconds>=0 else{return "—"}
+        guard seconds.isFinite,seconds >= -5 else{return "—"}
         if seconds>=900 {return OrbitFormat.current.time(measured)}
-        let span=String(Int(seconds))
+        let span=String(Int(max(0,seconds)))
         return orbitText(span+" sn önce",span+"s ago")
     }
 

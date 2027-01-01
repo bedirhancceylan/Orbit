@@ -179,4 +179,19 @@ final class StudyWeekTests:XCTestCase {
         XCTAssertEqual(counter.timer,original)
         XCTAssertNil(try LayoutFile(url:file.url).load()?.focus?.ledger?.cutoffs[start])
     }
+
+    /// English in the United States showed "21 – Dec 27".
+    func testAWeekNamesASharedMonthOnceAndOnItsOuterSide() throws {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        func day(_ y:Int,_ m:Int,_ d:Int) throws->Date {try XCTUnwrap(calendar.date(from:.init(year:y,month:m,day:d,hour:12)))}
+        let first=try day(2026,12,21),last=try day(2026,12,27),late=try day(2026,12,28),next=try day(2027,1,3)
+        for (choice,region,one,two) in [(OrbitLanguageChoice.turkish,"tr_TR","21 – 27 Ara","28 Ara – 3 Oca"),
+                                        (.english,"en_US","Dec 21 – 27","Dec 28 – Jan 3"),
+                                        (.english,"en_GB","21 – 27 Dec","28 Dec – 3 Jan")] {
+            let format=OrbitFormat(choice:choice,region:Locale(identifier:region))
+            XCTAssertEqual(StudyWeekCard.span(first,last,format:format,calendar:calendar),one,region)
+            XCTAssertEqual(StudyWeekCard.span(late,next,format:format,calendar:calendar),two,region)
+        }
+    }
 }
