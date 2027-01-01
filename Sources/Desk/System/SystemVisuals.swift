@@ -15,8 +15,8 @@ struct SystemPalette {
     var warm: Color { color(CardLook.caution, CardLook.Light.caution) }
     var critical: Color { color(CardLook.critical, CardLook.Light.critical) }
     var faint: Color { color(CardLook.faint, CardLook.Light.faint) }
-    /// A line that only shows its shape.
-    var trace: Color { color(0x8F939B, 0x6B7484) }
+    /// A line that only shows its shape. It also writes the name of its line.
+    var trace: Color { color(0x8F939B, CardLook.Light.faint) }
     var onMint: Color { color(CardLook.onAccent, CardLook.Light.onAccent) }
     var background: Color { color(CardLook.ground, CardLook.Light.ground) }
     /// A battery follows the words that its card shows.

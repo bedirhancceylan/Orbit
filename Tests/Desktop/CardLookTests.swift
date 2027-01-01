@@ -70,6 +70,8 @@ final class CardLookTests: XCTestCase {
                 XCTAssertEqual(hex(clock, light), wanted, "\(light) \(String(wanted, radix: 16))")
                 XCTAssertEqual(hex(system, light), wanted, "\(light) \(String(wanted, radix: 16))")
             }
+            // A neutral measure and a line also write their names.
+            for ink in [p.lilac, p.trace] { XCTAssertGreaterThan(contrast(hex(ink, light), light ? Light.ground : CardLook.ground), 4.5) }
         }
     }
 
