@@ -238,6 +238,7 @@ final class WindowsDesktop implements AWTEventListener {
         if(current.isEmpty())return;
         lastScreens=current;
         pendingLayout=false;
+        if(DesktopLayout.settle(installedItems(),current))owner.changed();
         List<Board.Item> items=new ArrayList<>();
         for(Tile t:tiles.values())if(!hiddenCards||placed(t))items.add(t.data);
         if(hiddenCards)for(Tile t:tiles.values())if(!placed(t))items.add(t.data);
