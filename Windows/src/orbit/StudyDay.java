@@ -83,6 +83,12 @@ final class StudyDay extends JPanel {
         if(minutes==0)return ms>0?Ui.t("<1 dk"):minutes+Ui.t(" dk");
         return (minutes<60?"":minutes/60+Ui.t(" sa")+(minutes%60==0?"":" "))+(minutes%60==0?"":minutes%60+Ui.t(" dk"));
     }
+    /** For small labels. The Turkish units are short already. */
+    static String brief(long ms){
+        long minutes=ms/60000;
+        if(!Ui.en()||minutes==0)return amount(ms);
+        return (minutes<60?"":minutes/60+"h"+(minutes%60==0?"":" "))+(minutes%60==0?"":minutes%60+"m");
+    }
     private String hour(long moment){
         var local=Instant.ofEpochMilli(moment).atZone(zone);
         return Ui.clock(local)+RhythmCard.shift(local);

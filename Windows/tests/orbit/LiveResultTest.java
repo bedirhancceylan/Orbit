@@ -87,9 +87,9 @@ public final class LiveResultTest {
     private static void periodLimits(){
         var days=new ArrayList<Rhythm.Day>();
         for(int i=0;i<7;i++)days.add(new Rhythm.Day(LocalDate.of(2026,12,22+i),true,i==2?58000:2000,List.of()));
-        var week=new Rhythm.Week(Rhythm.Status.READY,ZoneOffset.UTC,List.copyOf(days));
-        check(RhythmCard.scale(week,0)==58000,"seven day maximum without target");
-        check(RhythmCard.scale(week,25)==1500000,"higher target remains visible");
+        var week=new Rhythm.Week(Rhythm.Status.READY,ZoneOffset.UTC,LocalDate.of(2026,12,28),List.copyOf(days));
+        check(RhythmPlot.scale(week,0)==120_000,"a round value above the tallest day");
+        check(RhythmPlot.scale(week,25)==1_800_000,"a higher goal remains visible");
         Ui.activate(Ui.Mode.TR);
         check(ToolTime.countdownText(86399).equals("23:59:59"),"under day TR");
         check(ToolTime.countdownText(86400).startsWith("1 gün"),"day TR");
