@@ -150,57 +150,89 @@ struct WorkSecret:View {
         }
     }
     // The example stays masked. No password is generated for it.
-    init(example:Bool=false) {_secret=State(initialValue:example ? String(repeating:" ",count:20):"")}
+    init(example:Bool=false,secret:String?=nil,length:Int=20,shown:Bool=false) {
+        _secret=State(initialValue:secret ?? (example ? String(repeating:" ",count:20):""))
+        _length=State(initialValue:length)
+        _shown=State(initialValue:shown)
+    }
+    static let lengths=8...32
+    static func count(_ length:Int)->String {orbitText("\(length) karakter","\(length) characters")}
+    /// The password leads. Below it stands how long it is, and at the lower right the next step:
+    /// generate one, then copy it.
     var body:some View {
-        VStack(spacing:9) {
-            HStack {
-                Text(orbitText("Parola","Password")).workType(17,WorkInk.white,.bold)
-                Spacer()
-                Toggle(orbitText("Sembol","Symbols"),isOn:$symbols).fixedSize().widgetInput()
-                Stepper("\(length)",value:$length,in:8...32).monospacedDigit().fixedSize()
-                    .accessibilityLabel(orbitText("Uzunluk","Length")).widgetInput()
-            }
-            HStack {
-                Group {
-                    if secret.isEmpty {Text(orbitText("Üretilmedi","Not generated"))}
-                    else if shown {Text(verbatim:secret)}
-                    else {Text(String(repeating:"•",count:secret.count)).workArrival().id(maskID)}
-                }.lineLimit(1).minimumScaleFactor(0.63).font(.system(size:18,weight:.medium,design:.monospaced))
-                    .foregroundStyle(secret.isEmpty ? WorkInk.gray:WorkInk.gold).privacySensitive()
-                Spacer(minLength:3)
-                WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
-                           symbol:shown ? "eye.slash":"eye",iconOnly:true){shown.toggle()}.disabled(secret.isEmpty)
-            }.padding(.horizontal,9).padding(.vertical,6)
-                .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
-            HStack {
-                WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key"){generate()}
+        VStack(spacing:0) {
+            HStack(spacing:8) {
+                Text(orbitText("Parola","Password")).workType(16,WorkInk.white,.bold)
+                if copied==false {Text(Self.copyTitle(false)).workType(13,WorkInk.ember,.semibold)}
+                Spacer(minLength:0)
                 if !secret.isEmpty {
-                    WorkButton(Self.copyTitle(copied),symbol:copied==false ? "exclamationmark.triangle":"doc.on.doc"){
+                    WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
+                               symbol:shown ? "eye.slash":"eye",iconOnly:true,size:.regular){shown.toggle()}
+                }
+                WorkMenu(orbitText("Seçenekler","Options"),[
+                    WorkCommand(orbitText("Sembol kullan","Use symbols"),checked:symbols) {
+                        symbols.toggle()
+                        renew()
+                    },
+                    WorkCommand(orbitText("Parolayı unut","Forget the password"),"xmark",enabled:!secret.isEmpty,separated:true,action:clear)])
+            }.frame(height:32)
+            Group {
+                if secret.isEmpty {
+                    Text(orbitText("Henüz üretilmedi. Yalnızca bellekte tutulur.","Not generated yet. It only stays in memory."))
+                        .workType(13,WorkInk.gray)
+                } else {
+                    Group {
+                        if shown {Text(verbatim:secret)}
+                        else {Text(String(repeating:"•",count:secret.count)).workArrival().id(maskID)}
+                    }.lineLimit(1).minimumScaleFactor(0.5).font(.system(size:21,weight:.medium,design:.monospaced))
+                        .foregroundStyle(WorkInk.gold).privacySensitive()
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+            HStack(spacing:6) {
+                HStack(spacing:0) {
+                    step("minus",orbitText("Kısalt","Shorter"),-1)
+                    Text(Self.count(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity)
+                    step("plus",orbitText("Uzat","Longer"),1)
+                }.frame(width:132,height:32).background(WorkInk.plate,in:Capsule())
+                Spacer(minLength:0)
+                if secret.isEmpty {
+                    WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key",size:.regular,action:generate)
+                } else {
+                    WorkButton(orbitText("Yeni parola üret","Generate a new one"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,action:generate)
+                    WorkButton(Self.copyTitle(copied==true ? true:nil),copied==true ? WorkInk.mint:WorkInk.gold,symbol:copied==true ? "checkmark":"doc.on.doc",size:.regular) {
                         guard !secret.isEmpty else{return}
                         copied=workCopyConfirmed(secret,privateText:true)
                         shown=false
                     }
-                    Spacer()
-                    WorkButton(orbitText("Unut","Forget"),symbol:"xmark",iconOnly:true){clear()}
-                } else {
-                    Spacer()
-                    Text(orbitText("Yalnızca bellekte","Memory only")).workType(13,WorkInk.gray)
                 }
-            }
+            }.frame(height:32).padding(.bottom,4)
         }
         .onDisappear {clear()}
         .workHideSensitive{clear()}
-        .onChange(of:length){_,_ in clear()}
-        .onChange(of:symbols){_,_ in clear()}
         .task(id:shown){
             guard shown else{return}
             do {try await Task.sleep(for:.seconds(8))} catch{return}
             shown=false
         }
     }
+    private func step(_ symbol:String,_ title:String,_ change:Int)->some View {
+        let possible=Self.lengths.contains(length+change)
+        return Button {
+            length+=change
+            renew()
+        } label:{
+            Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:27,height:32).contentShape(Rectangle())
+        }.buttonStyle(ClockPressure()).buttonRepeatBehavior(.enabled).disabled(!possible)
+            .accessibilityLabel(title).accessibilityValue(Self.count(length)).help(title)
+    }
+    /// Another length or other characters need another password. Without one there is nothing to renew.
+    private func renew(){if !secret.isEmpty {generate(keepsShown:true)}}
     private func clear(){secret="";shown=false;copied=nil}
-    private func generate(){
+    private func generate(){generate(keepsShown:false)}
+    private func generate(keepsShown:Bool){
+        let visible=shown && keepsShown
         clear()
+        shown=visible
         let pool=Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"+(symbols ? "!@#$%&*+,-_?=":""))
         var random=SystemRandomNumberGenerator()
         let next=String((0..<length).compactMap{_ in pool.randomElement(using:&random)})

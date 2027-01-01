@@ -225,4 +225,15 @@ extension CardStateTests {
                     ("Stopped", face(["Tasarım taslağı"], stopped: true)), ("Waiting", face([]))]
         }
     }
+
+    @MainActor func testPasswordStates() throws {
+        try sheet("password", columns: 2, .wide) { _ in
+            func face(_ secret: String, _ length: Int = 20, shown: Bool = false) -> AnyView {
+                AnyView(WorkSecret(secret: secret, length: length, shown: shown).padding(WidgetSize.inset))
+            }
+            // A made up row of letters, never one that the card could hand out.
+            return [("Nothing yet", face("")), ("Hidden", face(String(repeating: "x", count: 20))),
+                    ("Longest, hidden", face(String(repeating: "x", count: 32), 32)), ("Longest, shown", face(String(repeating: "example-", count: 4), 32, shown: true))]
+        }
+    }
 }
