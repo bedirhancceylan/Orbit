@@ -147,7 +147,7 @@ struct HourglassCard: View {
     private var start: some View {
         CounterButton(icon: "stop.fill", title: "", hint: tile.timerActionLabel, main: true, playing: timer.ringing ? nil : timer.running) { tile.toggleInstalledTimer() }
             .frame(width: 80).focused($focused, equals: .start)
-            .animation(CardLook.travel(reduced: still), value: timer.running)
+            .animation(DialLayout.glide(still: still), value: timer.running)
     }
 
     private var reset: some View {
