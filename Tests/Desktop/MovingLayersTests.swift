@@ -152,6 +152,16 @@ import XCTest
         }
     }
 
+    func testTheLightsOfTheStageBreatheLikeThePaintedLights() throws {
+        let size = CGSize(width: 288, height: 150)
+        for pearl in [false, true] {
+            let moment = hold(), moving = try picture(StageLight(active: true, pearl: pearl), size)
+            let result = distance(moving, try picture(StageLight(active: true, pearl: pearl, moment: moment.media), size))
+            XCTAssertLessThan(result.worst, 0.05)
+            XCTAssertLessThan(result.mean, 0.01)
+        }
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
