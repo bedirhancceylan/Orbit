@@ -348,8 +348,9 @@ extension View {
 }
 extension AnyTransition {
     /// A file that was just put here comes down to its place. One that is taken off only fades.
-    static let fileLanding = AnyTransition.asymmetric(insertion: .offset(y: -12).combined(with: .scale(scale: 0.96)).combined(with: .opacity),
-                                                      removal: .scale(scale: 0.96).combined(with: .opacity))
+    static var fileLanding: AnyTransition {
+        .asymmetric(insertion: .offset(y: -12).combined(with: .scale(scale: 0.96)).combined(with: .opacity), removal: .scale(scale: 0.96).combined(with: .opacity))
+    }
 }
 
 // MARK: Dropping
