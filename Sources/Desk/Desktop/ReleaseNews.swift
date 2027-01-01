@@ -5,6 +5,7 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Orbit bozuk bir kayıttan sonra son sağlam kopyayı koruyor, Windows’ta bekleyen çalışma süresi yeniden kaydedilebiliyor | Orbit keeps the last good copy after a damaged file, and on Windows study time that is waiting can be saved again
     Mac’te Bugünkü çalışma kartı sadeleşti: tek büyük sayı, hedefin yanında, haftan ve konuların altında | On the Mac, the study card is simpler: one large number, your goal beside it, your week and topics below
     Mac’te genel ölçek ve stil artık bütün kartlara uygulanıyor, kendi ölçeğini seçtiğin kart onu koruyor | On the Mac, the general scale and style now reach every card, and a card with a scale of its own keeps it
     Windows’ta telefon fotoğrafları dik duruyor, takvimde ok tuşları çalışıyor, sıcaklık kartı doğru sensörün adını yazıyor | On Windows, phone photos stand upright, the calendar follows the arrow keys and the heat card names the right sensor
