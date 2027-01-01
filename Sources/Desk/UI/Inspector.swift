@@ -139,7 +139,7 @@ struct Inspector:View {
                 let accent=orbitText("Vurgu","Accent")
                 ShellRow(title:accent) {
                     Picker(accent,selection:$tile.accent) {
-                        ForEach(Accent.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                        ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
                     }.labelsHidden()
                 }
             }
@@ -168,7 +168,7 @@ struct Inspector:View {
         }.disabled(locked || stacked)
         if tile.panel == nil {
             Picker(orbitText("Vurgu","Accent"),selection:$tile.accent) {
-                ForEach(Accent.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
             }
         }
     }

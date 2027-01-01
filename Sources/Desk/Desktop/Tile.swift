@@ -8,6 +8,16 @@ enum Finish: String, Codable, CaseIterable {
 }
 enum Accent: String, Codable, CaseIterable {
     case blue = "Gökyüzü", violet = "Leylak", sea = "Deniz", rose = "Mercan", gold = "Bal"
+    /// The saved names stay Turkish, people read these.
+    var title: String {
+        switch self {
+        case .blue: return orbitText("Gökyüzü", "Sky")
+        case .violet: return orbitText("Leylak", "Lilac")
+        case .sea: return orbitText("Deniz", "Sea")
+        case .rose: return orbitText("Mercan", "Coral")
+        case .gold: return orbitText("Bal", "Honey")
+        }
+    }
     var color: Color {
         switch self {
         case .blue: return Color(red: 0.20, green: 0.61, blue: 1)

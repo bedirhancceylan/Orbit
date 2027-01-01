@@ -7,6 +7,16 @@ final class PanelTests: XCTestCase {
     private let epoch = Date(timeIntervalSince1970: 1_765_400_000)
     private let five: [PanelID] = [.weather, .timer, .clock, .batteries, .system]
 
+    /// The saved names of the accents are Turkish. People read them in their own language.
+    func testEveryAccentHasANameInBothLanguages() {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        OrbitLanguage.english = false
+        XCTAssertEqual(Accent.allCases.map(\.title), Accent.allCases.map(\.rawValue))
+        OrbitLanguage.english = true
+        XCTAssertEqual(Accent.allCases.map(\.title), ["Sky", "Lilac", "Sea", "Coral", "Honey"])
+    }
+
     @MainActor func testReferenceInventoryAndGeometry() {
         XCTAssertEqual(PanelID.allCases.map(\.rawValue), Array(1...23) + [25,26,27,28])
         XCTAssertEqual(Set(PanelID.galleryOrder), Set(PanelID.allCases))
