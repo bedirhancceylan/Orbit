@@ -141,7 +141,7 @@ struct InkGapSettings:View {
         guard !manualOnly,!departureBinding.wrappedValue else {return nil}
         if session.accessError != nil {return orbitText("Erişim kapalı","Access off")}
         if session.importFailed {return session.note ?? orbitText("Dosya okunamadı","Can’t read file")}
-        if session.partialCalendar {return orbitText("Kısmi takvim","Partial calendar")}
+        if session.partialCalendar {return orbitText("Takvim eksik okundu","Calendar incomplete")}
         if session.importBusy || session.reading {return orbitText("Takvim okunuyor…","Reading calendar…")}
         if tile.desktop?.gapPlan(for:tile,at:now).source == .unavailable {
             return orbitText("Planı düzenle","Edit plans")

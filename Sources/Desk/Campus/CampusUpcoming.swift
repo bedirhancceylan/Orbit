@@ -75,7 +75,7 @@ struct UpcomingFace: View {
                 }
             }.padding(.bottom,9)
             if !tile.isPreview && session.partialCalendar {
-                Text(orbitText("Kısmi takvim","Partial calendar")).font(.caption).foregroundStyle(Metrics.amber)
+                Text(orbitText("Takvim eksik okundu","Calendar incomplete")).font(.caption).foregroundStyle(Metrics.amber)
             }
             if let first = items.first {
                 Button { tile.desktop?.show(tile) } label: {
@@ -179,7 +179,7 @@ struct UpcomingSettings:View {
                     sources(agenda)
                 }
                 if session.partialCalendar {
-                    Text(orbitText("Kısmi takvim","Partial calendar")).font(.callout).foregroundStyle(.orange)
+                    Text(orbitText("Takvim eksik okundu","Calendar incomplete")).font(.callout).foregroundStyle(.orange)
                 }
                 list(agenda)
             }
