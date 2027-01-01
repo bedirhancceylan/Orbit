@@ -35,4 +35,21 @@ extension CardStateTests {
                     ("7 days apart", face("İzmir", cold, fresh, .week)), ("Night", face("İzmir", cold, fresh, .sun))]
         }
     }
+    @MainActor func testAirHoursStates() throws {
+        try sheet("weather-air-hours", .square) { english in
+            let model = ForecastExamples.air, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 86400, limit: 7200)
+            func face(_ place: String, _ model: AtmosphereReading, _ age: WorkAge, _ page: AirPage = .hours, _ hour: Int? = nil) -> AnyView {
+                AnyView(ForecastFrame(place: place, age: age, credit: PlaceSource.credit(.air, short: age.caution(.now))) {
+                    ForecastAtmosphere(model: model, live: true, page: .constant(page), selected: hour)
+                })
+            }
+            let worst = AtmosphereReading(index: 180, descriptors: ["140", "1234", "–", "0"], history: [], ultraviolet: "", pollen: ["1234", "–", "0"], uvValue: nil,
+                hours: model.hours.enumerated().map { ($0.element.hour, (5...8).contains($0.offset) ? nil : ($0.element.particles ?? 0) * 14) })
+            let empty = AtmosphereReading(index: 12, descriptors: ["–", "–", "–", "–"], history: [], ultraviolet: "", pollen: ["–", "–", "–"])
+            return [("Hours", face("İzmir", model, fresh)), ("19:00 picked", face("İzmir", model, fresh, .hours, 9)),
+                    ("Pollutants", face("İzmir", model, fresh, .substances)), ("Season", face("İzmir", model, fresh, .season)),
+                    ("Long city, worst, old", face("Llanfairpwllgwyngyllgogerychwyrndrobwll", worst, old)), ("Pollutants, one unknown", face("İzmir", worst, old, .substances)),
+                    ("Season, unknown sun", face("İzmir", worst, old, .season)), ("No hours", face("İzmir", empty, fresh))]
+        }
+    }
 }
