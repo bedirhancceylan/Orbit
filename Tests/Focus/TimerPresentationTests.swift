@@ -103,7 +103,7 @@ final class TimerPresentationTests:XCTestCase {
         XCTAssertEqual(tile.timer,active)
         tile.timer.toggle(at:start+10)
         let paused=tile.timer
-        XCTAssertEqual(tile.timerActionLabel,"Devam et")
+        XCTAssertEqual(tile.timerActionLabel,"Sürdür")
         XCTAssertTrue(tile.timerPresetsLocked)
         tile.choosePreset(25)
         XCTAssertEqual(tile.timer,paused)

@@ -309,7 +309,7 @@ extension Tile {
     var timerActionLabel:String {
         if timer.ringing { return orbitText("Alarmı durdur","Stop alarm") }
         if timer.running { return orbitText("Duraklat","Pause") }
-        if timer.paused { return orbitText("Devam et","Resume") }
+        if timer.paused { return orbitText("Sürdür","Resume") }
         return orbitText("Başlat","Start")
     }
 

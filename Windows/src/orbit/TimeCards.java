@@ -432,7 +432,7 @@ public final class TimeCards {
             }
             else Ink.dial(g,243,62,fraction);
             g.setColor(pressed==TOGGLE?tint.darker():tint);g.fillRoundRect(17,113,86,36,36,36);
-            text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Devam et"):Ui.t("Başlat"),20,136,80,14,true,Ink.black);
+            text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Sürdür"):Ui.t("Başlat"),20,136,80,14,true,Ink.black);
             if(m.focus) {
                 text(g,"25",112,136,30,15,true,m.duration(0)==1500000?tint:WHITE);
                 text(g,"50",144,136,30,15,true,m.duration(0)==3000000?tint:WHITE);

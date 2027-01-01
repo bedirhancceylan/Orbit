@@ -260,7 +260,7 @@ struct InkSurface: View {
             .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
     }
     @ViewBuilder private func timer(_ left:Double,_ running:Bool,_ caption:String,_ study:Bool,_ rest:Bool,_ canSet:Bool)->some View {
-        let title=running ? orbitText("Duraklat","Pause"):left==0 ? orbitText("Tamam","Done"):canSet ? orbitText("Başlat","Start"):orbitText("Devam et","Resume")
+        let title=running ? orbitText("Duraklat","Pause"):left==0 ? orbitText("Tamam","Done"):canSet ? orbitText("Başlat","Start"):orbitText("Sürdür","Resume")
         // Keep the subject or initial duration visible when the clock stops.
         // Neither a ready interval nor a finished alarm is a paused run.
         let paused = !running && !canSet && left > 0

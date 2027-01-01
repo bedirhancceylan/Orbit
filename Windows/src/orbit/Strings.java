@@ -151,7 +151,6 @@ final class Strings {
         labels.put("Ders odağı","Study focus");
         labels.put("Ders odağını başlatınca burada görünür.","Start Study focus and it shows up here.");
         labels.put("Ders programını güncelle","Update study schedule");
-        labels.put("Devam et","Resume");
         labels.put("Dijital","Digital");
         labels.put("Dijital saat","Digital clock");
         labels.put("Dil","Language");

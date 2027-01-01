@@ -28,7 +28,7 @@ Yeni görevin altındaki **Tahmini süre** menüsünden 5 dakika ile 4 saat aras
 
 ![Raporu yaz görevi için 25 ve 50 dakikalık süre seçenekleri ve Başlat düğmesi](../assets/cards/01-gorevden-odak.png)
 
-**Raporu yaz** ve **Problem seti** adlı iki işin varsa raporun menüsünden **Bu işle çalış** seç. Süreyi seçip **Başlat**’a bas. Açık turda yalnızca seçtiğin görev ile sayaç görünür. Duraklatmak görevi bitirmez. Turdan sonra **Tamamla** veya **Devam et** seçebilirsin. Bu bağlantı yerel görevler içindir. Anımsatıcılar’a erişim vermen gerekmez.
+**Raporu yaz** ve **Problem seti** adlı iki işin varsa raporun menüsünden **Bu işle çalış** seç. Süreyi seçip **Başlat**’a bas. Açık turda yalnızca seçtiğin görev ile sayaç görünür. Duraklatmak görevi bitirmez. Turdan sonra **Tamamla** veya **Sürdür** seçebilirsin. Bu bağlantı yerel görevler içindir. Anımsatıcılar’a erişim vermen gerekmez.
 
 [Bugünün Üçü](../../Study.md) · [Windows’ta Görevler](windows-gorevler.md)
 

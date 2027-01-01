@@ -120,7 +120,7 @@ struct FocusFace: View {
     }
     private var action:String {
         if tile.timer.running { return orbitText("Duraklat","Pause") }
-        if tile.timer.paused { return orbitText("Devam et","Resume") }
+        if tile.timer.paused { return orbitText("Sürdür","Resume") }
         if tile.timer.ringing { return orbitText("Sustur","Silence") }
         if tile.timer.phase == .finished && !tile.studyBreak { return orbitText("Molayı başlat","Start break") }
         return orbitText("Odaklan","Start focus")

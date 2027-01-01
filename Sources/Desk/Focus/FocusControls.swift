@@ -60,7 +60,7 @@ struct FocusSettings:View {
     }
     private var action:(String,String) {
         if tile.timer.running {return (orbitText("Duraklat","Pause"),"pause.fill")}
-        if tile.timer.paused {return (orbitText("Devam et","Resume"),"play.fill")}
+        if tile.timer.paused {return (orbitText("Sürdür","Resume"),"play.fill")}
         if tile.timer.ringing {return (orbitText("Alarmı sustur","Silence alarm"),"bell.slash.fill")}
         if tile.timer.phase == .finished && !tile.studyBreak {return (orbitText("Molaya başla","Start break"),"cup.and.saucer.fill")}
         return (orbitText("Odaklan","Start focus"),"play.fill")

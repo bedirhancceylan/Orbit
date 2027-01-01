@@ -28,7 +28,7 @@ struct SystemPalette {
 enum SystemText {
     static var wait: String { orbitText("Ölçülüyor…", "Measuring…") }
     static var unavailable: String { orbitText("Ölçülemedi", "Reading unavailable") }
-    static var resume: String { orbitText("Devam et", "Resume") }
+    static var resume: String { orbitText("Sürdür", "Resume") }
     static var freeSpace: String { orbitText("Boş alan", "Free space") }
     static var memory: String { orbitText("Bellek", "Memory") }
     static var processes: String { orbitText("Yoğun işlemler", "Top processes") }
