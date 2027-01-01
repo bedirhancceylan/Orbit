@@ -129,7 +129,7 @@ final class Ink {
         var empty=new Color(0x32283c);
         for(int i=0;i<38;i++){
             g.setColor(i<filled?violet:empty);
-            g.fillRoundRect(10+i*(w-20)/38,h-21,6,12,3,3);
+            g.fill(new RoundRectangle2D.Double(10+i*(w-20)/38.,h-21,6,12,3,3));
         }
     }
     static Icon notebook(int i){
