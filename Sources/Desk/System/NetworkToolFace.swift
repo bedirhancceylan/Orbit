@@ -17,7 +17,7 @@ struct NetworkToolFace: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workStill) private var still
-    nonisolated static let graph: CGFloat = 30
+    nonisolated static let graph: CGFloat = 45
 
     init(data: MeterReadings, interactive: Bool = false) {
         frame = data.traffic ?? .warming
@@ -28,20 +28,21 @@ struct NetworkToolFace: View {
     /// Examples always show the same thirty seconds.
     private var shown: NetworkTrafficFrame { interactive && minute ? frame.extended : frame }
     private var colors: NetworkColors { .init(light: scheme == .light) }
+    private var p: SystemPalette { .init(scheme) }
 
     var body: some View {
         let pair = NetworkRatePair(frame.last, bits: false)
         VStack(alignment: .leading, spacing: 0) {
-            connection.frame(height: 18)
-            address.frame(height: 38).padding(.top, 2)
+            connection.frame(height: 16)
+            address.frame(height: 32).padding(.top, 6)
             if interactive && frame.hasHistory {
                 Button { showing.toggle() } label: { traffic(pair).contentShape(Rectangle()) }
-                    .buttonStyle(ClockPressure()).focused($reading).focusEffectDisabled()
+                    .buttonStyle(CardPress()).focused($reading).focusEffectDisabled()
                     .overlay {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
                             .padding(.horizontal, -6).opacity(reading ? 1 : 0).allowsHitTesting(false)
                     }
-                    .help([orbitText("Ayrıntılar", "Details"), shown.kneeNote].compactMap(\.self).joined(separator: "\n"))
+                    .help(NetworkTrafficFace.hint(shown, bits: false, mirrored: false))
                     .accessibilityLabel(spoken(pair))
                     .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                     .popover(isPresented: $showing) { NetworkTrafficDetail(frame: shown, bits: false, minute: $minute) }
@@ -50,6 +51,8 @@ struct NetworkToolFace: View {
                 traffic(pair).accessibilityElement(children: .ignore).accessibilityLabel(spoken(pair))
             }
         }
+        // The card already leaves 16 points around its content.
+        .padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle()).onHover { over = $0 }
     }
@@ -60,7 +63,7 @@ struct NetworkToolFace: View {
             HStack(spacing: 8) {
                 medium
                 Spacer(minLength: 0)
-                if let note = head.note { Text(verbatim: note).workType(12, WorkInk.gray, minimum: 1).fixedSize() }
+                if let note = head.note { Text(verbatim: note).cardText(.note, p.faint, minimum: 1).fixedSize() }
             }
             medium
         }.frame(maxWidth: .infinity, alignment: .leading).help([head.name, head.note].compactMap(\.self).joined(separator: "\n"))
@@ -68,14 +71,14 @@ struct NetworkToolFace: View {
     }
     private var medium: some View {
         HStack(spacing: 6) {
-            Image(systemName: head.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(head.quiet ? WorkInk.gray : colors.down).accessibilityHidden(true)
-            Text(verbatim: head.name).workType(13, WorkInk.white, .semibold)
+            Image(systemName: head.symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).accessibilityHidden(true)
+            Text(verbatim: head.name).cardText(.label, p.sub)
         }
     }
 
     private var address: some View {
         HStack(spacing: 6) {
-            Text(verbatim: head.value).clockType(28, head.quiet ? WorkInk.gray : WorkInk.white, minimum: 0.8).workReading(head.value, numeric: false)
+            Text(verbatim: head.value).cardText(head.quiet ? .title : .figure, p.text).workReading(head.value, numeric: false)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if head.copies {
                 let done = copied == head.value
@@ -104,33 +107,25 @@ struct NetworkToolFace: View {
 
     private func traffic(_ pair: NetworkRatePair) -> some View {
         let shown = self.shown
-        return VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 rate(pair.down, incoming: true)
                 rate(pair.up, incoming: false)
-            }.frame(height: 22).padding(.top, 4)
-            Group {
+            }.frame(height: 18)
+            Arriving(ready: frame.status != .warming) { run in
                 if shown.hasHistory {
-                    NetworkTraceView(shown: shown, colors: colors, mirrored: false, moving: interactive && !reduced && !still)
+                    NetworkTraceView(shown: shown, colors: colors, mirrored: false, moving: interactive && !reduced && !still, grown: run > 0)
                 } else { Color.clear }
-            }.frame(height: Self.graph).padding(.top, 3)
-            HStack {
-                if shown.hasHistory {
-                    Text(orbitText("\(Int(shown.window)) sn önce", "\(Int(shown.window)) s ago"))
-                    Spacer(minLength: 6)
-                    Text(orbitText("Şimdi", "Now"))
-                }
-            }.workType(11, WorkInk.gray).monospacedDigit().frame(maxWidth: .infinity).frame(height: 15).padding(.top, 2)
-        }
+            }.frame(height: Self.graph)
+        }.padding(.top, 8)
     }
 
-    /// The arrow has the colour of its line, and the sample has its form.
+    /// The arrow has the colour of its line.
     private func rate(_ rate: MeterReadings.Rate, incoming: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: incoming ? "arrow.down" : "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(incoming ? colors.down : colors.up).padding(.trailing, 2)
-            Text(verbatim: frame.last == nil ? "–" : rate.number).workType(17, WorkInk.white, .semibold).monospacedDigit().workReading(rate.number)
-            Text(verbatim: rate.unit).workType(12, WorkInk.gray)
-            if frame.last != nil { NetworkSample(incoming: incoming, colors: colors).padding(.leading, 4) }
+            Image(systemName: incoming ? "arrow.down" : "arrow.up").font(.system(size: 11, weight: .semibold)).foregroundStyle(incoming ? colors.down : colors.upMark)
+            Text(verbatim: frame.last == nil ? "–" : rate.number).cardText(.title, p.text).workReading(rate.number)
+            Text(verbatim: rate.unit).cardText(.note, p.sub)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

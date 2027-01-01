@@ -34,10 +34,11 @@ enum NetworkForm {
     static let rim: CGFloat = 1.3
     static func radius(mirrored: Bool) -> CGFloat { mirrored ? 4 : 3 }
     /// The strength of the fill at the top of the plot and at its floor.
-    static func fill(mirrored: Bool) -> [Double] { mirrored ? [0.16, 0.16] : [0.34, 0.01] }
-    /// The plot keeps room for the marks, so none of them leaves the picture. A mirrored one begins at the edge of its card.
+    static let fill = [0.16, 0.16]
+    /// The plot begins at the edge of its card and keeps room for the marks, so none of them leaves the picture.
     static func plot(_ size: CGSize, mirrored: Bool) -> CGRect {
-        mirrored ? CGRect(x: 0, y: 4, width: size.width - 4, height: size.height - 8) : CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
+        let room = radius(mirrored: mirrored)
+        return CGRect(x: 0, y: room, width: size.width - room, height: size.height - 2 * room)
     }
 
     /// The line of zero.
@@ -60,85 +61,24 @@ enum NetworkForm {
         if !incoming, !mirrored { context.fill(disc(radius - rim), with: .color(core)) }
     }
 
-    /// Peaks above the knee of the scale are compressed. A thin line at that height and the
-    /// break of an axis beside it say so, in the same place for as long as it is true.
-    static func knee(_ scale: NetworkTrafficFrame.Scale, plot: CGRect) -> (line: Path, cut: Path)? {
-        guard let knee = scale.knee else { return nil }
-        let y = (plot.maxY - plot.height * scale.fraction(knee)).rounded(.down) + 0.5
-        var line = Path(), cut = Path()
-        line.move(to: .init(x: plot.minX + 11, y: y))
-        line.addLine(to: .init(x: plot.maxX, y: y))
-        for x in [plot.minX, plot.minX + 4] {
-            cut.move(to: .init(x: x, y: y + 3))
-            cut.addLine(to: .init(x: x + 3.5, y: y - 3))
-        }
-        return (line, cut)
-    }
-
     /// One line of the axis, in the colour of the text.
-    struct Rule {
-        let path: Path, opacity: Double
-        var width: CGFloat = 1, dash: [CGFloat] = [], round = false
-    }
-    /// Everything that stands still behind the trace.
+    struct Rule { let path: Path, opacity: Double }
+    /// Everything that stands still behind the trace: the line of zero, the height above which peaks are compressed, for as
+    /// long as one is, and the mark of now, the same as in every chart.
     static func axis(_ frame: NetworkTrafficFrame, plot: CGRect, mirrored: Bool) -> [Rule] {
-        var rules: [Rule] = []
-        if mirrored {
-            func level(_ y: CGFloat) -> Path {
-                let y = y.rounded(.down) + 0.5
-                return Path { $0.move(to: .init(x: plot.minX, y: y)); $0.addLine(to: .init(x: plot.maxX, y: y)) }
-            }
-            rules.append(.init(path: level(plot.midY), opacity: 0.1))
-            if let knee = frame.scale.knee {
-                // The same height on both sides. What goes beyond it is compressed.
-                for incoming in [true, false] {
-                    rules.append(.init(path: level(Self.level(frame.scale.fraction(knee), incoming: incoming, plot: plot, mirrored: true)), opacity: 0.16))
-                }
-            }
-            // The mark of now, the same as in every chart.
-            rules.append(.init(path: Path { $0.move(to: .init(x: plot.maxX, y: plot.minY - 4)); $0.addLine(to: .init(x: plot.maxX, y: plot.maxY + 4)) }, opacity: 0.35))
-            return rules
+        func level(_ y: CGFloat) -> Path {
+            let y = y.rounded(.down) + 0.5
+            return Path { $0.move(to: .init(x: plot.minX, y: y)); $0.addLine(to: .init(x: plot.maxX, y: y)) }
         }
-        if frame.hasActivity {
-            let lines = Path { path in
-                for i in 1...3 {
-                    let x = plot.minX + plot.width * CGFloat(i) / 4
-                    path.move(to: .init(x: x, y: 0))
-                    path.addLine(to: .init(x: x, y: plot.maxY))
-                }
+        var rules = [Rule(path: level(floor(plot, mirrored: mirrored)), opacity: 0.1)]
+        if let knee = frame.scale.knee {
+            for incoming in mirrored ? [true, false] : [true] {
+                rules.append(.init(path: level(Self.level(frame.scale.fraction(knee), incoming: incoming, plot: plot, mirrored: mirrored)), opacity: 0.16))
             }
-            rules.append(.init(path: lines, opacity: 0.14, dash: [1, 4]))
         }
-        if let knee = knee(frame.scale, plot: plot) {
-            rules.append(.init(path: knee.line, opacity: 0.3, dash: [3, 3]))
-            rules.append(.init(path: knee.cut, opacity: 0.75, width: rim, round: true))
-        }
+        let room = radius(mirrored: mirrored)
+        rules.append(.init(path: Path { $0.move(to: .init(x: plot.maxX, y: plot.minY - room)); $0.addLine(to: .init(x: plot.maxX, y: plot.maxY + room)) }, opacity: 0.35))
         return rules
-    }
-}
-
-extension NetworkTrafficFrame {
-    /// Says in words what the line across the plot means.
-    var kneeNote: String? {
-        scale.knee == nil ? nil : orbitText("Kesikli gri çizginin üstündeki tepeler sıkıştırıldı.", "Peaks above the dashed grey line are compressed.")
-    }
-}
-
-/// A short piece of one line with its end, next to its name.
-struct NetworkSample: View {
-    let incoming: Bool, colors: NetworkColors
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
-
-    var body: some View {
-        Canvas { context, size in
-            let end = CGPoint(x: size.width - NetworkForm.radius(mirrored: false), y: size.height / 2), color = incoming ? colors.down : colors.up
-            let width = NetworkForm.width(incoming: incoming, idle: false, mirrored: false)
-            var line = Path()
-            line.move(to: .init(x: width / 2, y: end.y))
-            line.addLine(to: end)
-            context.stroke(line, with: .color(color), style: .init(lineWidth: width, lineCap: .round, dash: incoming || !apart ? [] : [4, 3]))
-            NetworkForm.mark(context, at: end, incoming: incoming, color: color, core: colors.background, mirrored: false)
-        }.frame(width: 22, height: 6)
     }
 }
 
@@ -227,14 +167,15 @@ struct NetworkTrafficFace: View {
     }
 
     /// What the chart does not write on itself: its time, the way out, the highest speed and its scale.
-    static func hint(_ frame: NetworkTrafficFrame, bits: Bool) -> String {
+    static func hint(_ frame: NetworkTrafficFrame, bits: Bool, mirrored: Bool = true) -> String {
         let top = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits).down, seconds = Int(frame.window)
         var lines = [[orbitText("Son \(seconds) sn", "Last \(seconds) s"), note(frame, bits: bits)].compactMap(\.self).joined(separator: " · ")]
         if frame.hasActivity {
             lines.append(orbitText("İki yön aynı ölçekte, en çok ", "Both ways on one scale, up to ") + top.number + " " + top.unit)
         }
         if frame.scale.knee != nil {
-            lines.append(orbitText("Dış çizgilerin ötesindeki tepeler sıkıştırıldı", "Peaks beyond the outer lines are compressed"))
+            lines.append(mirrored ? orbitText("Dış çizgilerin ötesindeki tepeler sıkıştırıldı", "Peaks beyond the outer lines are compressed") :
+                            orbitText("Üst çizginin üstündeki tepeler sıkıştırıldı", "Peaks above the upper line are compressed"))
         }
         return lines.joined(separator: "\n")
     }
@@ -393,8 +334,7 @@ struct NetworkHistory: View, Animatable {
         Canvas { context, size in
             let plot = NetworkForm.plot(size, mirrored: mirrored), floor = NetworkForm.floor(plot, mirrored: mirrored)
             for rule in NetworkForm.axis(frame, plot: plot, mirrored: mirrored) {
-                context.stroke(rule.path, with: .color(colors.text.opacity(rule.opacity)),
-                               style: .init(lineWidth: rule.width, lineCap: rule.round ? .round : .butt, dash: rule.dash))
+                context.stroke(rule.path, with: .color(colors.text.opacity(rule.opacity)), lineWidth: 1)
             }
             for (run, idle) in runs {
                 for incoming in [true, false] where incoming || !idle {
@@ -415,7 +355,7 @@ struct NetworkHistory: View, Animatable {
                         fill.addLine(to: .init(x: last.x, y: floor))
                         fill.addLine(to: .init(x: first.x, y: floor))
                         fill.closeSubpath()
-                        let fade = Gradient(colors: NetworkForm.fill(mirrored: mirrored).map { color.opacity($0) })
+                        let fade = Gradient(colors: NetworkForm.fill.map { color.opacity($0) })
                         context.fill(fill, with: .linearGradient(fade, startPoint: .zero, endPoint: .init(x: 0, y: plot.maxY)))
                     }
                     context.stroke(path, with: .color(color),
