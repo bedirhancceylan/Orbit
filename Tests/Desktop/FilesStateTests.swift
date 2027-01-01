@@ -121,6 +121,9 @@ extension CardStateTests {
                 ("24, only the problems", face(many, ShelfRules(formats: ["pdf"], limit: 10_000_000), narrowed: true)),
                 ("24, more remarks", face(many, all)), ("One missing", face(Array(good.prefix(2)), three)),
                 ("Not checked", face([good[0], (annex, facts(annex, .away)), (orbitText("Teslim", "Submission"), facts("", .folder))], ShelfRules(count: 3))),
+                ("After a start, nobody there", face([report, annex, poster].map { ($0, facts($0, .waiting)) }, three)),
+                ("After a start, one too big", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), (poster, facts(poster, .waiting, size: 24_300_000))], three)),
+                ("One dropped, two wait", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), good[2]], three)),
                 ("Rules removed", face(big, nil) { $0.notice = .undo(orbitText("Teslim kuralları kaldırıldı", "Submission rules removed")) {} }),
                 ("Empty with rules", fileCard(empty, ShelfTile(tile: empty)))
             ])

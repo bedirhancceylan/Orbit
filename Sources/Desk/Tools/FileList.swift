@@ -22,6 +22,8 @@ import UniformTypeIdentifiers
     private(set) var pointed: String?
     /// Counts additions, so that the two marks above end by themselves.
     private(set) var additions = 0
+    /// Dropped, chosen or put back since Orbit started. The others are only remembered from before.
+    private(set) var given = Set<String>()
     private var names = [String: String]()
     @ObservationIgnored private var click = SingleClick()
     private var apps: Bool { tile.kind == .apps }
@@ -47,6 +49,7 @@ import UniformTypeIdentifiers
             return
         }
         arrived = Set(new.dropFirst(old.count))
+        given.formUnion(arrived)
         pointed = nil
         additions += 1
         tile.workItems = new
@@ -58,6 +61,7 @@ import UniformTypeIdentifiers
         if let known = paths.first(where: { list.contains($0) }), let index = list.firstIndex(of: known) {
             page = index / room
             arrived = []
+            given.formUnion(paths.filter { list.contains($0) })
             pointed = known
             additions += 1
             notice = .failed(already)
@@ -89,6 +93,7 @@ import UniformTypeIdentifiers
     }
     func restore(_ path: String, at index: Int) {
         let list = WorkFileIndex.restoring(path, at: index, in: tile.workItems)
+        given.insert(path)
         tile.workItems = list
         page = (list.firstIndex(of: path) ?? 0) / room
     }
@@ -112,6 +117,7 @@ import UniformTypeIdentifiers
             return
         }
         list[index] = target
+        given.insert(target)
         tile.workItems = list
         missing.remove(path)
         notice = nil
