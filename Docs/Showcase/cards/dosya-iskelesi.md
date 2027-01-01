@@ -28,6 +28,12 @@ Bir rapora ekleyeceğin dosyalar farklı klasörlerdeyse hepsini aynı kartta to
 
 Örnekteki **Zirve.heic** dosyasını bulmak için ikinci öğeye geç. **Önizle** ile görseli kontrol et. **İskele seçenekleri** menüsünden yapmak istediğin işlemi seç.
 
+## Teslim etmeden önce
+
+Biçim, dosya sayısı ve boyut sınırı olan bir teslimde dosyaları **Dosya rafı** kartına bırak. O kart kuralı bir kez sorar ve [sorunlu dosyayı gösterir](../DosyaRafi.md#teslimden-önce-kontrol-et). İskele dosyaları kontrol etmez.
+
+*English:* For a submission with a format, a number of files and a size limit, use the **File shelf** card. It asks for the rules once and [names the file that has a problem](../DosyaRafi.md#check-before-you-submit). File Dock itself checks nothing.
+
 ## Dosyalarına ne olur?
 
 **İskeleden kaldır** yalnızca karttaki bağlantıyı kaldırır. Orbit dışarı sürüklerken hedefe kopyalama seçeneğini sunar. Hedef uygulama bu işlemi kabul etmeyebilir. Bir dosyayı paylaşıma açık bir yere bırakmadan önce hedefi kontrol et.
