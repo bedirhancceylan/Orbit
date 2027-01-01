@@ -275,10 +275,10 @@ final class CardStateTests: XCTestCase {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         let base = StudyWeekCard.sample
-        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
+        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, on day: Date? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
             var archive = base.archive
             change(&archive)
-            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, showsHours: hours))
+            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, selection: day, showsHours: hours))
         }
         let today = base.archive.calendar.startOfDay(for: base.now)
         /// Everything the week holds, renamed. Nil keeps the time without a topic.
@@ -296,6 +296,15 @@ final class CardStateTests: XCTestCase {
                 archive.sessions[id] = FocusEntry(id: id, widget: id, label: name, started: start, spans: [.init(start: start, end: start + 1140)], completed: true)
             }
         }
+        func ago(_ days: Int) -> Date { base.archive.calendar.date(byAdding: .day, value: -days, to: today)! }
+        /// The week of a new user: one long day, nothing else, and two days to come.
+        let friday = base.archive.calendar.date(byAdding: .day, value: -2, to: base.now)!
+        func single(_ archive: inout FocusArchive) {
+            let id = UUID(), start = ago(4) + 10 * 3600
+            archive = FocusArchive(timeZone: "GMT")
+            archive.ledger = StudyLedger(since: ago(3))
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: "", started: start, spans: [.init(start: start, end: start + 18480)], completed: true)
+        }
         for english in [false, true] {
             OrbitLanguage.english = english
             try export("study-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.square.size, [
@@ -305,7 +314,9 @@ final class CardStateTests: XCTestCase {
                 ("One topic chosen", card(chosen: StudyTopic.id("CS 310"))), ("Hours, one topic chosen", card(true, chosen: StudyTopic.id("CS 301"))),
                 ("301, 310, 301", card { cut(&$0, into: ["CS 301", "CS 310", "CS 301"]) }),
                 ("Long names", card { cut(&$0, into: ["Diferansiyel denklemler ve uygulamaları", "", "Bilgisayar mimarisi laboratuvarı"]) }),
-                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) })
+                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) }),
+                ("Another day", card(on: ago(3))), ("One day of a week", card(now: friday, single)), ("An unknown day", card(now: friday, on: ago(6), single)),
+                ("A day to come", card(now: friday, on: today, single)), ("An empty week", card(on: ago(7))), ("Twelve hours", card { cut(&$0, into: (1...36).map { $0 < 20 ? "Diferansiyel" : "Mekanik" }); $0.goal = 600 })
             ])
         }
     }

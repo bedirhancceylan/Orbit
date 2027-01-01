@@ -55,6 +55,14 @@ enum StudyTime {
         guard OrbitFormat.current.english,minutes>0 else{return text(seconds)}
         return [minutes/60>0 ? "\(minutes/60)h":nil,minutes%60>0 ? "\(minutes%60)m":nil].compactMap{$0}.joined(separator:" ")
     }
+    /// The figures and their units apart, for one large number.
+    static func figures(_ seconds:Double)->[(figure:String,unit:String)] {
+        if subsecond(seconds) {return [("<1",orbitText("sn","sec"))]}
+        let s=max(0,Int(seconds.rounded(.down)))
+        if s>0,s<60 {return [(String(s),orbitText("sn","sec"))]}
+        let hours=s/3600,minutes=s/60%60
+        return (hours>0 ? [(String(hours),orbitText("sa","h"))]:[])+(minutes>0 || hours==0 ? [(String(minutes),orbitText("dk","min"))]:[])
+    }
     // A positive fraction is a display hint. Leaving the field untouched
     // commits a name-only change without serializing the rounded duration.
     static func input(_ seconds:Double)->String {

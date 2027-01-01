@@ -2,6 +2,14 @@ import XCTest
 @testable import Desk
 
 /// Only private files under the test runner's temporary directory.
+/// The writer counts on its own queue.
+private final class Tries:@unchecked Sendable {
+    private let lock=NSLock()
+    private var number=0
+    var count:Int {lock.withLock {number}}
+    func add() {lock.withLock {number+=1}}
+}
+
 final class LayoutSaveTests:XCTestCase {
     @MainActor private func fixture() throws -> (Desktop,Tile) {
         let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -25,7 +33,7 @@ final class LayoutSaveTests:XCTestCase {
         XCTFail("Writer did not settle")
     }
 
-    @MainActor func testDiskFullRetainsLatestChangesAndOnlyRetriesOnRequest() async throws {
+    @MainActor func testDiskFullKeepsTheLatestChangesForOneRetry() async throws {
         let (desk,tile)=try fixture()
         let file=desk.file,original=try Data(contentsOf:file.url)
         file.inject={_ in throw LayoutFile.Problem.full}
@@ -71,6 +79,56 @@ final class LayoutSaveTests:XCTestCase {
             XCTAssertEqual(saved.first?.label,"C")
             XCTAssertEqual(try Data(contentsOf:file.backup),original)
         }
+    }
+
+    @MainActor func testReturnedAccessSavesWithoutAnybodyAsking() async throws {
+        let (desk,tile)=try fixture(),file=desk.file
+        let tries=Tries()
+        file.inject={_ in tries.add();throw LayoutFile.Problem.full}
+        desk.retryPause=0.02
+        tile.label="B"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.full)
+        try await until {tries.count>2}
+        XCTAssertNotNil(desk.failure,"The warning stays while nothing can be saved")
+        tile.label="C"
+        file.inject=nil
+        try await until {desk.saveIssue==nil && !desk.retryingSave}
+        XCTAssertNil(desk.failure)
+        XCTAssertEqual(try LayoutFile(url:file.url).read().first?.label,"C")
+    }
+
+    /// Another program changed the file while this desk could not save. Its bytes stay.
+    @MainActor func testTryingAgainNeverWritesOverAFileThatChangedMeanwhile() async throws {
+        let (desk,tile)=try fixture(),file=desk.file
+        desk.retryPause=0.05
+        file.inject={_ in throw LayoutFile.Problem.readOnly}
+        tile.label="B"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.readOnly)
+        var other=try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:file.url)) as? [String:Any])
+        other["items"]=[]
+        let outside=try JSONSerialization.data(withJSONObject:other)
+        try outside.write(to:file.url)
+        file.inject=nil
+        try await until {desk.saveIssue == .conflict}
+        try await Task.sleep(for:.milliseconds(200))
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        XCTAssertEqual(try Data(contentsOf:file.url),outside)
+        XCTAssertEqual(tile.label,"B")
+    }
+
+    /// Two desks are a question for the person. Time does not answer it.
+    @MainActor func testAConflictIsNeverTriedAgainByItself() async throws {
+        let (desk,tile)=try fixture(),file=desk.file
+        let tries=Tries()
+        desk.retryPause=0.02
+        file.inject={_ in tries.add();throw LayoutFile.Problem.conflict}
+        tile.label="B"
+        desk.flush()
+        XCTAssertEqual(desk.saveIssue,.conflict)
+        try await Task.sleep(for:.milliseconds(200))
+        XCTAssertEqual(tries.count,1)
     }
 
     @MainActor func testAFolderThatWasLockedForAWhileIsWrittenAgain() throws {

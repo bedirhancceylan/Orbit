@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension ContentTransition {
+    /// For a number that changes. The numeric transition of the system draws its digits in
+    /// ever new sizes and macOS keeps a picture of each one: a desk with two limits grew by
+    /// 9 MB a minute. A clock with seconds also took ten times the work of this one.
+    static var number: Self { .opacity }
+}
+
 /// A number that changes every second. Only the digits that differ move, for a moment.
 /// The numeric transition of the system blurs them and runs on long after they rest,
 /// which costs more than everything else on such a card.
