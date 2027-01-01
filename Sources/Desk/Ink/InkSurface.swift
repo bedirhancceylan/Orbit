@@ -213,7 +213,7 @@ struct InkSurface: View {
             case let .timer(left,_,run,caption,study,rest,canSet):
                 timer(left,run,caption,study,rest,canSet)
             case let .battery(level,charging,plugged):
-                label("\(Int((level*100).rounded()))%",19,40,141,44)
+                label(OrbitFormat.current.percent(level*100),19,40,141,44)
                 Label(level>=1 ? orbitText("Tam dolu","Full"):charging ? orbitText("Şarj oluyor","Charging"):plugged ? orbitText("Adaptör","Plugged in"):orbitText("Pilde","On battery"),systemImage:charging ? "bolt.fill":plugged ? "powerplug.fill":"battery.50")
                     .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     .foregroundStyle(charging ? C.green:C.gray).frame(width:132,height:33)
@@ -226,7 +226,7 @@ struct InkSurface: View {
             case let .cpu(load,_,ram,_,frozen):
                 label("CPU",22,31,46,17,C.violet)
                 control(frozen ? "play.fill":"pause.fill",frozen ? orbitText("Ölçümü sürdür","Resume sampling"):orbitText("Ölçümü duraklat","Pause sampling"),77,30,36,C.violet,.clear,.freeze)
-                label("\(Int((load*100).rounded()))%",19,77,116,45)
+                label(OrbitFormat.current.percent(load*100),19,77,116,45)
                 label("RAM",22,126,45,16,C.gray)
                 label(ram,70,126,215,16)
             case let .shuttle(route,remaining,_,scheduled,note):
@@ -315,8 +315,8 @@ struct InkSurface: View {
         if canSeek,let position {
             Color.clear.frame(width:143,height:38).contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance:0).onEnded{action(.seek(max(0,min(1,$0.location.x/143))))})
-                .accessibilityElement().accessibilityLabel(orbitText("Parça konumu","Track position"))
-                .accessibilityValue("\(Int(position*100))%")
+                .accessibilityElement().accessibilityLabel(orbitText("Parça konumu","Playback position"))
+                .accessibilityValue(OrbitFormat.current.percent(position*100))
                 .accessibilityAdjustableAction{action(.seek(min(1,max(0,position+($0 == .increment ? 0.05:-0.05)))))}
                 // The keyboard never stands here, so it can rest at once.
                 .disabled(resting).widgetInput().position(x:231,y:89)
