@@ -49,4 +49,30 @@ final class CardLiftTests: XCTestCase {
         RunLoop.main.run(until: .now + 0.5)
         XCTAssertEqual(panel.childWindows?.count ?? 0, children)
     }
+
+    /// The desk forgets a removed card at once. Only its window stays until the picture has left.
+    @MainActor func testARemovedCardLeavesAndItsWindowGoes() throws {
+        _ = NSApplication.shared
+        guard NSScreen.main != nil else { throw XCTSkip("Mac ekranı gerekli") }
+        let moves = CardHand.moves, root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        CardHand.moves = { true }
+        let desk = Desktop(file: LayoutFile(url: root.appendingPathComponent("layout.json")))
+        desk.restore()
+        defer {
+            CardHand.moves = moves
+            desk.panels.values.forEach { $0.dispose() }
+            desk.flush()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let tile = Tile(PanelID.batteries.record(style: .dusk)), panel = desk.install(tile)
+        desk.flush()
+        XCTAssertTrue(desk.commitRemoval(tile, everywhere: false, ending: nil))
+        XCTAssertNil(desk.panels[tile.id])
+        XCTAssertFalse(desk.current.contains(tile.id))
+        XCTAssertTrue(panel.ignoresMouseEvents)
+        RunLoop.main.run(until: .now + 0.5)
+        XCTAssertFalse(panel.isVisible)
+        XCTAssertNil(panel.contentView)
+    }
 }

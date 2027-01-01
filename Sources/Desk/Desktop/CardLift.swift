@@ -52,10 +52,11 @@ import QuartzCore
         }
         layer.add(motion, forKey: motion.keyPath)
     }
-    static func scale(_ motion: CABasicAnimation, _ layer: CALayer, from scale: CGFloat, holding part: CGPoint = .init(x: 0.5, y: 0.5), after delay: Double = 0) {
+    static func scale(_ motion: CABasicAnimation, _ layer: CALayer, from first: CGFloat = 1, to last: CGFloat = 1,
+                      holding part: CGPoint = .init(x: 0.5, y: 0.5), after delay: Double = 0) {
         let frame = layer.frame, point = CGPoint(x: frame.minX + frame.width * part.x, y: frame.minY + frame.height * part.y)
-        play(motion, on: layer, from: NSValue(caTransform3D: scaled(scale, holding: point, from: layer.position)),
-             to: NSValue(caTransform3D: CATransform3DIdentity), after: delay)
+        play(motion, on: layer, from: NSValue(caTransform3D: scaled(first, holding: point, from: layer.position)),
+             to: NSValue(caTransform3D: scaled(last, holding: point, from: layer.position)), after: delay)
     }
 }
 
@@ -167,5 +168,44 @@ extension DeskPanel {
         // A second step on the way goes on from the size that is seen.
         let seen = layer.presentation().map { CGFloat($0.transform.m11) } ?? 1
         CardHand.scale(CardHand.change("transform", .arrive), layer, from: held.scale * min(1, max(0.5, seen)), holding: held.part)
+        showShadow(after: 0)
+    }
+
+    /// A new card comes up at its place. It can be used from the first moment.
+    func arrive(after delay: Double = 0) {
+        guard !still, let layer = contentView?.layer else { return }
+        CardHand.play(CardHand.change("opacity", .arrive), on: layer, from: 0, to: 1, after: delay)
+        showShadow(after: delay)
+        guard !CardHand.reduced() else { return }
+        CardHand.scale(CardHand.change("transform", .arrive), layer, from: CardHand.small, after: delay)
+    }
+    /// The shadow that some cards have in a window of their own.
+    private func showShadow(after delay: Double) {
+        for window in childWindows ?? [] where window.ignoresMouseEvents && !window.canBecomeKey {
+            guard let layer = window.contentView?.layer else { continue }
+            CardHand.play(CardHand.change("opacity", .arrive), on: layer, from: 0, to: 1, after: delay)
+        }
+    }
+    /// The desk has forgotten this window already and nothing on it can be pressed any more. Only its picture stays for
+    /// a moment and leaves, a little faster than a new card comes.
+    func leave() {
+        guard !still else { dispose(); return }
+        desk?.closeCardPanel(for: tile.id)
+        cancelDrag()
+        makeFirstResponder(nil)
+        ignoresMouseEvents = true
+        let length = CardLook.Pace.change.rawValue
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = length
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+            animator().alphaValue = 0
+            for window in childWindows ?? [] { window.animator().alphaValue = 0 }
+        }
+        if !CardHand.reduced(), let layer = contentView?.layer {
+            CardHand.scale(CardHand.change("transform", .change), layer, to: CardHand.small)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + length) {
+            MainActor.assumeIsolated { self.dispose() }
+        }
     }
 }

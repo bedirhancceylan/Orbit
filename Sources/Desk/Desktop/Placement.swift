@@ -358,7 +358,7 @@ extension Desktop {
         if tile.isPreview {
             var row=tile.record
             row.id=UUID();row.origin=point;row.spot=nil
-            install(Tile(row))
+            install(Tile(row),dropped:true)
             tick()
         } else if item(tile.id)===tile {
             if let i=current.stacks.firstIndex(where:{$0.members.contains(tile.id)}),
@@ -369,9 +369,10 @@ extension Desktop {
             if let panel=panels[tile.id] {
                 guard panel.manualMove(point) else{return}
                 syncGroup(tile)
+                panel.settle()
             } else {
                 tile.origin=point;tile.spot=nil
-                install(tile)
+                install(tile,dropped:true)
             }
         }
         didPlaceWidgets()
