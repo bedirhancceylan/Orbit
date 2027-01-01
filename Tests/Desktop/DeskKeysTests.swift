@@ -235,7 +235,7 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertFalse(first.makeFirstResponder(control),"Nobody has come to the card yet")
             try click(first)
             guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
-            func leave(_ responder:NSView) throws {
+            @MainActor func leave(_ responder:NSView) throws {
                 try click(first)
                 XCTAssertTrue(first.makeFirstResponder(responder))
                 try click(second)
