@@ -69,9 +69,11 @@ public final class CatalogMotionTest {
         var seen=gallery.grid.seen();check(seen.size()==1,"one card for the 150% check");
         seen.values().iterator().next().translate(-80,50);
         gallery.grid.pass(seen);var start=halfPixel(gallery);
+        gallery.grid.passed(.15);var moving=halfPixel(gallery);
         gallery.grid.passed(.999999);var last=halfPixel(gallery);check(gallery.grid.passing(),"missing last moving frame");
         gallery.grid.passed(1);var settled=halfPixel(gallery);
         check(changed(start,settled,1)>260,"the card never moved at 150%");
+        check(changed(start,moving,1)>260&&changed(moving,settled,1)>260,"no intermediate position at 150%");
         int other=changed(last,settled,1);check(other<260,"half-pixel jump at 150% "+other);
     }
     public static void main(String[] args) throws Exception {
