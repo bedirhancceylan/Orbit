@@ -94,6 +94,14 @@ final class CardLookTests: XCTestCase {
         }
     }
 
+    /// The three dots had a white plate on the black card of two cities when the Mac itself was light.
+    @MainActor func testTheMenuOfABlackCardStaysDarkOnALightMac() throws {
+        let card = InkOverlapFace.sample(active: false).environment(\.colorScheme, .light)
+        let picture = try CardSheetTests.image(card, .init(width: 320, height: 168))
+        // On the plate, left of the dots.
+        XCTAssertLessThan(light(value(picture.colorAt(x: 283, y: 141))), 0.1)
+    }
+
     func testAGroupArrivesAsAWave() {
         let waits = (0..<10).map { CardLook.wave($0, of: 10) }, gaps = zip(waits.dropFirst(), waits).map { $0 - $1 }
         XCTAssertEqual(waits.first, 0)

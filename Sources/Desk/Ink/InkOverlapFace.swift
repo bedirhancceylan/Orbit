@@ -230,7 +230,8 @@ struct InkOverlapFace: View {
                 WorkCommand(orbitText("\(day.pair.left.title) ve çalışma saatleri…", "\(day.pair.left.title) and its working hours…"), "clock") { action(.left) },
                 WorkCommand(orbitText("\(day.pair.right.title) ve çalışma saatleri…", "\(day.pair.right.title) and its working hours…"), "clock") { action(.right) },
                 WorkCommand(orbitText("Şehirlerin yerini değiştir", "Swap cities"), "arrow.left.arrow.right", separated: true) { action(.swap) }
-            ]).padding(.leading, 6).padding(.trailing, -2)
+            // The plate of a menu follows the scheme. This card is black on a Mac in light mode too.
+            ]).environment(\.colorScheme, .dark).padding(.leading, 6).padding(.trailing, -2)
         }.font(.system(size: 13, weight: .semibold)).frame(width: 288, height: 30)
     }
     private func find(_ title: String, _ event: Action, help: String) -> some View {
