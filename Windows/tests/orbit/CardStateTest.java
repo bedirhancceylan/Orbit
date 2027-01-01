@@ -88,24 +88,24 @@ public final class CardStateTest {
         java.util.function.DoubleSupplier read=()->load.read(()->given[asked[0]++],()->clock[0],()->asked[1]++);
         check(read.getAsDouble()==.4&&asked[1]==1,"the first answer covers no time");clock[0]+=1_500_000_000L;check(read.getAsDouble()==.3&&asked[1]==1,"then every answer counts");
         clock[0]+=60_000_000_000L;check(read.getAsDouble()==.6&&asked[1]==2,"an answer about the whole pause is left out");
-        var image=new BufferedImage(284,140,BufferedImage.TYPE_INT_ARGB);
+        var image=new BufferedImage(280,128,BufferedImage.TYPE_INT_ARGB);
         for(boolean attempted:new boolean[]{false,true}){
-            var g=new WordRecorder(image.createGraphics());Ink.monitor(g,284,140,new double[]{.4,-1,-1,-1,-1,-1,-1,0},ToolVisual.history(false,-1),1,-1,attempted);
+            var g=new WordRecorder(image.createGraphics());MeterCard.paint(g,280,128,CardMotion.of(new JPanel()).frame(true),"both","Disk",new double[]{.4,-1,-1,-1,-1,-1,-1,0},ToolVisual.history(false,-1),0,attempted);
             check(g.words.stream().anyMatch(w->w.text().contains(attempted?"Ölçüm alınamadı":"Ölçüm bekleniyor")),"missing memory is explained");
         }
     }
-    /** Whole places would put some of the memory marks side by side without a gap. */
+    /** Whole places would put some of the memory cells side by side without a gap. */
     private static void rhythm(){
         for(double scale:new double[]{1,1.25,1.5,2.2}){
-            int w=(int)(284*scale),y=(int)(125*scale);var image=new BufferedImage(w,(int)(140*scale),BufferedImage.TYPE_INT_ARGB);
-            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);Ink.monitor(g,284,140,new double[]{.4,1,-1,16,16,-1,-1,0},ToolVisual.history(false,-1),1,1,true);g.dispose();
+            int w=(int)(280*scale),y=(int)(106*scale);var image=new BufferedImage(w,(int)(128*scale),BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);MeterCard.paint(g,280,128,CardMotion.of(new JPanel()).frame(true),"ram","Disk",new double[]{.4,1,-1,16,16,-1,-1,0},ToolVisual.history(false,-1),0,true);g.dispose();
             // The light between two marks, wherever it falls on the pixels.
             double least=9,most=0,light=0;int marks=0;
             for(int x=0;x<w;x++){
                 double ink=(image.getRGB(x,y)>>>24)/255.,before=x==0?0:(image.getRGB(x-1,y)>>>24)/255.;
                 if(ink>=.999){if(before<.999&&marks++>0){least=Math.min(least,light);most=Math.max(most,light);}light=0;}else light+=1-ink;
             }
-            check(marks==38&&most-least<.35*scale,"memory marks at "+scale+": "+marks+" with "+least+" to "+most+" between them");
+            check(marks==MeterCard.CELLS&&most-least<.35*scale,"memory cells at "+scale+": "+marks+" with "+least+" to "+most+" between them");
         }
     }
     private static void controls(){
