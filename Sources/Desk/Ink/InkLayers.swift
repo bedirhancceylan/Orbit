@@ -113,7 +113,7 @@ struct InkLayers:NSViewRepresentable {
                     hand.addSublayer(bar(CGRect(x:x,y:-1.3,width:w,height:2.6),color,1.3))
                 }
                 hand.addSublayer(bar(CGRect(x:-6,y:-6,width:12,height:12),0xff923d,6))
-                hand.addSublayer(bar(CGRect(x:-2,y:-2,width:4,height:4),0x08090b,2))
+                hand.addSublayer(bar(CGRect(x:-2,y:-2,width:4,height:4),CardLook.ground,2))
                 scene.addSublayer(hand)
                 moving=[hand]
             }
