@@ -179,6 +179,7 @@ struct CatalogPlacedGrid:View {
     let current:Bool
     let width:CGFloat
     let selected:UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
         let layout=CatalogColumns(width:width,count:tiles.count)
         LazyVGrid(columns:layout.items,alignment:.leading,spacing:20) {
@@ -186,7 +187,9 @@ struct CatalogPlacedGrid:View {
                 SavedGalleryCell(desk:desk,tile:tile,current:current,edge:layout.edge,selected:selected==tile.id)
                     .id(tile.id)
             }
-        }.frame(width:layout.span,alignment:.leading).frame(maxWidth:.infinity,alignment:.leading)
+        }
+        .animation(CardLook.motion(.change,reduced:reduced),value:tiles.map(\.id))
+        .frame(width:layout.span,alignment:.leading).frame(maxWidth:.infinity,alignment:.leading)
     }
 }
 
