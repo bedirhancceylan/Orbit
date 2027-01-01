@@ -38,7 +38,7 @@ struct UpcomingFace: View {
                         do { try await Task.sleep(for:.seconds(30)) } catch { return }
                     }
                 }
-                .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in if live {session.refresh(tile)} }
+                .onReceive(NotificationCenter.default.orbitVisits) { _ in if live {session.refresh(tile)} }
                 .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)) { _ in if live {session.refresh(tile,force:true)} }
                 .background(MeterVisibility(visible:$visible))
                 .onDisappear {visible=false}
@@ -185,7 +185,7 @@ struct UpcomingSettings:View {
             }
         }
         .task(id:agenda.calendarID) { if !tile.isPreview { session.refresh(tile) } }
-        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.orbitVisits) { _ in
             if !tile.isPreview { session.refresh(tile) }
         }
         .confirmationDialog(orbitText("Yerel kaydı sil?","Remove local entry?"),isPresented:Binding(get:{deleting != nil},set:{if !$0 {deleting = nil}})) {
