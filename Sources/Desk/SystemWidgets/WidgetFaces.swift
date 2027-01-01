@@ -134,8 +134,8 @@ private struct OrderButton<Intent: AppIntent, Label: View>: View {
     }
 }
 
-/// A button in the shape that the cards use.
-private struct Pill<Intent: AppIntent>: View {
+/// The one main action of a widget.
+private struct MainButton<Intent: AppIntent>: View {
     let title: String
     let symbol: String
     let order: WidgetOrder
@@ -147,11 +147,11 @@ private struct Pill<Intent: AppIntent>: View {
         let filled = mode == .fullColor
         OrderButton(order: order, intent: intent) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .bold))
-                Text(verbatim: title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
+                Text(verbatim: title).widgetText(.title, filled ? .onAccent : .text)
             }
-            .foregroundStyle(filled ? Color.rgb(0x06211C) : .white).frame(maxWidth: .infinity).frame(height: 32)
-            .background(filled ? WidgetInk.nova : .white.opacity(0.2), in: Capsule())
+            .foregroundStyle(filled ? WidgetTone.onAccent : .text).frame(maxWidth: .infinity).frame(height: 36)
+            .background(filled ? WidgetTone.accent : .active, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 }
@@ -323,62 +323,71 @@ struct NovaWidgetFace: View {
     let space: WidgetSpace
 
     var body: some View {
-        HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 3) { timer }.frame(maxWidth: space == .small ? .infinity : 136, alignment: .leading)
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 2) { timer }.frame(maxWidth: space == .small ? .infinity : 136, alignment: .leading)
             if space != .small { side.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
         }.widgetInset()
     }
     @ViewBuilder private var timer: some View {
         if let session = feed.session, session.left > 0 {
-            TopicName(topic: session.topic).frame(height: 18)
+            TopicName(topic: session.topic).frame(height: 16)
             if let ends = session.ends {
-                Figure(Text(timerInterval: now...max(now, ends), countsDown: true), 34)
+                clock(Text(timerInterval: now...max(now, ends), countsDown: true))
                 Spacer(minLength: 4)
+                // macOS itself moves the time and this bar while the session runs.
                 ProgressView(timerInterval: ends.addingTimeInterval(-max(1, session.total))...ends, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                    .tint(WidgetInk.nova).padding(.bottom, 6)
-                Pill(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
+                    .tint(Color.rgb(WidgetTone.accent.hex)).widgetAccentable().padding(.bottom, 8)
+                MainButton(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
             } else {
-                Figure(String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60), 34)
+                clock(Text(verbatim: String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60)))
                 Spacer(minLength: 4)
-                ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(.white.opacity(0.5)).padding(.bottom, 6)
-                if session.check == true { Pill(title: orbitText("Kontrol et", "Check again"), symbol: "calendar", order: .resume, intent: HoldNovaIntent(paused: true)) }
-                else { Pill(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true)) }
+                ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(Color.rgb(WidgetTone.data.hex)).padding(.bottom, 8)
+                if session.check == true { MainButton(title: orbitText("Kontrol et", "Check again"), symbol: "calendar", order: .resume, intent: HoldNovaIntent(paused: true)) }
+                else { MainButton(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true)) }
             }
         } else {
-            Caption(text: "Nova", color: WidgetInk.nova).frame(height: 18)
-            Figure(OrbitFormat.current.minutes(feed.minutes), 34)
+            Text(verbatim: "Nova").widgetText(.label).frame(height: 16)
+            WidgetFigure(OrbitFormat.current.minutes(feed.minutes)).invalidatableContent()
             if feed.session == nil, let ready = feed.ready { TopicName(topic: ready, role: .note) }
-            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
+            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).widgetText(.note) }
             Spacer(minLength: 4)
-            Pill(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
+            MainButton(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
+    }
+    /// The time that is left. It looks pale from a click until Orbit has answered.
+    private func clock(_ text: Text) -> some View {
+        text.widgetText(.hero, minimum: 0.55).frame(height: 44).invalidatableContent()
     }
     @ViewBuilder private var side: some View {
         let today = feed.today(now)
         if feed.session.map({ $0.left > 0 }) == true || feed.recent.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Caption(text: orbitText("Bugün", "Today"), color: WidgetInk.ice).frame(height: 18)
-                Figure(OrbitFormat.current.duration(minutes: Int(today.study) / 60), 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: orbitText("Bugün", "Today")).widgetText(.label).frame(height: 16)
+                WidgetFigure(OrbitFormat.current.duration(minutes: Int(today.study) / 60), role: .figure).frame(height: 44)
                 Spacer(minLength: 4)
-                if !today.parts.isEmpty { StudyStack(parts: today.parts, across: true).frame(height: 10).clipShape(Capsule()).padding(.bottom, 4) }
-                Text(verbatim: end).font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(2).minimumScaleFactor(0.85)
+                if !today.parts.isEmpty {
+                    StudyStack(parts: today.parts, across: true).frame(height: 8).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous)).padding(.bottom, 4)
+                }
+                Text(verbatim: end).widgetText(.note, .quiet, lines: 2, minimum: 0.85)
             }
         } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Caption(text: orbitText("Konuyla başlat", "Start with a topic")).frame(height: 18)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: orbitText("Konuyla başlat", "Start with a topic")).widgetText(.label).frame(height: 16)
                 ForEach(Array(feed.recent.prefix(3).enumerated()), id: \.offset) { _, topic in
-                    OrderButton(order: .start(topic.mark), intent: StartNovaIntent(topic.mark)) {
-                        HStack(spacing: 0) {
-                            TopicName(topic: topic)
-                            Spacer(minLength: 4)
-                            Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(WidgetInk.quiet)
-                        }
-                        .padding(.horizontal, 10).frame(height: 30).background(.white.opacity(0.1), in: Capsule())
-                    }
+                    OrderButton(order: .start(topic.mark), intent: StartNovaIntent(topic.mark)) { choice(topic) }
                 }
                 Spacer(minLength: 0)
             }
         }
+    }
+    private func choice(_ topic: WidgetFeed.Topic) -> some View {
+        HStack(spacing: 0) {
+            TopicName(topic: topic)
+            Spacer(minLength: 4)
+            Image(systemName: "play.fill").font(.system(size: 9, weight: .medium)).foregroundStyle(WidgetTone.quiet)
+        }
+        .padding(.horizontal, 10).frame(height: 28).background(WidgetTone.raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .contentShape(Rectangle())
     }
     private var end: String {
         if let ends = feed.session?.ends, ends > now { return OrbitFormat.current.until(ends) }
