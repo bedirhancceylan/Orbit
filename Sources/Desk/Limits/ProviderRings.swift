@@ -88,6 +88,8 @@ struct PairedLimits: View {
     var date: Date = .now
     var browserFailure: LimitProvider?
     var time: Double = 0.65
+    /// The rings were on the card before. The way back to them is no second arrival.
+    var returned = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hovered: LimitProvider?
 
@@ -174,18 +176,19 @@ struct PairedLimits: View {
     }
 
     /// Only the number stands in the vessel. It counts up with the first reading and rolls to every later one.
-    @ViewBuilder private func number(_ provider: LimitProvider) -> some View {
-        if let action = action(provider) {
-            Image(systemName: symbol(provider, action)).font(.system(size: 20, weight: .medium)).foregroundStyle(provider.ringTint)
-        } else if let value = weekly(provider), let left = value.remaining, let level = LimitGauge.fraction(value) {
-            Arriving(ready: true) { run in
-                CardNumber(run: run, value: left, unit: "%", unitFirst: !OrbitFormat.current.english, role: .figure,
+    private func number(_ provider: LimitProvider) -> some View {
+        // Around all three, so a reading that was gone for a while does not count up again.
+        Arriving(ready: action(provider) == nil && weekly(provider).flatMap { LimitGauge.fraction($0) } != nil) { run in
+            if let action = action(provider) {
+                Image(systemName: symbol(provider, action)).font(.system(size: 20, weight: .medium)).foregroundStyle(provider.ringTint)
+            } else if let value = weekly(provider), let left = value.remaining, let level = LimitGauge.fraction(value) {
+                CardNumber(run: returned ? 1 : run, value: left, unit: "%", unitFirst: !OrbitFormat.current.english, role: .figure,
                            color: QuotaPalette.alarm(level).map(InkColor.hex), quiet: InkColor.hex(CardLook.text).opacity(0.8)) { shown in
                     LimitWindowDisplay.percentage(shown == left ? left : shown.rounded()).filter { $0 != "%" && !$0.isWhitespace }
                 }
+            } else {
+                Text("—").cardText(.figure, InkColor.hex(CardLook.faint))
             }
-        } else {
-            Text("—").cardText(.figure, InkColor.hex(CardLook.faint))
         }
     }
 
@@ -223,7 +226,7 @@ struct PairedLimits: View {
         let gauges = rings
         ZStack {
             InkColor.black
-            QuotaWater(rings: gauges, y: Self.middle, time: time, live: live && !reduced, zoom: Self.side / 112, fills: true).equatable()
+            QuotaWater(rings: gauges, y: Self.middle, time: time, live: live && !reduced, zoom: Self.side / 112, fills: !returned).equatable()
             ForEach(Array(gauges.enumerated()), id: \.element.provider) { index, gauge in
                 content(gauge.provider)
                     .position(x: QuotaRing.center(index, count: providers.count), y: 80)

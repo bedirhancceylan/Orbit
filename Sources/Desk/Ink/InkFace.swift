@@ -390,6 +390,8 @@ private struct InkLimits:View {
     @State private var client=UUID()
     @State private var signingOut:LimitProvider?
     @State private var inspecting:LimitProvider?
+    /// Somebody has looked at one provider alone.
+    @State private var inspected=false
     @State private var browserFailure:LimitProvider?
     @State private var page=0
     private var linked:[LimitProvider] {tile.ringProviders.filter(\.live)}
@@ -447,6 +449,7 @@ private struct InkLimits:View {
                     (session.failure != nil && !session.retryBlocked) {session.perform(.refresh)}
         else {
             page=0
+            inspected=true
             inspecting=inspecting==nil ? provider:nil
         }
     }
@@ -454,7 +457,7 @@ private struct InkLimits:View {
         if tile.ringProviders.count==2 && inspecting==nil {
             PairedLimits(providers:tile.ringProviders,
                          data:Dictionary(uniqueKeysWithValues:linked.map{($0,ring($0,at:date))}),
-                         live:visible,select:select,date:date,browserFailure:browserFailure)
+                         live:visible,select:select,date:date,browserFailure:browserFailure,returned:inspected)
         } else {
             let provider=focus,session=session(provider)
             let retry=provider.live ? LimitClock.retry(session.retryAt,at:date):nil
