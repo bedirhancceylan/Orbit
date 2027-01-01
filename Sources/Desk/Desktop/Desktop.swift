@@ -115,6 +115,9 @@ final class DeskPanel: NSPanel {
         ignoresMouseEvents = false
         animationBehavior = .none
         acceptsMouseMovedEvents = true
+        becomesKeyOnlyIfNeeded = !Self.navigation()
+        // Orbit is hardly ever the active app, and a hint is there for everybody who points at something.
+        allowsToolTipsWhenApplicationIsInactive = !tile.covered
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         level = Self.desktopLevel
         let center=NotificationCenter.default
@@ -164,6 +167,7 @@ final class DeskPanel: NSPanel {
     /// but out of sight, so a text that is half written there is not lost.
     private let coveredWindows=NSHashTable<NSWindow>.weakObjects()
     func refreshCover() {
+        allowsToolTipsWhenApplicationIsInactive = !tile.covered
         if tile.covered {
             if Self.pressed===self {Self.pressed=nil}
             func own(_ window:NSWindow)->[NSWindow] {
@@ -492,6 +496,9 @@ final class DeskPanel: NSPanel {
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
             Self.pressed=self
+            // Without keyboard navigation the keys stay in the app in front, unless the click is on a text or a place
+            // that asks for them. The setting of macOS can change while Orbit runs.
+            becomesKeyOnlyIfNeeded = !Self.navigation()
             if hasDrag {
                 cancelDrag()
                 if event.type == .rightMouseDown {return}
