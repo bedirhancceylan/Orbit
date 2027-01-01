@@ -166,7 +166,7 @@ private struct CountedPatch: View, Animatable {
     func testTheRiverLooksLikeThePaintedRiver() throws {
         let sheet = CGSize(width: 252, height: 252)
         // Drinking, turning around, walking, diving, and a night with fireflies and a meteor.
-        for (hour, second) in [(9, 2.0), (9, 52.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
+        for (hour, second) in [(9, 2.0), (9, 47.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
             let light = RiverLight(hour: hour, minute: 20), date = 820_454_400 - RiverVisit.handover + second
             EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date)
             XCTAssertEqual(RiverVisit.clock(Date(timeIntervalSinceReferenceDate: date)), second, accuracy: 1e-6)
