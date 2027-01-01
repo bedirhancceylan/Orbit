@@ -38,8 +38,11 @@ struct WorkHeader<Trailing: View>: View {
     var middle = false
     var symbol: String?
     var tint = WorkInk.white
+    /// For a name that is a result. Such a sentence may become a little smaller than a name.
+    var ink: Color?
     /// The whole name opens something, for example the choice of a place.
     var open: (() -> Void)?
+    var opened = false
     var hint: String?
     @Binding var notice: WorkNotice?
     @ViewBuilder var trailing: () -> Trailing
@@ -47,16 +50,18 @@ struct WorkHeader<Trailing: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workWide) private var wide
 
-    init(_ title: String, detail: Text? = nil, role: Role = .title, middle: Bool = false, symbol: String? = nil, tint: Color = WorkInk.white, hint: String? = nil,
-         open: (() -> Void)? = nil, notice: Binding<WorkNotice?> = .constant(nil), @ViewBuilder trailing: @escaping () -> Trailing) {
+    init(_ title: String, detail: Text? = nil, role: Role = .title, middle: Bool = false, symbol: String? = nil, tint: Color = WorkInk.white, ink: Color? = nil, hint: String? = nil,
+         open: (() -> Void)? = nil, opened: Bool = false, notice: Binding<WorkNotice?> = .constant(nil), @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title
         self.detail = detail
         self.role = role
         self.middle = middle
         self.symbol = symbol
         self.tint = tint
+        self.ink = ink
         self.hint = hint
         self.open = open
+        self.opened = opened
         _notice = notice
         self.trailing = trailing
     }
@@ -84,9 +89,9 @@ struct WorkHeader<Trailing: View>: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint) }
-                Text(verbatim: title).workType(role == .label ? 15 : wide ? 16 : 17, role == .label && symbol == nil ? WorkInk.gray : WorkInk.white, role == .label ? .semibold : .bold, minimum: 0.9)
+                Text(verbatim: title).workType(role == .label ? 15 : wide ? 16 : 17, ink ?? (role == .label && symbol == nil ? WorkInk.gray : WorkInk.white), role == .label ? .semibold : .bold, minimum: ink == nil ? 0.9 : 0.78)
                     .truncationMode(middle ? .middle : .tail)
-                if open != nil { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
+                if open != nil { Image(systemName: opened ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
             }
             if let detail { detail.workType(12, WorkInk.gray, minimum: 0.92).monospacedDigit() }
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
