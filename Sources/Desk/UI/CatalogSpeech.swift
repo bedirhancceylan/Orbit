@@ -113,8 +113,9 @@ enum CatalogSpeech {
             return orbitText("Üç dosyadan ikincisi, Zirve.heic.",
                              "File 2 of 3, Summit.heic.")
         case "ink.gap":
-            return orbitText("25 dakikalık odak, 14.44’e kadar. Konu CS 310. 54 dakika boş.",
-                             "25 minutes of focus until 2:44 PM. Topic, CS 310. 54 minutes free.")
+            let free = GapCatalogArtwork.example.fullMinutes
+            return orbitText("25 dakikalık odak, 14.44’e kadar. Konu CS 310. \(free) dakika boş.",
+                             "25 minutes of focus until 2:44 PM. Topic, CS 310. \(free) minutes free.")
         case "ink.lens":
             return orbitText("Metin Merceği 47 kelime okudu. Metni kopyalayabilirsin.",
                              "Text Lens recognized 47 words. The text is ready to copy.")
