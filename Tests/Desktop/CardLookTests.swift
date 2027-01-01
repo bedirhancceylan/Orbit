@@ -73,6 +73,16 @@ final class CardLookTests: XCTestCase {
         }
     }
 
+    /// The colour of a provider is a bar on the card and a plate under a word.
+    func testEveryProviderIsSeenInBothFinishes() {
+        for provider in LimitProvider.allCases {
+            let tint = provider.tints
+            XCTAssertGreaterThan(contrast(tint.dark, CardLook.ground), 4.5, provider.name)
+            XCTAssertGreaterThan(contrast(tint.light, CardLook.Light.ground), 4.5, provider.name)
+            XCTAssertGreaterThan(contrast(tint.light, CardLook.Light.onAccent), 4.5, provider.name)
+        }
+    }
+
     /// The line of the mark was off white on every card. On a light one it was not there.
     @MainActor func testTheLineOfNowIsSeenInBothFinishes() throws {
         for light in [false, true] {

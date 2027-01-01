@@ -1,14 +1,19 @@
 import SwiftUI
 
-private extension LimitProvider {
-    var tint:Color {
+extension LimitProvider {
+    /// The colour of its bars and of its sign. On a light card it is darker, so a bar is seen and a word on it is read.
+    var tints:(dark:Int,light:Int) {
         switch self {
-        case .codex:return Color.rgb(0xe47793)
-        case .claude:return Color.rgb(0xf6a47d)
-        case .cursor:return Color.rgb(0xb1a6ff)
-        case .copilot:return Color.rgb(0x73e9c6)
+        case .codex:return (0xe47793,0xb23a5e)
+        case .claude:return (0xf6a47d,0xa8501f)
+        case .cursor:return (0xb1a6ff,0x6351c4)
+        case .copilot:return (0x73e9c6,0x0e7a5f)
         }
     }
+}
+
+private extension LimitProvider {
+    var tint:Color {WorkInk.ink(tints.dark,tints.light)}
     var headline:String {
         switch self {
         case .codex:return orbitText("Codex limitlerin","Your Codex limits")
@@ -188,11 +193,11 @@ private struct ActiveLimitsFace:View {
                     Circle().fill(provider.tint.opacity(0.12))
                     Circle().strokeBorder(provider.tint.opacity(0.6),lineWidth:1.5)
                     if waiting {ProgressView().controlSize(.small)}
-                    else {Image(systemName:isWeb ? "safari":keychain ? "key.fill":"person.crop.circle.badge.checkmark").font(.system(size:26)).foregroundStyle(keychain ? Metrics.amber:provider.tint)}
+                    else {Image(systemName:isWeb ? "safari":keychain ? "key.fill":"person.crop.circle.badge.checkmark").font(.system(size:26)).foregroundStyle(keychain ? WorkInk.gold:provider.tint)}
                 }.frame(width:60,height:60).accessibilityHidden(true)
                 VStack(alignment:.leading,spacing:5) {
                     Text(label).font(.system(size:16,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.85)
-                    Text(detail).font(.system(size:12)).foregroundStyle(.white.opacity(0.83)).lineLimit(3).fixedSize(horizontal:false,vertical:true)
+                    Text(detail).font(.system(size:12)).foregroundStyle(WorkInk.gray).lineLimit(3).fixedSize(horizontal:false,vertical:true)
                 }
             }.frame(minHeight:78,maxHeight:.infinity)
             HStack(spacing:8) {
@@ -207,12 +212,12 @@ private struct ActiveLimitsFace:View {
                         Image(systemName:waiting ? "xmark":isWeb ? "arrow.up.right":"lock.fill")
                         Text(retry ?? title)
                     }.font(.system(size:12,weight:.bold)).frame(maxWidth:.infinity).frame(height:35)
-                        .foregroundStyle(Color.rgb(0x0A0C10)).background(provider.tint,in:Capsule())
+                        .foregroundStyle(WorkInk.black).background(provider.tint,in:Capsule())
                 }.disabled(retry != nil)
                 if !isWeb && !waiting {
                     Button {dashboard()} label:{
                         Label(orbitText("Web’de aç","Open web"),systemImage:"safari").font(.system(size:12,weight:.medium))
-                            .padding(.horizontal,14).frame(height:35).background(.white.opacity(0.10),in:Capsule())
+                            .padding(.horizontal,14).frame(height:35).background(WorkInk.plate,in:Capsule())
                     }
                 }
                 if needsTool {
@@ -286,7 +291,7 @@ struct LimitGauge: View {
         GeometryReader { geo in
             if let fraction {
                 Capsule().fill(WorkInk.white.opacity(0.16)).overlay(alignment: .leading) {
-                    Capsule().fill(Self.color(fraction, tint: tint, low: warm ? Color.rgb(0xff6b57) : Metrics.amber))
+                    Capsule().fill(Self.color(fraction, tint: tint, low: warm ? WorkInk.ember : WorkInk.gold))
                         .frame(width: geo.size.width * fraction)
                         .animation(reduced || !current ? nil : .easeOut(duration: 0.18), value: fraction)
                 }

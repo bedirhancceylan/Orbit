@@ -161,7 +161,8 @@ private struct ClockPulse<Content:View>:View {
 
 enum ClockInk {
     static var locale:Locale {OrbitFormat.current.locale}
-    private static func ink(_ dark:Int,_ light:Int)->Color {
+    /// A colour with a second value for the light finish.
+    static func ink(_ dark:Int,_ light:Int)->Color {
         Color(nsColor:NSColor(name:nil){appearance in
             let n=appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? dark:light
             return NSColor(srgbRed:CGFloat(n>>16)/255,green:CGFloat(n>>8&255)/255,blue:CGFloat(n&255)/255,alpha:1)
