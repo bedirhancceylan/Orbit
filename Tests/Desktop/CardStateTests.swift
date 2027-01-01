@@ -163,6 +163,28 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    /// Rain that falls now, rain that is still to come, and hours that name none as the calmest.
+    @MainActor func testRainStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func card(_ amounts: [Double?], from hour: Int = 10, selected: Int = 0) -> AnyView {
+            let hours = amounts.indices.map { String(format: "%02d:00", (hour + $0) % 24) }
+            return AnyView(InkSurface(state: .rain(hours, amounts, selected: selected, calm: RainCalm.hour(amounts))))
+        }
+        let wet: [Double?] = [1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0, 0, 0.4, 1.4, 0.2]
+        for english in [false, true] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish, region: Locale(identifier: "en_US"))
+            try export("rain-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Rain now", card(wet)),
+                ("Calmest hour chosen", card(wet, selected: 6)),
+                ("No dry hour, over midnight", card([22, 16, 13, 15, 18, 12.25, 18, 13, 12.5, 21, 60], from: 18)),
+                ("Dry now", card([0, 0, 0, 0.4, 1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0.2], selected: 4)),
+                ("An hour missing", card([1.2, 2, nil, 0, 0, 1, 2, 0, 0, 0, 0])),
+                ("Dry", card(Array(repeating: 0, count: 11)))
+            ])
+        }
+    }
+
     /// Nova from the first look to the end of a session, with and without a topic.
     @MainActor func testNovaTopicStates() throws {
         let previous = OrbitLanguage.snapshot
@@ -275,10 +297,10 @@ final class CardStateTests: XCTestCase {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         let base = StudyWeekCard.sample
-        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
+        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, on day: Date? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
             var archive = base.archive
             change(&archive)
-            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, showsHours: hours))
+            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, selection: day, showsHours: hours))
         }
         let today = base.archive.calendar.startOfDay(for: base.now)
         /// Everything the week holds, renamed. Nil keeps the time without a topic.
@@ -296,6 +318,15 @@ final class CardStateTests: XCTestCase {
                 archive.sessions[id] = FocusEntry(id: id, widget: id, label: name, started: start, spans: [.init(start: start, end: start + 1140)], completed: true)
             }
         }
+        func ago(_ days: Int) -> Date { base.archive.calendar.date(byAdding: .day, value: -days, to: today)! }
+        /// The week of a new user: one long day, nothing else, and two days to come.
+        let friday = base.archive.calendar.date(byAdding: .day, value: -2, to: base.now)!
+        func single(_ archive: inout FocusArchive) {
+            let id = UUID(), start = ago(4) + 10 * 3600
+            archive = FocusArchive(timeZone: "GMT")
+            archive.ledger = StudyLedger(since: ago(3))
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: "", started: start, spans: [.init(start: start, end: start + 18480)], completed: true)
+        }
         for english in [false, true] {
             OrbitLanguage.english = english
             try export("study-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.square.size, [
@@ -305,7 +336,9 @@ final class CardStateTests: XCTestCase {
                 ("One topic chosen", card(chosen: StudyTopic.id("CS 310"))), ("Hours, one topic chosen", card(true, chosen: StudyTopic.id("CS 301"))),
                 ("301, 310, 301", card { cut(&$0, into: ["CS 301", "CS 310", "CS 301"]) }),
                 ("Long names", card { cut(&$0, into: ["Diferansiyel denklemler ve uygulamaları", "", "Bilgisayar mimarisi laboratuvarı"]) }),
-                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) })
+                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) }),
+                ("Another day", card(on: ago(3))), ("One day of a week", card(now: friday, single)), ("An unknown day", card(now: friday, on: ago(6), single)),
+                ("A day to come", card(now: friday, on: today, single)), ("An empty week", card(on: ago(7))), ("Twelve hours", card { cut(&$0, into: (1...36).map { $0 < 20 ? "Diferansiyel" : "Mekanik" }); $0.goal = 600 })
             ])
         }
     }

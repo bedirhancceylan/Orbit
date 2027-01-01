@@ -41,7 +41,7 @@ struct NetworkTraceShape {
                 }
                 let line = NetworkTrace.path(now), old = NetworkTrace.path(then)
                 let live = sample.end == frame.now
-                return Curve(path: line.cgPath, before: old.cgPath, fill: area(now, line), fillBefore: area(then, old),
+                return Curve(path: line.cgPath, before: old.cgPath, fill: incoming ? area(now, line) : nil, fillBefore: incoming ? area(then, old) : nil,
                              incoming: incoming, idle: idle, ends: live && shift > 0 ? Self.ends(now, then) : [],
                              marked: live && plot.maxY - now[now.count - 1].y >= 3, single: now.count == 1, last: now[now.count - 1])
             }
@@ -88,8 +88,8 @@ struct NetworkTraceView: View {
 /// them and Core Animation moves it, at the pace of any display and without Orbit.
 struct NetworkTraceLayers: NSViewRepresentable {
     struct Look: Equatable {
-        let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor
-        let width: CGFloat, apart: Bool
+        let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor, core: NSColor, ink: NSColor
+        let compact: Bool, apart: Bool
     }
     let frame: NetworkTrafficFrame
     let look: Look
@@ -100,7 +100,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
 }
 
 @MainActor final class NetworkTraceHost: NSView {
-    private let grid = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
+    private let grid = CAShapeLayer(), knee = CAShapeLayer(), cut = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
     private var shown: (frame: NetworkTrafficFrame, look: NetworkTraceLayers.Look, size: CGSize)?
     private var pending: TimeInterval?
     override var isFlipped: Bool { true }
@@ -111,7 +111,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
         wantsLayer = true
         window30.masksToBounds = true
         window30.addSublayer(belt)
-        for part in [grid, window30, marks] { layer?.addSublayer(part) }
+        for part in [grid, knee, cut, window30, marks] { layer?.addSublayer(part) }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -150,10 +150,23 @@ struct NetworkTraceLayers: NSViewRepresentable {
         grid.lineWidth = 1
         grid.lineDashPattern = [1, 4]
         grid.contentsScale = scale
+        let compressed = NetworkForm.knee(frame.scale, plot: plot)
+        knee.path = compressed?.line.cgPath
+        knee.strokeColor = look.ink.withAlphaComponent(0.3).cgColor
+        knee.lineWidth = 1
+        knee.lineDashPattern = [3, 3]
+        knee.contentsScale = scale
+        cut.path = compressed?.cut.cgPath
+        cut.strokeColor = look.ink.withAlphaComponent(0.75).cgColor
+        cut.fillColor = nil
+        cut.lineWidth = NetworkForm.rim
+        cut.lineCap = .round
+        cut.contentsScale = scale
         // The line may be as wide as it is at both ends, nothing else leaves the plot.
-        window30.frame = CGRect(x: plot.minX - 1, y: 0, width: plot.width + 2, height: size.height)
+        let rim = NetworkForm.width(incoming: true, idle: false, compact: look.compact) / 2
+        window30.frame = CGRect(x: plot.minX - rim, y: 0, width: plot.width + 2 * rim, height: size.height)
         belt.removeAllAnimations()
-        belt.frame = CGRect(x: 1 - plot.minX, y: 0, width: size.width, height: size.height)
+        belt.frame = CGRect(x: rim - plot.minX, y: 0, width: size.width, height: size.height)
         belt.sublayers = nil
         marks.frame = CGRect(origin: .zero, size: size)
         marks.sublayers = nil
@@ -177,6 +190,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
         }
         for curve in shape.curves {
             let color = curve.idle ? look.idle : curve.incoming ? look.down : look.up
+            let width = NetworkForm.width(incoming: curve.incoming, idle: curve.idle, compact: look.compact)
             func dot(_ radius: CGFloat, in parent: CALayer) -> CALayer {
                 let dot = CALayer()
                 dot.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
@@ -187,12 +201,12 @@ struct NetworkTraceLayers: NSViewRepresentable {
                 parent.addSublayer(dot)
                 return dot
             }
-            if curve.single { _ = dot(look.width / 2, in: belt); continue }
+            if curve.single { _ = dot(width / 2, in: belt); continue }
             if let fill = curve.fill {
                 let fade = CAGradientLayer(), mask = CAShapeLayer()
                 // The newest piece starts to the right of the plot.
                 fade.frame = CGRect(x: 0, y: 0, width: plot.maxX, height: plot.maxY)
-                fade.colors = [color.withAlphaComponent(0.25 * color.alphaComponent).cgColor, color.withAlphaComponent(0.01 * color.alphaComponent).cgColor]
+                fade.colors = [color.withAlphaComponent(CGFloat(NetworkForm.fill) * color.alphaComponent).cgColor, color.withAlphaComponent(0.01 * color.alphaComponent).cgColor]
                 mask.path = fill
                 mask.contentsScale = scale
                 fade.mask = mask
@@ -203,7 +217,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
             line.path = curve.path
             line.fillColor = nil
             line.strokeColor = color.cgColor
-            line.lineWidth = look.width
+            line.lineWidth = width
             line.lineCap = .round
             line.lineJoin = .round
             line.contentsScale = scale
@@ -211,7 +225,12 @@ struct NetworkTraceLayers: NSViewRepresentable {
             belt.addSublayer(line)
             if shape.rescaled { move(line, "path", from: curve.before, to: curve.path) }
             if curve.marked {
-                let end = dot(2.8, in: marks)
+                let end = dot(NetworkForm.radius, in: marks)
+                if !curve.incoming {
+                    end.backgroundColor = look.core.cgColor
+                    end.borderColor = color.cgColor
+                    end.borderWidth = NetworkForm.rim
+                }
                 if !curve.ends.isEmpty { move(end, "position.y", from: nil, to: nil, steps: curve.ends) }
             }
         }

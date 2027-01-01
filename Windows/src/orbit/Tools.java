@@ -34,7 +34,7 @@ public final class Tools {
         group("Geliştirme","compare","*Metin karşılaştır","codec","*Metin kodlama","epoch","Unix zamanı","checksum","SHA-256 özeti");
         group("3B ve görsel","stars","Yıldızlar","moon","Ay evresi","cube","Dönen küp");
         group("Keyif","photo","*Fotoğraf");
-        group("Ders","rhythm","Çalışma ritmi");
+        group("Ders","rhythm","*Çalışma ritmi");
     }
     private static Info info(String kind) {
         Info info=entries.get(kind);

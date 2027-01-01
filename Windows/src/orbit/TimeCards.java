@@ -43,7 +43,7 @@ public final class TimeCards {
     }
     static boolean focusing(){return live.stream().anyMatch(m->m.running()&&m.studying());}
     static Rhythm.Goal goal(){return goal;}
-    static Rhythm.Week week(){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded);}
+    static Rhythm.Week week(LocalDate day){return Rhythm.week(history,live,ZoneId.systemDefault(),System.currentTimeMillis(),shielded,day,Ui.first());}
     static void privacy(boolean hidden){
         if(!SwingUtilities.isEventDispatchThread()){SwingUtilities.invokeLater(()->privacy(hidden));return;}
         if(shielded==hidden)return;
@@ -76,6 +76,16 @@ public final class TimeCards {
     static boolean editing(JComponent card){return card instanceof Card c && c.editor!=null;}
     public static void dispose(JComponent card) {
         if (card instanceof Card c) c.dispose();
+    }
+    /** What a study card keeps for now and then. Empty for the other clocks, which show all they have. */
+    static JPopupMenu more(JComponent card){
+        var menu=new JPopupMenu();
+        if(card instanceof Card c&&c.m.focus)for(int command:new int[]{Card.EDIT,Card.SKIP,Card.RESET}){
+            // Starting over stands apart, so nobody meets it by accident.
+            if(command==Card.RESET)menu.addSeparator();
+            menu.add(c.description(command)).addActionListener(e->c.action(command));
+        }
+        return menu;
     }
     static boolean silence(JComponent card) {
         if (!(card instanceof Card c) || !c.alarm.active()) return false;
@@ -127,7 +137,7 @@ public final class TimeCards {
             }
         }
         TimeEditor editor;
-        static final int TOGGLE=0,EDIT=1,RESET=2,HISTORY=3,SKIP=4,LAP=5,LAPS=6,TOPIC=7,PRESET=10;
+        static final int TOGGLE=0,EDIT=1,RESET=2,HISTORY=3,SKIP=4,LAP=5,LAPS=6,TOPIC=7,MORE=8,PRESET=10;
         Card(TimeModel model,Runnable changed,boolean preview) {
             m=model;this.changed=changed;this.preview=preview;
             setOpaque(false);
@@ -145,6 +155,8 @@ public final class TimeCards {
                 registerKeyboardAction(e->action(EDIT),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
                 registerKeyboardAction(e->action(TOPIC),KeyStroke.getKeyStroke("F2"),WHEN_FOCUSED);
             }
+            if(m.focus)for(String key:new String[]{"CONTEXT_MENU","shift F10"})
+                registerKeyboardAction(e->action(MORE),KeyStroke.getKeyStroke(key),WHEN_FOCUSED);
             addFocusListener(new FocusAdapter(){
                 public void focusGained(FocusEvent e){
                     if(e.getCause()==FocusEvent.Cause.TRAVERSAL_FORWARD||e.getCause()==FocusEvent.Cause.TRAVERSAL_BACKWARD)keyed=true;
@@ -233,7 +245,7 @@ public final class TimeCards {
             if(y<9||y>159||x<10||x>310)return false;
             if(onTopic(x,y))return true;
             if(Ink.active(this)&&!m.watch)return y>=104||x<=176&&y>=18;
-            return y>=111||x<=102&&y<98||x>=268||!m.watch&&y>=23&&y<=76;
+            return y>=111||x<=102&&y<98||x>=268&&!m.focus||!m.watch&&y>=23&&y<=76;
         }
         /** The place of the topic. Ring, time, icons and pills start outside it. */
         private boolean onTopic(int x,int y){
@@ -248,18 +260,18 @@ public final class TimeCards {
             if (Ink.active(this) && !m.watch) {
                 if(y<104)return EDIT;
                 if(x<104)return TOGGLE;
+                if(m.focus)return x<143?PRESET:x<176?PRESET+1:x<262?HISTORY:MORE;
                 if(x<136)return RESET;
                 if(x<167)return EDIT;
-                if(m.focus)return x<193?PRESET:x<219?PRESET+1:x<269?HISTORY:SKIP;
                 return PRESET+Math.min(4,(x-167)/27);
             }
             if (y>=111) {
                 if (m.watch) return x<109 ? LAP:x<205 ? LAPS:RESET;
-                if (m.focus) return x<83 ? PRESET:x<153 ? PRESET+1:x<249 ? HISTORY:SKIP;
+                if (m.focus) return x<83 ? PRESET:x<153 ? PRESET+1:x<249 ? HISTORY:MORE;
                 return PRESET+Math.max(0,Math.min(4,(x-13)/59));
             }
             if (x<104) return TOGGLE;
-            if (x>=268) return y<54 && !m.watch ? EDIT:RESET;
+            if (x>=268&&!m.focus) return y<54 && !m.watch ? EDIT:RESET;
             return m.watch ? TOGGLE:EDIT;
         }
         @Override public String getToolTipText(MouseEvent e) {
@@ -285,6 +297,7 @@ public final class TimeCards {
                 case LAPS->Ui.t("Tur sürelerini gör");
                 case HISTORY->Ui.t("Konuya göre günlük çalışma");
                 case SKIP->Ui.t("Sonraki aşamaya geç");
+                case MORE->Ui.t("Kart işlemleri");
                 default->cmd<PRESET?Ui.t("Hazır süreyi seç"):
                     (m.focus?(cmd==PRESET?"25/5":"50/10"):""+PRESETS[cmd-PRESET])+Ui.t(" dk");
             };
@@ -299,6 +312,10 @@ public final class TimeCards {
             if (cmd==TOPIC) {settings();editor.subject();return;}
             if (cmd==HISTORY) {showHistory();return;}
             if (cmd==LAPS) {showLaps();return;}
+            if (cmd==MORE) {
+                var menu=more(this);var size=menu.getPreferredSize();
+                menu.show(this,getWidth()-18-size.width,getHeight()-14);return;
+            }
             if(cmd>=PRESET && m.active()){
                 settings();editor.preset(m.focus?(cmd==PRESET?25:50):PRESETS[cmd-PRESET]);return;
             }
@@ -373,7 +390,7 @@ public final class TimeCards {
                 if (!m.watch) {
                     if (m.focus) topic(g,111,9,22,156,13,null);
                     else text(g,m.topic().isEmpty()?Ui.t("Zamanlayıcı"):m.topic(),113,24,160,13,false,MUTED);
-                    icon(g,290,29,true);icon(g,290,81,false);
+                    if(!m.focus){icon(g,290,29,true);icon(g,290,81,false);}
                 } else icon(g,290,55,false);
                 text(g,label,113,m.focus?86:83,160,14,false,alarm.active()?accent:MUTED);
                 if (m.focus) {
@@ -384,7 +401,7 @@ public final class TimeCards {
                     }
                     pill(g,15,66,"25/5",PRESET,m.duration(0)==1500000 && m.duration(1)==300000);
                     pill(g,85,66,"50/10",PRESET+1,m.duration(0)==3000000 && m.duration(1)==600000);
-                    pill(g,155,92,Ui.t("Günlük"),HISTORY,false);pill(g,251,55,Ui.t("Atla"),SKIP,false);
+                    pill(g,155,92,Ui.t("Günlük"),HISTORY,false);pill(g,251,55,"",MORE,false);dots(g,278.5,133);
                 } else if (m.watch) {
                     pill(g,15,92,Ui.t("Tur"),LAP,m.running());
                     pill(g,111,92,Ui.t("Turlar · ")+m.laps().size(),LAPS,false);
@@ -418,13 +435,15 @@ public final class TimeCards {
             else Ink.dial(g,243,62,fraction);
             g.setColor(pressed==TOGGLE?tint.darker():tint);g.fillRoundRect(17,113,86,36,36,36);
             text(g,alarm.active()?Ui.t("Sustur"):m.running() || preview?Ui.t("Duraklat"):m.active()?Ui.t("Devam et"):Ui.t("Başlat"),20,136,80,14,true,Ink.black);
-            icon(g,120,131,false);icon(g,151,131,true);
             if(m.focus) {
-                text(g,"25",167,136,26,14,true,m.duration(0)==1500000?tint:WHITE);
-                text(g,"50",193,136,26,14,true,m.duration(0)==3000000?tint:WHITE);
-                text(g,Ui.t("Geçmiş"),219,136,50,12,true,WHITE);
-                text(g,Ui.t("Atla"),269,136,34,12,true,WHITE);
-            } else for(int i=0;i<5;i++)text(g,""+PRESETS[i],167+i*27,136,27,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
+                text(g,"25",112,136,30,15,true,m.duration(0)==1500000?tint:WHITE);
+                text(g,"50",144,136,30,15,true,m.duration(0)==3000000?tint:WHITE);
+                text(g,Ui.t("Geçmiş"),182,136,76,14,true,WHITE);
+                g.setColor(new Color(255,255,255,pressed==MORE?90:hover==MORE?54:18));g.fillRoundRect(266,113,36,36,36,36);dots(g,284,131);
+                return;
+            }
+            icon(g,120,131,false);icon(g,151,131,true);
+            for(int i=0;i<5;i++)text(g,""+PRESETS[i],167+i*27,136,27,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
         }
         /** What the time is for, or the break that is running. The shape says that it can be pressed. */
         private void topic(Graphics2D g,int x,int y,int height,int most,int size,Color rest){
@@ -470,6 +489,9 @@ public final class TimeCards {
                 int size=11;
                 g.fillPolygon(new int[]{x-size+3,x-size+3,x+size+3},new int[]{y-size-1,y+size+1,y},3);
             }
+        }
+        private static void dots(Graphics2D g,double x,double y){
+            g.setColor(WHITE);for(int i=-1;i<=1;i++)g.fill(new Ellipse2D.Double(x+6*i-1.9,y-1.9,3.8,3.8));
         }
         void icon(Graphics2D g,int x,int y,boolean edit) {
             g.setColor(new Color(255,255,255,pressed==(edit?EDIT:RESET)?90:hover==(edit?EDIT:RESET)?54:18));

@@ -88,6 +88,50 @@ extension CardStateTests {
         }
     }
 
+    @MainActor func testShelfCheckStates() throws {
+        try eachLanguage { ending in
+            let report = orbitText("Rapor.pdf", "Report.pdf"), annex = orbitText("Ek A.pdf", "Annex A.pdf"), poster = "Poster.pdf"
+            let long = orbitText("Diferansiyel denklemler dönem sonu proje raporu son hali 2026.pdf", "Differential equations end of term project report final 2026.pdf")
+            func facts(_ name: String, _ state: ShelfFacts.State = .read, size: Int64 = 1_200_000, inside: ShelfInside = .known(["pdf"])) -> ShelfFacts {
+                ShelfFacts(state: state, ending: ShelfRules.ending((name as NSString).pathExtension), size: size, inside: inside)
+            }
+            @MainActor func face(_ files: [(String, ShelfFacts)], _ rules: ShelfRules?, light: Bool = false, narrowed: Bool = false, _ change: (FileList) -> Void = { _ in }) -> AnyView {
+                let tile = fileTile(.dropZone, files.map { "/Ders/" + $0.0 }, light: light)
+                tile.shelfRules = rules
+                let list = FileList(tile, room: ShelfBoards.perPage)
+                change(list)
+                return fileCard(tile, ShelfTile(tile: tile, list: list, facts: Dictionary(uniqueKeysWithValues: files.map { ("/Ders/" + $0.0, $0.1) }), narrowed: narrowed))
+            }
+            let three = ShelfRules(formats: ["pdf"], count: 3, limit: 10_000_000)
+            let good = [report, annex, poster].map { ($0, facts($0)) }, big = [good[0], good[1], (poster, facts(poster, size: 24_300_000))]
+            let mixed = [(long, facts(long, inside: .text)), ("2 " + long, facts(long)), ("Atlas.xlsx", facts("Atlas.xlsx", size: 812_400_000)),
+                         (orbitText("Boş.pdf", "Empty.pdf"), facts(report, size: 0, inside: .nothing)), (orbitText("Kapak.pdf", "Cover.pdf"), facts(report, .missing)),
+                         (orbitText("Ölçüm.pdf", "Data.pdf"), facts(report, .unreadable))]
+            let many = (1...24).map { number -> (String, ShelfFacts) in
+                let name = orbitText("Ödev", "Homework") + " \(number)" + (number == 6 ? ".docx" : ".pdf")
+                return (name, facts(name, number == 17 ? .missing : .read, size: number == 2 ? 812_400_000 : 1_200_000, inside: number == 11 ? .text : .known(["pdf"])))
+            }
+            let all = ShelfRules(formats: ["pdf", "docx", "xlsx", "pptx"], count: 22, limit: 250_000_000)
+            let empty = fileTile(.dropZone)
+            empty.shelfRules = three
+            try export("files-shelf-check" + ending, columns: 4, cell: bigCell, [
+                ("No rules", face(big, nil)), ("All pass", face(good, three)), ("One too big", face(big, three)), ("One too big, light", face(big, three, light: true)),
+                ("Long names, mixed", face(mixed, ShelfRules(formats: ["pdf"], count: 6, limit: 250_000_000))),
+                ("24", face(many, ShelfRules(formats: ["pdf"], count: 24, limit: 10_000_000))),
+                ("24, only the problems", face(many, ShelfRules(formats: ["pdf"], limit: 10_000_000), narrowed: true)),
+                ("24, more remarks", face(many, all)), ("One missing", face(Array(good.prefix(2)), three)),
+                ("Not checked", face([good[0], (annex, facts(annex, .away)), (orbitText("Teslim", "Submission"), facts("", .folder))], ShelfRules(count: 3))),
+                ("Rules removed", face(big, nil) { $0.notice = .undo(orbitText("Teslim kuralları kaldırıldı", "Submission rules removed")) {} }),
+                ("Empty with rules", fileCard(empty, ShelfTile(tile: empty)))
+            ])
+            let panel = CGSize(width: 336, height: 280)
+            try export("files-shelf-rules" + ending, columns: 2, cell: panel, [
+                ("First", AnyView(ShelfRulesPanel(current: nil, save: { _ in }, close: {}).background(Color(white: 0.16)))),
+                ("Set", AnyView(ShelfRulesPanel(current: three, save: { _ in }, close: {}).background(Color(white: 0.16))))
+            ])
+        }
+    }
+
     @MainActor func testFolderStates() throws {
         let time = Date(timeIntervalSince1970: 1_798_714_800)
         try eachLanguage { ending in

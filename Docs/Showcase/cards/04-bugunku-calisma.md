@@ -2,30 +2,29 @@
 
 [Ink 01](../README.md#kartlar) · **macOS** · 320 × 320 pt
 
-<img width="320" src="../assets/cards/04-bugunku-calisma.png" alt="Pazar günü seçili. Sütunu CS 301 için turuncu, CS 310 için mor. Net ders 1 sa 35 dk, tüm sayaçlar 2 sa 5 dk.">
+<img width="320" src="../assets/cards/04-bugunku-calisma.png" alt="Bugün seçili. Büyük sayı 1 sa 35 dk, altında tüm sayaçlarla 2 sa 5 dk, sağda tamamlanan hedef halkası. Grafikte pazar gününün turuncu ve mor sütunu.">
 <img width="320" src="../assets/cards/04-bugunku-calisma-saatler.png" alt="Saatler görünümü. CS 301 saat 09’da, CS 310 saat 13’te çalışılmış. İnce çizgi şu anki saati gösteriyor.">
 
 *SwiftUI kartı, örnek veriler · [Önizleme kapsamı](../../Validation.md)*
 
-Pazartesiden pazara bir gün seç. Gün adına, tarihe veya sütuna tıklayabilir, sol ve sağ oklarla gün değiştirebilirsin. Çerçeve seçtiğin günü, ışıklı nokta bugünü gösterir. **Bugün** ile güncel haftaya dön.
+Kartı yukarıdan aşağı oku: **seçtiğin gün**, **haftası**, **konuları**.
 
-Örnekte pazar gününün turuncu ve mor bölümleri birlikte **1 sa 35 dk net dersi**, taralı bölüm diğer sayaçların eklediği **30 dakikayı** gösteriyor. **Tüm sayaçlar** toplamı 2 sa 5 dk. Taralı kısmın adı grafiğin altında **Diğer sayaçlar** olarak yazar. Çakışan süreler bir kez sayılır. **Eksik geçmiş** görürsen bilinen ders süresi görünür, bilinmeyen toplam çizgiyle gösterilir.
+- **Büyük sayı** seçtiğin günün net ders süresidir. Altındaki tek satır o gün için en önemli bilgiyi söyler. Örnekte gri kutucuk, Timer ve Pomodoro gibi diğer sayaçlarla birlikte toplamın **2 sa 5 dk** olduğunu gösteriyor. Çakışan süreler bir kez sayılır.
+- **Halka** günlük hedefindir. Tıkla ve hedefini seç. Hedef, kayıtlı sürelerini değiştirmez.
+- **Hafta** günleri, **Saatler** seçtiğin günün hangi saatlerinde çalıştığını gösterir. Oklar haftalar arasında gezer.
+- Bir güne tıkla veya sol ve sağ oku kullan. Açık renkli yuvarlak seçtiğin gündür, bugünün rengi mavidir. Başka bir gündeyken üstteki **Bugün** seni geri getirir.
+- Sütunun gri ucu diğer sayaçların eklediği süredir. Noktalı çizgi **Hedef**, ince çizgi yanında yazan süredir. İmleci bir sütunun üstüne getirince süresini okursun.
+- Grafiğin altındaki cümle haftanın toplamını ve günlük ortalamasını söyler. İmleci üstünde tutunca en verimli günün görünür. İlk kaydından önceki günler ortalamaya girmez.
 
-**Hafta** görünümü günleri, **Saatler** görünümü seçtiğin günün hangi saatlerinde çalıştığını gösterir. Haftanın solundaki **1 sa**, **2 sa** gibi değerler çizgilerin süresidir. Saatlerde dolu bir sütun tam bir saattir. İmleci bir sütunun üstüne getirince süresi yazar.
-
-Sağdaki halkaya tıklayıp **günlük hedef** belirle. Grafikte solunda **Hedef** yazan kesikli çizgi hedefini, halka seçtiğin günün ne kadarını tamamladığını gösterir. Hedef, kayıtlı sürelerini değiştirmez.
-
-Alttaki şeritte haftanın toplamı, günlük ortalaması ve en verimli günü var. İlk kaydından önceki günler ortalamaya girmez.
-
-**Geçmiş** ile o günün konularını ve oturumlarını incele. **Günü sıfırla** seçeneğini onayladığında yalnızca seçtiğin günün kart toplamları sıfırlanır. Oturumların geçmişte kalır. **Geri al** sonradan eklenen süreleri de korur. Konulu bir günde bu üç işlem sağ alttaki **⋯** menüsünde durur.
+**⋯** menüsünde günün geçmişi, hedef ve **Günü sıfırla** var. Sıfırlama yalnızca seçtiğin günün kart toplamlarını temizler, oturumların geçmişte kalır. **Geri al** hemen büyük sayının altında durur ve sonradan eklenen süreleri de korur.
 
 ## Günler konularının rengine ayrılır
 
 [Nova](boslugum.md#konu)’da veya [Ders Odak](02-ders-odak.md)’ta ne çalıştığını yazarsan o günün sütunu bölünür. Örneğin gün içinde CS 301, sonra CS 310 ve yeniden CS 301 çalıştın. Sütun aşağıdan yukarı aynı sırayla üç parça olur, birinci ile üçüncü parça aynı renktedir. Ad vermediğin süre mavi kalır.
 
-<img width="320" src="../assets/cards/04-bugunku-calisma-konu.png" alt="CS 310 seçili. Haftada yalnızca mor bölümler parlak. Şerit CS 310 için 3 sa 20 dk, günlük 28 dk ve en verimli gün çarşamba 47 dk gösteriyor.">
+<img width="320" src="../assets/cards/04-bugunku-calisma-konu.png" alt="CS 310 seçili. Haftada yalnızca mor bölümler parlak. Grafiğin altında CS 310 için 3 sa 20 dk ve günde 28 dk yazıyor.">
 
-- Seçtiğin günün konuları altta adı ve süresiyle yazar. Birine tıkla: o konu bütün haftada öne çıkar, şerit yalnızca onun toplamını, ortalamasını ve en verimli gününü gösterir. Yeniden tıklayınca hepsi geri gelir.
+- Seçtiğin günün konuları altta adı ve süresiyle yazar. Birine tıkla: o konu bütün haftada öne çıkar, grafiğin altındaki cümle yalnızca onun toplamını ve ortalamasını söyler. Yeniden tıklayınca hepsi geri gelir.
 - İmleci bir parçanın üstüne getirince konuyu, süresini ve saat aralığını okursun.
 - **CS 301** ile **CS301** iki ayrı konudur ve ayrı renk alır. Büyük ve küçük harf fark etmez.
 
@@ -35,7 +34,9 @@ Alttaki şeritte haftanın toplamı, günlük ortalaması ve en verimli günü v
 
 [Still image](../assets/cards/04-bugunku-calisma-en.png) · [Hours](../assets/cards/04-bugunku-calisma-saatler-en.png) · [One topic](../assets/cards/04-bugunku-calisma-konu-en.png)
 
-Pick a day from Monday to Sunday, or switch to **Hours** to see when you worked. Click the ring to set a **daily goal**. The strip shows the total, the daily average and the best day of the week. The values on the left belong to the lines behind the bars, and the dashed line named **Goal** is your goal. The striped section, **Other timers** below the chart, adds only the extra time from other timers. On Sunday, 95 minutes of study and 30 additional minutes make 2 hours and 5 minutes in all. **Reset day** affects only that day’s card totals. Your sessions stay in **History**. **Undo** keeps any time added since the reset.
+Read the card from top to bottom: **the day you chose**, **its week**, **its topics**. The large number is the study time of that day. The line below it says what matters most about the day, for example the total with all other timers. Click the ring to set a **daily goal**. **Week** shows the days, **Hours** shows when you worked, and the arrows move between weeks. The grey end of a bar is time from other timers, the dotted line is your **Goal**. One sentence below the chart gives the total of the week and the average of a day. Rest the pointer on it to see your best day.
+
+The **⋯** menu opens the history of the day, the goal and **Reset day**. A reset clears only that day’s card totals. Your sessions stay in **History**. **Undo** stands right below the large number and keeps any time added since.
 
 Say what you work on in [Nova](boslugum.md#konu) or Study Focus and the day splits into its topics. CS 301, then CS 310, then CS 301 again makes three parts in that order, the first and the last in the same color. Time without a topic stays blue. Click a topic below the chart to keep it bright in the whole week. “CS 301” and “CS301” are two topics, capital letters make no difference.
 

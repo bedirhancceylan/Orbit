@@ -27,7 +27,7 @@ Donanım kayıtlarındaki özellikler işletim sistemi ve modele göre değişir
 
 ## Ağ etkinliği
 
-Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Turkuaz çizgi alınan, mor çizgi gönderilen veriyi gösterir. Erişilebilirlik ayarlarında **Renk kullanmadan ayırt et** açıksa mor çizgi kesikli olur. [Ink 01 kartında](Showcase/cards/12-ag-etkinligi.md) iki yön aynı anda kbps veya Mbps kullanır. Klasik kart ve bağımsız araç saniyedeki bayt miktarını gösterir. Örneğin 1 MB/s, 8 Mbps’ye karşılık gelir.
+Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Alınan veri kalın turkuaz çizgidir, altı doludur ve dolu bir noktayla biter. Gönderilen veri ince mor çizgidir, altı boştur ve bir halkayla biter. Böylece iki yön gri ekranda da ayrılır. Erişilebilirlik ayarlarında **Renk kullanmadan ayırt et** açıksa mor çizgi ayrıca kesikli olur. [Ink 01 kartında](Showcase/cards/12-ag-etkinligi.md) iki yön aynı anda kbps veya Mbps kullanır. Klasik kart ve bağımsız araç saniyedeki bayt miktarını gösterir. Örneğin 1 MB/s, 8 Mbps’ye karşılık gelir.
 
 **Ağ özeti** kartında adresin üzerine gelince kopyalama düğmesi belirir. Adres yalnızca sen kopyaladığında panoya yazılır.
 

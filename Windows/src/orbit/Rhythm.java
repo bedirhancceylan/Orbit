@@ -8,9 +8,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.*;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
-/** Local-only rolling week. Rows are actual focus intervals, not timers, breaks or estimates. */
+/** Local-only weeks. Rows are actual focus intervals, not timers, breaks or estimates. */
 final class Rhythm {
     record Span(long from,long to,String topic){
         long duration(){return to-from;}
@@ -35,29 +36,61 @@ final class Rhythm {
         }
     }
     enum Status { READY, EMPTY, UNREADABLE, LOCKED }
-    record Week(Status status,ZoneId zone,List<Day> days,StudyTopics.Palette colors){
-        Week(Status status,ZoneId zone,List<Day> days){
-            this(status,zone,days,new StudyTopics.Palette(days.stream().flatMap(d->d.spans().stream()).toList()));
+    /** What a week adds up to. Days before the first record are not counted as days without work. */
+    record Total(long net,long average){}
+    /** Seven days in a row. The present day can lie outside of them. */
+    record Week(Status status,ZoneId zone,LocalDate now,List<Day> days,StudyTopics.Palette colors){
+        Week(Status status,ZoneId zone,LocalDate now,List<Day> days){
+            this(status,zone,now,days,new StudyTopics.Palette(days.stream().flatMap(d->d.spans().stream()).toList()));
         }
-        Day today(){return days.get(6);}
+        /** Null for a day outside of this week. */
+        Day day(LocalDate date){
+            for(var day:days)if(day.date().equals(date))return day;
+            return null;
+        }
+        Day today(){return day(now);}
+        boolean coming(Day day){return day.date().isAfter(now);}
+        /** The same figures for one topic. Null stands for everything. The average is negative without a day to count. */
+        Total total(String id){
+            long net=0;int counted=0;
+            for(var day:days){
+                if(day.known())counted++;
+                for(var piece:day.pieces())if(id==null||StudyTopics.id(piece.topic()).equals(id))net+=piece.net();
+            }
+            return new Total(net,counted==0?-1:net/counted);
+        }
     }
-    static Week week(TimeHistory history,Collection<TimeModel> live,ZoneId zone,long now,boolean locked){
-        if(locked)return new Week(Status.LOCKED,zone,List.of());
-        if(history.warning())return new Week(Status.UNREADABLE,zone,List.of());
-        LocalDate today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
-        long weekStart=today.minusDays(6).atStartOfDay(zone).toInstant().toEpochMilli();
-        var entries=entries(history,live,weekStart,now);
-        long first=Math.min(history.earliest(),entries.isEmpty()?Long.MAX_VALUE:entries.get(0).from());
-        if(first>=now)return new Week(Status.EMPTY,zone,List.of());
+    /** The week that holds a day. Without one it is the present week, and no later week is ever shown. */
+    static Week week(TimeHistory history,Collection<TimeModel> live,ZoneId zone,long now,boolean locked,LocalDate day,DayOfWeek opening){
+        LocalDate today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate(),present=opening(today,opening);
+        LocalDate first=day==null||day.isAfter(present)?present:opening(day,opening);
+        if(locked)return new Week(Status.LOCKED,zone,today,List.of());
+        if(history.warning())return new Week(Status.UNREADABLE,zone,today,List.of());
+        long start=first.atStartOfDay(zone).toInstant().toEpochMilli();
+        var entries=entries(history,live,start,now);
+        long earliest=Math.min(history.earliest(),entries.isEmpty()?Long.MAX_VALUE:entries.get(0).from());
         var days=new ArrayList<Day>(7);
-        long start=weekStart;
-        for(int i=6;i>=0;i--){
-            LocalDate date=today.minusDays(i);
-            long end=Math.min(now,date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli());
-            days.add(cut(date,first<end || i==0,start,end,entries));
-            start=end;
+        for(int i=0;i<7;i++){
+            LocalDate date=first.plusDays(i);
+            long next=date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),end=Math.min(now,next);
+            days.add(cut(date,!date.isAfter(today)&&(earliest<end||date.equals(today)),start,end,entries));
+            start=next;
         }
-        return new Week(Status.READY,zone,List.copyOf(days),history.palette(live,now));
+        return new Week(earliest<now?Status.READY:Status.EMPTY,zone,today,List.copyOf(days),history.palette(live,now));
+    }
+    static LocalDate opening(LocalDate day,DayOfWeek first){return day.with(TemporalAdjusters.previousOrSame(first));}
+    /** One hour of the clock on the wall. A day with a clock change has 23 or 25 of them. */
+    record Hour(long from,long to,List<StudyTopics.Piece> pieces){
+        long net(){return pieces.stream().mapToLong(StudyTopics.Piece::net).sum();}
+    }
+    static List<Hour> hours(Day day,ZoneId zone){
+        var hours=new ArrayList<Hour>();
+        long end=day.date().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        for(long from=day.date().atStartOfDay(zone).toInstant().toEpochMilli();from<end;from+=3_600_000L){
+            long to=Math.min(end,from+3_600_000L);
+            hours.add(new Hour(from,to,StudyTopics.pieces(day.spans(),from,to)));
+        }
+        return hours;
     }
     /** Any single day, with the same intervals and the same net time as in the week. */
     static Day day(TimeHistory history,Collection<TimeModel> live,ZoneId zone,LocalDate date,long now){
@@ -99,6 +132,8 @@ final class Rhythm {
         record Snapshot(int minutes,boolean unreadable,long version){}
         enum Problem { EMPTY, WHOLE, MIN, MAX, NONE }
         private volatile Snapshot current=new Snapshot(0,false,0);
+        /** Only for a picture. It has no file and can never be saved. */
+        static Goal sample(int minutes){var goal=new Goal(null);goal.current=new Snapshot(minutes,false,0);return goal;}
         Goal(Path home){
             file=home==null?null:home.resolve("focus-goal.txt");
             if(file==null)return;

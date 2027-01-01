@@ -156,6 +156,8 @@ final class TaskList {
             JButton choose=button("Odaklan",()->choose(index));
             Ui.tip(choose,"Odaklan");choose.setFont(font(12));choose.setVisible(!checked);focusActions.add(choose);
             choose.getAccessibleContext().setAccessibleDescription(title);
+            // The task has the plate. What can be done with it stands beside it without a second one.
+            choose.setBackground(new Color(0,0,0,0));choose.setBorder(BorderFactory.createEmptyBorder(5,5,5,3));
             var actions=panel(new BorderLayout(3,0));actions.add(choose);actions.add(remove,BorderLayout.EAST);
             list.append(row(open,actions));
         }

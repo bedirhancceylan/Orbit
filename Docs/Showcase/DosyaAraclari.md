@@ -2,19 +2,19 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/kart-gorunumu-m087.webp" width="320" alt="Göl manzarası 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor. Üstte 1200 px ve PNG seçili.">
+<img src="assets/screens/kart-gorunumu-m087.webp" width="320" alt="Göl manzarası 2400 × 1800 pikselden 1200 × 900 piksele küçültülüyor. Altta 1200 px ve PNG seçili.">
 
 *Orbit’in macOS kartı · Örnek veriler.*
 
 ## Görseli paylaşmak için küçült
 
-1. **Dosya araçları** kartında **Yeniden boyutlandır**’ı seç. Görseli karta bırak veya **Dosya seç**’e tıkla.
-2. **Kenar** menüsünden **1200 px**’i seç. Örnekteki 2400 × 1800 piksellik görsel, oranı korunarak 1200 × 900 piksele iner.
-3. Önizlemeyi ve çıktı boyutlarını kontrol et. **Yeni kaydet…** ile farklı bir dosya adı seç. Kart kaynak dosyanın ya da mevcut bir dosyanın üzerine yazmaz.
+1. Kartın başlığı ne yapacağını söyler. **Dosya araçları** kartında başlığa tıklayıp **Yeniden boyutlandır**’ı seç. Görseli karta bırak veya sağ alttaki **Dosya seç**’e tıkla.
+2. Sol alttaki boyut menüsünden **1200 px**’i seç. Örnekteki 2400 × 1800 piksellik görsel, oranı korunarak 1200 × 900 piksele iner.
+3. Önizlemeyi ve altındaki eski ve yeni boyutu kontrol et. **Kaydet…** ile yeni bir dosya adı seç. Kart kaynak dosyanın ya da mevcut bir dosyanın üzerine yazmaz.
 
 ## Bir PDF sayfasını dışa aktar
 
-**PDF sayfası**’nı seç ve açılabilen bir PDF ekle. Örneğin üç sayfalık belgenin ikinci sayfasına geç. Önizlemede doğru sayfayı gördüğünde **Yeni kaydet…**’i seç. Yalnızca o sayfanın görseli kaydedilir.
+**PDF sayfası**’nı seç ve açılabilen bir PDF ekle. Önizlemenin altındaki oklarla örneğin üç sayfalık belgenin ikinci sayfasına geç. Doğru sayfayı gördüğünde **Kaydet…**’i seç. Yalnızca o sayfanın görseli kaydedilir.
 
 ## Diğer işlemler
 

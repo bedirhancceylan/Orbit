@@ -58,6 +58,35 @@ final class SystemWidgetTests: XCTestCase {
         XCTAssertEqual(heard, [second, .pause, .task(task.id, done: !task.done)])
     }
 
+    /// The cards are covered while the disk is full. The widgets cannot show the cover, so they show nothing.
+    @MainActor func testAFullDiskNeverKeepsPrivateWidgetsInSight() throws {
+        let place = folder()
+        defer { try? FileManager.default.removeItem(at: place) }
+        var drawn: [SystemWidget] = []
+        let bridge = WidgetBridge(folder: place) { drawn.append($0) }
+        let open = WidgetFeed.sample(.now)
+        bridge.publish(open)
+        drawn = []
+        bridge.store = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+        var other = open
+        other.tasks[1].done = true
+        bridge.publish(other)
+        XCTAssertEqual(drawn, [])
+        XCTAssertEqual(WidgetFeed.read(try Data(contentsOf: bridge.file)), open, "An open state only waits for the disk")
+        var covered = open
+        covered.cover([.tasks])
+        bridge.publish(covered)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: bridge.file.path))
+        XCTAssertEqual(drawn, SystemWidget.allCases)
+        XCTAssertEqual(bridge.uncovered, open, "Its readings come back with the disk")
+        drawn = []
+        bridge.publish(covered)
+        XCTAssertEqual(drawn, [], "Nothing is drawn again and again")
+        bridge.store = { try $0.write(to: $1, options: .atomic) }
+        bridge.publish(covered)
+        XCTAssertEqual(WidgetFeed.read(try Data(contentsOf: bridge.file)), covered)
+    }
+
     /// The question whether Orbit runs, and its goodbye.
     @MainActor func testOrbitAnswersWhileItRunsAndSaysGoodbye() throws {
         let place = folder()

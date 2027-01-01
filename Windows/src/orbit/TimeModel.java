@@ -451,7 +451,8 @@ final class TimeHistory {
     // or a stale workspace snapshot. Never append a second logged interval.
     private boolean reconcile(){
         var disk=new TimeHistory(path.getParent());
-        if(disk.unreadable())return false;
+        // One line that nobody can read must not hold back the time studied since.
+        if(disk.blocked)return false;
         for(Entry entry:disk.entries.values()){
             if(pending.contains(entry.id())){
                 if(!sameInterval(entries.get(entry.id()),entry))return false;

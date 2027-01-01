@@ -91,7 +91,7 @@ public final class StudyTopicsTest {
         log(history,at(-1,23,50),20,"Gece");log(history,at(0,8,0),30,"A");log(history,at(0,8,20),30,"B");
         byte[] file=Files.readAllBytes(home.resolve("focus-history.tsv"));
         long now=at(0,8,45);
-        var week=Rhythm.week(history,List.of(),Z,now,false);
+        var week=RhythmTest.recent(history,List.of(),Z,now,false);
         same("CS 301="+60*MIN+" CS 310="+30*MIN+" cs 301="+45*MIN+" Gece="+10*MIN,order(week.days().get(5).pieces()),"the day in its order, cut at midnight");
         same("Gece="+10*MIN+" A="+30*MIN+" B="+15*MIN,order(week.today().pieces()),"after midnight, overlap once, cut now");
         for(int i=0;i<7;i++){
@@ -99,7 +99,7 @@ public final class StudyTopicsTest {
             same(day.net(),day.pieces().stream().mapToLong(StudyTopics.Piece::net).sum(),"pieces are the net time");
             if(day.known())same(day,Rhythm.day(history,List.of(),Z,day.date(),now),"the list and the chart agree");
         }
-        same(week.colors(),Rhythm.week(new TimeHistory(home),List.of(),Z,now,false).colors(),"same colours after a start");
+        same(week.colors(),RhythmTest.recent(new TimeHistory(home),List.of(),Z,now,false).colors(),"same colours after a start");
         same(List.of("B","A","Gece","cs 301","CS 310"),history.recent(),"newest first, newest spelling");
         check(Arrays.equals(file,Files.readAllBytes(home.resolve("focus-history.tsv"))),"labels are only read");
     }
@@ -156,12 +156,12 @@ public final class StudyTopicsTest {
     private static void bars(){
         var parts=StudyTopics.pieces(List.of(span(0,40,"CS 301"),span(40,60,"CS 310"),span(60,100,"CS 301")),0,100);
         var colors=palette(0,40,"CS 301",40,60,"CS 310");
-        var up=canvas(20,100);var g=up.createGraphics();TopicInk.bar(g,parts,colors,0,0,20,100);g.dispose();
+        var up=canvas(20,100);var g=up.createGraphics();TopicInk.bar(g,parts,colors,null,0,0,20,100);g.dispose();
         near(HUES[0],up.getRGB(10,81),9,"first at the ground");near(HUES[1],up.getRGB(10,51),9,"then 310");near(HUES[0],up.getRGB(10,21),9,"301 again on top");
         var along=canvas(100,20);g=along.createGraphics();TopicInk.strip(g,parts,colors,0,0,100,20);g.dispose();
         near(HUES[0],along.getRGB(20,10),9,"first at the left");near(HUES[1],along.getRGB(51,10),9,"then 310, left to right");near(HUES[0],along.getRGB(81,10),9,"301 again at the right");
         // At four times the size, 1.5 px are exactly six clear pixels.
-        up=canvas(80,400);g=up.createGraphics();g.scale(4,4);TopicInk.bar(g,parts,colors,0,0,20,100);g.dispose();
+        up=canvas(80,400);g=up.createGraphics();g.scale(4,4);TopicInk.bar(g,parts,colors,null,0,0,20,100);g.dispose();
         along=canvas(400,80);var wide=along.createGraphics();wide.scale(4,4);TopicInk.strip(wide,parts,colors,0,0,100,20);wide.dispose();
         for(int border:new int[]{160,240}){
             int clear=0,open=0;
@@ -171,18 +171,18 @@ public final class StudyTopicsTest {
         along=canvas(100,20);g=along.createGraphics();TopicInk.strip(g,parts,colors,0,0,100,20);g.dispose();
         check(along.getRGB(0,0)>>>24<128&&along.getRGB(99,19)>>>24<128,"round ends");
         // Time without a topic: 98e2ff at the top of the bar, 43b5ff in its middle, 297ff5 at the ground.
-        var blue=canvas(20,100);g=blue.createGraphics();TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,100,"")),0,100),colors,0,0,20,100);g.dispose();
+        var blue=canvas(20,100);g=blue.createGraphics();TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,100,"")),0,100),colors,null,0,0,20,100);g.dispose();
         near(0x98e2ff,blue.getRGB(10,0),3,"top");near(0x43b5ff,blue.getRGB(10,50),3,"middle");near(0x297ff5,blue.getRGB(10,99),3,"ground");
         var mixed=canvas(20,100);g=mixed.createGraphics();
-        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,30,""),span(30,70,"CS 301"),span(70,100,"Odak")),0,100),colors,0,0,20,100);g.dispose();
+        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,30,""),span(30,70,"CS 301"),span(70,100,"Odak")),0,100),colors,null,0,0,20,100);g.dispose();
         for(int y:new int[]{5,25,75,95})near(blue.getRGB(10,y),mixed.getRGB(10,y),1,"one blue over the whole bar at "+y);
         var frame=canvas(20,100);g=frame.createGraphics();
-        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,100,"T8")),0,100),palette(crowd(16,MIN)),0,0,20,100);g.dispose();
+        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,100,"T8")),0,100),palette(crowd(16,MIN)),null,0,0,20,100);g.dispose();
         near(HUES[0],frame.getRGB(1,50),3,"frame of the ninth topic");
         check(Math.abs((frame.getRGB(10,50)>>>24)-77)<=2,"30 percent inside");
         // A moment that is thinner than a pixel must not stop the drawing.
         g=canvas(20,100).createGraphics();
-        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,1,"A"),span(1,DAY,"B")),0,DAY),palette(0,1,"A",1,DAY,"B"),0,80,20,63);g.dispose();
+        TopicInk.bar(g,StudyTopics.pieces(List.of(span(0,1,"A"),span(1,DAY,"B")),0,DAY),palette(0,1,"A",1,DAY,"B"),null,0,80,20,63);g.dispose();
     }
 
     /** Applies a change through the editor, as the card does. */
@@ -364,6 +364,7 @@ public final class StudyTopicsTest {
         var list=new ArrayList<String>();
         for(var child:root.getComponents()){
             if(child instanceof JLabel l&&l.getIcon() instanceof TopicInk.Dot dot)list.add(l.getText()+"="+dot.slot());
+            if(child instanceof JButton b&&b.getIcon() instanceof RhythmCard.Tag tag)list.add(tag.name()+"="+tag.slot());
             if(child instanceof Container c)list.addAll(marks(c));
         }
         return list;
@@ -380,15 +381,19 @@ public final class StudyTopicsTest {
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);String none=Ui.t("Sınıflandırılmamış"),min=Ui.t(" dk");
             var host=new Tools.Card("rhythm",new Properties(),()->{},false);
-            new RhythmCard(host,new Rhythm.Goal(null),()->Rhythm.week(history,List.of(),Z,now,false));
-            var shell=new Cards.Surface(host,0);shell.setSize(320,168);Cards.layout(shell);
+            var view=new RhythmCard(host,new Rhythm.Goal(null),day->RhythmTest.recent(history,List.of(),Z,now,false));
+            var shell=new Cards.Surface(host,0);shell.setSize(320,320);Cards.layout(shell);
             var column=(JButton)RhythmTest.find(shell,"day5");
-            String spoken=", CS 301 105"+min+", CS 310 30"+min+", "+none+" 15"+min;
-            check(column.getAccessibleContext().getAccessibleName().endsWith("150"+min+spoken)&&column.getToolTipText().endsWith(spoken),"names and durations of a bar "+column.getToolTipText());
+            String first="CS 301 "+StudyDay.amount(105*MIN),spoken=", "+first+", CS 310 30"+min+", "+none+" 15"+min;
+            check(column.getAccessibleContext().getAccessibleName().endsWith(StudyDay.amount(150*MIN)+spoken)&&column.getToolTipText().endsWith(spoken),"names and durations of a bar "+column.getToolTipText());
             var brief=column.createToolTip();
             same(List.of("CS 301=1","CS 310=0",none+"=-1"),marks(brief),"colours beside the names over a bar");
-            for(String part:List.of("CS 301 105"+min,"CS 310 30"+min,none+" 15"+min))check(words(brief).contains(part),"durations over a bar "+words(brief));
-            RhythmTest.click(shell,"day5");Cards.layout(shell);
+            for(String part:List.of(first,"CS 310 30"+min,none+" 15"+min))check(words(brief).contains(part),"durations over a bar "+words(brief));
+            RhythmTest.click(shell,"day5");
+            same(List.of("CS 301=1","CS 310=0"),marks(shell).subList(0,2),"colours of the labels of a day");
+            RhythmTest.click(shell,"topic cs 310");
+            check(marks(shell).contains(RhythmTest.said(shell,"total")+"=0"),"colour in the sentence of a topic "+marks(shell));
+            view.intervals();Cards.layout(shell);
             same(List.of("CS 301=1","CS 310=0","CS 301=1",none+"=-1"),marks(shell),"colours in the list of a day");
             host.dispose();
         }
@@ -397,48 +402,34 @@ public final class StudyTopicsTest {
     /** A note never leaves half a line of the list. */
     private static void notes(Path home)throws Exception{
         long day=at(-1,0,0),hour=60*MIN;
+        // A clock change and a goal above that day make the longest note.
+        var berlin=ZoneId.of("Europe/Berlin");
+        long from=LocalDate.of(2026,3,29).atStartOfDay(berlin).toInstant().toEpochMilli();
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);
-            for(int hours:new int[]{1,4,20}){
+            for(int hours:new int[]{1,4,20,23}){
+                boolean change=hours==23;
                 var history=new TimeHistory(home.resolve(mode+"-"+hours));
-                history.save(new TimeHistory.Entry("a",day,day+hours*hour,"CS 301"));history.save(new TimeHistory.Entry("b",day+hour/2,day+hours*hour+hour,"CS 310"));
-                history.save(new TimeHistory.Entry("c",day+hour*2/3,day+hours*hour+3*hour,"Fizik"));
+                if(change)for(int i=0;i<7;i++)history.save(new TimeHistory.Entry("e"+i,from+i*hour/2,from+(i+20)*hour,"K"+i));
+                else{
+                    history.save(new TimeHistory.Entry("a",day,day+hours*hour,"CS 301"));history.save(new TimeHistory.Entry("b",day+hour/2,day+hours*hour+hour,"CS 310"));
+                    history.save(new TimeHistory.Entry("c",day+hour*2/3,day+hours*hour+3*hour,"Fizik"));
+                }
+                var goal=new Rhythm.Goal(home);goal.save(1440);
                 var host=new Tools.Card("rhythm",new Properties(),()->{},false);
-                new RhythmCard(host,new Rhythm.Goal(null),()->Rhythm.week(history,List.of(),Z,at(0,20,0),false));
-                var shell=new Cards.Surface(host,0);shell.setSize(320,168);Cards.layout(shell);RhythmTest.click(shell,"day5");Cards.layout(shell);
+                var view=new RhythmCard(host,goal,shown->change?RhythmTest.recent(history,List.of(),berlin,from+30*hour,false):RhythmTest.recent(history,List.of(),Z,at(0,20,0),false));
+                var shell=new Cards.Surface(host,0);shell.setSize(320,320);Cards.layout(shell);RhythmTest.click(shell,"day5");view.intervals();Cards.layout(shell);
                 var rows=(JScrollPane)RhythmTest.find(shell,"rows");int row=((Container)rows.getViewport().getView()).getComponent(0).getHeight();
                 String where=hours+" h "+mode;
-                check(rows.getHeight()==2*row,"two whole rows, "+where+": "+rows.getHeight()+" with "+row);
+                check(rows.getHeight()==5*row,"whole rows, "+where+": "+rows.getHeight()+" with "+row);
                 var note=(JLabel)RhythmTest.find(shell,"adjustment");
-                check(note.getPreferredSize().width<=note.getWidth(),"the whole note, "+where);
-                for(String name:List.of("net","caption")){
-                    var word=RhythmTest.find(shell,name);
-                    check(!new Rectangle(word.getLocation(),new Dimension(word.getPreferredSize().width,word.getHeight())).intersects(note.getBounds()),"the note is free of "+name+", "+where);
-                }
-                check(note.getY()+note.getHeight()<=rows.getY(),"the note is above the list, "+where);
+                same(List.of(),CardWordsTest.look("rhythm",where,shell).faults(),"every word of the list, "+where);
+                for(String name:List.of("net","caption"))check(!RhythmTest.find(shell,name).getBounds().intersects(note.getBounds()),"the note is free of "+name+", "+where);
+                check(note.getY()+note.getHeight()<=rows.getY()&&rows.getY()+rows.getHeight()<=300,"the note is above the list, "+where);
                 host.dispose();
             }
         }
         Ui.activate(Ui.Mode.TR);
-        // A clock change and a goal above that day make a note that needs a line of its own.
-        var berlin=ZoneId.of("Europe/Berlin");var short23=LocalDate.of(2026,3,29);
-        long from=short23.atStartOfDay(berlin).toInstant().toEpochMilli();
-        var history=new TimeHistory(home);
-        for(int i=0;i<3;i++)history.save(new TimeHistory.Entry("e"+i,from+i*hour,from+(i+20)*hour,"K"+i));
-        var goal=new Rhythm.Goal(home);goal.save(1440);
-        var host=new Tools.Card("rhythm",new Properties(),()->{},false);
-        new RhythmCard(host,goal,()->Rhythm.week(history,List.of(),berlin,from+30*hour,false));
-        var shell=new Cards.Surface(host,0);shell.setSize(320,168);Cards.layout(shell);RhythmTest.click(shell,"day5");Cards.layout(shell);
-        var rows=(JScrollPane)RhythmTest.find(shell,"rows");var view=(Container)rows.getViewport().getView();
-        check(RhythmTest.find(shell,"adjustment").getY()+RhythmTest.find(shell,"adjustment").getHeight()<=rows.getY(),"a long note is above the list");
-        check(view.getComponent(0).getHeight()<rows.getHeight(),"one whole row");
-        var words=(Container)((Container)view.getComponent(1)).getComponent(0);
-        int name=SwingUtilities.convertPoint(words,0,words.getComponent(0).getY()+words.getComponent(0).getHeight(),view).y,times=SwingUtilities.convertPoint(words,0,words.getComponent(1).getY(),view).y;
-        check(name<=rows.getHeight()&&times>=rows.getHeight(),"the list ends between two lines: "+name+", "+rows.getHeight()+", "+times);
-        // The minutes stand on the line of the name, so nothing is drawn where the list ends.
-        var image=draw(shell,2);int edge=(rows.getY()+rows.getHeight())*2-1;
-        for(int x=rows.getX()*2;x<(rows.getX()+rows.getWidth()-14)*2;x++)near(image.getRGB(300,edge+4),image.getRGB(x,edge),12,"half a line at "+x);
-        host.dispose();
     }
     /** After 60 days the first colour is free again. The row and the editor show it before the start. */
     private static void previews(Path home){

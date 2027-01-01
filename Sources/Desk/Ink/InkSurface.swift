@@ -44,8 +44,8 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .timer:return .timer(left:876,total:1500,running:true,caption:orbitText("25 dk","25 min"),study:false,rest:false,canSet:false)
         case .battery:return .battery(0.74,charging:true,plugged:true)
         case .rain:
-            let samples=ForecastExamples.weather.hourlyRain
-            return .rain(samples.map(\.hour),samples.map(\.mm),selected:4)
+            let weather=ForecastExamples.weather,samples=weather.hourlyRain
+            return .rain(samples.map(\.hour),samples.map(\.mm),selected:4,calm:weather.calmHour)
         case .music:return MusicPresentation.inkSample
         case .study:return .timer(left:1500,total:1500,running:false,caption:orbitText("Serbest odak","Free focus"),study:true,rest:false,canSet:true)
         case .cpu:return .cpu(0.43,[0.89,0.34,0.2,0.51,0.35,0.62,0.5,0.39,0.69,0.22,0.78,0.12],"10,0 / 16 GB",0.625,frozen:false)
@@ -85,7 +85,7 @@ enum InkState {
     case today(InkDay)
     case timer(left:Double,total:Double,running:Bool,caption:String,study:Bool,rest:Bool,canSet:Bool)
     case battery(Double,charging:Bool,plugged:Bool)
-    case rain([String],[Double?],selected:Int)
+    case rain([String],[Double?],selected:Int,calm:Int?=nil)
     case music(String,String,playing:Bool,position:Double?,canSeek:Bool)
     case cpu(Double,[Double],String,Double?,frozen:Bool)
     /// Route with the time to leave, what is left until then, and the departure of the timetable or why it changed.
@@ -98,7 +98,7 @@ enum InkState {
         case let .timer(left,_,running,_,_,rest,_):return running && left>0 && !rest
         case let .music(_,_,playing,_,_):return playing
         case let .battery(value,charging,_):return charging && value<1
-        case let .rain(_,values,_):return values.contains{($0 ?? 0)>0}
+        case let .rain(_,values,_,_):return values.contains{($0 ?? 0)>0}
         // Discrete readings animate once on change and own no running clock.
         case .limits,.shuttle:return false
         default:return false
@@ -182,7 +182,7 @@ struct InkSurface: View {
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
                 } else {d.dial(left:left,fraction:fraction,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
-            case let .rain(_,values,selected):d.rain(values,selected:selected,highlight:!transitions)
+            case let .rain(_,values,selected,calm):d.rain(values,selected:selected,calm:calm,highlight:!transitions)
             case let .music(_,_,playing,position,_):
                 if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
                 d.waveform(position)
@@ -218,7 +218,7 @@ struct InkSurface: View {
                     .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                     .foregroundStyle(charging ? C.green:C.gray).frame(width:132,height:33)
                     .background(charging ? C.hex(0x102f20):C.hex(0x26282b),in:Capsule()).position(x:233,y:40)
-            case let .rain(hours,values,selected):rain(hours,values,selected)
+            case let .rain(hours,values,selected,calm):rain(hours,values,selected,calm)
             case let .music(title,artist,playing,position,canSeek):music(title,artist,playing,position,canSeek)
             case let .cpu(load,_,ram,_,frozen):
                 label("CPU",22,31,46,17,C.violet)
@@ -305,11 +305,12 @@ struct InkSurface: View {
             }
         }
     }
-    @ViewBuilder private func rain(_ labels:[String],_ values:[Double?],_ selected:Int)->some View {
+    @ViewBuilder private func rain(_ labels:[String],_ values:[Double?],_ selected:Int,_ calm:Int?)->some View {
         if labels.count==values.count,values.indices.contains(selected) {
             let time=ForecastLabels.clock(labels[selected])
             let amount=RainWindow.amount(values[selected])
             let summary=RainWindow.summary(hours:labels,amounts:values)
+            let line=calm.flatMap {values.indices.contains($0) ? RainCalm.line(labels[$0],values[$0]):nil}
             Image(systemName:"cloud.rain.fill").font(.system(size:24)).foregroundStyle(C.blue).position(x:34,y:24)
                 .accessibilityHidden(true)
             label(amount,58,22,114,24)
@@ -317,6 +318,14 @@ struct InkSurface: View {
             label(time,208,22,91,17,C.blue,.trailing)
             // A failed refresh keeps the hours and says from when they are.
             if let feed=forecastTile?.forecasts,!feed.error.isEmpty {label(RainWindow.failed(feed.stamp),18,47,284,12,C.gold)}
+            else if let calm,let line {
+                Button {action(.hour(calm))} label:{
+                    Text(line.text).font(.system(size:12,weight:.medium)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.92).frame(height:22).contentShape(Rectangle())
+                }.help(orbitText("Bu saati seç","Select this hour"))
+                    .accessibilityLabel(line.spoken)
+                    .widgetInput().frame(width:284,alignment:.leading).position(x:160,y:47)
+            }
             else {label(summary,18,47,284,12,C.white)}
             if forecastTile != nil,let source=URL(string:"https://open-meteo.com/") {
                 Link(destination:source) {
@@ -347,7 +356,7 @@ struct InkSurface: View {
                     action(.hour(max(0,min(values.count-1,next))));return .handled
                 }.accessibilityElement().accessibilityLabel(orbitText("Saatlik yağış","Hourly precipitation"))
                 .accessibilityValue([time,amount,strength?.name].compactMap{$0}.joined(separator:" · "))
-                .accessibilityHint(summary)
+                .accessibilityHint(line?.spoken ?? summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
                 .widgetInput().position(x:RainScale.left+RainScale.width/2,y:99)
         }

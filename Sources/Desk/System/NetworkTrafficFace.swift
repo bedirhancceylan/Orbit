@@ -21,7 +21,70 @@ struct NetworkColors {
     var background: Color { InkColor.hex(light ? 0xF5F6F8 : 0x090B10) }
     func trace(compact: Bool, apart: Bool) -> NetworkTraceLayers.Look {
         .init(down: NSColor(down), up: NSColor(up), idle: NSColor(secondary).withAlphaComponent(0.7),
-              grid: NSColor(text).withAlphaComponent(0.14), width: compact ? 1.75 : 2, apart: apart)
+              grid: NSColor(text).withAlphaComponent(0.14), core: NSColor(background),
+              ink: NSColor(text), compact: compact, apart: apart)
+    }
+}
+
+/// What tells the two ways apart besides their colours, on a grey screen and for people who
+/// see both hues alike. Received is a heavy line over a fill and ends in a disc, sent is a thin
+/// line without a fill and ends in a ring. Nothing repeats along a line, so nothing crawls
+/// or flickers while it moves.
+enum NetworkForm {
+    static func width(incoming: Bool, idle: Bool, compact: Bool) -> CGFloat {
+        if idle { return compact ? 1.75 : 2 }
+        return incoming ? (compact ? 2.25 : 2.5) : (compact ? 1.4 : 1.5)
+    }
+    /// The plot keeps three points around it, so a mark never leaves the picture.
+    static let radius: CGFloat = 3, rim: CGFloat = 1.3
+    static let fill = 0.34
+
+    static func mark(_ context: GraphicsContext, at point: CGPoint, incoming: Bool, color: Color, core: Color) {
+        func disc(_ radius: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius))
+        }
+        context.fill(disc(radius), with: .color(color))
+        if !incoming { context.fill(disc(radius - rim), with: .color(core)) }
+    }
+
+    /// Peaks above the knee of the scale are compressed. A thin line at that height and the
+    /// break of an axis beside it say so, in the same place for as long as it is true.
+    static func knee(_ scale: NetworkTrafficFrame.Scale, plot: CGRect) -> (line: Path, cut: Path)? {
+        guard let knee = scale.knee else { return nil }
+        let y = (plot.maxY - plot.height * scale.fraction(knee)).rounded(.down) + 0.5
+        var line = Path(), cut = Path()
+        line.move(to: .init(x: plot.minX + 11, y: y))
+        line.addLine(to: .init(x: plot.maxX, y: y))
+        for x in [plot.minX, plot.minX + 4] {
+            cut.move(to: .init(x: x, y: y + 3))
+            cut.addLine(to: .init(x: x + 3.5, y: y - 3))
+        }
+        return (line, cut)
+    }
+}
+
+extension NetworkTrafficFrame {
+    /// Says in words what the line across the plot means.
+    var kneeNote: String? {
+        scale.knee == nil ? nil : orbitText("Kesikli gri çizginin üstündeki tepeler sıkıştırıldı.", "Peaks above the dashed grey line are compressed.")
+    }
+}
+
+/// A short piece of one line with its end, next to its name.
+struct NetworkSample: View {
+    let incoming: Bool, compact: Bool, colors: NetworkColors
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
+
+    var body: some View {
+        Canvas { context, size in
+            let end = CGPoint(x: size.width - NetworkForm.radius, y: size.height / 2), color = incoming ? colors.down : colors.up
+            let width = NetworkForm.width(incoming: incoming, idle: false, compact: compact)
+            var line = Path()
+            line.move(to: .init(x: width / 2, y: end.y))
+            line.addLine(to: end)
+            context.stroke(line, with: .color(color), style: .init(lineWidth: width, lineCap: .round, dash: incoming || !apart ? [] : [4, 3]))
+            NetworkForm.mark(context, at: end, incoming: incoming, color: color, core: colors.background)
+        }.frame(width: 22, height: 6)
     }
 }
 
@@ -32,7 +95,6 @@ struct NetworkTrafficFace: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityReduceTransparency) private var solid
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
     @State private var showing = false
     @AppStorage("Orbit.Network.Minute") private var minute = false
 
@@ -56,6 +118,7 @@ struct NetworkTrafficFace: View {
         if interactive && frame.hasHistory {
             Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .help(shown.kneeNote ?? "")
                 .accessibilityLabel(label(pair))
                 .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                 .popover(isPresented: $showing) {
@@ -130,13 +193,7 @@ struct NetworkTrafficFace: View {
         return HStack(spacing: 5) {
             Image(systemName: incoming ? "arrow.down" : "arrow.up").fontWeight(.bold)
             Text(name)
-            if frame.last != nil {
-                Path { path in
-                    path.move(to: .init(x: 0, y: 3))
-                    path.addLine(to: .init(x: 18, y: 3))
-                }.stroke(style: .init(lineWidth: 1.7, lineCap: .round, dash: incoming || !apart ? [] : [4, 3]))
-                    .frame(width: 18, height: 6).padding(.leading, 2)
-            }
+            if frame.last != nil { NetworkSample(incoming: incoming, compact: compact, colors: colors).padding(.leading, 2) }
         }.font(.system(size: compact ? 12 : 13, weight: .semibold))
             .foregroundStyle(incoming ? colors.down : colors.up).lineLimit(1).minimumScaleFactor(0.85)
     }
@@ -308,7 +365,6 @@ struct NetworkHistory: View, Animatable {
     var body: some View {
         Canvas { context, size in
             let plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
-            let width: CGFloat = compact ? 1.75 : 2
             if active {
                 for i in 1...3 {
                     let x = plot.minX + plot.width * CGFloat(i) / 4
@@ -319,6 +375,10 @@ struct NetworkHistory: View, Animatable {
                                    style: .init(lineWidth: 1, dash: [1, 4]))
                 }
             }
+            if let knee = NetworkForm.knee(frame.scale, plot: plot) {
+                context.stroke(knee.line, with: .color(colors.text.opacity(0.3)), style: .init(lineWidth: 1, dash: [3, 3]))
+                context.stroke(knee.cut, with: .color(colors.text.opacity(0.75)), style: .init(lineWidth: NetworkForm.rim, lineCap: .round))
+            }
             for (run, idle) in runs {
                 for incoming in [true, false] where incoming || !idle {
                     let points = run.map {
@@ -326,27 +386,27 @@ struct NetworkHistory: View, Animatable {
                     }
                     guard let first = points.first, let last = points.last else { continue }
                     let color = idle ? colors.secondary.opacity(0.7) : (incoming ? colors.down : colors.up)
-                    func mark(radius: CGFloat) {
-                        let dot = CGRect(x: last.x - radius, y: last.y - radius, width: 2 * radius, height: 2 * radius)
-                        context.fill(Path(ellipseIn: dot), with: .color(color))
-                    }
+                    let width = NetworkForm.width(incoming: incoming, idle: idle, compact: compact)
                     if points.count == 1 {
-                        mark(radius: width / 2)
+                        let dot = CGRect(x: last.x - width / 2, y: last.y - width / 2, width: width, height: width)
+                        context.fill(Path(ellipseIn: dot), with: .color(color))
                         continue
                     }
                     let path = NetworkTrace.path(points)
-                    if points.contains(where: { plot.maxY - $0.y > 1 }) {
+                    if incoming, points.contains(where: { plot.maxY - $0.y > 1 }) {
                         var fill = path
                         fill.addLine(to: .init(x: last.x, y: plot.maxY))
                         fill.addLine(to: .init(x: first.x, y: plot.maxY))
                         fill.closeSubpath()
-                        let fade = Gradient(colors: [color.opacity(0.25), color.opacity(0.01)])
+                        let fade = Gradient(colors: [color.opacity(NetworkForm.fill), color.opacity(0.01)])
                         context.fill(fill, with: .linearGradient(fade, startPoint: .zero, endPoint: .init(x: 0, y: plot.maxY)))
                     }
                     context.stroke(path, with: .color(color),
                                    style: .init(lineWidth: width, lineCap: .round, lineJoin: .round,
                                                 dash: incoming || idle || !apart ? [] : [5, 4]))
-                    if plot.maxY - last.y >= 3 && run.last?.end == frame.now { mark(radius: 2.8) }
+                    if plot.maxY - last.y >= 3 && run.last?.end == frame.now {
+                        NetworkForm.mark(context, at: last, incoming: incoming, color: color, core: colors.background)
+                    }
                 }
             }
         }

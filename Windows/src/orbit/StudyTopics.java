@@ -68,6 +68,11 @@ final class StudyTopics {
         for(var part:pieces)sums.merge(id(part.topic()),new Share(part.topic(),part.net()),(a,b)->new Share(a.topic(),a.net()+b.net()));
         return List.copyOf(sums.values());
     }
+    /** What is worth a name. Empty while the time has no topic at all. */
+    static List<Share> labels(List<Piece> pieces){
+        var shares=shares(pieces);
+        return shares.stream().allMatch(share->share.topic()==null)?List.of():shares;
+    }
 
     /** A topic gets its colour the first time it is studied and keeps it. A new
      * topic takes the first colour that is free or whose topic has rested for two

@@ -650,6 +650,8 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var widgetRequest:(link:URL,moment:Date)?
     var sequence=0
     private var writerTicket:Int?
+    private var nextTry:DispatchWorkItem?
+    var retryPause=20.0
     @Published private(set) var saveIssue:LayoutFile.Problem?
     @Published private(set) var retryingSave=false
     var gapSaveSettled:Bool {
@@ -1343,6 +1345,14 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         retryingSave=true
         save()
     }
+    /// No change is saved while a problem stands. Access and free space come back without
+    /// a word, so what piled up must not wait for somebody to press a button.
+    private func tryAgainLater() {
+        nextTry?.cancel()
+        let work=DispatchWorkItem {[weak self] in self?.nextTry=nil;self?.retrySave()}
+        nextTry=work
+        DispatchQueue.main.asyncAfter(deadline:.now()+retryPause,execute:work)
+    }
     private var mayChoose:Bool {writable && hasStarted && !quitting && !discardOnQuit && writerTicket==nil && saveIssue == .conflict}
     /// After a conflict only the person knows which desk is the right one.
     /// This one keeps the desk on screen, the changed file stays as a copy.
@@ -1361,9 +1371,21 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         MainActor.assumeIsolated {closeSessions()}
         editing=nil
         saveIssue=nil;failure=nil
-        restore()
-        tick()
+        openAgain()
         return nil
+    }
+    /// Reads the file once more while Orbit runs. The menu bar, the shortcuts and the
+    /// alarms were made for the desk before, and the new one can have others.
+    func openAgain() {
+        guard !quitting,saveIssue==nil else{return}
+        restore()
+        if status != nil {
+            configureMainMenu()
+            setParked(catalogInMenuBar)
+        }
+        hotkeys.stop();coverKeys.stop()
+        registerShortcuts()
+        tick()
     }
     /// Only offered while the layout cannot be opened for editing.
     func useBackup(_ backup:LayoutFile.Backup)->LayoutFile.Problem? {
@@ -1372,8 +1394,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         catch {return error as? LayoutFile.Problem ?? .temporary}
         MainActor.assumeIsolated {closeSessions()}
         failure=nil
-        restore()
-        tick()
+        openAgain()
         return nil
     }
     private func finishWrite(_ issue:LayoutFile.Problem?) {
@@ -1388,7 +1409,9 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         if let issue {
             message=nil
             failure=issue.saveMessage
+            if issue.canRetry {tryAgainLater()}
         } else {
+            nextTry?.cancel();nextTry=nil
             if failure != nil {failure=nil}
             MainActor.assumeIsolated {refreshWidgets()}
         }
