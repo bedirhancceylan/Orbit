@@ -59,7 +59,7 @@ final class FileShelf {
             filter.getAccessibleContext().setAccessibleName(Ui.t("Rafta ara"));
             search.setText(filter.isVisible()?Ui.t("Kapat"):Ui.t("Ara"));refresh();
         });
-        listen(filter,this::refresh);
+        listen(filter,()->{rows.still();refresh();});
         var add=button("+ Ekle",()->{});
         add.addActionListener(e->{
             if(card.preview)return;
@@ -84,6 +84,7 @@ final class FileShelf {
                 dragExit.stop();drop(false);
                 try{
                     Object input=transfer.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                    rows.land(card,transfer.getDropLocation().getDropPoint());
                     if(input instanceof List<?> files)return append(files);
                 }catch(Exception ex){status.setText(Ui.t("Eklenemedi. Dosyayı seçerek ekle."));}
                 return false;
@@ -118,7 +119,7 @@ final class FileShelf {
         icons.again(back,null);
         if(n+added.size()>MAX){status.setText(Ui.t("Rafta en fazla 500 öğe olabilir."));return false;}
         if(added.isEmpty()){status.setText(Ui.t("Bu öğeler zaten rafta."));return false;}
-        items.add(added);filter.setText("");refresh();status.setText(added.size()+Ui.t(" öğe eklendi."));return true;
+        items.add(added);filter.setText("");refresh();rows.show(Integer.MAX_VALUE);status.setText(added.size()+Ui.t(" öğe eklendi."));return true;
     }
     void remove(int i){
         if(!items.remove(i))return;
@@ -178,7 +179,7 @@ final class FileShelf {
             var show=small("Klasör","Klasörde göster",()->launch(path,true));show.setForeground(faint);
             var remove=small("Kaldır","Raftan kaldır",()->remove(index));
             open.setPreferredSize(new Dimension(180,37));
-            rows.append(row(open,grid(1,2,show,remove)),index);
+            rows.append(row(open,grid(1,2,show,remove)),index,path);
         }
         if(count==0)rows.empty("Klasör","Dosya veya klasör bırak","Asıl dosyalar yerinde kalır.");
         else if(rows.count()==0)rows.empty("Ara","Eşleşen öğe yok","Adın bir bölümünü yaz.");

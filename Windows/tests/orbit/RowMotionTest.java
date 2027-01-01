@@ -1,0 +1,80 @@
+package orbit;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
+import static orbit.ToolsTest.check;
+
+/** Rows come as a wave, close the gap of one that goes, make room for one that comes back, and stand still for whoever wants that. */
+public final class RowMotionTest {
+    /** A desk without a screen. Everything on it believes that it can be seen. */
+    private static final class Desk extends JPanel{
+        Desk(JComponent card){super(null);setBackground(CardLook.GROUND);add(card);card.setSize(card.getPreferredSize());setSize(card.getSize());addNotify();validate();}
+        @Override public boolean isShowing(){return true;}
+    }
+    private static BufferedImage picture(Desk desk){
+        var image=new BufferedImage(desk.getWidth(),desk.getHeight(),BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();desk.print(g);g.dispose();return image;
+    }
+    /** The first line of a plate from a height on, seen near the left edge of the rows. */
+    private static List<Integer> plates(BufferedImage image,int top,int bottom){
+        var found=new ArrayList<Integer>();boolean on=false;
+        for(int y=top;y<bottom;y++){boolean plate=(image.getRGB(30,y)&0xff)>=(CardLook.RAISED.getBlue()+8)/2;if(plate&&!on)found.add(y);on=plate;}
+        return found;
+    }
+    private static Desk desk;
+    private static Tools.Card card;
+    private static RowList rows;
+    private static int top;
+    private static void open(String kind,Properties data,boolean preview){
+        card=(Tools.Card)Tools.create(kind,data,()->{},preview);desk=new Desk(card);rows=ToolsTest.find(card,RowList.class,null);
+        top=SwingUtilities.convertPoint(rows,0,0,desk).y-3;
+    }
+    private static List<Integer> plates(){return plates(picture(desk),top,top+170);}
+    private static JButton button(Component part,String name,int[] skip){
+        if(part instanceof JButton b&&name.equals(b.getAccessibleContext().getAccessibleName())&&skip[0]--==0)return b;
+        if(part instanceof Container box)for(var child:box.getComponents()){var found=button(child,name,skip);if(found!=null)return found;}
+        return null;
+    }
+    private static void press(String name,int which){button(card,name,new int[]{which}).doClick(0);}
+    private static Properties files(){
+        var data=new Properties();data.setProperty("item.size","3");for(int i=0;i<3;i++)data.setProperty("item."+i,new File("/orbit-"+i+".pdf").getAbsolutePath());return data;
+    }
+    private static void on(Runnable step)throws Exception{SwingUtilities.invokeAndWait(step);}
+    private static List<Integer> full;
+    public static void main(String[] args)throws Exception{
+        on(()->{
+            Ui.activate(Ui.Mode.TR);open("files",files(),false);
+            check(plates().isEmpty(),"the rows arrive "+plates());
+        });
+        Thread.sleep(600);
+        on(()->{
+            full=plates();check(full.size()==3&&full.get(1)-full.get(0)==44,"three rows at rest "+full);
+            press("Raftan kaldır",0);var begin=plates();
+            check(rows.moving()&&begin.size()>1&&begin.stream().allMatch(y->full.stream().anyMatch(f->Math.abs(f-y)<12)),"everything begins where it stood "+full+" "+begin);
+        });
+        Thread.sleep(120);
+        on(()->{
+            var half=plates();check(half.get(half.size()-1)<full.get(2)&&half.get(half.size()-1)>full.get(1),"the last one on its way "+full+" "+half);
+            // Back half way: nothing jumps, the same rows turn around.
+            press("Geri al",0);int now=plates().get(plates().size()-1);check(Math.abs(now-half.get(half.size()-1))<30,"turns around where it is "+half+" "+now);
+        });
+        Thread.sleep(700);
+        on(()->{
+            check(plates().equals(full)&&!rows.moving(),"as before, and the clock stops "+plates());
+            // What is typed into the search is only shown.
+            ToolsTest.find(card,JTextField.class,null).setText("orbit-2");check(!rows.moving()&&rows.count()==1,"a search is no motion");
+            ToolsTest.find(card,JTextField.class,null).setText("");check(!rows.moving()&&plates().equals(full),"and back "+plates());
+            Ink.reduced=true;try{press("Raftan kaldır",0);check(!rows.moving()&&plates().equals(full.subList(0,2)),"less motion "+plates());}finally{Ink.reduced=false;}
+            press("Raftan kaldır",0);check(rows.moving(),"and with motion again");Tools.dispose(card);
+        });
+        Thread.sleep(60);
+        on(()->{
+            check(!rows.moving(),"nothing runs on a closed card");
+            open("files",new Properties(),true);check(plates().size()==4&&!rows.moving(),"an example stands still "+plates());Tools.dispose(card);
+        });
+        System.out.println("Rows · one arrival, a gap that closes, a way back half way, search, less motion and examples passed");
+    }
+}
