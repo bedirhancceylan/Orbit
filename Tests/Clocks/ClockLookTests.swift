@@ -78,4 +78,15 @@ final class ClockLookTests: XCTestCase {
         let ten = WordReading(at: midnight + 36_600, english: true, calendar: calendar)
         XCTAssertEqual(ten.order.filter { $0.hasSuffix(" TEN") }, ["1 TEN", "7 TEN"])
     }
+
+    // MARK: Day
+
+    func testTheArcOfTheDayFollowsItsNumber() {
+        XCTAssertEqual(ClockDayArc.share(0.25, run: 1), 0.25)
+        XCTAssertEqual(ClockDayArc.share(0.25, run: 0), 0)
+        for run in stride(from: 0.0, through: 1, by: 0.1) { XCTAssertLessThanOrEqual(ClockDayArc.share(1, run: run), CardArrival.share(run), "The number leads") }
+        // A spring may shoot over its goal.
+        XCTAssertEqual(ClockDayArc.share(1.02, run: 1), 1)
+        XCTAssertEqual(ClockDayArc.share(-0.02, run: 1), 0)
+    }
 }
