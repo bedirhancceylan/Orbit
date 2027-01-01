@@ -356,7 +356,7 @@ struct WorkImages:View {
         } else if !value.text.isEmpty {
             ScrollView {
                 Text(value.text).font(.system(size:14,weight:.medium)).foregroundStyle(WorkInk.white)
-                    .textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
+                    .textSelection(.enabled).widgetInput().takesKeys().frame(maxWidth:.infinity,alignment:.leading)
             }.widgetInput(scrollOnly:true)
         } else {
             Text(orbitText("Okunabilir veri bulunamadı.","No readable content found."))
@@ -386,6 +386,7 @@ struct WorkImages:View {
         panel.allowedContentTypes=[fileType]
         let name=mode == .pdf ? orbitText("sayfa","page")+"-\(page)":orbitText("görsel","image")
         panel.nameFieldStringValue="Orbit-"+name+"."+(fileType.preferredFilenameExtension ?? "png")
+        DeskPanel.askForKeys()
         guard panel.runModal() == .OK,let url=panel.url else{return}
         do {try WorkImageEngine.save(image,to:url,source:source);saved=true}
         catch {saved=false}

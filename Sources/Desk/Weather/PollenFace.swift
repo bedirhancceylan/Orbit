@@ -42,7 +42,7 @@ struct PollenFace: View {
             }.padding(.top, 4)
         }
         .frame(width: 288, alignment: .leading).workChange(shown)
-        .onExitCommand { plant = nil }
+        .onExitCommand(perform: plant == nil ? nil : { plant = nil })
     }
     /// The plant that the sentence names for the chosen day.
     private var leader: Int? {

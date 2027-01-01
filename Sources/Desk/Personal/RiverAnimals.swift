@@ -11,13 +11,19 @@ struct RiverPose {
     var stride = 0.0
 
     private func round(_ times: Double) -> Double { time * times * 2 * .pi / RiverVisit.round }
+    /// 1 around `middle`, some times in a visit. It stays for `rest` seconds on both sides of it,
+    /// and takes `way` seconds to come and to go.
+    private func turn(_ times: Double, _ middle: Double, rest: Double, way: Double) -> Double {
+        1 - RiverLight.smooth((abs(remainder(time - middle, RiverVisit.round / times)) - rest) / way)
+    }
     /// Where a leg stands within its step, and how far the foot is off the ground.
     func swing(_ phase: Double) -> Double { gait * sin(stride - phase) }
     func lift(_ phase: Double) -> Double { gait * max(0, cos(stride - phase)) }
     var breath: Double { sin(round(35)) }
     var tail: Double { sin(round(27)) + 0.21 * sin(round(59)) }
-    var blink: Double { RiverLight.smooth((cos(round(21) + 1.8) - 0.982) / 0.018) }
-    var sip: Double { calm * RiverLight.smooth((cos(round(12)) + 0.64) / 1.07) }
+    var blink: Double { RiverLight.smooth((cos(round(21) + 1.8) - 0.929) / 0.071) }
+    /// Everybody is out of a bow when it is time to go.
+    var sip: Double { calm * turn(7, 0, rest: 1.2, way: 4.8) }
     var neck: Double { -43 + 85 * sip + (1 - sip) * breath * 2 + gait * 3 * sin(stride * 2) }
     var head: Double { 11 + 41 * sip + (1 - sip) * sin(round(23)) * 3 }
     /// An owl looks to one side, waits, and looks to the other.
@@ -28,9 +34,9 @@ struct RiverPose {
     var sway: Double { sin(round(11)) }
     var glance: Double { sin(round(14)) }
     /// A wading bird searches the shallows now and then.
-    var dip: Double { RiverLight.smooth((sin(round(4) - 0.9) - 0.42) / 0.4) * (0.94 + 0.06 * sin(round(72))) }
+    var dip: Double { turn(3, 14, rest: 1.6, way: 11) * (0.98 + 0.02 * sin(round(24))) }
     /// A hunter crouches to drink less often than a grazer bows.
-    var crouch: Double { calm * RiverLight.smooth((sin(round(4) - 1.1) - 0.3) / 0.45) }
+    var crouch: Double { calm * turn(4, 9.5, rest: 1.8, way: 5.2) }
     var joint: CGPoint {
         CGPoint(x: 121 + 41 * cos(neck * .pi/180), y: 122 + 41 * sin(neck * .pi/180))
     }
@@ -133,10 +139,10 @@ extension RiverBrush {
         loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "wake") { lake in
             let visit = RiverVisit(lake.time, way), moves = visit.depth > 0 && (visit.depth < 1 || visit.gait > 0)
             let front = lake.at(nose + visit.offset, 166, opacity: moves ? 1 : 0)
-            front.loop(2 * .pi / 3, name: "swell") { wave in
+            front.loop(2 * .pi / 2.4, name: "swell") { wave in
                 for i in 0..<3 {
                     let n = Double(i)
-                    let swell = 1 + 0.2 * sin(wave.time * 3 + n)
+                    let swell = 1 + 0.2 * sin(wave.time * 2.4 + n)
                     wave.ring(-n * 26, n * 1.4, (30 + n * 9) * swell, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
                 }
             }

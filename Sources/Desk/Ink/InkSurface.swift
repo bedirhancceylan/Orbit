@@ -359,7 +359,7 @@ struct InkSurface: View {
                 .accessibilityValue([time,amount,strength?.name].compactMap{$0}.joined(separator:" · "))
                 .accessibilityHint(line?.spoken ?? summary)
                 .accessibilityAdjustableAction{action(.hour(max(0,min(values.count-1,selected+($0 == .increment ? 1:-1)))))}
-                .widgetInput().position(x:RainScale.left+RainScale.width/2,y:99)
+                .widgetInput().takesKeys().position(x:RainScale.left+RainScale.width/2,y:99)
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {

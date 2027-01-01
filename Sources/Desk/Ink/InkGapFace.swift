@@ -524,7 +524,7 @@ struct InkGapFace:View {
             if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
-                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
+                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus).takesKeys(visible)
                     .accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(OrbitFormat.current.minutes(chosen))
                     .accessibilityAdjustableAction { direction in
                         choose(chosen+(direction == .increment ? 1:-1))
@@ -755,7 +755,7 @@ struct InkGapFace:View {
                     take(marked)
                     return .handled
                 }
-                .onAppear {pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
+                .onAppear {DeskPanel.askForKeys();pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
     private func apply(_ text:String) {
@@ -804,7 +804,7 @@ struct InkGapFace:View {
             StudyDot(slot:slot(StudyTopic.named(topicInput)),size:9)
             TextField("",text:$topicInput,prompt:Text("CS 301").foregroundStyle(colors.ruler))
                 .focused($topicFocus).widgetInput().textFieldStyle(.plain).font(.system(size:15,weight:.medium))
-                .onAppear {topicFocus=true}
+                .onAppear {DeskPanel.askForKeys();topicFocus=true}
                 .onSubmit {apply(topicInput)}
                 .onExitCommand {naming=false}
                 .onChange(of:topicInput) {_,text in if text.count>72 {topicInput=String(text.prefix(72))}}
@@ -819,7 +819,7 @@ struct InkGapFace:View {
             if typing {
                 TextField("",text:$input)
                     .focused($numberFocus).widgetInput().textFieldStyle(.plain).multilineTextAlignment(.center)
-                    .onAppear {numberFocus=true}
+                    .onAppear {DeskPanel.askForKeys();numberFocus=true}
                     .onSubmit {if let typed {choose(typed)}}
                     .onExitCommand {typing=false}
                     .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}

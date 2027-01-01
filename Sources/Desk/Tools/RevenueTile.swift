@@ -397,7 +397,7 @@ private struct RevenueChart: View {
             case .ended: chosen = nil
             }
         }
-        .focusable(!example).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused)
+        .focusable(!example).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused).takesKeys(!example)
         .onKeyPress(keys: [.leftArrow, .rightArrow, .escape]) { press in
             guard press.key != .escape else {
                 guard chosen != nil else { return .ignored }

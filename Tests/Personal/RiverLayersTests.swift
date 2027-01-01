@@ -149,6 +149,24 @@ import XCTest
         XCTAssertGreaterThan(zip(first, next).filter { $0 == $1 }.count, first.count * 3 / 4)
     }
 
+    /// Every second pace wakes the Mac at other moments, so the whole river has one.
+    func testTheWholeRiverAsksForOnePace() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        EndlessMotion.held = EndlessMotion.Moment()
+        for hour in [0, 4, 9, 12] {
+            for part in [RiverLayers.Part.sky, .life] {
+                let stage = RiverStage(frame: CGRect(origin: .zero, size: sheet))
+                stage.show(.init(light: RiverLight(hour: hour, minute: 20), part: part))
+                let paces = layers(try XCTUnwrap(stage.layer)).flatMap { layer in
+                    (layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0)?.preferredFrameRateRange }
+                }
+                XCTAssertGreaterThan(paces.count, 5, "\(hour)")
+                XCTAssertTrue(paces.allSatisfy { $0.minimum == 15 && $0.maximum == 15 && $0.preferred == 15 }, "\(hour)")
+            }
+        }
+    }
+
     /// With Reduce Motion the layers show the moment that is painted elsewhere, and nothing moves.
     func testAFrozenRiverHasFewLayersAndNoMotion() throws {
         EndlessMotion.held = EndlessMotion.Moment()

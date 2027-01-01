@@ -166,7 +166,7 @@ private struct CountedPatch: View, Animatable {
     func testTheRiverLooksLikeThePaintedRiver() throws {
         let sheet = CGSize(width: 252, height: 252)
         // Drinking, turning around, walking, diving, and a night with fireflies and a meteor.
-        for (hour, second) in [(9, 2.0), (9, 52.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
+        for (hour, second) in [(9, 2.0), (9, 47.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
             let light = RiverLight(hour: hour, minute: 20), date = 820_454_400 - RiverVisit.handover + second
             EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date)
             XCTAssertEqual(RiverVisit.clock(Date(timeIntervalSinceReferenceDate: date)), second, accuracy: 1e-6)
@@ -484,8 +484,8 @@ private struct CountedPatch: View, Animatable {
         let stages: [(String, NSView)] = [("hands", hands), ("light", light), ("record", record), ("bars", bars), ("dial", dial), ("vinyl", vinyl), ("river", river)]
         second()
         let before = stages.map { motions($0.1) }
-        // The end of a hand moves by less than six points in a second.
-        func pace(_ name: String) -> Float { ["hands", "dial"].contains(name) ? 15 : 30 }
+        // The end of a hand moves by less than six points in a second, a bar only breathes and the river is calm.
+        func pace(_ name: String) -> Float { ["hands", "dial", "bars", "river"].contains(name) ? 15 : 30 }
         for (stage, motions) in zip(stages, before) {
             XCTAssertFalse(motions.isEmpty, stage.0)
             XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == pace(stage.0) }, stage.0)
