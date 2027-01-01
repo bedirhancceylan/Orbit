@@ -4,7 +4,8 @@ import SwiftUI
 /// The hands of the clock card and the line around them. With every second they move on in
 /// one short step. Core Animation plays it, so the plate is not painted again for each frame.
 struct PersonalHands: NSViewRepresentable {
-    static let violet = Color.rgb(0x9388fb), mint = Color.rgb(0x83ebf8), amber = Color.rgb(0xffb768)
+    /// The time is white. Only the second, which is now, has the accent.
+    static let hand = Color.rgb(CardLook.text), now = Color.rgb(CardLook.accent)
     let parts: DateComponents
     /// The whole second that the card shows.
     let second: TimeInterval
@@ -25,9 +26,9 @@ struct PersonalHands: NSViewRepresentable {
     private struct Hand {
         let back: CGFloat, length: CGFloat, width: CGFloat, color: Color
     }
-    private static let hands = [Hand(back: 0, length: 23, width: 4.25, color: .white),
-                                Hand(back: 0, length: 34, width: 2.8, color: PersonalHands.mint),
-                                Hand(back: 8, length: 37, width: 1.35, color: PersonalHands.amber)]
+    private static let hands = [Hand(back: 0, length: 23, width: 4.25, color: PersonalHands.hand),
+                                Hand(back: 0, length: 34, width: 2.8, color: PersonalHands.hand),
+                                Hand(back: 8, length: 37, width: 1.35, color: PersonalHands.now)]
     static let pace = 0.18
     /// Width of the line around the dial.
     private static let line: CGFloat = 2.4
@@ -72,13 +73,14 @@ struct PersonalHands: NSViewRepresentable {
         stage.addSublayer(trail)
         // One second is so short that the arc is as good as straight.
         head = mark(CGSize(width: 2 * radius * sin(.pi / 60) + Self.line, height: Self.line), reach: radius + Self.line / 2)
+        head.backgroundColor = color(PersonalHands.now)
         bars = Self.hands.map { hand in
             // A round end reaches half a width further than the line.
             let bar = mark(CGSize(width: hand.width, height: hand.back + hand.length + hand.width), reach: hand.length + hand.width / 2)
             bar.backgroundColor = color(hand.color)
             return bar
         }
-        for (radius, tint) in [(4.0, PersonalHands.amber), (1.8, .black)] {
+        for (radius, tint) in [(4.0, PersonalHands.now), (1.8, .black)] {
             let hub = CALayer()
             hub.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
             hub.cornerRadius = radius
@@ -98,7 +100,6 @@ struct PersonalHands: NSViewRepresentable {
         // At the full minute the line first closes and then begins again.
         let end = second > 0 ? second : moving ? 60 : 0, angle = (Double(end) - 0.5) * step
         trail.contents = end > 1 ? picture(CGFloat(end - 1) * step) : nil
-        head.backgroundColor = tint(at: angle)
         head.transform = CATransform3DMakeRotation(angle, 0, 0, 1)
         for part in [trail, head] { part.opacity = second > 0 ? 1 : 0 }
         ([trail, head] + bars).forEach { $0.removeAllAnimations() }
@@ -112,12 +113,6 @@ struct PersonalHands: NSViewRepresentable {
         }
     }
 
-    /// The colours run from the upper left to the lower right corner.
-    private func tint(at angle: Double) -> CGColor {
-        let radius = Double(bounds.width) / 2 - 1.5, x = Double(bounds.midX) + sin(angle) * radius, y = Double(bounds.midY) - cos(angle) * radius
-        let share = (x + y) / Double(bounds.width + bounds.height)
-        return color(PersonalHands.violet.mix(with: PersonalHands.mint, by: share, in: .device))
-    }
     /// The line from the top to this angle.
     private func picture(_ angle: CGFloat) -> CGImage? {
         Self.picture(bounds.size, fineness) { context in
@@ -125,11 +120,8 @@ struct PersonalHands: NSViewRepresentable {
                            startAngle: -.pi / 2, endAngle: angle - .pi / 2, clockwise: false)
             context.setLineWidth(Self.line)
             context.setLineCap(.round)
-            context.replacePathWithStrokedPath()
-            context.clip()
-            let colors = [color(PersonalHands.violet), color(PersonalHands.mint)] as CFArray
-            guard let light = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: nil) else { return }
-            context.drawLinearGradient(light, start: .zero, end: CGPoint(x: bounds.width, y: bounds.height), options: [])
+            context.setStrokeColor(color(PersonalHands.now))
+            context.strokePath()
         }
     }
 }
