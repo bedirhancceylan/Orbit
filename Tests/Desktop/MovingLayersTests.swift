@@ -199,6 +199,42 @@ import XCTest
         }
     }
 
+    /// The hand of the dial timer and the petals go on alone until their clock changes.
+    func testACounterStartsItsMotionOnce() throws {
+        func state(_ left: Double, study: Bool) -> InkState { .timer(left: left, total: 1500, running: true, caption: "", study: study, rest: false, canSet: false) }
+        let start = EndlessMotion.Moment(media: 5000, date: 820_497_600)
+        for study in [false, true] {
+            let host = InkLayerHost(frame: CGRect(x: 0, y: 0, width: 320, height: 168)), key = study ? "transform" : "transform.rotation.z"
+            func show(_ left: Double, media: Double, date: Double) throws -> (begin: Double, layer: CALayer) {
+                EndlessMotion.held = .init(media: start.media + media, date: start.date + date)
+                host.configure(state(left, study: study), Date(timeIntervalSinceReferenceDate: start.date + date))
+                let layer = try XCTUnwrap(host.layer?.sublayers?.first?.sublayers?.first)
+                return (try XCTUnwrap(layer.animation(forKey: key)).beginTime, layer)
+            }
+            let first = try show(762.5, media: 0, date: 0)
+            if !study {
+                let angle = atan2(Double(first.layer.transform.m12), Double(first.layer.transform.m11))
+                XCTAssertEqual(angle, remainder(-Double.pi / 2 - 42.5 * .pi / 30, 2 * .pi), accuracy: 1e-5)
+            }
+            let second = try show(761.5, media: 1, date: 1)
+            XCTAssertEqual(second.begin, first.begin)
+            XCTAssertTrue(second.layer === first.layer)
+            // The Mac slept for a while. Its own clock went on.
+            XCTAssertNotEqual(try show(660.5, media: 2, date: 102).begin, first.begin)
+        }
+    }
+
+    func testThePetalsCloseTheirRound() {
+        for ring in 0...7 {
+            for progress in [0.0, 0.4, 1] {
+                let a = InkLayerHost.petal(ring, progress: progress, wave: 0), b = InkLayerHost.petal(ring, progress: progress, wave: 2 * .pi)
+                XCTAssertEqual(a.a, b.a, accuracy: 1e-9)
+                XCTAssertEqual(a.b, b.b, accuracy: 1e-9)
+                XCTAssertEqual(a.d, b.d, accuracy: 1e-9)
+            }
+        }
+    }
+
     /// Every round has to join on to itself, or the motion would jump once in each.
     func testEveryWaveClosesItsRound() {
         for provider in [LimitProvider.codex, .claude] {
