@@ -9,18 +9,21 @@ struct WorkNotice: Identifiable {
     let tone: Tone
     let button: String?
     let seconds: Double
+    /// The row that left had the keyboard. The button that brings it back takes it.
+    let keyboard: Bool
     let action: () -> Void
 
-    private init(_ text: String, _ tone: Tone, _ seconds: Double, button: String? = nil, action: @escaping () -> Void = {}) {
+    private init(_ text: String, _ tone: Tone, _ seconds: Double, button: String? = nil, keyboard: Bool = false, action: @escaping () -> Void = {}) {
         self.text = text
         self.tone = tone
         self.seconds = seconds
         self.button = button
+        self.keyboard = keyboard
         self.action = action
     }
     /// Something was taken away and can come back.
-    static func undo(_ text: String, _ action: @escaping () -> Void) -> WorkNotice {
-        .init(text, .plain, 6, button: orbitText("Geri al", "Undo"), action: action)
+    static func undo(_ text: String, keyboard: Bool = false, _ action: @escaping () -> Void) -> WorkNotice {
+        .init(text, .plain, 6, button: orbitText("Geri al", "Undo"), keyboard: keyboard, action: action)
     }
     var undoes: Bool { tone == .plain && button != nil }
     static func done(_ text: String) -> WorkNotice { .init(text, .good, 3) }
@@ -34,13 +37,13 @@ struct WorkNotice: Identifiable {
     func stay(pointer: Bool, keyboard: Bool) -> Double? { pointer ? nil : keyboard ? seconds * 10 : seconds }
 }
 
-/// Where the keyboard is at the top of a tool card. The menu that took something away makes room for the button that
-/// brings it back, and that one for the menu.
+/// Where the keyboard is at the top of a tool card. The controls make room for a message and the message for them. Its
+/// button takes the keyboard, and without one the words hold it until they go.
 enum WorkHeaderSpot: Hashable {
     case controls, notice
     func next(_ notice: WorkNotice?) -> Self? {
         switch self {
-        case .controls: notice?.button == nil ? nil : .notice
+        case .controls: notice == nil ? nil : .notice
         case .notice: notice == nil ? .controls : nil
         }
     }
@@ -142,12 +145,9 @@ struct WorkNoticeLine: View {
     private var stay: Double? { notice.stay(pointer: held, keyboard: focused) }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(verbatim: notice.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
-                .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
-            if let button = notice.button {
-                WorkButton(button, size: .regular) { notice.action(); end() }.focused($focused)
-            }
+        Group {
+            // The time of a message that only holds the keyboard goes on. Nothing happens on a press.
+            if notice.button == nil { line.focusable(true, interactions: .activate) } else { line }
         }
         .contentShape(Rectangle()).onHover { held = $0 }
         .task(id: stay) {
@@ -156,7 +156,19 @@ struct WorkNoticeLine: View {
             if !Task.isCancelled { end() }
         }
         .workHideSensitive(end)
-        .onAppear { AccessibilityNotification.Announcement(notice.text).post() }
+        .onAppear {
+            AccessibilityNotification.Announcement(notice.text).post()
+            if notice.keyboard { DispatchQueue.main.async { focused = true } }
+        }
+    }
+    private var line: some View {
+        HStack(spacing: 10) {
+            Text(verbatim: notice.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+                .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
+            if let button = notice.button {
+                WorkButton(button, size: .regular) { notice.action(); end() }.focused($focused)
+            }
+        }
     }
     private var color: Color { notice.tone == .good ? WorkInk.mint : notice.tone == .bad ? WorkInk.ember : WorkInk.white }
 }

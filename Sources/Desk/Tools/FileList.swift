@@ -24,6 +24,8 @@ import UniformTypeIdentifiers
     private(set) var additions = 0
     /// Dropped, chosen or put back since Orbit started. The others are only remembered from before.
     private(set) var given = Set<String>()
+    /// The entry under the keyboard, on its name or on its menu.
+    @ObservationIgnored var keyboard: String?
     private var names = [String: String]()
     @ObservationIgnored private var click = SingleClick()
     private let reach: FileReach
@@ -94,7 +96,7 @@ import UniformTypeIdentifiers
         missing.remove(path)
         page = min(page, max(0, list.count - 1) / room)
         let text = apps ? orbitText("\(title) çıkarıldı", "\(title) removed") : orbitText("\(title) raftan çıkarıldı", "\(title) taken off the shelf")
-        notice = .undo(text) { [weak self] in self?.restore(path, at: index) }
+        notice = .undo(text, keyboard: keyboard == path) { [weak self] in self?.restore(path, at: index) }
     }
     func restore(_ path: String, at index: Int) {
         let list = WorkFileIndex.restoring(path, at: index, in: tile.workItems)
@@ -297,6 +299,19 @@ struct FileMessage: View {
             }
         }
         .frame(height: WidgetSize.buttonHeight).workChange(list.notice?.id)
+    }
+}
+
+/// Tells the list which entry has the keyboard.
+struct FileKeyboard: ViewModifier {
+    let path: String
+    let list: FileList
+    @FocusState private var within: Bool
+
+    func body(content: Content) -> some View {
+        content.focused($within).onChange(of: within) { _, now in
+            if now { list.keyboard = path } else if list.keyboard == path { list.keyboard = nil }
+        }
     }
 }
 

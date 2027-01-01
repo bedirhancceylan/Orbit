@@ -8,10 +8,12 @@ import XCTest
     func testTheMenuAndTheWayBackTakeTurns() {
         XCTAssertEqual(WorkHeaderSpot.controls.next(undo), .notice)
         XCTAssertEqual(WorkHeaderSpot.notice.next(nil), .controls)
-        // Both are still there, or the message has no button.
+        // Words without a button hold it until they go.
+        XCTAssertEqual(WorkHeaderSpot.controls.next(done), .notice)
+        XCTAssertNil(WorkHeaderSpot.notice.next(done))
+        // Both are still there.
         XCTAssertNil(WorkHeaderSpot.controls.next(nil))
         XCTAssertNil(WorkHeaderSpot.notice.next(undo))
-        XCTAssertNil(WorkHeaderSpot.controls.next(done))
     }
     /// The keyboard is handed to the button, so a message that waits for it to leave would cover the controls for good.
     func testAMessageLeavesEvenIfTheKeyboardStaysOnIt() {
@@ -34,5 +36,17 @@ import XCTest
         XCTAssertEqual(ClockSpot.undo.world(["Paris", "Roma"], nil), .add)
         XCTAssertNil(ClockSpot.city("Paris").world(["Paris"], undo))
         XCTAssertNil(ClockSpot.undo.world(["Paris"], undo))
+    }
+    func testTheWayBackTakesTheKeyboardOnlyFromTheEntryThatHadIt() {
+        let tile = Tile(Record(kind: .dropZone)), list = FileList(tile, room: ShelfBoards.perPage)
+        tile.workItems = ["/a", "/b", "/c"]
+        list.remove("/a")
+        XCTAssertEqual(list.notice?.keyboard, false, "Taken off with the pointer")
+        list.keyboard = "/c"
+        list.remove("/b")
+        XCTAssertEqual(list.notice?.keyboard, false, "The keyboard is on another one and stays there")
+        list.remove("/c")
+        XCTAssertEqual(list.notice?.keyboard, true)
+        XCTAssertEqual(list.notice?.button, orbitText("Geri al", "Undo"))
     }
 }

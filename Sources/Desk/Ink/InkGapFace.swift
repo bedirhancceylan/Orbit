@@ -228,6 +228,9 @@ struct InkGapFace:View {
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
     @FocusState private var primaryFocus:Bool
+    /// The way to the question before the end, and the way out of it.
+    private enum Ending:Hashable {case end,cancel}
+    @FocusState private var ending:Ending?
 
     static func sample(active:Bool) -> GapCatalogArtwork {GapCatalogArtwork()}
 
@@ -608,7 +611,7 @@ struct InkGapFace:View {
                 }
             } else if let decision {
                 minor(orbitText("Vazgeç","Cancel"),width:70) {cancel(decision)}
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(.cancelAction).focused($ending,equals:.cancel)
                 primary(GapOutcome.confirm(decision.elapsed)) {
                     _=desk.confirmEndGap(tile,request:decision)
                     self.decision=nil
@@ -656,7 +659,7 @@ struct InkGapFace:View {
                 minor(rush ? orbitText("Şimdi bitir","End now"):orbitText("Bitir","End")) {
                     decision=desk.beginEndingGap(tile)
                     refresh()
-                }
+                }.focused($ending,equals:.end)
                 if tile.timer.running {
                     primary(orbitText("Duraklat","Pause"),icon:"pause.fill") {
                         guard lastStart.map({Date().timeIntervalSince($0)>0.24}) ?? true else {return}
@@ -675,7 +678,7 @@ struct InkGapFace:View {
                             enabled:desk.saveIssue==nil && plan.resume(left) == .all) {resume(nil)}
                 }
             }
-        }
+        }.keyboardPass($ending,when:decision==nil) {$0 == .end && decision != nil ? .cancel:$0 == .cancel && decision==nil ? .end:nil}
     }
     private func visit(_ blocker:GapConflict)->some View {
         primary(blocker.action,link:true) {
