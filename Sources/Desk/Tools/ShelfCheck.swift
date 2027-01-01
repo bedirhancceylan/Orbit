@@ -174,6 +174,8 @@ struct ShelfFacts: Equatable, Sendable {
         case replaced
         /// Nobody was at the card yet, so nothing has looked inside.
         case waiting
+        /// The disk or the server it lies on does not answer.
+        case unreachable
         case unreadable
     }
     struct Stamp: Equatable, Sendable {
@@ -187,17 +189,20 @@ struct ShelfFacts: Equatable, Sendable {
     /// The number of the file that Orbit last tried to open. macOS has asked about it then, if it asks at all.
     var opened: UInt64?
 
-    /// The person has just put the `given` files there. Their first look needs nobody at the card.
-    static func read(_ paths: [String], known: [String: ShelfFacts] = [:], atHand: Bool = true, given: Set<String> = []) -> [String: ShelfFacts] {
-        var all = [String: ShelfFacts]()
-        for path in paths { all[path] = read(path, known: known[path], atHand: atHand || given.contains(path) && known[path]?.opened == nil) }
-        return all
+    /// The disk gave no answer. What was known may not be true any more, only which file was opened.
+    static func unanswered(_ path: String, known: ShelfFacts?, _ state: State) -> ShelfFacts {
+        ShelfFacts(state: state, ending: ending(path), opened: known?.opened)
+    }
+    private static func ending(_ path: String) -> String { ShelfRules.ending(URL(fileURLWithPath: path, isDirectory: false).pathExtension) }
+    /// The ways in which macOS says that the other side of a network has gone.
+    static func isGone(_ reason: Int32) -> Bool {
+        [ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ENETDOWN, ENETUNREACH, ENOTCONN, ESTALE].contains(reason)
     }
     /// Looks at the size each time, but into a file only when it has changed.
     /// macOS may ask before a file opens that nobody has given to Orbit since it started,
     /// and a replaced file is such a one too. So these wait until the person is at the card.
     static func read(_ path: String, known: ShelfFacts? = nil, atHand: Bool = true) -> ShelfFacts {
-        var facts = ShelfFacts(state: .unreadable, ending: ShelfRules.ending(URL(fileURLWithPath: path, isDirectory: false).pathExtension))
+        var facts = ShelfFacts(state: .unreadable, ending: ending(path))
         guard path.hasPrefix("/") else { return facts }
         // A disk that comes back still has the same file.
         facts.opened = known?.opened
@@ -205,6 +210,7 @@ struct ShelfFacts: Equatable, Sendable {
         guard stat(path, &info) == 0 else {
             let reason = errno
             if reason == ENOENT || reason == ENOTDIR { facts.state = .missing }
+            if isGone(reason) { facts.state = .unreachable }
             return facts
         }
         let form = info.st_mode & S_IFMT
@@ -235,7 +241,10 @@ struct ShelfFacts: Equatable, Sendable {
         facts.opened = stamp.number
         // Without O_NONBLOCK a file that has just become a pipe would never open.
         let file = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
-        guard file >= 0 else { return facts }
+        guard file >= 0 else {
+            if isGone(errno) { facts.state = .unreachable }
+            return facts
+        }
         let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
         defer { try? handle.close() }
         // The size and the content have to come from the same file.
@@ -308,13 +317,13 @@ struct ShelfFacts: Equatable, Sendable {
 enum ShelfNote: Equatable, Sendable {
     case missing, empty, alias
     case format(String), content(String), size(Int64)
-    case unread, away, folder, replaced, waiting
+    case unread, away, folder, replaced, waiting, unreachable
 
     /// The others only say that nobody knows. Such a file has not passed either.
     var isProblem: Bool {
         switch self {
         case .missing, .empty, .alias, .format, .content, .size: return true
-        case .unread, .away, .folder, .replaced, .waiting: return false
+        case .unread, .away, .folder, .replaced, .waiting, .unreachable: return false
         }
     }
 }
@@ -342,6 +351,7 @@ extension ShelfRules {
         case .folder: notes.append(.folder)
         case .replaced: notes.append(.replaced)
         case .waiting: notes.append(.waiting)
+        case .unreachable: notes.append(.unreachable)
         }
         return notes
     }
@@ -353,9 +363,11 @@ struct ShelfVerdict: Equatable {
     let total: Int
     /// Files with a problem, and files that could not be checked and show no problem.
     let wrong: Int, open: Int
-    /// All open files only wait for a new look.
+    /// The open files whose disk does not answer.
+    let unreachable: Int
+    /// All other open files only wait for a new look.
     let replaced: Bool
-    /// All open files wait for the person, some of them for their first look.
+    /// All other open files wait to be looked at, some of them for the first time.
     let waits: Bool
     /// Below zero when files are missing, above when there are too many.
     let difference: Int
@@ -367,8 +379,10 @@ struct ShelfVerdict: Equatable {
         total = files.count
         wrong = notes.filter { $0.contains(where: \.isProblem) }.count
         open = waiting.count
-        replaced = waiting.allSatisfy { $0 == [.replaced] }
-        waits = waiting.allSatisfy { $0 == [.replaced] || $0 == [.waiting] }
+        let others = waiting.filter { $0 != [.unreachable] }
+        unreachable = waiting.count - others.count
+        replaced = others.allSatisfy { $0 == [.replaced] }
+        waits = others.allSatisfy { $0 == [.replaced] || $0 == [.waiting] }
         difference = rules.count.map { files.count - $0 } ?? 0
     }
     var tone: Tone { wrong > 0 || difference != 0 ? .bad : open > 0 ? .open : .good }
@@ -387,11 +401,15 @@ struct ShelfVerdict: Equatable {
         let gap = abs(difference), files = gap == 1 ? "1 file" : "\(gap) files"
         if difference < 0 { list.append(orbitText("\(gap) dosya eksik", files + " missing")) }
         if difference > 0 { list.append(orbitText("\(gap) dosya fazla", files + " too many")) }
-        if open > 0 {
-            let files = open == 1 ? "1 file" : "\(open) files"
-            list.append(replaced ? orbitText("\(open) dosya değişti", files + " changed")
-                        : waits ? orbitText("\(open) dosya kontrol bekliyor", files + " waiting for a check")
-                        : orbitText("\(open) dosya kontrol edilemedi", files + " not checked"))
+        if unreachable > 0 {
+            list.append(orbitText("\(unreachable) dosyaya ulaşılamıyor", (unreachable == 1 ? "1 file" : "\(unreachable) files") + " can’t be reached"))
+        }
+        let rest = open - unreachable
+        if rest > 0 {
+            let files = rest == 1 ? "1 file" : "\(rest) files"
+            list.append(replaced ? orbitText("\(rest) dosya değişti", files + " changed")
+                        : waits ? orbitText("\(rest) dosya kontrol bekliyor", files + " waiting for a check")
+                        : orbitText("\(rest) dosya kontrol edilemedi", files + " not checked"))
         }
         return list
     }
@@ -443,6 +461,7 @@ extension ShelfRules {
         case .folder: return orbitText("Klasör", "Folder")
         case .replaced: return orbitText("Değişti", "Changed")
         case .waiting: return orbitText("Bekliyor", "Waiting")
+        case .unreachable: return orbitText("Ulaşılamıyor", "Out of reach")
         }
     }
     /// For the pointer and for VoiceOver.
@@ -468,6 +487,7 @@ extension ShelfRules {
         case .folder: return orbitText("Klasör, kontrol edilemedi", "A folder, not checked")
         case .replaced: return orbitText("Kontrolden sonra değişti", "Changed since the check")
         case .waiting: return orbitText("Kontrol bekliyor", "Waiting for a check")
+        case .unreachable: return orbitText("Dosyanın diski yanıt vermiyor, kontrol edilemedi", "The disk of the file doesn’t answer, not checked")
         }
     }
 }

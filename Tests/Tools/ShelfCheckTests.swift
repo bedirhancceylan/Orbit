@@ -176,16 +176,6 @@ final class ShelfCheckTests: XCTestCase {
         let empty = ShelfFacts.read(try file("Boş.pdf", ""), atHand: false)
         XCTAssertEqual(pdf.notes(ShelfFacts.read(try file("Boş.pdf", "%PDF-1.7\n"), known: empty, atHand: false)), [.waiting])
     }
-    func testADroppedFileIsCheckedAtOnce() throws {
-        let old = try file("Eski.pdf", "%PDF-1.7\n"), new = try file("Yeni.pdf", "%PDF-1.7\n")
-        let first = ShelfFacts.read([old, new], atHand: false, given: [new])
-        XCTAssertEqual([old, new].map { pdf.notes(first[$0]!) }, [[.waiting], []])
-        // Another file under its name was not dropped.
-        _ = try file("Başka.pdf", "%PDF-1.7\nbaşka")
-        XCTAssertEqual(rename(root.appendingPathComponent("Başka.pdf").path, new), 0)
-        let second = ShelfFacts.read([old, new], known: first, atHand: false, given: [new])
-        XCTAssertEqual([old, new].map { pdf.notes(second[$0]!) }, [[.waiting], [.replaced]])
-    }
     func testAFileThatComesBackIsTheSameFile() throws {
         let path = try file("Rapor.pdf", "%PDF-1.7\n"), away = root.appendingPathComponent("Uzakta.pdf").path
         let first = ShelfFacts.read(path)
@@ -224,6 +214,11 @@ final class ShelfCheckTests: XCTestCase {
         XCTAssertEqual(try verdict([good, new, late]).title, "2 dosya kontrol bekliyor")
         XCTAssertEqual(try verdict([late, late]).title, "1 dosya eksik")
         XCTAssertEqual(try verdict([late, late]).detail, "2 dosya kontrol bekliyor")
+        let far = facts(.unreachable)
+        XCTAssertEqual(try verdict([good, far, good]).title, "1 dosyaya ulaşılamıyor")
+        XCTAssertEqual(try verdict([good, far, good]).tone, .open)
+        XCTAssertEqual(try verdict([far, late, late]).title, "1 dosyaya ulaşılamıyor")
+        XCTAssertEqual(try verdict([far, late, late]).detail, "2 dosya kontrol bekliyor")
         XCTAssertEqual(try verdict([good, good]).title, "1 dosya eksik")
         XCTAssertEqual(try verdict([good, good]).tone, .bad)
         let all = try verdict([good, bad, locked, good, good])
@@ -234,6 +229,7 @@ final class ShelfCheckTests: XCTestCase {
         XCTAssertEqual(all.detail, "2 files too many · 1 file not checked")
         XCTAssertEqual(try verdict([good, good, good]).title, "All 3 files pass")
         XCTAssertEqual(try verdict([late, good, good]).title, "1 file waiting for a check")
+        XCTAssertEqual(try verdict([far, far, good]).title, "2 files can’t be reached")
     }
     func testTurkishEndingsFollowTheSpokenNumber() {
         let spoken = [1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i", 6: "sı", 7: "si", 8: "i", 9: "u", 10: "u", 12: "si", 20: "si", 24: "ü", 30: "u",
