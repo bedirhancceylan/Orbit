@@ -97,6 +97,15 @@ final class StudyStatusTests: XCTestCase {
         XCTAssertEqual(bars, store.summary().week.values.reduce(0, +), accuracy: 1)
     }
 
+    func testTheDaysGrowFromTheirFeetOneAfterTheOther() {
+        XCTAssertEqual((0..<7).map { StudyStatusBar.shown(40, 1, $0) }, .init(repeating: 40, count: 7))
+        XCTAssertEqual((0..<7).map { StudyStatusBar.shown(40, 0, $0) }, .init(repeating: 0, count: 7))
+        let half = (0..<7).map { StudyStatusBar.shown(40, 0.4, $0) }
+        XCTAssertEqual(half, half.sorted(by: >))
+        XCTAssertGreaterThan(half[0], half[6])
+        XCTAssertEqual(StudyStatusBar.shown(-2, 1, 0), 0, "A spring may shoot over its goal")
+    }
+
     func testRedrawsFollowTheShownNumber() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         func ticks(_ schedule: StudyTicks, _ count: Int) -> [Double] {

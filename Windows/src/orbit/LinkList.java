@@ -49,10 +49,9 @@ final class LinkList {
         if(!value.contains("://"))value="https://"+value;
         try{value=ToolWork.safeURL(value).toASCIIString();}
         catch(IllegalArgumentException ex){say("Geçerli bir HTTPS bağlantısı gir.",coral);draft.requestFocusInWindow();return;}
-        int at=items.count();items.add(List.of(value));draft.setText("");refresh();rows.show(Integer.MAX_VALUE);draft.requestFocusInWindow();
+        items.add(List.of(value));draft.setText("");refresh();rows.show(Integer.MAX_VALUE);draft.requestFocusInWindow();
         card.onWrite(ok->{
             if(!ok)say("Kaydedilemedi",coral);
-            else if(rows.row(at) instanceof JPanel line&&line.getComponent(0) instanceof JComponent item)ResultMotion.of(item).start();
         });
     }
     /** For a new app, or in the place of one that moved to another folder. */
@@ -150,7 +149,7 @@ final class LinkList {
             int index=i;String item=items.get(i);if(item.isEmpty())continue;
             boolean read=read(item);
             var open=button("",()->open(item));open.putClientProperty("html.disable",true);
-            open.putClientProperty("orbit.reading",reading);open.setHorizontalAlignment(SwingConstants.LEFT);
+            open.setHorizontalAlignment(SwingConstants.LEFT);
             shown.put(open,item);dress(open,item);
             var remove=small("Kaldır","Listeden kaldır",()->remove(index));JComponent actions=remove;
             if(reading){
@@ -162,7 +161,7 @@ final class LinkList {
                 if(read)mark.setForeground(green);
                 actions=grid(1,2,mark,remove);actions.setPreferredSize(new Dimension(62,30));
             }
-            rows.append(row(open,actions),index);
+            rows.append(row(open,actions),index,item);
         }
         if(rows.count()==0){
             if(reading)rows.empty("Bağlantı","Okuma listen boş","Sonra okumak istediğin adresi yapıştır.");

@@ -53,10 +53,10 @@ public final class InkTest {
         var cover=new BufferedImage(64,64,BufferedImage.TYPE_INT_RGB);var paint=cover.createGraphics();paint.setColor(new Color(0xffd9a0));paint.fillRect(0,0,64,64);paint.dispose();
         for(double scale:new double[]{1,1.25,1.5,2})for(var art:new BufferedImage[]{null,cover})for(double angle:new double[]{0,.4}){
             var image=new BufferedImage((int)(150*scale),(int)(160*scale),BufferedImage.TYPE_INT_RGB);
-            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);Ink.vinyl(g,art,angle);g.dispose();
+            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);Ink.vinyl(g,art,angle,1);g.dispose();
             int hard=0,rows=0;
-            for(int y=(int)Math.ceil((88-24)*scale);y<(88-10)*scale;y++,rows++){
-                double edge=74+Math.sqrt(28*28-Math.pow((y+.5)/scale-88,2));int from=(int)((edge-3)*scale),to=(int)((edge+1)*scale);
+            for(int y=(int)Math.ceil((Ink.DISC_Y-22)*scale);y<(Ink.DISC_Y-9)*scale;y++,rows++){
+                double edge=Ink.DISC_X+Math.sqrt(Ink.LABEL_R*Ink.LABEL_R-Math.pow((y+.5)/scale-Ink.DISC_Y,2));int from=(int)((edge-3)*scale),to=(int)((edge+1)*scale);
                 int inside=light(image.getRGB(from,y)),step=0;
                 for(int x=from;x<to;x++)step=Math.max(step,light(image.getRGB(x,y))-light(image.getRGB(x+1,y)));
                 // The grooves outside are dark grey.

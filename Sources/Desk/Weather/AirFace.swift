@@ -18,37 +18,45 @@ struct AirFace: View {
     private var clock: String? { reading.observedHour.map { SourceFormatting.clock($0) } }
 
     var body: some View {
+        Arriving(ready: true) { run in card(run) }
+            .frame(width: AirScale.room, alignment: .leading)
+            .onExitCommand(perform: chosen == nil ? nil : { chosen = nil })
+    }
+    private func card(_ run: Double) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            verdict.frame(height: 44)
-            AirScaleBar(index: reading.aqi).padding(.top, 8)
+            verdict(run).frame(height: 44)
+            AirScaleBar(index: reading.aqi, run: run).padding(.top, 8)
             HStack(spacing: 6) {
                 Text(verbatim: old ? clock ?? "–" : orbitText("Şimdi", "Now"))
                 Spacer(minLength: 0)
                 Text(orbitText("24 saat sonra", "24 h later"))
             }
-            .workType(11, WorkInk.gray, minimum: 1).monospacedDigit()
+            .cardText(.note, WorkInk.gray, minimum: 1)
             .frame(width: AirRow.curve, height: 16).padding(.leading, AirRow.name).padding(.top, 14)
             // Without a single curve there is no time to label. The rows stay where they are.
             .opacity(reading.pollutants.contains { !$0.hours.isEmpty } ? 1 : 0).accessibilityHidden(true)
             VStack(spacing: 0) {
-                ForEach(reading.pollutants, id: \.substance) { series in
-                    AirRow(series: series, chosen: chosen == series.substance, preview: preview) {
+                ForEach(reading.pollutants.indices, id: \.self) { index in
+                    let series = reading.pollutants[index]
+                    AirRow(series: series, chosen: chosen == series.substance, preview: preview, drawn: AirDraw(run: run, index: index, count: reading.pollutants.count)) {
                         chosen = chosen == series.substance ? nil : series.substance
                     }
                 }
             }.padding(.top, 4)
         }
-        .frame(width: AirScale.room, alignment: .leading)
-        .onExitCommand(perform: chosen == nil ? nil : { chosen = nil })
     }
 
-    private var verdict: some View {
+    private func verdict(_ run: Double) -> some View {
         let number = reading.aqi.map { SourceFormatting.number($0, format: .current, digits: 0...0) } ?? "–"
         let word = reading.aqi.map { ForecastLabels.quality(AirScale.word($0)) }
         return HStack(spacing: 12) {
-            Text(verbatim: number).clockType(40, WorkInk.white, minimum: 0.7).workReading(number)
-            VStack(alignment: .leading, spacing: 3) {
-                if let word { Text(verbatim: word).workType(17, AirTone.word(reading.aqi ?? 0), .semibold) }
+            if let index = reading.aqi {
+                CardNumber(run: run, value: index, color: WorkInk.white) { SourceFormatting.number($0, format: .current, digits: 0...0) }
+            } else {
+                Text(verbatim: number).cardText(.hero, WorkInk.white)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let word { Text(verbatim: word).cardText(.title, AirTone.word(reading.aqi ?? 0)).workReading(word, numeric: false) }
                 detail.workChange(chosen)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -63,9 +71,9 @@ struct AirFace: View {
             ViewThatFits(in: .horizontal) {
                 Text(verbatim: AirWords.peak(series, name: series.substance.name(), old: old))
                 Text(verbatim: AirWords.peak(series, name: series.substance.symbol, old: old))
-            }.workType(12, WorkInk.gray, minimum: 0.92).monospacedDigit()
+            }.cardText(.note, WorkInk.gray, minimum: 0.92)
         } else {
-            Text(verbatim: clock.map { orbitText(index + " · saat " + $0, index + " at " + $0) } ?? index).workType(12, WorkInk.gray, minimum: 0.92).monospacedDigit()
+            Text(verbatim: clock.map { orbitText(index + " · saat " + $0, index + " at " + $0) } ?? index).cardText(.note, WorkInk.gray, minimum: 0.92)
         }
     }
 }
@@ -108,8 +116,16 @@ enum AirTone {
     static func word(_ index: Double) -> Color { words[AirScale.level(index)] }
 }
 
-private struct AirScaleBar: View {
+/// The scale of the index. The mark travels to its value once, and from there to every new one.
+private struct AirScaleBar: View, Animatable {
     let index: Double?
+    var run: Double
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         let level = index.map { AirScale.level($0) }
         HStack(spacing: AirScale.gap) {
@@ -120,12 +136,29 @@ private struct AirScaleBar: View {
         .frame(width: AirScale.room, height: 6)
         .overlay(alignment: .leading) {
             if let place = AirScale.position(index) {
+                let start = AirScale.marker / 2, way = start + (place - start) * CGFloat(CardArrival.share(run))
                 Circle().fill(WorkInk.black).frame(width: AirScale.marker + 4, height: AirScale.marker + 4)
                     .overlay { Circle().fill(WorkInk.white).frame(width: AirScale.marker, height: AirScale.marker) }
-                    .offset(x: place - AirScale.marker / 2 - 2)
+                    .offset(x: way - start - 2)
+                    .animation(CardLook.travel(reduced: still || reduced), value: index)
             }
         }
-        .workChange(index).accessibilityHidden(true)
+        .workChange(level).accessibilityHidden(true)
+    }
+}
+
+/// A curve that draws itself from left to right while the card arrives.
+private struct AirDraw: Shape {
+    var run: Double
+    let index: Int, count: Int
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    /// The curve may leave its place by a few points, its first hour too.
+    func path(in rect: CGRect) -> Path {
+        let share = CGFloat(CardArrival.share(run, index, of: count))
+        return Path(CGRect(x: rect.minX - 6, y: rect.minY - 6, width: (rect.width + 12) * share, height: rect.height + 12))
     }
 }
 
@@ -136,14 +169,15 @@ private struct AirRow: View {
     let series: PollutantSeries
     let chosen: Bool
     let preview: Bool
+    let drawn: AirDraw
     let select: () -> Void
     @State private var over = false
 
     var body: some View {
         ForecastSelection(preview: preview, action: select) {
             HStack(spacing: 0) {
-                Text(verbatim: series.substance.symbol).workType(13, WorkInk.white).frame(width: Self.name, alignment: .leading)
-                track.frame(width: Self.curve, height: Self.height)
+                Text(verbatim: series.substance.symbol).cardText(.label, WorkInk.white).frame(width: Self.name, alignment: .leading)
+                track.frame(width: Self.curve, height: Self.height).clipShape(drawn)
                 value.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 8)
             }
             .frame(width: AirScale.room, height: Self.height).contentShape(Rectangle())
@@ -170,7 +204,7 @@ private struct AirRow: View {
         if let amount = series.value {
             let number = PlaceText.amount(amount)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: number).workType(13, WorkInk.white, .semibold, minimum: 0.85).monospacedDigit().workReading(number)
+                Text(verbatim: number).cardText(.label, WorkInk.white, minimum: 0.85).workReading(number)
                 Text(verbatim: series.substance == .ultraviolet ? ForecastLabels.quality(AirScale.ultraviolet(amount)) : "µg/m³")
                     .workType(11, WorkInk.gray, minimum: 1).fixedSize()
             }

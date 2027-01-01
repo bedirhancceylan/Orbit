@@ -216,17 +216,21 @@ final class MarqueePanel: NSPanel {
         band.borderColor = NSColor.systemBlue.withAlphaComponent(0.93).cgColor
         band.borderWidth = 1
         band.cornerRadius = 3
-        band.isHidden = true
+        band.opacity = 0
         surface.layer?.addSublayer(band)
         contentView = surface
     }
 
     fileprivate func drawBox(_ rect: CGRect?) {
+        let seen = band.opacity > 0
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        band.isHidden = rect == nil
+        band.opacity = rect == nil ? 0 : 1
         if let rect { band.frame = convertFromScreen(rect) }
         CATransaction.commit()
+        // The hand pulls the band, so it is there at once. When the hand lets go, it fades over what is selected.
+        if rect != nil { band.removeAnimation(forKey: "opacity") }
+        else if seen, CardHand.moves() { CardHand.play(CardHand.change("opacity", .press), on: band, from: 1, to: 0) }
     }
 
     override func cancelOperation(_ sender: Any?) { owner?.escape() }

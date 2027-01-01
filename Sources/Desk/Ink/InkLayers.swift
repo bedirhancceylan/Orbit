@@ -223,11 +223,11 @@ private extension InkLayerHost {
             let n=RainScale.blocks(value)
             guard (1..<8).contains(n) else{continue}
             let x=RainScale.center(i,of:values.count)
-            let h=54-Double(n)*6.6
+            let top=Double(RainScale.place(i,of:values.count).minY),h=Double(RainScale.block(n-1,column:i,of:values.count).minY)-top-2
             let box=CALayer()
-            box.frame=CGRect(x:x-3,y:58,width:6,height:h)
+            box.frame=CGRect(x:x-3,y:top,width:6,height:h)
             box.masksToBounds=true
-            let drop=bar(CGRect(x:2,y:0,width:2,height:6),0x87ccff,1)
+            let drop=bar(CGRect(x:2,y:0,width:2,height:6),SkyScene.rain,1)
             box.addSublayer(drop);scene.addSublayer(box)
             loop(drop,"transform.translation.y",-6,h,0.82+Double(i%3)*0.17,delay:Double(i)*0.43)
         }

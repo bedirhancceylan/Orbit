@@ -41,7 +41,7 @@ struct GlassFinish: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     var body: some View {
         switch style {
-        case .pearl: Color(white: 0.965)
+        case .pearl: Color.rgb(CardLook.Light.ground)
         case .clear: opaque ? Color.rgb(CardLook.ground) : Color.black.opacity(0.001)
         case .dusk: Color.rgb(CardLook.ground)
         case .liquid, .glass, .frost:

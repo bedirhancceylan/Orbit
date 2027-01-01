@@ -21,12 +21,12 @@ extension CardStateTests {
                 { $0.session = .init(topic: topic, ends: paused ? nil : live + left, left: left, total: 1500) }
             }
             func sheet<V: View>(_ view: V) -> AnyView {
-                AnyView(view.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).background(WidgetInk.card)
+                AnyView(view.frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(.white).background(WidgetInk.card)
                     .environment(\.locale, OrbitFormat.current.locale))
             }
             func day(_ hour: Double, _ space: WidgetSpace) -> AnyView {
                 let time = noon + (hour - 14) * 3600
-                return AnyView(DayWidgetFace(now: time, zone: zone, space: space).padding(16).background { DayWidgetScene(now: time, zone: zone) })
+                return AnyView(DayWidgetFace(now: time, zone: zone, space: space).background { DayWidgetScene(now: time, zone: zone) })
             }
             func study(_ feed: WidgetFeed, _ space: WidgetSpace, at now: Date = noon) -> AnyView { sheet(StudyWidgetFace(feed: feed, now: now, space: space)) }
             func nova(_ feed: WidgetFeed, _ space: WidgetSpace, at now: Date = noon) -> AnyView { sheet(NovaWidgetFace(feed: feed, now: now, space: space)) }

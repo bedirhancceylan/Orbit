@@ -13,6 +13,8 @@ struct InkShelfFace:View {
     var action:(ShelfAction)->Void = {_ in}
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var hover=false
+    /// Where the next name comes from.
+    @State private var way=PageWay()
 
     static var sample:Self {
         let file=orbitText("Zirve","Summit")
@@ -26,90 +28,91 @@ struct InkShelfFace:View {
     private var dragHint:String {
         batch ? orbitText("Tümünü sürükle","Drag all"):orbitText("Öğeyi sürükle","Drag item")
     }
+    /// A key answers at once, only a click lets the names pass.
+    private var pace:Animation? {NSApp?.currentEvent?.type == .keyDown ? nil:CardLook.travel(reduced:reduced)}
     var body:some View {
-        ZStack {
-            C.black
-            ShelfPocket(count:items.urls.count,file:current,thumbnail:thumbnail,sample:demo,raised:raised,
-                        batch:batch,receiving:receiving)
-            .animation(reduced ? nil:.spring(duration:0.39,bounce:0.22),value:raised)
-            .animation(reduced ? nil:.smooth(duration:0.22),value:current)
-            .animation(reduced ? nil:.smooth(duration:0.22),value:thumbnail)
-            .frame(width:142,height:146).contentShape(Rectangle())
-            .overlay {
-                if interactive,let current {
-                    ShelfDrag(urls:batch ? items.urls:[current]) {action(file ? .quickLook:.open)}
-                        .widgetInput().help(dragHint)
-                }
-            }
-            .onHover{hover=$0}.accessibilityHidden(true)
-            .position(x:84,y:84)
-            if receiving || current == nil {
-                VStack(alignment:.leading,spacing:10) {
-                    Text(receiving ? orbitText("Buraya bırak","Drop here"):orbitText("Dosya veya bağlantı bırak","Drop files or links"))
-                        .font(.system(size:19,weight:.semibold)).tracking(-0.35)
-                        .lineLimit(3).minimumScaleFactor(0.8).fixedSize(horizontal:false,vertical:true)
-                    if !receiving {
-                        control(.add) {
-                            Label(orbitText("Dosya ekle","Add files"),systemImage:"plus")
-                                .font(.system(size:14,weight:.semibold)).foregroundStyle(C.black)
-                                .padding(.horizontal,13).frame(height:33).background(C.blue,in:Capsule())
-                        }
-                    }
-                }.frame(width:140,alignment:.leading).position(x:231,y:84)
-            } else {
-                HStack(spacing:0) {
-                    Text("\(index+1) / \(items.urls.count)").monospacedDigit()
-                        .font(.system(size:14,weight:.medium)).foregroundStyle(C.gray)
-                        .lineLimit(1).minimumScaleFactor(0.72)
-                    Spacer(minLength:0)
-                    if items.urls.count>1 {
-                        nav("chevron.left",orbitText("Önceki","Previous"),.previous)
-                        nav("chevron.right",orbitText("Sonraki","Next"),.next)
-                    }
-                }.frame(width:141).position(x:231,y:39)
-                VStack(alignment:.leading,spacing:3) {
-                    Text(batch ? dragHint:items.title(at:index))
-                        .font(.system(size:19,weight:.semibold)).tracking(-0.44)
-                        .lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.8)
-                        .id(batch ? "batch":items.title(at:index))
-                    if !file && !batch {
-                        Text(orbitText("Geçici bağlantı","Temporary link"))
-                            .font(.system(size:12,weight:.medium)).foregroundStyle(C.gray)
-                    }
-                }.frame(width:140,alignment:.leading).position(x:231,y:78)
-                HStack(spacing:5) {
-                    control(batch ? .batch:file ? .quickLook:.open) {
-                        HStack(spacing:5) {
-                            Image(systemName:batch ? "checkmark":file ? "eye":"arrow.up.right")
-                                .font(.system(size:13,weight:.semibold))
-                            Text(batch ? orbitText("Bitti","Done"):prompt)
-                                .font(.system(size:15,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.78)
-                        }.foregroundStyle(C.black).frame(width:99,height:34).background(C.blue,in:Capsule())
-                    }
-                    if interactive {menu}
-                    else {
-                        Circle().fill(C.hex(0x242529)).frame(width:34,height:34).inkMenuIcon()
-                    }
-                }.position(x:230,y:122)
+        Arriving(ready:true) {run in
+            ZStack {
+                C.black
+                pocket.fileArrival(run,0,of:3).position(x:84,y:84)
+                if receiving || current == nil {invitation(run)} else {item(run)}
             }
         }.buttonStyle(InkPress()).foregroundStyle(C.white)
         .frame(width:320,height:168)
         .overlay(RoundedRectangle(cornerRadius:36,style:.continuous)
-            .strokeBorder(C.blue.opacity(receiving ? 1:0),lineWidth:2.5).allowsHitTesting(false))
+            .strokeBorder(C.mint.opacity(receiving ? 1:0),lineWidth:2).allowsHitTesting(false))
         .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
-        .animation(reduced ? nil:.smooth(duration:0.18),value:current)
-        .animation(reduced ? nil:.smooth(duration:0.18),value:receiving)
+        .animation(pace,value:current)
+        .animation(CardLook.motion(.change,reduced:reduced),value:receiving)
         .allowsHitTesting(!demo).accessibilityHidden(demo)
     }
+    private var pocket:some View {
+        ShelfPocket(count:items.urls.count,file:current,thumbnail:thumbnail,sample:demo,raised:raised,
+                    batch:batch,receiving:receiving)
+        .animation(CardLook.travel(reduced:reduced),value:raised)
+        .animation(CardLook.motion(.change,reduced:reduced),value:current)
+        .animation(CardLook.motion(.change,reduced:reduced),value:thumbnail)
+        .frame(width:142,height:146).contentShape(Rectangle())
+        .overlay {
+            if interactive,let current {
+                ShelfDrag(urls:batch ? items.urls:[current]) {action(file ? .quickLook:.open)}
+                    .widgetInput().help(dragHint)
+            }
+        }
+        .onHover{hover=$0}.accessibilityHidden(true)
+    }
+    /// The one main action, as wide as the room that is left for it.
+    private func main(_ title:String,_ width:CGFloat)->some View {
+        Text(title).cardText(.title,C.hex(CardLook.onAccent)).padding(.horizontal,8).frame(width:width,height:36)
+            .background(C.mint,in:RoundedRectangle(cornerRadius:12,style:.continuous)).contentShape(Rectangle())
+    }
+    private func invitation(_ run:Double)->some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text(receiving ? orbitText("Buraya bırak","Drop here"):orbitText("Dosya veya bağlantı bırak","Drop files or links"))
+                .font(CardLook.Role.title.font).lineLimit(3).fixedSize(horizontal:false,vertical:true)
+            if !receiving {control(.add) {main(orbitText("Dosya ekle","Add files"),140)}}
+        }.frame(width:140,alignment:.leading).fileArrival(run,1,of:3).position(x:230,y:84)
+    }
+    /// Which one it is, its name and what can be done with it. 20 points to the edge on the outer sides.
+    @ViewBuilder private func item(_ run:Double)->some View {
+        HStack(spacing:4) {
+            Text("\(index+1) / \(items.urls.count)").cardText(.label)
+            Spacer(minLength:0)
+            if items.urls.count>1 {
+                nav("chevron.left",orbitText("Önceki","Previous"),.previous)
+                nav("chevron.right",orbitText("Sonraki","Next"),.next)
+            }
+        }.frame(width:140,height:28).fileArrival(run,1,of:3).position(x:230,y:34)
+        ZStack(alignment:.leading) {name.id(batch ? "batch":items.title(at:index)).transition(PagePassage(way:way))}
+            .frame(width:140,alignment:.leading).fileArrival(run,1,of:3).position(x:230,y:82)
+        HStack(spacing:8) {
+            control(batch ? .batch:file ? .quickLook:.open) {main(batch ? orbitText("Bitti","Done"):prompt,96)}
+            if interactive {menu}
+            else {
+                RoundedRectangle(cornerRadius:12,style:.continuous).fill(C.hex(CardLook.raised)).frame(width:36,height:36).inkMenuIcon()
+            }
+        }.fileArrival(run,2,of:3).position(x:230,y:130)
+    }
+    private var name:some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(batch ? dragHint:items.title(at:index)).cardText(.title).truncationMode(.middle)
+            if !file && !batch {Text(orbitText("Geçici bağlantı","Temporary link")).cardText(.note)}
+        }
+    }
     @ViewBuilder private func control<Label:View>(_ command:ShelfAction,@ViewBuilder label:()->Label)->some View {
-        if interactive {Button {action(command)} label:{label()}}
+        if interactive {
+            Button {
+                way.side=command == .previous ? -1:1
+                action(command)
+            } label:{label()}
+        }
         else {label()}
     }
     private func nav(_ icon:String,_ name:String,_ direction:ShelfAction)->some View {
         control(direction) {
-            Image(systemName:icon).font(.system(size:13,weight:.bold)).foregroundStyle(C.white)
-                .frame(width:28,height:28).background(C.hex(0x242529),in:Circle())
-                .frame(width:34,height:34).contentShape(Rectangle())
+            Image(systemName:icon).font(.system(size:12,weight:.semibold)).foregroundStyle(C.white)
+                .frame(width:28,height:28).background(C.hex(CardLook.raised),in:RoundedRectangle(cornerRadius:9,style:.continuous))
+                .contentShape(Rectangle())
         }.accessibilityLabel(name).help(name)
     }
     private var menu:some View {
@@ -131,9 +134,9 @@ struct InkShelfFace:View {
             }
             Divider()
             Button(orbitText("İskeleden kaldır","Remove from dock")) {action(.remove)}
-        } label:{Color.clear.frame(width:34,height:34).contentShape(Circle())}
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:34,height:34)
-        .background(C.hex(0x242529),in:Circle()).inkMenuIcon()
+        } label:{Color.clear.frame(width:36,height:36).contentShape(Rectangle())}
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:36,height:36)
+        .background(C.hex(CardLook.raised),in:RoundedRectangle(cornerRadius:12,style:.continuous)).inkMenuIcon()
         .accessibilityLabel(orbitText("İskele seçenekleri","Dock options")).widgetInput()
     }
 }
@@ -153,8 +156,6 @@ private struct ShelfPocket:View {
     private var ext:String {String((file?.pathExtension ?? "").uppercased().prefix(5))}
     var body:some View {
         ZStack {
-            Ellipse().fill(C.blue.opacity(raised ? 0.25:0.13)).frame(width:110,height:84)
-                .blur(radius:19).offset(y:7)
             back.position(x:71,y:91)
             if count>2 {
                 sheet(C.hex(0xff9677),symbol:"text.alignleft")
@@ -172,7 +173,7 @@ private struct ShelfPocket:View {
                     } else {
                         VStack(spacing:3) {
                             Image(systemName:file.isFileURL ? "doc.fill":"link").font(.system(size:24,weight:.semibold))
-                            if file.isFileURL {Text(ext).font(.system(size:11,weight:.bold))}
+                            if file.isFileURL {Text(ext).font(.system(size:11,weight:.semibold))}
                         }.offset(y:-9).foregroundStyle(C.hex(0x203a5c))
                     }
                 }.frame(width:74,height:80)
@@ -181,13 +182,12 @@ private struct ShelfPocket:View {
                 .shadow(color:.black.opacity(0.33),radius:4,x:-2,y:0)
                 .rotationEffect(.degrees(raised ? 1:-4)).offset(y:raised ? -22:-14)
             } else {
-                Image(systemName:"arrow.down").font(.system(size:36,weight:.bold))
-                    .foregroundStyle(C.blue).offset(y:raised ? -30:-37)
+                Image(systemName:"arrow.down").font(.system(size:32,weight:.medium))
+                    .foregroundStyle(C.mint).offset(y:raised ? -30:-37)
             }
             front.position(x:71,y:106)
             Image(systemName:batch ? "square.stack.3d.up.fill":receiving || count==0 ? "plus":"arrow.up.right")
-                .font(.system(size:17,weight:.bold)).foregroundStyle(.white.opacity(0.9))
-                .shadow(color:.blue.opacity(0.8),radius:1,y:1).position(x:71,y:109)
+                .font(.system(size:17,weight:.semibold)).foregroundStyle(.white.opacity(0.9)).position(x:71,y:109)
         }.frame(width:142,height:146)
     }
     private func sheet(_ color:Color,symbol:String)->some View {
@@ -267,8 +267,8 @@ extension EnvironmentValues {
 struct InkPress:ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration:Configuration)->some View {
-        configuration.label.opacity(configuration.isPressed ? 0.76:1)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.94:1)
-            .animation(reduced ? nil:.snappy(duration:0.15),value:configuration.isPressed)
+        configuration.label.opacity(configuration.isPressed && reduced ? 0.76:1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97:1)
+            .animation(CardLook.motion(.press,reduced:reduced),value:configuration.isPressed)
     }
 }

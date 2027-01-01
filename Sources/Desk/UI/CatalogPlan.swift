@@ -44,9 +44,9 @@ struct CatalogConfirmation:View {
 
     var body:some View {
         let known=existing
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:16) {
             Label(desk.current.title,systemImage:"macwindow").font(ShellStyle.action).foregroundStyle(style.muted)
-            Text(plan.title).font(.system(size:22,weight:.bold))
+            Text(plan.title).font(ShellStyle.heading).tracking(CardLook.Role.figure.tracking)
             if plan.study {
                 Text(done ? orbitText("Dört çalışma kartı zaten bu profilde.","This profile already contains all four study cards."):
                     orbitText("Mevcut kartların yerleri korunur.","Existing cards stay in place."))
@@ -56,13 +56,13 @@ struct CatalogConfirmation:View {
                 VStack(alignment:.leading,spacing:0) {
                     ForEach(plan.entries){entry in
                         let installed=known.contains(entry)
-                        HStack(spacing:9) {
-                            Image(systemName:entry.symbol).frame(width:24).foregroundStyle(style.cyan)
+                        HStack(spacing:8) {
+                            Image(systemName:entry.symbol).frame(width:24).foregroundStyle(style.muted)
                             Text(entry.name).font(ShellStyle.action)
                             Spacer(minLength:4)
                             Label(installed ? orbitText("Mevcut","Existing"):orbitText("Yeni","New"),
                                   systemImage:installed ? "checkmark.circle":"plus")
-                                .font(.system(size:12,weight:.medium))
+                                .font(ShellStyle.note)
                                 .foregroundStyle(installed ? style.muted:style.accent)
                         }.frame(minHeight:42)
                         if entry != plan.entries.last {Divider()}
@@ -84,7 +84,7 @@ struct CatalogConfirmation:View {
                     .disabled(!done && !noRoom && (!desk.writable || desk.arranging || desk.placement != nil))
             }
         }
-        .padding(22).frame(width:422,alignment:.leading).background(style.window)
+        .padding(CardLook.inset).frame(width:420,alignment:.leading).background(style.window)
         .onExitCommand(perform:close)
         .onChange(of:desk.board.active){_,_ in close()}
     }

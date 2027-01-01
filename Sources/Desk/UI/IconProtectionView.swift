@@ -4,9 +4,11 @@ struct IconProtectionButton:View {
     @ObservedObject var model:IconProtection
     @ObservedObject var desk:Desktop
     @State private var open=false
+    @Environment(\.colorScheme) private var scheme
     var body:some View {
+        let style=ShellStyle(scheme)
         Button {open.toggle()} label:{
-            HStack(spacing:5) {
+            HStack(spacing:4) {
                 Image(systemName:"square.grid.2x2")
                 if model.state == .disabled {
                     Text(orbitText("Finder kapalı","Finder off"))
@@ -14,20 +16,21 @@ struct IconProtectionButton:View {
                     Text(orbitText("Simgeleri koru","Avoid icons"))
                 } else if model.state == .ready {
                     if !desk.iconConflicts.isEmpty && !desk.preferences.hidden {
-                        Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(style.warning)
                             .accessibilityLabel(orbitText("Simge çakışması","Icon overlap"))
                     } else if model.incomplete || model.finderRects.isEmpty {
                         Text(orbitText("Simgeleri denetle","Check icons"))
                     } else {
-                        Image(systemName:"checkmark").font(.caption.bold()).foregroundStyle(.green)
+                        Image(systemName:"checkmark").font(.system(size:11,weight:.medium)).foregroundStyle(style.accent)
                     }
                 }
             }
         }
+        .buttonStyle(ShellButton())
         .accessibilityLabel(orbitText("Masaüstü simgelerini koru","Avoid desktop icons"))
         .help(orbitText("Dosya ve klasörlerin üstünü açık tut","Keep desktop files and folders clear"))
         .popover(isPresented:$open,arrowEdge:.bottom) {
-            IconProtectionControls(model:model,desk:desk).frame(width:300).padding(18)
+            IconProtectionControls(model:model,desk:desk).frame(width:300).padding(CardLook.inset)
         }
     }
 }
@@ -35,6 +38,7 @@ struct IconProtectionButton:View {
 struct IconProtectionControls:View {
     @ObservedObject var model:IconProtection
     @ObservedObject var desk:Desktop
+    @Environment(\.colorScheme) private var scheme
     private var detail:String {
         switch model.state {
         case .ready where model.incomplete:
@@ -58,35 +62,37 @@ struct IconProtectionControls:View {
         }
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:10) {
+        let style=ShellStyle(scheme)
+        VStack(alignment:.leading,spacing:12) {
             Label(orbitText("Masaüstü simgelerini koru","Avoid desktop icons"),systemImage:"folder")
-                .font(.headline)
+                .font(ShellStyle.section)
             Toggle(orbitText("Finder kullanılamıyorsa kenarları koru","Protect edges if Finder is unavailable"),
                    isOn:Binding(get:{model.usingMargins},set:{model.setColumns($0)})).toggleStyle(.switch)
             if model.state == .ready {
                 HStack {
                     Text(orbitText("Korunan alanlar","Protected areas")+" · "+String(model.finderRects.count))
-                        .font(.callout.weight(.medium))
+                        .font(ShellStyle.action).monospacedDigit()
                     Spacer()
                     Button {model.refresh(force:true)} label:{Image(systemName:"arrow.clockwise")}
-                        .buttonStyle(.plain).help(orbitText("Konumları yenile","Refresh positions"))
+                        .buttonStyle(ShellButton(.icon)).help(orbitText("Konumları yenile","Refresh positions"))
                 }
-                if !model.finderRects.isEmpty {IconMap(boxes:model.finderRects)}
+                if !model.finderRects.isEmpty {IconMap(boxes:model.finderRects,tint:style.accent)}
             }
             if !desk.iconConflicts.isEmpty || desk.preferences.hidden {
                 if !desk.preferences.hidden {
                     Label(orbitText("Bir simge kartın altında kaldı. Dosyaya erişmek için kartları gizle veya kilidi açık karta sağ tıklayıp Çakışmayı gider’i seç.",
                                     "An icon is covered. Hide widgets to access it or right-click an unlocked widget and choose Move clear of icon."),
-                          systemImage:"exclamationmark.triangle").font(.callout).fixedSize(horizontal:false,vertical:true)
+                          systemImage:"exclamationmark.triangle").font(ShellStyle.body).foregroundStyle(style.warning).fixedSize(horizontal:false,vertical:true)
                 }
                 Button(desk.preferences.hidden ? orbitText("Tümünü göster","Show all"):
                             orbitText("Dosyalara erişmek için tümünü gizle","Hide all to access desktop files")){desk.toggleVisibility()}
+                    .buttonStyle(ShellButton())
             }
-            Text(detail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            Text(detail).font(ShellStyle.body).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             HStack {
                 switch model.state {
                 case .ready:
-                    Label(orbitText("Etkin","Active"),systemImage:"checkmark.circle.fill").foregroundStyle(.green)
+                    Label(orbitText("Etkin","Active"),systemImage:"checkmark.circle.fill").foregroundStyle(style.accent)
                     Spacer()
                     if model.incomplete || model.finderRects.isEmpty {
                         Button(orbitText("Tekrar dene","Retry")){model.refresh(force:true)}
@@ -99,10 +105,10 @@ struct IconProtectionControls:View {
                     Button(orbitText("Tekrar dene","Retry")){model.enable()}
                     Button(orbitText("Kapalı tut","Keep off")){model.disable()}
                 default:
-                    Button(orbitText("Finder’a izin ver","Allow Finder access")){model.enable()}.buttonStyle(.borderedProminent)
+                    Button(orbitText("Finder’a izin ver","Allow Finder access")){model.enable()}.buttonStyle(ShellButton(.primary))
                     if model.state != .disabled {Button(orbitText("Şimdi değil","Not now")){model.disable()}}
                 }
-            }.controlSize(.regular)
+            }.font(ShellStyle.body).buttonStyle(ShellButton())
         }.frame(maxWidth:.infinity,alignment:.leading)
             .onAppear{model.refresh(force:true)}
     }
@@ -112,6 +118,7 @@ struct IconProtectionControls:View {
 /// clearance as the placement solver, without reading any item names.
 private struct IconMap:View {
     let boxes:[CGRect]
+    let tint:Color
     var body:some View {
         let displays=NSScreen.screens.map(\.frame)
         let frame=displays.reduce(CGRect.null){$0.union($1)}
@@ -131,7 +138,7 @@ private struct IconMap:View {
                     let cell=box.insetBy(dx:-16,dy:-16).intersection(display)
                     if !cell.isEmpty {
                         context.fill(Path(roundedRect:projected(cell).insetBy(dx:0.4,dy:0.4),cornerRadius:2),
-                                     with:.color(.accentColor.opacity(0.8)))
+                                     with:.color(tint.opacity(0.8)))
                     }
                 }
             }

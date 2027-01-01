@@ -53,29 +53,41 @@ struct ServersFace: View {
     @State var page = 0
     var open: (LocalServer) -> Void = { _ in }
     private static let most = 3
+    /// Where the next page comes from.
+    @State private var way = PageWay()
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let shown = everything ? reading.servers : reading.servers.filter(\.development)
         let pages = (shown.count + Self.most - 1) / Self.most, current = min(page, max(0, pages - 1))
-        VStack(alignment: .leading, spacing: 0) {
-            WorkHeader(orbitText("Yerel sunucular", "Local servers"),
-                       hint: orbitText("Yerel sunucular", "Local servers") + "\n" + orbitText("Yalnız senin hesabının programları · 10 sn’de bir", "Only programs of your account · every 10 s")) {
-                SystemSegments([orbitText("Geliştirme", "Dev ports"), orbitText("Tümü", "All")], selection: Binding(get: { everything ? 1 : 0 }, set: { everything = $0 == 1 }))
-                    .frame(width: 150)
-            }
-            ZStack(alignment: .topLeading) {
-                if shown.isEmpty { message } else {
-                    columns(Array(shown.dropFirst(current * Self.most).prefix(Self.most)), of: shown.count).id(current).transition(.opacity)
+        // A server that starts or ends moves its neighbours. What a key did is there at once.
+        let pace = NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: still || reduced)
+        Arriving(ready: reading.state == .known) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                WorkHeader(orbitText("Yerel sunucular", "Local servers"),
+                           hint: orbitText("Yerel sunucular", "Local servers") + "\n" + orbitText("Yalnız senin hesabının programları · 10 sn’de bir", "Only programs of your account · every 10 s")) {
+                    CardSegments(options: [false, true], selection: everything, title: { $0 ? orbitText("Tümü", "All") : orbitText("Geliştirme", "Dev ports") }) { everything = $0 }
                 }
+                ZStack(alignment: .topLeading) {
+                    if shown.isEmpty { message.transition(.opacity) } else {
+                        columns(Array(shown.dropFirst(current * Self.most).prefix(Self.most)), of: shown.count, run: run).id(current).transition(PagePassage(way: way))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 76).padding(.top, 4)
+                .animation(pace, value: shown.map(\.id)).animation(pace, value: current)
+                HStack(spacing: 8) {
+                    Text(verbatim: note(reading.servers.count - shown.count)).cardText(.note, WorkInk.gray)
+                    Spacer(minLength: 0)
+                    WorkPager(page: Binding(get: { current }, set: { next in
+                        way.side = PageWay.side(from: current, to: next, of: pages)
+                        page = next
+                    }), count: pages)
+                }.frame(height: 20)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 76).padding(.top, 8)
-            .workChange(shown.map(\.id)).workChange(current)
-            HStack(spacing: 8) {
-                Text(verbatim: note(reading.servers.count - shown.count)).workType(11, WorkInk.gray).monospacedDigit()
-                Spacer(minLength: 0)
-                WorkPager(page: $page, count: pages)
-            }.frame(height: 20)
-        }
+        // The card already leaves 16 points around its content, and the header two above its switch.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 2)
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 
     /// Nothing is left out in silence.
@@ -87,7 +99,7 @@ struct ServersFace: View {
     @ViewBuilder private var message: some View {
         switch reading.state {
         case .waiting:
-            Text(orbitText("Aranıyor…", "Looking…")).workType(20, WorkInk.gray, .semibold).frame(maxHeight: .infinity)
+            Text(orbitText("Aranıyor…", "Looking…")).cardText(.title, WorkInk.gray).frame(maxHeight: .infinity)
         case .known:
             explain(orbitText("Çalışan sunucu yok", "No servers running"), orbitText("Bir geliştirme sunucusu başlattığında burada görünür.", "Start a development server and it appears here."))
         case .failed:
@@ -96,29 +108,29 @@ struct ServersFace: View {
     }
     private func explain(_ title: String, _ text: String, _ color: Color = WorkInk.white) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title).workType(20, color, .semibold)
+            Text(verbatim: title).cardText(.title, color)
             Text(verbatim: text).font(.system(size: 13, weight: .medium)).lineSpacing(1.5).foregroundStyle(WorkInk.gray).lineLimit(2)
         }.frame(maxHeight: .infinity).accessibilityElement(children: .combine)
     }
 
     /// One server takes the whole width, two share it, more stand in thirds.
-    @ViewBuilder private func columns(_ servers: [LocalServer], of count: Int) -> some View {
+    @ViewBuilder private func columns(_ servers: [LocalServer], of count: Int, run: Double) -> some View {
         if count == 1, let server = servers.first {
             HStack(spacing: 12) {
-                ServerColumn(server: server, size: 40, opens: false, open: open)
+                ServerColumn(server: server, role: .hero, opens: false, open: open)
                 if server.browsable, let url = server.url {
                     WorkButton(orbitText("Aç", "Open"), WorkInk.ice, symbol: "arrow.up.right", size: .regular, hint: Self.hint(url)) { open(server) }
                 }
-            }
+            }.sourceArrival(run, 0, of: 1)
         } else {
             let slots = min(count, Self.most), gap: CGFloat = slots == 2 ? 16 : 12
-            let width = (288 - gap * CGFloat(slots - 1)) / CGFloat(slots)
+            let width = (WidgetSize.width - 2 * CardLook.inset - gap * CGFloat(slots - 1)) / CGFloat(slots)
             HStack(spacing: gap) {
-                ForEach(servers) { server in
-                    ServerColumn(server: server, size: slots == 2 ? 34 : 28, opens: server.browsable, open: open).frame(width: width)
+                ForEach(Array(servers.enumerated()), id: \.element.id) { place, server in
+                    ServerColumn(server: server, role: .figure, opens: server.browsable, open: open).frame(width: width)
                         .overlay(alignment: .leading) {
                             if server.id != servers.first?.id { Rectangle().fill(WorkInk.track).frame(width: 1).offset(x: -gap / 2) }
-                        }.transition(.opacity)
+                        }.sourceArrival(run, place, of: slots).transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
             }
         }
@@ -130,7 +142,7 @@ struct ServersFace: View {
 /// The port is the answer, so it is the largest. The name and who can reach it stand below.
 private struct ServerColumn: View {
     let server: LocalServer
-    let size: CGFloat
+    let role: CardLook.Role
     /// The whole column opens the browser.
     let opens: Bool
     let open: (LocalServer) -> Void
@@ -158,17 +170,17 @@ private struct ServerColumn: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: String(server.port)).clockType(size, minimum: 28 / size)
+            Text(verbatim: String(server.port)).cardText(role, WorkInk.white, minimum: 0.64)
                 // Only a narrow column may shrink the port, never the height of its line.
                 .fixedSize(horizontal: false, vertical: true).frame(height: 38)
             HStack(spacing: 4) {
-                Text(verbatim: server.program).workType(15, WorkInk.white, .semibold, minimum: 1)
+                Text(verbatim: server.program).cardText(.title, WorkInk.white, minimum: 1)
                 // Tells which port has a page. Without it only the pointer would find out.
                 if opens {
                     Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(over || ring ? WorkInk.white : WorkInk.gray)
                 }
             }.frame(height: 18)
-            Text(verbatim: server.reach).workType(12, server.shared ? WorkInk.gold : WorkInk.gray, minimum: 0.92).frame(height: 16)
+            Text(verbatim: server.reach).cardText(.note, server.shared ? WorkInk.gold : WorkInk.gray, minimum: 0.92).frame(height: 16)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -11,7 +11,10 @@ extension NotificationCenter {
 }
 
 extension Desktop {
-    @objc func anotherAppCame() {wasElsewhere=true}
+    @objc func anotherAppCame() {
+        wasElsewhere=true
+        DeskPanel.anotherAppCame()
+    }
     /// A click on a card, maybe the first one since. A card that takes the keys makes Orbit active, which tells the same.
     func arrive(active:Bool) {
         guard wasElsewhere else{return}

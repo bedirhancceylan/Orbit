@@ -13,6 +13,16 @@ struct CardAlignment {
         let kind: Kind
         let from: CGPoint
         let to: CGPoint
+
+        /// A card that slides along a line makes it longer or shorter, and it is still the same line.
+        func continues(_ other: Guide) -> Bool {
+            let upright = from.x == to.x
+            guard kind == other.kind, upright == (other.from.x == other.to.x) else { return false }
+            switch kind {
+            case .edge: return upright ? from.x == other.from.x : from.y == other.from.y
+            case .distance: return upright ? from.y == other.from.y && to.y == other.to.y : from.x == other.from.x && to.x == other.to.x
+            }
+        }
     }
     struct Result: Equatable {
         let origin: CGPoint
@@ -100,32 +110,93 @@ private extension CGRect {
 
 /// Thin lines above the desktop while a card moves. Never takes a click.
 @MainActor final class AlignmentOverlay {
+    private struct Line {
+        let guide: CardAlignment.Guide
+        let layer: CAShapeLayer
+    }
     private var panel: NSPanel?
-    private let lines = CAShapeLayer(), marks = CAShapeLayer()
-    private var shown: [CardAlignment.Guide] = []
+    private var shown: [Line] = []
 
+    /// A new line draws itself and lights up once. One that is already there only follows the card.
     func show(_ guides: [CardAlignment.Guide], in area: CGRect) {
-        guard guides != shown || panel?.frame != area else { return }
-        let grew = guides.contains { !shown.contains($0) }
-        shown = guides
-        guard !guides.isEmpty else { panel?.orderOut(nil); return }
+        guard !guides.isEmpty || !shown.isEmpty, guides != shown.map(\.guide) || panel?.frame != area else { return }
         let panel = self.panel ?? make()
         self.panel = panel
-        if panel.frame != area { panel.setFrame(area, display: false) }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        lines.path = path(guides.filter { $0.kind == .edge }, area, ends: false)
-        marks.path = path(guides.filter { $0.kind == .distance }, area, ends: true)
-        CATransaction.commit()
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        if !guides.isEmpty, panel.frame != area {
+            // Another display has lines of its own.
+            shown.forEach { $0.layer.removeFromSuperlayer() }
+            shown = []
+            panel.setFrame(area, display: false)
+        }
+        let before = shown
+        shown = guides.map { guide in
+            let old = before.first { $0.guide.continues(guide) }?.layer, layer = old ?? make(guide.kind)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.path = Self.path(guide, area)
+            if old == nil {
+                layer.contentsScale = panel.backingScaleFactor
+                panel.contentView?.layer?.addSublayer(layer)
+            }
+            CATransaction.commit()
+            if old == nil { draw(layer, guide.kind) }
+            return Line(guide: guide, layer: layer)
+        }
+        let left = before.filter { line in !shown.contains { $0.layer === line.layer } }
+        left.forEach { fade($0.layer) }
+        if guides.isEmpty { leave(panel) { [weak self] in self?.shown.isEmpty != false } }
+        else if !panel.isVisible { panel.orderFrontRegardless() }
         // A trackpad ticks once when the card takes the line.
-        if grew { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted) }
+        if shown.contains(where: { line in !before.contains { $0.layer === line.layer } }) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .drawCompleted)
+        }
     }
     func close() {
-        panel?.orderOut(nil)
-        panel?.close()
-        panel = nil
+        guard let panel else { return }
+        self.panel = nil
+        let left = shown
         shown = []
+        left.forEach { fade($0.layer) }
+        leave(panel, for: left.isEmpty) { true }
+    }
+
+    /// The window goes with the last of its lines, unless the card has taken another one until then.
+    private func leave(_ panel: NSPanel, for good: Bool = false, _ empty: @escaping @MainActor () -> Bool) {
+        guard CardHand.moves(), !good else {
+            panel.orderOut(nil)
+            if self.panel !== panel { panel.close() }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + CardLook.Pace.press.rawValue) { [weak self] in
+            MainActor.assumeIsolated {
+                guard empty() else { return }
+                panel.orderOut(nil)
+                if self?.panel !== panel { panel.close() }
+            }
+        }
+    }
+    private func draw(_ layer: CAShapeLayer, _ kind: CardAlignment.Guide.Kind) {
+        guard CardHand.moves() else { return }
+        guard !CardHand.reduced() else {
+            CardHand.play(CardHand.change("opacity", .press), on: layer, from: 0, to: 1)
+            return
+        }
+        // An edge grows to both cards. A distance is measured from one end to the other.
+        if kind == .edge { CardHand.play(CardHand.change("strokeStart", .change), on: layer, from: 0.5, to: 0) }
+        CardHand.play(CardHand.change("strokeEnd", .change), on: layer, from: kind == .edge ? 0.5 : 0, to: 1)
+        CardHand.play(CardHand.change("lineWidth", .arrive), on: layer, from: 4, to: layer.lineWidth)
+    }
+    private func fade(_ layer: CAShapeLayer) {
+        guard CardHand.moves() else { layer.removeFromSuperlayer(); return }
+        let now = layer.presentation()?.opacity ?? 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.opacity = 0
+        CATransaction.commit()
+        CardHand.play(CardHand.change("opacity", .press), on: layer, from: now, to: 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + CardLook.Pace.press.rawValue) {
+            MainActor.assumeIsolated { layer.removeFromSuperlayer() }
+        }
     }
 
     private func make() -> NSPanel {
@@ -141,33 +212,34 @@ private extension CGRect {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         let view = NSView()
         view.wantsLayer = true
-        for (layer, color, width) in [(lines, 0x65E7E1, 1.5), (marks, 0xFFC872, 1.5)] {
-            layer.strokeColor = InkColor.hex(color).cgColor ?? .white
-            layer.fillColor = nil
-            layer.lineWidth = width
-            layer.lineCap = .round
-            layer.shadowColor = .black
-            layer.shadowOpacity = 0.5
-            layer.shadowRadius = 1
-            layer.shadowOffset = .zero
-            view.layer?.addSublayer(layer)
-        }
         panel.contentView = view
         return panel
     }
-    private func path(_ guides: [CardAlignment.Guide], _ area: CGRect, ends: Bool) -> CGPath {
+    private func make(_ kind: CardAlignment.Guide.Kind) -> CAShapeLayer {
+        let layer = CAShapeLayer()
+        layer.strokeColor = InkColor.hex(kind == .edge ? 0x65E7E1 : 0xFFC872).cgColor ?? .white
+        layer.fillColor = nil
+        layer.lineWidth = 1.5
+        layer.lineCap = .round
+        layer.shadowColor = .black
+        layer.shadowOpacity = 0.5
+        layer.shadowRadius = 1
+        layer.shadowOffset = .zero
+        return layer
+    }
+    /// A distance is one stroke after the other: the mark at its first end, the way, the mark at the other end.
+    private static func path(_ guide: CardAlignment.Guide, _ area: CGRect) -> CGPath {
         let path = CGMutablePath()
-        for guide in guides {
-            let a = CGPoint(x: guide.from.x - area.minX, y: guide.from.y - area.minY), b = CGPoint(x: guide.to.x - area.minX, y: guide.to.y - area.minY)
-            path.move(to: a)
-            path.addLine(to: b)
-            guard ends else { continue }
-            let side: CGPoint = a.y == b.y ? .init(x: 0, y: 5) : .init(x: 5, y: 0)
-            for point in [a, b] {
-                path.move(to: .init(x: point.x - side.x, y: point.y - side.y))
-                path.addLine(to: .init(x: point.x + side.x, y: point.y + side.y))
-            }
+        let a = CGPoint(x: guide.from.x - area.minX, y: guide.from.y - area.minY), b = CGPoint(x: guide.to.x - area.minX, y: guide.to.y - area.minY)
+        let side: CGPoint = a.y == b.y ? .init(x: 0, y: 5) : .init(x: 5, y: 0)
+        func mark(_ point: CGPoint) {
+            path.move(to: .init(x: point.x - side.x, y: point.y - side.y))
+            path.addLine(to: .init(x: point.x + side.x, y: point.y + side.y))
         }
+        if guide.kind == .distance { mark(a) }
+        path.move(to: a)
+        path.addLine(to: b)
+        if guide.kind == .distance { mark(b) }
         return path
     }
 }
