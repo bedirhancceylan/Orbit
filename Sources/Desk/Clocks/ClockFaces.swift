@@ -18,25 +18,30 @@ extension ClockTile {
         Binding(get:{int(key,fallback)==1},set:{tile.options[key]=$0 ? "1":"0"})
     }
     func analog(_ now:Date)->some View {
-        let week=ClockISOWeek(now)
-        return HStack(spacing:14) {
-            if dial {
-                PrecisionDial(now:now,seconds:seconds,moving:seconds && moving)
-                    .frame(width:128,height:128).accessibilityHidden(true)
-            }
-            VStack(alignment:.leading,spacing:6) {
-                HStack(spacing:2) {
-                    Text(week.title).clockType(14,C.gold)
-                        .help(week.detail).accessibilityLabel(week.detail)
+        let week=ClockISOWeek(now),size=ClockFigure.size(dial:dial,seconds:seconds,twelveHour:twelveHour)
+        // Whole minutes, so a second paints nothing of the line.
+        let passed=(ClockMath.progress(.day,now)*1440).rounded(.down)/1440
+        return Arriving(ready:visible) {run in
+            HStack(spacing:12) {
+                if dial {
+                    PrecisionDial(now:now,seconds:seconds,moving:seconds && moving,run:run)
+                        .frame(width:128,height:128).accessibilityHidden(true)
+                }
+                VStack(alignment:.leading,spacing:0) {
+                    HStack(spacing:2) {
+                        Text(week.title).cardText(.label,C.gray)
+                            .help(week.detail).accessibilityLabel(week.detail)
+                        Spacer(minLength:0)
+                        // The symbol ends where the line below ends, not its larger press area.
+                        forms.padding(.trailing,-8)
+                    }.frame(height:26)
                     Spacer(minLength:0)
-                    forms
-                }.frame(height:26)
-                Text(time(now,seconds:seconds)).clockType(dial ? 38:58,C.white,.medium,minimum:0.49)
-                    .frame(maxWidth:.infinity,alignment:.leading)
-                Text(dateLabel(now)).clockType(14,C.gray,.medium)
-                ClockRail(fraction:ClockMath.progress(.day,now),tint:C.gold,count:24)
-                    .frame(height:8).padding(.top,4)
-            }
+                    ClockFigure(text:time(now,seconds:seconds),size:size,moving:moving)
+                    Text(dateLabel(now)).cardText(.label,C.gray).padding(.top,8)
+                    Spacer(minLength:0)
+                    ClockDayLine(fraction:passed,run:run).animation(CardLook.travel(reduced:!moving),value:passed)
+                }
+            }.frame(height:128).padding(.horizontal,4)
         }
     }
     func flip(_ now:Date)->some View {
@@ -148,44 +153,123 @@ struct WordReading {
     }
 }
 
+/// The time as the largest thing on a card. Seconds and the day period are small and quiet on the same line.
+/// A digit of the hour or the minute rolls on. A second changes in its place, because the hand beside it moves.
+struct ClockFigure:View {
+    let text:String
+    let size:CGFloat
+    let moving:Bool
+    /// Chosen by the format and not by the digits, so 9:59 and 10:00 look alike.
+    nonisolated static func size(dial:Bool,seconds:Bool,twelveHour:Bool)->CGFloat {
+        guard dial else {return 64}
+        return seconds && twelveHour ? 30:seconds || twelveHour ? 38:44
+    }
+    /// 10:46:05 is 10:46 and 05.
+    nonisolated static func parts(_ digits:String)->(main:String,seconds:String?) {
+        let groups=digits.split(separator:":").map(String.init)
+        return (groups.prefix(2).joined(separator:":"),groups.count>2 ? groups[2]:nil)
+    }
+    var body:some View {
+        let reading=ClockDigits(text),parts=Self.parts(reading.digits)
+        HStack(alignment:.firstTextBaseline,spacing:4) {
+            if let before=reading.before {small(before)}
+            RollingDigits(text:parts.main,height:size,down:false,still:!moving)
+                .font(.system(size:size,weight:.medium)).tracking(-size*0.02)
+            if let seconds=parts.seconds {small(seconds)}
+            if let after=reading.after {small(after)}
+        }.monospacedDigit().lineLimit(1).fixedSize().foregroundStyle(ClockInk.white).frame(height:size)
+            .accessibilityElement(children:.ignore).accessibilityLabel(text)
+    }
+    private func small(_ text:String)->some View {
+        Text(text).font(.system(size:size>60 ? 24:size>30 ? 17:15,weight:.medium)).foregroundStyle(ClockInk.gray)
+    }
+}
+
+/// One day from midnight to midnight. What has passed is filled and the mark stands at now.
+struct ClockDayLine:View,Animatable {
+    var fraction:Double
+    var run=1.0
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(fraction,run)}
+        set {(fraction,run)=(newValue.first,newValue.second)}
+    }
+    /// Where the mark stands. It comes from midnight while the card arrives and never leaves the line.
+    nonisolated static func place(_ fraction:Double,run:Double,in width:CGFloat)->CGFloat {
+        let share=min(1,max(0,fraction))*CardArrival.share(run)
+        return 4+max(0,width-8)*CGFloat(share)
+    }
+    var body:some View {
+        GeometryReader {room in
+            let x=Self.place(fraction,run:run,in:room.size.width),middle=room.size.height/2
+            Capsule().fill(ClockInk.track).frame(height:4).position(x:room.size.width/2,y:middle)
+            Capsule().fill(ClockInk.gray).frame(width:x,height:4).position(x:x/2,y:middle)
+            NowMark(value:middle,color:ClockInk.mint).position(x:x,y:middle)
+        }.frame(height:12).accessibilityHidden(true)
+    }
+}
+
 struct PrecisionDial:View {
     typealias C=ClockInk
     let now:Date
     let seconds:Bool
     let moving:Bool
+    /// Where the arrival of the card stands.
+    var run=1.0
     var body:some View {
         ZStack {
             Canvas {ctx,size in
                 let r=size.width/2
                 ctx.translateBy(x:r,y:r)
-                let disk=Path(ellipseIn:.init(x:-r,y:-r,width:2*r,height:2*r))
-                ctx.fill(disk,with:.radialGradient(.init(colors:[C.black,C.plate]),center:.zero,startRadius:0,endRadius:r))
+                ctx.fill(Path(ellipseIn:.init(x:-r,y:-r,width:2*r,height:2*r)),with:.color(C.plate))
                 for i in 0..<60 {
                     let major=i%5==0
                     var path=Path()
                     path.move(to:.init(x:0,y:major ? -r+13:-r+8))
                     path.addLine(to:.init(x:0,y:-r+4))
-                    ctx.stroke(path,with:.color(major ? C.gold:C.gray.opacity(0.5)),
-                               style:.init(lineWidth:major ? 2.6:1,lineCap:.round))
+                    ctx.stroke(path,with:.color(major ? C.white:C.gray.opacity(0.45)),
+                               style:.init(lineWidth:major ? 2:1,lineCap:.round))
                     ctx.rotate(by:.degrees(6))
                 }
             }
-            if moving {
-                ClockHands(now:now)
-            } else {
-                // Without the seconds the minute hand waits for the next minute.
-                let time=ClockHand.time(now,fraction:false),shown=seconds ? time:floor(time/60)*60
-                arm(.hour,shown,C.white)
-                arm(.minute,shown,C.white)
-                if seconds {arm(.second,shown,C.ember)}
-            }
-            Circle().fill(C.ember).frame(width:10,height:10)
-            Circle().fill(C.black).frame(width:4,height:4)
+            DialArms(run:run,now:now,seconds:seconds,moving:moving)
+            Circle().fill(C.mint).frame(width:8,height:8)
+            Circle().fill(C.black).frame(width:3,height:3)
         }
     }
-    private func arm(_ hand:ClockHand,_ time:Double,_ color:Color)->some View {
+}
+
+/// The hands. While the card arrives they travel from twelve to the time, the hour first.
+struct DialArms:View,Animatable {
+    typealias C=ClockInk
+    var run:Double
+    let now:Date
+    let seconds:Bool
+    let moving:Bool
+    var animatableData:Double {
+        get {run}
+        set {run=newValue}
+    }
+    /// The share of a turn from twelve at which a hand stands.
+    nonisolated static func turn(_ hand:ClockHand,_ time:Double,run:Double,_ index:Int)->Double {
+        (time/hand.period).truncatingRemainder(dividingBy:1)*CardArrival.share(run,index,of:3)
+    }
+    var body:some View {
+        if moving && run>=1 {
+            ClockHands(now:now)
+        } else {
+            // On their way they aim at this very moment, so the layers that follow go on from the same place.
+            // Without the seconds the minute hand waits for the next minute.
+            let time=ClockHand.time(moving ? Date.now:now,fraction:moving),shown=seconds ? time:floor(time/60)*60
+            ZStack {
+                arm(.hour,shown,C.white,0)
+                arm(.minute,shown,C.white,1)
+                if seconds {arm(.second,shown,C.mint,2)}
+            }
+        }
+    }
+    private func arm(_ hand:ClockHand,_ time:Double,_ color:Color,_ index:Int)->some View {
         Capsule().fill(color).frame(width:hand.width,height:hand.length+ClockHand.tail).offset(y:(ClockHand.tail-hand.length)/2)
-            .rotationEffect(.degrees(time/hand.period*360))
+            .rotationEffect(.degrees(Self.turn(hand,time,run:run,index)*360))
     }
 }
 
