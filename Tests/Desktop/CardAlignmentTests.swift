@@ -78,6 +78,21 @@ final class CardAlignmentTests: XCTestCase {
         XCTAssertEqual(shifted.origin, CGPoint(x: -1588, y: 52))
     }
 
+    /// A line that follows the card is not a new one, so it is drawn once and the trackpad ticks once.
+    func testALineStaysTheSameWhileTheCardSlidesAlongIt() throws {
+        let fixed = card(400, 500)
+        func edge(_ y: CGFloat) throws -> CardAlignment.Guide { try XCTUnwrap(align(card(404, y), [fixed]).guides.first { $0.kind == .edge }) }
+        let first = try edge(260), later = try edge(200)
+        XCTAssertNotEqual(first, later)
+        XCTAssertTrue(later.continues(first))
+        XCTAssertFalse(try XCTUnwrap(align(card(404 - 40, 200, square), [card(364, 600)]).guides.first).continues(first))
+        func space(_ y: CGFloat) throws -> CardAlignment.Guide { try XCTUnwrap(align(card(735, y), [fixed]).guides.first { $0.kind == .distance }) }
+        let near = try space(440), nearer = try space(460)
+        XCTAssertNotEqual(near, nearer)
+        XCTAssertTrue(nearer.continues(near))
+        XCTAssertFalse(nearer.continues(first))
+    }
+
     func testAligningTwiceChangesNothing() {
         struct Fixed: RandomNumberGenerator {
             var state: UInt64 = 42

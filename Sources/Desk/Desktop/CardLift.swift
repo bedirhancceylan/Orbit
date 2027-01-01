@@ -88,7 +88,10 @@ import QuartzCore
         ring.addPath(shape)
         mask.path = ring
         mask.fillRule = .evenOdd
-        for layer in [holder, shadow, mask, rim] { layer.frame = all }
+        for layer in [holder, shadow, mask, rim] {
+            layer.frame = all
+            layer.contentsScale = card.backingScaleFactor
+        }
         shadow.shadowPath = shape
         shadow.shadowColor = .black
         shadow.shadowOpacity = 0.42
