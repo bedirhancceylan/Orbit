@@ -89,7 +89,7 @@ extension ClockTile {
     func startButton(_ accent:Color,size:CGFloat=WidgetSize.buttonHeight)->some View {
         button(run.running ? "pause.fill":"play.fill",
                run.running ? orbitText("Duraklat","Pause"):run.offset>0 ? orbitText("Sürdür","Resume"):orbitText("Başlat","Start"),
-               color:C.black,fill:accent,size:size,toggleRun)
+               color:C.black,fill:accent,size:size,toggleRun).focused($spot,equals:.start)
     }
 
     private func exportLaps(_ laps:ClockLaps) {
@@ -111,11 +111,11 @@ extension ClockTile {
     static func canReset(_ run:ClockRun,_ laps:ClockLaps)->Bool {run.running || run.offset>0 || !laps.totals.isEmpty}
     /// The time and the buttons keep their places. The first lap only takes the place of the ruler at the bottom.
     func stopwatch()->some View {
-        let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty
+        let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty,resets=Self.canReset(run,laps)
         return VStack(alignment:.leading,spacing:0) {
             ZStack {
                 if let notice {
-                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
                 } else {
                     HStack {
                         Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
@@ -131,7 +131,7 @@ extension ClockTile {
             }.frame(height:64).padding(.top,4)
             HStack(spacing:9) {
                 startButton(C.ice,size:40)
-                if Self.canReset(run,laps) {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun)}
+                if resets {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun).focused($spot,equals:.reset)}
                 Spacer()
                 if run.running {
                     Button {
@@ -146,13 +146,17 @@ extension ClockTile {
             }.frame(height:40).padding(.top,12)
             ZStack(alignment:.bottom) {
                 if empty {
-                    running {elapsed in stopwatchTicks(elapsed.truncatingRemainder(dividingBy:60))}
+                    running {elapsed in
+                        let seconds=elapsed.truncatingRemainder(dividingBy:60)
+                        StopwatchTicks(reached:Int(seconds)).equatable().overlay {stopwatchHand(seconds)}
+                    }
                         .frame(height:60).padding(.bottom,10).transition(.opacity)
                 } else {
                     lapHistory(laps).transition(.opacity)
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom).workChange(empty)
         }
+        .keyboardPass($spot,when:[resets,notice==nil]) {$0.stopwatch(canReset:resets,notice)}
         .alert(orbitText("CSV kaydedilemedi","Couldn’t save CSV"),
                isPresented:Binding(get:{exportError != nil},set:{if !$0 {exportError=nil}})) {
             Button(orbitText("Tamam","OK")) {exportError=nil}
@@ -161,21 +165,13 @@ extension ClockTile {
 
     /// Redrawn for the hundredths only while it runs and can be seen.
     private func running<Face:View>(@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
-        TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
+        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
             face(run.elapsed(instant ?? frame.date))
         }
     }
 
-    private func stopwatchTicks(_ seconds:Double)->some View {
+    private func stopwatchHand(_ seconds:Double)->some View {
         Canvas {ctx,size in
-            for i in 0...60 {
-                let x=1+Double(i)*(size.width-2)/60
-                let h:CGFloat=i%5==0 ? 37:20
-                var tick=Path()
-                tick.move(to:CGPoint(x:x,y:size.height-h))
-                tick.addLine(to:CGPoint(x:x,y:size.height-1))
-                ctx.stroke(tick,with:.color(Double(i)<=seconds ? C.ice:i%5==0 ? C.gray:C.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
-            }
             let x=1+(size.width-2)*seconds/60
             var hand=Path()
             hand.move(to:CGPoint(x:x,y:1))
@@ -531,6 +527,24 @@ struct ClockArc:View {
             }
             ctx.stroke(disc,with:.color(ClockInk.black),lineWidth:3)
             ctx.fill(disc,with:.color(solar ? ClockInk.gold:ClockInk.white))
+        }.accessibilityHidden(true)
+    }
+}
+
+/// The marks of a minute. Another one lights up with every second, so it is painted once in
+/// a second. Only the hand over it moves in between.
+private struct StopwatchTicks:View,Equatable {
+    let reached:Int
+    var body:some View {
+        Canvas {ctx,size in
+            for i in 0...60 {
+                let x=1+Double(i)*(size.width-2)/60
+                let h:CGFloat=i%5==0 ? 37:20
+                var tick=Path()
+                tick.move(to:CGPoint(x:x,y:size.height-h))
+                tick.addLine(to:CGPoint(x:x,y:size.height-1))
+                ctx.stroke(tick,with:.color(i<=reached ? ClockInk.ice:i%5==0 ? ClockInk.gray:ClockInk.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
+            }
         }.accessibilityHidden(true)
     }
 }

@@ -33,7 +33,11 @@ struct InkEvent {
     var partial=false
     var assignment:CampusEvent?
     var copy:CampusCopy?
+    /// Where the entry comes from. An example has no such place.
+    var origin:String?
 
+    /// The whole title, which the face may cut, and the origin.
+    var help:String {[title,origin].compactMap(\.self).joined(separator:"\n")}
     var nextIndex:Int? {count>1 ? page%count:nil}
     var navigationHint:String {
         nextIndex == nil ? orbitText("Ayrıntıları aç","Open details"):orbitText("Sonraki kayıt","Next event")
@@ -41,7 +45,7 @@ struct InkEvent {
 }
 
 extension CampusAgenda {
-    func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false,partial:Bool=false,failed:String?=nil)->InkState {
+    func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false,partial:Bool=false,failed:String?=nil,calendar:String?=nil)->InkState {
         let denied=calendarID != nil && !permitted
         let items=visibleEvents(at:now,live:permitted && calendarID != nil ? live:[])
         if bad {return .empty(.upcoming,orbitText("Kayıt okunamadı","Unable to read events"),action:orbitText("Ayarlar","Settings"))}
@@ -57,16 +61,16 @@ extension CampusAgenda {
         }
         let item=items[i],delta=item.start.timeIntervalSince(now)
         let time=item.timeLeft(at:now)
-        let copy=doubtful([item],at:now,failed:failed)
+        let copy=doubtful([item],at:now,failed:failed),origin=origin(of:item,calendar:calendar)
         let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
         if item.kind == .homework {
             let remaining=item.pastDue(at:now) ? time:(!item.allDay && delta>0 && delta<86400 ? text:"")
             return .upcoming(.init(title:item.title,stamp:item.deadlineStamp(at:now),detail:remaining,
-                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item,copy:copy))
+                position:nil,page:i+1,count:items.count,denied:denied,partial:permitted && partial,assignment:item,copy:copy,origin:origin))
         }
         let stamp=item.allDay ? CampusClock.format(item.start,"d MMM",zone:item.zone):item.timeLabel
         return .upcoming(.init(title:item.title,stamp:stamp,detail:text,
-            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial,copy:copy))
+            position:item.allDay ? nil:min(1,max(0,1-delta/3600)),page:i+1,count:items.count,denied:denied,partial:permitted && partial,copy:copy,origin:origin))
     }
 }
 
@@ -249,7 +253,12 @@ struct InkUpcoming:View {
     @ObservedObject var tile:Tile
     @ObservedObject var session:CampusSession
     let visible:Bool
-    @State private var index=0
+    /// Nothing until somebody turns the page. Then the card shows what comes first.
+    @State private var page:CampusPage?
+    private func turn(_ event:InkEvent,_ items:[CampusEvent]) {
+        if let next=event.nextIndex {page=next>0 && items.indices.contains(next) ? CampusPage(items[next],at:.now):nil}
+        else {tile.desktop?.show(tile)}
+    }
     private func doubt(_ state:InkState,agenda:CampusAgenda,at now:Date)->CampusCopy? {
         if case .upcoming(let data)=state {return data.copy}
         return session.badAgenda ? nil:agenda.doubtful([],at:now,failed:session.failedCopy)
@@ -259,16 +268,15 @@ struct InkUpcoming:View {
             let agenda=tile.campusAgenda
             let granted=visible && agenda.calendarID != nil && session.accessError==nil &&
                 CampusAccess.canRead(EKEventStore.authorizationStatus(for:.event))
-            let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:index,bad:session.badAgenda,partial:session.partialCalendar,failed:session.failedCopy)
+            let items=agenda.visibleEvents(at:tick,live:granted ? session.live:[])
+            let state=agenda.ink(at:tick,live:session.live,permitted:granted,index:page?.index(in:items,at:tick) ?? 0,bad:session.badAgenda,
+                                 partial:session.partialCalendar,failed:session.failedCopy,calendar:agenda.calendarID.flatMap{session.calendars[$0]})
             Group {
                 if visible,case .upcoming(let data)=state,let assignment=data.assignment {
-                    InkAssignmentView(tile:tile,event:data,assignment:assignment) {
-                        if let next=data.nextIndex {index=next}
-                        else {tile.desktop?.show(tile)}
-                    }
+                    InkAssignmentView(tile:tile,event:data,assignment:assignment) {turn(data,items)}
                 } else {
                     InkSurface(state:state){event in
-                        if case .next=event,case .upcoming(let data)=state,let next=data.nextIndex {index=next}
+                        if case .next=event,case .upcoming(let data)=state {turn(data,items)}
                         else {tile.desktop?.show(tile)}
                     }
                 }

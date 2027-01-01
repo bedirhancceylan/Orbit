@@ -2,6 +2,7 @@ package orbit;
 
 import java.awt.*;
 import java.awt.event.*;
+import java.util.function.IntUnaryOperator;
 import javax.swing.*;
 
 /** The rows of a card. Whatever room the card leaves, the list ends with a whole row and
@@ -72,6 +73,17 @@ final class RowList extends JPanel {
         revalidate();repaint();(getParent() instanceof JComponent card?card:this).validate();
         pane.getVerticalScrollBar().setValue(scroll);
     }
+    /** The arrow and page keys move the rows while the focus is anywhere in the owner. */
+    void keys(JComponent owner){
+        var bar=pane.getVerticalScrollBar();int step=height+gap;
+        IntUnaryOperator[] moves={at->at-step,at->at+step,at->at-page(),at->at+page(),at->0,at->bar.getMaximum()};
+        String[] keys={"UP","DOWN","PAGE_UP","PAGE_DOWN","HOME","END"};
+        for(int i=0;i<keys.length;i++){
+            var move=moves[i];
+            owner.registerKeyboardAction(e->bar.setValue(move.applyAsInt(bar.getValue())),KeyStroke.getKeyStroke(keys[i]),WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+        }
+    }
+    private int page(){return Math.max(height+gap,pane.getHeight()+gap);}
     int scrolled(){return pane.getVerticalScrollBar().getValue();}
     @Override public void doLayout(){
         int room=getHeight(),step=height+gap;

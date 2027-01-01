@@ -34,6 +34,24 @@ public final class WorkToolsTest {
             check(seen>60,"a mark of "+seen+" pixels in "+List.of(pair));Tools.dispose(card);
         }
     }
+    /** The place in the words of the person, with the offset of the moment that is shown. */
+    private static void epoch(){
+        var home=TimeZone.getDefault();TimeZone.setDefault(TimeZone.getTimeZone("Europe/Istanbul"));
+        try{
+            for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+                Ui.activate(mode);var card=Tools.create("epoch",new Properties(),()->{},false);var foot=(JLabel)((java.awt.BorderLayout)card.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
+                var field=field(card);check(foot.getText().equals(Ui.en()?"Istanbul  ·  UTC+3":"İstanbul  ·  UTC+3"),"place "+foot.getText());
+                field.setText("1451606400");check(foot.getText().endsWith("UTC+2"),"January 2016 "+foot.getText());
+                field.setText("?");check(foot.getText().endsWith("UTC+2"),"an unfinished entry keeps the place "+foot.getText());
+                field.setText("1467331200000");check(foot.getText().endsWith("UTC+3"),"July 2016 "+foot.getText());
+                field.setText(""+Long.MAX_VALUE);check(foot.getText().contains("UTC+3"),"the last moment of all "+foot.getText());Tools.dispose(card);
+            }
+        }finally{TimeZone.setDefault(home);Ui.activate(Ui.Mode.TR);}
+    }
+    private static JTextField field(java.awt.Container box){
+        for(var part:box.getComponents()){if(part instanceof JTextField field)return field;if(part instanceof java.awt.Container inner){var found=field(inner);if(found!=null)return found;}}
+        return null;
+    }
     private static void areas(java.awt.Container box,List<JTextArea> found){
         for(var part:box.getComponents()){if(part instanceof JTextArea text)found.add(text);if(part instanceof java.awt.Container inner)areas(inner,found);}
     }
@@ -106,7 +124,7 @@ public final class WorkToolsTest {
         try(var bytes=new ByteArrayInputStream("abc".getBytes(StandardCharsets.UTF_8))){
             check(ToolWork.digest(bytes).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),"standard fixture");
         }
-        SwingUtilities.invokeAndWait(()->{widgets();marks();});
+        SwingUtilities.invokeAndWait(()->{widgets();marks();epoch();});
         System.out.println("Work tools · Unicode, local files, stale outputs, epoch units and text markers passed");
     }
 }

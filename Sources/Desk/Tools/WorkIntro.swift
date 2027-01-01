@@ -45,7 +45,7 @@ struct WorkIntro<Slot: View>: View {
             if primary != nil || secondary != nil {
                 HStack(spacing: 8) {
                     if let secondary { button(secondary, nil) }
-                    if let primary { button(primary, WorkInk.ice).disabled(!enabled || busy) }
+                    if let primary { button((primary.title, primary.symbol, { if enabled, !busy { primary.perform() } }), WorkInk.ice).keyboardRest(!enabled || busy) }
                 }
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -7,6 +7,7 @@ final class TimerRenderClock: ObservableObject {
     @Published private(set) var date = Date.now
     private var runID:UUID?
     private var lastSecond:Double?
+    private var phase:Countdown.Phase?
     func sample(_ timer:Countdown,at now:Date) {
         if case .ringing(let since) = timer.phase {
             if date >= since+0.85 && now >= since+0.85 { return }
@@ -14,11 +15,18 @@ final class TimerRenderClock: ObservableObject {
         let remaining = timer.remaining(at:now)
         let second = ceil(remaining)
         let delta = now.timeIntervalSince(date)
-        if runID == timer.runID, second == lastSecond, delta >= 0,
-           delta < (remaining > 10 ? 0.4 : 0.12) { return }
+        // A counter that goes on after a pause has a new end. The old date would show too much time.
+        if runID == timer.runID, phase == timer.phase, second == lastSecond, delta >= 0, delta < Self.rest(timer, remaining) { return }
         runID = timer.runID
+        phase = timer.phase
         lastSecond = second
         date = now
+    }
+    /// How long nothing of a card with a counter changes that could be seen. In a long run the
+    /// end of a ring moves less than a quarter of a point in a second, so the digits alone count.
+    static func rest(_ timer:Countdown,_ remaining:Double) -> Double {
+        if timer.running && timer.activeDuration >= 750 { return 1 }
+        return remaining > 10 ? 0.4 : 0.12
     }
 }
 
@@ -159,14 +167,17 @@ private struct DialReadout: View {
     }
 
     var body: some View {
-        let active = timer.running
-        let fraction = timer.ringing ? 1 : timer.fraction(at: now)
         ZStack(alignment: .topLeading) {
-            DialTrace(progress: fraction, tint: accent)
-                .frame(width: 66, height: 66)
-                .position(x: DialLayout.transport.midX, y: DialLayout.transport.midY)
-                .animation(active && !reduce ? .linear(duration: timer.remaining(at: now) > 10 ? 0.34 : 0.10) : nil, value: fraction)
-                .allowsHitTesting(false).accessibilityHidden(true)
+            Group {
+                if tile.isPreview {
+                    DialTrace(progress: timer.ringing ? 1 : timer.fraction(at: now), tint: accent)
+                } else {
+                    DialLayers(timer: timer, now: now, tint: accent, reduced: reduce)
+                }
+            }
+            .frame(width: 66, height: 66)
+            .position(x: DialLayout.transport.midX, y: DialLayout.transport.midY)
+            .allowsHitTesting(false).accessibilityHidden(true)
             timeButton
             play
             Text(tile.timerSubtitle)
@@ -185,7 +196,8 @@ private struct DialReadout: View {
             }
             .focused($focused, equals: .reset)
             .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
-            .disabled(timer.phase == .ready)
+            // Off at once, it would drop the keyboard that has just pressed it.
+            .disabled(timer.phase == .ready && focused != .reset)
             .opacity(timer.phase == .ready ? 0.42 : 1)
             .onHover { hovering = $0 }
             .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovering)
@@ -206,37 +218,30 @@ private struct DialReadout: View {
     }
 }
 
-private struct DialTrace: View, Animatable {
-    var progress: Double
+/// The ring at one moment, for an example that stands still.
+struct DialTrace: View {
+    let progress: Double
     let tint: Color
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
     var body: some View {
         Canvas { context, size in
-            let radius = size.width / 2 - 1
+            let radius = DialRing.radius(size.width), way = DialRing.way(size.width)
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let fraction = min(1, max(0, progress))
-            for i in 0..<60 {
-                let angle = 2 * Double.pi * Double(i) / 60 - Double.pi / 2
-                let major = i.isMultiple(of: 5)
+            for i in 0..<DialRing.count {
+                let angle = 2 * Double.pi * Double(i) / Double(DialRing.count) - Double.pi / 2
                 func point(_ length: CGFloat) -> CGPoint {
                     CGPoint(x: center.x + cos(angle) * length, y: center.y + sin(angle) * length)
                 }
                 var tick = Path()
-                tick.move(to: point(radius - (major ? 5 : 2.6)))
+                tick.move(to: point(radius - DialRing.length(i)))
                 tick.addLine(to: point(radius))
-                let weight = min(1, max(0, fraction * 60 - Double(i)))
-                let visible = 0.16 + weight * (major ? 0.84 : 0.60)
-                context.stroke(tick, with: .color(tint.opacity(visible)),
-                               style: .init(lineWidth: major ? 1.9 : 1.25, lineCap: .round))
+                context.stroke(tick, with: .color(tint.opacity(DialRing.light(i, at: fraction))),
+                               style: .init(lineWidth: DialRing.width(i), lineCap: .round))
             }
             if fraction > 0 && fraction < 1 {
                 let angle = 2 * Double.pi * fraction - Double.pi / 2
-                let tip = CGPoint(x: center.x + cos(angle) * (radius - 2.5),
-                                  y: center.y + sin(angle) * (radius - 2.5))
-                context.fill(Path(ellipseIn: CGRect(x: tip.x - 2.4, y: tip.y - 2.4, width: 4.8, height: 4.8)), with: .color(.white))
+                let tip = CGPoint(x: center.x + cos(angle) * way, y: center.y + sin(angle) * way), side = DialRing.tip
+                context.fill(Path(ellipseIn: CGRect(x: tip.x - side / 2, y: tip.y - side / 2, width: side, height: side)), with: .color(.white))
             }
         }
     }

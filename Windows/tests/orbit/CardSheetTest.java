@@ -345,15 +345,72 @@ public final class CardSheetTest {
         TimeCards.settleDeadline(view,System.currentTimeMillis()+120_000);check("done".equals(data.getProperty("time.state")),"over "+data);
         button(surface,"Sıfırla").doClick(0);check("idle".equals(data.getProperty("time.state")),"the answer counts "+data);TimeCards.dispose(view);
     }
+    private static java.awt.image.BufferedImage drawn(JComponent part){
+        var image=new java.awt.image.BufferedImage(part.getWidth(),part.getHeight(),java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        var g=image.createGraphics();part.paint(g);g.dispose();return image;
+    }
+    /** The first and the last column with ink. */
+    private static int[] ends(JComponent part){
+        var image=drawn(part);int first=-1,last=-1;
+        for(int x=0;x<image.getWidth();x++)for(int y=0;y<image.getHeight();y++)if(image.getRGB(x,y)>>>24>60){if(first<0)first=x;last=x;break;}
+        return new int[]{first,last};
+    }
+    /** The laps cover the card. The whole time stands in their head and goes on there. */
+    private static void laps(){
+        record Face(JComponent view,Cards.Surface surface,Properties data){
+            static Face of(String carried,String laps){
+                var data=new Properties();data.setProperty("time.carried",carried);data.setProperty("time.laps",laps);
+                var view=TimeCards.create("stopwatch",data,()->{},false);var surface=new Cards.Surface(view,0);surface.setSize(Cards.size("stopwatch"));
+                Cards.layout(surface);return new Face(view,surface,data);
+            }
+            void open(){InteractionTest.click(view,157,132);Cards.layout(surface);Cards.layout(surface);}
+            String says(JComponent part){return part.getAccessibleContext().getAccessibleName();}
+            JComponent total(){return all(surface,JComponent.class).stream().filter(part->part.getAccessibleContext()!=null&&says(part)!=null&&says(part).matches("(Toplam|Total) [0-9:.]+")).findFirst().orElseThrow();}
+        }
+        // Standing still it is the time of the card to the hundredth, in both languages.
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var still=Face.of("186510","61020,118000,170250");still.open();
+            check(still.says(still.total()).equals(Ui.t("Toplam")+" 3:06.51"),"the time of the card "+still.says(still.total()));
+            check(still.says(all(still.surface,CardSheet.class).get(0)).equals(Ui.t("Tur süreleri")),"the page keeps its name");TimeCards.dispose(still.view);
+        }
+        Ui.activate(Ui.Mode.TR);
+        // No time is cut or runs into the title. Every time of one length begins and ends at the same place.
+        int right=-1;
+        for(String time:List.of("0","71110","3599990","45296780","366000990","3599999990")){
+            var face=Face.of(time,"");face.open();var total=face.total();int[] ends=ends(total);
+            check(ends[0]>0&&ends[1]<total.getWidth()&&total.getHeight()<=30,"all of "+face.says(total)+" from "+ends[0]+" to "+ends[1]+" of "+total.getWidth());
+            if(right<0)right=ends[1];check(Math.abs(ends[1]-right)<=3,"one edge, "+ends[1]+" and "+right);TimeCards.dispose(face.view);
+        }
+        var narrow=Face.of("671110","");var broad=Face.of("608080","");narrow.open();broad.open();
+        check(Math.abs(ends(narrow.total())[0]-ends(broad.total())[0])<=3,"narrow digits move the time "+ends(narrow.total())[0]+" "+ends(broad.total())[0]);
+        TimeCards.dispose(narrow.view);TimeCards.dispose(broad.view);
+        // It runs with the watch and the page changes nothing that is stored.
+        var running=Face.of("186510","61020,118000,170250");InteractionTest.click(running.view,56,56);running.open();
+        var total=running.total();var stored=new Properties();stored.putAll(running.data);String first=running.says(total);var image=drawn(total);
+        long until=System.nanoTime()+2_000_000_000L;while(first.equals(running.says(total))&&System.nanoTime()<until)Thread.onSpinWait();
+        check(!first.equals(running.says(total)),"it stands at "+first);var later=drawn(total);boolean moved=false;
+        for(int x=0;x<image.getWidth()&&!moved;x++)for(int y=0;y<image.getHeight()&&!moved;y++)moved=image.getRGB(x,y)!=later.getRGB(x,y);
+        check(moved,"the picture stands at "+first);CardSheet.leave(running.surface);
+        check(running.data.equals(stored)&&running.view.isVisible(),"the page changed "+running.data);TimeCards.dispose(running.view);
+        // Nothing in the list takes the focus. The arrow and page keys reach every lap from the way out.
+        var splits=new StringJoiner(",");for(int i=1;i<=14;i++)splits.add(""+i*10_000);
+        var many=Face.of("150000",splits.toString());many.open();
+        var page=all(many.surface,CardSheet.class).get(0);var bar=all(many.surface,JScrollPane.class).get(0).getVerticalScrollBar();int edge=ends(many.total())[1];
+        press(page,"DOWN");int step=bar.getValue();check(step>0,"one row "+step);press(page,"UP");check(bar.getValue()==0,"and back");
+        press(page,"PAGE_DOWN");check(bar.getValue()==3*step,"a page is what was seen "+bar.getValue()+" "+step);
+        press(page,"END");check(bar.getValue()==bar.getMaximum()-bar.getVisibleAmount()&&bar.getValue()%step==0,"the first lap "+bar.getValue());
+        check(ends(many.total())[1]==edge,"the head stays");press(page,"HOME");check(bar.getValue()==0,"the last lap");
+        press(page,"ESCAPE");check(!CardSheet.open(many.surface),"Escape leaves");TimeCards.dispose(many.view);
+    }
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
             form();cities();zones();towns();earlier();
-            try{kept();sameOnTheMac();}catch(Exception e){throw new AssertionError(e);}choices();reading();colors();goal();units();question();spoken();open();reset();
+            try{kept();sameOnTheMac();}catch(Exception e){throw new AssertionError(e);}choices();reading();colors();goal();units();question();spoken();open();reset();laps();
             back("reading","https://example.org/a","https://example.org/b","https://example.org/c");
             back("tasks","0Bir","1İki","0Üç");back("apps","C:\\a.exe","C:\\b.exe","C:\\c.exe");back("files","C:\\a.txt","C:\\b.txt","C:\\c.txt");
             Ui.activate(Ui.Mode.EN);check(Zones.city("Europe/Istanbul").equals("Istanbul")&&Zones.city("America/New_York").equals("New York"),"English names");
         });
-        System.out.println("Sheets · dates, cities, colors, goals, units, questions and undo in four lists passed");
+        System.out.println("Sheets · dates, cities, colors, goals, units, questions and undo in four lists, and the time above the laps passed");
     }
 }

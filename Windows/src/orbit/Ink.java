@@ -87,6 +87,11 @@ final class Ink {
         d.setColor(Color.WHITE);d.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));d.draw(new Line2D.Float(0,10,0,-42));
         d.setColor(orange);d.fillOval(-5,-5,10,10);d.dispose();
     }
+    /** The round label of a record and the dark part of it. They are filled and nothing is cut out with them,
+     * because the edge of a clip is never smooth. */
+    private static final Ellipse2D LABEL=new Ellipse2D.Double(-28,-28,56,56);
+    private static final Area SHADE=new Area(new Arc2D.Double(-29,-2,69,54,0,180,Arc2D.PIE));
+    static{SHADE.intersect(new Area(LABEL));}
     static void vinyl(Graphics2D g,BufferedImage cover,double angle){
         Graphics2D v=(Graphics2D)g.create();v.translate(74,88);v.rotate(angle);
         v.setColor(new Color(0x151619));v.fillOval(-61,-61,122,122);
@@ -94,12 +99,11 @@ final class Ink {
             v.setPaint(new GradientPaint(-r,-r,new Color(0x5c5e66),r,r,new Color(0x171719)));
             v.drawOval(-r,-r,r*2,r*2);
         }
-        v.clip(new Ellipse2D.Double(-28,-28,56,56));
-        if(cover!=null)v.drawImage(cover,-28,-28,56,56,null);
+        if(cover!=null){v.setPaint(new TexturePaint(cover,LABEL.getBounds2D()));v.fill(LABEL);}
         else {
             v.setPaint(new GradientPaint(0,-26,new Color(0xffbd82),0,24,new Color(0xc52019)));
-            v.fillRect(-28,-28,56,56);v.setColor(new Color(0xffebbb));v.fillOval(-10,-22,12,12);
-            v.setColor(new Color(0x7e231b));v.fillArc(-29,-2,69,54,0,180);
+            v.fill(LABEL);v.setColor(new Color(0xffebbb));v.fillOval(-10,-22,12,12);
+            v.setColor(new Color(0x7e231b));v.fill(SHADE);
         }
         v.setColor(black);v.fillOval(-3,-3,6,6);v.dispose();
         Graphics2D arm=(Graphics2D)g.create();
@@ -129,7 +133,7 @@ final class Ink {
         var empty=new Color(0x32283c);
         for(int i=0;i<38;i++){
             g.setColor(i<filled?violet:empty);
-            g.fillRoundRect(10+i*(w-20)/38,h-21,6,12,3,3);
+            g.fill(new RoundRectangle2D.Double(10+i*(w-20)/38.,h-21,6,12,3,3));
         }
     }
     static Icon notebook(int i){

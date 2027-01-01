@@ -18,12 +18,17 @@ struct StudyWeekCard:View {
     @State private var failed:Failure?
     @State var showsHours=false
     @State private var editsGoal=false
+    /// The control under the keyboard, and whether a key brought it there.
+    @FocusState private var focus:Spot?
+    @State private var marked=false
     private let mint=Color.rgb(0x77ead2)
     private var calendar:Calendar {archive.calendar}
     private var current:Date {selection ?? calendar.startOfDay(for:now)}
     private var format:OrbitFormat {.current}
 
     private enum Failure {case reset,undo}
+    /// The controls that can go away or come to rest, and the ring of the goal, which never does.
+    enum Spot:Hashable {case today,link,back,forth,goal}
     struct Request:Identifiable {
         let id=UUID()
         let column:StudyColumn
@@ -82,10 +87,12 @@ struct StudyWeekCard:View {
         selection=day
     }
     private func move(_ count:Int) {
-        if let target=calendar.date(byAdding:.day,value:count,to:current),
-           StudyPage.monday(target,in:calendar)<=StudyPage.monday(now,in:calendar) {
-            select(target)
-        }
+        guard let target=calendar.date(byAdding:.day,value:count,to:current) else{return}
+        let week=StudyPage.monday(target,in:calendar)
+        guard week<=StudyPage.monday(now,in:calendar) else{return}
+        // The week of the first record is the last one on the way back.
+        if week<StudyPage.monday(current,in:calendar),!StudyPage(current,at:now,archive:archive,live:live).earlier {return}
+        select(target)
     }
     private func apply(_ request:Request,undo:Bool) {
         guard let desk,request.column.day==current else{return}
@@ -98,6 +105,7 @@ struct StudyWeekCard:View {
         let palette=palette ?? StudyPalette(archive)
         let labels=StudyShare.labels(column.pieces),shown=StudyShare.shown(chosen,in:labels)
         let item=Request(column:column,prior:archive.ledger?.cutoffs[column.day]?.last)
+        let today=column.day==page.today,ends=ends(page),offer=offer(page,column)
         // From the day to its week to its topics. Each row answers one question.
         VStack(alignment:.leading,spacing:0) {
             lead(page,column,item).frame(height:70)
@@ -129,6 +137,11 @@ struct StudyWeekCard:View {
             .allowsHitTesting(desk != nil)
             .onKeyPress(.leftArrow) {move(-1);return .handled}
             .onKeyPress(.rightArrow) {move(1);return .handled}
+            .onChange(of:[today,ends.earliest,ends.latest]) {_,now in
+                focus=Self.spot(after:focus,today:now[0],earliest:now[1],latest:now[2])
+            }
+            .onChange(of:focus) {_,spot in marked=Self.marks(spot,already:marked,after:NSApp?.currentEvent?.type)}
+            .keyboardPass($focus,when:offer) {$0 == .link ? offer==nil ? .goal:.link:nil}
             .alert(item:$request) { item in
                 let value=item.column
                 let day=date(value.day,"d MMMM y")
@@ -150,14 +163,15 @@ struct StudyWeekCard:View {
                 HStack(spacing:7) {
                     Text((today ? orbitText("Bugün · ","Today · "):"")+date(day.day,"EEE d MMM")).font(.system(size:13,weight:.semibold))
                         .foregroundStyle(.white.opacity(0.68))
-                    if !today {
+                    // It goes only after another control has the keyboard.
+                    if !today || focus == .today {
                         Button {select(nil)} label:{
                             HStack(spacing:3) {
                                 Image(systemName:"arrow.uturn.backward").font(.system(size:9.5,weight:.bold))
                                 Text(orbitText("Bugün","Today")).font(.system(size:11.5,weight:.semibold))
                             }.padding(.horizontal,8).frame(height:19).foregroundStyle(mint).background(mint.opacity(0.14),in:Capsule())
                                 .contentShape(Capsule())
-                        }.accessibilityLabel(orbitText("Bugüne dön","Back to today")).transition(.opacity)
+                        }.focused($focus,equals:.today).accessibilityLabel(orbitText("Bugüne dön","Back to today")).transition(.opacity)
                     }
                 }.frame(height:19)
                 // Nobody knows the time of a day without a record. Zero would be a claim.
@@ -172,7 +186,7 @@ struct StudyWeekCard:View {
             Button {editsGoal=true} label:{
                 StudyGoalRing(progress:progress,identity:"\(day.day.timeIntervalSince1970) \(page.goal ?? 0)",still:desk==nil)
                     .contentShape(Circle())
-            }.accessibilityLabel(orbitText("Günlük hedef","Daily goal"))
+            }.focused($focus,equals:.goal).accessibilityLabel(orbitText("Günlük hedef","Daily goal"))
                 .accessibilityValue(goalText(page,day,progress)).help(goalText(page,day,progress))
                 .popover(isPresented:$editsGoal) {
                     StudyGoalEditor(current:page.goal,save:{desk?.changeStudyGoal($0) ?? false},close:{editsGoal=false})
@@ -208,27 +222,61 @@ struct StudyWeekCard:View {
     }
     private func link(_ title:String,_ action:@escaping ()->Void)->some View {
         Button(action:action) {Text(title).font(.system(size:12,weight:.semibold)).foregroundStyle(mint).contentShape(Rectangle())}
+            .focused($focus,equals:.link)
+    }
+    private enum Offer {case retry,undo,goal}
+    /// The one thing that the line under the number offers, if it does.
+    private func offer(_ page:StudyPage,_ day:StudyColumn)->Offer? {
+        if failed != nil {return .retry}
+        if day.future {return nil}
+        if day.reset {return .undo}
+        return day.hasOthers || day.total==nil || page.progress(day) != nil ? nil:.goal
+    }
+    /// The weeks where an arrow has no way to go.
+    private func ends(_ page:StudyPage)->(earliest:Bool,latest:Bool) {
+        (desk != nil && !page.earlier,page.days[0].day>=StudyPage.monday(now,in:calendar))
     }
 
     /// What the chart shows. Both belong to it, so both stand right above it.
     private func controls(_ page:StudyPage)->some View {
-        let first=page.days[0].day,latest=first>=StudyPage.monday(now,in:calendar)
+        let first=page.days[0].day,(earliest,latest)=ends(page)
         return HStack(spacing:0) {
-            // The arrows keep their place while the dates change their width.
-            arrow(-7).padding(.leading,-7)
-            arrow(7).disabled(latest).opacity(latest ? 0.3:1)
+            // The arrows keep their place while the dates change their width. One that comes to rest stays enabled
+            // until the other has the keyboard, which a disabled control would drop.
+            arrow(-7).disabled(earliest && focus != .back).opacity(earliest ? 0.3:1).padding(.leading,-7)
+            arrow(7).disabled(latest && focus != .forth).opacity(latest ? 0.3:1)
             Text(Self.span(first,page.days[6].day,format:format,calendar:calendar)).font(.system(size:13,weight:.semibold))
                 .monospacedDigit().minimumScaleFactor(0.8).padding(.leading,4)
             Spacer(minLength:6)
             StudySwitch(hours:$showsHours,still:reduced || desk==nil)
         }
     }
+    /// Who has the keyboard when the way back to today goes or an arrow comes to rest: an arrow that leads somewhere.
+    /// With a single week there is none, and the way back leaves it to the goal.
+    static func spot(after focused:Spot?,today:Bool,earliest:Bool,latest:Bool)->Spot? {
+        switch focused {
+        case .today where today:earliest ? .goal:.back
+        case .back where earliest && !latest:.forth
+        case .forth where latest && !earliest:.back
+        default:focused
+        }
+    }
+    /// The mark goes along from one control to the other. The release of a key may be what moved it.
+    static func marks(_ spot:Spot?,already:Bool,after event:NSEvent.EventType?)->Bool {
+        spot != nil && (already || KeyboardMark.shows(true,after:event))
+    }
     private func arrow(_ delta:Int)->some View {
-        Button {move(delta)} label:{
+        let spot:Spot=delta<0 ? .back:.forth
+        return Button {move(delta)} label:{
             Image(systemName:delta<0 ? "chevron.left":"chevron.right")
                 .font(.system(size:12,weight:.bold)).frame(width:24,height:24).contentShape(Rectangle())
-        }.accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
+        }.focused($focus,equals:spot).focusEffectDisabled()
+            .accessibilityLabel(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
             .help(delta<0 ? orbitText("Önceki hafta","Previous week"):orbitText("Sonraki hafta","Next week"))
+            .overlay {
+                RoundedRectangle(cornerRadius:7,style:.continuous).strokeBorder(WorkInk.ice,lineWidth:2)
+                    .opacity(marked && focus==spot ? 1:0).allowsHitTesting(false)
+            }
     }
     /// An empty week says so once, in the place of its bars.
     private func note(_ page:StudyPage)->String? {

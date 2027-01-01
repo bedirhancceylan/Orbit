@@ -156,24 +156,30 @@ struct SensorCores: View {
     var ink = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.displayScale) private var density
     var body: some View {
         let p = SystemPalette(scheme)
+        let colors = ink ? [InkColor.hex(0xE3D7FF), InkColor.hex(0x8454D5)] : [p.aqua, p.lilac]
         GeometryReader { proxy in
-            let step = proxy.size.width / CGFloat(max(1, cores.count))
-            let width = max(1, step * 0.78)
-            HStack(spacing: max(0, step - width)) {
-                ForEach(cores.indices, id: \.self) { index in
-                    let value = min(1, max(0, cores[index]))
-                    ZStack(alignment: .bottom) {
-                        RoundedRectangle(cornerRadius: min(4, width / 3)).fill(p.plate)
-                        RoundedRectangle(cornerRadius: min(4, width / 3))
-                            .fill(LinearGradient(colors: ink ? [InkColor.hex(0xE3D7FF), InkColor.hex(0x8454D5)] :
-                                                    [p.aqua, p.lilac], startPoint: .top, endPoint: .bottom))
-                            .frame(height: proxy.size.height * value)
-                    }.frame(width: width)
-                }
+            if live {
+                // Layers know where a pixel begins on a card of any size.
+                ReadingBars(shares: cores, colors: colors, plate: p.plate, upright: true, duration: reduced ? nil : 0.20)
+            } else {
+                let size = proxy.size, far = CGPoint(x: size.width * density, y: size.height * density)
+                let columns = ReadingColumns(cores.count, in: size, from: .zero, to: far)
+                HStack(spacing: columns.step - columns.width) {
+                    ForEach(cores.indices, id: \.self) { index in
+                        ZStack(alignment: .bottom) {
+                            RoundedRectangle(cornerRadius: min(4, columns.width / 3)).fill(p.plate)
+                            RoundedRectangle(cornerRadius: min(4, columns.width / 3))
+                                .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                                .frame(height: columns.length(cores[index]))
+                        }.frame(width: columns.width, height: columns.height)
+                    }
+                }.offset(x: columns.first, y: columns.top)
             }
-        }.animation(reduced ? nil : .easeOut(duration: 0.20), value: cores)
+        }.animation(reduced || live ? nil : .brief(0.20), value: cores)
             .accessibilityHidden(true)
     }
 }
@@ -186,6 +192,8 @@ struct SensorCPU: View {
     private var p: SystemPalette { .init(scheme) }
 
     @State private var processes = false
+    private enum Control: Hashable { case resume, load }
+    @FocusState private var focused: Control?
     private var action: String { held == nil ? orbitText("Ölçümü incele", "Inspect sample") : SystemText.resume }
     private func toggle() { held = held == nil ? data : nil }
     private func headline(_ value: MeterReadings, size: CGFloat) -> some View {
@@ -215,7 +223,7 @@ struct SensorCPU: View {
             if ink {
                 VStack(spacing: held == nil ? 13 : 8) {
                     if let stamp = held?.measuredAt {
-                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }
+                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }.focused($focused, equals: .resume)
                     }
                     HStack(spacing: 16) {
                         Button(action: toggle) {
@@ -224,7 +232,7 @@ struct SensorCPU: View {
                                     .foregroundStyle(p.lilac)
                                 headline(value, size: held == nil ? 42 : 27)
                             }.frame(width: 114, alignment: .leading).contentShape(Rectangle())
-                        }.accessibilityHint(action).disabled(value.cpu == nil)
+                        }.accessibilityHint(action).disabled(value.cpu == nil).focused($focused, equals: .load)
                         if value.cpu == nil {
                             Text(value.unavailable ? SystemText.unavailable : SystemText.wait)
                                 .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
@@ -272,6 +280,8 @@ struct SensorCPU: View {
                 }.accessibilityHint(action)
             } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
         }.foregroundStyle(p.text).buttonStyle(.plain)
+            // The line that goes on with the reading goes away. The load below it holds the next one.
+            .keyboardPass($focused, when: held == nil) { $0 == .resume && held == nil ? .load : nil }
             .frame(width: ink ? WidgetSize.width : WidgetSize.sheetWidth,
                    height: ink ? WidgetSize.wide.height : WidgetSize.wide.sheet.height)
             .background(ink ? p.background : Color.clear)
@@ -374,7 +384,7 @@ struct SensorActivity: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.sub).frame(height: 18)
-                    Text(SystemText.percent(data.cpu)).clockType(46, p.aqua, .bold, minimum: 0.6).workReading(data.cpu).frame(height: 50)
+                    Text(SystemText.percent(data.cpu)).clockType(46, p.aqua, .bold, minimum: 0.6).workReading(SystemText.percent(data.cpu)).frame(height: 50)
                 }.frame(width: 128, alignment: .leading).accessibilityElement(children: .combine)
                 if !data.cores.isEmpty {
                     VStack(alignment: .leading, spacing: 5) {

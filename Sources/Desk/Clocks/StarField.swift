@@ -66,7 +66,7 @@ struct StarField {
 
 /// This is presentation time only. A hidden or paused animation has no
 /// elapsed catch-up; the first visible frame continues from the last pose.
-struct ClockStarMotion {
+struct ClockStarMotion: Equatable {
     private(set) var anchor: Date?
     private(set) var offset = 4.0
     func time(_ now: Date) -> Double { offset + max(0, anchor.map { now.timeIntervalSince($0) } ?? 0) }

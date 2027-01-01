@@ -15,6 +15,8 @@ struct ReadingTile: View {
     /// Shows for a moment where a link stands that was just added or found.
     @State private var mark: String?
     @FocusState private var focus: String?
+    /// The keyboard is on “Mark as read” of the link on top.
+    @FocusState private var ending: Bool
     @Environment(\.workStill) private var still
 
     /// The states are given only for the pictures of them.
@@ -117,7 +119,10 @@ struct ReadingTile: View {
             HStack(spacing: 8) {
                 ReadingAction(title: orbitText("Aç", "Open"), symbol: "arrow.up.right", main: true, hint: orbitText("Tarayıcıda aç", "Open in browser")) { open(entry) }
                     .disabled(entry.url == nil)
-                ReadingAction(title: orbitText("Okundu", "Mark as read"), symbol: "checkmark", main: false, hint: orbitText("Listeden çıkar", "Take it off the list")) { read(entry) }
+                ReadingAction(title: orbitText("Okundu", "Mark as read"), symbol: "checkmark", main: false, hint: orbitText("Listeden çıkar", "Take it off the list")) {
+                    // The button stays for the next link. Only the last one takes it along.
+                    read(entry, keyboard: ending && alone)
+                }.focused($ending)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 12).frame(maxWidth: .infinity).frame(height: alone ? 248 : 152)
@@ -143,7 +148,7 @@ struct ReadingTile: View {
         }
     }
     private func row(_ entry: Entry, tall: Bool) -> some View {
-        ReadingRow(entry: entry, tall: tall, marked: mark == entry.id, focus: $focus, commands: commands(entry), open: { open(entry) }, read: { read(entry) })
+        ReadingRow(entry: entry, tall: tall, marked: mark == entry.id, focus: $focus, commands: commands(entry), open: { open(entry) }, read: { read(entry, keyboard: $0) })
     }
     private func commands(_ entry: Entry) -> [WorkCommand] {
         [WorkCommand(orbitText("Aç", "Open"), "arrow.up.right", enabled: entry.url != nil) { open(entry) },
@@ -162,10 +167,10 @@ struct ReadingTile: View {
         if notice?.tone == .bad { notice = nil }
         turn.open(entry.address)
     }
-    private func read(_ entry: Entry) {
+    private func read(_ entry: Entry, keyboard: Bool = false) {
         guard !tile.isPreview, let rest = turn.read(entry.address, in: tile.workItems) else { return }
         tile.workItems = rest.items
-        notice = .undo(orbitText("Okundu", "Marked as read")) { tile.workItems = turn.restore(rest.removal, in: tile.workItems) }
+        notice = .undo(orbitText("Okundu", "Marked as read"), keyboard: keyboard) { tile.workItems = turn.restore(rest.removal, in: tile.workItems) }
     }
     private func startTyping() {
         guard !tile.isPreview else { return }
@@ -235,7 +240,8 @@ private struct ReadingRow: View {
     let focus: FocusState<String?>.Binding
     let commands: [WorkCommand]
     let open: () -> Void
-    let read: () -> Void
+    /// Tells whether the keyboard was on the row.
+    let read: (Bool) -> Void
     @State private var over = false
     @FocusState private var checking: Bool
     private var reached: Bool { over || checking || focus.wrappedValue == entry.id }
@@ -256,7 +262,7 @@ private struct ReadingRow: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).disabled(entry.url == nil).focused(focus, equals: entry.id).focusEffectDisabled().onDeleteCommand(perform: read)
+        .buttonStyle(ClockPressure()).disabled(entry.url == nil).focused(focus, equals: entry.id).focusEffectDisabled().onDeleteCommand { read(true) }
         .accessibilityLabel([entry.headline, entry.detail].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityHint(orbitText("Tarayıcıda açar", "Opens in the browser"))
         .overlay(alignment: .trailing) { check }
@@ -277,7 +283,7 @@ private struct ReadingRow: View {
     /// has the same command on the row itself.
     private var check: some View {
         let title = orbitText("Okundu", "Mark as read")
-        return Button(action: read) { Color.clear.frame(width: 28, height: 28).contentShape(Circle()) }
+        return Button { read(checking) } label: { Color.clear.frame(width: 28, height: 28).contentShape(Circle()) }
             .buttonStyle(ClockPressure()).focused($checking).focusEffectDisabled()
             .overlay {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(WorkInk.white)

@@ -66,126 +66,273 @@ struct RiverLight: Equatable {
     }
 }
 
-/// Explicit phase allows the two catalog layouts and Reduce Motion to render
-/// a deliberate still. Only the visible desktop mounts a frame schedule.
+/// Explicit phase allows the two catalog layouts to render a deliberate still. A card
+/// that was seen once on the desktop shows layers. Core Animation plays them, and their
+/// pictures are painted on a queue of their own, so Orbit never waits for the river.
 struct RiverScene: View {
     let light: RiverLight
     let still: Bool
-    var phase: Double? = nil
+    let phase: Double?
+    /// Reduce Motion. The layers show one moment.
+    let frozen: Bool
+    /// The card is covered or the Mac is locked or asleep. The layers stay and stop.
+    let paused: Bool
+    /// The parts whose layers show their first picture. Until then something painted is under them.
+    @State private var ready: Set<RiverLayers.Part> = []
+    /// A card that nobody has seen yet paints the whole scene, and it stays until the layers are
+    /// there. In a card in use the next visitor begins with the plain sky and water.
+    @State private var whole: Bool
 
-    /// Clouds need fewer frames than legs. Low Power Mode halves both.
-    nonisolated static func frames(_ rate: Double, saving: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> Double {
-        saving ? rate / 2 : rate
-    }
-
-    nonisolated static func animates(visible: Bool, preview: Bool, reduced: Bool) -> Bool {
-        visible && !preview && !reduced
+    init(light: RiverLight, still: Bool, phase: Double? = nil, frozen: Bool = false, paused: Bool = false) {
+        (self.light, self.still, self.phase, self.frozen, self.paused) = (light, still, phase, frozen, paused)
+        _whole = State(initialValue: still || phase != nil)
     }
 
     var body: some View {
+        let live = !still && phase == nil
+        let look = RiverLayers.Look(light: light, part: .sky, saving: Cadence.saving, frozen: frozen, paused: paused)
         ZStack {
-            Canvas { context, size in RiverBrush(context, size, light).heavens() }
-            moving(15) { time in
-                Canvas { context, size in RiverBrush(context, size, light).drift(time) }
+            if !live || ready.count < 2 {
+                RiverPainting(light: light, phase: phase ?? 0, whole: whole || !live, leaves: live).equatable()
             }
-            Canvas { context, size in RiverBrush(context, size, light).landscape() }
-            moving(30) { time in
-                Canvas { context, size in RiverBrush(context, size, light).riverLife(time) }
+            if live {
+                RiverLayers(look: look) { ready.insert(.sky) }
+                RiverLayers(look: look.showing(.life)) { ready.insert(.life) }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
 
-    /// The land between both moving layers is only drawn when the light changes.
-    @ViewBuilder private func moving<Layer: View>(_ rate: Double, @ViewBuilder _ layer: @escaping (Double) -> Layer) -> some View {
-        if let phase {
-            layer(phase)
-        } else if still {
-            layer(0)
-        } else {
-            TimelineView(.animation(minimumInterval: 1 / Self.frames(rate))) { time in
-                layer(RiverVisit.clock(time.date))
-            }
+/// The painted scene. It takes its time, so it is never painted again when the layers are on
+/// their way to replace it.
+private struct RiverPainting: View, Equatable {
+    let light: RiverLight
+    let phase: Double
+    let whole: Bool, leaves: Bool
+
+    static func == (a: Self, b: Self) -> Bool { b.leaves || a.light == b.light && a.phase == b.phase && a.whole == b.whole }
+
+    var body: some View {
+        Canvas { context, size in
+            let brush = RiverBrush(context, size, light, at: phase)
+            if whole { brush.play(.sky); brush.play(.life) } else { brush.ground() }
         }
     }
 }
 
-struct RiverBrush {
-    var g: GraphicsContext
-    let sky: RiverLight
+/// One colour of the scene. While a motion is recorded a brush mixes very many of them.
+struct RiverTint: Equatable {
+    let red: Double, green: Double, blue: Double
+    var alpha = 1.0
+    static let white = RiverTint(red: 1, green: 1, blue: 1)
 
-    init(_ context: GraphicsContext, _ size: CGSize, _ sky: RiverLight) {
+    func opacity(_ share: Double) -> RiverTint { RiverTint(red: red, green: green, blue: blue, alpha: alpha * share) }
+    var color: Color { Color(red: red, green: green, blue: blue, opacity: alpha) }
+}
+
+/// Paints the scene, or writes on a tape what it would paint. Both use the same drawing,
+/// so the picture that Core Animation moves can not differ from the painted one.
+struct RiverBrush {
+    private(set) var g: GraphicsContext?
+    let sky: RiverLight
+    /// Seconds on the clock of the scene.
+    private(set) var time = 0.0
+    private(set) var tape: RiverTape?
+    private var shelf: RiverShelf?
+    private var place = RiverTape.Place()
+    private var zoom = 1.0
+
+    init(_ context: GraphicsContext, _ size: CGSize, _ sky: RiverLight, at time: Double = 0) {
         self.sky = sky
+        self.time = time
         g = context
-        // Square desktop at any backing scale. On a landscape catalog tile,
-        // extend the banks into the margins without stretching the anatomy.
+        fit(size)
+    }
+
+    init(_ shelf: RiverShelf, _ size: CGSize, _ sky: RiverLight) {
+        self.sky = sky
+        self.shelf = shelf
+        zoom = shelf.density
+        fit(size)
+    }
+
+    // Square desktop at any backing scale. On a landscape catalog tile,
+    // extend the banks into the margins without stretching the anatomy.
+    private mutating func fit(_ size: CGSize) {
         let scale = min(size.width / 252, size.height / 218)
-        g.translateBy(x: (size.width - 252 * scale) / 2, y: (size.height - 252 * scale) / 2)
-        g.scaleBy(x: scale, y: scale)
+        self = at((size.width - 252 * scale) / 2, (size.height - 252 * scale) / 2, scale, scale)
+    }
+
+    func play(_ part: RiverLayers.Part) {
+        switch part {
+        case .sky: heavens(); drift()
+        case .life: landscape(); riverLife()
+        }
     }
 
     func at(_ x: Double, _ y: Double, _ scaleX: Double = 1, _ scaleY: Double = 1,
             turn: Double = 0, opacity: Double = 1) -> Self {
         var copy = self
-        copy.g.translateBy(x: x, y: y)
-        copy.g.scaleBy(x: scaleX, y: scaleY)
-        copy.g.rotate(by: .degrees(turn))
-        copy.g.opacity *= opacity
+        if shelf != nil {
+            copy.place.matrix = place.matrix.translatedBy(x: x, y: y).scaledBy(x: scaleX, y: scaleY)
+            if turn != 0 { copy.place.matrix = copy.place.matrix.rotated(by: turn * .pi / 180) }
+            copy.place.opacity *= opacity
+            return copy
+        }
+        copy.g?.translateBy(x: x, y: y)
+        copy.g?.scaleBy(x: scaleX, y: scaleY)
+        copy.g?.rotate(by: .degrees(turn))
+        copy.g?.opacity *= opacity
+        return copy
+    }
+
+    /// A motion that closes after `period` seconds. Inside it only `time` may move a mark,
+    /// fade it or stretch it. `from` is a moment at which a jump can not be seen. Between
+    /// two of the `steps` it moves evenly. A `name` marks a long motion that the light
+    /// does not change, and lets a reflection share it.
+    func loop(_ period: Double, from: Double = 0, steps: Int = 24, name: String? = nil, _ draw: (RiverBrush) -> Void) {
+        guard let shelf, !shelf.frozen else { draw(self); return }
+        guard let tape else { assertionFailure("Only a reel can hold a loop"); return }
+        guard tape.writing else { tape.note(place); return }
+        tape.note(place, .reel(shelf.reel(name) { old in
+            RiverReel(page(), period: period, from: from, steps: steps, like: old, draw)
+        }))
+    }
+
+    /// Nothing outside of `rect` is seen. What lies over each other inside fades as one.
+    func window(_ rect: CGRect, opacity: Double = 1, _ draw: (RiverBrush) -> Void) {
+        guard let shelf else {
+            var copy = self
+            copy.g?.clip(to: Path(rect))
+            guard opacity < 1 else { draw(copy); return }
+            copy.g?.opacity = opacity
+            copy.g?.drawLayer { layer in
+                var inner = self
+                inner.g = layer
+                draw(inner)
+            }
+            return
+        }
+        var frame = place
+        frame.opacity *= opacity
+        frame.height = rect.height
+        guard let tape else { assertionFailure("Only a reel can hold a window"); return }
+        tape.note(frame, tape.writing ? .window(rect, shelf.reel(nil) { _ in RiverReel(page(), draw) }) : nil)
+    }
+
+    /// Pixels for one point of this sheet, and the moment that its layers show first.
+    var density: Double { zoom }
+    var now: Double { shelf?.now ?? 0 }
+
+    func onto(_ tape: RiverTape, at time: Double) -> Self {
+        var copy = self
+        copy.tape = tape
+        copy.time = time
+        return copy
+    }
+
+    /// Everything that `part` paints, as one still reel full of loops.
+    func record(_ part: RiverLayers.Part, in room: CGSize) -> RiverReel {
+        // The water hides what the sky paints below the horizon.
+        let end = part == .sky ? min(room.height, CGPoint(x: 0, y: 112).applying(place.matrix).y) : room.height
+        return RiverReel(self, room: CGRect(x: 0, y: 0, width: room.width, height: end)) { $0.play(part) }
+    }
+
+    /// The sheet of a loop has its own origin. Its layer carries the place of the sheet.
+    private func page() -> Self {
+        var copy = self
+        copy.zoom = zoom * max(hypot(place.matrix.a, place.matrix.b), hypot(place.matrix.c, place.matrix.d))
+        copy.place = .init()
         return copy
     }
 
     func mirror(_ flip: Bool) -> Self { flip ? at(252, 0, -1, 1) : self }
 
-    func tone(_ moon: Int, _ dawn: Int, _ day: Int, _ alpha: Double = 1) -> Color {
+    func tone(_ moon: Int, _ dawn: Int, _ day: Int, _ alpha: Double = 1) -> RiverTint {
         func component(_ shift: Int) -> Double {
             let a = Double(moon >> shift & 255), b = Double(dawn >> shift & 255), c = Double(day >> shift & 255)
             return (a + (b - a + (c - b) * sky.highSun) * sky.daylight) / 255
         }
-        return Color(red: component(16), green: component(8), blue: component(0), opacity: alpha)
+        return RiverTint(red: component(16), green: component(8), blue: component(0), alpha: alpha)
     }
 
     // SwiftUI's native vector notation: m move, l line, q quadratic, c cubic, h close.
-    func shape(_ outline: String, _ color: Color, width: Double = 0) {
+    func shape(_ outline: String, _ color: RiverTint, width: Double = 0) {
+        // Only the first moment of a loop needs the outline, the others ask where it lies.
+        if let tape, !tape.writing { tape.note(place); return }
         guard let path = Path(outline) else { assertionFailure("Invalid river path"); return }
         paint(path, color, width)
     }
 
-    func paint(_ path: Path, _ color: Color, _ width: Double = 0) {
+    func paint(_ path: Path, _ color: RiverTint, _ width: Double = 0) { paint(path, .plain(color), width) }
+
+    private func paint(_ path: Path, _ ink: RiverInk, _ width: Double = 0) {
+        if let tape { tape.note(place, tape.writing ? .shape(path, ink, width) : nil); return }
         if width > 0 {
-            g.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            g?.stroke(path, with: ink.shading, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
         } else {
-            g.fill(path, with: .color(color))
+            g?.fill(path, with: ink.shading)
         }
     }
 
-    func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: Color, width: Double = 0) {
+    /// A line whose outline itself changes inside a loop. Every moment keeps its own.
+    func bend(_ path: Path, _ color: RiverTint, _ width: Double) {
+        if let tape { tape.bend(place, path, color, width) } else { paint(path, color, width) }
+    }
+
+    private static let disc = Path(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2))
+
+    func oval(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: RiverTint, width: Double = 0) {
+        // On a tape a filled oval is a stretched circle, so a loop can change its size.
+        if tape != nil, width == 0 { at(x, y, rx, ry).paint(Self.disc, color); return }
         paint(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: 2*rx, height: 2*ry)), color, width)
     }
 
-    func band(_ top: Double, _ bottom: Double, _ colors: [Color], path: Path? = nil) {
-        let range = CGRect(x: -120, y: top, width: 492, height: bottom-top)
-        g.fill(path ?? Path(range), with: .linearGradient(Gradient(colors: colors),
-            startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom)))
+    func ring(_ x: Double, _ y: Double, _ rx: Double, _ ry: Double, _ color: RiverTint, width: Double) {
+        bend(Path(ellipseIn: CGRect(x: x-rx, y: y-ry, width: 2*rx, height: 2*ry)), color, width)
     }
 
-    func halo(_ x: Double, _ y: Double, _ r: Double, _ color: Color) {
-        let bounds = CGRect(x: x-r, y: y-r, width: r*2, height: r*2)
-        g.fill(Path(ellipseIn: bounds), with: .radialGradient(
-            Gradient(colors: [color, color.opacity(0.42), color.opacity(0)]),
-            center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
+    private func band(_ top: Double, _ bottom: Double, _ colors: [RiverTint]) {
+        paint(Path(CGRect(x: -120, y: top, width: 492, height: bottom-top)), .band(colors, top, bottom))
     }
 
-    var light: Color { tone(0xabedff, 0xffdf8c, 0xfff2bc) }
-    var deep: Color { tone(0x050e28, 0x241934, 0x072637) }
-    var edge: Color { tone(0x4d9fc6, 0xff9950, 0xe8b56c) }
+    func halo(_ x: Double, _ y: Double, _ r: Double, _ color: RiverTint) {
+        at(x, y).paint(Path(ellipseIn: CGRect(x: -r, y: -r, width: 2*r, height: 2*r)), .glow(color, r))
+    }
 
-    func heavens() {
-        let x = sky.lightX, y = sky.lightY
+    /// A line from here to `end` that loses its light on the way.
+    func streak(_ end: CGPoint, _ color: RiverTint, _ width: Double) {
+        var line = Path()
+        line.move(to: .zero)
+        line.addLine(to: end)
+        paint(line, .streak(color, end), width)
+    }
+
+    var light: RiverTint { tone(0xabedff, 0xffdf8c, 0xfff2bc) }
+    var deep: RiverTint { tone(0x050e28, 0x241934, 0x072637) }
+    var edge: RiverTint { tone(0x4d9fc6, 0xff9950, 0xe8b56c) }
+
+    /// Only sky and water, for the moment before the pictures of a new visitor are ready.
+    func ground() {
+        air()
+        water()
+    }
+    private func air() {
         let dawn = sky.afterNoon ? 0xfe7052 : 0xffac72
         let blue = sky.afterNoon ? 0x2b90b6 : 0x268bac
         band(0, 112, [tone(0x070929, 0x271e51, 0x133c68), tone(0x132150, sky.afterNoon ? 0xaa3558 : 0xb96f8f, blue),
                       tone(0x235d86, dawn, 0x73c8d0), tone(0x47b3b9, 0xffcf82, 0xffecbb)])
+    }
+    private func water() {
+        band(110, 253, [tone(0x54bed2, 0xffca7a, 0xffecb2), tone(0x22688a, 0xc45f66, 0x3c939b),
+                        tone(0x12375f, 0x663350, 0x145372), tone(0x061027, 0x211630, 0x0e2845)])
+    }
+
+    func heavens() {
+        let x = sky.lightX, y = sky.lightY
+        air()
         halo(x, y, 97, light.opacity(0.48 * sky.lightStrength))
         if sky.daylight < 1 {
             for i in 0..<64 {
@@ -217,8 +364,7 @@ struct RiverBrush {
             oval(x, y+3, 13, h/2, far)
             if i % 3 == 0 { at(x, y, h/70, h/70).acacia(far, far) }
         }
-        band(110, 253, [tone(0x54bed2, 0xffca7a, 0xffecb2), tone(0x22688a, 0xc45f66, 0x3c939b),
-                        tone(0x12375f, 0x663350, 0x145372), tone(0x061027, 0x211630, 0x0e2845)])
+        water()
         at(x, 110, 0.32 + 0.30 * sky.daylight, 1.85).halo(0, 20, 44, light.opacity(0.55 * strength))
         for i in 0..<2 {
             let bank = mirror(i == 1)
@@ -249,7 +395,7 @@ struct RiverBrush {
         }
     }
 
-    private func acacia(_ bark: Color, _ rim: Color) {
+    private func acacia(_ bark: RiverTint, _ rim: RiverTint) {
         shape("-5 1 m -1 -8 -3 -18 0 -28 c -13 -45 -25 -39 -41 -59 c -24 -44 -11 -47 2 -34 c 3 -43 -9 -48 -8 -61 c -5 -52 4 -48 6 -41 c 14 -45 15 -55 29 -58 c 20 -51 17 -40 4 -35 c 3 -30 l 14 -35 24 -33 35 -45 c 29 -35 23 -33 47 -42 c 33 -31 15 -33 5 -24 c 1 -15 2 -9 5 1 c h", bark)
         shape("4 0 m 1 -11 0 -20 5 -26 c 11 -30 16 -31 23 -33 c 13 -31 7 -28 6 -24 c 1 -14 6 -5 6 0 c h", rim)
         for i in 0..<31 {

@@ -16,23 +16,23 @@ extension ClockTile {
         let elapsed=run.seconds(now)
         let eyes=min(120,max(1,int("eyes",20)))*60
         let stand=min(120,max(1,int("stand",50)))*60
-        let snooze=ClockSnooze(tile.options)
+        let snooze=ClockSnooze(tile.options),from=ClockBreakStart(tile.options)
         // One container for both, so the watch on the seconds goes on when a reminder comes.
         return VStack(spacing:0) {
             if let reminder {
                 BreakPrompt(title:reminder.title,take:{
                     guard live else{return}
-                    ClockSnooze.finish(reminder,&tile.options)
+                    // Read the time again. The last drawn second can be old.
+                    ClockBreakStart.take(reminder,at:run.seconds(.now),&tile.options)
                     self.reminder=nil
                 },postpone:{
                     guard live else{return}
-                    // Read the time again. The last drawn second can be old.
                     ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
                     self.reminder=nil
                 }) {breakControls}
             } else {
-                BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,back:snooze.eye),
-                          stand:ClockBreakWait(elapsed:elapsed,period:stand,back:snooze.stand),
+                BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
+                          stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
                           every:(eyes/60,stand/60),elapsed:elapsed,running:run.running) {breakControls}
             }
         }
@@ -43,7 +43,7 @@ extension ClockTile {
             guard live,visible,run.running,!showOptions,
                   let desk=tile.desktop,!desk.isDesktopIdle,
                   let cue=ClockBreakCue(previous:lastStep,elapsed:current,eyes:eyes,stand:stand,
-                       active:true,snooze:snooze,shown:reminder,soundEnabled:int("sound",1)==1,
+                       active:true,from:from,snooze:snooze,shown:reminder,soundEnabled:int("sound",1)==1,
                        studyBreak:desk.focus.hasRunningStudyBreak) else{return}
             reminder=cue.reminder
             if cue.sound {NSSound(named:"Tink")?.play()}
@@ -78,7 +78,7 @@ extension ClockTile {
         let phase=OrbitLanguage.english ? ["Inhale","Hold","Exhale","Rest"]:["Nefes al","Tut","Nefes ver","Bekle"]
         return HStack(spacing:12) {
             ZStack {
-                TimelineView(.animation(minimumInterval:1/60,paused:!moving || !running)) { frame in
+                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || !running)) { frame in
                     let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
                     let volume=moving && running ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
                     BreathLines(volume:volume)
@@ -182,7 +182,7 @@ extension ClockTile {
                     button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
                         guard live else{return}
                         ClockWater.change(&tile.options,key,by:-1)
-                    }.disabled(count==0)
+                    }.keyboardRest(count==0)
                     button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
                         .popover(isPresented:$showOptions) {
                             ClockWaterGoal(tile:tile,initial:state.goal ?? 8)
@@ -378,11 +378,11 @@ struct BreakPrompt<Controls:View>:View {
                 Button(action:take) {
                     Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark").clockType(14,C.black)
                         .frame(maxWidth:.infinity).frame(height:34).background(C.mint,in:Capsule()).contentShape(Capsule())
-                }
+                }.help(orbitText("Sıradaki süre şimdi başlar","The next interval starts now"))
                 Button(action:postpone) {
-                    Text(orbitText("5 dk ertele","Snooze 5 min")).clockType(14)
+                    Text(orbitText("5 dk sonra","In 5 min")).clockType(14)
                         .frame(maxWidth:.infinity).frame(height:34).background(C.plate,in:Capsule()).contentShape(Capsule())
-                }
+                }.help(orbitText("Aynı uyarı beş dakika sonra yeniden gelir","The same reminder comes again in five minutes"))
             }.padding(.bottom,10)
         }
     }

@@ -4,7 +4,11 @@ import Foundation
 /// round takes 90 seconds. The bank is empty when an hour ends, so the next
 /// visitor never replaces the last one in front of your eyes.
 struct RiverVisit: Equatable {
-    enum Way { case walk, swim, sink, stay }
+    enum Way {
+        case walk, swim, sink, stay
+        /// Second of a round at which a visitor changes its side. Nobody sees it then.
+        var seam: Double { self == .walk ? 72 : self == .swim ? 62 : 0 }
+    }
     static let round = 90.0, handover = 66.0
     /// Ground covered by one full cycle of the legs.
     static let pace = 39.0
@@ -63,7 +67,21 @@ struct RiverVisit: Equatable {
     }
 }
 
+extension RiverPose {
+    init(time: Double, _ visit: RiverVisit) {
+        self.init(time: time, calm: visit.calm, gait: visit.gait, stride: visit.stride)
+    }
+}
+
 extension RiverLight.Visitor {
+    /// These draw rings where they touch the water.
+    var drinks: Bool {
+        switch self {
+        case .fox, .hare, .owl, .eagleOwl, .giraffe, .rhino: return false
+        default: return true
+        }
+    }
+
     /// These come with their young.
     var young: Bool { self == .stag || self == .gazelle || self == .zebra || self == .elephant }
 

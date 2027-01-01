@@ -262,6 +262,7 @@ private struct ShelfSlot: View {
         .overlay(alignment: .topTrailing) {
             WorkMenu(caption.spoken + " · " + orbitText("seçenekler", "options"), size: .small, shown: shown, commands)
         }
+        .modifier(FileKeyboard(path: path, list: list))
         .workHover(Binding(get: { over || list.pointed == path }, set: { over = $0 }), inset: 0)
         .workCommands(commands)
         .animation(still ? nil : .easeOut(duration: 0.12), value: shown)

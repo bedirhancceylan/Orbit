@@ -94,6 +94,20 @@ public final class CardStateTest {
             check(g.words.stream().anyMatch(w->w.text().contains(attempted?"Ölçüm alınamadı":"Ölçüm bekleniyor")),"missing memory is explained");
         }
     }
+    /** Whole places would put some of the memory marks side by side without a gap. */
+    private static void rhythm(){
+        for(double scale:new double[]{1,1.25,1.5,2.2}){
+            int w=(int)(284*scale),y=(int)(125*scale);var image=new BufferedImage(w,(int)(140*scale),BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);Ink.monitor(g,284,140,new double[]{.4,1,-1,16,16,-1,-1,0},ToolVisual.history(false,-1),1,1,true);g.dispose();
+            // The light between two marks, wherever it falls on the pixels.
+            double least=9,most=0,light=0;int marks=0;
+            for(int x=0;x<w;x++){
+                double ink=(image.getRGB(x,y)>>>24)/255.,before=x==0?0:(image.getRGB(x-1,y)>>>24)/255.;
+                if(ink>=.999){if(before<.999&&marks++>0){least=Math.min(least,light);most=Math.max(most,light);}light=0;}else light+=1-ink;
+            }
+            check(marks==38&&most-least<.35*scale,"memory marks at "+scale+": "+marks+" with "+least+" to "+most+" between them");
+        }
+    }
     private static void controls(){
         int[] pressed={0};var button=Tools.button("Ders",()->pressed[0]++);
         key(button,"ENTER");check(pressed[0]==0&&button.getModel().isArmed(),"Enter holds the button down");key(button,"released ENTER");check(pressed[0]==1,"and presses it once");
@@ -124,7 +138,7 @@ public final class CardStateTest {
     public static void main(String[] args)throws Exception{
         SwingUtilities.invokeAndWait(()->{
             Ui.activate(Ui.Mode.TR);
-            try{calendar();moon();clocks();scenes();heat();counters();controls();rules();zone();}finally{Tools.time=Clock.systemDefaultZone();}
+            try{calendar();moon();clocks();scenes();heat();counters();rhythm();controls();rules();zone();}finally{Tools.time=Clock.systemDefaultZone();}
         });
         System.out.println("Card states · arrows over a month, midnight, spoken clocks, steady digits, resting scenes, old sensors, first counters, Enter, rules in words, another zone passed");
     }
