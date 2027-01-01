@@ -77,6 +77,9 @@ struct WorkTypingIntro: View {
     @Binding var notice: WorkNotice?
     let submit: () -> Void
     let cancel: () -> Void
+    /// The picture has drawn itself. It does not do so again on the way to the field and back.
+    @State private var met = false
+    @Environment(\.cardIsLive) private var live
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -92,10 +95,11 @@ struct WorkTypingIntro: View {
                     WorkNoticeLine(notice: notice) { self.notice = nil }.frame(height: 32).id(notice.id).transition(.opacity)
                 }
             }
-        }.workChange(typing).workChange(notice?.id)
+        }.environment(\.cardIsLive, live && !met).workChange(typing).workChange(notice?.id)
     }
     private func open() {
         notice = nil
+        met = true
         typing = true
     }
 }
