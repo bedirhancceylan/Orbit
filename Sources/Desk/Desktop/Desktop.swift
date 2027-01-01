@@ -90,8 +90,10 @@ final class DeskPanel: NSPanel {
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !KeyReturn.running }
     override var canBecomeMain: Bool { false }
+    /// Keyboard navigation of macOS. A test sets its own.
+    static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -322,10 +324,26 @@ final class DeskPanel: NSPanel {
         return inputAreas.allObjects.contains{$0.window === self && $0.contains(point,scroll:scroll)}
     }
 
+    /// A click brings the keys along, so Tab goes on from here. Orbit stays behind the app in front. No control is
+    /// marked before Tab, so a Space that was meant for the other app presses nothing.
+    private func takeKeys() {
+        guard DeskKeys.take(navigation:Self.navigation(),key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return}
+        makeKey()
+        if !(firstResponder is NSText) {makeFirstResponder(nil)}
+    }
+    /// Esc gives them back when nothing on the card needs it.
+    private func giveKeysBack()->Bool {
+        guard DeskKeys.giveBack(navigation:Self.navigation(),key:isKeyWindow,active:NSApp.isActive) else{return false}
+        makeFirstResponder(nil)
+        KeyReturn.run()
+        return true
+    }
+
     /// Native menus can start a nested tracking loop on mouse-down. Keep the
     /// original up available to that loop. If it wasn't consumed, forward it
     /// to the same SwiftUI view immediately, exactly once.
     private func click(_ down:NSEvent,_ up:NSEvent) {
+        takeKeys()
         NSApp.postEvent(up,atStart:true)
         super.sendEvent(down)
         // AppKit copies posted events and rounds their timestamps to nanoseconds.
@@ -441,6 +459,7 @@ final class DeskPanel: NSPanel {
                event.modifierFlags.intersection([.command,.shift,.option]).isEmpty,
                let slider=slider(at:event.locationInWindow) {
                 trackingSlider=slider;ownsSliderGesture=true
+                takeKeys()
                 slider.mouseDown(with:event)
                 return
             }
@@ -451,13 +470,18 @@ final class DeskPanel: NSPanel {
                 grab=event.locationInWindow
                 return
             }
+            if event.type == .leftMouseDown {takeKeys()}
         default: break
         }
         super.sendEvent(event)
     }
 
     /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {}
+    override func cancelOperation(_ sender:Any?) {_=giveKeysBack()}
+    override func keyDown(with event:NSEvent) {
+        if event.keyCode==53,giveKeysBack() {return}
+        super.keyDown(with:event)
+    }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {
