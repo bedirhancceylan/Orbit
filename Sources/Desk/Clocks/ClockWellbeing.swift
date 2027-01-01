@@ -11,6 +11,13 @@ extension ClockBreath.Rhythm {
     }
 }
 
+extension ClockBreath {
+    /// Minutes are enough as soon as there is one.
+    static func span(_ seconds:Int)->String {
+        seconds<60 ? orbitText("\(seconds) sn","\(seconds) s"):OrbitFormat.current.duration(minutes:seconds/60)
+    }
+}
+
 extension ClockTile {
     func breaks(_ now:Date)->some View {
         let elapsed=run.seconds(now)
@@ -79,56 +86,30 @@ extension ClockTile {
         let duration=min(15,max(1,int("minutes",2)))*60
         let completed=passed>=Double(duration)
         let phase=OrbitLanguage.english ? ["Inhale","Hold","Exhale","Rest"]:["Nefes al","Tut","Nefes ver","Bekle"]
-        return HStack(spacing:12) {
-            ZStack {
-                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || !running)) { frame in
-                    let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
-                    let volume=moving && running ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
-                    BreathLines(volume:volume)
-                }
-                if running {
-                    Text("\(state.remaining)").clockType(30)
-                } else {
-                    Image(systemName:"wind").font(.system(size:25,weight:.medium)).foregroundStyle(C.ice)
-                }
-            }.frame(width:104,height:104)
-            VStack(alignment:.leading,spacing:8) {
-                HStack(spacing:6) {
+        return Arriving(ready:true) {arrival in
+            HStack(spacing:16) {
+                breathRing(now,rhythm,running ? state.remaining:nil,length:duration).frame(width:108,height:108)
+                VStack(alignment:.leading,spacing:0) {
+                    HStack(spacing:8) {
+                        Text(orbitText("Nefes","Breathing")).cardText(.label,C.gray)
+                        Spacer(minLength:0)
+                        breathButtons(rhythm,length:duration)
+                    }.frame(height:32)
                     if running {
-                        Text(phase[state.phase]).clockType(20)
+                        Text(phase[state.phase]).cardText(.figure,C.white).frame(height:36).padding(.top,4)
+                        Spacer(minLength:0)
+                        Text(ClockMath.mmss(Double(duration)-passed)).cardText(.label,C.gray)
+                        WayBar(share:passed/Double(duration),run:1).fill(C.ice).background(C.track,in:Capsule()).frame(height:6)
+                            .padding(.top,4).accessibilityHidden(true)
                     } else {
-                        ViewThatFits(in:.horizontal) {
-                            Text(rhythm.label).clockType(17).fixedSize()
-                            Text(orbitText("Nefes","Breathing")).clockType(19)
-                        }.accessibilityLabel(rhythm.label)
+                        Text(rhythm.label).cardText(.title,C.white)
+                        Text(orbitText("Son 7 gün · ","Last 7 days · ")+ClockBreath.span(ClockMath.week(now).reduce(0){$0+logged($1,now)})).cardText(.note,C.gray)
+                        Spacer(minLength:0)
+                        weekBars(now,minimum:60,run:arrival).padding(.bottom,-4)
                     }
-                    Spacer(minLength:1)
-                    button(running ? "stop.fill":"play.fill",running ? orbitText("Bitir","Stop"):orbitText("Başlat","Start"),
-                           color:C.black,fill:C.ice) {
-                        guard live else{return}
-                        if let breathStart {
-                            recordBreathing(breathStart,seconds:min(duration,Int(Date.now.timeIntervalSince(breathStart))))
-                        } else {
-                            // The words change on whole seconds and the ring has to turn with them.
-                            self.breathStart=ClockMath.second(.now)
-                        }
-                    }
-                    if !running {
-                        button("slider.horizontal.3",orbitText("Ritim seç","Choose rhythm")) {showOptions.toggle()}
-                            .popover(isPresented:$showOptions) {breathSettings(rhythm)}
-                    }
-                }
-                if running {
-                    Text(ClockMath.mmss(Double(duration)-passed)).clockType(30,C.ice,.medium)
-                    ClockRail(fraction:min(1,passed/Double(duration)),tint:C.ice,count:26).frame(height:12)
-                } else {
-                    let total=ClockMath.week(now).reduce(0){$0+logged($1,now)}
-                    Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60) min \(total%60) s"))
-                        .clockType(13,C.gray,.medium)
-                    weekBars(now,minimum:60,run:1)
-                }
+                }.frame(height:128)
             }
-        }.padding(.horizontal,2)
+        }.padding(CardLook.inset-WidgetSize.inset)
         .onChange(of:completed) {_,finished in
             guard finished,let breathStart else{return}
             recordBreathing(breathStart,seconds:duration)
@@ -138,6 +119,40 @@ extension ClockTile {
             if let breathStart {
                 recordBreathing(breathStart,seconds:min(duration,Int(Date.now.timeIntervalSince(breathStart))))
             }
+        }
+    }
+
+    /// `count` is nil while nobody breathes with it.
+    private func breathRing(_ now:Date,_ rhythm:ClockBreath.Rhythm,_ count:Int?,length:Int)->some View {
+        ZStack {
+            TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || count==nil)) { frame in
+                let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
+                let volume=moving && count != nil ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
+                BreathLines(volume:volume)
+            }
+            if let count {
+                Text("\(count)").cardText(.figure,C.white)
+            } else {
+                Image(systemName:"wind").font(.system(size:24,weight:.medium)).foregroundStyle(C.gray)
+            }
+            BreathDone(seconds:logged(now,now),length:length,still:!moving)
+        }
+    }
+
+    @ViewBuilder private func breathButtons(_ rhythm:ClockBreath.Rhythm,length:Int)->some View {
+        let running=breathStart != nil
+        button(running ? "stop.fill":"play.fill",running ? orbitText("Bitir","Stop"):orbitText("Başlat","Start"),color:C.black,fill:C.ice) {
+            guard live else{return}
+            if let breathStart {
+                recordBreathing(breathStart,seconds:min(length,Int(Date.now.timeIntervalSince(breathStart))))
+            } else {
+                // The words change on whole seconds and the ring has to turn with them.
+                self.breathStart=ClockMath.second(.now)
+            }
+        }
+        if !running {
+            button("slider.horizontal.3",orbitText("Ritim seç","Choose rhythm")) {showOptions.toggle()}
+                .popover(isPresented:$showOptions) {breathSettings(rhythm)}
         }
     }
 
@@ -293,6 +308,36 @@ private struct ClockWaterGoal:View {
     }
 }
 
+/// A session that was breathed to its end closes a ring, once. One that was stopped only counts its time.
+private struct BreathDone:View {
+    let seconds:Int,length:Int
+    let still:Bool
+    @State private var count=0
+    var body:some View {
+        ClosingRing(count:count).padding(1)
+            .onChange(of:seconds) {old,new in
+                if !still,new-old>=length {count+=1}
+            }
+    }
+}
+
+/// Draws itself once for each new count, stays for a moment and leaves.
+private struct ClosingRing:View {
+    let count:Int
+    var body:some View {
+        PhaseAnimator([0,1,2],trigger:count) {phase in
+            Circle().trim(from:0,to:phase==0 ? 0:1).stroke(ClockInk.mint,style:StrokeStyle(lineWidth:2,lineCap:.round))
+                .rotationEffect(.degrees(-90)).opacity(phase==2 ? 0:1)
+        } animation:{phase in
+            switch phase {
+            case 1:return Animation.timingCurve(0.77,0,0.175,1,duration:0.6)
+            case 2:return CardLook.motion(.change,reduced:false)?.delay(0.5)
+            default:return nil
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 private struct BreathLines:View {
     let volume:Double
     var body:some View {
@@ -302,11 +347,8 @@ private struct BreathLines:View {
             let radius=(min(size.width,size.height)/2-6)*(0.58+0.42*lifted)
             let width=4+6*lifted
             let ring=Path(ellipseIn:CGRect(x:center.x-radius,y:center.y-radius,width:2*radius,height:2*radius))
-            let band=Gradient(colors:[ClockInk.ice,ClockInk.mint,ClockInk.violet,ClockInk.ice])
-            let ink=GraphicsContext.Shading.conicGradient(band,center:center,angle:.degrees(120*lifted))
-            ctx.stroke(ring,with:ink,lineWidth:width)
-            let glow=Gradient(colors:[.clear,ClockInk.ice.opacity(0.17)])
-            ctx.fill(ring,with:.radialGradient(glow,center:center,startRadius:0,endRadius:radius))
+            ctx.fill(ring,with:.color(ClockInk.ice.opacity(0.04+0.06*lifted)))
+            ctx.stroke(ring,with:.color(ClockInk.ice.opacity(0.6+0.4*lifted)),lineWidth:width)
         }.accessibilityHidden(true)
     }
 }
@@ -386,25 +428,15 @@ private struct BreakTaken:View {
     let still:Bool
     @State private var count=0
     var body:some View {
-        PhaseAnimator([0,1,2],trigger:count) {phase in
-            Circle().trim(from:0,to:phase==0 ? 0:1).stroke(ClockInk.mint,style:StrokeStyle(lineWidth:2,lineCap:.round))
-                .rotationEffect(.degrees(-90)).opacity(phase==2 ? 0:1)
-        } animation:{phase in
-            switch phase {
-            case 1:return Animation.timingCurve(0.77,0,0.175,1,duration:0.6)
-            case 2:return CardLook.motion(.change,reduced:false)?.delay(0.5)
-            default:return nil
-            }
-        }
-        .frame(width:28,height:28).offset(x:0,y:6).allowsHitTesting(false).accessibilityHidden(true)
+        ClosingRing(count:count).frame(width:28,height:28).offset(y:6)
         .onChange(of:from) {old,new in
             if !still,ClockBreakStart.taken(old,new) {count+=1}
         }
     }
 }
 
-/// How much of the way to the next break is behind.
-private struct BreakWay:Shape {
+/// How much of a way is behind.
+private struct WayBar:Shape {
     var share:Double
     var run:Double
     var animatableData:AnimatablePair<Double,Double> {
@@ -457,7 +489,7 @@ struct BreakFace<Controls:View>:View {
             CardNumber(run:run,value:Double(next.left),color:running ? C.white:C.gray) {ClockMath.mmss($0)}.padding(.top,4)
             Spacer(minLength:0)
             // A second moves the end of it by less than a point, so only another break lets it travel.
-            BreakWay(share:next.fraction,run:run).fill(C.ice).background(C.track,in:Capsule())
+            WayBar(share:next.fraction,run:run).fill(C.ice).background(C.track,in:Capsule())
                 .animation(CardLook.travel(reduced:reduced),value:[next.length,eyeFirst ? 1:0]).frame(height:6).accessibilityHidden(true)
             other(eyeFirst ? stand:eye).skyPart(run,1,of:2)
         }.padding(.bottom,-4).frame(maxHeight:.infinity,alignment:.top).padding(CardLook.inset-WidgetSize.inset)
