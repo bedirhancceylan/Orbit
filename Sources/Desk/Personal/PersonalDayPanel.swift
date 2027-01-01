@@ -40,12 +40,12 @@ struct PersonalDayPanel: View {
             }
             .overlay(alignment:.top) {
                 if let city = date.zoneLabel {
-                    Text(city).font(.system(size:11,weight:.semibold))
+                    Text(city).font(.system(size:10.5,weight:.medium))
                         .lineLimit(1).minimumScaleFactor(0.78).frame(maxWidth:125)
                         .padding(.horizontal,7).padding(.vertical,3)
-                        .background(.black.opacity(0.73),in:Capsule())
+                        .background(.black.opacity(0.73),in:RoundedRectangle(cornerRadius:6,style:.continuous))
                         .frame(maxWidth: .infinity, alignment: date.riverLight.lightX < 126 ? .trailing : .leading)
-                        .padding(.horizontal, 18).padding(.top, 35)
+                        .padding(.horizontal, CardLook.inset / WidgetSize.sheetZoom).padding(.top, 35)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
