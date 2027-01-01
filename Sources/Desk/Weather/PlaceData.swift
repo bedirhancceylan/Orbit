@@ -195,7 +195,7 @@ enum PollenTable {
     /// Never so strong that the number in the cell loses its contrast of 4.5 to 1.
     static func strength(_ amount: Double?, largest: Double) -> Double {
         guard let amount, amount > 0, largest > 0 else { return 0 }
-        return 0.10 + 0.42 * min(1, amount / largest).squareRoot()
+        return 0.10 + 0.34 * min(1, amount / largest).squareRoot()
     }
     static func day(_ column: Int, _ plants: [PlantForecast]) -> Day {
         let rows = order(plants)

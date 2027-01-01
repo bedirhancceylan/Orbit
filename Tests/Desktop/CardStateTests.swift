@@ -129,8 +129,8 @@ final class CardStateTests: XCTestCase {
             let counter = try XCTUnwrap(GapConflict(tile, at: now))
             return AnyView(ZStack(alignment: .topLeading) {
                 colors.card
-                GapCounterStrip(counter: counter, now: now, colors: colors, visible: false, reduced: true).position(x: 160, y: 46)
-                GapHourRow(origin: CounterTimeline(counter, now: now).origin, colors: colors, twelveHour: nil).position(x: 160, y: 96)
+                GapCounterStrip(counter: counter, now: now, colors: colors, visible: false, reduced: true).position(x: 160, y: GapCounterStrip.middle)
+                GapHourRow(origin: CounterTimeline(counter, now: now).origin, colors: colors, twelveHour: nil, chosen: now).position(x: 160, y: GapCounterStrip.hours)
             }.frame(width: 320, height: 168).foregroundStyle(colors.text))
         }
         let plan = ["focus": "48", "rest": "5", "long": "15", "rounds": "4"]

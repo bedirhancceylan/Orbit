@@ -19,14 +19,10 @@ struct SystemPalette {
     var trace: Color { color(0x8F939B, 0x6B7484) }
     var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
     var background: Color { color(CardLook.ground, 0xF8F9FC) }
-    func resource(_ key: String) -> Color {
-        switch key {
-        case "RAM": return lilac
-        case "Disk": return warm
-        case "GPU": return mint
-        default: return aqua
-        }
-    }
+    /// A battery follows the words that its card shows.
+    func charge(_ mood: BatteryMood) -> Color { mood == .calm ? mint : mood == .low ? warm : critical }
+    /// A part of the Mac that is nearly full is amber, everything else is neutral.
+    func load(_ share: Double?) -> Color { share.map(SensorCores.busy) == true ? warm : lilac }
 }
 
 enum SystemText {
@@ -169,15 +165,30 @@ struct SystemDial: View {
     let value: Double?
     let color: Color
     var stroke: CGFloat = 4.5
+    /// Where the arrival of the card stands, and the place of this ring in its row.
+    var run = 1.0, index = 0, count = 1
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    private struct Arc: Shape {
+        var value: Double, run: Double
+        let index: Int, count: Int
+        var animatableData: AnimatablePair<Double, Double> {
+            get { .init(value, run) }
+            set { (value, run) = (newValue.first, newValue.second) }
+        }
+        func path(in rect: CGRect) -> Path {
+            let share = min(1, max(0, value)) * CardArrival.share(run, index, of: count)
+            guard share > 0 else { return Path() }
+            return Path { $0.addArc(center: .init(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+                                    startAngle: .degrees(-90), endAngle: .degrees(360 * share - 90), clockwise: false) }
+        }
+    }
     var body: some View {
         ZStack {
             Circle().strokeBorder(SystemPalette(scheme).plate, lineWidth: stroke)
             if let value, value.isFinite {
-                Circle().inset(by: stroke / 2).trim(from: 0, to: min(1, max(0, value)))
-                    .stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
+                Arc(value: value, run: run, index: index, count: count).stroke(color, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
+                    .padding(stroke / 2)
             }
         }
         .animation(reduced ? nil : .brief(0.18), value: value)

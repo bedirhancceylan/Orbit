@@ -63,7 +63,7 @@ extension ClockTile {
     @ViewBuilder private func dayNote(_ key:String)->some View {
         let prompt=orbitText("Gün notu","Day note"),note=tile.options[key] ?? ""
         if tile.isPreview {
-            Text(verbatim:note.isEmpty ? prompt:note).clockType(14,note.isEmpty ? C.white.opacity(0.55):C.white,.regular)
+            Text(verbatim:note.isEmpty ? prompt:note).clockType(14,note.isEmpty ? C.white.opacity(0.6):C.white,.regular)
                 .frame(maxWidth:.infinity,alignment:.leading)
         } else {
             TextField(prompt,text:value(key,"")).textFieldStyle(.plain).clockType(14,C.white,.regular)
