@@ -83,7 +83,9 @@ extension CardStateTests {
                 ("7, page 2", face(files) { $0.page = 1 }),
                 ("Long and without ending", face([long, "/Ders/Makefile", files[0]])),
                 ("Same names", face(["/A/Fizik/Rapor.pdf", "/B/Fizik/Rapor.pdf", "/C/Proje/Rapor.pdf"])),
-                ("Lost", face(first(5)) { $0.lose(files[1]) })
+                ("Lost", face(first(5)) { $0.lose(files[1]) }),
+                ("Disk takes long", face([long]) { $0.notice = .waiting($0.name(long)) }),
+                ("Disk does not answer", face([long]) { $0.notice = .unreachable($0.name(long)) })
             ])
         }
     }
@@ -121,13 +123,23 @@ extension CardStateTests {
                 ("24, only the problems", face(many, ShelfRules(formats: ["pdf"], limit: 10_000_000), narrowed: true)),
                 ("24, more remarks", face(many, all)), ("One missing", face(Array(good.prefix(2)), three)),
                 ("Not checked", face([good[0], (annex, facts(annex, .away)), (orbitText("Teslim", "Submission"), facts("", .folder))], ShelfRules(count: 3))),
+                ("After a start, nobody there", face([report, annex, poster].map { ($0, facts($0, .waiting)) }, three)),
+                ("After a start, one too big", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), (poster, facts(poster, .waiting, size: 24_300_000))], three)),
+                ("One dropped, two wait", face([(report, facts(report, .waiting)), (annex, facts(annex, .waiting)), good[2]], three)),
+                ("A share does not answer", face([good[0], (annex, facts(annex, .unreachable)), (poster, facts(poster, .waiting))], three)),
                 ("Rules removed", face(big, nil) { $0.notice = .undo(orbitText("Teslim kuralları kaldırıldı", "Submission rules removed")) {} }),
                 ("Empty with rules", fileCard(empty, ShelfTile(tile: empty)))
             ])
             let panel = CGSize(width: 336, height: 280)
+            @MainActor func typing(_ text: String) -> AnyView {
+                var draft = ShelfRuleDraft(three)
+                draft.limit = text
+                return AnyView(ShelfRulesPanel(current: three, draft: draft, save: { _ in }, close: {}).background(Color(white: 0.16)))
+            }
             try export("files-shelf-rules" + ending, columns: 2, cell: panel, [
                 ("First", AnyView(ShelfRulesPanel(current: nil, save: { _ in }, close: {}).background(Color(white: 0.16)))),
-                ("Set", AnyView(ShelfRulesPanel(current: three, save: { _ in }, close: {}).background(Color(white: 0.16))))
+                ("Set", AnyView(ShelfRulesPanel(current: three, save: { _ in }, close: {}).background(Color(white: 0.16)))),
+                ("Typed 10,125", typing("10,125")), ("Typed 10.125", typing("10.125")), ("Typed 1234,5678", typing("1234,5678")), ("Not a size", typing("on"))
             ])
         }
     }

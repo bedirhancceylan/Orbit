@@ -63,7 +63,7 @@ enum FileIcons {
 
     /// Files of one type share an icon in the examples of the catalog.
     static func key(_ path:String,byType:Bool,pixels:Int=128)->String {
-        (pixels == 128 ? "":"\(pixels).")+(byType ? "type."+URL(fileURLWithPath:path).pathExtension.lowercased():path)
+        (pixels == 128 ? "":"\(pixels).")+(byType ? "type."+(path as NSString).pathExtension.lowercased():path)
     }
     /// The bitmap that stays sharp at this size on this display.
     static func pixels(_ side:CGFloat,scale:CGFloat)->Int {
@@ -73,7 +73,8 @@ enum FileIcons {
     static func cached(_ key:String)->CGImage? {cache.object(forKey:key as NSString)}
 
     static func load(_ path:String,byType:Bool,pixels:Int=128) async->CGImage? {
-        let type=UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data
+        // Made from the words alone. A URL would ask the disk here, before the request has a thread of its own.
+        let type=UTType(filenameExtension:(path as NSString).pathExtension) ?? .data
         return await draw(key(path,byType:byType,pixels:pixels)) {
             // Even naming the first icon waits for the service.
             // Safari is a link in the Applications folder. Its icon would carry the arrow of an alias.

@@ -54,17 +54,17 @@ extension RiverBrush {
         distance()
         glitter()
         bank.window(CGRect(x: -50, y: 166, width: 352, height: 56), opacity: 0.39) { water in
-            water.loop(RiverVisit.round, steps: Self.moments) { $0.at(0.7 * RiverPose(time: $0.time).tail, 166 + 166 * 0.57, 1, -0.57).animal() }
+            water.loop(RiverVisit.round, steps: Self.moments, name: "sway") { $0.at(0.7 * RiverPose(time: $0.time).tail, 166 + 166 * 0.57, 1, -0.57).animal() }
         }
-        bank.loop(RiverVisit.round, from: way.seam, steps: way == .stay ? 0 : Self.moments) { ground in
+        // The light moves the shadow as a whole. Its way with the visitor stays the same.
+        bank.at(101 - sky.shadow * 0.6, 164).loop(RiverVisit.round, from: way.seam, steps: way == .stay ? 0 : Self.moments, name: "shadow") { ground in
             let visit = RiverVisit(ground.time, way)
-            ground.at(visit.offset, 0, opacity: visit.away ? 0 : 1 - visit.depth)
-                .oval(101 - sky.shadow * 0.6, 164, 42 + abs(sky.shadow) * 0.36, 2.5, black.opacity(0.55))
+            ground.at(visit.offset, 0, opacity: visit.away ? 0 : 1 - visit.depth).oval(0, 0, 42 + abs(sky.shadow) * 0.36, 2.5, black.opacity(0.55))
         }
         bank.animal()
         if visitor == .lions { bank.oval(184, 162, 18, 0.8, edge.opacity(0.46)) }
         // Both swings of a wave meet again after five turns.
-        bank.loop(10 * .pi, steps: 120) { wave in
+        bank.loop(10 * .pi, steps: 120, name: "waves") { wave in
             for i in 0..<12 {
                 let j = Double(i)
                 wave.oval(74 + Double(i*19%112) + sin(j + wave.time)*2, 168 + Double(i*13%19),
@@ -79,7 +79,7 @@ extension RiverBrush {
     /// Sunlight or moonlight on the water. It gets wider twice while it goes once to and fro.
     private func glitter() {
         let x = 252 - sky.lightX, pace = 0.83
-        mirror(true).at(x, 0).loop(2 * .pi / pace, steps: 32) { wave in
+        mirror(true).at(x, 0).loop(2 * .pi / pace, steps: 32, name: "glitter") { wave in
             for i in 0..<85 {
                 let n = Double(i)
                 let y = 111 + (n*19.17).truncatingRemainder(dividingBy: 86)
@@ -114,12 +114,12 @@ extension RiverBrush {
 
     private func ripples() {
         let way = sky.visitor.way, pace = 0.55
-        loop(RiverVisit.round, from: way.seam, steps: Self.moments) { lake in
+        loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "ripples") { lake in
             let visit = RiverVisit(lake.time, way), touch = sip(RiverPose(time: lake.time, visit))
             let spot = lake.at(touch.x, 166, opacity: touch.strength * visit.calm)
             for i in 0..<3 {
                 let start = Double(i) / 3
-                spot.loop(1 / pace, from: -start / pace, steps: 16) { wave in
+                spot.loop(1 / pace, from: -start / pace, steps: 16, name: "ring \(i)") { wave in
                     let t = wave.time * pace + start, phase = t - floor(t)
                     wave.at(0, 0, opacity: sin(.pi * phase)).ring(0, 0, 3+phase*21, 0.9+phase*4.2, light.opacity(0.78), width: 0.86)
                 }
@@ -130,10 +130,10 @@ extension RiverBrush {
     /// A body moving through the water pushes a wave ahead of it.
     private func wake() {
         let way = sky.visitor.way, nose = way == .sink ? 131.0 : 150
-        loop(RiverVisit.round, from: way.seam, steps: Self.moments) { lake in
+        loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "wake") { lake in
             let visit = RiverVisit(lake.time, way), moves = visit.depth > 0 && (visit.depth < 1 || visit.gait > 0)
             let front = lake.at(nose + visit.offset, 166, opacity: moves ? 1 : 0)
-            front.loop(2 * .pi / 3) { wave in
+            front.loop(2 * .pi / 3, name: "swell") { wave in
                 for i in 0..<3 {
                     let n = Double(i)
                     let swell = 1 + 0.2 * sin(wave.time * 3 + n)

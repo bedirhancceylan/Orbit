@@ -161,20 +161,22 @@ extension ClockTile {
                 Text(time(now,zone:city.zone)).clockType(15,C.gray).fixedSize().help(orbitText("Şehirdeki saat","Time in the city"))
             }.frame(height:32)
             if let interval {
-                let shown=ClockSolarDisplay(interval),up=interval.contains(now)
+                let shown=ClockSolarDisplay(interval)
                 let next=ClockNextSun(now,yesterday:previous,today:interval,
                                       tomorrow:ClockSun(solarDate.addingTimeInterval(86400)).interval(city.lat,city.lon))
+                // The arc, the two times under it and the sentence above it speak of the same daylight.
+                let span=next?.light ?? interval,up=next?.light != nil
                 Text(next?.words(from:now) ?? orbitText("Güneş battı","The Sun has set")).clockType(26,C.white,.bold,minimum:0.7).frame(height:34).padding(.top,6)
-                ClockArc(fraction:up ? now.timeIntervalSince(interval.start)/max(1,interval.duration):0,solar:true,marked:up).frame(height:92)
+                ClockArc(fraction:up ? now.timeIntervalSince(span.start)/max(1,span.duration):0,solar:true,marked:up).frame(height:92)
                 HStack(spacing:6) {
                     Image(systemName:"sunrise.fill").foregroundStyle(C.gold)
-                    Text(event(interval.start))
+                    Text(event(span.start))
                     Spacer()
-                    Text(event(interval.end))
+                    Text(event(span.end))
                     Image(systemName:"sunset.fill").foregroundStyle(C.ember)
                 }.clockType(15,C.white).frame(height:20).accessibilityElement(children:.ignore)
-                    .accessibilityLabel(orbitText("Gün doğumu \(event(interval.start)), gün batımı \(event(interval.end))",
-                                                  "Sunrise \(event(interval.start)), sunset \(event(interval.end))"))
+                    .accessibilityLabel(orbitText("Gün doğumu \(event(span.start)), gün batımı \(event(span.end))",
+                                                  "Sunrise \(event(span.start)), sunset \(event(span.end))"))
                 VStack(spacing:0) {
                     skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),previous.map {shown.change(from:ClockSolarDisplay($0))})
                         .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday"))
@@ -184,7 +186,7 @@ extension ClockTile {
                     }
                 }.padding(.top,10)
                 Spacer(minLength:0)
-                Text(ClockSolarDisplay.offsets(interval.start,interval.end,zone:city.zone) ?? orbitText("Yaklaşık yerel saatler","Approximate local times"))
+                Text(ClockSolarDisplay.offsets(span.start,span.end,zone:city.zone) ?? orbitText("Yaklaşık yerel saatler","Approximate local times"))
                     .clockType(11,C.gray,.medium)
             } else {
                 Spacer()

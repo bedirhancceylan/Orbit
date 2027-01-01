@@ -105,6 +105,25 @@ final class InkOverlapTests: XCTestCase {
         XCTAssertEqual(cities.left.note(late,late+1800,shown:shown),"29 Ara–30 Ara")
     }
 
+    /// Half past one comes twice in New York, and in Honolulu it is still the day before.
+    @MainActor func testAnHourThatComesTwiceOnAnotherDaySaysBoth() {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        OrbitLanguage.english = false
+        let cities = pair("Pacific/Honolulu","America/New_York"), first = utc("2026-11-01T05:30:00")
+        func words(_ date:Date)->[String?] {
+            let remarks = cities.right.remarks(date,shown:cities.left.dayName(date))
+            return [remarks.day,remarks.offset]
+        }
+        XCTAssertEqual(words(first),["1 Kas","UTC−04:00"])
+        XCTAssertEqual(words(first+3600),["1 Kas","UTC−05:00"])
+        XCTAssertEqual(words(first+3*3600),["1 Kas",nil])
+        // On the same day only the offset is left to say.
+        let near = pair("America/Chicago","America/New_York").right
+        XCTAssertEqual(near.remarks(first,shown:"1 Kas").offset,"UTC−04:00")
+        XCTAssertNil(near.remarks(first,shown:"1 Kas").day)
+    }
+
     func testNavigationSelectionReturnToNowAndSwap() {
         let instant = utc("2026-03-07T18:11:00")
         var cursor = OverlapCursor(pair:pair("America/New_York","Europe/London"),date:instant)

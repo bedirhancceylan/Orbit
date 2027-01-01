@@ -17,10 +17,20 @@ enum LimitClock {
         return window.renewal ?? orbitText("Yenilenme zamanı yok","No reset time")
     }
 
+    /// 14:32 today, dün 14:32 and 28 Ara 14:32 later. Without its day an old time looks like one of today.
+    static func stamp(_ measured:Date,at now:Date,zone:TimeZone = .autoupdatingCurrent)->String {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=zone
+        let time=OrbitFormat.current.time(measured,zone:zone)
+        if calendar.isDate(measured,inSameDayAs:now) {return time}
+        if let before=calendar.date(byAdding:.day,value:-1,to:now),calendar.isDate(measured,inSameDayAs:before) {return orbitText("dün ","yesterday ")+time}
+        return WorkWhen.day(measured,now:now,zone:zone)+" "+time
+    }
+
     static func age(_ measured:Date,at now:Date)->String {
         let seconds=now.timeIntervalSince(measured)
         guard seconds.isFinite,seconds >= -5 else{return "—"}
-        if seconds>=900 {return OrbitFormat.current.time(measured)}
+        if seconds>=900 {return stamp(measured,at:now)}
         let span=String(Int(max(0,seconds)))
         return orbitText(span+" sn önce",span+"s ago")
     }

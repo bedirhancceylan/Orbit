@@ -30,7 +30,7 @@ struct WorkPhotos:View {
         _current=State(initialValue:sample==nil ? 0:2)
         _state=State(initialValue:sample==nil ? .unselected:.ready)
     }
-    private enum Phase {case unselected,loading,failed,empty,ready}
+    private enum Phase {case unselected,loading,failed,unreachable,empty,ready}
     private struct Load:Equatable {let source:String;let revision:UUID;let live:Bool}
     private struct Selection:Equatable {let load:Load;let path:String?}
     private var source:String {tile.options["source"] ?? ""}
@@ -62,7 +62,7 @@ struct WorkPhotos:View {
             }
             if let photo,let path {
                 GeometryReader {space in
-                    Image(photo,scale:1,label:Text(URL(fileURLWithPath:path).lastPathComponent)).resizable().interpolation(.high)
+                    Image(photo,scale:1,label:Text((path as NSString).lastPathComponent)).resizable().interpolation(.high)
                         .aspectRatio(contentMode:fit ? .fit:.fill)
                         .frame(width:space.size.width,height:space.size.height)
                         .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
@@ -89,8 +89,7 @@ struct WorkPhotos:View {
                                symbol:fit ? "arrow.up.left.and.arrow.down.right":"arrow.down.right.and.arrow.up.left",
                                iconOnly:true){tile.options["photoFit"]=fit ? "0":"1"}
                     WorkButton(orbitText("Aç","Open"),symbol:"arrow.up.right"){
-                        guard let path,FileManager.default.isReadableFile(atPath:path),
-                              NSWorkspace.shared.open(URL(fileURLWithPath:path)) else{clear();state = .failed;return}
+                        if let path {open(path)}
                     }.disabled(photo==nil)
                 }
             }
@@ -144,6 +143,7 @@ struct WorkPhotos:View {
         switch state {
         case .empty:return orbitText("Bu klasörde desteklenen görsel yok.","No supported photos in this folder.")
         case .failed:return orbitText("Görsel okunamadı.","Couldn’t read the photo.")
+        case .unreachable:return orbitText("Görsele ulaşılamıyor.","The photo can’t be reached.")
         default:return orbitText("Bir fotoğraf veya klasör seç.","Choose a photo or folder.")
         }
     }
@@ -153,12 +153,21 @@ struct WorkPhotos:View {
         current=0
         photo=nil
     }
+    private func open(_ file:String) {
+        FileReach.shared.press(file,on:tile.id,FileReach.readable) {answer in
+            guard path==file else{return}
+            if answer == .silent {
+                photo=nil
+                state = .unreachable
+            } else if answer == .no || !NSWorkspace.shared.open(URL(fileURLWithPath:file)) {
+                clear()
+                state = .failed
+            }
+        }
+    }
+    /// Loading the next photo also finds out whether it can be read.
     private func advance(_ delta:Int) {
         guard !paths.isEmpty else{return}
         current=(current+paths.count+delta)%paths.count
-        if let path,!FileManager.default.isReadableFile(atPath:path) {
-            photo=nil
-            state = .failed
-        }
     }
 }
