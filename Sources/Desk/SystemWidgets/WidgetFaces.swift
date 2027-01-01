@@ -98,6 +98,24 @@ private struct RingShare: View {
     }
 }
 
+/// A plain bar. Its end travels to the next value.
+private struct PlainBar: View {
+    let share: Double
+    var tone = WidgetTone.data
+    var height: CGFloat = 4
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var part: Double { min(1, max(0, share)) }
+    var body: some View {
+        RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(WidgetTone.track).frame(height: height).overlay(alignment: .leading) {
+            GeometryReader { room in
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(tone)
+                    .frame(width: part > 0 ? max(height, room.size.width * part) : 0)
+                    .widgetAccentable().animation(WidgetInk.motion(reduced: reduced), value: part)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
 /// Gives Orbit an order. A button reaches only an Orbit that runs. While it is
 /// closed the same place is a link that opens it with the order.
 private struct OrderButton<Intent: AppIntent, Label: View>: View {
@@ -314,14 +332,14 @@ struct NovaWidgetFace: View {
             if let ends = session.ends {
                 clock(Text(timerInterval: now...max(now, ends), countsDown: true))
                 Spacer(minLength: 4)
-                // macOS itself moves the time and this bar while the session runs.
+                // macOS itself moves the time and this bar while the session runs. Its own height differs from place to place.
                 ProgressView(timerInterval: ends.addingTimeInterval(-max(1, session.total))...ends, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                    .tint(Color.rgb(WidgetTone.accent.hex)).widgetAccentable().padding(.bottom, 8)
+                    .tint(Color.rgb(WidgetTone.accent.hex)).widgetAccentable().frame(height: 6).padding(.bottom, 8)
                 MainButton(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
             } else {
                 clock(Text(verbatim: String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60)))
                 Spacer(minLength: 4)
-                ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(Color.rgb(WidgetTone.data.hex)).padding(.bottom, 8)
+                PlainBar(share: session.left / max(1, session.total), height: 6).padding(.bottom, 8)
                 if session.check == true { MainButton(title: orbitText("Kontrol et", "Check again"), symbol: "calendar", order: .resume, intent: HoldNovaIntent(paused: true)) }
                 else { MainButton(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true)) }
             }
@@ -449,24 +467,6 @@ struct TasksWidgetFace: View {
 }
 
 // MARK: AI limits
-
-/// A plain bar. Its end travels to the next value.
-private struct PlainBar: View {
-    let share: Double
-    var tone = WidgetTone.data
-    var height: CGFloat = 4
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private var part: Double { min(1, max(0, share)) }
-    var body: some View {
-        RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(WidgetTone.track).frame(height: height).overlay(alignment: .leading) {
-            GeometryReader { room in
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(tone)
-                    .frame(width: part > 0 ? max(height, room.size.width * part) : 0)
-                    .widgetAccentable().animation(WidgetInk.motion(reduced: reduced), value: part)
-            }
-        }.accessibilityHidden(true)
-    }
-}
 
 struct LimitsWidgetFace: View {
     let feed: WidgetFeed
