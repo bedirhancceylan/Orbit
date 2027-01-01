@@ -205,7 +205,7 @@ struct NetworkTrafficDetail: View {
         let bound = NetworkRatePair(.init(end: frame.now, span: 0, down: frame.ceiling, up: 0), bits: bits, detail: true).down
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                SystemSegments(left: orbitText("30 sn", "30 s"), right: orbitText("60 sn", "60 s"), second: $minute).frame(width: 132)
+                CardSegments(options: [false, true], selection: minute, title: { $0 ? orbitText("60 sn", "60 s") : orbitText("30 sn", "30 s") }) { minute = $0 }
                 if let link = frame.link?.label { Text(link).font(.system(size: 13, weight: .semibold)).padding(.leading, 4) }
                 Spacer()
                 if let label = summary?.coverageLabel {
