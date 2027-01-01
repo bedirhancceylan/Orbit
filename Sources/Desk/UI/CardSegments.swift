@@ -22,14 +22,16 @@ struct CardSegments<Value: Hashable>: View {
 
     var body: some View {
         let light = scheme == .light, edge = ((height + 4) / 3).rounded()
+        // A choice is as wide as its word, or all of them share the width of the row.
+        let loose = side == nil, margin: CGFloat = loose ? 8 : 3
         let text = InkColor.hex(light ? 0x151920 : CardLook.text), quiet = InkColor.hex(light ? 0x505969 : CardLook.quiet)
-        HStack(spacing: side == nil ? 2 : 0) {
+        HStack(spacing: loose ? 2 : 0) {
             ForEach(options, id: \.self) { option in
                 let on = option == selection
                 Button { choose(option) } label: {
                     Text(title(option)).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: side == nil, vertical: side == nil)
-                        .foregroundStyle(on || over == option ? text : quiet).padding(.horizontal, side == nil ? 8 : 3).frame(width: side, height: height)
+                        .fixedSize(horizontal: loose, vertical: loose)
+                        .foregroundStyle(on || over == option ? text : quiet).padding(.horizontal, margin).frame(width: side, height: height)
                         .background {
                             if on {
                                 let plate = RoundedRectangle(cornerRadius: edge - 2, style: .continuous)
