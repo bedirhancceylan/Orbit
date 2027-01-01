@@ -151,6 +151,8 @@ struct StudyTaskActive:View {
     var square=false
     @State private var choose=false
     @State private var resume=false
+    /// Somebody can see the card. Behind another window its seconds rest.
+    @State private var visible=false
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var finished:Bool {timer.timer.phase == .finished}
     private var valid:Bool {
@@ -184,9 +186,9 @@ struct StudyTaskActive:View {
                     }.padding(.trailing,-7).padding(.vertical,-5)
             }
             if square {Spacer(minLength:0)}
-            InkReadings(minimumInterval:1,paused:!timer.timer.running) {_ in
+            InkReadings(minimumInterval:1,paused:!visible || !timer.timer.running) {_ in
                 clock(at:tile.desktop?.focus.now() ?? .now)
-            }.padding(.top,4)
+            }.padding(.top,4).background {MeterVisibility(visible:$visible).accessibilityHidden(true)}
             Spacer(minLength:0)
             controls
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).cardInset()
