@@ -117,7 +117,7 @@ extension Desktop {
             if tile.panel == .calendar || tile.panel == .shuttle {tile.campus.remove(tile)}
             if tile.panel == .three {MainActor.assumeIsolated {tile.studySession.shutdown()}}
             changes.removeValue(forKey:tile.id)
-            panels.removeValue(forKey:tile.id)?.dispose()
+            panels.removeValue(forKey:tile.id)?.leave()
             tile.desktop=nil
             for i in board.profiles.indices {board.profiles[i].remove(tile.id)}
             board.pinned.remove(tile.id);board.undo=nil;editStart?.remove(tile.id)
@@ -125,6 +125,7 @@ extension Desktop {
         } else {
             if !arranging {board.undo=saved.undo}
             board.current.remove(tile.id)
+            panels.removeValue(forKey:tile.id)?.leave()
         }
         closeCardPanel(for:tile.id)
         if editing?.id==tile.id {editing=nil}

@@ -1432,10 +1432,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         rememberLayout()
         firstRun=false
         if preferences.hidden { toggleVisibility() }
-        for (id,rect,s) in layout {
+        for (index,(id,rect,s)) in layout.enumerated() {
             var record = id.record(style:defaultStyle,scale:s)
             record.origin = rect.origin
-            install(Tile(record))
+            install(Tile(record)).arrive(after:CardLook.wave(index,of:layout.count))
         }
         save()
     }
@@ -1472,11 +1472,13 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             scheduleSave()
         }
     }
-    @discardableResult func install(_ tile: Tile) -> DeskPanel {
+    /// A card that a hand has dropped was seen at its place before. Every other one arrives there.
+    @discardableResult func install(_ tile: Tile,dropped:Bool=false) -> DeskPanel {
         if let panel=panels[tile.id] {return panel}
         if item(tile.id)==nil {track(tile,restoring:false)}
         let panel=DeskPanel(tile,desk:self,show:!preferences.hidden)
         if preferences.hidden {panel.conceal()}
+        else if dropped {panel.settle()} else {panel.arrive()}
         panels[tile.id]=panel
         board.current.put(OrbitLocation(tile.record))
         firstRun=false
