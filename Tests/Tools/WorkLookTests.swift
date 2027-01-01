@@ -22,6 +22,22 @@ final class WorkLookTests: XCTestCase {
         for corner in corners { XCTAssertEqual(CardLook.corner(corner.height).cornerSize.width, corner.radius, "\(corner.height)") }
     }
 
+    /// The picture of an empty card is there at once in the catalogue, and one mark in it is lit.
+    @MainActor func testAPictureOfAnEmptyCardIsDrawnToItsEnd() throws {
+        for kind in [Kind.dropZone, .dropTools, .folder, .apps, .revenue, .photos, .clipboard, .reminders, .reading, .home, .shortcut, .git, .github, .pulls, .news, .web, .uptime] {
+            let picture = try CardSheetTests.image(WorkInputDrawing(kind: kind, height: 100).background(InkColor.hex(CardLook.ground)), CGSize(width: 160, height: 100))
+            var lit = 0, other = 0
+            for y in 0..<picture.pixelsHigh {
+                for x in 0..<picture.pixelsWide {
+                    guard let pixel = picture.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), pixel.brightnessComponent > 0.5 else { continue }
+                    if pixel.saturationComponent > 0.25 { lit += 1 } else { other += 1 }
+                }
+            }
+            XCTAssertGreaterThan(lit, 20, "\(kind) has no lit mark")
+            XCTAssertGreaterThan(other, 100, "\(kind) has no drawing around it")
+        }
+    }
+
     /// An example never stands half arrived in the catalogue.
     @MainActor func testAPictureShowsTheRowsInTheirPlaces() throws {
         struct Entry: Identifiable { let id: Int }
