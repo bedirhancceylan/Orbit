@@ -79,7 +79,7 @@ private struct CountedPatch: View, Animatable {
                 var under = painted
                 under.part = .under
                 painted.part = .over
-                let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
+                let bars = OrbitGapBars(shape: .init(start: 0, end: OrbitGapRibbon.x(5400), ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
                                         elapsed: share * OrbitGapRibbon.period, uptime: moment.media)
                 let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
                 let result = distance(layered, whole)

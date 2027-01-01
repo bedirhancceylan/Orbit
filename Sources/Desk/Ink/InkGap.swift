@@ -21,10 +21,14 @@ struct GapLimits:Equatable {
 
 /// Start and end are absolute instants, never screen positions or clock labels.
 struct GapPlan: Equatable {
-    static let horizon:TimeInterval=7200
+    static let tick:TimeInterval=3600
+    static let horizon=4*tick
+    static let horizonMinutes=horizon/60
+    static let reviewAfterPause:TimeInterval=2*3600
     static let lead:TimeInterval=120
     static let shortest=5
-    static let longest=90
+    static let longest=150
+    static let presets=[5,15,25,50,90,longest]
     enum Source {case free,agenda,loading,unavailable}
     let now:Date
     let origin:Date

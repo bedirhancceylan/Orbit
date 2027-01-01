@@ -5,7 +5,11 @@ import SwiftUI
 struct OrbitGapRibbon: View {
     enum State: Sendable { case ready, playing, paused, complete }
 
-    static let offsets: [TimeInterval] = [0, 1800, 3600, 5400, 7200]
+    nonisolated static let offsets: [TimeInterval] = (0...4).map { Double($0) * GapPlan.tick }
+    nonisolated static let trackWidth: CGFloat = 280
+    nonisolated static func minutes(forTranslation dx: CGFloat) -> Double {
+        Double(dx / trackWidth) * GapPlan.horizonMinutes
+    }
     nonisolated static let period: TimeInterval = 3.44
     static let size = CGSize(width: 292, height: 44)
 
@@ -22,7 +26,7 @@ struct OrbitGapRibbon: View {
     var pressed: Bool = false
     var reduceMotion: Bool = false
     var completion: Double = 0
-    var buffer: TimeInterval = 120
+    var buffer: TimeInterval = GapPlan.lead
     var highlight: CGFloat = 0
     var early = false
     /// What is painted. Moving bars leave out their own part.
@@ -34,7 +38,7 @@ struct OrbitGapRibbon: View {
     /// Drawing x excluding the six-point margin on each side.
     nonisolated static func x(_ seconds: TimeInterval) -> CGFloat {
         guard seconds.isFinite else { return 0 }
-        return 280 * CGFloat(max(0, min(1, seconds / 7200)))
+        return trackWidth * CGFloat(max(0, min(1, seconds / GapPlan.horizon)))
     }
 
     /// Only interpolate the displayed end during a change of duration.
@@ -64,7 +68,7 @@ struct OrbitGapRibbon: View {
         )
         Canvas(opaque: false, rendersAsynchronously: false) { graphics, _ in
             #if ORBIT_INK_QA
-            GapDrawProbe.render?((phase-0.07)*Self.period,(selection?.upperBound ?? 0)/7200,active)
+            GapDrawProbe.render?((phase-0.07)*Self.period,(selection?.upperBound ?? 0)/GapPlan.horizon,active)
             #endif
             graphics.translateBy(x: 6, y: 0)
             snapshot.draw(in: &graphics)
@@ -108,7 +112,7 @@ private struct OrbitGapSnapshot: Sendable {
         let end = x(selection?.upperBound ?? 0)
         if part != .over {
             for i in 0...60 {
-                let mark = CGFloat(i) * 280 / 60
+                let mark = CGFloat(i) * OrbitGapRibbon.trackWidth / 60
                 if i.isMultiple(of:15) {
                     c.fill(shape(mark-0.56,7,1.12,30,0.55),with:.color(color(0x717784,0.83)))
                 } else if mark < start || mark > end || selection == nil {
@@ -158,7 +162,7 @@ private struct OrbitGapSnapshot: Sendable {
                 c.fill(disc(mark,4.5,2.65),with:.color(color(0xf8f9fa)))
             }
         }
-        if let departure, (0...7200).contains(departure) {
+        if let departure, (0...GapPlan.horizon).contains(departure) {
             let mark = x(departure)
             c.fill(shape(mark-0.9,2,1.8,37,0.8),with:.color(color(0xffb36b)))
             var flag = Path()
@@ -191,7 +195,7 @@ private struct OrbitGapSnapshot: Sendable {
             guard b>a else { continue }
             let count = max(1,Int(((b-a)/4.5).rounded()))
             let pitch = (b-a)/CGFloat(count)
-            // No minimum width. A four-second interval is exactly 280*4/7200 pt.
+            // Keep the true width of short recorded intervals.
             let width = min(3.26,count == 1 ? pitch : pitch*0.79)
             for i in 0..<count {
                 let center = a+(CGFloat(i)+0.5)*pitch
@@ -204,7 +208,7 @@ private struct OrbitGapSnapshot: Sendable {
     private func drawBusy(_ interval: Range<TimeInterval>, in c: inout GraphicsContext) {
         let l = x(interval.lowerBound), r = x(interval.upperBound)
         let limit = x(interval.lowerBound-buffer)
-        guard r > 0, interval.lowerBound <= 7200+buffer else { return }
+        guard r > 0, interval.lowerBound <= GapPlan.horizon+buffer else { return }
         if l > limit {
             var hatch = c
             hatch.clip(to:shape(limit,13,l-limit,18))

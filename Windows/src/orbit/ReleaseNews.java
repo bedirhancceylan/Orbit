@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te Nova artık önündeki dört saati gösteriyor. Takvimin uygunsa 150 dakikaya kadar odak süresi seçebilirsin. | On Mac, Nova now shows the next four hours. Choose up to 150 minutes of focus when your schedule allows.
         Mac’te Günün akışı kartı daha sakin hareket ediyor ve işlemciyi yarı yarıya daha az yoruyor | On the Mac, the Day Progress card moves more calmly and asks about half as much of the processor
         Windows’ta güncelleme bildirimi büyürken artık zıplamıyor ve alçak ekranlarda başlığı da görünür kalıyor | On Windows, the update notice no longer jumps while it grows, and its heading stays in sight on low screens
         Mac’te klavyeyle kullanırken Geri al veya Devam et gibi bir düğme kaybolunca odak kartta kalıyor | On the Mac, the keyboard focus stays on the card when a button like Undo or Resume goes away

@@ -137,7 +137,7 @@ struct GapEndRequest:Equatable {
         guard let run=tile.gapRun else {return tile.options["interrupted"]=="1"}
         if run.needsReview || tile.options["interrupted"]=="1" {return true}
         if let end=run.safeEnd,end<=now {return true}
-        return run.pausedAt.map{now.timeIntervalSince($0)>=GapPlan.horizon} ?? false
+        return run.pausedAt.map{now.timeIntervalSince($0)>=GapPlan.reviewAfterPause} ?? false
     }
 
     /// The explicit check does not start work. A second user decision is required.

@@ -14,7 +14,7 @@ Görseller 2× ölçekte alındı. Mac kartları SwiftUI ile, yeniden çizilen s
 
 ### Bir işe başla
 
-[<img src="assets/screens/kart-gorunumu-m114.webp" width="320" alt="Nova">](../../Docs/Showcase/cards/boslugum.md) [<img src="assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak">](../../Docs/Showcase/cards/02-ders-odak.md)
+[<img src="assets/cards/nova-catalog.png" width="320" alt="Nova">](../../Docs/Showcase/cards/boslugum.md) [<img src="assets/screens/kart-gorunumu-m102.webp" width="320" alt="Ders Odak">](../../Docs/Showcase/cards/02-ders-odak.md)
 
 [<img src="assets/screens/kart-gorunumu-m101.webp" width="320" alt="Bugünün Üçü">](../../Docs/Showcase/cards/01-bugunun-ucu.md) [<img src="assets/screens/kart-gorunumu-m103.webp" width="320" alt="Sıradaki ve teslimler">](../../Docs/Showcase/cards/03-siradaki-ve-teslimler.md)
 

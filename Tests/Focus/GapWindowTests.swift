@@ -10,18 +10,63 @@ final class GapWindowTests:XCTestCase {
         for hour in [11,23] {
             let date=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:hour,minute:21)))
             let instants=GapHourRow.dates(from:date)
-            XCTAssertEqual(instants.map{$0.timeIntervalSince(date)},[0,1800,3600,5400,7200])
+            XCTAssertEqual(instants.map{$0.timeIntervalSince(date)},[0,3600,7200,10800,14400])
             for language in ["tr","en"] {
                 let format=OrbitFormat(choice:.system,languages:[language],region:Locale(identifier:"en_TR"))
                 for twelve in [false,true] {
                     let ticks=GapHourRow.labels(from:date,format:format,twelveHour:twelve)
                     XCTAssertEqual(ticks.count,5)
                     XCTAssertEqual(ticks[0],format.time(date,twelveHour:twelve))
-                    XCTAssertEqual(ticks[2],format.time(date+3600,twelveHour:twelve))
+                    XCTAssertEqual(ticks[1],format.time(date+3600,twelveHour:twelve))
                     XCTAssertTrue(ticks.allSatisfy{!$0.isEmpty})
                 }
             }
         }
+    }
+
+    @MainActor func testNovaFourHoursFrom1155AndMinutePrecision() throws {
+        let date=try XCTUnwrap(Calendar.current.date(from:DateComponents(year:2027,month:1,day:1,hour:11,minute:55)))
+        let s=Scenario(date)
+        let hours=GapHourRow.labels(from:date,format:OrbitFormat(choice:.english),twelveHour:false)
+        XCTAssertEqual(hours,["11:55","12:55","13:55","14:55","15:55"])
+        XCTAssertEqual(OrbitGapRibbon.x(150*60),175)
+        XCTAssertEqual(s.plan.fraction(date+9000),0.625)
+        for minute in 5...150 {
+            XCTAssertTrue(s.plan.canStart(minute))
+            let point=OrbitGapRibbon.x(Double(minute*60))
+            XCTAssertEqual(OrbitGapRibbon.minutes(forTranslation:point),Double(minute),accuracy:0.000001)
+        }
+        XCTAssertEqual(GapPlan.presets,[5,15,25,50,90,150])
+        XCTAssertFalse(s.start(151))
+        s.tile.options["gapMinutes"]="150"
+        XCTAssertEqual(s.desk.widgetFeed(at:s.now).minutes,150)
+        XCTAssertTrue(s.start(150))
+        XCTAssertEqual(s.left,9000)
+        let session=try XCTUnwrap(s.desk.widgetFeed(at:s.now).session)
+        XCTAssertEqual(session.total,9000)
+        XCTAssertEqual(session.ends,date+9000)
+        s.advance(7201)
+        s.update()
+        XCTAssertEqual(s.left,1799)
+        XCTAssertEqual(s.tile.gapRun?.origin(at:s.now,fallback:s.now),date)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(60)
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        s.advance(1799)
+        s.update()
+        XCTAssertEqual(s.saved,9000,accuracy:0.01)
+        XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+
+    @MainActor func testLongerAxisDoesNotDelayThePauseReview() {
+        let s=Scenario()
+        XCTAssertTrue(s.start(150))
+        s.advance(60)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(7199)
+        XCTAssertFalse(s.desk.needsGapReview(s.tile,at:s.now))
+        s.advance(1)
+        XCTAssertTrue(s.desk.needsGapReview(s.tile,at:s.now))
     }
 
     /// 30 December 2026 is a Wednesday.
@@ -31,9 +76,9 @@ final class GapWindowTests:XCTestCase {
         calendar.timeZone=zone
         let date=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:22,minute:51)))
         let tr=OrbitFormat(choice:.turkish),en=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
-        XCTAssertEqual(GapHourRow.spoken(from:date,format:tr,zone:zone,twelveHour:false),["22:51","23:21","23:51","Perşembe 00:21","00:51"])
-        XCTAssertEqual(GapHourRow.spoken(from:date,format:en,zone:zone,twelveHour:true)[3],"Thursday 12:21 AM")
-        XCTAssertEqual(GapHourRow.spoken(from:date-3600,format:tr,zone:zone,twelveHour:false).last,"23:51","The same day needs no name")
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:tr,zone:zone,twelveHour:false),["22:51","23:51","Perşembe 00:51","01:51","02:51"])
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:en,zone:zone,twelveHour:true)[2],"Thursday 12:51 AM")
+        XCTAssertEqual(GapHourRow.spoken(from:date-10800,format:tr,zone:zone,twelveHour:false).last,"23:51","The same day needs no name")
     }
 
     @MainActor final class Scenario {
@@ -571,16 +616,16 @@ final class GapWindowTests:XCTestCase {
         s.advance(12*60)
         let first=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(first,now:s.now)
         XCTAssertEqual(line.origin,begin)
-        XCTAssertEqual(line.position(s.now),0.1,accuracy:0.0001)
+        XCTAssertEqual(line.position(s.now),0.05,accuracy:0.0001)
         XCTAssertEqual(first.end(from:s.now),begin+48*60)
-        // 48 focus, 5 break, 48 focus, 5 break, then the next focus fills the window.
+        // 48 focus, 5 break, 48 focus, 5 break, then more rounds fill the window.
         XCTAssertEqual(line.parts.prefix(4).map{$0.end.timeIntervalSince(begin)/60},[48,53,101,106])
         XCTAssertEqual(line.parts.prefix(4).map(\.rest),[false,true,false,true])
         XCTAssertEqual(line.parts.filter(\.current).count,1)
-        XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.parts.last).end,line.origin+CounterTimeline.horizon)
-        XCTAssertTrue(line.continuesRight,"The fourth round lies behind the two hours")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.part(at:begin+14399)).end,line.origin+CounterTimeline.horizon)
+        XCTAssertTrue(line.continuesRight,"The next cycle continues past the visible window")
         XCTAssertFalse(line.continuesLeft)
-        XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+1800)
+        XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+3600)
         // The labels stand still while the marker moves.
         s.advance(60)
         let later=try XCTUnwrap(s.desk.gapBlocker(s.tile))
@@ -591,6 +636,29 @@ final class GapWindowTests:XCTestCase {
         XCTAssertTrue(GapCounterStrip.upcoming(first,now:begin+720).contains("5"))
         s.advance(36*60)
         XCTAssertTrue(try XCTUnwrap(s.desk.gapBlocker(s.tile)).status.contains("4"))
+    }
+
+    @MainActor func testShortPomodoroPhasesFillTheEntireFourHourRibbon() throws {
+        for length in [120,1] {
+            let s=Scenario(),pomo=Tile(Record(kind:.pomodoro))
+            s.register(pomo)
+            pomo.options=["rounds":"3","focusSeconds":String(length),"restSeconds":String(length),"longSeconds":String(length)]
+            XCTAssertTrue(pomo.toggleClockRun())
+            let begin=s.now
+            for offset in [0,length] {
+                s.advance(Double(offset))
+                let line=CounterTimeline(try XCTUnwrap(s.desk.gapBlocker(s.tile)),now:s.now)
+                XCTAssertEqual(line.parts.count,6)
+                XCTAssertTrue(line.continuesRight)
+                XCTAssertNil(line.part(at:line.origin-1))
+                for second in [0,length-1,length,length*6,7680,13500,14399] {
+                    let part=try XCTUnwrap(line.part(at:line.origin+Double(second)))
+                    XCTAssertEqual(part.rest,((second+offset)/length)%2==1)
+                    XCTAssertEqual(part.current,second<length)
+                    XCTAssertEqual(part.start,begin+Double(offset+second/length*length))
+                }
+            }
+        }
     }
 
     @MainActor func testMirroredLongAndOpenCountersStayOnTheAxis() throws {
@@ -811,7 +879,7 @@ final class GapWindowTests:XCTestCase {
         s.advance(1)
         XCTAssertFalse(s.start(5))
         XCTAssertTrue(GapPlan(at:s.now,events:[]).canStart(90))
-        XCTAssertFalse(GapPlan(at:s.now,events:[]).canStart(91))
+        XCTAssertFalse(GapPlan(at:s.now,events:[]).canStart(151))
         let a=Scenario()
         a.busy(28)
         XCTAssertTrue(a.start())
@@ -1175,8 +1243,8 @@ extension GapWindowTests {
         view.pressed=false
         view.state = .playing
         XCTAssertFalse(view.showsKeyboardFocus)
-        XCTAssertEqual(OrbitGapRibbon.x(1500),58.33333333,accuracy:0.000001)
-        XCTAssertEqual(OrbitGapRibbon.x(4),0.15555556,accuracy:0.000001)
-        XCTAssertEqual(OrbitGapRibbon.offsets,[0,1800,3600,5400,7200])
+        XCTAssertEqual(OrbitGapRibbon.x(1500),29.16666667,accuracy:0.000001)
+        XCTAssertEqual(OrbitGapRibbon.x(4),0.07777778,accuracy:0.000001)
+        XCTAssertEqual(OrbitGapRibbon.offsets,[0,3600,7200,10800,14400])
     }
 }

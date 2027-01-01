@@ -31,8 +31,8 @@ final class GapRibbonTests:XCTestCase {
             XCTAssertFalse(plan.canStart(full+1))
         }
         let plan=GapPlan(at:base,events:[])
-        XCTAssertEqual(plan.fullMinutes,120)
-        XCTAssertEqual(plan.capacity,90)
+        XCTAssertEqual(plan.fullMinutes,240)
+        XCTAssertEqual(plan.capacity,150)
         let blocked=GapPlan(at:limit+120,events:[event],departure:limit)
         XCTAssertEqual(blocked.fullMinutes,0)
         XCTAssertNil(blocked.slot)
@@ -40,8 +40,9 @@ final class GapRibbonTests:XCTestCase {
 
     @MainActor func testB18AxisAndWidthAreAbsoluteAtDisplayScales() async {
         XCTAssertEqual(OrbitGapRibbon.offsets.map(OrbitGapRibbon.x),[0,70,140,210,280])
-        for (seconds,expected) in [(300.0,35.0/3),(1500.0,175.0/3),(5400.0,210.0)] {
+        for (seconds,expected) in [(300.0,35.0/6),(1500.0,175.0/6),(5400.0,105.0),(9000.0,175.0)] {
             let width=OrbitGapRibbon.x(seconds)
+            XCTAssertEqual(OrbitGapRibbon.minutes(forTranslation:width),seconds/60,accuracy:0.000_001)
             XCTAssertEqual(width,expected,accuracy:0.000_001)
             for scale in [1.0,2.0] {
                 XCTAssertLessThanOrEqual(abs((width*scale).rounded()-expected*scale),1)
