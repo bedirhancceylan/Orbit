@@ -22,7 +22,11 @@ public final class CardStateTest {
         var g=new BufferedImage(card.getWidth(),card.getHeight(),BufferedImage.TYPE_INT_ARGB).createGraphics();
         var recorder=new WordRecorder(g);card.printAll(recorder);g.dispose();return recorder.words;
     }
-    private static boolean shows(JComponent card,String text){return words(card).stream().anyMatch(w->w.text().contains(text));}
+    /** The digits of a number are drawn one after the other. */
+    private static boolean shows(JComponent card,String text){
+        var line=new StringBuilder();for(var w:words(card))line.append(w.text().length()>1?"\n"+w.text()+"\n":w.text());
+        return line.indexOf(text)>=0;
+    }
     private static void key(JComponent owner,String stroke){
         for(int when:new int[]{JComponent.WHEN_FOCUSED,JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT}){
             var name=owner.getInputMap(when).get(KeyStroke.getKeyStroke(stroke));if(name==null)continue;
@@ -73,9 +77,9 @@ public final class CardStateTest {
     }
     private static void heat(){
         long now=System.currentTimeMillis();HeatHub.shared.accept(new HeatHub.Reading(56,87,0,41,-1),now);
-        var card=card("heat");var button=find(card,JButton.class,"Sistem sensörünü göster");
-        for(String[] turn:new String[][]{{"Sistem sensörü","41"},{"Grafik işlemci","56"}}){
-            button.doClick(0);String said=card.getAccessibleContext().getAccessibleName();
+        var card=card("heat");
+        for(String[] turn:new String[][]{{"Sistem sensörü","41","Sistem"},{"Grafik işlemci","56","Grafik"}}){
+            find(card,JButton.class,turn[2]).doClick(0);String said=card.getAccessibleContext().getAccessibleName();
             check(said.startsWith(turn[0]+" "+turn[1])&&shows(card,turn[0])&&shows(card,turn[1]),"the name and the number of one sensor "+said);
         }
         Tools.dispose(card);
