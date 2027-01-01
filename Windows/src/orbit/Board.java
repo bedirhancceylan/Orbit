@@ -17,6 +17,9 @@ final class Board implements AutoCloseable {
         // preferred. A monitor fallback never belongs in workspace.properties.
         private Point preferred;
         private Point screenFix,iconFix;
+        /** Set when cards grew while the screen of this one was away. True for a card that grew itself.
+         * Its place is looked at once more when that screen is back, unless the person chose another one. */
+        Boolean grew;
         boolean locked, compact;
         int surface;
         final Properties content=new Properties();
@@ -26,7 +29,7 @@ final class Board implements AutoCloseable {
         Rectangle preferredFrame(){return new Rectangle(preferred,size());}
         Rectangle screenFrame(){return new Rectangle(screenFix==null?preferred:screenFix,size());}
         Rectangle frame(){return iconFix==null?screenFrame():new Rectangle(iconFix,size());}
-        void place(Point at){preferred=new Point(at);screenFix=iconFix=null;}
+        void place(Point at){preferred=new Point(at);screenFix=iconFix=null;grew=null;}
         void fitScreen(Point at){screenFix=at.equals(preferred)?null:new Point(at);iconFix=null;}
         void avoidIcon(Point at){iconFix=at.equals(screenFrame().getLocation())?null:new Point(at);}
     }
@@ -137,6 +140,7 @@ final class Board implements AutoCloseable {
             root.setProperty(p+"locked",Boolean.toString(item.locked));
             root.setProperty(p+"compact",Boolean.toString(item.compact));
             root.setProperty(p+"surface",Integer.toString(item.surface));
+            if(item.grew!=null)root.setProperty(p+"grew",item.grew.toString());
             for(String k:item.content.stringPropertyNames())root.setProperty(p+"d."+k,storable(item.content.getProperty(k)));
         }
         root.setProperty("order",order.toString());

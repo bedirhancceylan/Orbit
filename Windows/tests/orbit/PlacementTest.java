@@ -119,6 +119,35 @@ public final class PlacementTest {
         var pinned=item("rhythm",24,24);pinned.locked=true;var below=item("timer",24,204);
         equal(Set.of(below),DesktopLayout.spread(List.of(below,pinned),SCREEN,Set.of("rhythm")));
         check(pinned.preferredFrame().getLocation().equals(new Point(24,24))&&!pinned.preferredFrame().intersects(below.preferredFrame()),"Locked in its place");
+        // On a screen that is away at the first start it waits, over a restart too, and is looked at once.
+        var side=new Rectangle(2400,0,1600,900);var both=List.of(SCREEN.get(0),side);
+        try(Board board=new Board(home.resolveSibling("away"))){
+            board.items.addAll(List.of(item("rhythm",2424,24),item("timer",2424,204),item("note",2768,24),item("timer",2800,30),item("timer",24,24)));
+            var before=frames(board.items);
+            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN,Set.of("rhythm")));
+            check(!DesktopLayout.settle(board.items,SCREEN),"Nothing to look at while the screen is away");
+            board.sized();board.save(board.snapshot());equal(before,frames(board.items));
+        }
+        try(Board board=new Board(home.resolveSibling("away"))){
+            var before=board.items.stream().map(Board.Item::preferredFrame).toList();
+            check(board.grown().isEmpty()&&DesktopLayout.settle(board.items,both),"The screen is back");
+            for(int i=1;i<5;i++)equal(before.get(i),board.items.get(i).preferredFrame());
+            var place=board.items.get(0).preferredFrame();
+            check(!place.equals(before.get(0))&&side.contains(place)&&board.items.stream().skip(1).noneMatch(other->other.preferredFrame().intersects(place)),"Its own free place on its screen "+place);
+            check(!DesktopLayout.settle(board.items,both)&&board.snapshot().stringPropertyNames().stream().noneMatch(key->key.endsWith(".grew")),"Only once");
+        }
+        // What the person placed since then stays, the study card and its neighbour alike.
+        for(boolean study:new boolean[]{true,false}){
+            var taller=item("rhythm",2424,24);var lower=item("timer",2424,204);taller.locked=!study;var desk=List.of(taller,lower);
+            DesktopLayout.spread(desk,SCREEN,Set.of("rhythm"));
+            var chosen=study?taller:lower;var at=new Point(chosen.preferredFrame().getLocation());chosen.place(at);
+            DesktopLayout.settle(desk,both);equal(at,chosen.preferredFrame().getLocation());
+            check(study||!taller.preferredFrame().intersects(lower.preferredFrame()),"The taller one makes room, also when it is locked");
+        }
+        // A move that is taken back does not count as a choice.
+        var waiting=item("rhythm",2424,24);DesktopLayout.spread(List.of(waiting),SCREEN,Set.of("rhythm"));
+        var drag=new DesktopLayout.Move(List.of(waiting));drag.commit(-2000,0);check(waiting.grew==null,"A drag is a choice");
+        drag.undo(List.of(waiting));check(Boolean.TRUE.equals(waiting.grew),"Taken back it waits again");
         // At the lower edge of the screen it moves up by itself.
         int bottom=SCREEN.get(0).y+SCREEN.get(0).height-168;var edge=item("rhythm",24,bottom);
         equal(Set.of(edge),DesktopLayout.spread(List.of(edge),SCREEN,Set.of("rhythm")));

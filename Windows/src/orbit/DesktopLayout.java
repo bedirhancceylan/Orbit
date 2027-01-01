@@ -4,6 +4,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.*;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Placement decisions on the event thread. Explorer never owns a saved coordinate. */
 final class DesktopLayout {
@@ -53,20 +54,36 @@ final class DesktopLayout {
     /** Cards that grew may cover others. Every card that still has its place
      * keeps it, locked ones first and grown ones last. The others take the
      * nearest free place, and that becomes their own. Two cards that did not
-     * grow stay as they are, whatever lies between them. Runs once. */
+     * grow stay as they are, whatever lies between them. Runs once. A card of
+     * a screen that is not connected waits for its screen. */
     static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens,Set<String> kinds){
+        for(var item:items)if(!reachable(item,screens))item.grew=kinds.contains(item.kind);
+        return seat(items.stream().filter(item->reachable(item,screens)).toList(),List.of(),item->kinds.contains(item.kind),screens);
+    }
+    /** The same for the cards whose screen is back. Only they can move. A card that was placed or added
+     * since then does not. True when a card has waited, so the desk has to be saved. */
+    static boolean settle(List<Board.Item> items,List<Rectangle> screens){
+        var back=items.stream().filter(item->item.grew!=null&&reachable(item,screens)).toList();
+        if(back.isEmpty())return false;
+        var grown=Set.copyOf(back.stream().filter(item->item.grew).toList());
+        seat(back,items.stream().filter(item->!back.contains(item)).toList(),grown::contains,screens);
+        for(var item:back)item.grew=null;
+        return true;
+    }
+    private static boolean reachable(Board.Item item,List<Rectangle> screens){
+        Rectangle home=item.preferredFrame();
+        return screens.stream().anyMatch(s->s.contains(home.x,home.y));
+    }
+    private static Set<Board.Item> seat(List<Board.Item> items,List<Board.Item> fixed,Predicate<Board.Item> grown,List<Rectangle> screens){
         List<Board.Item> order=new ArrayList<>(items);
-        order.sort(Comparator.comparing((Board.Item item)->!item.locked).thenComparing(item->kinds.contains(item.kind)));
-        List<Board.Item> seated=new ArrayList<>();
+        order.sort(Comparator.comparing((Board.Item item)->!item.locked).thenComparing(grown::test));
+        List<Board.Item> seated=new ArrayList<>(fixed);
         List<Board.Item> homeless=new ArrayList<>();
         Set<Board.Item> moved=new LinkedHashSet<>();
         for(var item:order){
             Rectangle home=item.preferredFrame();
-            // A card of a screen that is not connected waits for its screen.
-            boolean known=screens.stream().anyMatch(s->s.contains(home.x,home.y));
-            if(!known)continue;
-            boolean grown=kinds.contains(item.kind);
-            if((!grown||fits(home,screens))&&seated.stream().noneMatch(other->(grown||kinds.contains(other.kind))&&home.intersects(other.preferredFrame())))seated.add(item);
+            boolean free=seated.stream().noneMatch(other->(grown.test(item)||grown.test(other))&&home.intersects(other.preferredFrame()));
+            if(free&&(!grown.test(item)||fits(home,screens)))seated.add(item);
             else homeless.add(item);
         }
         List<Rectangle> taken=new ArrayList<>(seated.stream().map(Board.Item::preferredFrame).toList());
@@ -74,6 +91,8 @@ final class DesktopLayout {
             Point home=item.preferredFrame().getLocation(),best=null;
             for(Rectangle area:screens){
                 Point p=new FreePlacement(area,item.size(),taken,List.of()).nearest(home);
+                // Its own screen comes before a nearer place on another one.
+                if(p!=null&&area.contains(home)){best=p;break;}
                 if(p!=null&&(best==null||p.distanceSq(home)<best.distanceSq(home)))best=p;
             }
             if(best==null)continue;
@@ -165,11 +184,11 @@ final class DesktopLayout {
     /** The drag preview uses the visible frames. Undo also needs the preferred
      * origins from before the gesture, even when a card was displaced. */
     static final class Move {
-        private record Origin(Point preferred,Point screen,Point visible){}
+        private record Origin(Point preferred,Point screen,Point visible,Boolean grew){}
         private final Map<Board.Item,Origin> origins=new LinkedHashMap<>();
         Move(Collection<Board.Item> items){
             for(var item:items)origins.put(item,new Origin(item.preferredFrame().getLocation(),
-                item.screenFrame().getLocation(),item.frame().getLocation()));
+                item.screenFrame().getLocation(),item.frame().getLocation(),item.grew));
         }
         Point translated(Board.Item item,int dx,int dy){
             Point p=new Point(origins.get(item).visible);
@@ -194,7 +213,7 @@ final class DesktopLayout {
                 occupied.addAll(seats);
             }
             origins.forEach((item,p)->{
-                item.place(p.preferred);
+                item.place(p.preferred);item.grew=p.grew;
                 item.fitScreen(p.screen);
                 item.avoidIcon(p.visible);
             });
