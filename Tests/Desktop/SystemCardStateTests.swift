@@ -141,6 +141,17 @@ final class SystemCardInsetTests: XCTestCase {
         XCTAssertEqual(SensorEnergy.bound(12, 96), 100, "A former peak stays on the chart")
     }
 
+    @MainActor func testTheNetworkToolKeepsItsDistanceToTheEdge() throws {
+        try CardStateTests.each { english in
+            let ink = try CardMotionTests.ink(CardStateTests.tool(.network, SystemPreview.sample))
+            // The chart ends with its own mark, so the lowest point stands a little above the line of text on other cards.
+            for (side, distance) in [("left", ink.minX), ("right", WidgetSize.width - ink.maxX), ("top", ink.minY)] {
+                XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "\(side) \(english)")
+            }
+            XCTAssertEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset, accuracy: 3, "bottom \(english)")
+        }
+    }
+
     func testOnlyAFullPartIsAmber() {
         for light in [false, true] {
             let palette = SystemPalette(light ? .light : .dark)
