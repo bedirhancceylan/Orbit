@@ -72,7 +72,7 @@ struct InkTaskList:View {
         }
         return kept
     }
-    private func hop(_ i:Int,_ lift:CGFloat)->Animation? {
+    nonisolated static func hop(_ i:Int,_ lift:CGFloat,reduced:Bool)->Animation? {
         let motion=CardLook.motion(.change,reduced:reduced)
         return lift<0 ? motion?.delay(CardLook.wave(i,of:3)):motion
     }
@@ -113,7 +113,7 @@ struct InkTaskList:View {
                 HStack(spacing:10){
                     InkBook(color:Self.covers[tones[task.key] ?? i],done:task.done,progress:task.progress)
                         // After the last task of the day the books hop once, one after the other.
-                        .phaseAnimator([CGFloat(0),-5,0],trigger:cheers) { book,lift in book.offset(x:1,y:lift) } animation: { hop(i,$0) }
+                        .phaseAnimator([CGFloat(0),-5,0],trigger:cheers) { book,lift in book.offset(x:1,y:lift) } animation: { [reduced] in Self.hop(i,$0,reduced:reduced) }
                     VStack(alignment:.leading,spacing:2){
                         TaskTitle(text:task.title,done:task.done,lines:1)
                         Text(task.done ? orbitText("Tamamlandı","Completed"):task.course).cardText(.note)
