@@ -335,7 +335,8 @@ struct InkToday:View {
     let visible:Bool
     var body:some View {
         let moving=store.light == .work || social.currentCounter?.state == .study
-        InkReadings(minimumInterval:moving ? 1:60,paused:!visible){_ in
+        // The card says minutes, and every look at it goes through the whole history.
+        InkReadings(minimumInterval:moving ? 5:60,paused:!visible){_ in
             let now=store.now()
             if desk.failure != nil && desk.saveIssue?.canRetry != true {
                 Text(orbitText("Kayıt okunamadı","History unavailable"))
