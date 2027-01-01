@@ -495,75 +495,78 @@ struct SensorPrivacyFace: View {
     enum Input { case camera, microphone }
     let privacy: SensorPrivacy
     @State var selected: Input?
+    @State private var over: Input?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     var body: some View {
-        VStack(spacing: 11) {
-            Text(orbitText("Kamera ve mikrofon", "Camera & microphone")).font(.system(size: 16, weight: .bold))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 0) {
-                indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint)
-                Rectangle().fill(p.line).frame(width: 1, height: 102)
-                indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm)
+        Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                Text(orbitText("Kamera ve mikrofon", "Camera & microphone")).cardText(.title, p.text)
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    // Green and orange are the lights that macOS itself shows for the two.
+                    indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint).modifier(RowWave(run: run, index: 0, count: 2))
+                    Rectangle().fill(p.plate).frame(width: 1, height: 88)
+                    indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm).modifier(RowWave(run: run, index: 1, count: 2))
+                }
             }
-        }.padding(3).foregroundStyle(p.text)
-        .onChange(of: privacy.camera.active) { _, on in if on != true && selected == .camera { selected = nil } }
-        .onChange(of: privacy.microphone.active) { _, on in if on != true && selected == .microphone { selected = nil } }
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset - 4)
+            .foregroundStyle(p.text)
+            .onChange(of: privacy.camera.active) { _, on in if on != true && selected == .camera { selected = nil } }
+            .onChange(of: privacy.microphone.active) { _, on in if on != true && selected == .microphone { selected = nil } }
     }
 
-    @ViewBuilder private func indicator(_ input: Input, _ label: String, _ icon: String,
-                                        _ signal: SensorPrivacy.Signal, _ tint: Color) -> some View {
-        let active = signal.active == true
+    /// One view for both states, so the ring can draw itself and go back. Only an input in use has something to open.
+    private func indicator(_ input: Input, _ label: String, _ icon: String, _ signal: SensorPrivacy.Signal, _ tint: Color) -> some View {
+        let active = signal.active == true, time = signal.observedTime, open = time != nil && selected == input
         let status = signal.active == nil ? orbitText("Durum bilinmiyor", "Status unknown") :
             active ? orbitText("Kullanımda", "In use") : orbitText("Kullanılmıyor", "Not in use")
         let duration = orbitText("Gözlenen süre", "Observed time")
-        let symbol = symbol(icon, tint, active)
-        let name = Text(label).font(.system(size: 14, weight: .semibold))
-        if let time = signal.observedTime {
-            let open = selected == input
-            let subtitle = status + ", " + duration + ", " + time
-            Button { selected = open ? nil : input } label: {
-                VStack(spacing: 5) {
-                    if open {
-                        HStack(spacing: 6) {
-                            Image(systemName: icon).foregroundStyle(tint)
-                            name
-                        }
-                        Text(status).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                        Text(time).font(.system(size: 26, weight: .bold)).monospacedDigit().foregroundStyle(tint)
-                        Text(duration).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                    } else {
-                        symbol
-                        name
-                        Text(status + " · " + time).monospacedDigit().font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(tint)
-                    }
-                }.lineLimit(1).minimumScaleFactor(0.82).frame(maxWidth: .infinity).frame(height: 106)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityLabel(label).accessibilityValue(subtitle)
-                .accessibilityHint(open ? orbitText("Kapat", "Close") : duration)
-        } else {
-            VStack(spacing: 5) {
-                symbol
-                name
-                Text(status).font(.system(size: 13, weight: .medium))
-                    .lineLimit(1).minimumScaleFactor(0.82).foregroundStyle(p.sub)
-            }.frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label).accessibilityValue(status)
+        return Button { show(open ? nil : input) } label: {
+            ZStack {
+                if open, let time {
+                    observed(label, time, duration, tint).transition(.scale(scale: 0.96).combined(with: .opacity))
+                } else {
+                    VStack(spacing: 2) {
+                        symbol(icon, tint, active, time != nil && over == input).padding(.bottom, 6)
+                        Text(label).cardText(.label, p.text)
+                        line(status, time).cardText(.note, active ? tint : p.faint)
+                    }.transition(.scale(scale: 0.96).combined(with: .opacity))
+                }
+            }.frame(maxWidth: .infinity).frame(height: 100).contentShape(Rectangle())
+        }.buttonStyle(CardPress()).disabled(time == nil).onHover { over = $0 ? input : over == input ? nil : over }
+            .accessibilityRepresentation {
+                if let time {
+                    Button(label) { show(open ? nil : input) }.accessibilityValue(status + ", " + duration + ", " + time)
+                        .accessibilityHint(open ? orbitText("Kapat", "Close") : duration)
+                } else { Text(label).accessibilityValue(status) }
+            }
+    }
+    private func show(_ next: Input?) { withAnimation(CardLook.motion(.change, reduced: reduced)) { selected = next } }
+    private func observed(_ label: String, _ time: String, _ duration: String, _ tint: Color) -> some View {
+        VStack(spacing: 6) {
+            Text(label).cardText(.label, p.sub)
+            digits(time, 28).cardText(.figure, tint)
+            Text(duration).cardText(.note, p.faint)
         }
     }
+    private func line(_ status: String, _ time: String?) -> some View {
+        HStack(spacing: 0) {
+            Text(time == nil ? status : status + " · ")
+            if let time { digits(time, 15) }
+        }
+    }
+    private func digits(_ time: String, _ height: CGFloat) -> some View { RollingDigits(text: time, height: height, down: false, still: reduced) }
 
-    private func symbol(_ icon: String, _ tint: Color, _ active: Bool) -> some View {
-        Image(systemName: icon).font(.system(size: 23, weight: .medium))
-            .foregroundStyle(active ? tint : p.sub).frame(width: 58, height: 58)
-            .background(LinearGradient(colors: [p.line, p.plate], startPoint: .top, endPoint: .bottom), in: Circle())
-            .overlay {
-                if active {
-                    Circle().inset(by: 4).stroke(tint, lineWidth: 1.5)
-                    Circle().fill(tint).frame(width: 8, height: 8).offset(x: 21, y: -20)
-                }
-            }
+    /// The ring draws itself when a program starts to listen or to look, and goes the same way back.
+    private func symbol(_ icon: String, _ tint: Color, _ active: Bool, _ raised: Bool) -> some View {
+        Image(systemName: icon).font(.system(size: 21, weight: .medium))
+            .foregroundStyle(active ? tint : p.sub).frame(width: 52, height: 52)
+            .background(raised ? p.line : p.plate, in: Circle())
+            .overlay { Circle().inset(by: 1).trim(from: 0, to: active ? 1 : 0).stroke(tint, style: .init(lineWidth: 2, lineCap: .round)).rotationEffect(.degrees(-90)) }
+            .animation(CardLook.travel(reduced: reduced), value: active)
+            .animation(CardLook.motion(.press, reduced: reduced), value: raised)
     }
 }
