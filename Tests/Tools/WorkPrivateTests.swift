@@ -2,6 +2,16 @@ import XCTest
 @testable import Desk
 
 final class WorkPrivateTests:XCTestCase {
+    @MainActor func testThePasswordSaysHowLongItIs() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        OrbitLanguage.english=false
+        XCTAssertEqual(WorkSecret.count(20),"20 karakter")
+        OrbitLanguage.english=true
+        XCTAssertEqual(WorkSecret.count(32),"32 characters")
+        XCTAssertEqual(WorkSecret.lengths,8...32)
+    }
+
     @MainActor func testTheClipboardSaysWhetherItListens() {
         let saved=OrbitLanguage.snapshot
         defer {OrbitLanguage.snapshot=saved}
