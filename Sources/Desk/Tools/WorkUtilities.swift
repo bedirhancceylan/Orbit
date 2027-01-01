@@ -195,6 +195,8 @@ struct WorkSecret:View {
                     Text(Self.count(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity)
                     step("plus",orbitText("Uzat","Longer"),1)
                 }.frame(width:130,height:32).background(WorkInk.plate,in:Capsule())
+                    // A held button repeats only if the press reaches it at once and does not wait for a drag of the card.
+                    .widgetInput()
                 if !secret.isEmpty {
                     WorkButton(orbitText("Yeni parola üret","Generate a new one"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,action:generate).padding(.leading,6)
                 }
