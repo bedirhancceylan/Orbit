@@ -36,6 +36,21 @@ final class LimitClockTests:XCTestCase {
         XCTAssertNil(LimitClock.span(until:now,at:now))
     }
 
+    /// A wait of half an hour is not counted in seconds.
+    func testAWaitCountsSecondsOnlyInItsLastMinute() {
+        let saved=OrbitLanguage.snapshot,now=Date(timeIntervalSince1970:1_800_000_000)
+        defer {OrbitLanguage.snapshot=saved}
+        for (seconds,turkish,english) in [(11.2,"12 sn sonra tekrar","Retry in 12 s"),(60,"60 sn sonra tekrar","Retry in 60 s"),
+                                          (61,"2 dk sonra tekrar","Retry in 2 min"),(1800,"30 dk sonra tekrar","Retry in 30 min"),
+                                          (1e12,"1 g sonra tekrar","Retry in 1 d")] {
+            OrbitLanguage.english=false
+            XCTAssertEqual(LimitClock.retry(now+seconds,at:now),turkish)
+            OrbitLanguage.english=true
+            XCTAssertEqual(LimitClock.retry(now+seconds,at:now),english)
+        }
+        XCTAssertEqual(LimitClock.remaining(until:now+2*86400+61,at:now),"2 d 00:01:01")
+    }
+
     func testRetryAndMissingReset() {
         let now=Date(timeIntervalSince1970:1_800_000_000)
         XCTAssertNil(LimitClock.remaining(until:nil,at:now))
@@ -67,6 +82,6 @@ final class LimitClockTests:XCTestCase {
         XCTAssertTrue(words.hasPrefix("Dec 28 ") || words.hasPrefix("28 Dec "),words)
         // The help of the rings says the same.
         XCTAssertEqual(LimitClock.age(read,at:read+2*86400),LimitClock.stamp(read,at:read+2*86400))
-        XCTAssertEqual(LimitClock.age(read,at:read+12),"12s ago")
+        XCTAssertEqual(LimitClock.age(read,at:read+12),"12 s ago")
     }
 }

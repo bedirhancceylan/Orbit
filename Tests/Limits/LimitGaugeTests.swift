@@ -61,9 +61,9 @@ final class LimitGaugeTests: XCTestCase {
         let none = LimitWindowDisplay(id: 0, label: "", remaining: 5, renewal: nil)
         OrbitLanguage.english = false
         XCTAssertEqual([soon, days, due, none].map { LimitClock.renewal($0, at: now) },
-                       ["03:00:00 sonra yenilenir", "2g 00:01:01 sonra yenilenir", "Yenileniyor", "Yenilenme zamanı yok"])
+                       ["3 sa sonra yenilenir", "2 g sonra yenilenir", "Yenileniyor", "Yenilenme zamanı yok"])
         OrbitLanguage.english = true
         XCTAssertEqual([soon, days, none].map { LimitClock.renewal($0, at: now) },
-                       ["Resets in 03:00:00", "Resets in 2d 00:01:01", "No reset time"])
+                       ["Resets in 3 h", "Resets in 2 d", "No reset time"])
     }
 }
