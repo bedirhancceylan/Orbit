@@ -41,4 +41,27 @@ final class DeviceCardTests: XCTestCase {
             }
         }
     }
+
+    func testADeviceStaysTheSameRowWhileItsValuesChange() {
+        let mouse = MeterReadings.Device(name: "Mouse", details: "USB", icon: .usb, service: 7)
+        var other = mouse
+        other.details = "USB · 480 Mb/s"
+        other.fresh = true
+        XCTAssertEqual(SensorDevices.key(mouse), SensorDevices.key(other))
+        other.service = 8
+        XCTAssertNotEqual(SensorDevices.key(mouse), SensorDevices.key(other))
+        XCTAssertNotEqual(SensorDevices.key(mouse), SensorDevices.key(.init(name: "Mouse", details: "USB", icon: .hub, service: 7)))
+    }
+
+    @MainActor func testDevicesKeepTheirDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let data = SystemPreview.sample
+            CardMotionTests.check(try CardMotionTests.ink(tool(.ports, data)), "ports \(english)")
+            let size = WidgetSize.square
+            CardMotionTests.check(try CardMotionTests.ink(panel(SensorDevices(data: data, compact: true), size), size.size), "devices \(english)", size.size)
+        }
+    }
 }
