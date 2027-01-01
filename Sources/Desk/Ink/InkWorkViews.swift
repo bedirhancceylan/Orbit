@@ -3,7 +3,7 @@ import SwiftUI
 extension View {
     func inkMenuIcon()->some View {
         self.overlay {
-            Image(systemName:"ellipsis").font(.system(size:15,weight:.bold))
+            Image(systemName:"ellipsis").font(.system(size:14,weight:.medium))
                 .foregroundStyle(InkColor.white).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -15,28 +15,26 @@ struct InkPrompt:View {
     let button:String?
     let action:(InkAction)->Void
     var body:some View {
-        VStack(spacing:9) {
-            Text(title).font(.system(size:21,weight:.semibold))
-            Text(detail).font(.system(size:14)).foregroundStyle(InkColor.gray)
+        VStack(spacing:0) {
+            Text(title).cardText(.title)
+            Text(detail).cardText(.label).padding(.top,6)
             if let button {
-                Button {action(.configure)} label:{
-                    Text("+ "+button).font(.system(size:15,weight:.medium))
-                        .padding(.horizontal,14).frame(height:34)
-                        .background(InkColor.hex(0x28292e),in:Capsule())
-                }
+                Button(button) {action(.configure)}.buttonStyle(PlateButton(main:true,height:36)).padding(.top,16)
             }
-        }.frame(width:278).lineLimit(1).minimumScaleFactor(0.72)
+        }.frame(width:280)
     }
 }
 
-struct InkTaskList:View {
+/// The book of a task. It straightens up when the task is done, and its ribbon goes through the pages with the session.
+private struct InkBook:View {
     typealias C=InkColor
-    let rows:[InkTask]
-    let action:(InkAction)->Void
-    private func book(_ color:Color,_ done:Bool,_ progress:Double?)->some View {
+    let color:Color
+    let done:Bool
+    let progress:Double?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body:some View {
         Canvas{ctx,_ in
             ctx.translateBy(x:22,y:18)
-            ctx.rotate(by:.degrees(done ? 3:-6))
             let d=InkDrawing(ctx:ctx,time:0)
             d.fill(.init(x:-21,y:-12,width:43,height:28),3,.color(color.opacity(0.65)))
             d.fill(.init(x:-20,y:9,width:41,height:6),2,.color(C.hex(0xeee4d2)))
@@ -44,47 +42,87 @@ struct InkTaskList:View {
             d.fill(.init(x:-22,y:-15,width:42,height:25),3,.linearGradient(Gradient(colors:[color.mix(with:.white,by:0.4),color]),startPoint:.init(x:-21,y:0),endPoint:.init(x:6,y:0)))
             d.line(-19,-13,-19,8,.white.opacity(0.55),0.8)
             let x=progress.map{-16+30*$0} ?? 12
-            d.fill(.init(x:x,y:-3,width:4,height:21),0.6,.color(progress==nil ? C.black.opacity(0.58):C.lime))
-        }.frame(width:46,height:38).accessibilityHidden(true)
+            d.fill(.init(x:x,y:-3,width:4,height:21),0.6,.color(progress==nil ? C.black.opacity(0.58):C.mint))
+        }.frame(width:46,height:38)
+            .rotationEffect(.degrees(done ? 3:-6),anchor:UnitPoint(x:22.0/46,y:18.0/38))
+            .animation(CardLook.travel(reduced:reduced),value:done).accessibilityHidden(true)
     }
+}
+
+struct InkTaskList:View {
+    typealias C=InkColor
+    let rows:[InkTask]
+    let action:(InkAction)->Void
+    private static let covers=[C.hex(0xc3b1ff),C.hex(0xffac70),C.hex(0xabcfd3)]
+    @State private var over:String?
+    /// How often the last open task was finished.
+    @State private var cheers=0
+    @State private var tones=[String:Int]()
+    @Environment(\.campusRun) private var run
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var complete:Bool {!rows.isEmpty && rows.allSatisfy(\.done)}
+    private var keys:[String] {rows.prefix(3).map(\.key)}
+
+    /// A book keeps its cover when another task leaves. A new one takes the cover that is free.
+    nonisolated static func tones(_ old:[String:Int],_ keys:[String])->[String:Int] {
+        var kept=old.filter{keys.contains($0.key)}
+        for (i,key) in keys.enumerated() where kept[key]==nil {
+            let free=(0..<3).filter{!kept.values.contains($0)}
+            kept[key]=free.contains(i) ? i:free.first ?? i%3
+        }
+        return kept
+    }
+    private func hop(_ i:Int,_ lift:CGFloat)->Animation? {
+        let motion=CardLook.motion(.change,reduced:reduced)
+        return lift<0 ? motion?.delay(CardLook.wave(i,of:3)):motion
+    }
+
     var body:some View {
         VStack(spacing:0){
             if rows.isEmpty {
                 InkPrompt(title:orbitText("Bugün ne yapalım?","What shall we do today?"),
-                          detail:orbitText("Bir iş ekle veya serbest başla.","Add a task or start a free focus session."),
+                          detail:orbitText("Bir iş ekle veya serbest başla","Add a task or start a free focus session"),
                           button:orbitText("İş ekle","Add task"),action:action)
             }
-            ForEach(0..<(rows.isEmpty ? 0:min(3,rows.count+1)),id:\.self){i in
-                if i>0 {Rectangle().fill(.white.opacity(0.12)).frame(height:1)}
-                if rows.indices.contains(i) {row(rows[i],i)}
-                else {
-                    Button {action(.configure)} label:{
-                        Label(orbitText("İş ekle","Add task"),systemImage:"plus.circle")
-                            .font(.system(size:15,weight:.medium)).foregroundStyle(i==0 ? C.white:C.gray)
-                            .frame(maxWidth:.infinity,minHeight:45,alignment:.leading).contentShape(Rectangle())
-                    }
-                }
+            ForEach(Array(rows.prefix(3).enumerated()),id:\.element.key) {i,task in
+                row(task,i).overlay(alignment:.top) {if i>0 {line}}.arrives(run,i,of:3)
+                    .transition(.asymmetric(insertion:.offset(y:10).combined(with:.opacity),removal:.opacity))
             }
-        }.frame(width:284)
+            if !rows.isEmpty,rows.count<3 {
+                Button {action(.configure)} label:{
+                    HStack(spacing:0) {
+                        Image(systemName:"plus").font(.system(size:14,weight:.medium)).frame(width:44).padding(.trailing,12)
+                        Text(orbitText("İş ekle","Add task")).cardText(.title,C.gray)
+                        Spacer(minLength:0)
+                    }.foregroundStyle(C.gray).frame(height:46).contentShape(Rectangle())
+                }.buttonStyle(CardPress()).overlay(alignment:.top) {line}.arrives(run,rows.count,of:3)
+            }
+        }.frame(width:280).animation(CardLook.travel(reduced:reduced),value:keys)
+            .onChange(of:keys,initial:true) {_,keys in tones=Self.tones(tones,keys)}
+            .onChange(of:complete) {_,now in if now && !reduced {cheers+=1}}
+    }
+    /// Between two tasks, below their words.
+    private var line:some View {
+        Rectangle().fill(.white.opacity(0.08)).frame(height:1).padding(.leading,56)
     }
     private func row(_ task:InkTask,_ i:Int)->some View {
-        let color=[C.hex(0xc3b1ff),C.hex(0xffac70),C.hex(0xabcfd3)][i]
         let control=task.rowControl(at:i)
         let editOnly = !task.done && !task.canFocus
-        return HStack(spacing:3){
+        return HStack(spacing:4){
             Button {action(control.action)} label:{
-                HStack(spacing:9){
-                    book(color,task.done,task.progress)
-                    VStack(alignment:.leading,spacing:1){
-                        Text(task.title).font(.system(size:16,weight:.medium)).strikethrough(task.done).foregroundStyle(task.done ? C.gray:C.white)
-                        Text(task.done ? orbitText("Tamamlandı","Completed"):task.course).font(.system(size:12)).foregroundStyle(C.gray)
-                    }.lineLimit(1).minimumScaleFactor(0.78)
+                HStack(spacing:10){
+                    InkBook(color:Self.covers[tones[task.key] ?? i],done:task.done,progress:task.progress)
+                        // After the last task of the day the books hop once, one after the other.
+                        .phaseAnimator([CGFloat(0),-5,0],trigger:cheers) { book,lift in book.offset(x:1,y:lift) } animation: { hop(i,$0) }
+                    VStack(alignment:.leading,spacing:2){
+                        TaskTitle(text:task.title,done:task.done,lines:1)
+                        Text(task.done ? orbitText("Tamamlandı","Completed"):task.course).cardText(.note)
+                    }
                     Spacer(minLength:0)
-                    Image(systemName:control.symbol)
-                        .font(.system(size:12,weight:.semibold)).foregroundStyle(color)
-                        .frame(width:27,height:27).background(color.opacity(task.done ? 0:0.17),in:Circle())
-                }.frame(height:44).contentShape(Rectangle())
+                    mark(task,control.symbol)
+                }.frame(height:46).contentShape(Rectangle())
             }
+            .buttonStyle(CardPress()).help(task.title)
             .accessibilityLabel([task.title,task.course,control.title].filter{!$0.isEmpty}.joined(separator:", "),isEnabled:editOnly)
             .accessibilityHint(control.title,isEnabled:!editOnly)
             if task.hasResumePoint {StudyResumeMarker {action(.resumeTask(i))}}
@@ -97,8 +135,21 @@ struct InkTaskList:View {
                 Button(orbitText("Düzenle","Edit")){action(.configure)}
             } label:{Color.clear.frame(width:26,height:38).contentShape(Rectangle())}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:28,height:38).inkMenuIcon().widgetInput()
-                .accessibilityLabel(task.title+orbitText(" seçenekleri"," options"))
-        }.frame(height:45)
+                .accessibilityLabel(task.title+orbitText(" seçenekleri"," options")).padding(.trailing,-7)
+        }.frame(height:46).onHover {over = $0 ? task.key:over == task.key ? nil:over}
+    }
+    /// What a press on the row does. A finished task shows its check there, which draws itself.
+    private func mark(_ task:InkTask,_ symbol:String)->some View {
+        let hovered=over == task.key
+        return ZStack {
+            Circle().fill(.white.opacity(hovered ? 0.14:0.07)).opacity(task.done ? 0:1)
+            Image(systemName:task.done ? "play.fill":symbol).font(.system(size:12,weight:.medium))
+                .foregroundStyle(task.progress == nil ? C.white:C.mint).opacity(task.done ? 0:1)
+            CheckMark().trim(from:0,to:task.done ? 1:0)
+                .stroke(C.mint,style:.init(lineWidth:2,lineCap:.round,lineJoin:.round)).frame(width:11,height:9)
+        }.frame(width:28,height:28)
+            .animation(CardLook.motion(.arrive,reduced:reduced),value:task.done)
+            .animation(CardLook.motion(.press,reduced:reduced),value:hovered)
     }
 }
 
