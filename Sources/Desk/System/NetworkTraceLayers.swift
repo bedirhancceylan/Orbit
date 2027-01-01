@@ -88,7 +88,7 @@ struct NetworkTraceView: View {
 /// them and Core Animation moves it, at the pace of any display and without Orbit.
 struct NetworkTraceLayers: NSViewRepresentable {
     struct Look: Equatable {
-        let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor, core: NSColor
+        let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor, core: NSColor, ink: NSColor
         let compact: Bool, apart: Bool
     }
     let frame: NetworkTrafficFrame
@@ -100,7 +100,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
 }
 
 @MainActor final class NetworkTraceHost: NSView {
-    private let grid = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
+    private let grid = CAShapeLayer(), knee = CAShapeLayer(), cut = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
     private var shown: (frame: NetworkTrafficFrame, look: NetworkTraceLayers.Look, size: CGSize)?
     private var pending: TimeInterval?
     override var isFlipped: Bool { true }
@@ -111,7 +111,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
         wantsLayer = true
         window30.masksToBounds = true
         window30.addSublayer(belt)
-        for part in [grid, window30, marks] { layer?.addSublayer(part) }
+        for part in [grid, knee, cut, window30, marks] { layer?.addSublayer(part) }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -150,6 +150,18 @@ struct NetworkTraceLayers: NSViewRepresentable {
         grid.lineWidth = 1
         grid.lineDashPattern = [1, 4]
         grid.contentsScale = scale
+        let compressed = NetworkForm.knee(frame.scale, plot: plot)
+        knee.path = compressed?.line.cgPath
+        knee.strokeColor = look.ink.withAlphaComponent(0.3).cgColor
+        knee.lineWidth = 1
+        knee.lineDashPattern = [3, 3]
+        knee.contentsScale = scale
+        cut.path = compressed?.cut.cgPath
+        cut.strokeColor = look.ink.withAlphaComponent(0.75).cgColor
+        cut.fillColor = nil
+        cut.lineWidth = NetworkForm.rim
+        cut.lineCap = .round
+        cut.contentsScale = scale
         // The line may be as wide as it is at both ends, nothing else leaves the plot.
         let rim = NetworkForm.width(incoming: true, idle: false, compact: look.compact) / 2
         window30.frame = CGRect(x: plot.minX - rim, y: 0, width: plot.width + 2 * rim, height: size.height)
