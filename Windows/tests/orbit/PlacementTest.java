@@ -127,6 +127,7 @@ public final class PlacementTest {
         equal(Set.of(below),DesktopLayout.spread(List.of(below,pinned),SCREEN,Set.of(pinned)));
         check(pinned.preferredFrame().getLocation().equals(new Point(24,24))&&!pinned.preferredFrame().intersects(below.preferredFrame()),"Locked in its place");
         studyCardOnFullScreen(home.resolveSibling("full"));
+        lockedCardUnderTemporarySeat();
         // On a screen that is away at the first start it waits, over a restart too, and is looked at once.
         var side=new Rectangle(2400,0,1600,900);var both=List.of(SCREEN.get(0),side);
         Path away=home.resolveSibling("neighbours");
@@ -163,6 +164,23 @@ public final class PlacementTest {
         int bottom=SCREEN.get(0).y+SCREEN.get(0).height-168;var edge=item("rhythm",24,bottom);
         equal(Set.of(edge),DesktopLayout.spread(List.of(edge),SCREEN,Set.of(edge)));
         check(SCREEN.get(0).contains(edge.preferredFrame())&&edge.preferredFrame().x==24,"Still in its column "+edge.preferredFrame());
+    }
+
+    /** A temporary seat is nobody's own. The card in it makes room for a locked one that has grown. */
+    private static void lockedCardUnderTemporarySeat(){
+        for(boolean away:new boolean[]{true,false}){
+            var pinned=item("rhythm",24,24);pinned.locked=true;
+            // One card waits for its screen, the other one was moved off a desktop icon.
+            var guest=item("timer",away?2424:400,24);var home=guest.preferredFrame();var seat=new Point(24,204);
+            if(away)guest.fitScreen(seat);else guest.avoidIcon(seat);
+            check(guest.frame().intersects(pinned.preferredFrame()),"The seat lies under the grown card");
+            var both=List.of(guest,pinned);
+            equal(Set.of(),DesktopLayout.spread(both,SCREEN,Set.of(pinned)));
+            equal(new Point(24,24),pinned.preferredFrame().getLocation());
+            equal(Set.of(guest,pinned),DesktopLayout.fitScreens(both,SCREEN));
+            equal(pinned.preferredFrame(),pinned.frame());equal(home,guest.preferredFrame());
+            check(DesktopLayout.clear(guest.frame(),List.of(pinned.frame())),"Both are free "+guest.frame());
+        }
     }
 
     /** Both frames fit individually, but the timer leaves no free square on this screen. */

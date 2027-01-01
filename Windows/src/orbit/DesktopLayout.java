@@ -79,6 +79,13 @@ final class DesktopLayout {
         List<Board.Item> seated=new ArrayList<>();
         List<Board.Item> homeless=new ArrayList<>();
         Set<Board.Item> moved=new LinkedHashSet<>();
+        // A locked card never makes room for a temporary seat. The card in
+        // that seat gives it up, and fitScreens finds it another one.
+        for(var pinned:items)if(pinned.locked&&grew.contains(pinned)&&fits(pinned.preferredFrame(),screens))
+            for(var other:items)if(!grew.contains(other)){
+                List<Rectangle> seats=new ArrayList<>();reserveTemporary(other,seats);
+                if(seats.stream().anyMatch(pinned.preferredFrame()::intersects))other.fitScreen(other.preferredFrame().getLocation());
+            }
         // While a card waited, a monitor fallback or an icon correction may
         // have taken its old place or the nearest free one.
         List<Rectangle> taken=new ArrayList<>();
