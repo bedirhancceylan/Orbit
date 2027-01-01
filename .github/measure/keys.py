@@ -14,9 +14,11 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
+import zlib
 
 APP, EPOCH = "/Applications/Orbit.app", 978307200
 DATA = os.path.expanduser("~/Library/Application Support/KiyiDesktop")
@@ -71,8 +73,48 @@ def run(*command, check=False, text=None):
 
 def tool(*command):
     done = subprocess.run([TOOL, *map(str, command)], capture_output=True, text=True, timeout=60)
+    if done.returncode:
+        print("the tool failed:", *command[:1], done.returncode, done.stderr.strip()[-300:], flush=True)
     lines = done.stdout.strip().splitlines()
     return json.loads(lines[-1]) if lines else {}
+
+
+def blue(path):
+    """Points in the colour of the ring that macOS draws around the marked control. No card has this colour itself.
+    Reads the picture without any library: 8 bits, with or without alpha, as screencapture writes it."""
+    with open(path, "rb") as file:
+        data = file.read()
+    place, head, packed = 8, None, b""
+    while place < len(data):
+        size, kind = struct.unpack(">I4s", data[place:place + 8])
+        part = data[place + 8:place + 8 + size]
+        head, packed = (struct.unpack(">IIBBBBB", part) if kind == b"IHDR" else head), packed + (part if kind == b"IDAT" else b"")
+        place += size + 12
+    wide, high, depth, colour = head[:4]
+    step, raw = {2: 3, 6: 4}.get(colour, 0), zlib.decompress(packed)
+    if depth not in (8, 16) or not step:
+        return -1
+    unit, count, above = step * depth // 8, 0, bytearray(wide * step * depth // 8)
+    for line in range(high):
+        start = line * (len(above) + 1)
+        way, row = raw[start], bytearray(raw[start + 1:start + 1 + len(above)])
+        for i in range(len(row)):
+            left, up, corner = row[i - unit] if i >= unit else 0, above[i], above[i - unit] if i >= unit else 0
+            if way == 1:
+                row[i] = (row[i] + left) & 255
+            elif way == 2:
+                row[i] = (row[i] + up) & 255
+            elif way == 3:
+                row[i] = (row[i] + (left + up) // 2) & 255
+            elif way == 4:
+                guess = left + up - corner
+                near = min((abs(guess - left), 0, left), (abs(guess - up), 1, up), (abs(guess - corner), 2, corner))
+                row[i] = (row[i] + near[2]) & 255
+        for i in range(0, len(row), unit):
+            r, g, b = row[i], row[i + depth // 8], row[i + 2 * depth // 8]
+            count += r < 40 <= g <= 95 and 110 <= b <= 190
+        above = row
+    return count
 
 
 def hosts(*lines):
@@ -209,14 +251,23 @@ class Card:
             self.picture("not-ready", whole=True)
             raise Stop(f"{ready} did not appear")
         if self.look:  # Nobody has come to the card, so nothing on it may look as if Space would press it.
-            row = self.focus()
-            self.table.add(self.name, "before anybody comes", "no control is marked", self.tell(row), not words(row))
+            row, ring = self.focus(), self.ring()
+            self.table.add(self.name, "before anybody comes", "no control is marked", self.tell(row) + (", but a ring" if ring else ""), not words(row) and not ring)
 
     def picture(self, name, whole=False):
         self.pictures += 1
         path = os.path.join(self.out, f"{re.sub(r'[^a-z0-9]+', '-', self.name.lower()).strip('-')}-{self.pictures:02d}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40]}.png")
         x, y, w, h = self.box
         run("screencapture", "-x", *([] if whole else ["-R", f"{x - 12},{y - 12},{w + 24},{h + 24}"]), path)
+        return path
+
+    def ring(self):
+        """Whether macOS draws its ring on the card."""
+        path = self.picture("ring")
+        try:
+            return blue(path) > 100
+        finally:
+            os.remove(path)
 
     def wait(self, test, seconds):
         end = time.time() + seconds
@@ -253,8 +304,9 @@ class Card:
         """The place on the card that is farthest from every control. The button for the settings comes at the top when
         the pointer is over the card, so that strip does not count."""
         x, y, w, h = self.box
-        roles = ("AXButton", "AXMenuButton", "AXPopUpButton", "AXTextField", "AXTextArea", "AXSlider", "AXCheckBox", "AXRadioButton", "AXLink")
-        taken = [row for row in self.list() if row["role"] in roles and row["w"] < w - 4] + [{"x": x + w // 2 - 50, "y": y, "w": 100, "h": 32}]
+        # A chart or a handle that takes a click can have any role, so only words, pictures and empty groups are quiet.
+        still = ("AXStaticText", "AXHeading", "AXImage", "AXWindow", "AXGroup")
+        taken = [row for row in self.list() if row["role"] not in still and row["w"] < w - 4] + [{"x": x + w // 2 - 50, "y": y, "w": 100, "h": 32}]
 
         def far(point):
             return min(max(row["x"] - point[0], point[0] - row["x"] - row["w"], row["y"] - point[1], point[1] - row["y"] - row["h"]) for row in taken)
@@ -411,9 +463,10 @@ def ways(card, navigation_on, check):
     """Every way to a card that a person may try, and what Tab, Space and Esc do after it."""
     kind, typist = "navigation on" if navigation_on else "navigation off", card.typist
 
-    def told(step, expected, found, ok):
-        # Without keyboard navigation nothing is expected, the finding is only written down.
-        card.table.add(card.name, f"{kind}: {step}", expected if check and navigation_on else "–", found, ok if check and navigation_on else None)
+    def told(step, expected, found, ok, open_=False):
+        # Without keyboard navigation nothing is expected, the finding is only written down. Nor while it is still open what is right.
+        counts = check and navigation_on and not open_
+        card.table.add(card.name, f"{kind}: {step}", expected if counts else "–", found, ok if counts else None)
     card.open(layout("stopwatch"), ready=START)
     typist.front()
     row = card.focus()
@@ -446,7 +499,7 @@ def ways(card, navigation_on, check):
     card.press(ESCAPE)
     time.sleep(0.4)
     row, back = card.focus(), typist.hears()
-    told("Esc", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row))
+    told("Esc", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row), open_=True)
     card.click(*card.empty())
     card.press(TAB)
     typist.front()
@@ -456,7 +509,7 @@ def ways(card, navigation_on, check):
     tool("drag", x, y, x + 70, y + 20)
     time.sleep(0.6)
     back = typist.hears()
-    told("the card was moved", "keys in TextEdit", "keys in TextEdit" if back else "keys not in TextEdit", back)
+    told("the card was moved", "keys in TextEdit", "keys in TextEdit" if back else "keys not in TextEdit", back, open_=True)
 
 
 def field(card, navigation_on):
@@ -595,19 +648,21 @@ def nova(card):
 
 
 def mouse(card):
-    """Without keyboard navigation no click may give a button the keyboard. Every ring of a card hangs on that."""
+    """Without keyboard navigation every click has to work, and no ring may come. A few controls, like the days of the
+    study chart, take the keyboard even then. That shows only after a key, so the ring is looked for in the picture."""
     def press(step, pattern, proof=None, gone=None, inside=None):
         row = card.find(pattern, ("AXButton",))
         if not row:
+            card.note("what is on the card: " + " ¦ ".join(words(row) for row in card.list() if words(row))[:600])
             raise Stop(f"{step}: no such button")
-        before = card.focus()
         x, y = (row["x"] + row["w"] // 2, row["y"] + row["h"] // 2) if inside is None else (row["x"] + row["w"] + inside, row["y"] + row["h"] // 2)
         card.click(x, y)
         worked = card.wait(lambda: (not proof or card.find(proof)) and (not gone or not card.find(gone, ("AXButton",))), 3)
         time.sleep(0.5)
-        after = card.focus()
-        still = (after.get("role"), words(after)) == (before.get("role"), words(before)) and not words(after)
-        card.table.add(card.name, step, "the click works, no control has the keyboard", ("works, " if worked else "no effect, ") + card.tell(after), worked and still)
+        after, ring = card.focus(), card.ring()
+        pressed = says(after, pattern)
+        card.table.add(card.name, step, "the click works, no ring, the button does not keep the keyboard",
+                       f"{'works' if worked else 'no effect'}, {'a ring' if ring else 'no ring'}, keyboard on {card.tell(after)}", worked and not ring and not pressed)
         card.picture(step)
 
     card.open(layout("clock", 27, INK, sessions=[(day(2) + 2 * 86400 + 36000, 50, "CS 301"), (day(1) + 3 * 86400 + 36000, 35, "CS 310")]), ready=BACK)

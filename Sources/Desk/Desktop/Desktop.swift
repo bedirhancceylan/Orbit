@@ -90,14 +90,12 @@ final class DeskPanel: NSPanel {
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
-    override var canBecomeKey: Bool { !KeyReturn.running }
+    override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     /// Keyboard navigation of macOS. A test sets its own.
     static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
-    /// Taken only so that Esc can cancel a drag.
-    private var borrowed=false
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -304,8 +302,6 @@ final class DeskPanel: NSPanel {
         groupMove=nil;press=nil;moving=false
         group?.finish(commit:commit)
         desk?.resumeReflow()
-        if DeskKeys.giveBack(borrowed:borrowed,key:isKeyWindow,active:NSApp.isActive) {KeyReturn.run()}
-        borrowed=false
     }
 
     func cancelDrag() {
@@ -340,13 +336,6 @@ final class DeskPanel: NSPanel {
         guard DeskKeys.take(navigation:Self.navigation(),key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return}
         makeKey()
         if !(firstResponder is NSText) {makeFirstResponder(nil)}
-    }
-    /// Esc gives them back when nothing on the card needs it.
-    private func giveKeysBack()->Bool {
-        guard DeskKeys.giveBack(navigation:Self.navigation(),key:isKeyWindow,active:NSApp.isActive) else{return false}
-        makeFirstResponder(nil)
-        KeyReturn.run()
-        return true
     }
 
     override func becomeKey() {
@@ -414,7 +403,7 @@ final class DeskPanel: NSPanel {
             moving=true
             desk?.iconProtection.refresh()
             groupMove=GroupMove(source:self,grab:grab)
-            if !isKeyWindow {borrowed=true;makeKey()}
+            if !isKeyWindow {makeKey()}
             moveFrame()
             if !up {
                 let link=displayLink(target:self,selector:#selector(moveFrame))
@@ -431,6 +420,16 @@ final class DeskPanel: NSPanel {
         }
     }
 
+    /// Space and Return belong to a text and to a web page for as long as they are held.
+    private var typing:Bool {
+        if firstResponder is NSText {return true}
+        var view=firstResponder as? NSView
+        while let here=view {
+            if here is WKWebView {return true}
+            view=here.superview
+        }
+        return false
+    }
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
@@ -438,6 +437,7 @@ final class DeskPanel: NSPanel {
             return
         // A field below the cover may still have the focus.
         case .keyDown where tile.covered:return
+        case .keyDown where DeskKeys.ignores(repeated:event.isARepeat,code:event.keyCode,typing:typing):return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
             abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
             desk?.stack(for:tile.id) != nil && !tracksContent(event):
@@ -498,11 +498,7 @@ final class DeskPanel: NSPanel {
     }
 
     /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {_=giveKeysBack()}
-    override func keyDown(with event:NSEvent) {
-        if event.keyCode==53,giveKeysBack() {return}
-        super.keyDown(with:event)
-    }
+    override func cancelOperation(_ sender:Any?) {}
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {

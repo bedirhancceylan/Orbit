@@ -3,7 +3,7 @@ import ApplicationServices
 
 // The hands and the eyes of keys.py. For a disposable Mac only.
 // state | mode | start APP | card PID | click X Y AWAYX AWAYY | drag X Y X Y | tap CODE [shift] | hold CODE SECONDS | type TEXT |
-// focus PID X Y W H | list PID X Y W H | place PID X Y W H | text PID
+// focus PID X Y W H | list PID X Y W H | place PID X Y W H | text PID | race PID SECONDS
 // X Y W H is the card on the screen, for place the wanted window. Every answer is one line of JSON.
 let words = CommandLine.arguments
 func number(_ place: Int) -> Double { words.count > place ? Double(words[place]) ?? 0 : 0 }
@@ -50,13 +50,15 @@ func frame(_ element: AXUIElement) -> CGRect {
     if let extent = value(element, kAXSizeAttribute) { AXValueGetValue(extent as! AXValue, .cgSize, &size) }
     return CGRect(origin: point, size: size)
 }
+/// An element that is not drawn has an endless frame, and an endless number ends the program.
+func whole(_ value: CGFloat) -> Int { value.isFinite ? Int(min(99_999, max(-99_999, value))) : -99_999 }
 func children(_ element: AXUIElement) -> [AXUIElement] { (value(element, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
 func describe(_ element: AXUIElement) -> [String: Any] {
     let box = frame(element)
     let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].map { text(element, $0) }.filter { !$0.isEmpty }
     return ["role": text(element, kAXRoleAttribute), "name": name.joined(separator: " | "), "help": text(element, kAXHelpAttribute),
             "enabled": (value(element, kAXEnabledAttribute) as? Bool) ?? true, "focused": (value(element, kAXFocusedAttribute) as? Bool) ?? false,
-            "x": Int(box.minX), "y": Int(box.minY), "w": Int(box.width), "h": Int(box.height)]
+            "x": whole(box.minX), "y": whole(box.minY), "w": whole(box.width), "h": whole(box.height)]
 }
 func near(_ a: CGRect, _ b: CGRect) -> Bool {
     abs(a.minX - b.minX) < 4 && abs(a.minY - b.minY) < 4 && abs(a.width - b.width) < 4 && abs(a.height - b.height) < 4
@@ -201,6 +203,23 @@ case "text":
     var found: String?
     walk(target().app) { if found == nil, text($0, kAXRoleAttribute) == kAXTextAreaRole { found = value($0, kAXValueAttribute) as? String ?? "" } }
     answer(["there": found != nil, "text": found ?? ""])
+case "race":
+    // Types a letter every few milliseconds until one lands in the other app. `at` is the time of the first one.
+    let app = target().app, end = Date().addingTimeInterval(number(3))
+    var page: AXUIElement?
+    walk(app) { if page == nil, text($0, kAXRoleAttribute) == kAXTextAreaRole { page = $0 } }
+    func length() -> Int { page.flatMap { value($0, kAXValueAttribute) as? String }?.count ?? 0 }
+    let before = length()
+    var at = 0.0
+    while at == 0, Date() < end {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.keyboardSetUnicodeString(stringLength: 1, unicodeString: Array("k".utf16))
+            post(event, 6_000)
+        }
+        if length() > before { at = Date().timeIntervalSince1970 }
+    }
+    answer(["at": at])
 case "list":
     let (app, card) = target()
     var rows: [[String: Any]] = []
@@ -209,6 +228,18 @@ case "list":
             guard rows.count < 400 else { return }
             let row = describe($0)
             if "\(row["name"] ?? "")" != "" || "\(row["help"] ?? "")" != "" { rows.append(row) }
+        }
+    }
+    // If the tree says nothing, every place of the card is asked what lies there.
+    if rows.count < 2 {
+        var known = Set<String>()
+        for y in stride(from: card.minY + 8, to: card.maxY, by: 14) {
+            for x in stride(from: card.minX + 8, to: card.maxX, by: 14) {
+                var hit: AXUIElement?
+                guard AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &hit) == .success, let hit else { continue }
+                let row = describe(hit)
+                if let name = row["name"] as? String, !name.isEmpty, known.insert("\(name) \(row["x"] ?? 0) \(row["y"] ?? 0)").inserted { rows.append(row) }
+            }
         }
     }
     answer(rows)
