@@ -8,6 +8,8 @@ import SceneKit
 /// Set ORBIT_CARD_SHEETS to a folder to export them. Uses isolated previews,
 /// never a placed card, a live session, a permission or a user profile.
 final class CardSheetTests:XCTestCase {
+    /// Icon requests that a picture has already waited for in vain.
+    @MainActor private static var deadIcons=Set<Int>()
     @MainActor static func image<V:View>(_ view:V,_ size:CGSize,scale:CGFloat=1,settle:TimeInterval=0.05) throws->NSBitmapImageRep {
         _=NSApplication.shared
         let host=NSHostingView(rootView:view.frame(width:size.width,height:size.height)
@@ -26,9 +28,13 @@ final class CardSheetTests:XCTestCase {
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until:.now+settle)
         // Icons come from a service of the Mac. A slow one gets time, a dead one five seconds.
-        if FileIcons.busy {
+        // It gets them once. Otherwise one dead request would hold up every later picture.
+        let icons=FileIcons.line
+        func due()->Bool {icons.moving || !icons.overdue.isSubset(of:deadIcons)}
+        if due() {
             let limit=Date.now+5
-            while FileIcons.busy,Date.now<limit {RunLoop.main.run(until:.now+0.02)}
+            while due(),Date.now<limit {RunLoop.main.run(until:.now+0.02)}
+            deadIcons.formUnion(icons.overdue)
             // The last one still fades in.
             RunLoop.main.run(until:.now+0.3)
         }
