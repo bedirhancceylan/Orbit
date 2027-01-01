@@ -14,6 +14,7 @@ func verifyBundle(_ root:URL) throws {
     var allowed:Set<String>=[
         "Contents/Info.plist", "Contents/MacOS/Orbit",
         "Contents/Resources/Orbit.icns", "Contents/Resources/Beni Oku.txt",
+        "Contents/Resources/en.lproj/InfoPlist.strings", "Contents/Resources/tr.lproj/InfoPlist.strings",
         "Contents/_CodeSignature/CodeResources"
     ]
     let data=try Data(contentsOf:root.appendingPathComponent("Contents/Info.plist"))
