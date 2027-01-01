@@ -367,6 +367,47 @@ final class DeskKeysTests:XCTestCase {
         RunLoop.main.run(until:Date()+0.05)
         XCTAssertEqual(steps,["forward"],"The catalog is open now")
     }
+    /// The letters after a question went nowhere: the former app was asked once, and Orbit still had the keys afterwards.
+    @MainActor func testAQuestionLooksWhetherTheFormerAppHasTheKeysAgain() throws {
+        _=NSApplication.shared
+        let own=ProcessInfo.processInfo.processIdentifier
+        guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier>0 && $0.processIdentifier != own}),
+              NSApp.keyWindow==nil,!DeskQuestion.windowsOpen else{throw XCTSkip("Another app and no window of this one are needed")}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release)=before}
+        var here=false,keys=false,steps=[String]()
+        DeskQuestion.front={here ? NSRunningApplication.current:other}
+        DeskQuestion.active={here || keys}
+        DeskQuestion.sinceClick={.infinity}
+        DeskQuestion.forward={here=true}
+        DeskPanel.release={keys=false;steps.append("release")}
+        @MainActor func ask(onCard:Bool=false) {
+            steps=[]
+            here=onCard
+            if onCard {DeskQuestion.giveBack(to:other.processIdentifier)} else {DeskQuestion(NSPanel()).end()}
+            RunLoop.main.run(until:Date()+0.9)
+        }
+        // macOS turns the first try down.
+        DeskQuestion.back={_ in steps.append("back");here=steps.count<2}
+        for onCard in [false,true] {
+            ask(onCard:onCard)
+            XCTAssertEqual(steps,["back","back"])
+            XCTAssertFalse(here)
+        }
+        // The other app is in front, but a card has become the key window after the question.
+        DeskQuestion.back={_ in steps.append("back");here=false;keys=true}
+        ask()
+        XCTAssertEqual(steps,["back","release"])
+        // Everything arrived at once, so nobody is asked again.
+        DeskQuestion.back={_ in steps.append("back");here=false}
+        ask()
+        XCTAssertEqual(steps,["back"])
+        // Somebody has pressed something in Orbit since.
+        DeskQuestion.sinceClick={0}
+        DeskQuestion.back={_ in steps.append("back")}
+        ask()
+        XCTAssertEqual(steps,["back"])
+    }
     /// The catalog is open behind another app. A question leaves it there, as long as it gets the keys.
     @MainActor func testAQuietQuestionWithoutTheKeysBringsOrbitForward() throws {
         _=NSApplication.shared
