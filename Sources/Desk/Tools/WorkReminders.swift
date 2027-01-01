@@ -201,7 +201,7 @@ struct WorkReminders:View {
             chosen=nil
             if asked.change == .complete {
                 // Saved, so the card may show its check.
-                leave.finished=true
+                leave.finish(asked)
                 items.removeAll{$0.id==asked.identifier}
             }
             refresh()
