@@ -142,9 +142,7 @@ final class ToolOnline {
         String details="Open-Meteo · CC BY 4.0 · Değerler yuvarlandı. Kaynak ve lisans";
         Ui.tip(credit,details);
         // The name of the city is the way to another one.
-        JButton place=button("",()->{});place.setIcon(new Glyph("Aşağı",13));place.setHorizontalTextPosition(SwingConstants.LEADING);place.setIconTextGap(5);
-        place.setHorizontalAlignment(SwingConstants.LEFT);place.setBorder(null);place.setFont(font(15));place.setBackground(new Color(0,0,0,0));place.setVisible(false);
-        place.putClientProperty("html.disable",true);
+        JButton place=heading(()->{});place.setVisible(false);
         JPanel lead=panel(new BorderLayout());lead.add(title);lead.add(place,BorderLayout.WEST);
         c.top(c.preview?title:row(lead,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
         class Fetch{

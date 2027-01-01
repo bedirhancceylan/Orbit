@@ -249,8 +249,7 @@ final class RhythmCard extends JPanel {
                 else{choose(day,keys);if(!host.preview)plot.focus(keys);}
             }),"plot",LEFT,126,RhythmPlot.WIDTH,RhythmPlot.HEIGHT);
             total=put(new Runs(false),"total",LEFT,255,RIGHT-LEFT,18);
-            menu=put(Tools.sign(button("",this::options),"…",15),"menu",RIGHT-HIGH,279,HIGH,HIGH);
-            menu.setBorder(null);menu.inset=1;Ui.tip(menu,"Gün seçenekleri");
+            menu=put(Tools.more("Gün seçenekleri",this::options),"menu",RIGHT-HIGH,279,HIGH,HIGH);
             put(chips,"topics",LEFT,279,menu.getX()-Row.GAP-LEFT,HIGH);
             hint=put(text("",12,false,SUB),"hint",LEFT,279,menu.getX()-Row.GAP-LEFT,HIGH);
             show();
@@ -384,11 +383,11 @@ final class RhythmCard extends JPanel {
             }
         }
         /** The same menu in the same place on every day, for what is needed rarely. */
-        private void options(){
-            var popup=new JPopupMenu();var day=chosen();
+        private JPopupMenu options(){
+            var popup=new JPopupMenu();if(host.preview||host.closed())return popup;
+            var day=chosen();
             var list=popup.add(Ui.t("Saat aralıkları"));list.addActionListener(e->intervals());list.setEnabled(!day.spans().isEmpty());
-            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef koy…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));
-            popup.show(menu,menu.getWidth()-popup.getPreferredSize().width,menu.getHeight()+2);
+            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef koy…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));return popup;
         }
     }
     /** Chips side by side. */
