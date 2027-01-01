@@ -28,7 +28,7 @@ struct WorkIntro<Slot: View>: View {
                 picture.frame(height: 76).overlay(alignment: .topTrailing) {
                     if !menu.isEmpty { WorkMenu(orbitText("Seçenekler", "Options"), menu).offset(x: 0) }
                 }
-                Text(verbatim: title).workType(style == .answer ? 28 : 20, WorkInk.white, .semibold, minimum: 0.8).frame(height: 34).padding(.top, 4)
+                Text(verbatim: title).workType(style == .answer ? 28 : 20, minimum: 0.8).frame(height: 34).padding(.top, 4)
                     .accessibilityAddTraits(.isHeader)
                 if hasSlot {
                     if let label { Text(verbatim: label).workType(13, WorkInk.gray).frame(maxWidth: .infinity, alignment: .leading).frame(height: 20) }
@@ -56,8 +56,9 @@ struct WorkIntro<Slot: View>: View {
                 if busy, color != nil { ProgressView().controlSize(.small).environment(\.colorScheme, .light) }
                 else if let symbol = command.symbol { Image(systemName: symbol) }
                 Text(verbatim: command.title)
-            }.workType(13, color == nil ? WorkInk.white : WorkInk.black, .semibold)
-                .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight).background(color ?? WorkInk.plate, in: Capsule()).contentShape(Capsule())
+            }.workType(13, color == nil ? WorkInk.white : WorkInk.black)
+                .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
+                .background(color ?? WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight)).contentShape(Rectangle())
         }.buttonStyle(ClockPressure()).accessibilityLabel(command.title)
     }
     @ViewBuilder private var picture: some View {
