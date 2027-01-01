@@ -63,39 +63,60 @@ extension ClockTile {
         }
     }
     func words(_ now:Date)->some View {
-        let english=OrbitLanguage.english
-        let clock=WordReading(at:now,english:english)
-        return VStack(spacing:8) {
-            HStack {
-                Text(time(now)).clockType(24,C.white,.medium)
-                Spacer()
-                Text(dateLabel(now)).clockType(14,C.gray,.medium)
-            }.frame(height:32)
-            Button {showOptions=true} label:{
-                VStack(spacing:3) {
-                ForEach(clock.rows.indices,id:\.self) {i in
-                    HStack(spacing:11) {
-                        ForEach(clock.rows[i],id:\.self) {word in
-                            let active=clock.lit[i].contains(word)
-                            Text(word).font(.system(size:16,weight:.bold,design:.monospaced))
-                                .tracking(1.3).lineLimit(1).minimumScaleFactor(0.68)
-                                .foregroundStyle(active ? (clock.hourRows.contains(i) ? C.ice:C.white):C.white.opacity(0.24))
-                                .animation(moving ? .easeInOut(duration:0.2):nil,value:active)
+        let clock=WordReading(at:now,english:OrbitLanguage.english),order=clock.order
+        return Arriving(ready:visible) {run in
+            VStack(spacing:0) {
+                HStack {
+                    Text(time(now)).cardText(.title,C.white)
+                    Spacer()
+                    Text(dateLabel(now)).cardText(.label,C.gray)
+                }.frame(height:16)
+                Spacer(minLength:0)
+                Button {showOptions=true} label:{
+                    VStack(spacing:3) {
+                        ForEach(clock.rows.indices,id:\.self) {i in
+                            HStack(spacing:12) {
+                                ForEach(clock.rows[i],id:\.self) {word in
+                                    ClockWord(word:word,place:order.firstIndex(of:WordReading.name(word,i)),count:order.count,
+                                              hour:clock.hourRows.contains(i),shown:run>0,moving:moving)
+                                }
+                            }.frame(maxWidth:.infinity).frame(height:20)
                         }
-                    }.frame(maxWidth:.infinity).frame(height:20)
-                }
-                }.contentShape(Rectangle())
-            }.accessibilityLabel(clock.phrase).accessibilityValue(time(now))
-                .help(orbitText("Tam saati göster","Show exact time"))
-                .popover(isPresented:$showOptions) {
-                    Text(time(now)).clockType(38,C.white,.medium).clockPanel(width:240)
-                }
-            HStack(spacing:10) {
-                ForEach(0..<4,id:\.self) {i in
-                    Circle().fill(i<clock.remainder ? C.white:C.track).frame(width:6,height:6)
-                }
-            }.frame(height:10).accessibilityHidden(true)
-        }.padding(.horizontal,4)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(CardPress()).accessibilityLabel(clock.phrase).accessibilityValue(time(now))
+                    .help(orbitText("Tam saati göster","Show exact time"))
+                    .popover(isPresented:$showOptions) {
+                        Text(time(now)).cardText(.hero).clockPanel(width:240)
+                    }
+                Spacer(minLength:0)
+                // The minutes after the last word.
+                HStack(spacing:8) {
+                    ForEach(0..<4,id:\.self) {i in
+                        let on=i<clock.remainder && run>0
+                        Circle().fill(on ? C.white:C.track).frame(width:6,height:6)
+                            .animation(CardLook.motion(.change,reduced:!moving),value:on)
+                    }
+                }.frame(height:6).accessibilityHidden(true)
+            }.padding(.top,-3).frame(height:280).padding(.horizontal,4)
+        }
+    }
+}
+
+/// One word of the word clock. It goes dark at once. The new words light up in the order in which they are said,
+/// and a word that stays lit does not move.
+private struct ClockWord:View {
+    let word:String
+    /// Its place in the sentence, or nothing while it is dark.
+    let place:Int?
+    let count:Int
+    let hour:Bool
+    let shown:Bool
+    let moving:Bool
+    var body:some View {
+        let on=place != nil && shown,lit=hour ? ClockInk.mint:ClockInk.white
+        Text(word).font(.system(size:16,weight:.medium)).tracking(1.5).lineLimit(1).minimumScaleFactor(0.68)
+            .foregroundStyle(on ? lit:ClockInk.white.opacity(0.24))
+            .animation(CardLook.motion(.change,reduced:!moving)?.delay(CardLook.wave(place ?? 0,of:count)),value:on)
     }
 }
 
@@ -108,6 +129,11 @@ struct WordReading {
     var phrase:String {
         rows.indices.flatMap{index in rows[index].filter{lit[index].contains($0)}}.joined(separator:" ")
     }
+    /// Every lit word in the order in which it is said. A word can stand in two rows, so its row belongs to its name.
+    var order:[String] {
+        rows.indices.flatMap{index in rows[index].filter{lit[index].contains($0)}.map{Self.name($0,index)}}
+    }
+    static func name(_ word:String,_ row:Int)->String {"\(row) \(word)"}
     init(at date:Date,english:Bool,calendar:Calendar = .current) {
         let hour=calendar.component(.hour,from:date),minute=calendar.component(.minute,from:date)
         let step=minute/5
