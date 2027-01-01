@@ -48,6 +48,8 @@ struct AppsTile: View {
     @State private var list: FileList
     @State private var dropping: Bool
     @State private var visible = false
+    /// Another page comes from a side. An app that is added or taken away only fades where it stands.
+    @State private var way = PageWay()
     @Environment(\.workStill) private var still
 
     init(tile: Tile, list: FileList? = nil, dropping: Bool = false) {
@@ -88,26 +90,36 @@ struct AppsTile: View {
             WorkHeader(orbitText("Uygulamalar", "Apps"), notice: $list.notice) {
                 HStack(spacing: 10) {
                     if grid.pages > 1 {
-                        WorkPager(page: $list.page, count: grid.pages)
+                        WorkPager(page: turning, count: grid.pages)
                     } else if open > 0 {
                         Text(verbatim: "\(open)" + orbitText(" açık", " running")).workType(12, WorkInk.gray).monospacedDigit().fixedSize()
                     }
                     WorkButton(orbitText("Uygulama ekle", "Add apps"), symbol: "plus", iconOnly: true, size: .regular) { list.choose() }
                 }
             }
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(shown.enumerated()), id: \.element) { slot, path in
-                    let place = grid.frame(slot, of: shown.count)
-                    AppCell(path: path, grid: grid, folder: folder(path, repeated), scale: CGFloat(tile.scale), list: list)
-                        .frame(width: place.width, height: place.height)
-                        .offset(x: place.minX, y: place.minY)
-                        .transition(.opacity)
+            Arriving(ready: true) { run in
+                ZStack(alignment: .topLeading) {
+                    ForEach(Array(shown.enumerated()), id: \.element) { slot, path in
+                        let place = grid.frame(slot, of: shown.count)
+                        AppCell(path: path, grid: grid, folder: folder(path, repeated), scale: CGFloat(tile.scale), list: list)
+                            .frame(width: place.width, height: place.height)
+                            .offset(x: place.minX, y: place.minY)
+                            .workPart(run, slot, of: shown.count)
+                            .transition(PagePassage(way: way))
+                    }
                 }
             }
             .frame(width: AppGrid.room.width, height: AppGrid.room.height, alignment: .topLeading)
-            .animation(still ? nil : .smooth(duration: 0.22), value: apps)
-            .workChange(page)
+            .animation(CardLook.travel(reduced: still), value: apps)
+            .animation(CardLook.travel(reduced: still || NSApp?.currentEvent?.type == .keyDown), value: page)
+            .onChange(of: page, initial: true) { way.side = 0 }
         }
+    }
+    private var turning: Binding<Int> {
+        Binding(get: { list.page }, set: { next in
+            way.side = next < list.page && next > 0 ? -1 : 1
+            list.page = next
+        })
     }
     /// Tells two apps with the same name apart, in the help and when spoken.
     private func folder(_ path: String, _ repeated: Set<String>) -> String? {
@@ -158,7 +170,7 @@ private struct AppCell: View {
         .modifier(FileKeyboard(path: path, list: list))
         .workHover(Binding(get: { over || list.pointed == path }, set: { over = $0 }), inset: 0)
         .workCommands(commands)
-        .animation(still ? nil : .easeOut(duration: 0.12), value: shown)
+        .animation(CardLook.motion(.press, reduced: still), value: shown)
     }
 
     private var icon: some View {
