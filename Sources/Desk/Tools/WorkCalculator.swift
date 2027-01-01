@@ -123,6 +123,8 @@ struct WorkCalculator:View {
     /// The keys and the history are two pages of one card.
     private func changePage() {
         way.side=showTape ? -1:1
+        // A result that has come up already is simply there when the keys come back.
+        rolls=false
         withTransaction(PagePassage.change(still:still,after:NSApp?.currentEvent?.type)) {showTape.toggle()}
     }
 
