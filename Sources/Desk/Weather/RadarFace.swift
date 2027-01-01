@@ -11,6 +11,9 @@ struct RadarFace: View {
     var preview = false
     @State private var chosen: Int?
     @State private var playing = false
+    /// The pointer rests on the picture. The film that it started ends with it.
+    @State private var looking = false
+    @State private var watched = false
     @State private var visible = false
     @State private var over: Int?
     /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
@@ -36,8 +39,8 @@ struct RadarFace: View {
     var body: some View {
         let track = self.track
         if let index = track.shown(chosen) {
-            VStack(spacing: 0) {
-                picture(index)
+            Arriving(ready: true) { run in VStack(spacing: 0) {
+                picture(index).onHover { looking = $0 }.skyPart(run, 0, of: 3)
                 HStack(spacing: 8) {
                     clock(index).frame(maxWidth: .infinity, alignment: .leading)
                     if track.count > 1 {
@@ -45,9 +48,9 @@ struct RadarFace: View {
                         WorkButton(orbitText("Son görüntüye geç", "Go to latest frame"), symbol: "forward.end.fill", iconOnly: true, size: .regular) { select(track.last) }
                             .keyboardRest(index == track.last)
                     }
-                }.frame(height: 32).padding(.top, 6)
-                timeline(index).padding(.top, 2)
-            }
+                }.frame(height: 32).padding(.top, 6).skyPart(run, 1, of: 3)
+                timeline(index).padding(.top, 2).skyPart(run, 2, of: 3)
+            } }
             .frame(width: Self.field.width)
             .background { if !preview { MeterVisibility(visible: $visible) } }
             .onChange(of: visible) { _, seen in if !seen { playing = false } }
@@ -56,6 +59,7 @@ struct RadarFace: View {
             .workHideSensitive { playing = false }
             .onDisappear { playing = false }
             .task(id: playing) { await run() }
+            .task(id: looking) { await look() }
         }
     }
 
@@ -67,7 +71,23 @@ struct RadarFace: View {
     }
     private func select(_ index: Int?) {
         playing = false
+        watched = false
         chosen = index
+    }
+    private var newest: Bool { chosen == nil || chosen == track.last }
+    /// The last hour runs as a film while somebody looks at it. A pointer that only passes by starts nothing, and a
+    /// picture that was chosen stays. Afterwards the newest one is back.
+    private func look() async {
+        guard looking else {
+            if watched { select(nil) }
+            return
+        }
+        guard !preview, !steps, newest, !playing, track.count > 1 else { return }
+        do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+        guard looking, visible, newest, !playing else { return }
+        chosen = track.first
+        watched = true
+        playing = true
     }
     /// Once from the oldest picture, or from this one if it is not the newest. With
     /// less motion every press goes one picture further.
@@ -86,10 +106,13 @@ struct RadarFace: View {
     }
     private func run() async {
         guard playing else { return }
-        while let index = track.shown(chosen), let next = track.after(index) {
-            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+        while let index = track.shown(chosen) {
+            let next = track.after(index)
+            guard next != nil || watched else { break }
+            // The newest picture stays longer before the film begins again.
+            do { try await Task.sleep(for: .milliseconds(next == nil ? 1500 : 500)) } catch { return }
             guard playing else { return }
-            chosen = next
+            chosen = next ?? track.first
         }
         playing = false
     }
@@ -140,14 +163,14 @@ struct RadarFace: View {
         let stamp = time(index), parts = PlaceText.parts(stamp), words = track.relation(index)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                if let before = parts.before { Text(verbatim: before).workType(14, WorkInk.white, .semibold) }
-                Text(verbatim: parts.figures).clockType(28, WorkInk.white, minimum: 1).workReading(stamp)
-                if let after = parts.after { Text(verbatim: after).workType(14, WorkInk.white, .semibold) }
+                if let before = parts.before { Text(verbatim: before).cardText(.label, WorkInk.gray) }
+                RollingDigits(text: parts.figures, height: 28, down: false, still: steps || ring).cardText(.figure, WorkInk.white, minimum: 1)
+                if let after = parts.after { Text(verbatim: after).cardText(.label, WorkInk.gray) }
             }.fixedSize()
             ViewThatFits(in: .horizontal) {
                 Text(verbatim: words.first ?? "")
                 Text(verbatim: words.last ?? "")
-            }.workType(12, WorkInk.gray, minimum: 0.92).monospacedDigit()
+            }.cardText(.note, WorkInk.gray, minimum: 0.92)
         }.accessibilityElement(children: .combine)
     }
 
@@ -155,9 +178,9 @@ struct RadarFace: View {
         let track = self.track
         let bars = HStack(spacing: 4) {
             ForEach(track.steps.indices, id: \.self) { step in
-                bar(step, selected: step == index, available: track.steps[step].available)
+                bar(step, available: track.steps[step].available)
             }
-        }.frame(width: Self.field.width, height: 18)
+        }.frame(width: Self.field.width, height: 18).overlay(alignment: .leading) { mark(index, of: track.steps.count) }
         if preview { bars } else {
             bars.focusable(true, interactions: .edit).focusEffectDisabled().focused($focused).takesKeys($focused)
                 .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
@@ -181,19 +204,32 @@ struct RadarFace: View {
                 .accessibilityAdjustableAction { way in move(way == .increment ? track.after(index) : track.before(index)) }
         }
     }
+    /// The bar of one picture. All of them share the row with gaps of four points.
+    nonisolated static func bar(_ index: Int, of count: Int, in room: CGFloat = 288) -> (x: CGFloat, width: CGFloat) {
+        let width = (room - 4 * CGFloat(max(1, count) - 1)) / CGFloat(max(1, count))
+        return (CGFloat(index) * (width + 4), width)
+    }
+    /// The picture on the card, with the line of every chart. It travels along the hour and may turn back on its way.
+    /// A key moves it at once.
+    private func mark(_ index: Int, of count: Int) -> some View {
+        let place = Self.bar(index, of: count)
+        return Capsule().fill(WorkInk.ice).frame(width: place.width, height: 6).overlay { NowMark().frame(height: 18) }
+            .offset(x: place.x).animation(CardLook.travel(reduced: steps || ring), value: index)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
     /// Keeps the picture at the end of the row and at a gap.
     private func move(_ index: Int?) {
         ring = focused
         if let index { select(index) }
     }
-    @ViewBuilder private func bar(_ step: Int, selected: Bool, available: Bool) -> some View {
+    @ViewBuilder private func bar(_ step: Int, available: Bool) -> some View {
         let shape = Capsule()
         let line = ZStack {
-            if available { shape.fill(selected ? WorkInk.ice : WorkInk.track) }
+            if available { shape.fill(WorkInk.track) }
             else { shape.strokeBorder(WorkInk.track, style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
         }
         .frame(height: available && over == step ? 8 : 6).frame(maxWidth: .infinity).frame(height: 18).contentShape(Rectangle())
-        .animation(steps ? nil : .easeOut(duration: 0.12), value: over == step).workChange(selected)
+        .animation(CardLook.motion(.press, reduced: steps), value: over == step)
         if preview { line }
         else if available {
             line.onTapGesture { select(step) }.onHover { inside in
