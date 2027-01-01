@@ -174,7 +174,6 @@ final class RhythmCard extends JPanel {
     }
     private static String duration(Rhythm.Day day){return day.known()?StudyDay.amount(day.net()):"—";}
     private static String full(Rhythm.Day day){return Ui.date(day.date());}
-    private static String brief(LocalDate day){return Ui.pattern(Ui.monthFirst()?"EEE, MMM d":"d MMM EEE").format(day);}
     /** A month that both days share stands once, on its outer side: 21 – 27 Dec or Dec 21 – 27. */
     static String span(LocalDate first,LocalDate last){
         if(first.getMonth()!=last.getMonth())return Ui.monthDay(first)+" – "+Ui.monthDay(last);
@@ -224,13 +223,10 @@ final class RhythmCard extends JPanel {
                 return;
             }
             date=put(text("",13,true,SUB),"date",LEFT,13,0,HIGH);
-            today=put(button("Bugün",()->{
+            today=put(Tools.today(()->{
                 boolean keys=EventQueue.getCurrentEvent() instanceof KeyEvent;
                 choose(week.now(),keys);if(hourly)focus("hours");else plot.focus(keys);
             }),"today",0,13,0,HIGH);
-            Tools.sign(today,"Geri al",11).setText(Ui.t("Bugün"));today.setIconTextGap(4);today.setFont(face(12,true));today.setBorder(null);
-            today.setForeground(ACCENT);today.setBackground(new Color(ACCENT.getRed(),ACCENT.getGreen(),ACCENT.getBlue(),34));
-            today.inset=4;today.getAccessibleContext().setAccessibleName(Ui.t("Bugüne dön"));
             net=put(new Runs(true),"net",LEFT,35,ring.getX()-LEFT-6,38);
             detail=put(text("",12,false,SUB),"detail",LEFT,71,ring.getX()-LEFT-4,18);
             // The ring does the same for the keyboard.
@@ -260,11 +256,11 @@ final class RhythmCard extends JPanel {
         }
         void show(){
             var day=chosen();boolean present=day.date().equals(week.now()),coming=week.coming(day);
-            date.setText((present?Ui.t("Bugün")+" · ":"")+brief(day.date()));
+            date.setText((present?Ui.t("Bugün")+" · ":"")+Ui.shortDate(day.date()));
             // In one week the way back stands still, whatever the length of a date.
-            int wide=week.days().stream().mapToInt(each->date.getFontMetrics(date.getFont()).stringWidth(brief(each.date()))).max().orElse(0);
+            int wide=week.days().stream().mapToInt(each->date.getFontMetrics(date.getFont()).stringWidth(Ui.shortDate(each.date()))).max().orElse(0);
             date.setSize(present?ring.getX()-LEFT-4:wide+6,HIGH);
-            today.setVisible(!present);today.setBounds(LEFT+wide+10,13,today.getFontMetrics(today.getFont()).stringWidth(today.getText())+33,HIGH);
+            today.setVisible(!present);today.setBounds(LEFT+wide+10,13,today.getPreferredSize().width,HIGH);
             var figures=new ArrayList<Run>();
             // Its units step back, so the figures read at a glance.
             Color strong=day.net()>0?FG:SUB;

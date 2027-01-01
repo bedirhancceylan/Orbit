@@ -33,8 +33,14 @@ public final class CardStateTest {
     private static void calendar(){
         at("2026-02-27T10:00:00");var card=card("calendar");
         for(String[] step:new String[][]{{"RIGHT","28 Şubat"},{"RIGHT","1 Mart"},{"DOWN","8 Mart"},{"UP","1 Mart"},{"LEFT","28 Şubat"}}){key(card,step[0]);Cards.layout(card);check(shows(card,step[1]),step[0]+" goes to "+step[1]);}
+        // The way back is there on every other day, and the arrows stay where they are.
+        var before=find(card,JButton.class,"Önceki ay");var after=find(card,JButton.class,"Sonraki ay");var back=find(card,JButton.class,"Bugüne dön");
+        var place=places(card,before,after);check(back.isVisible(),"a way back");
+        for(int i=0;i<12;i++){(i<7?before:after).doClick(0);Cards.layout(card);check(places(card,before,after).equals(place),"the arrows moved "+i);check(CardWordsTest.look("calendar","used",new Cards.Surface(card,0)).faults().isEmpty(),"words "+i);}
+        back.doClick(0);Cards.layout(card);check(!back.isVisible()&&shows(card,"27 Şubat")&&places(card,before,after).equals(place),"back on today");
         Tools.dispose(card);
     }
+    private static List<Point> places(JComponent card,JComponent... parts){return Arrays.stream(parts).map(part->SwingUtilities.convertPoint(part,0,0,card)).toList();}
     private static void moon(){
         at("2027-01-05T23:59:59");var card=card("moon");
         find(card,JButton.class,"Yarın ›").doClick(0);find(card,JButton.class,"Yarın ›").doClick(0);
