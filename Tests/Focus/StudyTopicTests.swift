@@ -6,7 +6,7 @@ final class StudyTopicTests: XCTestCase {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         OrbitLanguage.english = true
-        XCTAssertEqual([0, 0.5, 45, 60, 3420, 3600, 5700].map { StudyTime.short($0) }, ["0 sec", "<1 sec", "45 sec", "1m", "57m", "1h", "1h 35m"])
+        XCTAssertEqual([0, 0.5, 45, 60, 3420, 3600, 5700].map { StudyTime.short($0) }, ["0 s", "<1 s", "45 s", "1m", "57m", "1h", "1h 35m"])
         OrbitLanguage.english = false
         XCTAssertEqual([45, 3420, 3600, 5700].map { StudyTime.short($0) }, ["45 sn", "57 dk", "1 saat", "1 sa 35 dk"])
     }

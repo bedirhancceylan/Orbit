@@ -40,11 +40,11 @@ extension Desktop {
 enum StudyTime {
     static func subsecond(_ seconds:Double)->Bool {seconds>0 && seconds<1}
     static func text(_ seconds:Double,exact:Bool=false) -> String {
-        if subsecond(seconds) {return orbitText("<1 sn","<1 sec")}
+        if subsecond(seconds) {return orbitText("<1 sn","<1 s")}
         let s=max(0,Int(seconds.rounded(.down)))
         if exact {return String(format:"%d:%02d:%02d",s/3600,s/60%60,s%60)}
         if s>=60 {return OrbitFormat.current.duration(minutes:s/60)}
-        return "\(s) "+orbitText("sn","sec")
+        return "\(s) "+orbitText("sn","s")
     }
     static func spoken(_ seconds:Double,exact:Bool=false)->String {
         subsecond(seconds) ? orbitText("Bir saniyeden az","Less than one second"):text(seconds,exact:exact)
@@ -57,9 +57,9 @@ enum StudyTime {
     }
     /// The figures and their units apart, for one large number.
     static func figures(_ seconds:Double)->[(figure:String,unit:String)] {
-        if subsecond(seconds) {return [("<1",orbitText("sn","sec"))]}
+        if subsecond(seconds) {return [("<1",orbitText("sn","s"))]}
         let s=max(0,Int(seconds.rounded(.down)))
-        if s>0,s<60 {return [(String(s),orbitText("sn","sec"))]}
+        if s>0,s<60 {return [(String(s),orbitText("sn","s"))]}
         let hours=s/3600,minutes=s/60%60
         return (hours>0 ? [(String(hours),orbitText("sa","h"))]:[])+(minutes>0 || hours==0 ? [(String(minutes),orbitText("dk","min"))]:[])
     }

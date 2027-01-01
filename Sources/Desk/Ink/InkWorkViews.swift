@@ -328,7 +328,7 @@ struct InkDayView:View {
     private func total(_ value:Double,_ size:CGFloat)->Text {
         let seconds=Int(value)
         let number=Font.system(size:size,weight:.semibold).monospacedDigit(),unit=Font.system(size:size*0.58,weight:.medium)
-        if seconds<60 {return Text(StudyTime.subsecond(value) ? "<1":String(seconds)).font(number)+Text(orbitText(" sn"," sec")).font(unit)}
+        if seconds<60 {return Text(StudyTime.subsecond(value) ? "<1":String(seconds)).font(number)+Text(orbitText(" sn"," s")).font(unit)}
         var result=Text("")
         if seconds>=3600 {result=Text("\(seconds/3600)").font(number)+Text(orbitText(" sa "," h ")).font(unit)}
         return result+Text("\(seconds/60%60)").font(number)+Text(orbitText(" dk"," min")).font(unit)

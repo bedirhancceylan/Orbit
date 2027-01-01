@@ -11,13 +11,13 @@ final class StudyPresentationTests:XCTestCase {
         defer {OrbitLanguage.snapshot=previous}
         for english in [false,true] {
             OrbitLanguage.english=english
-            XCTAssertEqual(StudyTime.text(0),english ? "0 sec":"0 sn")
-            XCTAssertEqual(StudyTime.text(0.4),english ? "<1 sec":"<1 sn")
-            XCTAssertEqual(StudyTime.text(0.99,exact:true),english ? "<1 sec":"<1 sn")
+            XCTAssertEqual(StudyTime.text(0),english ? "0 s":"0 sn")
+            XCTAssertEqual(StudyTime.text(0.4),english ? "<1 s":"<1 sn")
+            XCTAssertEqual(StudyTime.text(0.99,exact:true),english ? "<1 s":"<1 sn")
             XCTAssertEqual(StudyTime.spoken(0.4),english ? "Less than one second":"Bir saniyeden az")
             XCTAssertEqual(StudyTime.input(0.4),"")
             XCTAssertNil(DurationText.parse(StudyTime.input(0.4)))
-            XCTAssertEqual(StudyTime.text(1),english ? "1 sec":"1 sn")
+            XCTAssertEqual(StudyTime.text(1),english ? "1 s":"1 sn")
             XCTAssertEqual(StudyTime.text(61.25),english ? "1 min":"1 dk")
             XCTAssertEqual(StudyTime.text(61.25,exact:true),"0:01:01")
         }
@@ -30,11 +30,11 @@ final class StudyPresentationTests:XCTestCase {
         let day=InkDay(at:start+5,calendar:calendar,study:[a,b],all:[])
         XCTAssertEqual(day.studySeconds,1.3,accuracy:0.000001)
         XCTAssertEqual(day.counterSeconds,day.studySeconds)
-        XCTAssertEqual(StudyTime.text(day.studySeconds),orbitText("1 sn","1 sec"))
+        XCTAssertEqual(StudyTime.text(day.studySeconds),orbitText("1 sn","1 s"))
         let overlap=InkDay(at:start+5,calendar:calendar,study:[a,c],all:[a])
         XCTAssertEqual(overlap.studySeconds,0.7,accuracy:0.000001)
         XCTAssertEqual(overlap.counterSeconds,overlap.studySeconds)
-        XCTAssertEqual(StudyTime.text(overlap.counterSeconds),orbitText("<1 sn","<1 sec"))
+        XCTAssertEqual(StudyTime.text(overlap.counterSeconds),orbitText("<1 sn","<1 s"))
         let mixed=InkDay(at:start+5,calendar:calendar,study:[a],all:[b])
         XCTAssertEqual(mixed.studySeconds,0.6,accuracy:0.000001)
         XCTAssertEqual(mixed.counterSeconds,1.3,accuracy:0.000001)
@@ -59,7 +59,7 @@ final class StudyPresentationTests:XCTestCase {
                 for date in [midnight-1,midnight] {
                     let seconds=try XCTUnwrap(store.day(date)["A"])
                     XCTAssertEqual(seconds,0.4,accuracy:0.000001)
-                    XCTAssertEqual(StudyTime.text(seconds),orbitText("<1 sn","<1 sec"))
+                    XCTAssertEqual(StudyTime.text(seconds),orbitText("<1 sn","<1 s"))
                 }
                 let day=InkDay(at:store.now(),calendar:calendar,study:row.spans,all:row.spans)
                 XCTAssertEqual(day.counterSeconds,0.4,accuracy:0.000001)

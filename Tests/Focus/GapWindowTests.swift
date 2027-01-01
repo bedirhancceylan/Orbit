@@ -1073,7 +1073,7 @@ extension GapWindowTests {
         XCTAssertEqual(result.seconds,4)
         XCTAssertEqual(result.ended,stop)
         XCTAssertEqual(result.selectedEnd,s.time.base+1500)
-        XCTAssertEqual(result.title,orbitText("4 sn odak","4 sec focus"))
+        XCTAssertEqual(result.title,orbitText("4 sn odak","4 s focus"))
         XCTAssertEqual(result.goalLabel,orbitText("Hedef 25 dk","Goal 25 min"))
         XCTAssertEqual(GapOutcome(entry:row,run:nil)?.goalLabel,"")
         XCTAssertEqual(s.desk.focus.archive.completedCount,1)
@@ -1084,8 +1084,8 @@ extension GapWindowTests {
     }
 
     @MainActor func testB22ZeroAndFractionalSecondsInTheArchive() async throws {
-        let samples:[(Double,String)]=[(0,""),(0.4,orbitText("<1 sn","<1 sec")),
-            (1,orbitText("1 sn","1 sec")),(59.99,orbitText("59 sn","59 sec")),
+        let samples:[(Double,String)]=[(0,""),(0.4,orbitText("<1 sn","<1 s")),
+            (1,orbitText("1 sn","1 s")),(59.99,orbitText("59 sn","59 s")),
             (60,orbitText("1 dk","1 min")),(61,orbitText("1 dk","1 min"))]
         for (elapsed,value) in samples {
             let s=Scenario()
@@ -1112,7 +1112,7 @@ extension GapWindowTests {
             XCTAssertEqual(result.seconds,elapsed,accuracy:0.00001)
             XCTAssertEqual(result.title,value+orbitText(" odak"," focus"))
             if elapsed==61 {
-                XCTAssertTrue(result.details(twelveHour:false).joined().contains(orbitText("1 dk 1 sn","1 min 1 sec")))
+                XCTAssertTrue(result.details(twelveHour:false).joined().contains(orbitText("1 dk 1 sn","1 min 1 s")))
             }
         }
     }
@@ -1130,7 +1130,7 @@ extension GapWindowTests {
         let row=try XCTUnwrap(s.desk.focus.gapEntry(s.tile))
         let result=try XCTUnwrap(GapOutcome(entry:row,run:s.tile.gapRun))
         XCTAssertEqual(result.seconds,4.2,accuracy:0.00001)
-        XCTAssertEqual(result.title,orbitText("4 sn odak","4 sec focus"))
+        XCTAssertEqual(result.title,orbitText("4 sn odak","4 s focus"))
         XCTAssertEqual(result.intervals.count,2)
         XCTAssertEqual(result.intervals.last?.start,result.intervals.first.map{$0.end+65})
         XCTAssertEqual(result.details(twelveHour:false).count,3)

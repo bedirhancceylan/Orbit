@@ -120,7 +120,7 @@ final class StudyWeekChartTests: XCTestCase {
             OrbitLanguage.english = english
             func value(_ item: StudyColumn) -> String { StudyWeekChart.spoken(item, today: page.today) }
             XCTAssertTrue(value(partial).contains(english ? "incomplete history" : "eksik geçmiş"))
-            XCTAssertTrue(value(zero).contains(english ? "All timers 0 sec" : "Tüm sayaçlar 0 sn"))
+            XCTAssertTrue(value(zero).contains(english ? "All timers 0 s" : "Tüm sayaçlar 0 sn"))
             XCTAssertTrue(value(reset).contains(english ? "Reset on this card" : "kartta sıfırlandı"))
             var during = reset
             during.resetUntil = day(2) + 14.5 * 3600
@@ -201,7 +201,7 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual([false, true].map { StudyWeekCard.missing(progress, over: $0) }, ["1 h 30 min to your goal", "1 h 30 min short of your goal"])
     }
 
-    /// The large number of the card. An empty day has minutes too, never "0 sec".
+    /// The large number of the card. An empty day has minutes too, never "0 s".
     func testTheLargeFigureKeepsItsUnitsApart() {
         let old = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = old }

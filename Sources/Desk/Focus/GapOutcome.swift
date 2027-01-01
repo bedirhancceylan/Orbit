@@ -31,10 +31,10 @@ struct GapOutcome {
     static func amount(_ seconds:Double,precise:Bool=false) -> String {
         guard seconds.isFinite,seconds>0,seconds<Double(Int.max) else {return ""}
         let whole=Int(seconds)
-        if whole==0 {return orbitText("<1 sn","<1 sec")}
-        if whole<60 {return orbitText("\(whole) sn","\(whole) sec")}
+        if whole==0 {return orbitText("<1 sn","<1 s")}
+        if whole<60 {return orbitText("\(whole) sn","\(whole) s")}
         let minutes=OrbitFormat.current.minutes(whole/60),tail=whole%60
-        if precise && tail>0 {return minutes+orbitText(" \(tail) sn"," \(tail) sec")}
+        if precise && tail>0 {return minutes+orbitText(" \(tail) sn"," \(tail) s")}
         return minutes
     }
 
