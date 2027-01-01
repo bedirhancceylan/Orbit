@@ -48,6 +48,9 @@ struct ShelfTile: View {
     /// Counts the times that somebody asked for a check, and the ones that got their answer.
     @State private var asked = 0
     @State private var answered = 0
+    /// The last time that somebody asked and heard what there is to say.
+    @State private var told = 0
+    @State private var look = ShelfLook()
     /// The first look takes long enough to say so.
     @State private var slow = false
     @State private var editing = false
@@ -203,13 +206,15 @@ struct ShelfTile: View {
     private func watch(_ key: Key) async {
         guard key.visible, !key.files.isEmpty else { return }
         while !Task.isCancelled {
-            let known = facts, wanted = key.asked != answered
-            let fresh = await Task.detached(priority: .utility) { ShelfFacts.read(key.files, known: known, atHand: key.near || wanted, given: key.given) }.value
+            let wanted = key.asked != answered
+            let (fresh, complete) = await look.facts(key.files, known: facts, atHand: key.near || wanted, given: key.given)
             guard !Task.isCancelled else { return }
             // The same answer again draws nothing.
             if fresh != facts { facts = fresh }
-            if wanted {
-                answered = key.asked
+            // While a disk does not answer, the files behind it still wait for the check that was asked for.
+            if wanted, complete { answered = key.asked }
+            if wanted, told != key.asked {
+                told = key.asked
                 let verdict = tile.shelfRules.flatMap { ShelfVerdict($0, key.files.map { fresh[$0] }) }
                 if let verdict { AccessibilityNotification.Announcement(verdict.title).post() }
             }
