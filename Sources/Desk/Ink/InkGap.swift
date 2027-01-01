@@ -216,7 +216,7 @@ private struct GapSourceObserver:View {
                 if key != nil {session.refresh(tile,force:true)}
                 if visible {changed()}
             }
-            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+            .onReceive(NotificationCenter.default.orbitVisits){_ in
                 if key != nil {session.refresh(tile)}
                 if visible {changed()}
             }

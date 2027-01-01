@@ -5,6 +5,16 @@ final class WorkCalculationTests:XCTestCase {
     private let tr=OrbitFormat(choice:.turkish)
     private let en=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
 
+    func testTypedCharactersStandForTheKeysOfTheCard() throws {
+        for (format,decimal) in [(tr,","),(en,".")] {
+            let typed="12*3,5/2-4+1".map {WorkMath.key(for:$0,decimal:decimal)}
+            XCTAssertEqual(typed.compactMap{$0}.joined(),"12×3\(decimal)5÷2−4+1")
+            XCTAssertEqual(try WorkMath.evaluate(typed.compactMap{$0}.joined(),format:format),18,accuracy:1e-9)
+        }
+        XCTAssertEqual(["\r","\u{3}","=","\u{7F}"].map {WorkMath.key(for:$0,decimal:".")},["=","=","=","⌫"])
+        for other in ["a"," ","\t","\u{1B}","\u{F702}"] as [Character] {XCTAssertNil(WorkMath.key(for:other,decimal:"."))}
+    }
+
     func testPercentFollowsExpressionStructure() throws {
         let examples:[(String,Double)]=[
             ("200 + 10%",220),("200 − 10%",180),("200 × 10%",20),("200 ÷ 10%",2000),

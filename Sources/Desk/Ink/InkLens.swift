@@ -334,6 +334,7 @@ struct InkLens:View {
         picker=panel
         panel.allowedContentTypes=[.pdf,.image];panel.canChooseDirectories=false
         panel.allowsMultipleSelection=false
+        DeskPanel.askForKeys()
         panel.begin {response in
             guard token==revision,picker===panel else{return}
             picker=nil

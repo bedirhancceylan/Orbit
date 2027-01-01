@@ -7,6 +7,8 @@ keys.py prove TAG       one minute with a published release: do clicks and keys 
 keys.py try APP [NAME]  the same ways as a check, then every card, or only the ones whose name begins with NAME
 
 Two things are told apart: who gets the keys (a letter lands in TextEdit or it does not) and which control is marked.
+With keyboard navigation every click on a card brings them. Without it they stay in TextEdit, unless the click is on a
+text, a chart or the calculator. A move and Esc give them back in both cases.
 
 Writes results.md, results.tsv, steps.log and a picture after every check to $ORBIT_MEASURE.
 Ends with an error if something differs, but only after the last card."""
@@ -331,6 +333,16 @@ class Card:
     def click(self, x, y):
         tool("click", x, y, self.box[0] - 90, self.box[1] + self.box[3] // 2)
 
+    def leave(self, step, check=True, times=1):
+        """Esc, as often as something on the card has a use for it and once more. Then TextEdit has the keys again."""
+        for _ in range(times):
+            self.press(ESCAPE)
+            time.sleep(0.5)
+        row, ring, back = self.focus(), self.ring(), self.typist.hears()
+        self.table.add(self.name, step, "keys in TextEdit, nothing marked" if check else "–",
+                       f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}{', a ring' if ring else ''}",
+                       back and not words(row) and not ring if check else None)
+
     def press(self, code, shift=False):
         tool("tap", code, *(["shift"] if shift else []))
 
@@ -463,10 +475,8 @@ def ways(card, navigation_on, check):
     """Every way to a card that a person may try, and what Tab, Space and Esc do after it."""
     kind, typist = "navigation on" if navigation_on else "navigation off", card.typist
 
-    def told(step, expected, found, ok, open_=False):
-        # Without keyboard navigation nothing is expected, the finding is only written down. Nor while it is still open what is right.
-        counts = check and navigation_on and not open_
-        card.table.add(card.name, f"{kind}: {step}", expected if counts else "–", found, ok if counts else None)
+    def told(step, expected, found, ok):
+        card.table.add(card.name, f"{kind}: {step}", expected if check else "–", found, ok if check else None)
     card.open(layout("stopwatch"), ready=START)
     typist.front()
     row = card.focus()
@@ -475,6 +485,7 @@ def ways(card, navigation_on, check):
         typist.front()
         if not typist.hears():
             raise Stop("a click into TextEdit does not bring the keys back to it")
+        before = buttons(card, [START, PAUSE, RESUME])
         if name == "a button":
             button = card.find(f"{START}|{PAUSE}|{RESUME}", ("AXButton",))
             place = (button["x"] + button["w"] // 2, button["y"] + button["h"] // 2) if button else None
@@ -484,49 +495,134 @@ def ways(card, navigation_on, check):
             raise Stop("the stopwatch has no button")
         card.click(*place)
         time.sleep(0.4)
-        first = card.focus()
+        first, ring, pressed = card.focus(), card.ring(), buttons(card, [START, PAUSE, RESUME])
         gone = not typist.hears()
-        card.press(TAB)
-        time.sleep(0.25)
-        second, before = card.focus(), buttons(card, [START, PAUSE, RESUME])
-        card.press(SPACE)
-        time.sleep(0.4)
-        works = buttons(card, [START, PAUSE, RESUME]) != before
-        told(f"click on {name}", "keys in the card, nothing marked, Tab marks a control, Space presses it",
-             f"keys {'in the card' if gone else 'in TextEdit'}, marked {words(first) or 'nothing'}, after Tab {words(second) or 'nothing'}, Space {'works' if works else 'does nothing'}"
-             f" (accessibility calls the card key: {first.get('key')})", gone and not words(first) and words(second) and works)
+        keys = f"keys {'in the card' if gone else 'in TextEdit'}, marked {words(first) or 'nothing'}{', a ring' if ring else ''}"
+        if navigation_on or gone:
+            card.press(TAB)
+            time.sleep(0.25)
+            second = card.focus()
+            card.press(SPACE)
+            time.sleep(0.4)
+            works = buttons(card, [START, PAUSE, RESUME]) != pressed
+            keys += f", after Tab {words(second) or 'nothing'}, Space {'works' if works else 'does nothing'}"
+        if navigation_on:
+            told(f"click on {name}", "keys in the card, nothing marked, Tab marks a control, Space presses it", keys,
+                 gone and not words(first) and not ring and words(second) and works)
+        else:
+            hit = name != "a button" or pressed != before
+            told(f"click on {name}", "keys in TextEdit, nothing marked" + (", the button is pressed" if name == "a button" else ""),
+                 keys + ("" if hit else ", but the button did nothing"), not gone and not ring and hit)
         card.picture(f"{kind} {name}")
-    card.press(ESCAPE)
-    time.sleep(0.4)
-    row, back = card.focus(), typist.hears()
-    told("Esc", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row), open_=True)
-    card.click(*card.empty())
-    card.press(TAB)
+    if navigation_on:
+        card.leave(f"{kind}: Esc", check)
+        card.click(*card.empty())
+        card.press(TAB)
+        typist.front()
+        row, back = card.focus(), typist.hears()
+        told("click into TextEdit after Tab", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row))
     typist.front()
-    row, back = card.focus(), typist.hears()
-    told("click into TextEdit after Tab", "keys in TextEdit, nothing marked", f"keys {'in TextEdit' if back else 'not in TextEdit'}, marked {words(row) or 'nothing'}", back and not words(row))
     x, y = card.empty()
     tool("drag", x, y, x + 70, y + 20)
     time.sleep(0.6)
-    back = typist.hears()
-    told("the card was moved", "keys in TextEdit", "keys in TextEdit" if back else "keys not in TextEdit", back, open_=True)
+    back, seen = typist.hears(), tool("card", card.process)
+    moved = seen.get("x", card.box[0]) - card.box[0]
+    told("the card was moved", "keys in TextEdit", f"keys {'in TextEdit' if back else 'not in TextEdit'}, moved by {moved}", back and moved > 20)
 
 
-def field(card, navigation_on):
-    """Typing into a card after a click on its plus, only written down."""
+def typing(card, navigation_on, check):
+    """Where the keys go that somebody types before and after work on a card."""
+    kind, typist = "navigation on" if navigation_on else "navigation off", card.typist
+
+    def told(step, expected, found, ok):
+        card.table.add(card.name, f"{kind}: {step}", expected if check else "–", found, ok if check else None)
+
+    def middle(row, what):
+        if not row:
+            raise Stop(f"{what} is not on the card")
+        return row["x"] + row["w"] // 2, row["y"] + row["h"] // 2
+
+    def leaked(before):
+        now = typist.text()
+        return now[len(before):] if now.startswith(before) else now
+    # Somebody writes, starts the stopwatch with the mouse and writes on.
+    if not navigation_on:
+        card.open(layout("stopwatch"), ready=START)
+        typist.front()
+        before = typist.text()
+        tool("type", "kalem")
+        card.click(*middle(card.find(START, ("AXButton",)), "Başlat"))
+        tool("type", "defter")
+        time.sleep(0.4)
+        got, runs = leaked(before), buttons(card, [START, PAUSE, RESUME])
+        told("letters, a click on a button, more letters", "kalemdefter in TextEdit, the stopwatch runs", f"“{got}”, {runs}", got == "kalemdefter" and card.find(PAUSE) is not None)
+    # The plus of a list opens a line to type in.
     card.open(layout("reading", options={"workItems": json.dumps(LINKS)}), ready=ADD_LINK)
-    card.typist.front()
-    row, before = card.find(ADD_LINK, ("AXButton",)), card.typist.text()
-    if not row:
-        raise Stop("no plus on the reading list")
-    card.click(row["x"] + row["w"] // 2, row["y"] + row["h"] // 2)
+    typist.front()
+    before = typist.text()
+    card.click(*middle(card.find(ADD_LINK, ("AXButton",)), "the plus"))
     time.sleep(0.6)
     tool("type", "https")
     time.sleep(0.4)
-    typed = next((words(row) for row in card.list() if row["role"] == "AXTextField"), "no field")
-    leaked = card.typist.text()[len(before):]
-    card.table.add(card.name, f"navigation {'on' if navigation_on else 'off'}: typing after a click on the plus", "–", f"field “{typed[:40]}”, TextEdit got “{leaked}”", None)
-    card.picture("field")
+    typed, got = next((words(row) for row in card.list() if row["role"] == "AXTextField"), "no field"), leaked(before)
+    told("typing after a click on the plus", "https in the field, nothing in TextEdit", f"field “{typed[:40]}”, TextEdit got “{got}”", "https" in typed and not got)
+    card.picture(f"{kind} field")
+    card.leave(f"{kind}: Esc closes the line, Esc again leaves the card", check, times=2)
+    # The calculator goes on with the keys after a click on its own.
+    card.open(layout("calculator"), ready="^=$")
+    typist.front()
+    before = typist.text()
+    card.click(*middle(card.find("^7$", ("AXButton",)), "the 7"))
+    time.sleep(0.4)
+    tool("type", "+5")
+    card.press(RETURN)
+    sum_ = card.wait(lambda: card.find("^12$", ("AXStaticText",)), 2)
+    got = leaked(before)
+    fields = " ¦ ".join(words(row) for row in card.list() if row["role"] in ("AXTextField", "AXStaticText"))
+    told("7 with the mouse, then +5 and Return", "12 on the card, nothing in TextEdit", f"{'12' if sum_ else 'no 12'} on the card ({fields[:80]}), TextEdit got “{got}”", sum_ and not got)
+    card.picture(f"{kind} calculator")
+    card.leave(f"{kind}: Esc on the calculator", check)
+    typist.front()
+    before = typist.text()
+    card.click(*card.empty())
+    time.sleep(0.4)
+    tool("type", "8")
+    card.press(RETURN)
+    eight = card.wait(lambda: card.find("^8$", ("AXStaticText",)), 2)
+    got = leaked(before)
+    told("a quiet place of the calculator, then 8 and Return", "8 on the card, nothing in TextEdit", f"{'8' if eight else 'no 8'} on the card, TextEdit got “{got}”", eight and not got)
+    # A day of the study chart, and the arrows from there.
+    card.open(layout("clock", 27, INK, sessions=[(day(2) + 2 * 86400 + 36000, 50, "CS 301"), (day(1) + 3 * 86400 + 36000, 35, "CS 310")]), ready=BACK)
+    card.click(*middle(card.find(BACK, ("AXButton",)), "‹"))
+    time.sleep(0.8)
+    # The seven days are the only narrow buttons as high as the chart.
+    days = sorted((row for row in card.list() if row["role"] == "AXButton" and row["h"] > 100 and row["w"] < 50), key=lambda row: row["x"])
+    if len(days) != 7:
+        raise Stop(f"{len(days)} days in the study chart")
+    typist.front()
+    card.click(*middle(days[2], "the third day"))
+    time.sleep(0.5)
+    first = card.focus()
+    card.press(RIGHT)
+    time.sleep(0.5)
+    second, names = card.focus(), [words(row).split(" | ")[0] for row in days]
+    card.picture(f"{kind} study chart")
+    gone = not typist.hears()
+    told("a day of the study chart, then →", f"{names[2]}, then {names[3]}, keys in the card", f"{words(first)[:40] or 'nothing'}, then {words(second)[:40] or 'nothing'}, keys {'in the card' if gone else 'in TextEdit'}",
+         gone and words(first).startswith(names[2]) and words(second).startswith(names[3]))
+    card.leave(f"{kind}: Esc on the study chart", check)
+    # A popover closes with Esc, and only the next Esc leaves the card.
+    typist.front()
+    windows = lambda: len(tool("card", card.process).get("others") or [])
+    alone = windows()
+    card.click(*middle(card.find(GOAL, ("AXButton",)), "the goal"))
+    came = card.wait(lambda: windows() > alone, 3)
+    time.sleep(0.5)
+    card.picture(f"{kind} popover", whole=True)
+    card.press(ESCAPE)
+    left = card.wait(lambda: windows() <= alone, 3)
+    told("the goal opens, Esc closes it", "opens and closes", f"{'opens' if came else 'does not open'}, {'closes' if left else 'stays'}", came and left)
+    card.leave(f"{kind}: one more Esc", check)
 
 
 START, PAUSE, RESUME, RESET = "^(Başlat|Start)$", "^(Duraklat|Pause)$", "^(Sürdür|Resume)$", "^(Sıfırla|Reset)$"
@@ -729,7 +825,7 @@ def prove(tag, table, out):
     for on in (True, False):
         navigation(on)
         go("ways", lambda card: ways(card, on, check=False), table, out, typist)
-    go("ways", lambda card: field(card, False), table, out, typist)
+    go("typing", lambda card: typing(card, False, check=False), table, out, typist)
 
 
 def main(words_):
@@ -760,7 +856,7 @@ def main(words_):
             wanted = words_[2] if len(words_) > 2 else ""
             if "ways".startswith(wanted):
                 go("ways", lambda card: ways(card, True, check=True), table, out, typist)
-                go("ways", lambda card: field(card, True), table, out, typist)
+                go("typing", lambda card: typing(card, True, check=True), table, out, typist)
             for name, work in CARDS:
                 if name.startswith(wanted):
                     go(name, work, table, out, typist, look=True)
@@ -768,7 +864,7 @@ def main(words_):
                 off = navigation(False)
                 table.add("the Mac", "keyboard navigation for the mouse", "off", "off" if off else "on", off)
                 go("ways", lambda card: ways(card, False, check=True), table, out, typist)
-                go("ways", lambda card: field(card, False), table, out, typist)
+                go("typing", lambda card: typing(card, False, check=True), table, out, typist)
                 go("mouse", mouse, table, out)
     finally:
         run("pkill", "-x", "Orbit")

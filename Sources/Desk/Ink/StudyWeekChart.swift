@@ -265,7 +265,7 @@ struct StudyWeekChart: View {
         // Keep the native drag-exclusion marker behind the SwiftUI surface;
         // ImageRenderer cannot draw an NSViewRepresentable over the graph.
         .background(Color.rgb(0x090A0D))
-        .widgetInput()
+        .widgetInput().takesKeys()
         .environment(\.layoutDirection, .leftToRight)
         .onChange(of: scale, initial: true) { _, current in prior = current }
         // AppKit initially offers the first editable view. Enter the week
