@@ -60,6 +60,7 @@ final class DeviceCardTests: XCTestCase {
             OrbitLanguage.english = english
             let data = SystemPreview.sample
             CardMotionTests.check(try CardMotionTests.ink(tool(.ports, data)), "ports \(english)")
+            CardMotionTests.check(try CardMotionTests.ink(tool(.timeMachine, data)), "backup \(english)")
             let size = WidgetSize.square
             CardMotionTests.check(try CardMotionTests.ink(panel(SensorDevices(data: data, compact: true), size), size.size), "devices \(english)", size.size)
         }
