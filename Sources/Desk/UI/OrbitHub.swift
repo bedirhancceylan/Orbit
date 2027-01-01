@@ -69,11 +69,11 @@ private struct ProfileEditor:View {
             })){
                 ForEach(NSScreen.screens,id:\.displayKey){screen in Text(screen.localizedName).tag(screen.displayKey)}
             }
-            Picker(orbitText("Görünüm","Style"),selection:Binding(get:{desk.current.style},set:{desk.board.current.style=$0;desk.refreshDefaults()})){
+            Picker(orbitText("Görünüm","Style"),selection:Binding(get:{desk.current.style},set:{value in desk.changeDefaults{desk.board.current.style=value}})){
                 Text(orbitText("Genel","Default")).tag(Finish?.none)
                 ForEach(Finish.surfaces,id:\.self){Text($0.surfaceName).tag(Optional($0))}
             }
-            Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{desk.current.scale},set:{desk.board.current.scale=$0;desk.refreshDefaults()})){
+            Picker(orbitText("Ölçek","Scale"),selection:Binding(get:{desk.current.scale},set:{value in desk.changeDefaults{desk.board.current.scale=value}})){
                 Text(orbitText("Genel","Default")).tag(Double?.none)
                 ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag(Optional($0))}
             }
