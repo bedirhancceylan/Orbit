@@ -29,6 +29,11 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.returns(front:8,own:8),"The catalog of Orbit is in front")
         XCTAssertFalse(DeskKeys.returns(front:nil,own:8))
     }
+    func testWhatOpensLateLeavesTheKeysToSomebodyWhoTypes() {
+        XCTAssertFalse(DeskKeys.late(press:0.1,key:4),"The press on the card came last")
+        XCTAssertTrue(DeskKeys.late(press:8,key:0.5),"Somebody types in another app by now")
+        XCTAssertTrue(DeskKeys.late(press:.infinity,key:4),"Nobody has pressed this card")
+    }
     func testEscapeTakesOneStepAtATime() {
         for navigation in [false,true] {
             for typing in [false,true] {
@@ -58,8 +63,9 @@ final class DeskKeysTests:XCTestCase {
     private var returned=0
     @MainActor private func card(navigation:Bool=true,front other:Int32 = -1,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
-        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)
-        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)=before}
+        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)
+        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)=before}
+        DeskPanel.sinceKey={.infinity}
         DeskPanel.navigation={navigation}
         returned=0
         DeskPanel.front={other}
@@ -222,6 +228,19 @@ final class DeskKeysTests:XCTestCase {
             RunLoop.main.run(until:Date()+0.1)
             XCTAssertNil(desk.cardPanel)
             XCTAssertEqual(returned,1)
+        }
+    }
+    @MainActor func testAQuestionThatComesLateTakesNoKeys() throws {
+        try card(navigation:false) {first,_ in
+            try click(first)
+            DeskPanel.sinceKey={0}
+            RunLoop.main.run(until:Date()+0.05)
+            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
+            DeskPanel.askForKeys()
+            XCTAssertFalse(first.isKeyWindow,"The letters go on into the app in front")
+            DeskPanel.sinceKey={.infinity}
+            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
+            guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
         }
     }
     @MainActor func testTheFirstClickAfterAnotherAppReadsTheCardsAgain() {
