@@ -22,7 +22,7 @@ Orbit [Codex App Server](https://learn.chatgpt.com/docs/app-server) ile yerel bi
 
 Tarayıcıda `persist_failed` veya `A default keychain could not be found` gördüysen güncel Orbit’i aç. Önceki giriş sekmesini kapat ve **AI kullanım sınırları → Codex → Tekrar dene** veya **ChatGPT ile giriş yap** üzerinden yeni bir giriş başlat. Önceki sürümde Codex’in ana klasörü yanlış ayarlanıyordu. Bu sorun nedeniyle macOS, mevcut anahtar zincirini bulamayabiliyordu.
 
-Hata sürerse Spotlight’tan **Anahtar Zinciri Erişimi** uygulamasını aç. Oturum açma anahtar zincirinin mevcut ve kilidinin açık olduğunu kontrol et. [Apple’ın anahtar zinciri kılavuzuna](https://support.apple.com/tr-tr/guide/keychain-access/kyca2429/mac) göre sıfırlama kayıtlı parolaları silebilir. Bu hata için anahtar zincirini sıfırlama. **Web’de aç** seçeneğiyle limitlerini doğrudan tarayıcıdan da kontrol edebilirsin.
+Hata sürerse Spotlight’tan **Anahtar Zinciri Erişimi** uygulamasını aç. Oturum açma anahtar zincirinin mevcut ve kilidinin açık olduğunu kontrol et. [Apple’ın anahtar zinciri kılavuzuna](https://support.apple.com/tr-tr/guide/keychain-access/kyca2429/mac) göre sıfırlama kayıtlı parolaları silebilir. Bu hata için anahtar zincirini sıfırlama. **Tarayıcıda aç** seçeneğiyle limitlerini doğrudan tarayıcıdan da kontrol edebilirsin.
 
 Orbit, [Codex’in `keyring` seçeneğini](https://learn.chatgpt.com/docs/auth) zorunlu tutar. Güvenli kayıt başarısız olursa oturum bilgilerini düz metin dosyasına yazmaz. Kart hata türünü gösterir ve sağlayıcının ham hata metnini saklamaz.
 

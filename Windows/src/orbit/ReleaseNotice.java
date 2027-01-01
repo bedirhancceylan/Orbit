@@ -124,7 +124,7 @@ class ReleaseNotice extends JWindow {
     void list(List<ReleaseNews.Entry> entries){
         news.removeAll();
         var rows=Gallery.plain(null);rows.setLayout(new BoxLayout(rows,BoxLayout.Y_AXIS));
-        if(entries==null)rows.add(wrapped(ReleaseMenu.text("Yenilikler şu an alınamadı.","What is new could not be loaded."),300,GOLD));
+        if(entries==null)rows.add(wrapped(ReleaseMenu.text("Yenilikler şu an alınamadı","Couldn’t load what’s new"),300,GOLD));
         else if(entries.isEmpty())rows.add(wrapped(ReleaseMenu.text("Bu sürüm hataları gideriyor ve Orbit’i hızlandırıyor.",
             "This version fixes problems and makes Orbit faster."),300,CardStyle.FG));
         else for(var entry:entries.subList(0,Math.min(8,entries.size()))){
