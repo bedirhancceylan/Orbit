@@ -241,6 +241,42 @@ import XCTest
         }
     }
 
+    func testTheChargingLightRunsLikeThePaintedLight() throws {
+        let size = CGSize(width: 282, height: 66)
+        for level in [0.07, 0.63, 0.99] {
+            // At the start, on its way, and in the long pause after it.
+            for seconds in [0.1, 0.7, 1.2, 3.0] {
+                let moment = hold(820_497_600)
+                let sweep = seconds < BatterySweep.run ? BatterySweep.way(seconds / BatterySweep.run) : 1
+                let moving = try picture(BatteryCells(level: level, empty: .gray).overlay { BatterySweep(level: level, began: moment.media - seconds) }, size)
+                let result = distance(moving, try picture(BatteryCells(level: level, sweep: sweep, empty: .gray), size))
+                XCTAssertLessThan(result.worst, 0.2, "\(level) after \(seconds)")
+                XCTAssertLessThan(result.mean, 0.006, "\(level) after \(seconds)")
+            }
+        }
+    }
+
+    /// Another percentage changes the cells, not the rhythm of the light. In Low Power Mode it comes half as often.
+    func testTheChargingLightKeepsItsRhythm() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        EndlessMotion.held = .init(media: 5000, date: 820_497_600)
+        let stage = BatterySweepStage(frame: CGRect(x: 0, y: 0, width: 282, height: 66))
+        func lights() -> [CAAnimation] {
+            (stage.layer?.sublayers ?? []).compactMap { $0.sublayers?.first?.animation(forKey: "opacity") }
+        }
+        stage.show(0.5, nil)
+        XCTAssertEqual(lights().count, 10)
+        XCTAssertTrue(lights().allSatisfy { $0.beginTime == 5000 && $0.duration == 5 })
+        EndlessMotion.held = .init(media: 5003, date: 820_497_603)
+        stage.show(0.56, nil)
+        XCTAssertEqual(lights().count, 12)
+        XCTAssertTrue(lights().allSatisfy { $0.beginTime == 5000 && $0.duration == 5 })
+        Cadence.held = true
+        stage.changePace()
+        XCTAssertTrue(lights().allSatisfy { $0.beginTime == 5000 && $0.duration == 10 })
+    }
+
     /// Low Power Mode can begin while a motion runs. It keeps its place and takes half the frames.
     func testEveryLayerFollowsLowPowerMode() throws {
         Cadence.held = false
