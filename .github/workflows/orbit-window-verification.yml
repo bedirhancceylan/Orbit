@@ -1,0 +1,27 @@
+name: Orbit desktop window measurements
+on:
+  push:
+    branches: ['verify/orbit-window-parity']
+permissions:
+  contents: read
+jobs:
+  windows-on-mac:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile the package tests
+        run: swift build --build-tests --build-system native -j 3
+      - name: Verify the window size, optical bounds, legacy layouts and text at rest
+        env:
+          ORBIT_RULER: ${{ runner.temp }}/ruler
+        run: |
+          mkdir -p "$ORBIT_RULER"
+          bash .github/cards.sh 1000 CardRulerTests
+          wc -l "$ORBIT_RULER/ruler.tsv"
+      - name: Verify idle animation, graphics and AppKit focus with a display
+        if: success() || failure()
+        run: bash .github/cards.sh 600 'MovingLayersTests|DeskKeysTests|SceneMotionTests|SystemWidgetLookTests|DeviceCardTests|FilesLookTests|WeatherCardLookTests|EventCardLookTests'
