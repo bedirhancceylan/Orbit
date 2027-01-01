@@ -60,7 +60,8 @@ final class DesktopLayout {
         List<Board.Item> later=grown.stream().filter(item->!fits(new Rectangle(item.preferredFrame().getLocation(),before),screens)).toList();
         grown.removeAll(later);
         spread(board.items.stream().filter(item->Cards.list.contains(item.kind)).toList(),screens,grown);
-        return board.sized(later);
+        // A card that has just got its room does not wait any more, and that has to be saved too.
+        return board.sized(later)||!grown.isEmpty();
     }
 
     /** Cards that grew may cover others. Every card that still has its place
