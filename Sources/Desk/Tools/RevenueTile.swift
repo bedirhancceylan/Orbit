@@ -358,6 +358,7 @@ private struct RevenueChart: View {
     let name: (LocalRevenue.Columns.Slot, Calendar.Component) -> String
     let amounts: (LocalRevenue.Columns.Slot, Calendar.Component) -> String
     @FocusState private var focused: Bool
+    @State private var ring = false
     /// Another period can have fewer columns than the one that was chosen in.
     private var current: Int? { chosen.flatMap { columns.slots.indices.contains($0) ? $0 : nil } }
 
@@ -386,7 +387,7 @@ private struct RevenueChart: View {
             }
             context.fill(Path(CGRect(x: 0, y: min(size.height - 1, max(0, plot.zero - 0.5)), width: size.width, height: 1)), with: .color(WorkInk.track))
         }
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-3).opacity(focused ? 1 : 0).allowsHitTesting(false) }
+        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-3).opacity(ring ? 1 : 0).allowsHitTesting(false) }
         .contentShape(Rectangle())
         .onContinuousHover { phase in
             switch phase {
@@ -396,13 +397,15 @@ private struct RevenueChart: View {
             case .ended: chosen = nil
             }
         }
-        .focusable(!example).focusEffectDisabled().focused($focused)
+        .focusable(!example).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused)
         .onKeyPress(keys: [.leftArrow, .rightArrow, .escape]) { press in
             guard press.key != .escape else {
                 guard chosen != nil else { return .ignored }
                 chosen = nil
                 return .handled
             }
+            // The keyboard is used now, also when a click brought the focus.
+            ring = true
             chosen = columns.step(current, press.key == .leftArrow ? -1 : 1)
             return .handled
         }

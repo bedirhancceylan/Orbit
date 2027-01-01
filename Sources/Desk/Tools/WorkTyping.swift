@@ -10,11 +10,12 @@ struct WorkTypingField: View {
     let submit: () -> Void
     let cancel: () -> Void
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     var body: some View {
         HStack(spacing: 6) {
             TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(WorkInk.white)
-                .disableAutocorrection(true).focused($focused).onAppear { focused = true }
+                .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onAppear { focused = true }
                 .onSubmit(submit).onExitCommand(perform: cancel).accessibilityLabel(prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }
@@ -23,7 +24,7 @@ struct WorkTypingField: View {
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)
         .background(WorkInk.plate, in: Capsule())
-        .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0) }
+        .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         .widgetInput().textEntry()
     }
 }

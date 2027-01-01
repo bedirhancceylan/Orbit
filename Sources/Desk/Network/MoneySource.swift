@@ -220,7 +220,7 @@ struct MoneyChoice: View {
         Menu { WorkCommandList(commands: commands) } label: { Color.clear.frame(width: width, height: WidgetSize.buttonHeight).contentShape(Rectangle()) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: width, height: WidgetSize.buttonHeight)
             .focused($focused)
-            .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
+            .keyboardMark($ring, focused: focused)
             .overlay {
                 HStack(spacing: 6) {
                     Text(verbatim: code).workType(15, WorkInk.white, .semibold, minimum: 1)

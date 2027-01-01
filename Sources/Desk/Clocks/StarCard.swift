@@ -16,6 +16,7 @@ struct StarCard: View {
     @State private var restored = false
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
     @FocusState private var focused: Bool
+    @State private var ring = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var held: Bool { reduced || saving }
@@ -31,7 +32,7 @@ struct StarCard: View {
                           : orbitText("Düşük Güç Modu’nda gökyüzü durur.", "The sky stays still in Low Power Mode."))
             } else {
                 Button(action: toggle) { sky.overlay(alignment: .bottomTrailing) { control } }
-                    .buttonStyle(SkyPress()).focused($focused).focusEffectDisabled()
+                    .buttonStyle(SkyPress()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
                     .help(action).accessibilityLabel(name).accessibilityHint(action)
             }
         }
@@ -80,11 +81,11 @@ struct StarCard: View {
     }
 
     private var control: some View {
-        let shown = over || focused
+        let shown = over || ring
         return Image(systemName: tile.motionPaused ? "play.fill" : "pause.fill").font(.system(size: 12, weight: .semibold))
             .offset(x: tile.motionPaused ? 1 : 0).foregroundStyle(Color.white)
             .frame(width: 30, height: 30).background(Color.rgb(0x090B10).opacity(0.55), in: Circle())
-            .overlay { Circle().strokeBorder(Color.rgb(0x65E7E1), lineWidth: 2).opacity(focused ? 1 : 0) }
+            .overlay { Circle().strokeBorder(Color.rgb(0x65E7E1), lineWidth: 2).opacity(ring ? 1 : 0) }
             .padding(WidgetSize.inset)
             .opacity(shown ? 1 : 0).animation(.easeOut(duration: 0.12), value: shown)
     }
