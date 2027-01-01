@@ -114,7 +114,7 @@ struct PersonalPriceOptions:View {
                     Text(verbatim: session.dates.received).foregroundStyle(.secondary)
                 }
             }
-            if let problem=session.issue {Text(problem).foregroundStyle(.orange)}
+            if let problem=session.issue {Text(problem).foregroundStyle(WorkInk.gold)}
         }.fixedSize(horizontal:false,vertical:true)
     }
 }

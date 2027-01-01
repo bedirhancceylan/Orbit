@@ -54,7 +54,7 @@ struct SourceAttribution:View {
         VStack(alignment:.leading,spacing:2) {
             if failed {
                 Text(verbatim:SourceCredit.failure(english:english))
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+                    .font(.caption).foregroundStyle(WorkInk.gold).fixedSize(horizontal:false,vertical:true)
             }
             CreditRow(credit:credit,english:english,hasResult:hasResult,
                       activate:{ failed = !open($0.url) },close:close)

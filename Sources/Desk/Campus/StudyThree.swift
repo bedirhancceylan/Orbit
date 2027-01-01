@@ -250,10 +250,10 @@ struct ThreeSettings:View {
             Text(orbitText("İsteğe bağlı. Süre yazarsan Nova boş zamanına sığan işi önerir.","Optional. With a time, Nova offers the tasks that fit your free time."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
             if tile.readableStudyBoard == nil {
-                Text(StudyIssue.failed.localizedDescription).font(.callout).foregroundStyle(.orange)
+                Text(StudyIssue.failed.localizedDescription).font(.callout).foregroundStyle(WorkInk.gold)
             } else {
                 if !session.message.isEmpty {
-                    Text(session.message).font(.callout).foregroundStyle(.orange)
+                    Text(session.message).font(.callout).foregroundStyle(WorkInk.gold)
                 }
                 TimelineView(.everyMinute) { clock in
                     VStack(alignment:.leading,spacing:8) { taskGroups(clock.date) }
@@ -439,7 +439,7 @@ struct ThreeSettings:View {
                 Button(orbitText("Anımsatıcılar’a bağlan…","Connect Reminders…")) { session.connect() }.disabled(session.fetching)
             }
             if session.fetching { ProgressView().controlSize(.small) }
-            if let reason = session.authorization { Text(reason).font(.caption).foregroundStyle(.orange) }
+            if let reason = session.authorization { Text(reason).font(.caption).foregroundStyle(WorkInk.gold) }
         }
     }
 }

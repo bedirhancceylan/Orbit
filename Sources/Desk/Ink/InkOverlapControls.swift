@@ -191,7 +191,7 @@ private struct OverlapCityEditor: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(orbitText("Farklı iki saat gir. Örnek 09:30 ve 18:00.", "Enter two different times, e.g. 09:30 and 18:00."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(WorkInk.gold)
             }
             HStack {
                 Button(orbitText("Vazgeç", "Cancel"), action: close).keyboardShortcut(.cancelAction)

@@ -385,7 +385,7 @@ private struct FocusSessionRow:View {
                 }.textFieldStyle(.roundedBorder).onSubmit {save()}
                 HStack {
                     if !validTime {
-                        Text(orbitText("Geçerli bir süre gir.","Enter a valid duration.")).foregroundStyle(.orange).font(.caption)
+                        Text(orbitText("Geçerli bir süre gir.","Enter a valid duration.")).foregroundStyle(WorkInk.gold).font(.caption)
                     }
                     Spacer()
                     Button(orbitText("Vazgeç","Cancel")) {editing=false}

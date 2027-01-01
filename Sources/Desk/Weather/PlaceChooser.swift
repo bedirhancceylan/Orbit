@@ -179,7 +179,7 @@ struct PlaceBrowser: View {
             TextField(orbitText("Konum adı (isteğe bağlı)", "Location label (optional)"), text: $name)
             TextField(orbitText("Enlem, boylam", "Latitude, longitude"), text: $coordinates)
             Text(orbitText("Örnek 41.0082, 28.9784", "Example 41.0082, 28.9784"))
-                .font(.caption).foregroundStyle(point == nil && !coordinates.isEmpty ? Color.orange : Color.secondary)
+                .font(.caption).foregroundStyle(point == nil && !coordinates.isEmpty ? WorkInk.gold : Color.secondary)
             Button(orbitText("Bu konumu seç", "Use this location")) {
                 if let point { choose(.init(place: point, region: "")) }
             }.buttonStyle(.borderedProminent).disabled(point == nil)

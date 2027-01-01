@@ -167,7 +167,7 @@ struct PersonalOutputSettings:View {
                     Text((pending?.title ?? "") + " · " + orbitText("Yalnızca bu oturumda kartın sürgüsünü kullandığında ses değişir.","Volume changes only when you use the card slider during this session."))
                 }
                 Text(orbitText("Aygıt değiştiğinde denetim kapanır.","Control locks when the output changes.")).font(.caption)
-                if session.failed { Text(orbitText("Aygıt değişikliği kabul etmedi.","The device rejected the change.")).foregroundStyle(.orange) }
+                if session.failed { Text(orbitText("Aygıt değişikliği kabul etmedi.","The device rejected the change.")).foregroundStyle(WorkInk.gold) }
             }
         } else {
             Text(session.sampled ? orbitText("Çıkış bulunamadı.","No output found.") : orbitText("Okunuyor…","Reading…"))

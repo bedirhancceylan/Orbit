@@ -14,7 +14,7 @@ struct IconProtectionButton:View {
                     Text(orbitText("Simgeleri koru","Avoid icons"))
                 } else if model.state == .ready {
                     if !desk.iconConflicts.isEmpty && !desk.preferences.hidden {
-                        Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(WorkInk.gold)
                             .accessibilityLabel(orbitText("Simge çakışması","Icon overlap"))
                     } else if model.incomplete || model.finderRects.isEmpty {
                         Text(orbitText("Simgeleri denetle","Check icons"))

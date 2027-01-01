@@ -223,7 +223,7 @@ struct ForecastSettings:View {
                 if let measured {
                     LabeledContent(orbitText("Veri zamanı","Data time"),value:measured.label(year:true)).font(.callout).monospacedDigit()
                 }
-                if !feed.error.isEmpty {Text(feed.error).font(.caption).foregroundStyle(.orange)}
+                if !feed.error.isEmpty {Text(feed.error).font(.caption).foregroundStyle(WorkInk.gold)}
                 if id == .radar {
                     Link("RainViewer",destination:URL(string:"https://www.rainviewer.com/")!)
                 } else {

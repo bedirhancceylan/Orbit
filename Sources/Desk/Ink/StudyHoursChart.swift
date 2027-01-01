@@ -254,7 +254,7 @@ struct StudyGoalEditor: View {
             }
             Text(failed ? orbitText("Kaydedilemedi. Yeniden dene.", "Could not save. Try again.")
                         : orbitText("Net ders süresi bu hedefle karşılaştırılır.", "Your net study time is compared with this goal."))
-                .font(.caption).foregroundStyle(failed ? Color.orange : .secondary)
+                .font(.caption).foregroundStyle(failed ? WorkInk.gold : .secondary)
             HStack {
                 if current != nil {
                     Button(orbitText("Hedefi kaldır", "Remove goal"), role: .destructive) { commit(nil) }

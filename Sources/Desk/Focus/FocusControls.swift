@@ -209,7 +209,7 @@ struct FocusSettings:View {
                 }
                 if invalidWork || invalidRest {
                     Text(orbitText("1 sn – 24 sa arası gir. Örneğin 25 veya 25:30.","Enter 1 second to 24 hours, e.g. 25 or 25:30."))
-                        .foregroundStyle(.orange).font(.caption)
+                        .foregroundStyle(WorkInk.gold).font(.caption)
                 }
             }
         }

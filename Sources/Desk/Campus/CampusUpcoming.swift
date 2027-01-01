@@ -159,7 +159,7 @@ struct UpcomingSettings:View {
         let agenda = tile.campusAgenda
         return VStack(alignment:.leading,spacing:12) {
             if session.badAgenda {
-                Text(orbitText("Etkinlikler okunamadı. Mevcut kayıt korundu.","Events could not be read. Original record retained.")).foregroundStyle(.orange)
+                Text(orbitText("Etkinlikler okunamadı. Mevcut kayıt korundu.","Events could not be read. Original record retained.")).foregroundStyle(WorkInk.gold)
             } else {
                 HStack {
                     ForEach(CampusCategory.allCases,id:\.self) { category in
@@ -179,7 +179,7 @@ struct UpcomingSettings:View {
                     sources(agenda)
                 }
                 if session.partialCalendar {
-                    Text(orbitText("Kısmi takvim","Partial calendar")).font(.callout).foregroundStyle(.orange)
+                    Text(orbitText("Kısmi takvim","Partial calendar")).font(.callout).foregroundStyle(WorkInk.gold)
                 }
                 list(agenda)
             }
@@ -261,7 +261,7 @@ struct UpcomingSettings:View {
                     }
                 }
             }
-            if let error = session.accessError { Text(error).font(.caption).foregroundStyle(.orange) }
+            if let error = session.accessError { Text(error).font(.caption).foregroundStyle(WorkInk.gold) }
             Divider()
             Button(orbitText("Takvim dosyası seç (.ics)","Select calendar file (.ics)")) { session.importFile(tile) }
                 .disabled(session.importBusy)

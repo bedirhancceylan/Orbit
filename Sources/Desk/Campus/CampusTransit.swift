@@ -188,7 +188,7 @@ struct ShuttleSettings:View {
         let plan = tile.campusPlan
         return VStack(alignment:.leading,spacing:10) {
             if session.badPlan {
-                Text(orbitText("Tarife okunamadı. Önceki kayıt korunuyor.","Cannot read the timetable. Earlier record retained.")).foregroundStyle(.orange)
+                Text(orbitText("Tarife okunamadı. Önceki kayıt korunuyor.","Cannot read the timetable. Earlier record retained.")).foregroundStyle(WorkInk.gold)
             } else {
                 Picker(orbitText("Favori","Favorite"),selection:Binding(get:{plan.favorite ?? ""},set:{ id in
                     update { $0.favorite = id.isEmpty ? nil:id }
@@ -247,7 +247,7 @@ struct ShuttleSettings:View {
         let custom = !(plan.overrides[route.id] ?? [:]).isEmpty
         Text(route.direction).font(.headline)
         if trip.state == .expired {
-            Text(CampusPlan.Window.lastDay(route)).foregroundStyle(.orange)
+            Text(CampusPlan.Window.lastDay(route)).foregroundStyle(WorkInk.gold)
             Text(route.official ? orbitText("Bu saatler artık geçerli değil. Yeni saatleri resmî sayfada bul, sonra elle ekle.",
                                             "These times are no longer valid. Find the new ones on the official page, then add them manually.")
                                 : orbitText("Bu saatler artık geçerli değil. Düzenle ile yeni dönemi gir.",
@@ -260,7 +260,7 @@ struct ShuttleSettings:View {
             .font(.callout)
         Text(dates+"\n"+orbitText("Son kontrol · ","Last checked · ")+checked)
             .font(.caption).foregroundStyle(.secondary)
-        if custom { Text(orbitText("Özel günler elle düzenlendi.","Date exceptions are edited locally.")).font(.caption).foregroundStyle(.orange) }
+        if custom { Text(orbitText("Özel günler elle düzenlendi.","Date exceptions are edited locally.")).font(.caption).foregroundStyle(WorkInk.gold) }
         if let reverse = plan.routes.first(where:{$0.name == route.name && $0.outbound != route.outbound && $0.official == route.official}) {
             Button(orbitText("Yönü değiştir","Reverse direction")) { update { $0.favorite = reverse.id } }
         }
@@ -283,9 +283,9 @@ struct ShuttleSettings:View {
             if route.official && ((route.id == "kadikoy-in" && CampusClock.clock(departure) == "02:00") ||
                                   (route.id == "metro-in" && CampusClock.clock(departure) == "00:45")) {
                 let hours = route.id == "kadikoy-in" ? orbitText("3,5","3.5") : "3"
-                Text(orbitText("Bu gece seferine en az \(hours) saat önce rezervasyon gerekir.","Reserve this night service at least \(hours) hours ahead.")).font(.callout).foregroundStyle(.orange)
+                Text(orbitText("Bu gece seferine en az \(hours) saat önce rezervasyon gerekir.","Reserve this night service at least \(hours) hours ahead.")).font(.callout).foregroundStyle(WorkInk.gold)
             }
-        } else if trip.state != .expired { Text(trip.headline).foregroundStyle(.orange) }
+        } else if trip.state != .expired { Text(trip.headline).foregroundStyle(WorkInk.gold) }
         if let missed = trip.missedText { Text(missed).font(.callout) }
         if !tile.isPreview {
             if let alarm = plan.alarm, alarm > now {
@@ -378,7 +378,7 @@ private struct CampusRouteEditor:View {
                     Button(orbitText("Pazartesiyi hafta içine kopyala","Copy Monday to weekdays")) {
                         for i in 2...5 { times[i] = times[1] }
                     }
-                    if !(0...366).contains(dayCount) { Text(orbitText("En çok bir yıllık geçerli bir dönem seç.","Select a valid term of up to one year.")).foregroundStyle(.orange) }
+                    if !(0...366).contains(dayCount) { Text(orbitText("En çok bir yıllık geçerli bir dönem seç.","Select a valid term of up to one year.")).foregroundStyle(WorkInk.gold) }
                 }.padding(.trailing,6)
             }
             HStack {
