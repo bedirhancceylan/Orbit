@@ -153,7 +153,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **GitHub deposu · Yerel Git durumu**
 
-<img src="assets/screens/katalog-ornek-m055-tr.webp" width="320" alt="studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/katalog-ornek-m056-tr.webp" width="320" alt="feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor. Çakışma yok.">
+<img src="assets/screens/katalog-ornek-m055-tr.webp" width="320" alt="studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/katalog-ornek-m056-tr.webp" width="320" alt="feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.">
 
 **Sistem komutları · CSV gelir özeti**
 
@@ -411,7 +411,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **GitHub Repository · Local Git Status**
 
-<img src="assets/screens/katalog-ornek-m055-en.webp" width="320" alt="studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast."> <img src="assets/screens/katalog-ornek-m056-en.webp" width="320" alt="On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files. No conflicts.">
+<img src="assets/screens/katalog-ornek-m055-en.webp" width="320" alt="studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast."> <img src="assets/screens/katalog-ornek-m056-en.webp" width="320" alt="On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.">
 
 **System Commands · CSV Revenue**
 

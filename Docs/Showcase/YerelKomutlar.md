@@ -2,7 +2,7 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Çakışma yok. Altta son commit’ler sıralanıyor.">
+<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Altta son commit’ler sıralanıyor.">
 
 *Orbit’in macOS kartı · Örnek veriler.*
 
@@ -10,9 +10,9 @@ macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
 1. **Yerel Git durumu** kartını ekle. **Klasör seç** ile güvendiğin bir yerel Git deposunu aç.
 2. Dal adını, değişiklikleri ve son commit’leri incele. Örnekte `feature/atlas` dalında commit için hazırlanmış üç dosya, hazırlanmamış bir değişiklik ve Git’in izlemediği iki dosya var.
-3. Çakışma sayısı sıfır değilse çakışmayı kendi düzenleyicinde gider. Karta dönüp **Yenile**’yi seç.
+3. Çakışan dosya varsa kart bunu sayıların üstünde ayrıca yazar. Çakışmayı kendi düzenleyicinde gider. Kart dakikada bir kendiliğinden okur, hemen görmek için **…** menüsünden **Yenile**’yi seç. Başka bir depo seçmek de aynı menüdedir.
 
-Kart uzak depoya bağlanmaz. Uzak dalla ilgili sayılar varsa yerel referanslara dayanır. **Kısmi sonuç** uyarısı gördüğünde tüm değişikliklerin listelendiğini varsayma.
+Kart uzak depoya bağlanmaz. **2 önde** gibi uzak dalla ilgili bilgiler son fetch’teki duruma dayanır. **Kısmi sonuç** uyarısı gördüğünde tüm değişikliklerin listelendiğini varsayma.
 
 ## Mac’ine soru sor
 
