@@ -40,7 +40,7 @@ extension CardStateTests {
         try sheet("weather-air-hours", .square) { english in
             let model = ForecastExamples.air, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 86400, limit: 7200)
             func face(_ place: String, _ model: AtmosphereReading, _ age: WorkAge, _ page: AirPage = .hours, _ hour: Int? = nil) -> AnyView {
-                AnyView(ForecastFrame(place: place, age: age, credit: PlaceSource.credit(.air, short: age.caution(.now))) {
+                AnyView(ForecastSheet(place: place, age: age, sources: PlaceSource.links(.weather)) {
                     ForecastAtmosphere(model: model, live: true, page: .constant(page), selected: hour)
                 })
             }
