@@ -103,7 +103,7 @@ public final class ClaudeUsageTest {
             equal(english ? "1 day  01:01:01" : "1 gün  01:01:01", UsageCard.countdown(session, now + 1));
             equal(english ? "1 day  01:01:00" : "1 gün  01:01:00", UsageCard.countdown(session, now + 1000));
             equal("", UsageCard.countdown(session, RESET * 1000));
-            Component text = UsageCard.meter(session, now).getComponent(0);
+            Component text = new UsageCard.Meter(session, now).value;
             equal(true, ((JLabel) text).getText().contains(Ui.percent(69)));
         }
         Ui.activate(Ui.Mode.TR);

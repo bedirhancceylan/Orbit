@@ -89,7 +89,8 @@ struct GapConflict: Equatable {
             }
         }
         let name = StudyTopic.clean(tile.isStudyMode ? tile.options["studyLabel"] ?? tile.label : tile.label)
-        label = name == source.title ? "" : name
+        // Nova names the counter that runs elsewhere. It must not tell what a cover hides.
+        label = tile.covered || name == source.title ? "" : name
     }
 
     /// Revalidate a tap without comparing progress or the current language.
@@ -181,6 +182,16 @@ extension Tile {
         guard !kind.isSessionCounter || run.running || desktop?.allowCounter(self) != false else {return false}
         run.toggle(date ?? desktop?.focus.now() ?? Date(),options:&options)
         return true
+    }
+
+    func resetClockRun()->ClockRun.Past? {
+        guard !isPreview else {return nil}
+        return ClockRun.clear(&options,at:desktop?.focus.now() ?? Date())
+    }
+
+    @discardableResult func restoreClockRun(_ past:ClockRun.Past)->Bool {
+        guard !isPreview else {return false}
+        return past.restore(&options,paused:desktop?.runningCounter(excluding:id) != nil)
     }
 
     @discardableResult func advancePomodoro()->Bool {

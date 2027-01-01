@@ -5,6 +5,21 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te Hava, Hava kalitesi, İşlemci, AI limitleri, Ortak Saat, Git, Mola ve Dosya araçları kartları tek bakışta okunuyor | On the Mac, the weather, air, processor, AI limits, shared hours, Git, break and file tool cards read at a glance
+    Mac’te Dosya rafı teslimden önce biçimi, dosya sayısını ve boyutu kontrol ediyor, dosyalarını değiştirmiyor | On the Mac, the file shelf checks format, number and size before you hand something in, and never changes your files
+    Mac’te yağış kartı, yağmur yağarken sonraki saatlerin en sakinini söylüyor | On the Mac, the rain card names the calmest coming hour while it rains
+    Mac’te Ağ trafiğinde alınan ve gönderilen veri çizginin biçimiyle de ayrılıyor, sıkıştırılan tepe belli oluyor | On the Mac, received and sent traffic also differ in the form of their lines, and the chart shows where a peak is compressed
+    Windows’ta çalışma ritmi kartı yenilendi: seçili gün, hedefi ve haftası tek bakışta, eski haftalar oklarla açılıyor | On Windows, the study rhythm card is new: the chosen day, its goal and its week at a glance, with earlier weeks behind the arrows
+    Windows’ta AI limitleri, Zamanlayıcı, Takvim, Ay evresi, Hava, Ders odağı ve Aylık harcama kartları sadeleşti | On Windows, the AI limits, timer, calendar, moon, weather, study focus and monthly spending cards are simpler
+    Orbit bozuk bir kayıttan sonra son sağlam kopyayı koruyor, Windows’ta bekleyen çalışma süresi yeniden kaydedilebiliyor | Orbit keeps the last good copy after a damaged file, and on Windows study time that is waiting can be saved again
+    Mac’te Bugünkü çalışma kartı sadeleşti: tek büyük sayı, hedefin yanında, haftan ve konuların altında | On the Mac, the study card is simpler: one large number, your goal beside it, your week and topics below
+    Mac’te genel ölçek ve stil artık bütün kartlara uygulanıyor, kendi ölçeğini seçtiğin kart onu koruyor | On the Mac, the general scale and style now reach every card, and a card with a scale of its own keeps it
+    Windows’ta telefon fotoğrafları dik duruyor, takvimde ok tuşları çalışıyor, sıcaklık kartı doğru sensörün adını yazıyor | On Windows, phone photos stand upright, the calendar follows the arrow keys and the heat card names the right sensor
+    Mac’te yağış kartı her gün aynı ölçeği kullanıyor, AI limitlerinde yüzdenin kalan hak olduğu yazıyor | On the Mac, the rain card keeps one scale every day, and AI limits say that the percentage is what is left
+    Mac’te kronometre turları ve kaldırılan şehir Geri al ile dönüyor, mola uyarısı 5 dakika ertelenebiliyor | On the Mac, Undo brings back stopwatch laps and a removed city, and a break reminder can be snoozed for 5 minutes
+    Bozuk bir kayıt artık masanı kapatmıyor, okunabilen kartlar açılıyor ve eski dosya saklanıyor | One damaged part no longer closes your desk, every readable card opens and the old file is kept
+    Yakınlar’da kapattığın paylaşım, kayıt yapılamasa da hemen duruyor ve kayıt yeniden deneniyor | Sharing that you turn off in Close Friends stops at once, even if saving fails, and saving is tried again
+    Mac’te sunumdan önce not, takvim, görev ve kişi kartlarını tek işlemle ört, sayaçlar açık kalsın | On the Mac, cover notes, calendar, tasks and people with one action before you present, while timers stay in view
     Mac’te rakamlar değişirken bellek artık birikmiyor, uzun süre açık kalan masa daha hafif | On the Mac, changing numbers no longer pile up memory, so a desk that stays open for long is lighter
     Mac’te görevine tahmini süre yaz, Nova boş zamanına sığanı ya da uzun işin ilk bölümünü önersin | On the Mac, give a task an estimated time and Nova offers what fits your free time, or the first part of a longer one
     Mac’te kampüs servisi yetişemeyeceğin sefer yerine sıradakini gösteriyor | On the Mac, the campus shuttle skips a departure that you can no longer reach

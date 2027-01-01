@@ -74,11 +74,11 @@ public final class PlacementTest {
             var pinned=board.items.get(4).frame();
             Properties old=board.snapshot();
             old.remove("cards");board.save(old);
-            check(!DesktopLayout.spread(board.items,SCREEN).isEmpty(),"Nothing moved");
+            check(!DesktopLayout.spread(board.items,SCREEN,Set.copyOf(board.items)).isEmpty(),"Nothing moved");
             equal(pinned,board.items.get(4).preferredFrame());
             equal(Set.copyOf(board.items),DesktopLayout.fitScreens(board.items,SCREEN));
             var settled=frames(board.items);
-            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN));
+            equal(Set.of(),DesktopLayout.spread(board.items,SCREEN,Set.copyOf(board.items)));
             equal(settled,frames(board.items));
             var frames=frames(board.items);
             for(int a=0;a<frames.size();a++){
@@ -91,10 +91,102 @@ public final class PlacementTest {
             check(board.items.get(4).locked,"Lost lock");
         }
         try(Board board=new Board(home)){
-            check(!board.sized&&!board.snapshot().containsKey("cards"),"An older workspace asks for the change");
-            board.sized=true;board.save(board.snapshot());
+            check(board.grown().equals(Set.copyOf(board.items))&&!board.snapshot().containsKey("cards"),"An older workspace asks for the change");
+            check(DesktopLayout.seat(board,SCREEN),"Something new to save");board.save(board.snapshot());
         }
-        try(Board board=new Board(home)){check(board.sized,"The change runs once");}
+        try(Board board=new Board(home)){check(board.grown().isEmpty(),"The change runs once");}
+    }
+    private static Board.Item item(String kind,int x,int y){return new Board.Item(kind,new Point(x,y));}
+    /** The study card got a second row. It looks for a place itself, and every other card stays where it was put. */
+    private static void tallerStudyCard(Path home)throws Exception{
+        try(Board board=new Board(home)){
+            board.items.addAll(List.of(item("rhythm",24,24),item("timer",24,204),item("note",368,24),item("timer",400,30),item("rhythm",1056,24)));
+            Properties old=board.snapshot();old.remove("taller");board.save(old);
+        }
+        List<Rectangle> settled;
+        try(Board board=new Board(home)){
+            equal(Set.of(board.items.get(0),board.items.get(4)),board.grown());
+            var before=frames(board.items);
+            check(DesktopLayout.seat(board,SCREEN),"Something new to save");
+            settled=frames(board.items);
+            for(int i=1;i<5;i++)equal(before.get(i),settled.get(i));
+            var place=settled.get(0);
+            check(!place.equals(before.get(0))&&SCREEN.get(0).contains(place)&&board.items.stream().skip(1).noneMatch(other->other.preferredFrame().intersects(place)),"Its own free place "+place);
+            board.save(board.snapshot());
+            // The build before this one moves every card that does not find exactly this number.
+            equal("320",board.snapshot().getProperty("cards"));
+        }
+        try(Board board=new Board(home)){
+            check(board.grown().isEmpty()&&!DesktopLayout.seat(board,SCREEN),"Once for the taller card too");
+            // Back in the build before, which knows nothing of this, and then here again.
+            Properties old=board.snapshot();old.remove("taller");board.save(old);
+        }
+        try(Board board=new Board(home)){DesktopLayout.seat(board,SCREEN);equal(settled,frames(board.items));}
+        // One that is locked keeps its place, and the card below it makes room.
+        var pinned=item("rhythm",24,24);pinned.locked=true;var below=item("timer",24,204);
+        equal(Set.of(below),DesktopLayout.spread(List.of(below,pinned),SCREEN,Set.of(pinned)));
+        check(pinned.preferredFrame().getLocation().equals(new Point(24,24))&&!pinned.preferredFrame().intersects(below.preferredFrame()),"Locked in its place");
+        // On a screen that is away at the first start it waits, over a restart too, and is looked at once.
+        var side=new Rectangle(2400,0,1600,900);var both=List.of(SCREEN.get(0),side);
+        Path away=home.resolveSibling("neighbours");
+        try(Board board=new Board(away)){
+            board.items.addAll(List.of(item("rhythm",2424,24),item("timer",2424,204),item("note",2768,24),item("timer",2800,30),item("timer",24,24)));
+            Properties old=board.snapshot();old.remove("taller");board.save(old);
+        }
+        try(Board board=new Board(away)){
+            var before=frames(board.items);
+            check(DesktopLayout.seat(board,SCREEN)&&!DesktopLayout.seat(board,SCREEN),"Nothing to look at while the screen is away");
+            board.save(board.snapshot());equal(before,frames(board.items));
+        }
+        try(Board board=new Board(away)){
+            var before=board.items.stream().map(Board.Item::preferredFrame).toList();
+            check(board.items.get(0).waits&&DesktopLayout.seat(board,both),"The screen is back");
+            for(int i=1;i<5;i++)equal(before.get(i),board.items.get(i).preferredFrame());
+            var place=board.items.get(0).preferredFrame();
+            check(!place.equals(before.get(0))&&side.contains(place)&&board.items.stream().skip(1).noneMatch(other->other.preferredFrame().intersects(place)),"Its own free place on its screen "+place);
+            check(!DesktopLayout.seat(board,both)&&!board.snapshot().containsKey("waiting"),"Only once");
+        }
+        // What the person placed since then stays. A move that is taken back does not count as a choice.
+        try(Board board=new Board(away)){
+            var taller=board.items.get(0);taller.waits=true;
+            var drag=new DesktopLayout.Move(List.of(taller));drag.commit(-2000,0);check(!taller.waits,"A drag is a choice");
+            drag.undo(List.of(taller));check(taller.waits,"Taken back it waits again");
+            var at=new Point(taller.preferredFrame().getLocation());taller.place(at);
+            check(board.grown().isEmpty()&&!DesktopLayout.seat(board,both),"Nothing waits");equal(at,taller.preferredFrame().getLocation());
+        }
+        // At the lower edge of the screen it moves up by itself.
+        int bottom=SCREEN.get(0).y+SCREEN.get(0).height-168;var edge=item("rhythm",24,bottom);
+        equal(Set.of(edge),DesktopLayout.spread(List.of(edge),SCREEN,Set.of(edge)));
+        check(SCREEN.get(0).contains(edge.preferredFrame())&&edge.preferredFrame().x==24,"Still in its column "+edge.preferredFrame());
+    }
+
+    /** The study card stands on a second screen that is away while the new version starts for the first time. */
+    private static void tallerOnAnotherScreen(Path home)throws Exception{
+        var both=List.of(SCREEN.get(0),new Rectangle(SCREEN.get(0).x+SCREEN.get(0).width,0,1920,1040));
+        int x=both.get(1).x+40;Point first=new Point(x,24);
+        try(Board board=new Board(home)){
+            // A second one is low on a screen that has fewer lines for now.
+            board.items.addAll(List.of(item("rhythm",x,24),item("timer",x,204),item("rhythm",24,SCREEN.get(0).y+SCREEN.get(0).height-168)));
+            Properties old=board.snapshot();old.remove("taller");board.save(old);
+        }
+        var small=List.of(new Rectangle(SCREEN.get(0).x,SCREEN.get(0).y,SCREEN.get(0).width,SCREEN.get(0).height-100));
+        try(Board board=new Board(home)){
+            var before=frames(board.items);
+            check(DesktopLayout.seat(board,small)&&!DesktopLayout.seat(board,small),"It is noted once");
+            equal(before,frames(board.items));equal(Set.of(board.items.get(0),board.items.get(2)),board.grown());
+            board.save(board.snapshot());
+        }
+        try(Board board=new Board(home)){
+            var timer=board.items.get(1).preferredFrame();
+            check(DesktopLayout.seat(board,both),"Both screens are back");
+            equal(timer,board.items.get(1).preferredFrame());
+            var place=board.items.get(0).preferredFrame();
+            check(!place.getLocation().equals(first)&&both.get(1).contains(place)&&!place.intersects(timer),"Room on its own screen "+place);
+            check(SCREEN.get(0).contains(board.items.get(2).preferredFrame()),"Inside of the whole screen");
+            check(board.grown().isEmpty()&&!DesktopLayout.seat(board,both),"Nothing waits any more");
+            board.save(board.snapshot());
+        }
+        try(Board board=new Board(home)){check(board.grown().isEmpty(),"Also after a new start");}
     }
 
     private static void defaultLayout(Path home)throws Exception{
@@ -421,7 +513,7 @@ public final class PlacementTest {
             defaultLayout(root.resolve("legacy"));
             optIn(root.resolve("first"),root.resolve("second"));
             locks(root.resolve("locks"));
-            olderSizes(root.resolve("sizes"));
+            olderSizes(root.resolve("sizes"));tallerStudyCard(root.resolve("taller"));tallerOnAnotherScreen(root.resolve("away"));
         }finally{
             try(var files=Files.walk(root)){
                 for(Path path:files.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);

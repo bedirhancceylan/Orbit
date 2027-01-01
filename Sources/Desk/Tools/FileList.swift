@@ -131,7 +131,8 @@ import UniformTypeIdentifiers
             if !NSWorkspace.shared.open(url) { fail(path) }
             return
         }
-        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == path }) {
+        let real = Self.real(url)
+        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL.map(Self.real) == real }) {
             if !app.activate(options: []) { fail(path) }
             return
         }
@@ -178,9 +179,15 @@ import UniformTypeIdentifiers
     /// macOS tells when an app starts or quits. Nothing asks for it on a timer.
     func look() {
         guard apps, !tile.isPreview else { return }
-        let now = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleURL?.path)).intersection(tile.workItems)
+        let now = Self.running(tile.workItems, open: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
         if now != running { running = now }
     }
+    /// Safari stands in the Applications folder as a link, and macOS names the place behind it.
+    nonisolated static func running(_ paths: [String], open: [URL]) -> Set<String> {
+        let places = Set(open.map(real))
+        return Set(paths.filter { places.contains(real(URL(fileURLWithPath: $0))) })
+    }
+    private nonisolated static func real(_ url: URL) -> String { url.resolvingSymlinksInPath().path }
     func readNames() async {
         guard apps, !tile.isPreview else { return }
         let paths = tile.workItems

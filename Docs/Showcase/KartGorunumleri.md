@@ -53,7 +53,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Saatlik hava · Piller**
 
-<img src="assets/screens/kart-gorunumu-m013.webp" width="320" alt="Saatlik hava · Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta yedi günlük tahmin var."> <img src="assets/screens/kart-gorunumu-m014.webp" width="320" alt="Piller · Mac’in pili %87 ve şarj oluyor. Kulaklık %72, fare %58.">
+<img src="assets/screens/kart-gorunumu-m013.webp" width="320" alt="Saatlik hava · Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta saatlerin sıcaklık eğrisi ve yağış sütunları var."> <img src="assets/screens/kart-gorunumu-m014.webp" width="320" alt="Piller · Mac’in pili %87 ve şarj oluyor. Kulaklık %72, fare %58.">
 
 **Ağ trafiği · bayt · Çalışma masası**
 
@@ -61,7 +61,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Yağış radarı · Depolama**
 
-<img src="assets/screens/kart-gorunumu-m017.webp" width="320" alt="Yağış radarı · İstanbul için güncel yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/kart-gorunumu-m018.webp" width="320" alt="Depolama · Yerel diskte 309 gigabayt, Arşiv’de 1,34 terabayt boş alan.">
+<img src="assets/screens/kart-gorunumu-m017.webp" width="320" alt="Yağış radarı · Örnek bir şehrin çizilmiş yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/kart-gorunumu-m018.webp" width="320" alt="Depolama · Yerel diskte 309 gigabayt, Arşiv’de 1,34 terabayt boş alan.">
 
 **İşlemci ve bellek · Aylık takvim**
 
@@ -151,7 +151,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **GitHub deposu · Yerel Git durumu**
 
-<img src="assets/screens/kart-gorunumu-m055.webp" width="320" alt="GitHub deposu · studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Yerel Git durumu · feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor. Çakışma yok.">
+<img src="assets/screens/kart-gorunumu-m055.webp" width="320" alt="GitHub deposu · studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Yerel Git durumu · feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.">
 
 **Açık PR’lar · Yerel sunucular**
 
@@ -273,7 +273,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **AI sınırları · halkalar · Ağ trafiği · bit**
 
-<img src="assets/screens/kart-gorunumu-m111.webp" width="320" alt="AI sınırları · halkalar · Beş saatlik hakkın %68’i, haftalık hakkın %42’si kaldı."> <img src="assets/screens/kart-gorunumu-m112.webp" width="320" alt="Ağ trafiği · bit · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Son 30 saniyenin tepesi 8 megabit.">
+<img src="assets/screens/kart-gorunumu-m111.webp" width="320" alt="AI sınırları · halkalar · Codex’te beş saatlik hakkın %68’i, haftalık hakkın %42’si kaldı."> <img src="assets/screens/kart-gorunumu-m112.webp" width="320" alt="Ağ trafiği · bit · Saniyede 8 megabit alınıyor, 2 megabit gönderiliyor. Son 30 saniyenin tepesi 8 megabit.">
 
 **Dosya İskelesi · Nova**
 
@@ -401,7 +401,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **Çalışma ritmi**
 
-<img src="assets/screens/kart-gorunumu-w48.webp" width="320" alt="Çalışma ritmi · Bugün 35 dakika. Hedef yokken üst sınır, görünen yedi günün en yüksek net süresidir.">
+<img src="assets/screens/kart-gorunumu-w48.webp" width="320" alt="Çalışma ritmi · 27 Aralık Pazar 1 saat 35 dakika, hedef tamam. Haftanın çubukları, toplamı ve günün iki konusu.">
 
 </details>
 

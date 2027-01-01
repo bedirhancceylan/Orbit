@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import Observation
 @testable import Desk
@@ -71,6 +72,50 @@ final class OrbitFormatTests:XCTestCase {
         XCTAssertEqual(tr.range(date-3*3600,date,zone:istanbul,twelveHour:true),"ÖÖ 11:05 – ÖS 2:05")
         XCTAssertEqual(en.range(date,date+3000,zone:istanbul,twelveHour:false),"14:05 – 14:55")
         XCTAssertEqual(en.range(date,date+86400,zone:istanbul),"2:05 PM – 2:05 PM","The same half of another day")
+    }
+
+    /// "Masaüstünü düzenle" once stayed Turkish in an English menu. The menu is made anew
+    /// each time it opens, also after the language has changed back and forth.
+    @MainActor func testTheMenuAndTheNamesOfCardsNeverMixLanguages() {
+        _=NSApplication.shared
+        let restore=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=restore}
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        desk.items=[PanelID.timer,.weather,.calendar].map{Tile($0.record())}+[Tile(Record(kind:.breaks))]
+        func titles(_ menu:NSMenu)->[String] {
+            menu.items.filter{!$0.isSeparatorItem}.flatMap{[$0.title]+($0.submenu.map(titles) ?? [])}
+        }
+        var seen=[Bool:[String]]()
+        for round in 0..<6 {
+            let english=round%2==1
+            OrbitLanguage.english=english
+            let menu=NSMenu()
+            desk.menuNeedsUpdate(menu)
+            let all=titles(menu)+desk.catalog("",group:.all).map{$0.draft(in:desk).modeTitle}
+            XCTAssertTrue(all.contains(english ? "Edit desktop":"Masaüstünü düzenle"))
+            XCTAssertFalse(all.contains(english ? "Masaüstünü düzenle":"Edit desktop"))
+            if english {XCTAssertEqual(all.filter{$0.contains{"ğışĞİŞ".contains($0)}},[])}
+            XCTAssertEqual(all,seen[english] ?? all,"The same words each time")
+            seen[english]=all
+        }
+        XCTAssertEqual(seen[false]?.count,seen[true]?.count)
+    }
+
+    /// macOS shows these sentences itself, in the language of the Mac.
+    func testEveryPermissionIsExplainedInBothLanguages() throws {
+        let root=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources")
+        func read(_ name:String) throws -> [String:Any] {
+            try XCTUnwrap(PropertyListSerialization.propertyList(from:Data(contentsOf:root.appendingPathComponent(name)),format:nil) as? [String:Any],name)
+        }
+        // Orbit speaks English on a French Mac. Then macOS has to ask in English as well.
+        XCTAssertEqual(try read("Info.plist")["CFBundleDevelopmentRegion"] as? String,"en")
+        let asked=try read("Info.plist").filter{$0.key.hasSuffix("UsageDescription")}.mapValues{$0 as? String ?? ""}
+        let turkish=try read("tr.lproj/InfoPlist.strings") as? [String:String],english=try read("en.lproj/InfoPlist.strings") as? [String:String]
+        XCTAssertGreaterThan(asked.count,3)
+        XCTAssertEqual(turkish,asked)
+        XCTAssertEqual(english.map{Set($0.keys)},Set(asked.keys))
+        XCTAssertTrue(try XCTUnwrap(english).values.allSatisfy{$0.hasPrefix("Orbit") && !$0.contains{"ğışĞİŞ".contains($0)}})
     }
 
     /// Every minute has its own Turkish ending: altı’ya, dokuz’a, kırk’ta.

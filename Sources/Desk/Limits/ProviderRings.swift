@@ -36,10 +36,11 @@ extension LimitReading {
         guard let index else{return nil}
         return presentation(at:date).first{$0.id==firstIndex+index}
     }
-    /// The tabbed card has room for three meters. Keep the session and the
+    /// The card with bars has room for three meters. Keep the session and the
     /// week, then the model-specific limit that is closest to running out.
+    /// Each keeps its place. A period that runs out turns red where it stands.
     func featured(at date:Date)->[LimitWindowDisplay] {
-        let rows=presentation(at:date)
+        let rows=presentation(at:date).sorted {$0.id<$1.id}
         guard rows.count>3 else{return rows}
         let named=Set(windows.indices.filter{if case .named = windows[$0].scope {return true};return false}.map{firstIndex+$0})
         let plain=rows.filter{!named.contains($0.id)}.prefix(3)
@@ -95,12 +96,17 @@ struct PairedLimits: View {
         return entry.weekly
     }
 
-    /// The shorter allowance of the same reading, under the provider's name.
+    /// The shorter allowance of the same reading, on the last line under the ring.
     private func session(_ provider: LimitProvider) -> String? {
-        guard provider.live, let entry = data[provider], entry.current(at: date),
-              let window = entry.session, !window.refreshing, window.remaining != nil else { return nil }
-        return window.label + " " + window.percentage
+        guard provider.live, let entry = data[provider], entry.current(at: date) else { return nil }
+        return Self.brief(entry.session)
     }
+    static func brief(_ window: LimitWindowDisplay?) -> String? {
+        guard let window, !window.refreshing, let left = LimitWindowDisplay.left(window.remaining) else { return nil }
+        return window.label + " " + left
+    }
+    /// The rings stand 150 points apart.
+    static let captionWidth: CGFloat = 148
 
     var rings: [QuotaRing] {
         LimitProvider.ringOrder(providers).map { provider in
@@ -138,7 +144,7 @@ struct PairedLimits: View {
 
     private func label(_ provider: LimitProvider) -> String {
         switch provider {
-        case .codex: return orbitText("Codex haftalık kalan hak", "Codex weekly allowance remaining")
+        case .codex: return orbitText("Chat (Codex) haftalık kalan hak", "Chat (Codex) weekly allowance remaining")
         case .claude: return orbitText("Claude haftalık kalan hak", "Claude weekly allowance remaining")
         default: return provider.name + ", " + period(provider)
         }
@@ -154,25 +160,19 @@ struct PairedLimits: View {
         let tint = provider.ringTint
         let value = weekly(provider), entry = data[provider]
         let caption = period(provider), brief = session(provider)
-        let name = provider == .codex ? "Chat" : provider.name
         let soft = provider == .codex ? InkColor.hex(0xFFADC3) : provider == .claude ? InkColor.hex(0xFFCBB2) : tint
         let help = [label(provider), reading(provider), entry?.measured.map { LimitClock.age($0, at: date) }]
             .compactMap { $0 }.joined(separator: " · ")
         QuotaButton { select(provider) } label: {
             ZStack {
-                if provider.live { QuotaLegibility(heading: true).position(x: 66, y: 66) }
-                if hovered != provider || value?.remaining == nil {
-                    Text(caption).font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(soft).frame(width: 78).position(x: 66, y: 35)
-                }
+                if provider.live { QuotaLegibility().position(x: 66, y: 66) }
                 if let action = action(provider) {
                     Image(systemName: symbol(provider, action)).font(.system(size: 23, weight: .semibold))
                         .foregroundStyle(tint).position(x: 66, y: 63)
                     Text(action).font(.system(size: 12, weight: .semibold))
                         .frame(width: 88).position(x: 66, y: 86)
                 } else if hovered == provider, let value, value.remaining != nil, !value.refreshing {
-                    QuotaDetail(remaining: value.remaining, renewal: value.renewal, session: session(provider),
-                                age: entry?.measured.map { LimitClock.age($0, at: date) })
+                    QuotaDetail(remaining: value.remaining, renewal: value.renewal)
                         .background { QuotaLegibility(detail: true) }
                         .position(x: 66, y: 66).transition(.opacity)
                 } else if value?.refreshing == true {
@@ -182,18 +182,22 @@ struct PairedLimits: View {
                     let clock = LimitClock.remaining(until: value?.reset, at: date)
                     Text(value?.percentage ?? "—").font(.system(size: 29, weight: .bold, design: .rounded))
                         .readingChange(value?.percentage, numbers: true)
-                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: 59)
+                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: value?.remaining == nil ? 59 : 52)
+                    if value?.remaining != nil {
+                        Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .semibold)).position(x: 66, y: 73)
+                    }
                     if let text = entry?.retry ?? clock {
                         Text(text).font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(entry?.retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
-                            .frame(width: 88).position(x: 66, y: 88)
+                            .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: 88)
                     }
                 }
-                Text(name).font(.system(size: 15, weight: .bold)).position(x: 66, y: brief == nil ? 143 : 135)
-                if let brief {
-                    Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(soft)
-                        .frame(width: 128).position(x: 66, y: 152)
-                }
+                // Under the ring whose number it is and for which period. The shorter period has a line of its own.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(provider.ringName).font(.system(size: 15, weight: .bold))
+                    Text(caption).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(soft)
+                }.frame(width: Self.captionWidth).position(x: 66, y: 134)
+                if let brief { Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(InkColor.gray).frame(width: Self.captionWidth).position(x: 66, y: 151) }
             }
             .frame(width: 132, height: 160)
             .monospacedDigit().contentShape(Rectangle())
@@ -232,6 +236,8 @@ struct QuotaButton<Label: View>: View {
     let action: () -> Void
     @ViewBuilder let label: () -> Label
     @FocusState private var focused: Bool
+    /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
+    @State private var ring = false
 
     var body: some View {
         Button(action: action, label: label)
@@ -239,14 +245,16 @@ struct QuotaButton<Label: View>: View {
             .focusable(true, interactions: .edit)
             .focusEffectDisabled()
             .focused($focused)
+            .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
             .overlay(alignment: .top) {
-                if focused {
+                if ring {
                     Circle().stroke(InkColor.white, lineWidth: 1.5)
                         .frame(width: 118, height: 118).padding(.top, 7)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
             .onKeyPress(keys: [.return, .space]) { _ in
+                ring = true
                 action()
                 return .handled
             }
@@ -268,6 +276,8 @@ extension LimitProvider {
     static func ringOrder(_ values: [LimitProvider]) -> [LimitProvider] {
         values == [.claude, .codex] ? [.codex, .claude] : values
     }
+    /// Beside Claude it is the chat that people know. Codex is the program that reports it.
+    var ringName: String { self == .codex ? "Chat" : name }
 
     var ringTint:Color {
         switch self {

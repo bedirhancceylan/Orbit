@@ -14,7 +14,7 @@ final class ClockCoverageTests:XCTestCase {
         let base=["ON İKİ","BİR","İKİ","ÜÇ","DÖRT","BEŞ","ALTI","YEDİ","SEKİZ","DOKUZ","ON","ON BİR"]
         let h=hour%12
         if step==0 {return "SAAT "+base[h]}
-        if step==6 {return "SAAT "+base[h]+" BUÇUK"}
+        if step==6 {return h==0 ? "SAAT YARIM":"SAAT "+base[h]+" BUÇUK"}
         let minutes=["","BEŞ","ON","ÇEYREK","YİRMİ","YİRMİ BEŞ"][min(step,12-step)]
         if step<6 {
             let hours=["ON İKİYİ","BİRİ","İKİYİ","ÜÇÜ","DÖRDÜ","BEŞİ","ALTIYI","YEDİYİ","SEKİZİ","DOKUZU","ONU","ON BİRİ"]
@@ -107,5 +107,109 @@ final class ClockCoverageTests:XCTestCase {
                                             active:true,soundEnabled:false,studyBreak:false))
         XCTAssertEqual(quiet.reminder,.stand)
         XCTAssertFalse(quiet.sound)
+    }
+    /// Runs the seconds of a session as the card does, with a sleep in between.
+    private func session(_ options:inout [String:String],eyes:Int,stand:Int,seconds:ClosedRange<Int>,sleep:Range<Int>=0..<0,
+                         answer:(Int,ClockBreakReminder,inout [String:String])->Bool)->[String] {
+        var last:Int?,shown:ClockBreakReminder?,log=[String]()
+        for second in seconds {
+            if sleep.contains(second) {last=nil;continue}
+            if let cue=ClockBreakCue(previous:last,elapsed:second,eyes:eyes,stand:stand,active:true,snooze:ClockSnooze(options),
+                                     shown:shown,soundEnabled:true,studyBreak:false) {
+                shown=cue.reminder
+                log.append("\(second) \(cue.reminder)"+(cue.sound ? "":" silent"))
+            }
+            last=second
+            if let open=shown,answer(second,open,&options) {shown=nil}
+        }
+        return log
+    }
+    func testASnoozeReallyWaitsFiveMinutes() {
+        var options=["eyes":"20"]
+        // Put off after 10 seconds, taken when it comes back.
+        let log=session(&options,eyes:1200,stand:3000,seconds:1...2500) {second,reminder,options in
+            if second==1210 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            if second==1520 {ClockSnooze.finish(reminder,&options);return true}
+            return false
+        }
+        XCTAssertEqual(log,["1200 eye","1510 eye","2400 eye"])
+        XCTAssertEqual(options,["eyes":"20"])
+        // An interval below five minutes must not end the wait early.
+        let short=session(&options,eyes:60,stand:7200,seconds:1...400) {second,reminder,options in
+            if second==60 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            return false
+        }
+        XCTAssertEqual(short,["60 eye","360 eye"])
+    }
+    func testASnoozeSurvivesSleepAndComesOnceWithoutASound() {
+        var options=[String:String]()
+        let log=session(&options,eyes:1200,stand:3000,seconds:1...2300,sleep:1300..<2000) {second,reminder,options in
+            if second==1200 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            if second==2030 {ClockSnooze.finish(reminder,&options);return true}
+            return false
+        }
+        XCTAssertEqual(log,["1200 eye","2000 eye silent"])
+        // The regular boundary of a sleep is still not made up for.
+        options=[:]
+        XCTAssertEqual(session(&options,eyes:1200,stand:3000,seconds:1...1500,sleep:1100..<1300) {_,_,_ in false},[])
+    }
+    func testTwoBreaksAreKeptApartAndJoined() {
+        // Both at once and put off together.
+        var options=[String:String]()
+        let joined=session(&options,eyes:600,stand:600,seconds:1...950) {second,reminder,options in
+            if second==600 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            return false
+        }
+        XCTAssertEqual(joined,["600 both","900 both"])
+        // The other one comes due during the wait and is taken. The first still returns.
+        options=[:]
+        let apart=session(&options,eyes:1200,stand:1300,seconds:1...1600) {second,reminder,options in
+            if second==1200 {ClockSnooze.postpone(reminder,at:second,&options);return true}
+            if second==1310 {ClockSnooze.finish(reminder,&options);return true}
+            return false
+        }
+        XCTAssertEqual(apart,["1200 eye","1300 stand","1500 eye"])
+        // Nobody answers the first. The second joins it instead of being lost.
+        options=[:]
+        XCTAssertEqual(session(&options,eyes:1200,stand:1300,seconds:1...1600) {_,_,_ in false},["1200 eye","1300 both"])
+    }
+    func testASnoozeRestoresPausesAndResetsWithTheSession() {
+        let start=Date(timeIntervalSince1970:1_800_000_000)
+        var options=[String:String]()
+        ClockRun(options).toggle(start,options:&options)
+        ClockSnooze.postpone(.both,at:1200,&options)
+        // The app starts again after the moment has passed.
+        let late=ClockBreakCue(previous:nil,elapsed:ClockRun(options).seconds(start+1600),eyes:1200,stand:3000,active:true,
+                               snooze:ClockSnooze(options),soundEnabled:true,studyBreak:false)
+        XCTAssertEqual(late?.reminder,.both)
+        XCTAssertEqual(late?.sound,false)
+        // A paused session waits too.
+        ClockRun(options).toggle(start+1260,options:&options)
+        XCTAssertEqual(ClockBreakWait(elapsed:ClockRun(options).seconds(start+9000),period:1200,back:ClockSnooze(options).eye).left,240)
+        // A clock that was set back must not hold the reminder for hours.
+        XCTAssertTrue(ClockSnooze.due(1500,at:3))
+        XCTAssertFalse(ClockSnooze.due(1500,at:1200))
+        ClockRun.reset(&options)
+        XCTAssertEqual(options,[:])
+        XCTAssertEqual(ClockSnooze(["eyeSnooze":"nan","standSnooze":"-4"]),ClockSnooze())
+    }
+    func testTheBreakThatComesFirstLeadsTheCard() {
+        func wait(_ elapsed:Int,_ period:Int,_ back:Int?=nil)->ClockBreakWait {ClockBreakWait(elapsed:elapsed,period:period*60,back:back)}
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(0,20),wait(0,50)))
+        XCTAssertFalse(ClockBreakWait.eyeLeads(wait(2700,20),wait(2700,50)),"15 minutes against 5")
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(0,50),wait(0,50)),"Both together")
+        XCTAssertTrue(ClockBreakWait.eyeLeads(wait(2700,20,2760),wait(2700,50)),"What was put off comes before")
+    }
+
+    func testABreakRowSaysHowLongTheWaitReallyIs() {
+        let plain=ClockBreakWait(elapsed:300,period:1200,back:nil)
+        XCTAssertEqual(plain.left,900)
+        XCTAssertEqual(plain.fraction,0.25)
+        XCTAssertFalse(plain.snoozed)
+        let snoozed=ClockBreakWait(elapsed:1275,period:1200,back:1500)
+        XCTAssertEqual(snoozed.left,225)
+        XCTAssertEqual(snoozed.fraction,0.25)
+        XCTAssertTrue(snoozed.snoozed)
+        XCTAssertEqual(ClockBreakWait(elapsed:1700,period:1200,back:1500).left,0)
     }
 }

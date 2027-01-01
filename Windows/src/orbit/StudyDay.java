@@ -83,6 +83,12 @@ final class StudyDay extends JPanel {
         if(minutes==0)return ms>0?Ui.t("<1 dk"):minutes+Ui.t(" dk");
         return (minutes<60?"":minutes/60+Ui.t(" sa")+(minutes%60==0?"":" "))+(minutes%60==0?"":minutes%60+Ui.t(" dk"));
     }
+    /** For small labels. The Turkish units are short already. */
+    static String brief(long ms){
+        long minutes=ms/60000;
+        if(!Ui.en()||minutes==0)return amount(ms);
+        return (minutes<60?"":minutes/60+"h"+(minutes%60==0?"":" "))+(minutes%60==0?"":minutes%60+"m");
+    }
     private String hour(long moment){
         var local=Instant.ofEpochMilli(moment).atZone(zone);
         return Ui.clock(local)+RhythmCard.shift(local);
@@ -118,7 +124,7 @@ final class StudyDay extends JPanel {
     }
     private void warnings(){
         notes.removeAll();
-        if(history.unreadable())notes.add(text("Bazı kayıtlar okunamadı.",12,false,WARNING));
+        if(history.unreadable()||history.lost())notes.add(text("Bazı kayıtlar okunamadı.",12,false,WARNING));
         if(history.pending())notes.add(text("Kaydedilemeyen süre var. Günlüğü yeniden açarak dene.",12,false,WARNING));
         int high=notes.getComponentCount()*20;
         notes.setBounds(EDGE,HEIGHT-18-high,INNER,high);

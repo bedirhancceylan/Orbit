@@ -296,6 +296,27 @@ final class CampusSession: ObservableObject {
             tile.campusPlan.alarm = nil
         }
     }
+    /// A covered card says that it is time, not for which shuttle.
+    static func alertBody(_ trip:CampusPlan.Window,covered:Bool) -> String? {
+        trip.alertText.map { covered ? orbitText("Çıkış zamanı","Time to leave") : $0 }
+    }
+    /// The words of an alert that waits already follow the cover. Its time stays.
+    @MainActor func refreshAlert(_ tile:Tile) {
+        guard packaged, !tile.isPreview, tile.campusPlan.alarm != nil else { return }
+        let key = alertID(tile)
+        Task { @MainActor [weak tile] in
+            let center = UNUserNotificationCenter.current()
+            if tile?.covered == true { center.removeDeliveredNotifications(withIdentifiers:[key]) }
+            guard let waiting = await center.pendingNotificationRequests().first(where:{ $0.identifier == key }),
+                  let tile, let alarm = tile.campusPlan.alarm else { return }
+            let trip = tile.campusPlan.window(at:.now)
+            guard trip.alertDate == alarm, let body = Self.alertBody(trip,covered:tile.covered) else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Orbit"
+            content.body = body
+            try? await center.add(.init(identifier:key,content:content,trigger:waiting.trigger))
+        }
+    }
     @MainActor func notify(_ tile:Tile) {
         guard !alertBusy,!tile.isPreview, let when = tile.campusPlan.window(at:.now).alertDate else { return }
         guard packaged else { noteMessage = { orbitText("Bildirim için Orbit.app’i aç.","Launch Orbit.app to enable notifications.") }; return }
@@ -318,7 +339,7 @@ final class CampusSession: ObservableObject {
                 }
                 guard let tile else { return }
                 let trip = tile.campusPlan.window(at:.now)
-                guard trip.alertDate == when,let body = trip.alertText else { return }
+                guard trip.alertDate == when,let body = Self.alertBody(trip,covered:tile.covered) else { return }
                 let content = UNMutableNotificationContent()
                 content.title = "Orbit"
                 // The time stays true if a sleeping Mac shows the alert late.

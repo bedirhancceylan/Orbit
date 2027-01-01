@@ -17,7 +17,6 @@ struct NetworkToolFace: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workStill) private var still
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var apart
     nonisolated static let graph: CGFloat = 30
 
     init(data: MeterReadings, interactive: Bool = false) {
@@ -42,7 +41,7 @@ struct NetworkToolFace: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
                             .padding(.horizontal, -6).opacity(reading ? 1 : 0).allowsHitTesting(false)
                     }
-                    .help(orbitText("Ayrıntılar", "Details"))
+                    .help([orbitText("Ayrıntılar", "Details"), shown.kneeNote].compactMap(\.self).joined(separator: "\n"))
                     .accessibilityLabel(spoken(pair))
                     .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
                     .popover(isPresented: $showing) { NetworkTrafficDetail(frame: shown, bits: false, minute: $minute) }
@@ -125,18 +124,13 @@ struct NetworkToolFace: View {
         }
     }
 
-    /// The arrow has the colour of its line, so it is the legend of the curve too.
+    /// The arrow has the colour of its line, and the sample has its form.
     private func rate(_ rate: MeterReadings.Rate, incoming: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: incoming ? "arrow.down" : "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(incoming ? colors.down : colors.up).padding(.trailing, 2)
             Text(verbatim: frame.last == nil ? "–" : rate.number).workType(17, WorkInk.white, .semibold).monospacedDigit().workReading(rate.number)
             Text(verbatim: rate.unit).workType(12, WorkInk.gray)
-            if apart, !incoming {
-                Path { path in
-                    path.move(to: .init(x: 0, y: 3))
-                    path.addLine(to: .init(x: 18, y: 3))
-                }.stroke(colors.up, style: .init(lineWidth: 1.7, lineCap: .round, dash: [4, 3])).frame(width: 18, height: 6).padding(.leading, 4)
-            }
+            if frame.last != nil { NetworkSample(incoming: incoming, compact: true, colors: colors).padding(.leading, 4) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

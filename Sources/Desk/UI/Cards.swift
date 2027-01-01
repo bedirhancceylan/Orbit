@@ -4,11 +4,16 @@ struct Card: View {
     @ObservedObject var tile: Tile
     var shadow = true
     var body: some View {
+        let covered=tile.covered
         Group {
             if tile.kind.isSessionCounter && !tile.isPreview {
                 face.counterAlert(for:tile)
             } else {face}
         }.environment(\.cardExample,tile.showsExample)
+        // These are always there. A branch around the card would build it anew
+        // and lose its clipboard history or a text that is half written.
+        .disabled(covered).allowsHitTesting(!covered).accessibilityHidden(covered)
+        .overlay {if covered {CardCover(tile:tile).transition(.opacity)}}
     }
 
     @ViewBuilder private var face: some View {

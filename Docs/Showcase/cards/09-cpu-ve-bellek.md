@@ -8,7 +8,7 @@
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Bir proje derlenirken işlemci yükünü ve kullanılan belleği yan yana izle. Mac’te sütunlar çekirdeklerin yükünü gösterir. Bir değeri incelemek için ölçümü duraklatabilirsin. Windows’ta sütunlar son işlemci ölçümlerini zaman sırasıyla gösterir.
+Bir proje derlenirken işlemci yükünü ve kullanılan belleği yan yana izle. Mac’te her sütun bir çekirdeğin şu anki yüküdür, altında **Çekirdekler · şu an** yazar. Sütunlar zaman sırası değildir. Bir değeri incelemek için ölçümü duraklatabilirsin. Windows’ta sütunlar son işlemci ölçümlerini zaman sırasıyla gösterir.
 
 [Mac’te sistem ölçümleri](../../Meter.md) · [Windows sistem kartları](../../../Windows/README.md)
 

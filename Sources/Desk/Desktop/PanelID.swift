@@ -16,7 +16,7 @@ enum PanelID: Int, CaseIterable, Identifiable, Codable {
     /// Data-rich panels use the points of the card itself instead of a sheet.
     var room: CGSize {
         switch self {
-        case .air, .weather, .friends, .limits, .countdown, .currency, .stock: size
+        case .air, .weather, .friends, .limits, .activity, .countdown, .currency, .stock: size
         default: widgetSize.sheet
         }
     }
@@ -109,6 +109,12 @@ struct Preferences: Codable, Equatable {
     var autoMoveWidgets:Bool?
     // Absent means on. A moving card takes the lines of the cards around it.
     var alignCards:Bool?
+    // Private cards are covered. It ends only by a command, never by a restart.
+    var coverPrivate:Bool?
+    // Index of a system-wide shortcut for it. Absent means none.
+    var coverShortcut:Int?
+    // The tools of older layouts follow the general scale and style since this was true.
+    var toolsJoined:Bool?
 }
 
 extension NSScreen {

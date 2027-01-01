@@ -153,9 +153,9 @@ Kullanım rehberini açmak için bir karta tıkla. Seçkideki 19 Mac kartı ve W
       Ay’ın ne kadarının aydınlık olduğunu ve sonraki dolunay tarihini gör.
     </td>
     <td width="50%" align="center" valign="top">
-      <a href="Docs/Showcase/WindowsKartlari.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-w48.webp" width="352" alt="Çalışma ritmi · Windows — Son yedi günden birini seçip o gün ne kadar çalıştığını gör."></a><br>
+      <a href="Docs/Showcase/WindowsKartlari.md"><img src="Docs/Showcase/assets/screens/kart-gorunumu-w48.webp" width="352" alt="Çalışma ritmi · Windows — Haftanın bir gününü seç, ne kadar çalıştığını ve hedefine ne kadar kaldığını gör."></a><br>
       <strong><a href="Docs/Showcase/WindowsKartlari.md">Çalışma ritmi · Windows</a></strong><br>
-      Son yedi günden birini seçip o gün ne kadar çalıştığını gör.
+      Haftanın bir gününü seç, ne kadar çalıştığını ve hedefine ne kadar kaldığını gör.
     </td>
   </tr>
 </table>

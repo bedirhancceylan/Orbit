@@ -109,6 +109,8 @@ struct PollutantSeries: Equatable {
             case .ultraviolet: return format.english ? "UV index" : "UV indeksi"
             }
         }
+        /// The name alone, where the sign of the substance stands beside it.
+        func word(_ format: OrbitFormat = .current) -> String { name(format).components(separatedBy: " (")[0] }
     }
     let substance: Substance
     let value: Double?

@@ -1,14 +1,18 @@
 import SwiftUI
 import IOKit.pwr_mgt
 
-/// Memory only. Stop and lock never modify the system pasteboard.
+/// Memory only. Stop ends the recording and keeps the list, forget ends both.
+/// Neither of them modifies the system pasteboard.
 struct WorkClipboardHistory {
     private(set) var active=false
     private(set) var items=[String]()
     private(set) var version=0
     mutating func start(at version:Int){active=true;self.version=version}
     mutating func clear(at version:Int){items=[];self.version=version}
-    mutating func stop(){self=Self()}
+    /// Leaves out what this card itself wrote to the pasteboard.
+    mutating func skip(to version:Int){self.version=version}
+    mutating func stop(){active=false}
+    mutating func forget(){self=Self()}
     mutating func receive(_ text:String?,at version:Int,blocked:Bool)->Bool {
         guard active,version != self.version else{return false}
         self.version=version
@@ -23,81 +27,70 @@ struct WorkClipboardHistory {
 struct WorkClipboard:View {
     private let example:Bool
     @State private var history:WorkClipboardHistory
-    @State private var feedback:Bool?
-    init(example:Bool=false) {
+    /// The last text that could not be taken in.
+    @State private var skipped=false
+    /// The row that was just copied. It says so itself.
+    @State private var copied:String?
+    @State private var notice:WorkNotice?
+    init(example:Bool=false,history:WorkClipboardHistory?=nil,copied:String?=nil) {
         self.example=example
-        _history=State(initialValue:example ? CardSamples.clipboard:.init())
+        _history=State(initialValue:history ?? (example ? CardSamples.clipboard:.init()))
+        _copied=State(initialValue:copied)
+    }
+    /// What the card does now and how many texts it holds.
+    static func state(active:Bool,count:Int)->String {
+        let now=active ? orbitText("İzliyor","Recording"):orbitText("Durduruldu","Stopped")
+        return now+" · "+orbitText("\(count) metin",count==1 ? "1 text":"\(count) texts")
+    }
+    private var detail:Text {
+        let word=skipped ? Text(orbitText("Bir öğe atlandı","Skipped an item")).foregroundStyle(WorkInk.gold)
+            :Text(verbatim:Self.state(active:history.active,count:history.items.count))
+        return history.active ? Text(verbatim:"● ").foregroundStyle(WorkInk.mint)+word:word
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:10) {
-            HStack {
-                Text(orbitText("Pano geçmişi","Clipboard history")).workType(18,WorkInk.white,.bold)
-                Spacer()
-                if history.active {
-                    WorkButton(orbitText("Temizle","Clear"),symbol:"trash",iconOnly:true){
-                        history.clear(at:NSPasteboard.general.changeCount)
-                        feedback=nil
-                    }
-                    WorkButton(orbitText("Durdur","Stop"),symbol:"stop.fill"){stop()}
-                }
-            }
-            if !history.active {
+        VStack(alignment:.leading,spacing:0) {
+            if !history.active && history.items.isEmpty {
+                WorkHeader(orbitText("Pano geçmişi","Clipboard history"))
                 Spacer()
                 WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
                                "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
                     .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
                     .fixedSize(horizontal:false,vertical:true)
-                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).padding(.top,10)
                 Spacer()
-                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill") {
-                    history.start(at:NSPasteboard.general.changeCount)
-                }
-            } else if history.items.isEmpty {
-                Spacer()
-                Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
-                Text(orbitText("Durdurunca geçmiş silinir.","Stopping clears the history.")).workType(14,WorkInk.gray)
-                Spacer()
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill",size:.regular){start()}
+                    .frame(maxWidth:.infinity,alignment:.leading)
             } else {
-                ScrollView {
-                    LazyVStack(alignment:.leading,spacing:7) {
-                        ForEach(history.items,id:\.self){item in
-                            Button {
-                                guard history.active,history.items.contains(item) else{return}
-                                feedback=workCopyConfirmed(item)
-                                history.start(at:NSPasteboard.general.changeCount)
-                            } label:{
-                                HStack {
-                                    VStack(alignment:.leading,spacing:4) {
-                                        Text(String(item.prefix(170))).font(.system(size:15,weight:.medium))
-                                            .foregroundStyle(WorkInk.white).lineLimit(2).multilineTextAlignment(.leading)
-                                        Text(String(item.count)+orbitText(" karakter",item.count==1 ? " character":" characters"))
-                                            .workType(12,WorkInk.gray)
-                                    }
-                                    Spacer(minLength:8)
-                                    Image(systemName:"doc.on.doc").foregroundStyle(WorkInk.violet)
-                                        .workArrival()
-                                }
-                                .padding(9).background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
-                                .contentShape(Rectangle())
-                            }.buttonStyle(ClockPressure()).privacySensitive()
-                        }
-                    }.padding(.trailing,history.items.count>3 ? 4:0)
-                }.widgetInput(scrollOnly:true)
-            }
-            if history.active {
-                HStack {
-                    Text("\(history.items.count) / 20").workType(13,WorkInk.gray).monospacedDigit()
-                    Spacer()
-                    if let feedback {
-                        Text(feedback ? orbitText("Kopyalandı","Copied"):orbitText("Bu öğe atlandı.","Item skipped."))
-                            .workType(13,WorkInk.gray)
+                WorkHeader(orbitText("Pano geçmişi","Clipboard history"),detail:detail,hint:orbitText("En çok 20 metin tutulur","Keeps up to 20 texts"),notice:$notice) {
+                    if !history.active {
+                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.violet,symbol:"play.fill",iconOnly:true,size:.regular){start()}
                     }
+                    WorkMenu(orbitText("Seçenekler","Options"),[
+                        history.active ? WorkCommand(orbitText("Durdur, liste kalsın","Stop and keep the list"),"stop.fill") {history.stop();skipped=false}
+                            :WorkCommand(orbitText("Sürdür","Resume"),"play.fill",action:start),
+                        WorkCommand(orbitText("Listeyi sil","Delete list"),"trash",destructive:true,enabled:!history.items.isEmpty,separated:true) {
+                            history.clear(at:NSPasteboard.general.changeCount)
+                            skipped=false
+                        }])
+                }
+                if history.items.isEmpty {
+                    Spacer()
+                    Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
+                    Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray).padding(.top,6)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment:.leading,spacing:0) {
+                            ForEach(history.items,id:\.self) {item in row(item)}
+                        }
+                    }.scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
                 }
             }
         }
-        .onDisappear {stop()}
-        .workHideSensitive{stop()}
+        // Texts can be private. They do not outlive the card or an unlocked session.
+        .onDisappear {forget()}
+        .workHideSensitive{forget()}
         .task(id:history.active){
             guard history.active,!example else{return}
             while !Task.isCancelled {
@@ -108,11 +101,37 @@ struct WorkClipboard:View {
                 let blocked=WorkPrivatePasteboard.shouldSkip(board)
                 let text=blocked ? nil:board.string(forType:.string)
                 guard board.changeCount==version else{continue}
-                feedback=history.receive(text,at:version,blocked:blocked) ? nil:false
+                skipped = !history.receive(text,at:version,blocked:blocked)
             }
         }
+        .task(id:copied) {
+            guard copied != nil,!example else{return}
+            do {try await Task.sleep(for:.seconds(1.7))} catch{return}
+            copied=nil
+        }
     }
-    private func stop(){history.stop();feedback=nil}
+    /// The whole row copies. The sign at its end is quiet until it has something to say.
+    private func row(_ item:String)->some View {
+        let done=copied==item,length=item.count
+        return Button {
+            guard history.items.contains(item) else{return}
+            if workCopyConfirmed(item) {copied=item} else {notice = .failed(WorkSecret.copyTitle(false))}
+            history.skip(to:NSPasteboard.general.changeCount)
+        } label:{
+            HStack(spacing:10) {
+                Text(String(item.prefix(170))).font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
+                Image(systemName:done ? "checkmark":"doc.on.doc").font(.system(size:13,weight:.semibold))
+                    .foregroundStyle(done ? WorkInk.mint:WorkInk.gray).frame(width:18).workReading(done,numeric:false)
+            }.padding(.vertical,8).frame(minHeight:38)
+                .overlay(alignment:.bottom) {if item != history.items.last {Rectangle().fill(WorkInk.track).frame(height:1)}}
+                .contentShape(Rectangle())
+        }.buttonStyle(ClockPressure()).privacySensitive()
+            .help(orbitText("Kopyala · \(length) karakter","Copy · \(length) "+(length==1 ? "character":"characters")))
+            .accessibilityHint(orbitText("Kopyalar","Copies it")).accessibilityValue(done ? WorkSecret.copyTitle(true):"")
+    }
+    private func start(){history.start(at:NSPasteboard.general.changeCount);skipped=false}
+    private func forget(){history.forget();skipped=false;copied=nil}
 }
 
 struct WorkSecret:View {
@@ -131,57 +150,94 @@ struct WorkSecret:View {
         }
     }
     // The example stays masked. No password is generated for it.
-    init(example:Bool=false) {_secret=State(initialValue:example ? String(repeating:" ",count:20):"")}
+    init(example:Bool=false,secret:String?=nil,length:Int=20,shown:Bool=false) {
+        _secret=State(initialValue:secret ?? (example ? String(repeating:" ",count:20):""))
+        _length=State(initialValue:length)
+        _shown=State(initialValue:shown)
+    }
+    static let lengths=8...32
+    static func count(_ length:Int)->String {orbitText("\(length) karakter","\(length) characters")}
+    /// The password leads. Below it stands how long it is, and at the lower right the next step:
+    /// generate one, then copy it.
     var body:some View {
-        VStack(spacing:9) {
-            HStack {
-                Text(orbitText("Parola","Password")).workType(17,WorkInk.white,.bold)
-                Spacer()
-                Toggle(orbitText("Sembol","Symbols"),isOn:$symbols).fixedSize().widgetInput()
-                Stepper("\(length)",value:$length,in:8...32).monospacedDigit().fixedSize()
-                    .accessibilityLabel(orbitText("Uzunluk","Length")).widgetInput()
-            }
-            HStack {
-                Group {
-                    if secret.isEmpty {Text(orbitText("Üretilmedi","Not generated"))}
-                    else if shown {Text(verbatim:secret)}
-                    else {Text(String(repeating:"•",count:secret.count)).workArrival().id(maskID)}
-                }.lineLimit(1).minimumScaleFactor(0.63).font(.system(size:18,weight:.medium,design:.monospaced))
-                    .foregroundStyle(secret.isEmpty ? WorkInk.gray:WorkInk.gold).privacySensitive()
-                Spacer(minLength:3)
-                WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
-                           symbol:shown ? "eye.slash":"eye",iconOnly:true){shown.toggle()}.disabled(secret.isEmpty)
-            }.padding(.horizontal,9).padding(.vertical,6)
-                .background(WorkInk.plate,in:RoundedRectangle(cornerRadius:12))
-            HStack {
-                WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key"){generate()}
+        VStack(spacing:0) {
+            HStack(spacing:8) {
+                Text(orbitText("Parola","Password")).workType(16,WorkInk.white,.bold)
+                if copied==false {Text(Self.copyTitle(false)).workType(13,WorkInk.ember,.semibold)}
+                Spacer(minLength:0)
                 if !secret.isEmpty {
-                    WorkButton(Self.copyTitle(copied),symbol:copied==false ? "exclamationmark.triangle":"doc.on.doc"){
+                    WorkButton(shown ? orbitText("Gizle","Hide"):orbitText("Göster","Show"),
+                               symbol:shown ? "eye.slash":"eye",iconOnly:true,size:.regular){shown.toggle()}
+                }
+                WorkMenu(orbitText("Seçenekler","Options"),[
+                    WorkCommand(orbitText("Sembol kullan","Use symbols"),checked:symbols) {
+                        symbols.toggle()
+                        renew()
+                    },
+                    WorkCommand(orbitText("Parolayı unut","Forget the password"),"xmark",enabled:!secret.isEmpty,separated:true,action:clear)])
+            }.frame(height:32)
+            Group {
+                if secret.isEmpty {
+                    Text(orbitText("Henüz üretilmedi. Yalnızca bellekte tutulur.","Not generated yet. It only stays in memory."))
+                        .workType(13,WorkInk.gray)
+                } else {
+                    Group {
+                        if shown {Text(verbatim:secret)}
+                        else {Text(String(repeating:"•",count:secret.count)).workArrival().id(maskID)}
+                    }.lineLimit(1).minimumScaleFactor(0.5).font(.system(size:21,weight:.medium,design:.monospaced))
+                        .foregroundStyle(WorkInk.gold).privacySensitive()
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+            // The length and a new password stand on the left, so a longer word in the last button moves nothing.
+            HStack(spacing:0) {
+                HStack(spacing:0) {
+                    step("minus",orbitText("Kısalt","Shorter"),-1)
+                    Text(Self.count(length)).workType(13,WorkInk.white,.semibold,minimum:0.85).monospacedDigit().frame(maxWidth:.infinity)
+                    step("plus",orbitText("Uzat","Longer"),1)
+                }.frame(width:130,height:32).background(WorkInk.plate,in:Capsule())
+                    // A held button repeats only if the press reaches it at once and does not wait for a drag of the card.
+                    .widgetInput()
+                if !secret.isEmpty {
+                    WorkButton(orbitText("Yeni parola üret","Generate a new one"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,action:generate).padding(.leading,6)
+                }
+                Spacer(minLength:0)
+                if secret.isEmpty {
+                    WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key",size:.regular,action:generate)
+                } else {
+                    WorkButton(Self.copyTitle(copied==true ? true:nil),copied==true ? WorkInk.mint:WorkInk.gold,symbol:copied==true ? "checkmark":"doc.on.doc",size:.regular) {
                         guard !secret.isEmpty else{return}
                         copied=workCopyConfirmed(secret,privateText:true)
                         shown=false
                     }
-                    Spacer()
-                    WorkButton(orbitText("Unut","Forget"),symbol:"xmark",iconOnly:true){clear()}
-                } else {
-                    Spacer()
-                    Text(orbitText("Yalnızca bellekte","Memory only")).workType(13,WorkInk.gray)
                 }
-            }
+            }.frame(height:32).padding(.bottom,4)
         }
         .onDisappear {clear()}
         .workHideSensitive{clear()}
-        .onChange(of:length){_,_ in clear()}
-        .onChange(of:symbols){_,_ in clear()}
         .task(id:shown){
             guard shown else{return}
             do {try await Task.sleep(for:.seconds(8))} catch{return}
             shown=false
         }
     }
+    private func step(_ symbol:String,_ title:String,_ change:Int)->some View {
+        let possible=Self.lengths.contains(length+change)
+        return Button {
+            length+=change
+            renew()
+        } label:{
+            Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:27,height:32).contentShape(Rectangle())
+        }.buttonStyle(ClockPressure()).buttonRepeatBehavior(.enabled).disabled(!possible)
+            .accessibilityLabel(title).accessibilityValue(Self.count(length)).help(title)
+    }
+    /// Another length or other characters need another password. Without one there is nothing to renew.
+    private func renew(){if !secret.isEmpty {generate(keepsShown:true)}}
     private func clear(){secret="";shown=false;copied=nil}
-    private func generate(){
+    private func generate(){generate(keepsShown:false)}
+    private func generate(keepsShown:Bool){
+        let visible=shown && keepsShown
         clear()
+        shown=visible
         let pool=Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"+(symbols ? "!@#$%&*+,-_?=":""))
         var random=SystemRandomNumberGenerator()
         let next=String((0..<length).compactMap{_ in pool.randomElement(using:&random)})
@@ -258,12 +314,18 @@ struct WorkAwake: View {
         _assertion = StateObject(wrappedValue:assertion())
     }
 
-    private func label(_ minutes:Int) -> String {
-        minutes == 0 ? orbitText("Durdurana kadar","Until stopped") : OrbitFormat.current.minutes(minutes)
+    static func label(_ minutes:Int) -> String {
+        minutes == 0 ? orbitText("Durdurana kadar","Until stopped") : OrbitFormat.current.duration(minutes:minutes)
+    }
+    /// What the card does, above the time. A start that failed says so in the same place.
+    static func state(active:Bool,failed:Bool) -> String {
+        failed ? orbitText("Başlatılamadı","Couldn’t start") : active ? orbitText("Uyanık kalıyor","Staying awake") : orbitText("Uyanık tut","Keep awake")
     }
 
+    /// The time leads: how long it will be, or how much is left. While it runs there is nothing
+    /// to set, so the choice and the switch give way to words in the same places.
     var body: some View {
-        HStack(spacing:11) {
+        HStack(spacing:13) {
             Group {
                 if let image = Self.screen { Image(nsImage:image).resizable() }
                 else { Image(systemName:"display").resizable().scaledToFit() }
@@ -276,44 +338,31 @@ struct WorkAwake: View {
                         .workReading(assertion.active,numeric:false)
                         .allowsHitTesting(false)
                 }.accessibilityHidden(true)
-            VStack(alignment:.leading,spacing:7) {
-                Text(orbitText("Uyku seçenekleri","Sleep Controls"))
-                    .font(.system(size:17,weight:.semibold))
-                    .lineLimit(1).minimumScaleFactor(0.82)
-                HStack(spacing:8) {
-                    duration
-                    Spacer(minLength:0)
-                    if assertion.active && assertion.minutes == 0 {
-                        Image(systemName:"infinity").font(.system(size:17,weight:.semibold))
-                            .foregroundStyle(colors.accent)
-                            .accessibilityLabel(orbitText("Durdurana kadar","Until stopped"))
-                    } else if let end = assertion.end {
-                        Text(end,style:.timer).font(.system(size:17,weight:.semibold))
-                            .monospacedDigit().foregroundStyle(colors.accent)
-                            .lineLimit(1).fixedSize()
+            VStack(alignment:.leading,spacing:0) {
+                Text(Self.state(active:assertion.active,failed:assertion.failed))
+                    .font(.system(size:13,weight:assertion.failed ? .semibold : .medium))
+                    .foregroundStyle(assertion.failed ? colors.error : colors.detail).frame(height:17)
+                Group {
+                    if !assertion.active { duration }
+                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().foregroundStyle(colors.accent) }
+                    else { Text(Self.label(0)).foregroundStyle(colors.accent) }
+                }.font(.system(size:28,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
+                Group {
+                    if assertion.active {
+                        Text(assertion.display ? orbitText("Ekran da açık kalıyor","Display stays on") : orbitText("Ekran uyuyabilir","Display may sleep"))
+                            .font(.system(size:13,weight:.medium)).foregroundStyle(colors.detail)
+                    } else {
+                        Toggle(isOn:$assertion.display) {
+                            Text(orbitText("Ekran da açık kalsın","Keep display on")).font(.system(size:13,weight:.medium)).foregroundStyle(colors.ink)
+                        }.toggleStyle(ScreenSwitch(colors:colors))
                     }
+                }.lineLimit(1).minimumScaleFactor(0.85).frame(height:24)
+                Spacer(minLength:0)
+                SleepControlAction(active:assertion.active,retry:assertion.failed) {
+                    guard enabled else { return }
+                    if assertion.active { assertion.stop() } else { assertion.start() }
                 }
-                Toggle(isOn:$assertion.display) {
-                    Text(orbitText("Ekran da açık kalsın","Keep display on"))
-                        .font(.system(size:13,weight:.medium))
-                        .foregroundStyle(assertion.active ? colors.detail : colors.ink)
-                        .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                }
-                .toggleStyle(ScreenSwitch(colors:colors))
-                .disabled(assertion.active)
-                HStack(spacing:5) {
-                    if assertion.failed {
-                        Text(orbitText("Başlatılamadı","Couldn’t start"))
-                            .font(.system(size:12,weight:.medium)).foregroundStyle(colors.error)
-                            .lineLimit(2).fixedSize(horizontal:false,vertical:true)
-                            .frame(maxWidth:.infinity,alignment:.leading)
-                    }
-                    SleepControlAction(active:assertion.active,retry:assertion.failed) {
-                        guard enabled else { return }
-                        if assertion.active { assertion.stop() } else { assertion.start() }
-                    }.frame(maxWidth:assertion.failed ? 108 : .infinity)
-                }.padding(.top,10)
-            }.frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:130)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
             .foregroundStyle(colors.ink)
             .onDisappear { assertion.stop() }
@@ -351,25 +400,21 @@ struct WorkAwake: View {
 
     @ViewBuilder private var duration: some View {
         let title = orbitText("Uyanık tut","Keep awake")
-        let locked = assertion.active || !enabled
         let choice = HStack(spacing:8) {
-            let prefix = assertion.active || assertion.minutes == 0 ? "" : title+" · "
-            Text(prefix+label(assertion.minutes)).lineLimit(1).font(.system(size:13,weight:.semibold)).monospacedDigit()
-            Image(systemName:"chevron.down").font(.system(size:10,weight:.bold)).accessibilityHidden(true)
-        }.foregroundStyle(assertion.active ? colors.detail : colors.ink)
-            .padding(.horizontal,9).frame(height:28)
-            .background(colors.plate,in:RoundedRectangle(cornerRadius:8,style:.continuous))
-        if locked {
+            Text(Self.label(assertion.minutes)).font(.system(size:28,weight:.bold)).monospacedDigit()
+            Image(systemName:"chevron.down").font(.system(size:12,weight:.bold)).foregroundStyle(colors.detail).accessibilityHidden(true)
+        }.foregroundStyle(colors.ink).contentShape(Rectangle())
+        if !enabled {
             choice.accessibilityElement(children:.combine).accessibilityLabel(title)
-                .accessibilityValue(label(assertion.minutes))
+                .accessibilityValue(Self.label(assertion.minutes))
         } else {
             Menu {
                 Picker(title,selection:$assertion.minutes) {
-                    ForEach(WorkAssertion.choices,id:\.self) { value in Text(label(value)).tag(value) }
+                    ForEach(WorkAssertion.choices,id:\.self) { value in Text(Self.label(value)).tag(value) }
                 }.labelsHidden()
             } label: { choice }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel(title).accessibilityValue(label(assertion.minutes)).help(title)
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .accessibilityLabel(title).accessibilityValue(Self.label(assertion.minutes)).help(title)
         }
     }
 }

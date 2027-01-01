@@ -15,24 +15,26 @@ final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
     private final RowList rows=new RowList(35,5);
-    private final JLabel month=text("",14,faint),total=result("",23,CardStyle.GOLD),status=text("",12,faint);
-    final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
+    private final JLabel month=text("",13,faint),total=result("",30,CardStyle.GOLD),status=text("",12,faint);
+    final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private YearMonth selected;
     private String lastId;
     /** The purchase that was taken away last, its token and its place, until something else changes. */
     private String gone,goneId;
     private int place;
-    private boolean confirmMonth;
+    private boolean confirmMonth,unsaved,readable;
     private Locale editing=Ui.format();
     Spending(Card card,Supplier<YearMonth> clock){
         this.card=card;this.clock=clock;selected=clock.get();
-        var head=panel(new BorderLayout(0,6));
-        head.add(row(month,total),BorderLayout.NORTH);
-        var inputs=panel(new BorderLayout(0,5));
-        amount.setFont(font(18));
-        inputs.add(row(amount,save),BorderLayout.NORTH);inputs.add(note);
-        head.add(inputs);card.top(head);card.add(rows);card.foot(row(status,undo));
+        // The sum leads. A purchase is one line, like the rows below it.
+        var head=panel(new BorderLayout());
+        head.add(month,BorderLayout.NORTH);head.add(total);
+        var line=panel(new BorderLayout(6,0));line.setBorder(BorderFactory.createEmptyBorder(8,0,0,0));
+        amount.setFont(font(15));amount.setPreferredSize(new Dimension(92,36));
+        line.add(amount,BorderLayout.WEST);line.add(note);line.add(save,BorderLayout.EAST);
+        Ui.accessible(note,"Açıklama (isteğe bağlı)");
+        head.add(line,BorderLayout.SOUTH);card.top(head);card.add(rows);card.foot(row(status,undo));
         save.setBackground(green);save.setForeground(CardStyle.ON);
         amount.addActionListener(e->add());note.addActionListener(e->add());
         if(card.preview){
@@ -49,6 +51,11 @@ final class Spending {
     private String key(int i){return prefix()+i;}
     private String token(int i){return key(i)+".id";}
     private void setStatus(String text,Color color){status.setForeground(color);status.setText(text);}
+    /** Every change says so when it could not be written, and until a later one has been. */
+    private void size(int n){
+        card.onWrite(ok->{unsaved=!ok;say();});
+        card.put(prefix()+"size",""+n);refresh();
+    }
     private void roll(){
         if(clock.get().equals(selected))return;
         selected=clock.get();lastId=gone=null;
@@ -79,7 +86,7 @@ final class Spending {
         lastId=UUID.randomUUID().toString();gone=null;
         card.data.setProperty(token(n),lastId);
         amount.setText("");note.setText("");editing=Ui.format();
-        card.put(prefix()+"size",""+(n+1));refresh();amount.requestFocusInWindow();
+        size(n+1);amount.requestFocusInWindow();
     }
     /** Takes back the last change: a removed purchase returns to its place, a new one goes. */
     private void undo(){
@@ -94,7 +101,7 @@ final class Spending {
         for(int j=n;j>at;j--)move(j-1,j);
         card.data.setProperty(key(at),gone);
         if(goneId==null)card.data.remove(token(at));else card.data.setProperty(token(at),goneId);
-        gone=null;card.put(prefix()+"size",""+(n+1));refresh();
+        gone=null;size(n+1);
         if(rows.row(at) instanceof JPanel line)line.getComponent(1).requestFocusInWindow();
     }
     /** A row without a token stays one, wherever it goes. */
@@ -110,7 +117,7 @@ final class Spending {
         lastId=null;
         for(int j=i;j<n-1;j++)move(j+1,j);
         card.data.remove(key(n-1));card.data.remove(token(n-1));
-        card.put(prefix()+"size",""+(n-1));refresh();
+        size(n-1);
     }
     private static String currency(BigDecimal value){
         var format=NumberFormat.getNumberInstance(Ui.format());
@@ -119,7 +126,7 @@ final class Spending {
     }
     private void refresh(){
         int scroll=rows.scrolled();rows.clear();
-        BigDecimal sum=BigDecimal.ZERO;boolean readable=true;
+        BigDecimal sum=BigDecimal.ZERO;readable=true;
         YearMonth displayed=selected;
         for(int index=count()-1;index>=0;index--){
             final int i=index;
@@ -142,15 +149,16 @@ final class Spending {
         }
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
         undo.setVisible(lastId!=null||gone!=null);
-        total.setText(readable?currency(sum):"—");
-        // A long sum takes the room of the month, which then has a short name.
-        String name=selected.format(Ui.pattern("LLLL uuuu"));
-        boolean room=month.getFontMetrics(month.getFont()).stringWidth(name)<=276-total.getPreferredSize().width;
-        month.setText(room?name:selected.format(Ui.pattern("LLL uuuu")));
+        String all=readable?currency(sum):"—";
+        int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>280)size--;
+        total.setFont(font(size));total.setText(all);month.setText(selected.format(Ui.pattern("LLLL uuuu")));
+        say();rows.show(scroll);card.revalidate();card.repaint();
+    }
+    private void say(){
         if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
+        else if(unsaved)setStatus(Ui.t("Kaydedilemedi"),coral);
         else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
         else if(gone!=null)setStatus(Ui.t("Listeden kaldırıldı."),faint);
         else setStatus(count()==0?" ":count()+Ui.t(" kayıt"),faint);
-        rows.show(scroll);card.revalidate();card.repaint();
     }
 }

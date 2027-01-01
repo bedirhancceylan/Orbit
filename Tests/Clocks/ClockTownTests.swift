@@ -46,6 +46,22 @@ final class ClockTownTests:XCTestCase {
         }
     }
 
+    func testARemovedCityComesBackToItsPlace() {
+        let before=["Europe/Istanbul","Europe/Istanbul#Ankara","Asia/Tokyo","Europe/London"]
+        var options=[String:String]()
+        ClockTowns.setRows(before,&options)
+        let saved=options
+        ClockTowns.setRows(before.filter{$0 != "Europe/Istanbul#Ankara"},&options)
+        XCTAssertNotEqual(options,saved)
+        ClockTowns.setRows(ClockZones.restoring("Europe/Istanbul#Ankara",at:1,in:ClockTowns.rows(options))!,&options)
+        XCTAssertEqual(options,saved)
+        // The only city, and one whose neighbours have gone.
+        XCTAssertEqual(ClockZones.restoring("Asia/Tokyo",at:0,in:[]),["Asia/Tokyo"])
+        XCTAssertEqual(ClockZones.restoring("Asia/Tokyo",at:3,in:["Europe/Paris"]),["Europe/Paris","Asia/Tokyo"])
+        XCTAssertNil(ClockZones.restoring("Asia/Tokyo",at:0,in:["Asia/Tokyo"]))
+        XCTAssertNil(ClockZones.restoring("Asia/Tokyo",at:0,in:(0..<12).map(String.init)))
+    }
+
     func testWorldClockKeepsNamesBesideZonesThatStandAlone() {
         OrbitLanguage.english=false
         var options=["style":"3"]

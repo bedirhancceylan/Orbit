@@ -1,35 +1,6 @@
 import SwiftUI
 import AppKit
 
-enum ClockBreakReminder {
-    case eye,stand,both
-    var title:String {
-        switch self {
-        case .eye:return orbitText("Göz molası","Eye break")
-        case .stand:return orbitText("Ayağa kalkma vakti","Time to stand up")
-        case .both:return orbitText("Göz ve hareket molası","Eye and movement break")
-        }
-    }
-}
-
-/// Only a boundary witnessed in real time can prompt. Late wakeups,
-/// option changes and already visible prompts must not replay a sound.
-struct ClockBreakCue {
-    let reminder:ClockBreakReminder
-    let sound:Bool
-    init?(previous:Int?,elapsed:Int,eyes:Int,stand:Int,active:Bool,
-          soundEnabled:Bool,studyBreak:@autoclosure ()->Bool) {
-        guard active,let previous,previous>=0,elapsed>0,previous==elapsed-1,
-              eyes>0,stand>0 else{return nil}
-        let eyeDue=elapsed%eyes==0
-        let standDue=elapsed%stand==0
-        guard eyeDue || standDue else{return nil}
-        reminder=eyeDue && standDue ? .both:standDue ? .stand:.eye
-        let combined=studyBreak()
-        sound=soundEnabled && !combined
-    }
-}
-
 extension ClockBreath.Rhythm {
     var label:String {
         switch self {
@@ -45,71 +16,56 @@ extension ClockTile {
         let elapsed=run.seconds(now)
         let eyes=min(120,max(1,int("eyes",20)))*60
         let stand=min(120,max(1,int("stand",50)))*60
-        return VStack(spacing:11) {
-            HStack(spacing:9) {
-                Text(ClockMath.mmss(Double(elapsed))).clockType(34,C.white,.semibold,minimum:0.44)
-                Spacer(minLength:4)
-                controls(C.mint)
-                button("slider.horizontal.3",orbitText("Mola aralıkları","Break intervals"),size:36) {
-                    showOptions.toggle()
-                }.popover(isPresented:$showOptions) {
-                    VStack(alignment:.leading,spacing:13) {
-                        Text(orbitText("Mola aralıkları","Break intervals")).font(.headline)
-                        stepper("eyes",orbitText("Göz molası (dk)","Eye break (min)"),20,1...120)
-                        stepper("stand",orbitText("Ayağa kalk (dk)","Stand up (min)"),50,1...120)
-                        soundToggle
-                    }.clockPanel()
-                }
-            }
+        let snooze=ClockSnooze(tile.options)
+        // One container for both, so the watch on the seconds goes on when a reminder comes.
+        return VStack(spacing:0) {
             if let reminder {
-                VStack(spacing:8) {
-                    Text(reminder.title).clockType(17,C.mint)
-                    HStack(spacing:10) {
-                        Button {self.reminder=nil} label:{
-                            Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark.circle.fill")
-                                .clockType(14,C.black).padding(.horizontal,14)
-                                .frame(height:32).background(C.mint,in:Capsule())
-                        }
-                        Button {self.reminder=nil} label:{
-                            Text(orbitText("Atla","Skip")).clockType(14).frame(width:68,height:32)
-                                .background(C.plate,in:Capsule())
-                        }
-                    }
-                }
+                BreakPrompt(title:reminder.title,take:{
+                    guard live else{return}
+                    ClockSnooze.finish(reminder,&tile.options)
+                    self.reminder=nil
+                },postpone:{
+                    guard live else{return}
+                    // Read the time again. The last drawn second can be old.
+                    ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
+                    self.reminder=nil
+                }) {breakControls}
             } else {
-                let nextEye=eyes-elapsed%eyes<=stand-elapsed%stand
-                breakRow("eye",orbitText("Göz molası","Eye break"),elapsed,eyes,C.ice,nextEye)
-                breakRow("figure.stand",orbitText("Ayağa kalk","Stand up"),elapsed,stand,C.violet,!nextEye)
+                BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,back:snooze.eye),
+                          stand:ClockBreakWait(elapsed:elapsed,period:stand,back:snooze.stand),
+                          every:(eyes/60,stand/60),elapsed:elapsed,running:run.running) {breakControls}
             }
-        }.padding(.horizontal,2)
+        }
         .onChange(of:visible){_,_ in lastStep=nil}
         .onChange(of:run.running){_,_ in lastStep=nil}
         .onChange(of:elapsed,initial:true) {_,current in
             defer {lastStep=current}
-            guard live,visible,run.running,!showOptions,reminder==nil,
+            guard live,visible,run.running,!showOptions,
                   let desk=tile.desktop,!desk.isDesktopIdle,
                   let cue=ClockBreakCue(previous:lastStep,elapsed:current,eyes:eyes,stand:stand,
-                       active:true,soundEnabled:int("sound",1)==1,
+                       active:true,snooze:snooze,shown:reminder,soundEnabled:int("sound",1)==1,
                        studyBreak:desk.focus.hasRunningStudyBreak) else{return}
             reminder=cue.reminder
             if cue.sound {NSSound(named:"Tink")?.play()}
         }
     }
 
-    private func breakRow(_ symbol:String,_ label:String,_ elapsed:Int,_ period:Int,_ color:Color,_ first:Bool)->some View {
-        HStack(spacing:8) {
-            Image(systemName:symbol).font(.system(size:15,weight:.medium)).foregroundStyle(color)
-                .frame(width:19).accessibilityHidden(true)
-            VStack(alignment:.leading,spacing:1) {
-                Text(label).clockType(14,C.white)
-                let interval=period/60
-                Text(orbitText("\(interval) dakikada bir",interval==1 ? "Every minute":"Every \(interval) minutes"))
-                    .clockType(12,C.gray,.medium)
-            }.frame(width:102,alignment:.leading)
-            ClockRail(fraction:Double(elapsed%period)/Double(period),tint:color,count:16).frame(height:14)
-            Text(ClockMath.mmss(Double(period-elapsed%period)))
-                .clockType(first ? 21:15,first ? color:C.gray).frame(width:66,alignment:.trailing)
-        }.frame(height:34).accessibilityElement(children:.combine)
+    /// Starting is the one thing done every day. Starting over and the intervals are rare.
+    private var breakControls:some View {
+        HStack(spacing:6) {
+            startButton(C.mint)
+            WorkMenu(orbitText("Seçenekler","Options"),[
+                WorkCommand(orbitText("Mola aralıkları…","Break intervals…"),"slider.horizontal.3") {showOptions=true},
+                WorkCommand(orbitText("Sıfırla","Reset"),"arrow.counterclockwise",enabled:run.running || run.offset>0,action:resetRun)
+            ]).popover(isPresented:$showOptions) {
+                VStack(alignment:.leading,spacing:13) {
+                    Text(orbitText("Mola aralıkları","Break intervals")).font(.headline)
+                    stepper("eyes",orbitText("Göz molası (dk)","Eye break (min)"),20,1...120)
+                    stepper("stand",orbitText("Ayağa kalk (dk)","Stand up (min)"),50,1...120)
+                    soundToggle
+                }.clockPanel()
+            }
+        }
     }
 
     func breathe(_ now:Date)->some View {
@@ -122,7 +78,7 @@ extension ClockTile {
         let phase=OrbitLanguage.english ? ["Inhale","Hold","Exhale","Rest"]:["Nefes al","Tut","Nefes ver","Bekle"]
         return HStack(spacing:12) {
             ZStack {
-                TimelineView(.animation(minimumInterval:1/60,paused:!moving || !running)) { frame in
+                TimelineView(.animation(minimumInterval:Cadence.interval(Cadence.scene),paused:!moving || !running)) { frame in
                     let age=frame.date.timeIntervalSince(breathStart ?? frame.date)
                     let volume=moving && running ? ClockBreath(elapsed:age,rhythm:rhythm).volume:0.8
                     BreathLines(volume:volume)
@@ -355,5 +311,79 @@ private struct WaterLevel:View,Animatable {
             }
             ctx.stroke(glass,with:.color(ClockInk.gray.opacity(0.48)),lineWidth:2.5)
         }.accessibilityHidden(true)
+    }
+}
+
+/// The next break leads: what it is, when it comes and how much of the way is behind.
+/// The other one has a line below. When they change places, only their words do.
+struct BreakFace<Controls:View>:View {
+    private typealias C=ClockInk
+    let eye:ClockBreakWait
+    let stand:ClockBreakWait
+    /// Minutes between two eye breaks and between two calls to stand up.
+    let every:(eye:Int,stand:Int)
+    let elapsed:Int
+    let running:Bool
+    @ViewBuilder let controls:()->Controls
+    private var eyeFirst:Bool {ClockBreakWait.eyeLeads(eye,stand)}
+
+    private func symbol(_ eye:Bool,_ size:CGFloat,_ color:Color)->some View {
+        Image(systemName:eye ? "eye":"figure.stand").font(.system(size:size,weight:.medium)).foregroundStyle(color)
+            .frame(width:20).accessibilityHidden(true)
+    }
+    var body:some View {
+        let next=eyeFirst ? eye:stand,later=eyeFirst ? stand:eye,tint=eyeFirst ? C.ice:C.violet
+        VStack(alignment:.leading,spacing:0) {
+            HStack(spacing:7) {
+                symbol(eyeFirst,15,tint)
+                Text(eyeFirst ? orbitText("Göz molasına","Eye break in"):orbitText("Ayağa kalkmaya","Stand up in")).clockType(15,C.white)
+                if next.snoozed {Text(orbitText("Ertelendi","Snoozed")).clockType(12,C.gray,.medium)}
+                Spacer(minLength:4)
+                controls()
+            }.frame(height:32)
+            Text(ClockMath.mmss(Double(next.left))).clockType(44,running ? C.white:C.gray,.bold,minimum:0.6).frame(height:50)
+            GeometryReader {room in
+                Capsule().fill(C.track).overlay(alignment:.leading) {Capsule().fill(tint).frame(width:room.size.width*next.fraction)}.clipShape(Capsule())
+            }.frame(height:6).padding(.top,2).accessibilityHidden(true)
+            HStack(spacing:7) {
+                symbol(!eyeFirst,13,C.gray)
+                Text(eyeFirst ? orbitText("Ayağa kalk","Stand up"):orbitText("Göz molası","Eye break")).clockType(13,C.gray,.medium)
+                Text(ClockMath.mmss(Double(later.left))).clockType(13,C.white)
+                if later.snoozed {Text(orbitText("Ertelendi","Snoozed")).clockType(12,C.gray,.medium)}
+                Spacer(minLength:4)
+                if elapsed>0 {Text(ClockMath.mmss(Double(elapsed))+orbitText(" geçti"," elapsed")).clockType(13,C.gray,.medium)}
+            }.frame(height:20).padding(.top,14).accessibilityElement(children:.combine)
+                .help(ClockBreakWait.every(eyeFirst ? every.stand:every.eye))
+        }.frame(maxHeight:.infinity,alignment:.top)
+            .help(ClockBreakWait.every(eyeFirst ? every.eye:every.stand))
+    }
+}
+
+/// A break that is due takes the place of the times. One answer leads, the other waits beside it.
+struct BreakPrompt<Controls:View>:View {
+    private typealias C=ClockInk
+    let title:String
+    let take:()->Void
+    let postpone:()->Void
+    @ViewBuilder let controls:()->Controls
+    var body:some View {
+        VStack(alignment:.leading,spacing:0) {
+            HStack {
+                Spacer(minLength:0)
+                controls()
+            }.frame(height:32)
+            Text(title).clockType(24,C.mint,.bold,minimum:0.8).frame(height:34)
+            Spacer(minLength:0)
+            HStack(spacing:8) {
+                Button(action:take) {
+                    Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark").clockType(14,C.black)
+                        .frame(maxWidth:.infinity).frame(height:34).background(C.mint,in:Capsule()).contentShape(Capsule())
+                }
+                Button(action:postpone) {
+                    Text(orbitText("5 dk ertele","Snooze 5 min")).clockType(14)
+                        .frame(maxWidth:.infinity).frame(height:34).background(C.plate,in:Capsule()).contentShape(Capsule())
+                }
+            }.padding(.bottom,10)
+        }
     }
 }

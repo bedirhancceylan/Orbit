@@ -33,11 +33,11 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **Ses çıkışı · Saatlik hava**
 
-<img src="assets/screens/katalog-ornek-m010-tr.webp" width="320" alt="Bluetooth kulaklığın ses düzeyi %62."> <img src="assets/screens/katalog-ornek-m013-tr.webp" width="320" alt="Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta yedi günlük tahmin var.">
+<img src="assets/screens/katalog-ornek-m010-tr.webp" width="320" alt="Bluetooth kulaklığın ses düzeyi %62."> <img src="assets/screens/katalog-ornek-m013-tr.webp" width="320" alt="Rettenberg’de hava kapalı, 28 derece. İlk yağış tahmini saat 13.00’te 0,4 milimetre. Altta saatlerin sıcaklık eğrisi ve yağış sütunları var.">
 
 **Yağış radarı · İşlemci ve bellek**
 
-<img src="assets/screens/katalog-ornek-m017-tr.webp" width="320" alt="İstanbul için güncel yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/katalog-ornek-m019-tr.webp" width="320" alt="İşlemci yükü %76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda. İşlemciyi en çok %82 ile Draft kullanıyor.">
+<img src="assets/screens/katalog-ornek-m017-tr.webp" width="320" alt="Örnek bir şehrin çizilmiş yağış görüntüsü. Zaman çizgisinde son kare seçili."> <img src="assets/screens/katalog-ornek-m019-tr.webp" width="320" alt="İşlemci yükü %76. 16 gibibayt belleğin 9,8 gibibaytı kullanımda. İşlemciyi en çok %82 ile Draft kullanıyor.">
 
 **Son iki kopya · Uyanık tut**
 
@@ -153,7 +153,7 @@ Orbit menüsünden **Kart ekle**’yi aç. **Çapraz kurlar** kartında 1 avronu
 
 **GitHub deposu · Yerel Git durumu**
 
-<img src="assets/screens/katalog-ornek-m055-tr.webp" width="320" alt="studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/katalog-ornek-m056-tr.webp" width="320" alt="feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor. Çakışma yok.">
+<img src="assets/screens/katalog-ornek-m055-tr.webp" width="320" alt="studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/katalog-ornek-m056-tr.webp" width="320" alt="feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.">
 
 **Sistem komutları · CSV gelir özeti**
 
@@ -291,11 +291,11 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **Audio Output · Hourly Weather**
 
-<img src="assets/screens/katalog-ornek-m010-en.webp" width="320" alt="Bluetooth headphones. Volume 62 percent."> <img src="assets/screens/katalog-ornek-m013-en.webp" width="320" alt="Rettenberg, overcast and 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters. A seven-day forecast below.">
+<img src="assets/screens/katalog-ornek-m010-en.webp" width="320" alt="Bluetooth headphones. Volume 62 percent."> <img src="assets/screens/katalog-ornek-m013-en.webp" width="320" alt="Rettenberg, overcast and 28 degrees Celsius. First rain expected at 1 PM, 0.4 millimeters. A temperature curve and rain columns for the next hours below.">
 
 **Rain Radar · CPU & Memory · Apps**
 
-<img src="assets/screens/katalog-ornek-m017-en.webp" width="320" alt="Current rainfall over Istanbul. The last frame of the timeline is selected."> <img src="assets/screens/katalog-ornek-m019-en.webp" width="320" alt="CPU load 76 percent. Using 9.8 of 16 gibibytes of memory. Draft uses the most CPU at 82 percent.">
+<img src="assets/screens/katalog-ornek-m017-en.webp" width="320" alt="Drawn rainfall over an example city. The latest frame of the timeline is selected."> <img src="assets/screens/katalog-ornek-m019-en.webp" width="320" alt="CPU load 76 percent. Using 9.8 of 16 gibibytes of memory. Draft uses the most CPU at 82 percent.">
 
 **Recent Clipboard · Keep Awake**
 
@@ -411,7 +411,7 @@ In **Nova**, 52 minutes are free. A 25-minute session is selected. **Break Remin
 
 **GitHub Repository · Local Git Status**
 
-<img src="assets/screens/katalog-ornek-m055-en.webp" width="320" alt="studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast."> <img src="assets/screens/katalog-ornek-m056-en.webp" width="320" alt="On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files. No conflicts.">
+<img src="assets/screens/katalog-ornek-m055-en.webp" width="320" alt="studio/atlas, main branch. 128 stars and 16 forks. Three open issues, first number 37, Improve map contrast."> <img src="assets/screens/katalog-ornek-m056-en.webp" width="320" alt="On feature/atlas, 3 staged files, 1 unstaged file and 2 untracked files.">
 
 **System Commands · CSV Revenue**
 

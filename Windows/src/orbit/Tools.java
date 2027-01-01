@@ -34,7 +34,7 @@ public final class Tools {
         group("Geliştirme","compare","*Metin karşılaştır","codec","*Metin kodlama","epoch","Unix zamanı","checksum","SHA-256 özeti");
         group("3B ve görsel","stars","Yıldızlar","moon","Ay evresi","cube","Dönen küp");
         group("Keyif","photo","*Fotoğraf");
-        group("Ders","rhythm","Çalışma ritmi");
+        group("Ders","rhythm","*Çalışma ritmi");
     }
     private static Info info(String kind) {
         Info info=entries.get(kind);
@@ -94,6 +94,24 @@ public final class Tools {
     static JButton small(String glyph,String tip,Runnable action){
         var b=button("",action);b.setIcon(new Glyph(glyph,15));b.setBackground(new Color(0,0,0,0));b.setForeground(faint);
         b.setBorder(null);b.setIconTextGap(0);b.setPreferredSize(new Dimension(30,30));Ui.tip(b,tip);return b;
+    }
+    /** A title that is the way to another choice. It has no plate, only a small arrow behind the words. */
+    static JButton heading(Runnable action){
+        var b=button("",action);b.putClientProperty("html.disable",true);
+        b.setIcon(new Glyph("Aşağı",13));b.setHorizontalTextPosition(SwingConstants.LEADING);b.setIconTextGap(5);
+        b.setHorizontalAlignment(SwingConstants.LEFT);b.setBorder(null);b.setFont(font(15));b.setBackground(new Color(0,0,0,0));return b;
+    }
+    /** The way back to the present day. It is only there while another day is chosen. */
+    static CardStyle.Button today(Runnable action){
+        var b=new CardStyle.Button("Bugün");b.setIcon(new Glyph("Geri al",11));b.setIconTextGap(4);b.setFont(font(12).deriveFont(Font.BOLD));
+        b.setBorder(BorderFactory.createEmptyBorder(0,9,0,9));b.setForeground(green);b.setBackground(new Color(green.getRed(),green.getGreen(),green.getBlue(),34));
+        b.inset=4;Ui.accessible(b,"Bugüne dön");b.addActionListener(e->action.run());return b;
+    }
+    /** The one place for what is needed rarely. The menu opens below and ends at the edge of its button. */
+    static CardStyle.Button more(String tip,java.util.function.Supplier<JPopupMenu> menu){
+        var b=new CardStyle.Button("");b.setIcon(new Glyph("…",15));b.setIconTextGap(0);b.setBorder(null);b.inset=1;
+        b.setPreferredSize(new Dimension(28,28));Ui.tip(b,tip);
+        b.addActionListener(e->{var open=menu.get();open.show(b,b.getWidth()-open.getPreferredSize().width,b.getHeight()+2);});return b;
     }
     /** A sign instead of a word on the plate of a button. */
     static <B extends AbstractButton> B sign(B button,String glyph,int size){button.setText("");button.setIcon(new Glyph(glyph,size));button.setIconTextGap(0);return button;}
@@ -223,6 +241,15 @@ public final class Tools {
         private SwingWorker<?,?> job;
         private final Set<Timer> paused=new HashSet<>();
         private volatile boolean closed;
+        private java.util.function.Supplier<String> spoken;
+        /** What a painted card shows, in words for whoever cannot see it. */
+        void speak(java.util.function.Supplier<String> words){spoken=words;}
+        @Override public javax.accessibility.AccessibleContext getAccessibleContext(){
+            if(accessibleContext==null)accessibleContext=new AccessibleJPanel(){
+                @Override public String getAccessibleName(){return spoken==null?super.getAccessibleName():spoken.get();}
+            };
+            return accessibleContext;
+        }
         private Consumer<Boolean> receipt;
         void onWrite(Consumer<Boolean> result){receipt=result;}
         // Do not acknowledge a stale snapshot or retain another widget's data.

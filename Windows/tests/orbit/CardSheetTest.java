@@ -341,7 +341,7 @@ public final class CardSheetTest {
         var data=new Properties();data.setProperty("time.duration0","60000");data.setProperty("sound","4");
         var view=TimeCards.create("timer",data,()->{},false);var surface=new Cards.Surface(view,0);surface.setSize(Cards.size("timer"));Cards.layout(surface);
         InteractionTest.click(view,56,56);check("running".equals(data.getProperty("time.state")),"runs");
-        InteractionTest.click(view,290,81);check(says(surface,"Süre sıfırlansın mı?"),"asks");
+        ((JMenuItem)TimeCards.more(view).getComponent(2)).doClick(0);check(says(surface,"Süre sıfırlansın mı?"),"asks");
         TimeCards.settleDeadline(view,System.currentTimeMillis()+120_000);check("done".equals(data.getProperty("time.state")),"over "+data);
         button(surface,"Sıfırla").doClick(0);check("idle".equals(data.getProperty("time.state")),"the answer counts "+data);TimeCards.dispose(view);
     }

@@ -116,7 +116,7 @@ extension Desktop {
         if id != nil {panel.restoreCaller()}
     }
     func showCardPanel(_ tile:Tile) {
-        guard !quitting,!tile.isPreview,let source=panels[tile.id],let screen=source.screen ?? preferredDisplay else{return}
+        guard !quitting,!tile.isPreview,!tile.covered,let source=panels[tile.id],let screen=source.screen ?? preferredDisplay else{return}
         if cardPanel?.cardID==tile.id {cardPanel?.makeKeyAndOrderFront(nil);return}
         closeCardPanel()
         let height:CGFloat=344

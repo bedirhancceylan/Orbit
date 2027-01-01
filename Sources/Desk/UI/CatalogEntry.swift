@@ -81,7 +81,7 @@ enum CatalogEntry: Hashable, Identifiable {
         case .ink(let design):return design.draft(desk)
         case .panel(let panel):return desk.draft(panel,in:group)
         case .tool(let kind):
-            return Tile(Record(kind:kind,locked:false,finish:desk.defaultStyle,scale:desk.defaultScale),preview:true,example:true)
+            return Tile(Record(kind:kind,locked:false,finish:desk.defaultStyle,scale:desk.defaultScale,followsStyle:true,followsScale:true),preview:true,example:true)
         }
     }
 }
@@ -105,7 +105,7 @@ extension Kind {
         case .convert:return "ölçü dönüştürücü"
         case .clipboard:return "kopyala paste"
         case .note:return "notlar notes"
-        case .dropZone:return "raf dosya files shelf"
+        case .dropZone:return "raf dosya files shelf teslim kontrolü submission check"
         case .simpleClock,.flip,.word,.clock:return "saat clock klasik classic"
         default:return ""
         }

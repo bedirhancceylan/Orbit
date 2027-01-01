@@ -9,8 +9,8 @@ macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 ## Kitabı yarın aynı saatte iade et
 
 1. **Anımsatıcılar** kartını ekle. **Erişim iste**’yi seç ve listelerini görmek istiyorsan macOS iznini ver.
-2. Sıradaki kayıt tarihi ve saatiyle büyük yazılır, sonrakiler altında sıralanır. Başka bir kaydı öne almak için satırına tıkla. **⋯** menüsünden tarihe veya önceliğe göre sıralayabilirsin.
-3. Bugün 16:00’daki bir kayıt öndeyken **Yarına taşı**’ya tıkla. Kart eski tarihi üstte, yarın 16:00’yı altında gösterir. Tarihi ve saati kontrol edip yeniden **Yarına taşı**’yı seç. Değişiklik yapmadan dönmek için **Vazgeç**’i kullan.
+2. Sıradaki kayıt tarihi ve saatiyle büyük yazılır, sonrakiler altında sıralanır. Başka bir kaydı öne almak için satırına tıkla. Satırlardaki nokta onay kutusu değildir, tıklamak kaydı bitirmez. **⋯** menüsünden tarihe veya önceliğe göre sıralayabilirsin.
+3. Bugün 16:00’daki bir kayıt öndeyken **Yarına taşı**’ya tıkla. Kart eski tarihi üstte, yarın 16:00’yı altında gösterir. Tarihi ve saati kontrol edip yeniden **Yarına taşı**’yı seç. Zaten yarın olan bir kayıtta bu düğme görünmez. Değişiklik yapmadan dönmek için **Vazgeç**’i kullan.
 
 İşini tamamladıysan **Bitir**’i seç ve onayla. Bu işlemler Apple Anımsatıcılar’daki kaydı değiştirir. Salt okunur listelerde işlem yapamazsın.
 

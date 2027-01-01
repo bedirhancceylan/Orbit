@@ -84,6 +84,34 @@ public final class TaskReviewTest {
         check(spans.get(1).from()-spans.get(0).to()==120000,"pause excluded");
         check(Files.readAllLines(file).size()==3&&TaskFocus.from(c).stage()==TaskFocus.Stage.LIST,"no replay");c.dispose();
     }
+    /** Another program holds the history. However often a try fails, the studied time can still be saved. */
+    private static void held(Path dir)throws Exception{
+        Files.createDirectories(dir);Path file=dir.resolve("focus-history.tsv"),backup=dir.resolve("earlier.tsv");
+        Files.writeString(file,"old\t1000\t2000\tOlder\n");TimeCards.initialize(dir);
+        now=LocalDate.now().atTime(14,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        var data=new Properties();data.setProperty("item.size","1");data.setProperty("item.0","0Sunum");var card=create(data,false);var t=TaskFocus.from(card);
+        t.draft(0);t.start("Sunum",1500000);String id=t.identity();advance(t,600);
+        Files.move(file,backup);Files.createDirectory(file);
+        click(card,"Bitir");for(int i=0;i<3;i++){click(card,"Tekrar dene");Cards.layout(card);check(t.unverified()&&t.again()&&label(card,"Süre kaydedilemedi."),"still held "+i);}
+        Files.delete(file);Files.move(backup,file);click(card,"Tekrar dene");
+        check(t.stage()==TaskFocus.Stage.CONFIRM&&new TimeHistory(dir).recorded(id)==600000,"saved as soon as it is free "+t.stage());
+        click(card,"Bitir");check(t.stage()==TaskFocus.Stage.DONE&&Files.readAllLines(file).size()==2,"once");card.dispose();
+        // The same after Orbit was closed and opened again while the file was still held.
+        now+=3600000;data.setProperty("item.0","0Sunum");card=create(data,false);t=TaskFocus.from(card);
+        t.draft(0);t.start("Sunum",1500000);id=t.identity();advance(t,600);
+        Files.move(file,backup);Files.createDirectory(file);click(card,"Bitir");card.dispose();
+        TimeCards.initialize(dir);card=create(data,false);t=TaskFocus.from(card);
+        check(t.unverified()&&t.again()&&label(card,"Süre kaydedilemedi."),"a new start offers another try");
+        click(card,"Tekrar dene");check(t.unverified()&&t.again(),"still held after a new start");
+        Files.delete(file);Files.move(backup,file);click(card,"Tekrar dene");
+        check(t.stage()==TaskFocus.Stage.CONFIRM&&new TimeHistory(dir).recorded(id)==600000,"saved after a new start "+t.stage());
+        card.dispose();
+    }
+    private static void names(){
+        String title="Diferansiyel denklemler ödevinin ikinci bölümünü bitir, çözümleri temize çek ve ekiple paylaş",topic=TaskList.topic(title);
+        check(topic.length()<=80&&topic.length()>60&&title.startsWith(topic+" "),"whole words "+topic);
+        check(TaskList.topic("Ders").equals("Ders")&&TaskList.topic("📚".repeat(60)).equals("📚".repeat(40)),"no half letter "+TaskList.topic("📚".repeat(60)));
+    }
     private static void replay(Path dir,boolean natural)throws Exception{
         Files.createDirectories(dir);
         Path file=dir.resolve("focus-history.tsv");
@@ -179,7 +207,7 @@ public final class TaskReviewTest {
         try{
             SwingUtilities.invokeAndWait(()->{
                 try{
-                    replay(root.resolve("auto"),true);replay(root.resolve("paused"),false);
+                    names();held(root.resolve("held"));replay(root.resolve("auto"),true);replay(root.resolve("paused"),false);
                     for(Ui.Mode mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
                         Ui.activate(mode);
                         for(boolean ink:new boolean[]{true,false})

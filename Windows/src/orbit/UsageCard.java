@@ -45,7 +45,7 @@ public final class UsageCard extends JPanel {
     private static final Color WHITE = CardStyle.FG, MUTED = CardStyle.SUB;
     private static final Color BLUE = CardStyle.BLUE, GREEN = CardStyle.MINT;
     // A failure, a retry or a disconnect of one provider never touches the other.
-    private static final Session CODEX_SESSION = new Session(false), CLAUDE_SESSION = new Session(true);
+    static final Session CODEX_SESSION = new Session(false), CLAUDE_SESSION = new Session(true);
     private Session session() {
         return provider == Provider.CODEX ? CODEX_SESSION : provider == Provider.CLAUDE ? CLAUDE_SESSION : null;
     }
@@ -196,30 +196,38 @@ public final class UsageCard extends JPanel {
             }
         }
         removeAll();
-        JPanel tabs = row(1,4);
-        for (var p : Provider.values()) tabs.add(button(p.title, provider == p, () -> select(p)));
         JPanel body = row(0,1);
-        var actions = new ArrayList<JButton>();
+        // One command for the state that the card is in. The rest waits in a menu.
+        JButton first=null;
+        var rare=new ArrayList<JButton>();
         boolean account=session!=null,claude=provider==Provider.CLAUDE;
         boolean busy=account&&!preview&&session.job!=null;
         boolean connected=account&&!preview&&session.exe!=null;
         List<Window> windows=preview?List.of(new Window(68,300,0),new Window(42,10080,0)):
             !account||browserError||busy&&(!claude||session.windows.isEmpty())?List.of():priority(featured(session.current(now)),now);
-        if(account){
-            if(busy)actions.add(button("İptal",false,()->session.stop("İşlem iptal edildi.")));
-            else if(connected){
-                actions.add(button("Yenile",true,()->session.refresh()));
-                actions.add(button(claude?"Bağlantıyı kes":"Çıkış",false,()->{
+        JButton web=button(account?Ui.t("Web’de aç"):Ui.t("Kullanımı aç"),!account,this::web),leave=null;
+        if(!account)first=web;
+        else{
+            rare.add(web);
+            if(busy)first=button("İptal",false,()->session.stop("İşlem iptal edildi."));
+            else if(!connected)first=button("Bağlan",true,this::choose);
+            else{
+                JButton again=button("Yenile",true,()->session.refresh());
+                if(windows.isEmpty())first=again;else rare.add(0,again);
+                leave=button(claude?"Bağlantıyı kes":"Çıkış",false,()->{
                     CardSheet.ask(CardSheet.surface(this),"Bağlantı kesilsin mi?",Ui.t(claude?"Orbit Claude limitlerini okumayı bırakır.":"Orbit’in Codex oturumu kapanır."),
                         claude?"Bağlantıyı kes":"Çıkış",()->{if(!closed&&session.exe!=null)session.begin(session.exe,Action.LOGOUT);});
-                }));
-            }else actions.add(button("Bağlan",true,this::choose));
+                });
+            }
         }
-        actions.add(button(account?Ui.t("Web’de aç"):Ui.t("Kullanımı aç"),!account,this::web));
+        // A reading takes the place of the command, which goes on in the menu. So a new one can still be stopped.
+        if(!windows.isEmpty()&&first!=null)rare.add(0,first);
+        options=menu(rare);if(leave!=null){options.addSeparator();for(var last:menu(List.of(leave)).getComponents())options.add(last);}
         if(windows.isEmpty()){
             String heading=browserError?Ui.t("Tarayıcı açılamadı"):busy?(connected?Ui.t("Yenileniyor"):Ui.t(claude?"Claude’a bağlanıyor…":"Codex’e bağlanıyor…")):
-                account&&connected?Ui.t("Kalan kullanım"):provider.title+Ui.t(" limitlerin");
-            body.add(label(heading,17,WHITE));
+                account&&connected?Ui.t("Kalan kullanım"):"";
+            if(!heading.isEmpty())body.add(label(heading,17,WHITE));
+            if(!account&&!browserError)body.add(label(Ui.t("Kullanım sayfası tarayıcıda açılır."),13,MUTED));
             if(account&&!browserError){
                 if(session.message!=null)body.add(label(Ui.t(session.message),13,claude?CLAUDE:BLUE));
                 else if(!connected&&claude)body.add(label(busy?Ui.t("Claude Code denetleniyor."):Ui.t("Claude Code’da giriş yaptıysan bağlan."),13,MUTED));
@@ -236,17 +244,21 @@ public final class UsageCard extends JPanel {
                 body.add(ring);
             }
         }else{
+            // The one that matters most is large. The others stand beside it.
+            body=new JPanel(new BorderLayout(20,0));body.setOpaque(false);
+            var others=row(0,1);
             for(Window w:windows){
-                JPanel line=meter(w,now,fill(w,now),claude?CLAUDE:null);
-                JLabel left=(JLabel)line.getComponent(1);
+                boolean lead=w==windows.get(0);
+                var line=new Meter(w,now,fill(w,now),claude?CLAUDE:null,lead);
                 String exact=reset(w,now);
                 if(!preview&&!exact.isEmpty()){
-                    left.setToolTipText(exact);
-                    Runnable tick=()->left.setText(countdown(w,System.currentTimeMillis()));
+                    line.left.setToolTipText(exact);
+                    Runnable tick=()->line.left.setText(countdown(w,System.currentTimeMillis()));
                     tick.run();ticks.add(tick);
                 }
-                body.add(line);
+                if(lead)body.add(line,windows.size()>1?BorderLayout.WEST:BorderLayout.CENTER);else others.add(line);
             }
+            if(windows.size()>1)body.add(others);
         }
         if(claude&&!preview&&!windows.isEmpty())ticks.add(()->{
             if(session.current(System.currentTimeMillis()).isEmpty())SwingUtilities.invokeLater(this::drawCard);
@@ -255,46 +267,65 @@ public final class UsageCard extends JPanel {
         if(!busy||!connected)previous=List.copyOf(windows);
         add(body,BorderLayout.CENTER);
         if(preview)add(label(Ui.t("Kalan kullanım"),16,WHITE),BorderLayout.NORTH);
-        else if(windows.isEmpty()){
-            JPanel foot=row(1,0);actions.forEach(foot::add);
-            add(tabs,BorderLayout.NORTH);add(foot,BorderLayout.SOUTH);
-        }else{
-            // The readings get the whole card. Its commands wait behind one button.
-            JButton[] more=new JButton[1];
-            more[0]=button("⋯",false,()->menu(actions).show(more[0],0,more[0].getHeight()+4));
-            more[0].setPreferredSize(new Dimension(30,28));Ui.accessible(more[0],"Kart işlemleri");
-            var head=new JPanel(new BorderLayout(5,0));head.setOpaque(false);
-            head.add(tabs);head.add(more[0],BorderLayout.EAST);add(head,BorderLayout.NORTH);
+        else{
+            // The name of the provider is the way to another one, like the city on the weather card.
+            var title=Tools.heading(()->{if(!closed)providers().show(this,18,44);});title.setText(provider.title);
+            title.getAccessibleContext().setAccessibleName(provider.title+", "+Ui.t("Sağlayıcı seç"));title.setToolTipText(Ui.t("Sağlayıcı seç"));
+            var head=new JPanel(new BorderLayout(5,0));head.setOpaque(false);head.add(title,BorderLayout.WEST);
+            if(options.getComponentCount()>0)head.add(Tools.more("Kart işlemleri",()->options),BorderLayout.EAST);
+            add(head,BorderLayout.NORTH);if(windows.isEmpty())add(first,BorderLayout.SOUTH);
         }
         revalidate();
         repaint();
+    }
+    private JPopupMenu options=new JPopupMenu();
+    /** What is needed rarely in the state that the card is in. */
+    JPopupMenu options(){return options;}
+    JPopupMenu providers(){
+        var menu=new JPopupMenu();
+        for(var p:Provider.values()){
+            var item=new javax.swing.JRadioButtonMenuItem(p.title,p==provider);
+            item.addActionListener(e->select(p));menu.add(item);
+        }
+        return menu;
     }
     static JPopupMenu menu(List<JButton> actions){
         var menu=new JPopupMenu();
         for(var action:actions)menu.add(action.getText()).addActionListener(e->action.doClick(0));
         return menu;
     }
-    static JPanel meter(Window w,long now){return meter(w,now,w::remaining,null);}
-    private static JPanel meter(Window w,long now,java.util.function.DoubleSupplier fill,Color tint){
-        boolean expired = expired(w, now);
-        String period = period(w);
-        String reset = reset(w,now);
-        JPanel line = new JPanel(new BorderLayout());
-        line.setOpaque(false);
-        line.add(label(period + "   " + (expired ? Ui.t("Yenileniyor") : percent(w.remaining())),14,WHITE));
-        line.add(label(reset,12,MUTED),BorderLayout.EAST);
-        JComponent bar = new JComponent() {
-            @Override protected void paintComponent(Graphics g) {
-                Cards.quality((Graphics2D)g);g.setColor(CardStyle.TRACK);
-                g.fillRoundRect(0,0,getWidth(),5,5,5);
-                g.setColor(w.remaining() > 20 ? GREEN : w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
-                if(tint!=null&&w.remaining()>15)g.setColor(tint);
-                if(!expired)((Graphics2D)g).fill(new java.awt.geom.RoundRectangle2D.Double(0,0,getWidth()*fill.getAsDouble()/100,5,5,5));
+    /** One limit: its name, what is left of it, and when it starts again. */
+    static final class Meter extends JPanel {
+        final JLabel value,left;
+        Meter(Window w,long now){this(w,now,w::remaining,null,false);}
+        Meter(Window w,long now,java.util.function.DoubleSupplier fill,Color tint,boolean large){
+            super(new BorderLayout());setOpaque(false);
+            boolean expired=expired(w,now);
+            value=label(expired?Ui.t("Yenileniyor"):percent(w.remaining()),expired?14:large?36:14,WHITE);
+            left=label(reset(w,now),12,MUTED);
+            JComponent bar=new JComponent(){
+                @Override protected void paintComponent(Graphics g){
+                    Cards.quality((Graphics2D)g);int y=(getHeight()-6)/2;g.setColor(CardStyle.TRACK);
+                    g.fillRoundRect(0,y,getWidth(),6,6,6);
+                    g.setColor(w.remaining()>20?GREEN:w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
+                    if(tint!=null&&w.remaining()>15)g.setColor(tint);
+                    if(!expired)((Graphics2D)g).fill(new java.awt.geom.RoundRectangle2D.Double(0,y,getWidth()*fill.getAsDouble()/100,6,6,6));
+                }
+            };
+            bar.setPreferredSize(new Dimension(1,10));
+            var foot=new JPanel(new BorderLayout());foot.setOpaque(false);
+            var name=label(period(w),large?14:13,WHITE);name.setFont(CardStyle.font(Font.BOLD,large?14:13));
+            if(large){
+                foot.add(bar,BorderLayout.NORTH);foot.add(left);add(name,BorderLayout.NORTH);add(value);setPreferredSize(new Dimension(118,0));
+            }else{
+                name.setText(CardStyle.fit(name.getFontMetrics(name.getFont()),name.getText(),140-value.getPreferredSize().width));
+                var line=new JPanel(new BorderLayout());line.setOpaque(false);line.add(name);line.add(value,BorderLayout.EAST);foot.add(line,BorderLayout.NORTH);
+                var rest=new JPanel(new BorderLayout());rest.setOpaque(false);rest.add(bar,BorderLayout.NORTH);rest.add(left);foot.add(rest);
             }
-        };
-        bar.setPreferredSize(new Dimension(1,7));
-        line.add(bar,BorderLayout.SOUTH);
-        return line;
+            // All of them stand on the same ground, so the bars beside each other are one line.
+            add(foot,BorderLayout.SOUTH);
+            getAccessibleContext().setAccessibleName(period(w)+" "+value.getText()+" "+reset(w,now));
+        }
     }
     private void choose() {
         boolean claude = provider == Provider.CLAUDE;
@@ -341,6 +372,11 @@ public final class UsageCard extends JPanel {
         private long measured;
         private boolean restored;
         final Set<UsageCard> shown = new HashSet<>();
+        /** A reading without a client, for a test of the picture. */
+        void sample(List<Window> reading) { sample(reading, null); }
+        void sample(List<Window> reading, UsageClient running) {
+            windows = reading; job = running; exe = reading.isEmpty() ? null : Path.of("sample"); measured = System.currentTimeMillis();
+        }
         private final Timer next = new Timer(60000, e -> schedule());
         private final Timer timeout = new Timer(20000, e -> stop("Bağlantı zaman aşımına uğradı."));
         private UsageClient job;

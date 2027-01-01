@@ -62,6 +62,12 @@ if [[ -n $service ]]; then
     /usr/libexec/PlistBuddy -c "Add :OrbitServiceURL string $service" "$app/Contents/Info.plist"
 fi
 cp Resources/ReadMe.txt "$app/Contents/Resources/Beni Oku.txt"
+# macOS asks for a permission in the language of the Mac.
+for language in en tr; do
+    plutil -lint "Resources/$language.lproj/InfoPlist.strings"
+    mkdir "$app/Contents/Resources/$language.lproj"
+    cp "Resources/$language.lproj/InfoPlist.strings" "$app/Contents/Resources/$language.lproj/"
+done
 plutil -lint "$app/Contents/Info.plist"
 xcrun swiftc -parse-as-library Sources/Desk/UI/OrbitMark.swift Scripts/Packaging/Icon.swift -o "$build/icon"
 "$build/icon" "$build/Orbit.iconset"

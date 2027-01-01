@@ -42,6 +42,14 @@ public final class UsageTest {
         catch (Failure expected) { equal(null, expected.getMessage()); }
     }
 
+    private static List<String> words(javax.swing.JPopupMenu menu){
+        var all=new java.util.ArrayList<String>();
+        for(var part:menu.getComponents())all.add(part instanceof javax.swing.JMenuItem item?item.getText():"-");
+        return all;
+    }
+    private static void choose(UsageCard card,String provider){
+        for(var part:card.providers().getComponents())if(((javax.swing.JMenuItem)part).getText().equals(provider))((javax.swing.JMenuItem)part).doClick(0);
+    }
     public static void main(String[] args) throws Exception {
         var fake = new Fake(READY, OUT, LOGIN,
                 "{\"method\":\"account/login/completed\",\"params\":{\"loginId\":\"other\",\"success\":false}}",
@@ -105,22 +113,47 @@ public final class UsageTest {
         equal(14000, UsageCard.resetDelay(schedule,101000));
         equal(-1, UsageCard.resetDelay(schedule,115000));
         SwingUtilities.invokeAndWait(() -> {
-            var before=(javax.swing.JLabel)UsageCard.meter(due,100999).getComponent(0);
-            var after=(javax.swing.JLabel)UsageCard.meter(due,101000).getComponent(0);
+            var before=new UsageCard.Meter(due,100999).value;
+            var after=new UsageCard.Meter(due,101000).value;
             equal(true,before.getText().contains("%76"));equal(false,after.getText().contains("%"));
             var gauge=Ink.quota(new javax.swing.JPanel(),"5 saat",due.remaining(),"",UsageCard.expired(due,101000),java.awt.Color.GREEN);
             equal(false,gauge.getAccessibleContext().getAccessibleName().contains("%"));
-            // W10. Switching tabs changes only the provider setting and removes the old Codex actions.
+            // W10. Another provider changes only the setting and removes the old Codex actions.
             var state=new Properties();
-            var live=UsageCard.create(state,()->{},false);
-            ToolsTest.find(live,javax.swing.JButton.class,"Claude").doClick(0);
+            var live=(UsageCard)UsageCard.create(state,()->{},false);
+            equal(List.of("Codex","Claude","Cursor","Copilot"),words(live.providers()));
+            choose(live,"Claude");
             equal("CLAUDE",state.getProperty("limitsProvider"));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Claude, Sağlayıcı seç")!=null);
+            equal(true,((javax.swing.JRadioButtonMenuItem)live.providers().getComponent(1)).isSelected());
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")!=null);
-            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Web’de aç")!=null);
-            ToolsTest.find(live,javax.swing.JButton.class,"Cursor").doClick(0);
+            equal(List.of("Web’de aç"),words(live.options()));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Web’de aç")==null);
+            choose(live,"Cursor");
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")==null);
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kullanımı aç")!=null);
+            equal(List.of(),words(live.options()));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kart işlemleri")==null);
             UsageCard.dispose(live);
+            // A reading has one large number. The others and every time fit beside it, in both languages and looks.
+            long soon=System.currentTimeMillis()/1000+7400,later=soon+590000;
+            UsageCard.CLAUDE_SESSION.sample(List.of(new Window(100,0,soon,Window.SESSION),new Window(12,10080,later),new Window(99.2,10080,later,"Fable")));
+            UsageCard.CODEX_SESSION.sample(List.of(new Window(68,300,soon),new Window(42,10080,later)));
+            for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN))for(String key:List.of("limits","ink.limits"))for(String provider:List.of("CODEX","CLAUDE")){
+                Ui.activate(mode);var data=new Properties();data.setProperty("limitsProvider",provider);
+                var card=Cards.create(key,data,()->{},false);
+                var look=CardWordsTest.look(key,"used",new Cards.Surface(card,0));
+                if(!look.faults().isEmpty())throw new AssertionError(key+" "+provider+" "+mode+" "+look.faults());
+                int large=look.words().stream().mapToInt(w->w.font().getSize()).max().orElse(0);
+                if(key.equals("limits"))equal(List.of(Ui.percent(provider.equals("CODEX")?68:100)),look.words().stream().filter(w->w.font().getSize()==large).map(w->w.text()).toList());
+                equal(mode==Ui.Mode.EN?List.of("Refresh","Open on web","-",provider.equals("CODEX")?"Sign out":"Disconnect"):List.of("Yenile","Web’de aç","-",provider.equals("CODEX")?"Çıkış":"Bağlantıyı kes"),words(((UsageCard)card).options()));
+                Cards.dispose(key,card);
+            }
+            // The last reading stays while the next one runs, and that one can still be stopped.
+            Ui.activate(Ui.Mode.TR);UsageCard.CLAUDE_SESSION.sample(List.of(new Window(69,0,soon,Window.SESSION)),new UsageClient());
+            var turn=new Properties();turn.setProperty("limitsProvider","CLAUDE");var running=(UsageCard)UsageCard.create(turn,()->{},false);
+            equal(List.of("İptal","Web’de aç"),words(running.options()));UsageCard.dispose(running);
+            UsageCard.CLAUDE_SESSION.sample(List.of());UsageCard.CODEX_SESSION.sample(List.of());
             int[] clicked=new int[2];
             var first=new javax.swing.JButton("Yenile");first.addActionListener(e->clicked[0]++);
             var second=new javax.swing.JButton("Web’de aç");second.addActionListener(e->clicked[1]++);

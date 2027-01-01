@@ -16,6 +16,19 @@ final class ReelTests: XCTestCase {
         return deck
     }
 
+    /// A running tape repaints its packs a few times in a second and not with every frame.
+    @MainActor func testThePacksWaitUntilTheyLookDifferent() {
+        func drawing(_ seconds:Double,flowing:Bool)->TapeFrame {TapeDrawing(frame:TapeFrame(seconds:seconds,duration:200),flowing:flowing).settled}
+        let second=(0..<60).map {76+Double($0)/60}
+        XCTAssertLessThanOrEqual(Set(second.compactMap {drawing($0,flowing:true).seconds}).count,5)
+        for seconds in second+[0,0.3,1,199.9] {
+            let shown=drawing(seconds,flowing:true).geometry,exact=TapeGeometry(seconds/200)
+            XCTAssertEqual(shown.left.radius,exact.left.radius,accuracy:0.06)
+            XCTAssertEqual(shown.right.radius,exact.right.radius,accuracy:0.06)
+            XCTAssertEqual(drawing(seconds,flowing:false).seconds,seconds)
+        }
+    }
+
     func testAnnularAreaAndTangenciesOverEntirePath() {
         let area=Double.pi*(pow(TapeGeometry.rim,2)-pow(TapeGeometry.hub,2))
         for tick in 0...800 {

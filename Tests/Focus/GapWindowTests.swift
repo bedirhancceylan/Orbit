@@ -24,6 +24,18 @@ final class GapWindowTests:XCTestCase {
         }
     }
 
+    /// 30 December 2026 is a Wednesday.
+    @MainActor func testTheFirstHourAfterMidnightNamesItsDay() throws {
+        var calendar=Calendar(identifier:.gregorian)
+        let zone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        calendar.timeZone=zone
+        let date=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:22,minute:51)))
+        let tr=OrbitFormat(choice:.turkish),en=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:tr,zone:zone,twelveHour:false),["22:51","23:21","23:51","Perşembe 00:21","00:51"])
+        XCTAssertEqual(GapHourRow.spoken(from:date,format:en,zone:zone,twelveHour:true)[3],"Thursday 12:21 AM")
+        XCTAssertEqual(GapHourRow.spoken(from:date-3600,format:tr,zone:zone,twelveHour:false).last,"23:51","The same day needs no name")
+    }
+
     @MainActor final class Scenario {
         final class Time {
             let base:Date
@@ -566,6 +578,8 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(line.parts.prefix(4).map(\.rest),[false,true,false,true])
         XCTAssertEqual(line.parts.filter(\.current).count,1)
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.parts.last).end,line.origin+CounterTimeline.horizon)
+        XCTAssertTrue(line.continuesRight,"The fourth round lies behind the two hours")
+        XCTAssertFalse(line.continuesLeft)
         XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+1800)
         // The labels stand still while the marker moves.
         s.advance(60)
@@ -588,6 +602,8 @@ final class GapWindowTests:XCTestCase {
             let counter=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(counter,now:s.now)
             XCTAssertTrue((0...0.76).contains(line.position(s.now)),"\(minute)")
             XCTAssertEqual(line.parts.count,1)
+            XCTAssertEqual(line.continuesLeft,line.origin>s.now-counter.elapsed,"\(minute)")
+            XCTAssertEqual(line.continuesRight,try XCTUnwrap(counter.end(from:s.now))>line.origin+CounterTimeline.horizon,"\(minute)")
             s.advance(7*60)
         }
         dial.reset()
@@ -600,6 +616,8 @@ final class GapWindowTests:XCTestCase {
         XCTAssertNil(counter.end(from:s.now))
         XCTAssertTrue((0...0.76).contains(line.position(s.now)))
         XCTAssertEqual(line.parts.last?.end,s.now,"Nothing is announced for the future")
+        XCTAssertTrue(line.continuesLeft)
+        XCTAssertFalse(line.continuesRight)
         XCTAssertEqual(line.laps.count,1,"A lap before the visible window is left out")
     }
 
@@ -682,6 +700,27 @@ final class GapWindowTests:XCTestCase {
         ClockRun.reset(&watch.options)
         XCTAssertNil(s.desk.gapBlocker(s.tile))
         XCTAssertTrue(s.start())
+    }
+
+    @MainActor func testUndoOfAStopwatchResetNeverStartsASecondCounter() throws {
+        let s=Scenario(),watch=Tile(Record(kind:.stopwatch)),pomo=Tile(Record(kind:.pomodoro))
+        s.register(watch);s.register(pomo)
+        XCTAssertTrue(watch.toggleClockRun())
+        s.advance(60)
+        watch.options["laps"]="20,45"
+        let first=try XCTUnwrap(watch.resetClockRun())
+        XCTAssertNil(s.desk.runningCounter())
+        XCTAssertTrue(watch.restoreClockRun(first))
+        XCTAssertEqual(s.desk.runningCounter()?.card,watch.id)
+        XCTAssertEqual(watch.options["laps"],"20,45")
+        let second=try XCTUnwrap(watch.resetClockRun())
+        XCTAssertTrue(pomo.toggleClockRun())
+        s.advance(5)
+        XCTAssertTrue(watch.restoreClockRun(second))
+        XCTAssertEqual(s.desk.runningCounter()?.card,pomo.id)
+        XCTAssertFalse(ClockRun(watch.options).running)
+        XCTAssertEqual(ClockRun(watch.options).elapsed(s.now),60)
+        XCTAssertEqual(watch.options["laps"],"20,45")
     }
 
     @MainActor func testRestoreParallelCountersWithoutDiscardingProgressOrStartingAWinner() throws {

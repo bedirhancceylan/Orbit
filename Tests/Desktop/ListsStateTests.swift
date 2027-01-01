@@ -45,14 +45,16 @@ extension CardStateTests {
             let bare = item("bare", long, day: nil)
             let locked = item("locked", orbitText("Ortak listedeki kayıt", "Entry of a shared list"), day: 9, hour: 18, readOnly: true)
             let first = sample[0]
-            let move = ReminderQuestion(identifier: first.id, title: first.title, old: first.due, change: .tomorrow, plan: WorkReminderPlan(now: now, original: first.due))
+            // The first of the example is due tomorrow, so another one moves.
+            let today = item("today", first.title, day: 0, hour: 16)
+            let move = ReminderQuestion(identifier: today.id, title: today.title, old: today.due, change: .tomorrow, plan: WorkReminderPlan(now: now, original: today.due))
             let done = ReminderQuestion(identifier: first.id, title: first.title, old: first.due, change: .complete, plan: nil)
             let many = [late, wordy, locked, bare] + sample
             let language = english ? "en" : "tr"
             try export("lists-reminders-" + language, columns: 4, cell: WidgetSize.square.size, [
                 ("Example", card(sample, example: true)), ("One", card([first])), ("Two", card(Array(sample.prefix(2)))), ("Many, one late", card(many)),
                 ("Long title", card([wordy, locked, bare])), ("No date", card([bare] + sample, chosen: "bare")), ("Read only, next year", card([locked] + sample, chosen: "locked")),
-                ("Move", card(sample, question: move)), ("Complete", card(sample, question: done)), ("Not saved", card(sample, notice: .failed(WorkReminders.Issue.write.message))),
+                ("Move", card([today] + sample, question: move)), ("Complete", card(sample, question: done)), ("Not saved", card(sample, notice: .failed(WorkReminders.Issue.write.message))),
                 ("Refresh", card(sample, loading: true)), ("Pearl", card(many, finish: .pearl))
             ])
             try export("lists-reminders-closed-" + language, columns: 4, cell: WidgetSize.square.size, [

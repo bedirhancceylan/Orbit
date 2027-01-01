@@ -33,6 +33,10 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 Masaüstüne sağ tıkla, **Widget’ları Düzenle**’yi seç ve **Orbit** yaz. Nova’yı widget’tan başlatabilir, bugünün işlerini oradan işaretleyebilirsin.
 
+### [Sunumda kişisel kartları ört](Sunum.md) · macOS
+
+Ekranını paylaşmadan önce not, takvim, görev ve kişi kartlarını tek işlemle ört. Saatin ve sayacın açık kalır, sonra bütün kartlar aynı içerikle geri gelir.
+
 ### [Uyanık tut ve Uyku seçenekleri](Uyanik.md) · macOS
 
 [<img src="assets/screens/uyanik.png" width="252" alt="Uyanık tut kartında 22 dakika 30 saniye kalmış, bitiş saati 15:30">](Uyanik.md)
@@ -74,7 +78,7 @@ Aynı depoyu yenilediğinde listeye hangi kayıtların geldiğini, kaç PR’ın
 
 ### [Yerel Git durumu ve sistem komutları](YerelKomutlar.md) · macOS
 
-[<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Çakışma yok. Altta son commit’ler sıralanıyor.">](YerelKomutlar.md)
+[<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Altta son commit’ler sıralanıyor.">](YerelKomutlar.md)
 
 Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir kez veya seçtiğin aralıkla çalıştır.
 
@@ -82,7 +86,7 @@ Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir ke
 
 [<img src="assets/screens/kart-gorunumu-m051.webp" width="320" alt="Dosya rafında Taslak.pdf, Deney.csv ve Kıyı.jpg var. Altta yeni dosyalar için boş bir raf duruyor.">](DosyaRafi.md)
 
-Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle.
+Farklı klasörlerdeki dosyalara tek karttan ulaş. Bir dosyayı oradan aç veya başka bir uygulamaya sürükle. Teslimden önce yanlış, eksik veya çok büyük dosyayı gör.
 
 ### [Dosya araçları](DosyaAraclari.md) · macOS
 

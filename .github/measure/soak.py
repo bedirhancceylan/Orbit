@@ -118,13 +118,20 @@ run("killall", "cfprefsd")
 time.sleep(2)
 print(run("swift", "-e", MOTION).strip(), flush=True)
 
-run("curl", "-fsSL", "-o", "/tmp/orbit.zip", f"https://github.com/bedirhancceylan/Orbit/releases/download/{tag}/Orbit-macOS.zip", check=True)
-run("ditto", "-x", "-k", "/tmp/orbit.zip", "/Applications", check=True)
+if tag.startswith("/"):  # A build of this branch.
+    run("ditto", tag, "/Applications/Orbit.app", check=True)
+else:
+    run("curl", "-fsSL", "-o", "/tmp/orbit.zip", f"https://github.com/bedirhancceylan/Orbit/releases/download/{tag}/Orbit-macOS.zip", check=True)
+    run("ditto", "-x", "-k", "/tmp/orbit.zip", "/Applications", check=True)
 run("defaults", "write", "local.kiyi.desktop", "Orbit.Active.Declined", "-bool", "true")
 print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores", tag)
 print("state\tOrbit CPU %\tWindowServer CPU %\tmemory MB\tthreads\topen files", flush=True)
 restart(1)  # The first start of the installed app is slower than any later one.
 length = float(sys.argv[2])
+for count in (1, 5, 10, 20, 34):
+    restart(count)
+    run("osascript", "-e", 'tell application "Orbit" to activate', "-e", 'tell application "Finder" to activate')
+    watch(f"{count} cards", 40)
 restart(34)
 run("osascript", "-e", 'tell application "Orbit" to activate', "-e", 'tell application "Finder" to activate')
 begin, last = time.time(), 0.0

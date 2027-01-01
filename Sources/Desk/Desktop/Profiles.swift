@@ -236,7 +236,7 @@ extension Desktop {
         if let group=stack(for:t.id){
             let sub=menu.child(orbitText("Yığın","Stack"))
             for id in group.members {
-                if let tile=item(id) {sub.command(tile.modeTitle,checked:id==t.id){[weak self] in self?.reveal(id)}}
+                if let tile=item(id) {sub.command(tile.shownTitle,checked:id==t.id){[weak self] in self?.reveal(id)}}
             }
             sub.command(orbitText("Sırada öne taşı","Move to front")){[weak self] in self?.reorder(t.id)}
             if !t.locked {sub.command(orbitText("Yığından ayır","Remove from stack")){[weak self] in self?.split(t.id)}}
@@ -244,7 +244,7 @@ extension Desktop {
             let fits=visibleItems.filter{$0.id != t.id && $0.scaled==t.scaled}
             if !fits.isEmpty {
                 let sub=menu.child(orbitText("Yığın oluştur","Create stack"))
-                for other in fits {sub.command(other.modeTitle){[weak self] in self?.join(t.id,other.id)}}
+                for other in fits {sub.command(other.shownTitle){[weak self] in self?.join(t.id,other.id)}}
             }
         }
         menu.command(arranging ? orbitText("Düzenlemeyi bitir","Finish editing"):orbitText("Masaüstünü düzenle","Edit desktop")){[weak self] in self?.toggleEditing()}
@@ -338,13 +338,13 @@ struct DesktopFace:View {
             }
         }
         .overlay(alignment:.top) {
-            if (hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled) && (!chrome.arranging || chrome.stacked) {
+            if (hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled) && (!(chrome.arranging || tile.covered) || chrome.stacked) {
                 HStack(spacing:2) {
                     if chrome.stacked {
                         Button {desk.rotate(tile.id,by:-1)} label:{Image(systemName:"chevron.left").frame(width:28,height:28).contentShape(Rectangle())}.accessibilityLabel(orbitText("Önceki","Previous"))
                         Button {desk.rotate(tile.id,by:1)} label:{Image(systemName:"chevron.right").frame(width:28,height:28).contentShape(Rectangle())}.accessibilityLabel(orbitText("Sonraki","Next"))
                     }
-                    if !chrome.arranging {
+                    if !chrome.arranging && !tile.covered {
                         Button {desk.show(tile)} label:{
                             Image(systemName:"slider.horizontal.3").frame(width:34,height:28).contentShape(Rectangle())
                         }.help(orbitText("Kart ayarları","Card settings"))
@@ -360,7 +360,9 @@ struct DesktopFace:View {
             guard hover != inside else{return}
             withAnimation(reduced ? nil:.easeOut(duration:0.16)) {hover=inside}
         }
-        .accessibilityAction(named:Text(orbitText("Kart ayarları","Card settings"))){desk.show(tile)}
+        .accessibilityAction(named:Text(tile.covered ? orbitText("Kişisel kartları geri getir","Show private cards"):orbitText("Kart ayarları","Card settings"))) {
+            if tile.covered {desk.setCovering(false)} else {desk.show(tile)}
+        }
     }
 }
 

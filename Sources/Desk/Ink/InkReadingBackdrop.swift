@@ -33,12 +33,12 @@ struct InkReadingBackdrop:View {
 
     @ViewBuilder private var content:some View {
         switch state {
-        case let .rain(_,values,selected) where live && values.indices.contains(selected):
-            let step=286.0/Double(values.count)
+        case let .rain(_,values,selected,_) where live && values.indices.contains(selected):
+            let step=RainScale.step(values.count)
             RoundedRectangle(cornerRadius:7,style:.continuous)
                 .fill(InkColor.hex(0x12283f))
                 .frame(width:max(1,step-2),height:68)
-                .position(x:17+step*(Double(selected)+0.5),y:92)
+                .position(x:RainScale.center(selected,of:values.count),y:92)
                 .animation(.easeOut(duration:0.16),value:selected)
         case let .shuttle(route,_,progress,scheduled,_):
             Vehicle(progress:progress,time:time)

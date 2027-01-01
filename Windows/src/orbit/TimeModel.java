@@ -1,14 +1,17 @@
 package orbit;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.*;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** Millisecond precision. Ticks observe the clock without modifying saved state. */
@@ -243,7 +246,9 @@ final class TimeHistory {
     private final Set<String> pending=new LinkedHashSet<>();
     private final NavigableMap<Long,List<Entry>> ending=new TreeMap<>();
     private long earliest=Long.MAX_VALUE;
-    private boolean readError,recheck;
+    private boolean readError,blocked,recheck;
+    /** Half a row stands in the file, and one was found at this start. */
+    private boolean torn,lost;
     private StudyTopics.Palette colors;
     private List<Entry> open=List.of();
 
@@ -251,21 +256,100 @@ final class TimeHistory {
         path=directory==null ? null:directory.resolve("focus-history.tsv");
         if (path==null) return;
         try {
-            if (!Files.notExists(path)) try (var lines=Files.newBufferedReader(path,StandardCharsets.UTF_8)) {
-                String line;
-                while ((line=lines.readLine())!=null) {
-                    try {
-                        String[] p=line.split("\\t",4);
-                        if (p.length!=4) {readError=true;continue;}
-                        long from=Long.parseLong(p[1]), to=Long.parseLong(p[2]);
-                        if (from<0 || to<=from || to-from>86400000L) {readError=true;continue;}
-                        if(p[0].isBlank()){readError=true;continue;}
-                        Entry row=new Entry(p[0],from,to,p[3]);
-                        if(!index(row)&&!row.equals(entries.get(row.id())))readError=true;
-                    } catch (NumberFormatException invalid) {readError=true;}
-                }
+            for(var line:lines()){
+                if(line.row!=null)load(line.row);
+                else if(line.cut)torn=lost=true;
+                else if(line.raw.length>0)readError=true;
+                if(!line.intact)torn=true;
             }
-        } catch (IOException | SecurityException ex) {readError=true;}
+        } catch (IOException | SecurityException ex) {readError=blocked=true;}
+    }
+    // The start of a row as it is written, up to the tab before its topic.
+    private static final String UUID="[0-9a-f-]{36}";
+    private static final Pattern START=Pattern.compile("[0-9a-f-]{0,36}|"+UUID+"/[0-9a-f-]{0,36}|"+UUID+"(?:/"+UUID+")?(?:\\t\\d{0,19}){1,2}");
+    /** One line with its own bytes. A power cut or a full disk can leave half
+     * a row, zero bytes behind it, or half a letter. */
+    private static final class Line {
+        final byte[] raw,end;
+        final Entry row;
+        /** Not a row, and nothing but the beginning of one. */
+        final boolean cut;
+        /** The bytes say exactly what was read from them. */
+        final boolean intact;
+        Line(byte[] raw,byte[] end){
+            this.raw=raw;this.end=end;
+            String text=new String(raw,StandardCharsets.UTF_8);
+            boolean clean=Arrays.equals(raw,text.getBytes(StandardCharsets.UTF_8));
+            String whole=text.replaceAll("^\0+|\0+$","");
+            if(!clean)whole=whole.replaceAll("\ufffd+$","");
+            row=parse(whole);
+            cut=row==null&&raw.length>0&&(end.length==0||START.matcher(whole).matches());
+            intact=clean&&whole.length()==text.length();
+        }
+        private static Entry parse(String text){
+            String[] p=text.split("\t",4);
+            if(p.length!=4||p[0].isBlank())return null;
+            try{
+                long from=Long.parseLong(p[1]),to=Long.parseLong(p[2]);
+                return from<0||to<=from||to-from>86400000L?null:new Entry(p[0],from,to,p[3]);
+            }catch(NumberFormatException invalid){return null;}
+        }
+    }
+    // Lines are split before their letters are decoded, so one bad byte stays the matter of its own line.
+    private List<Line> lines()throws IOException{
+        var lines=new ArrayList<Line>();
+        if(Files.notExists(path))return lines;
+        byte[] all=Files.readAllBytes(path);
+        for(int at=0;at<all.length;){
+            int end=at;
+            while(end<all.length&&all[end]!='\n'&&all[end]!='\r')end++;
+            int next=Math.min(all.length,end+1);
+            lines.add(new Line(Arrays.copyOfRange(all,at,end),Arrays.copyOfRange(all,end,next)));
+            at=next;
+        }
+        return lines;
+    }
+    private void load(Entry row){
+        if(index(row))return;
+        Entry old=entries.get(row.id());
+        if(row.equals(old))return;
+        // The same interval, written once more after its topic had been cut.
+        if(!sameInterval(old,row)||!row.topic().startsWith(old.topic())&&!old.topic().startsWith(row.topic()))readError=true;
+        else if(row.topic().length()>old.topic().length()){remove(old);index(row);}
+    }
+    /** Moves half rows to a file of their own and leaves every other byte as
+     * it is. If that is not possible now, reading still passes over them. */
+    private void setAside(){
+        Path fresh=null;
+        try{
+            var lines=lines();
+            var rest=new ByteArrayOutputStream();var apart=new ByteArrayOutputStream();
+            for(var line:lines){
+                if(line.row!=null&&line.intact||line.row==null&&!line.cut){rest.write(line.raw);rest.write(line.end);continue;}
+                apart.write(line.raw);apart.write('\n');
+                // The interval is whole and only its topic is damaged. It stays, unless it was written again.
+                var row=line.row;
+                if(row!=null&&lines.stream().noneMatch(l->l!=line&&l.row!=null&&l.row.id().equals(row.id())))rest.write(text(row));
+            }
+            if(apart.size()>0){
+                try(var file=FileChannel.open(path.resolveSibling("focus-history.tsv.fragment"),
+                        StandardOpenOption.CREATE,StandardOpenOption.WRITE,StandardOpenOption.APPEND)){write(file,apart.toByteArray());}
+                fresh=Files.createTempFile(path.getParent(),".history-",".tmp");
+                try(var file=FileChannel.open(fresh,StandardOpenOption.WRITE)){write(file,rest.toByteArray());}
+                Files.move(fresh,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            }
+            torn=false;
+        }catch(IOException|SecurityException later){/* The next interval tries again. */}
+        finally{if(fresh!=null)try{Files.deleteIfExists(fresh);}catch(IOException ignored){/* only a copy */}}
+    }
+    private static byte[] text(Entry e){
+        String topic=e.topic().replaceAll("[\\r\\n\\t]"," ");
+        return (e.id()+"\t"+e.from()+"\t"+e.to()+"\t"+topic+"\n").getBytes(StandardCharsets.UTF_8);
+    }
+    private static void write(FileChannel file,byte[] content)throws IOException{
+        var bytes=ByteBuffer.wrap(content);
+        while(bytes.hasRemaining())if(file.write(bytes)<=0)throw new IOException();
+        file.force(true);
     }
     private boolean index(Entry entry){
         if(entries.putIfAbsent(entry.id(),entry)!=null)return false;
@@ -307,6 +391,10 @@ final class TimeHistory {
     }
     boolean warning() {return readError || !pending.isEmpty();}
     boolean unreadable(){return readError;}
+    /** An interval that was being written when Orbit ended may be missing. */
+    boolean lost(){return lost;}
+    /** Another program held the file at the last look. Nothing is known to be wrong in it. */
+    boolean blocked(){return blocked;}
     boolean pending(){return !pending.isEmpty();}
     long recorded(String session){
         return entries.values().stream().filter(e->e.id().startsWith(session+"/")).mapToLong(e->e.to()-e.from()).sum();
@@ -327,13 +415,17 @@ final class TimeHistory {
     }
     private void forgetPending(Entry item){
         if(!pending.remove(item.id()))return;
-        var old=entries.remove(item.id());colors=null;
+        remove(entries.get(item.id()));
+    }
+    private void remove(Entry old){
+        entries.remove(old.id());colors=null;
         var rows=ending.get(old.to());rows.remove(old);if(rows.isEmpty())ending.remove(old.to());
         if(earliest==old.from())earliest=entries.values().stream().mapToLong(Entry::from).min().orElse(Long.MAX_VALUE);
     }
     boolean retryTask(String session,Entry item,long expected){
         if(path==null)return false;
         var disk=new TimeHistory(path.getParent());
+        blocked=disk.blocked;if(blocked)return false;
         if(!disk.verifiable(session,item,expected)){
             forgetPending(item);
             if(!disk.unreadable())for(var row:disk.entries.values())index(row);
@@ -359,7 +451,8 @@ final class TimeHistory {
     // or a stale workspace snapshot. Never append a second logged interval.
     private boolean reconcile(){
         var disk=new TimeHistory(path.getParent());
-        if(disk.unreadable())return false;
+        // One line that nobody can read must not hold back the time studied since.
+        if(disk.blocked)return false;
         for(Entry entry:disk.entries.values()){
             if(pending.contains(entry.id())){
                 if(!sameInterval(entries.get(entry.id()),entry))return false;
@@ -369,22 +462,23 @@ final class TimeHistory {
         }
         recheck=false;return true;
     }
-    private void append(String line)throws IOException{
+    private void append(byte[] line)throws IOException{
         // Keep even a valid last record without its trailing newline intact.
         // Roll a short write back to the last good boundary before a retry.
         try(var channel=FileChannel.open(path,StandardOpenOption.CREATE,StandardOpenOption.READ,StandardOpenOption.WRITE)){
             long size=channel.size();
+            boolean open=false;
             if(size>0){
                 var last=ByteBuffer.allocate(1);
                 if(channel.read(last,size-1)!=1)throw new IOException();
-                if(last.get(0)!='\n')line="\n"+line;
+                open=last.get(0)!='\n';
             }
-            var bytes=StandardCharsets.UTF_8.encode(line);
+            var bytes=new ByteArrayOutputStream();
+            if(open)bytes.write('\n');
+            bytes.write(line);
             channel.position(size);
-            try{
-                while(bytes.hasRemaining())if(channel.write(bytes)<=0)throw new IOException();
-                channel.force(true);
-            }catch(IOException ex){
+            try{write(channel,bytes.toByteArray());}
+            catch(IOException ex){
                 if(channel.position()==channel.size())channel.truncate(size);
                 throw ex;
             }
@@ -395,13 +489,12 @@ final class TimeHistory {
         if (path==null) return false;
         try {
             Files.createDirectories(path.getParent());
+            if(torn||recheck)setAside();
             if(recheck&&!reconcile())return false;
             Iterator<String> it=pending.iterator();
             while (it.hasNext()) {
                 Entry e=entries.get(it.next());
-                String topic=e.topic().replaceAll("[\\r\\n\\t]"," ");
-                String line=e.id()+"\t"+e.from()+"\t"+e.to()+"\t"+topic+"\n";
-                append(line);
+                append(text(e));
                 it.remove();
             }
         } catch (IOException | SecurityException ignored) { recheck=true; }

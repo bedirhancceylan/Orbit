@@ -11,8 +11,8 @@ import static orbit.RhythmTest.*;
 public final class RhythmEditorTest {
     private record Form(Tools.Card host,RhythmCard card){
         static Form open(Rhythm.Goal goal,Rhythm.Week report){
-            var widget=new Tools.Card("rhythm",new Properties(),()->{},false);widget.setSize(320,168);
-            var view=new RhythmCard(widget,goal,()->report);
+            var widget=new Tools.Card("rhythm",new Properties(),()->{},false);widget.setSize(320,320);
+            var view=new RhythmCard(widget,goal,day->report);
             Cards.layout(widget);return new Form(widget,view);
         }
         JButton save(){return (JButton)find(host,"save");}
@@ -43,7 +43,7 @@ public final class RhythmEditorTest {
     }
     private static void fields(Path home)throws Exception{
         writeDemo(home);var history=new TimeHistory(home);
-        var report=Rhythm.week(history,List.of(),Z,NOW,false);
+        var report=recent(history,List.of(),Z,NOW,false);
         var goal=new Rhythm.Goal(home);
         SwingUtilities.invokeAndWait(()->{
             var a=Form.open(goal,report);a.open();
@@ -97,8 +97,8 @@ public final class RhythmEditorTest {
         SwingUtilities.invokeAndWait(()->{
             var a=Form.open(corrupt,report);check(find(a.host,"day6")!=null,"goal error preserves readings");
             a.open();check(a.field().getText().isEmpty(),"invalid goal never implied");a.host.dispose();
-            var b=Form.open(goal,new Rhythm.Week(Rhythm.Status.UNREADABLE,Z,List.of()));
-            check(find(b.host,"day6")==null&&((JButton)find(b.host,"edit")).getText().equals("45 dk"),"history error preserves goal");
+            var b=Form.open(goal,new Rhythm.Week(Rhythm.Status.UNREADABLE,Z,TODAY,List.of()));
+            check(find(b.host,"day6")==null&&find(b.host,"edit").getAccessibleContext().getAccessibleName().equals("Günlük hedef · 45 dk"),"history error preserves goal");
             b.host.dispose();
         });
     }
@@ -106,9 +106,9 @@ public final class RhythmEditorTest {
         var h=new TimeHistory(home);
         h.save(new TimeHistory.Entry("1",START,START+20*MIN,"a"));
         h.save(new TimeHistory.Entry("2",START+10*MIN,START+30*MIN,"b"));
-        var pair=Rhythm.week(h,List.of(),Z,NOW,false).today();check(!pair.triple()&&pair.overlap()==10*MIN,"pair");
+        var pair=recent(h,List.of(),Z,NOW,false).today();check(!pair.triple()&&pair.overlap()==10*MIN,"pair");
         h.save(new TimeHistory.Entry("3",START+15*MIN,START+25*MIN,"c"));
-        var trio=Rhythm.week(h,List.of(),Z,NOW,false).today();check(trio.triple()&&trio.overlap()==20*MIN,"triple");
+        var trio=recent(h,List.of(),Z,NOW,false).today();check(trio.triple()&&trio.overlap()==20*MIN,"triple");
     }
     private static void dst(Path home)throws Exception{
         ZoneId berlin=ZoneId.of("Europe/Berlin");
@@ -117,13 +117,13 @@ public final class RhythmEditorTest {
             TimeHistory h=new TimeHistory(home.resolve(d.toString()));
             h.save(new TimeHistory.Entry("earlier",start,start+12*60*MIN,"a"));
             h.save(new TimeHistory.Entry("later",start+12*60*MIN,end,"b"));
-            var report=Rhythm.week(h,List.of(),berlin,end,false);
+            var report=recent(h,List.of(),berlin,end,false);
             var day=report.days().get(5);long minutes=d.getMonthValue()==3?1380:1500;
             check(day.lengthMinutes(berlin)==minutes&&day.net()==minutes*MIN,"local period");
             var goal=new Rhythm.Goal(home);goal.save(1440);
             SwingUtilities.invokeAndWait(()->{
-                var a=Form.open(goal,report);a.open();a.assertDisabled("1441","En çok 1440 dk");a.escape();click(a.host,"day5");
-                check(((JLabel)find(a.host,"net")).getText().equals(minutes+" dk"),"full day readable");
+                var a=Form.open(goal,report);a.open();a.assertDisabled("1441","En çok 1440 dk");a.escape();click(a.host,"day5");a.card.intervals();Cards.layout(a.host);
+                check(said(a.host,"net").equals(minutes/60+" sa"),"full day readable");
                 String hint=((JLabel)find(a.host,"adjustment")).getText();
                 check(hint.contains(minutes/60+" saat")&&hint.contains("Hedef bu günü aşıyor")==(minutes==1380),"longer than day");
                 a.host.dispose();
@@ -134,7 +134,7 @@ public final class RhythmEditorTest {
         long after=OffsetDateTime.parse("2026-10-25T02:15+01:00").toInstant().toEpochMilli();
         h.save(new TimeHistory.Entry("a",before,after+30*MIN,"A"));
         h.save(new TimeHistory.Entry("b",after,after+15*MIN,"B"));
-        var day=Rhythm.week(h,List.of(),berlin,after+45*MIN,false).today();
+        var day=recent(h,List.of(),berlin,after+45*MIN,false).today();
         check(day.net()==90*MIN&&day.spans().size()==2,"repeated clock is two instants");
         check(RhythmCard.hour(before,berlin).endsWith("+02")&&RhythmCard.hour(after,berlin).endsWith("+01"),"fold offset visible");
     }

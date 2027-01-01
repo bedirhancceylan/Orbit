@@ -51,6 +51,12 @@ struct SensorTimeline {
         return result
     }
 
+    /// The newest reading of one source that is still in the window, and its age.
+    func latest(_ key: String) -> (value: Double, age: TimeInterval)? {
+        guard let now = points.last?.time, let point = points.last(where: { $0.values[key] != nil }), let value = point.values[key] else { return nil }
+        return (value, now - point.time)
+    }
+
     func measured(_ key: String) -> Int {
         guard let now = points.last?.time else { return 0 }
         let duration = points.reduce(0.0) { elapsed, point in

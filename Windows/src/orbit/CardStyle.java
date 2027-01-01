@@ -113,12 +113,16 @@ final class CardStyle {
         private Timer transition;
         private long since;
         private float value,start,target;
+        /** How far the plate stays away from the upper and the lower edge. The whole height still takes a press. */
+        int inset;
         Button(String title){
             super(title);Ui.bind(this,title);setUI(new javax.swing.plaf.basic.BasicButtonUI());
             setOpaque(false);setFocusPainted(false);setContentAreaFilled(false);setBorderPainted(false);
             setRolloverEnabled(true);setForeground(FG);setBackground(FIELD);
             setFont(font(Font.BOLD,13));setBorder(BorderFactory.createEmptyBorder(5,9,5,9));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            // Enter presses the button that has the keyboard, like the space bar and everywhere in Windows.
+            getInputMap().put(KeyStroke.getKeyStroke("ENTER"),"pressed");getInputMap().put(KeyStroke.getKeyStroke("released ENTER"),"released");
             getModel().addChangeListener(e->{
                 float next=!isEnabled()?0:getModel().isPressed()?1f:getModel().isRollover()?.52f:0;
                 if(target==next)return;
@@ -145,13 +149,13 @@ final class CardStyle {
         @Override public void removeNotify(){if(transition!=null)transition.stop();super.removeNotify();}
         @Override protected void paintComponent(Graphics source){
             var g=(Graphics2D)source.create();Cards.quality(g);
-            int w=getWidth(),h=getHeight();
+            int w=getWidth(),h=getHeight(),plate=h-2*inset;
             if(!isEnabled())g.setComposite(AlphaComposite.SrcOver.derive(.87f));
-            g.setColor(getBackground());g.fillRoundRect(0,0,w,h,18,18);
-            if(value>0){g.setColor(new Color(255,255,255,Math.round(value*45)));g.fillRoundRect(0,0,w,h,18,18);}
+            g.setColor(getBackground());g.fillRoundRect(0,inset,w,plate,18,18);
+            if(value>0){g.setColor(new Color(255,255,255,Math.round(value*45)));g.fillRoundRect(0,inset,w,plate,18,18);}
             if(isFocusOwner()){
                 g.setColor(getForeground().equals(ON)?ON:CYAN);g.setStroke(new BasicStroke(2));
-                g.drawRoundRect(1,1,w-2,h-2,17,17);
+                g.drawRoundRect(1,inset+1,w-2,plate-2,17,17);
             }
             if(Boolean.TRUE.equals(getClientProperty("orbit.reading"))&&getClientProperty(ResultMotion.KEY) instanceof ResultMotion entry&&entry.running())
                 g.translate(0,-3*entry.rest());

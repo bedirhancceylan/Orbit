@@ -78,35 +78,10 @@ private struct ActiveLimitsFace:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:8) {
-                Image(systemName:"gauge.with.dots.needle.50percent").foregroundStyle(provider.tint)
-                Text(orbitText("AI kullanım sınırları","AI Usage Limits")).font(.system(size:17,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer()
-                if sample || (native && session.connected) {
-                    Button {session.perform(.refresh)} label:{Image(systemName:"arrow.clockwise").frame(width:28,height:28).contentShape(Rectangle())}
-                        .disabled(session.busy || session.retryBlocked).help(orbitText("Yenile","Refresh"))
-                        .accessibilityLabel(orbitText("Yenile","Refresh"))
-                    Button {confirmLogout=true} label:{Image(systemName:"rectangle.portrait.and.arrow.right").frame(width:28,height:28).contentShape(Rectangle())}
-                        .disabled(session.busy).help(provider.signOut)
-                        .accessibilityLabel(provider.signOut)
-                }
-                Button {dashboard()} label:{Image(systemName:"arrow.up.right.square").frame(width:28,height:28).contentShape(Rectangle())}
-                    .help(orbitText("Kullanım sayfasını aç","Open usage page"))
-                        .accessibilityLabel(orbitText("Kullanım sayfasını aç","Open usage page"))
-            }.font(.system(size:15,weight:.medium))
-            HStack(spacing:2) {
-                ForEach(LimitProvider.allCases) { option in
-                    Button {
-                        browserFailed=false
-                        tile.limitProvider=option
-                    } label:{
-                        Text(option == .copilot ? "Copilot":option.name)
-                            .font(.system(size:12,weight:.semibold,design:.rounded))
-                            .foregroundStyle(option == provider ? Color.rgb(0x0A0C10) : Color.white.opacity(0.83))
-                            .frame(maxWidth:.infinity).frame(height:28).contentShape(Rectangle())
-                            .background(option == provider ? option.tint:Color.clear,in:Capsule())
-                    }.accessibilityAddTraits(option == provider ? .isSelected:[])
-                }
-            }.padding(3).background(.white.opacity(0.08),in:Capsule()).disabled(native && session.busy)
+                WorkTitleMenu(title:provider.name,label:orbitText("Sağlayıcı","Provider"),detail:orbitText("AI kullanım sınırları","AI usage limits"),
+                              enabled:!(native && session.busy),commands:providers)
+                WorkMenu(orbitText("Seçenekler","Options"),options)
+            }.frame(height:36)
             if let reading {
                 if sample {
                     gauges(reading,at:reading.date)
@@ -141,31 +116,50 @@ private struct ActiveLimitsFace:View {
           }
     }
 
-    private func gauges(_ reading:LimitReading,at now:Date)->some View {
-        VStack(spacing:11) {
-            VStack(spacing:8) {
-                ForEach(reading.featured(at:now)) { window in
-                    LimitGauge(window:window, tint:provider.tint,
-                               current:warning == nil && !reading.isStale(at:now),single:provider == .claude,now:now)
-                        .id(window.label)
-                }
-            }.help(reading.presentation(at:now).map{$0.label+" · "+$0.percentage}.joined(separator:"\n"))
-            HStack(spacing:6) {
-                if session.busy {ProgressView().controlSize(.mini)}
-                if let warning {
-                    let message=warning.message(for:provider)
-                    Text(LimitClock.retry(session.retryAt,at:now) ?? message).foregroundStyle(.orange).lineLimit(2).help(message)
-                    Spacer(minLength:2)
-                    Text(orbitText("Son ölçüm ","Last reading ")+LimitClock.age(reading.date,at:now)).monospacedDigit().fixedSize()
-                } else {
-                    Circle().fill(reading.isStale(at:now) ? Color.orange : Metrics.mint).frame(width:6,height:6)
-                    Text(reading.isStale(at:now) ? orbitText("Son ölçüm","Last reading"):orbitText("Güncellendi","Updated"))
-                    Text(LimitClock.age(reading.date,at:now)).monospacedDigit().help(OrbitFormat.current.time(reading.date))
-                    Spacer()
-                    Text(provider.name).fontWeight(.semibold)
-                }
-            }.font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.83))
+    private var providers:[WorkCommand] {
+        LimitProvider.allCases.map {option in
+            WorkCommand(option.name,checked:option == provider) {
+                browserFailed=false
+                tile.limitProvider=option
+            }
         }
+    }
+    /// The card reads by itself. Reading again, the page of the provider and signing out are rare.
+    private var options:[WorkCommand] {
+        let connected=native && session.connected
+        return [
+            WorkCommand(orbitText("Yenile","Refresh"),"arrow.clockwise",enabled:connected && !session.busy && !session.retryBlocked) {session.perform(.refresh)},
+            WorkCommand(orbitText("Kullanım sayfasını aç","Open usage page"),"arrow.up.right.square") {dashboard()}
+        ] + (connected ? [WorkCommand(provider.signOut+"…","rectangle.portrait.and.arrow.right",destructive:true,enabled:!session.busy,separated:true) {confirmLogout=true}]:[])
+    }
+
+    private func gauges(_ reading:LimitReading,at now:Date)->some View {
+        VStack(spacing:0) {
+            LimitBars(windows:reading.featured(at:now),provider:provider,fresh:warning == nil && !reading.isStale(at:now),now:now)
+                .help(reading.presentation(at:now).map{$0.label+" · "+(LimitWindowDisplay.left($0.remaining) ?? $0.percentage)}.joined(separator:"\n"))
+            state(reading,at:now)
+        }
+    }
+    /// How old the numbers are, or why they are. The time stands still until a new reading comes.
+    private func state(_ reading:LimitReading,at now:Date)->some View {
+        let stamp=OrbitFormat.current.time(reading.date),stale=reading.isStale(at:now)
+        return HStack(alignment:.bottom,spacing:8) {
+            if let warning {
+                Text(LimitClock.retry(session.retryAt,at:now) ?? warning.message(for:provider)).font(.system(size:12,weight:.medium))
+                    .foregroundStyle(WorkInk.gold).monospacedDigit().lineLimit(2).minimumScaleFactor(0.92).help(warning.message(for:provider)+"\n"+orbitText("Son ölçüm ","Last reading ")+stamp)
+                Spacer(minLength:0)
+                if native,!session.busy,!session.retryBlocked {
+                    Button {session.perform(.refresh)} label:{
+                        Text(orbitText("Tekrar dene","Try again")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
+                    }
+                }
+            } else {
+                Text((stale ? orbitText("Son ölçüm ","Last reading "):orbitText("Güncellendi ","Updated "))+stamp)
+                    .workType(11,stale ? WorkInk.gold:WorkInk.gray).monospacedDigit()
+                Spacer(minLength:0)
+            }
+            if session.busy {ProgressView().controlSize(.mini)}
+        }.frame(height:warning == nil ? 16:30,alignment:.bottom)
     }
 
     private func dashboard() {
@@ -223,12 +217,29 @@ private struct ActiveLimitsFace:View {
     }
 }
 
+/// The first period large, the longer ones below it. Nothing stands in a frame of its own.
+struct LimitBars:View {
+    let windows:[LimitWindowDisplay]
+    let provider:LimitProvider
+    let fresh:Bool
+    let now:Date
+    var body:some View {
+        VStack(alignment:.leading,spacing:windows.count>2 ? 8:24) {
+            ForEach(windows) {window in
+                LimitGauge(window:window,tint:provider.tint,current:fresh,warm:provider == .claude,lead:window.id == windows.first?.id,now:now)
+            }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
+    }
+}
+
 struct LimitGauge: View {
     let window: LimitWindowDisplay
     let tint: Color
     let current: Bool
-    /// Keep every meter in the provider's hue, without a second accent.
-    var single = false
+    /// The provider's own hue is close to amber, so little left turns red instead.
+    var warm = false
+    /// The first period of a card, drawn large.
+    var lead = false
     var now:Date = .now
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -237,41 +248,46 @@ struct LimitGauge: View {
               number.isFinite, (0...100).contains(number) else { return nil }
         return number / 100
     }
+    /// The color follows the value alone. Neither the place of a window nor its name changes it.
+    static func color(_ fraction: Double?, tint: Color, low: Color) -> Color {
+        (fraction ?? 1) < 0.15 ? low : tint
+    }
 
     var body: some View {
         let fraction = Self.fraction(window)
-        let low = single ? Color.rgb(0xff6b57) : Metrics.amber
-        let color = (fraction ?? 1) < 0.15 ? low : window.id == 0 || single ? tint : Metrics.mint
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(window.label).font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85)).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 6)
-                Text(fraction == nil ? "—" : window.percentage)
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.58)
-                if fraction != nil { Text(orbitText("kaldı","left")).font(.system(size: 12, weight: .medium)) }
+        VStack(alignment: .leading, spacing: 0) {
+            if lead {
+                Text(window.label).workType(15, WorkInk.white, .semibold).frame(height: 18)
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    Text(fraction == nil ? "—" : window.percentage).font(.system(size: 46, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.5).workReading(window.percentage)
+                    if fraction != nil { Text(LimitWindowDisplay.leftWord).workType(17, WorkInk.gray) }
+                }.frame(height: 46)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(window.label).workType(14, WorkInk.white, .semibold)
+                    Spacer(minLength: 0)
+                    Text(fraction == nil ? "—" : LimitWindowDisplay.left(window.remaining) ?? window.percentage)
+                        .workType(15, WorkInk.white, .semibold).layoutPriority(1).workReading(window.percentage)
+                }.frame(height: 20)
             }
-            GeometryReader { geo in
-                if let fraction {
-                    Capsule().fill(.white.opacity(0.16)).overlay(alignment: .leading) {
-                        Capsule().fill(color).frame(width: geo.size.width * fraction)
-                            .animation(reduced || !current ? nil : .easeOut(duration: 0.18), value: fraction)
-                    }
-                } else {
-                    Capsule().strokeBorder(.white.opacity(0.5), style: .init(lineWidth: 1, dash: [3, 3]))
+            bar(fraction).frame(height: lead ? 10 : 6).padding(.top, lead ? 3 : 2).accessibilityHidden(true)
+            Text(LimitClock.renewal(window, at: now)).workType(lead ? 13 : 12, WorkInk.gray).padding(.top, lead ? 6 : 4)
+                .help(window.renewal ?? "").accessibilityLabel(window.renewal ?? LimitClock.renewal(window, at: now))
+        }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+    @ViewBuilder private func bar(_ fraction: Double?) -> some View {
+        GeometryReader { geo in
+            if let fraction {
+                Capsule().fill(WorkInk.white.opacity(0.16)).overlay(alignment: .leading) {
+                    Capsule().fill(Self.color(fraction, tint: tint, low: warm ? Color.rgb(0xff6b57) : Metrics.amber))
+                        .frame(width: geo.size.width * fraction)
+                        .animation(reduced || !current ? nil : .easeOut(duration: 0.18), value: fraction)
                 }
-            }.frame(height: 8).accessibilityHidden(true)
-            Group {
-                if let renewal = window.renewal {
-                    Label(LimitClock.remaining(until:window.reset,at:now) ?? renewal, systemImage:"arrow.clockwise")
-                        .monospacedDigit().help(renewal).accessibilityLabel(renewal)
-                } else { Text(orbitText("Zaman belirtilmedi","No reset time")) }
-            }.font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(.white.opacity(0.82))
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(11)
-            .background(.white.opacity(0.075), in:RoundedRectangle(cornerRadius: 15))
-            .accessibilityElement(children: .combine)
+            } else {
+                Capsule().strokeBorder(WorkInk.white.opacity(0.5), style: .init(lineWidth: 1, dash: [3, 3]))
+            }
+        }
     }
 }
 

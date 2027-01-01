@@ -21,8 +21,8 @@ struct InkReadings<Content:View>:View {
     }
 }
 
-// The one-second clock updates text only. The illustration uses the
-// host display clock or continuously interpolated compositor animations.
+// The one-second clock updates text only. Core Animation moves the
+// illustration in between.
 struct InkMotion:View {
     var state:InkState
     let visible:Bool
@@ -66,8 +66,8 @@ struct InkFace:View {
             } else if tile.isPreview && design == .today {
                 StudyWeekCard.sample
             } else if tile.isPreview {
-                if case let .rain(hours,values,_)=design.sample {
-                    InkSurface(state:.rain(hours,values,selected:selected)){if case .hour(let i)=$0 {selected=i}}
+                if case let .rain(hours,values,_,calm)=design.sample {
+                    InkSurface(state:.rain(hours,values,selected:selected,calm:calm)){if case .hour(let i)=$0 {selected=i}}
                 } else {
                     InkMotion(state:design.sample,visible:visible,preview:design == .network || design == .cpu || design == .battery).allowsHitTesting(design == .limits)
                 }
@@ -250,7 +250,9 @@ private struct InkWeather: View {
             return .empty(.rain,feed.loading ? orbitText("Yükleniyor…","Loading…"):orbitText("Yağış verisi yok","No rain data"),action:feed.loading ? nil:orbitText("Yenile","Refresh"))
         }
         let rows=reading.hourlyRain
-        return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(index,rows.count-1))
+        // The line of a failed refresh takes the place of the calm hour.
+        let calm=feed.error.isEmpty && RainCalm.fresh(feed.updated,at:.now) ? reading.calmHour:nil
+        return .rain(rows.map(\.hour),rows.map(\.mm),selected:min(index,rows.count-1),calm:calm)
     }
     var body:some View {
         InkMotion(state:state,visible:visible,forecastTile:tile){event in

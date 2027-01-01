@@ -16,6 +16,7 @@ extension Tile {
             }
         }
         if !mode.isEmpty {copy.options["orbitMode"]=mode}
+        copy.options[Self.coverKey]=options[Self.coverKey]
         if isStudyMode {
             copy.options["studyWork"]=String(studyWork)
             copy.options["studyRest"]=String(studyRest)

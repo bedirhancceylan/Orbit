@@ -1,6 +1,10 @@
 # Hava ve radar
 
-**Gece yarısından sonra.** Şehirde saat 23.00 iken ertesi günün 01.00 sütununu seç. Sıcaklık aralığı ertesi güne, yağış değeri seçtiğin saate aittir. O günün aralığı gelmediyse kart önceki günün değerlerini taşımaz. Verinin güncellenme saatini ve kaynağı kartın altında görebilirsin.
+**Saatlik hava.** Üstte şu anki sıcaklık, altında ilk yağış tahmini durur. **Saatler**, **7 gün** ve **Güneş** düğmeleri hemen altlarındaki grafiği değiştirir. Kart son seçtiğin görünümü hatırlar. Saatler görünümünde eğri sıcaklığı, mavi sütunlar yağışı gösterir. Bir saate tıkladığında üstteki değerler o saate geçer, aynı saate yeniden tıkladığında şimdiye döner. Sol ve sağ ok tuşları da saat seçer.
+
+**Hava kalitesi.** Üstteki sayı Avrupa hava kalitesi endeksidir, yanındaki sözcük havanın ne kadar iyi olduğunu söyler. Bu bölüm yerinde kalır. Altındaki **Saatler** ince tozun (PM₂.₅) 24 saatlik tahminini, **Kirleticiler** dört maddenin ölçümünü, **UV ve polen** güneş ve üç polen türünü gösterir. Bir sütuna tıkladığında o saatin değeri grafiğin üstünde yazar.
+
+**Gece yarısından sonra.** Şehirde saat 23.00 iken ertesi günün 01.00 saatini seç. Sıcaklık aralığı ertesi güne, yağış değeri seçtiğin saate aittir. O günün aralığı gelmediyse kart önceki günün değerlerini taşımaz. Verinin güncellenme saatini ve kaynağı kartın altında görebilirsin.
 
 ## Konum seçimi ve veri bağlantısı
 
@@ -23,7 +27,7 @@
 | Kart | Güncelleme | Görüntülenen veriler |
 | --- | --- | --- |
 | Air Quality | 60 dk | [CAMS ENSEMBLE ve Open-Meteo](https://open-meteo.com/en/docs/air-quality-api) kaynaklı Avrupa hava kalitesi endeksi, 24 saate kadar saatlik tahmin, dört kirletici, UV ve üç polen türü. Eksik ölçümler çizgiyle gösterilir. |
-| Weather | 15 dk | [Open-Meteo](https://open-meteo.com/en/docs) hava modeline göre sıcaklık, hissedilen sıcaklık, gün doğumu, gün batımı ve önceki saatin yağışını saymadan 11 saate kadar toplam tahmini yağış. Beş saatlik seçim ve sonraki yedi gün için ortak sıcaklık ekseni. Saatler seçilen konuma göre gösterilir. |
+| Weather | 15 dk | [Open-Meteo](https://open-meteo.com/en/docs) hava modeline göre sıcaklık, hissedilen sıcaklık, gün doğumu, gün batımı ve önceki saatin yağışını saymadan 11 saate kadar toplam tahmini yağış. On bir saatlik seçim ve sonraki yedi gün için ortak sıcaklık ekseni. Saatler seçilen konuma göre gösterilir. |
 | Rain Radar | 10 dk | [RainViewer](https://www.rainviewer.com/api/weather-maps-api.html) tarafından sağlanan en son 13 kareye kadar geçmiş radar görüntüsü ve kapsama bilgisi. Alttaki noktalardan kare seç. Üstte kare üretim zamanı Mac’in yerel saatine göre görünür. |
 
 Hava verileri [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) kapsamında özetlenir. Bunlar model tahminleridir. Bazı bölgelerde polen veya UV bilgisi bulunmayabilir. [RainViewer kullanım koşulları](https://www.rainviewer.com/api.html) kişisel ve eğitim amaçlı kullanımı kapsar. [Geçerli radar API’si](https://www.rainviewer.com/api/transition-faq.html) geçmiş görüntü sağlar. Radar gelecekteki yağış tahminini göstermez.

@@ -22,6 +22,15 @@ import QuartzCore
         let passed = (moment.media - began) / period
         layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
     }
+    /// Plays a round of uneven steps. `times` are shares of it, and between two of them every
+    /// value moves evenly. Who calls gives the layer its state.
+    static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
+                     values: [Any], at times: [Double]) {
+        let motion = CAKeyframeAnimation(keyPath: key)
+        motion.values = values
+        motion.keyTimes = times.map { NSNumber(value: $0) }
+        run(motion, on: layer, key, period, began, frames)
+    }
     /// A straight way, for a wave that is one period longer than what is seen.
     static func slide(_ layer: CALayer, from start: CGFloat, to end: CGFloat, every period: TimeInterval, began: TimeInterval,
                       frames: Double = Cadence.scene) {
@@ -35,7 +44,10 @@ import QuartzCore
     private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double) {
         motion.duration = period
         motion.repeatCount = .infinity
-        motion.beginTime = began
+        // A long round can be older than the Mac is awake. Zero would mean now, so it starts
+        // right after it and skips what has passed before.
+        motion.beginTime = max(0.001, began)
+        motion.timeOffset = max(0, 0.001 - began)
         motion.isRemovedOnCompletion = false
         let pace = Float(1 / Cadence.interval(frames))
         motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
@@ -53,12 +65,14 @@ class LayerStage: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
     func compose() {}
+    /// Pixels for one point of a layer.
+    var density: CGFloat { window?.backingScaleFactor ?? 2 }
     /// Rebuilds without the implicit fades of new layers.
     final func rebuild() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         compose()
-        let scale = window?.backingScaleFactor ?? 2
+        let scale = density
         func sharpen(_ layer: CALayer) {
             layer.contentsScale = scale
             layer.sublayers?.forEach(sharpen)

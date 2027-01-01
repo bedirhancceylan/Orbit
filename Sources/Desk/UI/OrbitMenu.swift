@@ -9,6 +9,8 @@ final class OrbitKeys {
     private var handler:EventHandlerRef?
     private var key:EventHotKeyRef?
     private var token:UInt32=0
+    private let signature:OSType
+    init(_ signature:OSType=orbitSignature) {self.signature=signature}
     var call:(()->Void)?
     static let choices=[Int(kVK_ANSI_O),Int(kVK_ANSI_K),Int(kVK_ANSI_J),Int(kVK_ANSI_B),Int(kVK_Space)]
     static let names=["⌃⌥O","⌃⌥K","⌃⌥J","⌃⌥B","⌃⌥Space"]
@@ -22,13 +24,13 @@ final class OrbitKeys {
                 let owner=Unmanaged<OrbitKeys>.fromOpaque(ctx).takeUnretainedValue()
                 var hit=EventHotKeyID()
                 guard GetEventParameter(event,EventParamName(kEventParamDirectObject),EventParamType(typeEventHotKeyID),nil,MemoryLayout<EventHotKeyID>.size,nil,&hit)==noErr,
-                      hit.signature==orbitSignature, hit.id==owner.token else{return OSStatus(eventNotHandledErr)}
+                      hit.signature==owner.signature, hit.id==owner.token else{return OSStatus(eventNotHandledErr)}
                 owner.call?();return noErr
             },1,&type,Unmanaged.passUnretained(self).toOpaque(),&handler)
             guard result==noErr else{return false}
         }
         var fresh:EventHotKeyRef?
-        let id=EventHotKeyID(signature:orbitSignature,id:token &+ 1)
+        let id=EventHotKeyID(signature:signature,id:token &+ 1)
         guard RegisterEventHotKey(UInt32(Self.choices[index]),UInt32(controlKey|optionKey),id,GetApplicationEventTarget(),0,&fresh)==noErr else{return false}
         if let key {UnregisterEventHotKey(key)}
         key=fresh;token=id.id
@@ -76,7 +78,9 @@ extension Desktop: UNUserNotificationCenterDelegate {
     }
     func registerShortcuts(){
         hotkeys.call={ [weak self] in self?.toggleHub() }
-        if !hotkeys.replace(board.shortcut){ message=orbitText("Kısayol kullanımda. Ayarlar’dan değiştir.","Shortcut in use. Change it in Settings.") }
+        coverKeys.call={ [weak self] in self?.toggleCovering() }
+        let free=[hotkeys.replace(board.shortcut),coverKeys.replace(preferences.coverShortcut)]
+        if free.contains(false){ message=orbitText("Kısayol kullanımda. Ayarlar’dan değiştir.","Shortcut in use. Change it in Settings.") }
     }
     func toggleHub(){
         if let placement {placement.end(at:nil);return}
@@ -186,6 +190,7 @@ struct OrbitSettings:View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(ActiveCount.declined) private var uncounted=false
     @State private var shortcutConflict=false
+    @State private var coverConflict=false
     @State private var loginError=false
     @State private var signOutError=false
     @State private var login:SMAppService.Status
@@ -203,9 +208,19 @@ struct OrbitSettings:View {
         Binding(get:{desk.board.shortcut ?? -1},set:{index in
             let option=index<0 ? nil:index
             guard option != desk.board.shortcut,desk.writable,!fixture else{return}
-            guard desk.hotkeys.replace(option) else {shortcutConflict=true;return}
+            guard option==nil || option != desk.preferences.coverShortcut,desk.hotkeys.replace(option) else {shortcutConflict=true;return}
             shortcutConflict=false
             desk.board.shortcut=option
+            desk.save()
+        })
+    }
+    private var coverShortcut:Binding<Int> {
+        Binding(get:{desk.preferences.coverShortcut ?? -1},set:{index in
+            let option=index<0 ? nil:index
+            guard option != desk.preferences.coverShortcut,desk.writable,!fixture else{return}
+            guard option==nil || option != desk.board.shortcut,desk.coverKeys.replace(option) else {coverConflict=true;return}
+            coverConflict=false
+            desk.preferences.coverShortcut=option
             desk.save()
         })
     }
@@ -260,16 +275,14 @@ struct OrbitSettings:View {
             Text(orbitText("Varsayılan stil","Default style")).foregroundStyle(style.muted)
             ShellFinishPicker(selection:Binding(get:{desk.preferences.style},set:{value in
                 guard value != desk.preferences.style else{return}
-                desk.preferences.style=value
-                desk.refreshDefaults()
+                desk.changeDefaults{desk.preferences.style=value}
             }))
             Divider()
             let scale=orbitText("Ölçek","Scale")
             ShellRow(title:scale) {
                 Picker(scale,selection:Binding(get:{desk.preferences.scale},set:{value in
                     guard value != desk.preferences.scale else{return}
-                    desk.preferences.scale=value
-                    desk.refreshDefaults()
+                    desk.changeDefaults{desk.preferences.scale=value}
                 })) {
                     ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag($0)}
                 }.labelsHidden()
@@ -302,6 +315,31 @@ struct OrbitSettings:View {
                     .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             }
         }.disabled(!desk.writable)
+    }
+    private var presenting:some View {
+        ShellGroup(title:orbitText("Sunum","Presenting")) {
+            let cover=orbitText("Kişisel kartları ört","Cover private cards")
+            ShellRow(title:cover) {
+                Toggle(cover,isOn:Binding(get:{desk.isCovering},set:{if !fixture {desk.setCovering($0)}})).labelsHidden().toggleStyle(.switch)
+            }
+            Text(Desktop.coverLimit).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+            Divider()
+            let shortcut=orbitText("Örtme kısayolu","Cover shortcut")
+            ShellRow(title:shortcut) {
+                Picker(shortcut,selection:coverShortcut) {
+                    Text(orbitText("Kapalı","Off")).tag(-1)
+                    ForEach(OrbitKeys.names.indices,id:\.self) {i in Text(OrbitKeys.names[i]).tag(i)}
+                }.labelsHidden().disabled(!desk.writable)
+            }
+            if coverConflict {
+                Label(orbitText("Kısayol kullanımda. Önceki seçim korundu.","Shortcut unavailable. Previous shortcut kept."),
+                      systemImage:"exclamationmark.circle").foregroundStyle(style.warning)
+            }
+            Divider()
+            Text(orbitText("Notlar, pano, dosyalar, takvim, görevler, yakınlar ve hesaplar örtülür, sayaçlar açık kalır. Bir kartın seçimini sağ tık menüsündeki Sunumda ört ile değiştir.",
+                           "Notes, clipboard, files, calendar, tasks, close friends and accounts are covered, timers stay in view. Right-click a card and use Cover while presenting to change it."))
+                .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+        }
     }
     private func signOut(_ local:MacProfile) {
         guard !fixture else{return}
@@ -360,6 +398,7 @@ struct OrbitSettings:View {
                     general
                     appearance
                     placement
+                    presenting
                     privacy
                     HStack(spacing:12) {
                         Button(orbitText("Orbit Hakkında","About Orbit")){desk.about()}
@@ -376,6 +415,36 @@ struct OrbitSettings:View {
     }
 }
 extension Desktop {
+    /// Changes the general style or scale for the whole group.
+    func changeDefaults(_ change:()->Void) {
+        joinDefaults()
+        change()
+        refreshDefaults()
+    }
+    /// Up to build 130 a tool kept the scale it was added with and stayed behind when the
+    /// group changed. One that still stands on the general value has never chosen another.
+    /// Asked only once: later the general value can come to stand on one that a card chose.
+    private func joinDefaults() {
+        guard preferences.toolsJoined != true else{return}
+        preferences.toolsJoined=true
+        for p in current.placements {
+            guard let t=item(p.id),t.panel==nil else{continue}
+            if !t.followsStyle && t.finish==defaultStyle {t.followsStyle=true}
+            if !t.followsScale && t.scale==defaultScale {t.followsScale=true}
+        }
+        func joined(_ old:OrbitProfile)->OrbitProfile {
+            var profile=old
+            for n in profile.placements.indices {
+                guard let t=item(profile.placements[n].id),t.panel==nil else{continue}
+                if profile.placements[n].finish==profile.style ?? preferences.style {profile.placements[n].followsStyle=true}
+                if profile.placements[n].scale==profile.scale ?? preferences.scale {profile.placements[n].followsScale=true}
+            }
+            return profile
+        }
+        for i in board.profiles.indices where board.profiles[i].id != board.active {board.profiles[i]=joined(board.profiles[i])}
+        // A tool that "Undo layout" brings back would otherwise stay behind for good.
+        if let undo=board.undo {board.undo=joined(undo)}
+    }
     func refreshDefaults() {
         for p in current.placements {
             guard let t=item(p.id) else{continue}

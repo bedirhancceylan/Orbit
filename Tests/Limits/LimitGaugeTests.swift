@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -9,6 +10,18 @@ final class LimitGaugeTests: XCTestCase {
         }
         let refreshing = LimitWindowDisplay(id: 1, label: "", remaining: 32, renewal: nil, refreshing: true)
         XCTAssertNil(LimitGauge.fraction(refreshing))
+    }
+
+    /// Two windows with the same share look the same, wherever they stand.
+    @MainActor func testTheColorFollowsTheValueAndNotThePlace() {
+        let tint = Color.red, low = Color.yellow
+        for (value, expected) in [(100.0, tint), (68, tint), (42, tint), (15, tint), (14.9, low), (0, low)] {
+            for place in 0..<3 {
+                let window = LimitWindowDisplay(id: place, label: "", remaining: value, renewal: nil)
+                XCTAssertEqual(LimitGauge.color(LimitGauge.fraction(window), tint: tint, low: low), expected, "\(value) at \(place)")
+            }
+        }
+        XCTAssertEqual(LimitGauge.color(nil, tint: tint, low: low), tint)
     }
 
     @MainActor func testEachPeriodUsesItsOwnReadingAndStopsAtItsOwnReset() {
@@ -24,5 +37,33 @@ final class LimitGaugeTests: XCTestCase {
         XCTAssertEqual(renewed.map(\.id), [0, 1])
         XCTAssertEqual(renewed.map { LimitGauge.fraction($0) }, [0.42, nil])
         XCTAssertTrue(report.presentation(at: now + 120).allSatisfy { LimitGauge.fraction($0) == nil })
+    }
+
+    /// A period that runs out turns red where it stands. The eye finds every period where it was.
+    func testAnExhaustedPeriodKeepsItsPlace() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        func report(_ session: Double, _ week: Double) -> LimitReading {
+            LimitReading(windows: [.init(minutes: 300, remaining: session, reset: now + 120), .init(minutes: 10_080, remaining: week, reset: now + 60)], date: now)
+        }
+        for values in [(42.0, 0.0), (0, 42), (0, 0), (100, 100)] {
+            XCTAssertEqual(report(values.0, values.1).featured(at: now).map(\.id), [0, 1])
+            XCTAssertEqual(report(values.0, values.1).featured(at: now).map(\.remaining), [values.0, values.1])
+        }
+    }
+
+    @MainActor func testTheTimeOfAResetIsASentence() {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let soon = LimitWindowDisplay(id: 0, label: "", remaining: 5, renewal: "15 Kas · 03:13", reset: now + 3 * 3600)
+        let days = LimitWindowDisplay(id: 0, label: "", remaining: 5, renewal: "17 Kas", reset: now + 2 * 86400 + 61)
+        let due = LimitWindowDisplay(id: 0, label: "", remaining: nil, renewal: "Yenileniyor", refreshing: true, reset: now - 1)
+        let none = LimitWindowDisplay(id: 0, label: "", remaining: 5, renewal: nil)
+        OrbitLanguage.english = false
+        XCTAssertEqual([soon, days, due, none].map { LimitClock.renewal($0, at: now) },
+                       ["03:00:00 sonra yenilenir", "2g 00:01:01 sonra yenilenir", "Yenileniyor", "Yenilenme zamanı yok"])
+        OrbitLanguage.english = true
+        XCTAssertEqual([soon, days, none].map { LimitClock.renewal($0, at: now) },
+                       ["Resets in 03:00:00", "Resets in 2d 00:01:01", "No reset time"])
     }
 }

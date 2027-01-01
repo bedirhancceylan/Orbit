@@ -171,7 +171,7 @@ final class RetirementTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath:file.beforeRetirement.path))
     }
 
-    func testRetirementBackupConflictAndInterruptedSaveKeepOriginal() throws {
+    func testInterruptedSaveAndAnOlderCopyKeepEveryOriginal() throws {
         let raw = try oldBytes(.init(version:1,items:[Record(kind:.news)]))
         let file = try store(raw)
         let current = try XCTUnwrap(file.load())
@@ -184,13 +184,47 @@ final class RetirementTests: XCTestCase {
         try file.commit(current)
         XCTAssertEqual(try file.load()?.version,2)
 
-        let conflict = try store(raw)
-        let stale = try XCTUnwrap(conflict.load())
+        // An older copy is no reason to refuse every save. It stays as it is
+        // and the original of this layout gets the next free name.
+        let second = try store(raw)
+        let next = try XCTUnwrap(second.load())
         let existing = Data("existing".utf8)
-        try existing.write(to:conflict.beforeRetirement)
-        XCTAssertThrowsError(try conflict.commit(stale)) { XCTAssertEqual($0 as? LayoutFile.Problem,.conflict) }
-        XCTAssertEqual(try Data(contentsOf:conflict.beforeRetirement),existing)
-        XCTAssertEqual(try Data(contentsOf:conflict.url),raw)
+        for place in [second.beforeRetirement,second.legacy] {try existing.write(to:place)}
+        try second.commit(next)
+        XCTAssertEqual(try LayoutFile(url:second.url).load()?.version,2)
+        for place in [second.beforeRetirement,second.legacy] {
+            XCTAssertEqual(try Data(contentsOf:place),existing)
+            XCTAssertEqual(try Data(contentsOf:URL(fileURLWithPath:place.path + "-2")),raw)
+        }
+    }
+
+    func testOldLayoutPutBackAgainOpensAndSavesAtEveryStart() throws {
+        let row = PanelID.timer.record()
+        func old(_ label:String) throws -> Data {
+            var named = row
+            named.label = label
+            return try oldBytes(.init(version:1,items:[named,Record(kind:.news)]))
+        }
+        let originals = try ["1","2","3"].map(old)
+        let file = try store(originals[0])
+        for raw in originals + [originals[1]] {
+            try raw.write(to:file.url)
+            for start in 1...2 {
+                let next = LayoutFile(url:file.url)
+                var archive = try XCTUnwrap(next.load())
+                XCTAssertEqual(archive.items.map(\.id),[row.id])
+                archive.items[0].scale = start == 1 ? 1:1.5
+                try next.commit(archive)
+            }
+        }
+        for place in [file.beforeRetirement,file.legacy] {
+            XCTAssertEqual(try Data(contentsOf:place),originals[0])
+            XCTAssertEqual(try Data(contentsOf:URL(fileURLWithPath:place.path + "-2")),originals[1])
+            XCTAssertEqual(try Data(contentsOf:URL(fileURLWithPath:place.path + "-3")),originals[2])
+            XCTAssertFalse(FileManager.default.fileExists(atPath:place.path + "-4"))
+        }
+        try FileManager.default.removeItem(at:file.backup)
+        XCTAssertEqual(try file.inspectBackup().items.first?.label,"3")
     }
 
     func testNewerVersionWithOldEnumsIsNeverImported() throws {

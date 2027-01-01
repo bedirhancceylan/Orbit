@@ -50,7 +50,7 @@ final class CardStateTests: XCTestCase {
             let detail = AnyView(ZStack {
                 InkColor.black
                 QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
-                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal, session: orbitText("5 saatlik %68", "5 h 68%"), age: LimitClock.age(now - 20, at: now))
+                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal)
                     .background { QuotaLegibility(detail: true) }
             })
             try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
@@ -160,6 +160,28 @@ final class CardStateTests: XCTestCase {
             let classic = moments.map { name, plan, now in (name, AnyView(ShuttleFace(tile: Tile(PanelID.shuttle.record())).face(plan, at: now).background(Color(white: 0.12)))) }
             let ink = moments.map { name, plan, now in (name, AnyView(InkSurface(state: plan.ink(at: now)))) }
             try export("shuttle-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), classic + ink)
+        }
+    }
+
+    /// Rain that falls now, rain that is still to come, and hours that name none as the calmest.
+    @MainActor func testRainStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func card(_ amounts: [Double?], from hour: Int = 10, selected: Int = 0) -> AnyView {
+            let hours = amounts.indices.map { String(format: "%02d:00", (hour + $0) % 24) }
+            return AnyView(InkSurface(state: .rain(hours, amounts, selected: selected, calm: RainCalm.hour(amounts))))
+        }
+        let wet: [Double?] = [1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0, 0, 0.4, 1.4, 0.2]
+        for english in [false, true] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: english ? .english : .turkish, region: Locale(identifier: "en_US"))
+            try export("rain-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Rain now", card(wet)),
+                ("Calmest hour chosen", card(wet, selected: 6)),
+                ("No dry hour, over midnight", card([22, 16, 13, 15, 18, 12.25, 18, 13, 12.5, 21, 60], from: 18)),
+                ("Dry now", card([0, 0, 0, 0.4, 1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0.2], selected: 4)),
+                ("An hour missing", card([1.2, 2, nil, 0, 0, 1, 2, 0, 0, 0, 0])),
+                ("Dry", card(Array(repeating: 0, count: 11)))
+            ])
         }
     }
 
@@ -275,10 +297,10 @@ final class CardStateTests: XCTestCase {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
         let base = StudyWeekCard.sample
-        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
+        func card(_ hours: Bool = false, now: Date? = nil, chosen: String? = nil, on day: Date? = nil, _ change: (inout FocusArchive) -> Void = { _ in }) -> AnyView {
             var archive = base.archive
             change(&archive)
-            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, showsHours: hours))
+            return AnyView(StudyWeekCard(now: now ?? base.now, archive: archive, live: [], desk: nil, chosen: chosen, selection: day, showsHours: hours))
         }
         let today = base.archive.calendar.startOfDay(for: base.now)
         /// Everything the week holds, renamed. Nil keeps the time without a topic.
@@ -296,6 +318,15 @@ final class CardStateTests: XCTestCase {
                 archive.sessions[id] = FocusEntry(id: id, widget: id, label: name, started: start, spans: [.init(start: start, end: start + 1140)], completed: true)
             }
         }
+        func ago(_ days: Int) -> Date { base.archive.calendar.date(byAdding: .day, value: -days, to: today)! }
+        /// The week of a new user: one long day, nothing else, and two days to come.
+        let friday = base.archive.calendar.date(byAdding: .day, value: -2, to: base.now)!
+        func single(_ archive: inout FocusArchive) {
+            let id = UUID(), start = ago(4) + 10 * 3600
+            archive = FocusArchive(timeZone: "GMT")
+            archive.ledger = StudyLedger(since: ago(3))
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: "", started: start, spans: [.init(start: start, end: start + 18480)], completed: true)
+        }
         for english in [false, true] {
             OrbitLanguage.english = english
             try export("study-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.square.size, [
@@ -305,7 +336,9 @@ final class CardStateTests: XCTestCase {
                 ("One topic chosen", card(chosen: StudyTopic.id("CS 310"))), ("Hours, one topic chosen", card(true, chosen: StudyTopic.id("CS 301"))),
                 ("301, 310, 301", card { cut(&$0, into: ["CS 301", "CS 310", "CS 301"]) }),
                 ("Long names", card { cut(&$0, into: ["Diferansiyel denklemler ve uygulamaları", "", "Bilgisayar mimarisi laboratuvarı"]) }),
-                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) })
+                ("Sixteen topics", card { cut(&$0, into: (1...16).map { "T\($0)" }) }), ("Sixteen topics, hours", card(true) { cut(&$0, into: (1...16).map { "T\($0)" }) }),
+                ("Another day", card(on: ago(3))), ("One day of a week", card(now: friday, single)), ("An unknown day", card(now: friday, on: ago(6), single)),
+                ("A day to come", card(now: friday, on: today, single)), ("An empty week", card(on: ago(7))), ("Twelve hours", card { cut(&$0, into: (1...36).map { $0 < 20 ? "Diferansiyel" : "Mekanik" }); $0.goal = 600 })
             ])
         }
     }
@@ -375,6 +408,24 @@ final class CardStateTests: XCTestCase {
                         .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
                 }
             }
+            // Covers whose edges are easy to lose: white, black, half transparent, wide, and full of words.
+            for (name, size, paint) in [
+                ("white", CGSize(width: 300, height: 300), { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("black", CGSize(width: 300, height: 300), { $0.setFillColor(.black); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("transparent", CGSize(width: 300, height: 300), { $0.setFillColor(CGColor(srgbRed: 0.3, green: 0.8, blue: 0.9, alpha: 0.5)); $0.fillEllipse(in: CGRect(x: 30, y: 30, width: 240, height: 240)) }),
+                ("wide", CGSize(width: 480, height: 270), { $0.draw(cover!, in: CGRect(x: 0, y: 0, width: 480, height: 270)) }),
+                ("words", CGSize(width: 300, height: 300), { c in
+                    c.setFillColor(CGColor(srgbRed: 0.95, green: 0.85, blue: 0.3, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+                    c.setFillColor(.black); for row in 0..<9 { c.fill(CGRect(x: 14, y: 20 + row * 31, width: row % 2 == 0 ? 272 : 190, height: 12)) }
+                })
+            ] as [(String, CGSize, (CGContext) -> Void)] {
+                let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                paint(context)
+                let tile = Tile(Record(kind: .music))
+                try await session(tile, "Sunlit", "Mira West", cover: context.makeImage())
+                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).scaleEffect(0.94).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+            }
             try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
         }
     }
@@ -441,10 +492,11 @@ final class CardStateTests: XCTestCase {
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),
-                ("No sensor, nominal", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
-                ("No sensor, fair", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
-                ("No sensor, serious", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
-                ("No sensor, critical", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
+                ("Sensors silent", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
+                ("No sensor, nominal", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil }),
+                ("No sensor, fair", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
+                ("No sensor, serious", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
+                ("No sensor, critical", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
             ])
         }
         // What the Mac that runs this test really has. A virtual Mac has no controller.
