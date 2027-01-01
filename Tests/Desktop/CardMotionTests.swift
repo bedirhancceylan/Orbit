@@ -40,6 +40,18 @@ final class CardMotionTests: XCTestCase {
         XCTAssertLessThan(CardArrival.share(0.5, 19, of: 20), CardArrival.share(0.5) - 0.1)
     }
 
+    /// The readings of a covered card go away. What comes back after that stands still.
+    @MainActor func testACardArrivesOnlyOnce() {
+        let card = ArrivalMemory()
+        XCTAssertFalse(card.over(at: 50), "Nothing has arrived yet, however long it takes")
+        XCTAssertTrue(card.joins(at: 100))
+        XCTAssertTrue(card.joins(at: 100.01), "A second part of the same card arrives with the first one")
+        XCTAssertFalse(card.over(at: 100.2))
+        XCTAssertTrue(card.over(at: 101))
+        XCTAssertFalse(card.joins(at: 160), "The cover went away")
+        XCTAssertTrue(ArrivalMemory().joins(at: 160), "Another card has its own")
+    }
+
     @MainActor func testDigitsRollTowardsTheNewValue() {
         let way = CardNumber.Way()
         XCTAssertFalse(way.falls(40))

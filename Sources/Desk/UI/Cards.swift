@@ -3,6 +3,7 @@ import SwiftUI
 struct Card: View {
     @ObservedObject var tile: Tile
     var shadow = true
+    @State private var arrival = ArrivalMemory()
     var body: some View {
         let covered=tile.covered
         Group {
@@ -10,6 +11,7 @@ struct Card: View {
                 face.counterAlert(for:tile)
             } else {face}
         }.environment(\.cardExample,tile.showsExample).environment(\.cardIsLive,!tile.isPreview)
+        .environment(\.cardArrival,arrival)
         // These are always there. A branch around the card would build it anew
         // and lose its clipboard history or a text that is half written.
         .disabled(covered).allowsHitTesting(!covered).accessibilityHidden(covered)
