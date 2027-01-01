@@ -192,6 +192,15 @@ public final class RhythmCardTest {
         card.press("day1");check(card.says("total").startsWith("CS 310"),"and comes back with it");card.press("topic cs 310");check(card.says("total").startsWith("Hafta"),"a second press shows everything");
         card.press("day3");same(List.of(),card.topics(),"no topics without time");same("",card.says("hint"),"and no advice for a day that is over");
         card.host.dispose();
+
+        // Time without a topic has a chip too, as soon as the day has a topic beside it.
+        var mixed=history();log(mixed,DAY,8,0,20,"");log(mixed,DAY,9,0,40,"CS 310");log(mixed,DAY.minusDays(1),9,0,10,"");
+        card=Shown.of(mixed,0,at(DAY,14,0));same(List.of("topic ","topic cs 310"),card.topics(),"named and unnamed time");
+        card.press("topic ");
+        check(card.says("total").startsWith("Sınıfland")&&card.says("total").contains("30 dk"),"unnamed time in the sentence "+card.says("total"));
+        check(card.part("topic ").getAccessibleContext().getAccessibleName().endsWith(", seçili"),"and chosen, in words");
+        card.view.refresh();card.press("topic ");same("Hafta 1 sa 10 dk · günde 35 dk",card.says("total"),"a second press shows everything");
+        card.host.dispose();
     }
     private static double luminance(int rgb){return .2126*(rgb>>16&255)+.7152*(rgb>>8&255)+.0722*(rgb&255);}
     /** In the middle of a day, so many points above the ground. */

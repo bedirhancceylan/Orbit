@@ -315,7 +315,8 @@ final class RhythmCard extends JPanel {
         private void sentence(String only){
             var sum=week.total(only);var line=new ArrayList<Run>();String name=Ui.t("Hafta");Icon dot=null;
             if(only!=null){
-                String topic=week.days().stream().flatMap(day->day.pieces().stream()).map(StudyTopics.Piece::topic).filter(each->StudyTopics.id(each).equals(only)).findFirst().orElse(null);
+                // Time without a topic can be chosen as well, and its name is null.
+                String topic=week.days().stream().flatMap(day->day.pieces().stream()).filter(piece->StudyTopics.id(piece.topic()).equals(only)).findFirst().map(StudyTopics.Piece::topic).orElse(null);
                 name=CardStyle.fit(total.getFontMetrics(face(12,false)),StudyTopics.title(topic),104);dot=new TopicInk.Dot(week.colors().slot(topic));
             }
             total.setIcon(dot);
