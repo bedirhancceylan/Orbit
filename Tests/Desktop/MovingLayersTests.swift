@@ -234,6 +234,37 @@ import XCTest
         }
     }
 
+    /// With a second only the long thin hand and the head of the line move, and nothing lies under a mask.
+    func testASecondOfTheClockCardMovesTwoLayers() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let stage = PersonalHandStage(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
+        func show(_ minute: Int, _ second: Int, _ stamp: Double) throws -> [CAAnimation] {
+            var parts = DateComponents()
+            (parts.hour, parts.minute, parts.second) = (3, minute, second)
+            stage.show(PersonalHands(parts: parts, second: stamp)) { _ in CGColor(gray: 1, alpha: 1) }
+            let layers = try XCTUnwrap(stage.layer?.sublayers)
+            XCTAssertTrue(layers.allSatisfy { $0.mask == nil })
+            return layers.flatMap { layer in (layer.animationKeys() ?? []).compactMap(layer.animation) }
+        }
+        XCTAssertTrue(try show(27, 40, 100).isEmpty)
+        let motions = try show(27, 41, 101)
+        XCTAssertEqual(motions.count, 2)
+        XCTAssertTrue(motions.allSatisfy { $0.preferredFrameRateRange.maximum == 30 && $0.duration == PersonalHandStage.pace })
+        // A clock that was set does not run through the time between.
+        XCTAssertTrue(try show(30, 7, 250).isEmpty)
+        // The full minute closes the line before it begins again.
+        XCTAssertTrue(try show(30, 59, 302).isEmpty)
+        let closing = try show(31, 0, 303)
+        XCTAssertEqual(closing.count, 4)
+        let trail = try XCTUnwrap(stage.layer?.sublayers?.first)
+        XCTAssertNotNil(trail.contents)
+        XCTAssertEqual(trail.opacity, 0)
+        XCTAssertNotNil(trail.animation(forKey: "opacity"))
+        _ = try show(31, 1, 304)
+        XCTAssertNil(trail.contents)
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
