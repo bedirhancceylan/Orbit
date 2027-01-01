@@ -170,8 +170,8 @@ extension ClockTile {
     }
 
     /// Redrawn for the hundredths only while it runs and can be seen.
-    private func running<Face:View>(@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
-        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
+    private func running<Face:View>(frames:Double=Cadence.drift,@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
+        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(frames),paused:!visible || !run.running || tile.isPreview)) {frame in
             face(run.elapsed(instant ?? frame.date))
         }
     }
@@ -179,7 +179,8 @@ extension ClockTile {
     /// One minute with the mark of now on it.
     private func stopwatchRuler(_ arrival:Double)->some View {
         VStack(spacing:8) {
-            running {elapsed in
+            // The hand goes once over the ruler in a minute, less than five points in a second.
+            running(frames:Cadence.sky) {elapsed in
                 let seconds=elapsed.truncatingRemainder(dividingBy:60)
                 StopwatchTicks(run:arrival,reached:elapsed>0 ? Int(seconds):-1).equatable().overlay {stopwatchHand(seconds)}
             }.frame(height:64)
