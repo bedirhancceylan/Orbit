@@ -66,7 +66,6 @@ enum MoneyText {
     }
     /// Ten digits stay on the card at the smallest size of a main value.
     static func isTooLong(_ input: String) -> Bool { input.count > 15 || input.filter(\.isNumber).count > 10 }
-    static func size(_ input: String) -> CGFloat { input.filter(\.isNumber).count > 8 ? 28 : 34 }
 
     /// The way to a number while its card arrives. Every digit counts in its own place, so the text keeps its width and
     /// nothing beside it moves.
@@ -190,6 +189,12 @@ struct MoneyPair: Equatable {
         let pair = MoneyPair(options, codes: codes)
         return options.merging(["query": pair.to, "queryTo": pair.from]) { _, new in new }
     }
+
+    /// How far a currency still is from its own line while the pair turns: 1 on the line of the other one, 0 at home. A
+    /// second turn in the middle of the first goes on from the same place, because the other currency is always opposite.
+    static func shift(_ turn: Double, _ goal: Double) -> Double { (1 - cos((turn - goal) * .pi)) / 2 }
+    /// From 0 in one plane to 1 in front of the other currency.
+    static func depth(_ turn: Double, _ goal: Double) -> Double { -sin((turn - goal) * .pi) }
 
     /// EUR · Euro
     static func name(_ code: String, _ format: OrbitFormat = .current) -> String {
