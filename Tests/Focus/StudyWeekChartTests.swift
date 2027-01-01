@@ -129,7 +129,7 @@ final class StudyWeekChartTests: XCTestCase {
         let round: Set<Double> = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720]
         for minutes in Array(1...120) + Array(stride(from: 135, through: 1440, by: 15)) {
             let scale = scale(Double(minutes) * 60), plain = StudyWeekGuides(scale, goal: nil)
-            XCTAssertTrue((1...3).contains(plain.lines.count), "\(minutes)")
+            XCTAssertTrue((1...2).contains(plain.lines.count), "\(minutes)")
             XCTAssertTrue(round.contains(plain.lines[0].seconds / 60), "\(minutes)")
             XCTAssertNil(plain.name)
             for line in plain.lines {
@@ -165,8 +165,25 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual([60.0, 1800, 3600, 57600].map(StudyWeekGuides.text), ["1 min", "30 min", "1 h", "16 h"])
     }
 
-    /// The striped key belongs to days with other counters, not to unknown or future ones.
-    func testOnlyOtherCountersAskForTheStripedKey() {
+    /// The large number of the card. An empty day has minutes too, never "0 sec".
+    func testTheLargeFigureKeepsItsUnitsApart() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        func text(_ seconds: Double) -> [String] { StudyTime.figures(seconds).map { $0.figure + " " + $0.unit } }
+        OrbitLanguage.english = false
+        XCTAssertEqual([0, 0.4, 42, 60, 3599, 3600, 5700].map(text), [["0 dk"], ["<1 sn"], ["42 sn"], ["1 dk"], ["59 dk"], ["1 sa"], ["1 sa", "35 dk"]])
+        OrbitLanguage.english = true
+        XCTAssertEqual([0, 18480].map(text), [["0 min"], ["5 h", "8 min"]])
+    }
+
+    /// A counter that runs adds less than half a point a second. The bar moves only when it can be seen.
+    func testASecondOfARunningCounterStartsNoMotion() {
+        XCTAssertEqual(StudyWeekLevel(study: 0.5, total: 0.5).steps, StudyWeekLevel(study: 0.5 + 1.0 / 7200, total: 0.5 + 1.0 / 7200).steps)
+        XCTAssertNotEqual(StudyWeekLevel(study: 0.5, total: 0.5).steps, StudyWeekLevel(study: 0.52, total: 0.52).steps)
+    }
+
+    /// The grey key belongs to days with other counters, not to unknown or future ones.
+    func testOnlyOtherCountersAskForTheirKey() {
         func column(_ study: Double, _ total: Double?, future: Bool = false) -> StudyColumn {
             .init(day: day(0), study: study, total: total, future: future, reset: false)
         }

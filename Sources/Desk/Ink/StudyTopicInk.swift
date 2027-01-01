@@ -5,7 +5,7 @@ import SwiftUI
 /// Further topics repeat the hues as a frame around a darker centre.
 enum StudyTopicInk {
     static let hues = [0xFFAB6C, 0x894AC2, 0x29F1B9, 0xE95CB6, 0xFFEA48, 0xD20143, 0x45A66F, 0xD16F02]
-    private static let blue = [Color.rgb(0x98E2FF), Color.rgb(0x43B5FF), Color.rgb(0x297FF5)]
+    private static let blue = [Color.rgb(0x5CC0FF), Color.rgb(0x43B5FF), Color.rgb(0x38A4F2)]
     private static let white = ChargeTint.RGB(0xFFFFFF), black = ChargeTint.RGB(0x000000)
 
     private static func hue(_ slot: Int) -> ChargeTint.RGB { .init(hues[slot % hues.count]) }
@@ -14,7 +14,7 @@ enum StudyTopicInk {
     static func light(_ slot: Int?) -> Color { slot.map { hue($0).toward(white, 0.5).color } ?? Color.rgb(0xA2E4FF) }
     private static func fill(_ slot: Int?) -> Gradient {
         guard let slot else { return Gradient(colors: blue) }
-        return Gradient(colors: [hue(slot).toward(white, 0.2).color, hue(slot).color, hue(slot).toward(black, 0.1).color])
+        return Gradient(colors: [hue(slot).toward(white, 0.08).color, hue(slot).color, hue(slot).toward(black, 0.06).color])
     }
 
     /// Draws a bar from its beginning, the lower or left end, in the order in
@@ -47,19 +47,11 @@ enum StudyTopicInk {
 }
 
 extension StudyTopicInk {
-    /// Time of the other counters. The stripes keep it apart from a violet topic.
+    /// Time of the other counters. A quiet slate that no topic can have.
+    static func slate(_ contrast: Bool = false) -> Color { Color.rgb(contrast ? 0x94A3B8 : 0x667085) }
     static func others(in area: CGRect, contrast: Bool = false, with context: GraphicsContext) {
         guard area.width > 0, area.height > 0 else { return }
-        var cap = context
-        cap.clip(to: Path(area))
-        cap.fill(Path(area), with: .linearGradient(Gradient(colors: [Color.rgb(0xDDCCFF), Color.rgb(0xAB94F5)]),
-                                                   startPoint: CGPoint(x: area.midX, y: area.minY), endPoint: CGPoint(x: area.midX, y: area.maxY)))
-        var stripes = Path()
-        for d in stride(from: area.maxY + area.width, through: area.minY, by: -5) {
-            stripes.move(to: CGPoint(x: area.minX, y: d))
-            stripes.addLine(to: CGPoint(x: area.maxX, y: d - area.width))
-        }
-        cap.stroke(stripes, with: .color(Color.rgb(0x5D42A3).opacity(contrast ? 1 : 0.72)), lineWidth: contrast ? 2 : 1.5)
+        context.fill(Path(area), with: .color(slate(contrast)))
     }
 }
 
