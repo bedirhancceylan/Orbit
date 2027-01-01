@@ -363,14 +363,38 @@ struct PersonalFiles: View {
     deinit { watcher?.cancel() }
 }
 
+/// The sign at the end of a text that a click copies. After a copy a check draws itself in its place for a moment.
+struct CopySign: View {
+    let done: Bool
+    var quiet = InkColor.hex(CardLook.faint)
+    var lit = InkColor.hex(CardLook.accent)
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        ZStack {
+            Image(systemName: "doc.on.doc").font(.system(size: 13, weight: .medium)).foregroundStyle(quiet).opacity(done ? 0 : 1)
+            CheckMark().trim(from: 0, to: done ? 1 : 0).stroke(lit, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .frame(width: 12, height: 10).opacity(done ? 1 : 0)
+        }
+        .frame(width: 18, height: 18).accessibilityHidden(true)
+        .animation(CardLook.motion(done ? .arrive : .change, reduced: still || reduced), value: done)
+    }
+}
+
+/// The last two copied texts. A new one comes in from above and moves the other down.
 struct PersonalClipboard: View {
     @ObservedObject var tile: Tile
     @ObservedObject private var session: ClipboardSession
     @State private var client = UUID()
     @State private var confirm = false
     @State private var copiedIndex: Int?
+    @State private var over: Int?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+
+    private let text = InkColor.hex(CardLook.text), quiet = InkColor.hex(CardLook.quiet), raised = InkColor.hex(CardLook.raised)
+    private let accent = InkColor.hex(CardLook.accent)
 
     private var active: Bool { tile.trackingClipboard && !tile.isPreview }
     private var title: String { orbitText("Pano", "Clipboard") }
@@ -405,72 +429,66 @@ struct PersonalClipboard: View {
     }
 
     private var idle: some View {
-        HStack(spacing: 11) {
-            UtilityArtwork(kind: .clipboard, side: 70)
-                .background(Circle().fill(.purple.opacity(0.16)).blur(radius: 10))
-            VStack(alignment: .leading, spacing: 5) {
-                Button { if !tile.isPreview { confirm = true } } label: {
-                    Text(title).font(.system(size: 16, weight: .semibold))
-                }.help(orbitText("Pano takibini başlat", "Start clipboard tracking"))
-                Text(session.denied ? orbitText("Sistem Ayarları’nda pano erişimini aç.", "Allow paste access in System Settings.")
-                                    : orbitText("Son iki metni bu oturumda göster.", "Show the last two texts this session."))
-                    .font(.system(size: 12.5, weight: .medium)).opacity(0.83)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Button { confirm = true } label: {
-                    Label(session.denied ? orbitText("Yeniden dene", "Retry") : orbitText("Takibi başlat", "Start tracking"),
-                          systemImage: session.denied ? "arrow.clockwise" : "play.fill")
-                        .font(.system(size: 12, weight: .bold))
-                        .padding(.horizontal, 11).frame(height: 27)
-                        .foregroundStyle(Color.rgb(0x18152b))
-                        .background(Color.rgb(0xd4c0ff), in: Capsule())
+        Arriving(ready: true) { run in
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button { if !tile.isPreview { confirm = true } } label: { Text(title).cardText(.title) }
+                            .help(orbitText("Pano takibini başlat", "Start clipboard tracking"))
+                        Text(session.denied ? orbitText("Sistem Ayarları’nda pano erişimini aç", "Allow paste access in System Settings")
+                                            : orbitText("Bu oturumda kopyaladığın son iki metin burada durur", "Keeps the last two texts you copy in this session"))
+                            .font(CardLook.Role.label.font).foregroundStyle(quiet).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    }.frame(maxWidth: .infinity, alignment: .leading).fileArrival(run, 0, of: 3)
+                    UtilityArtwork(kind: .clipboard, side: 56).fileArrival(run, 1, of: 3)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 0)
+                Button { confirm = true } label: {
+                    Text(session.denied ? orbitText("Yeniden dene", "Retry") : orbitText("Takibi başlat", "Start tracking"))
+                        .cardText(.title, InkColor.hex(CardLook.onAccent)).frame(maxWidth: .infinity).frame(height: 36)
+                        .background(accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+                }.fileArrival(run, 2, of: 3)
+            }.cardInset()
         }
     }
 
     private var header: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "clipboard.fill").foregroundStyle(Color.rgb(0xd4c0ff))
-            Text(title).font(.system(size: 15, weight: .semibold))
-            Spacer(minLength: 3)
+        HStack(spacing: 8) {
+            // Orbit looks at the clipboard as long as this is lit.
+            Circle().fill(accent).frame(width: 6, height: 6).accessibilityHidden(true)
+            Text(title).cardText(.title).accessibilityLabel(title + ", " + orbitText("izleniyor", "recording"))
+            Spacer(minLength: 0)
             Button {
                 session.stop()
                 copiedIndex = nil
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "stop.fill").font(.system(size: 8))
-                    Text(orbitText("Durdur ve sil", "Stop and clear"))
-                        .font(.system(size: 11.5, weight: .semibold))
-                }
-                .padding(.horizontal, 9).frame(height: 25)
-                .background(.white.opacity(0.12), in: Capsule())
+                Text(orbitText("Durdur ve sil", "Stop and clear")).font(.system(size: 12, weight: .medium)).foregroundStyle(text)
+                    .padding(.horizontal, 10).frame(height: 28).background(raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .contentShape(Rectangle())
             }
             .help(orbitText("Takibi durdur ve karttaki metinleri sil", "Stop tracking and clear the card"))
-        }
+        }.frame(height: 28)
     }
 
     private func entry(_ line: String, index: Int) -> some View {
         let link = (tile.isPreview && index == 1) || line.hasPrefix("https://") || line.hasPrefix("http://")
         let copied = copiedIndex == index
-        let tint = link ? Color.rgb(0x80e5ff) : Color.rgb(0xd6bcff)
         let hint = copied ? orbitText("Kopyalandı", "Copied") : orbitText("Kopyala", "Copy")
         return Button { copy(index, line: line) } label: {
-            HStack(spacing: 7) {
-                Image(systemName: link ? "link" : "text.quote")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .frame(width: 25, height: 25)
-                    .foregroundStyle(tint)
-                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
-                Text(verbatim: line).font(.system(size: 13, weight: .medium))
-                    .lineLimit(1).truncationMode(link ? .middle : .tail)
-                Spacer(minLength: 0)
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(copied && !differentiate ? .mint : .white.opacity(0.79))
-                    .frame(width: 21, height: 25)
-                    .contentTransition(reduced ? .identity : .opacity)
-            }.frame(height: 30)
+            HStack(spacing: 10) {
+                Image(systemName: link ? "link" : "text.quote").font(.system(size: 13, weight: .medium)).foregroundStyle(quiet).frame(width: 18)
+                Text(verbatim: line).font(CardLook.Role.label.font).foregroundStyle(text)
+                    .lineLimit(2).truncationMode(link ? .middle : .tail).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                CopySign(done: copied, lit: differentiate ? text : accent)
+            }
+            .frame(height: 46)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(raised).padding(.horizontal, -8).opacity(over == index ? 1 : 0)
+                    .animation(CardLook.motion(.press, reduced: reduced), value: over)
+            }
+            .contentShape(Rectangle())
         }
+        .onHover { over = $0 ? index : over == index ? nil : over }
         .help(hint)
         .accessibilityLabel(line)
         .accessibilityValue(hint)
@@ -479,21 +497,30 @@ struct PersonalClipboard: View {
 
     private var history: some View {
         let current = lines
-        return VStack(spacing: 4) {
+        return VStack(spacing: 8) {
             header
             if current.isEmpty {
-                HStack(spacing: 10) {
-                    UtilityArtwork(kind: .clipboard, side: 43)
+                HStack(spacing: 12) {
+                    UtilityArtwork(kind: .clipboard, side: 44)
                     Text(orbitText("Yeni kopyalanan metin bekleniyor", "Waiting for newly copied text"))
-                        .font(.system(size: 13, weight: .medium)).lineLimit(2)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .font(CardLook.Role.label.font).foregroundStyle(quiet).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: .infinity)
             } else {
-                ForEach(current.indices, id: \.self) { index in
-                    entry(current[index], index: index)
-                }
-                Spacer(minLength: 0)
+                VStack(spacing: 0) {
+                    ForEach(Array(current.enumerated()), id: \.element) { index, line in
+                        entry(line, index: index)
+                            .overlay(alignment: .top) {
+                                if index > 0 { Rectangle().fill(InkColor.hex(CardLook.track)).frame(height: 1).accessibilityHidden(true) }
+                            }
+                            // A private text leaves at once. No picture of it stays in a transition.
+                            .transition(.asymmetric(insertion: .offset(y: -12).combined(with: .opacity), removal: .identity))
+                    }
+                }.frame(maxHeight: .infinity, alignment: .top).transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
+        // Only here inside. Around both faces it would let the texts fade when the tracking ends.
+        .animation(CardLook.travel(reduced: reduced), value: current)
+        .padding(CardLook.inset)
     }
 
     var body: some View {
@@ -501,9 +528,10 @@ struct PersonalClipboard: View {
             if active || tile.isPreview { history }
             else { idle }
         }
-        .buttonStyle(UtilityButtonStyle())
-        .frame(width: 222, height: 106)
-        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
+        .buttonStyle(CardPress())
+        // Drawn in the real size of the card. The sheet of the older panels is smaller.
+        .frame(width: WidgetSize.width, height: WidgetSize.wide.height).scaleEffect(1 / WidgetSize.sheetZoom)
+        .frame(width: WidgetSize.wide.sheet.width, height: WidgetSize.wide.sheet.height)
         .allowsHitTesting(!tile.isPreview)
         .alert(orbitText("Pano takibi açılsın mı?", "Start clipboard tracking?"), isPresented: $confirm) {
             Button(orbitText("İzle", "Start")) {
@@ -523,7 +551,6 @@ struct PersonalClipboard: View {
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
             copiedIndex = nil
         }
-        .animation(reduced ? nil : .easeOut(duration: 0.17), value: copiedIndex)
         .onDisappear { session.detach(client) }
     }
 }
