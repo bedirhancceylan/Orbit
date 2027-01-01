@@ -96,6 +96,38 @@ struct ClockMapDay {
     }
 }
 
+/// Around midnight the daylight on the arc can belong to the preceding or following solar day.
+struct ClockSolarReading {
+    let next:ClockNextSun?
+    let span:DateInterval
+    let previous:DateInterval?
+    let day:DateInterval?
+    let twilight:DateInterval?
+    var shown:ClockSolarDisplay {ClockSolarDisplay(span)}
+
+    init?(_ now:Date,sky:ClockSun,city:ClockPlace) {
+        guard let today=sky.interval(city.lat,city.lon) else{return nil}
+        let yesterday=ClockSun(sky.date-86_400),tomorrow=ClockSun(sky.date+86_400)
+        let before=yesterday.interval(city.lat,city.lon),after=tomorrow.interval(city.lat,city.lon)
+        next=ClockNextSun(now,yesterday:before,today:today,tomorrow:after)
+        span=next?.light ?? today
+
+        let selected:ClockSun
+        if span==before {
+            selected=yesterday
+            previous=ClockSun(yesterday.date-86_400).interval(city.lat,city.lon)
+        } else if span==after {
+            selected=tomorrow
+            previous=today
+        } else {
+            selected=sky
+            previous=before
+        }
+        day=selected.interval(city.lat,city.lon,altitude:6)
+        twilight=selected.interval(city.lat,city.lon,altitude:-4)
+    }
+}
+
 extension ClockTile {
     @ViewBuilder func skyCard(_ now:Date)->some View {
         if let city=ClockPlace.resolve(tile.options) {
@@ -149,23 +181,15 @@ extension ClockTile {
             ClockSolarDisplay.label(value,relativeTo:now,zone:city.zone,twelveHour:twelveHour)
         }
         let sky=ClockSun(solarDate)
-        let yesterday=ClockSun(solarDate.addingTimeInterval(-86400))
-        let interval=sky.interval(city.lat,city.lon)
-        let previous=yesterday.interval(city.lat,city.lon)
-        let day=sky.interval(city.lat,city.lon,altitude:6)
-        let twilight=sky.interval(city.lat,city.lon,altitude:-4)
         return VStack(alignment:.leading,spacing:0) {
             HStack {
                 placeMenu(city)
                 Spacer(minLength:8)
                 Text(time(now,zone:city.zone)).cardText(.label,C.gray).fixedSize().help(orbitText("Şehirdeki saat","Time in the city"))
             }.frame(height:32)
-            if let interval {
-                let shown=ClockSolarDisplay(interval)
-                let next=ClockNextSun(now,yesterday:previous,today:interval,
-                                      tomorrow:ClockSun(solarDate.addingTimeInterval(86400)).interval(city.lat,city.lon))
-                // The arc, the two times under it and the sentence above it speak of the same daylight.
-                let span=next?.light ?? interval,up=next?.light != nil
+            if let reading=ClockSolarReading(now,sky:sky,city:city) {
+                let next=reading.next,span=reading.span,shown=reading.shown
+                let up=next?.light != nil
                 Text(next?.words(from:now) ?? orbitText("Güneş battı","The Sun has set")).cardText(.figure,C.white,minimum:0.7).frame(height:34).padding(.top,6)
                 SunWay(fraction:up ? now.timeIntervalSince(span.start)/max(1,span.duration):0,up:up,run:run)
                     .animation(CardLook.travel(reduced:!moving),value:[now,span.start]).frame(height:88).padding(.vertical,2)
@@ -179,9 +203,9 @@ extension ClockTile {
                     .accessibilityLabel(orbitText("Gün doğumu \(event(span.start)), gün batımı \(event(span.end))",
                                                   "Sunrise \(event(span.start)), sunset \(event(span.end))"))
                 VStack(spacing:0) {
-                    skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),previous.map {shown.change(from:ClockSolarDisplay($0))})
-                        .help(orbitText("Yanındaki fark düne göredir","The difference beside it is since yesterday")).skyPart(run,1,of:4)
-                    if let day,let twilight {
+                    skyRow(orbitText("Gündüz","Daylight"),C.duration(shown.minutes),reading.previous.map {shown.change(from:ClockSolarDisplay($0))})
+                        .help(orbitText("Bir önceki güne göre gündüz süresi farkı","Change in daylight from the preceding day")).skyPart(run,1,of:4)
+                    if let day=reading.day,let twilight=reading.twilight {
                         skyRow(orbitText("Sabah altın saati","Morning golden hour"),event(twilight.start)+" – "+event(day.start)).skyPart(run,2,of:4)
                         skyRow(orbitText("Akşam altın saati","Evening golden hour"),event(day.end)+" – "+event(twilight.end)).skyPart(run,3,of:4)
                     }
