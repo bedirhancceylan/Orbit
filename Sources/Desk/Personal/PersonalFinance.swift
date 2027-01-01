@@ -157,8 +157,6 @@ struct FinanceDates {
 /// as a picture. The detailed chart is a card of its own.
 struct PersonalPrice: View {
     @ObservedObject var tile: Tile
-    @State private var phase = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         MarketCard(tile: tile) {
@@ -167,15 +165,6 @@ struct PersonalPrice: View {
             } else if let quote = tile.personalData(PersonalStock.self, "pQuote") {
                 face(quote)
             }
-        }
-        .onChange(of: tile.options["pQuote"]) { old, new in
-            // Fetching the same quote again must not look like a trade.
-            guard let old, let new,
-                  let a = try? JSONDecoder().decode(PersonalStock.self, from: Data(old.utf8)),
-                  let b = try? JSONDecoder().decode(PersonalStock.self, from: Data(new.utf8)),
-                  a.code == b.code, a.unit == b.unit, a.price != b.price || a.samples != b.samples else { return }
-            guard !tile.isPreview, !tile.motionPaused, !reduced, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { phase = phase == 0 ? 1 : 0 }
         }
     }
 
@@ -186,30 +175,46 @@ struct PersonalPrice: View {
     }
 
     private func face(_ model: PersonalStock) -> some View {
-        let known = model.changeUnavailable != true, percent = MoneyText.shown(model.percent), tone = FinanceTone(percent: known ? percent : 0)
-        let steps = Self.steps(model.price, unit: model.unit), exact = MoneyText.exact(model.price) + " " + model.unit
-        let reference = known ? orbitText("önceki kapanışa göre", "vs. previous close") : orbitText("önceki kapanış yok", "no previous close")
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.code).workType(15, WorkInk.white, .semibold, minimum: 1).truncationMode(.middle).frame(height: 20).help(model.code)
-                HStack(alignment: .top, spacing: 8) {
-                    MoneyFigure(steps: steps, size: 34).frame(maxWidth: .infinity, alignment: .leading).frame(height: 42).help(exact)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        HStack(spacing: 4) {
-                            if known {
-                                Image(systemName: tone.symbol).font(.system(size: 13, weight: .bold))
-                                Text(verbatim: MoneyText.change(percent)).font(.system(size: 17, weight: .semibold)).monospacedDigit().lineLimit(1).workReading(percent)
-                            }
-                        }.foregroundStyle(tone.ink).frame(height: 22)
-                        Text(verbatim: reference).workType(11, WorkInk.gray, minimum: 1)
-                    }.fixedSize(horizontal: true, vertical: false)
-                }
+        let known = model.changeUnavailable != true, tone = FinanceTone(percent: known ? MoneyText.shown(model.percent) : 0)
+        return Arriving(ready: true) { run in
+            VStack(spacing: 4) {
+                words(model, known, tone, run)
+                GeometryReader { area in
+                    MarketTrace(plot: MarketPlot(line(model, area.size), size: area.size), color: tone.ink, run: run)
+                }.padding(.bottom, 12).allowsHitTesting(false).accessibilityHidden(true)
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel(model.code)
-            .accessibilityValue(exact + ", " + (known ? MoneyText.spoken(model.percent, day: false) : reference))
-            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil, timeline: model.timeline)
-                .frame(height: 44).padding(.top, 4).allowsHitTesting(false)
         }
+    }
+    private func words(_ model: PersonalStock, _ known: Bool, _ tone: FinanceTone, _ run: Double) -> some View {
+        let exact = MoneyText.exact(model.price) + " " + model.unit
+        let reference = known ? orbitText("önceki kapanışa göre", "vs. previous close") : orbitText("önceki kapanış yok", "no previous close")
+        return VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Text(verbatim: model.code).cardText(.label, WorkInk.gray, minimum: 1).truncationMode(.middle).help(model.code)
+                Spacer(minLength: 0)
+                Text(verbatim: reference).cardText(.note, WorkInk.gray, minimum: 1).fixedSize()
+            }.frame(height: 16)
+            HStack(alignment: .bottom, spacing: 12) {
+                MoneyNumber(value: model.price, steps: Self.steps(model.price, unit: model.unit), run: run)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44, alignment: .bottom).help(exact)
+                if known { change(model.percent, tone) }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(model.code)
+        .accessibilityValue(exact + ", " + (known ? MoneyText.spoken(model.percent, day: false) : reference))
+    }
+    /// Stands on the line of the price.
+    private func change(_ percent: Double, _ tone: FinanceTone) -> some View {
+        let text = MoneyText.change(percent)
+        return HStack(spacing: 4) {
+            Image(systemName: tone.symbol).font(.system(size: 12, weight: .semibold))
+            Text(verbatim: text).cardText(.title, tone.ink, minimum: 1).workReading(text)
+        }.foregroundStyle(tone.ink).fixedSize().frame(height: 20).padding(.bottom, 2)
+    }
+    /// The line begins at the edge of the text and the dot of now ends at the other one.
+    private func line(_ model: PersonalStock, _ size: CGSize) -> [[CGPoint]] {
+        FinanceTrace.runs(model.samples, in: CGRect(x: 1, y: 4, width: max(0, size.width - 5), height: max(0, size.height - 8)),
+                          timeline: model.timeline, continuous: tile.isPreview && model.timeline == nil)
     }
 }
 

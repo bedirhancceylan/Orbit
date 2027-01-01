@@ -233,6 +233,17 @@ final class MoneyTests: XCTestCase {
         XCTAssertEqual(new.coming(from: former, 1).points, new.points)
         XCTAssertEqual(new.coming(from: [], 0).points, new.points)
     }
+    func testTheSmallLineMovesLikeTheLargeOne() {
+        let size = CGSize(width: 200, height: 40), runs = [[CGPoint(x: 1, y: 30), CGPoint(x: 51, y: 10)], [CGPoint(x: 101, y: 20)], [CGPoint(x: 151, y: 12), CGPoint(x: 196, y: 4)]]
+        let plot = MarketPlot(runs, size: size)
+        XCTAssertEqual(plot.points, runs.flatMap { $0 })
+        XCTAssertEqual(plot.pieces.map(\.points), [runs[0], runs[2]])
+        XCTAssertEqual(plot.alone, runs[1])
+        XCTAssertEqual(plot.height(at: 26), 20)
+        XCTAssertNil(plot.tip(0.4), "A gap stays a gap while the line draws itself")
+        XCTAssertEqual(plot.tip(1), runs[2][1])
+        XCTAssertNil(MarketPlot([], size: size).tip(0.5))
+    }
     func testAnArrivingNumberKeepsItsWidth() {
         XCTAssertEqual(MoneyText.counted("24,20", 0), "00,00")
         XCTAssertEqual(MoneyText.counted("24,20", 0.5), "12,10")
