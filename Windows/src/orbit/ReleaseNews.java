@@ -12,6 +12,12 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te Hava, Hava kalitesi, İşlemci, AI limitleri, Ortak Saat, Git, Mola ve Dosya araçları kartları tek bakışta okunuyor | On the Mac, the weather, air, processor, AI limits, shared hours, Git, break and file tool cards read at a glance
+        Mac’te Dosya rafı teslimden önce biçimi, dosya sayısını ve boyutu kontrol ediyor, dosyalarını değiştirmiyor | On the Mac, the file shelf checks format, number and size before you hand something in, and never changes your files
+        Mac’te yağış kartı, yağmur yağarken sonraki saatlerin en sakinini söylüyor | On the Mac, the rain card names the calmest coming hour while it rains
+        Mac’te Ağ trafiğinde alınan ve gönderilen veri çizginin biçimiyle de ayrılıyor, sıkıştırılan tepe belli oluyor | On the Mac, received and sent traffic also differ in the form of their lines, and the chart shows where a peak is compressed
+        Windows’ta çalışma ritmi kartı yenilendi: seçili gün, hedefi ve haftası tek bakışta, eski haftalar oklarla açılıyor | On Windows, the study rhythm card is new: the chosen day, its goal and its week at a glance, with earlier weeks behind the arrows
+        Windows’ta AI limitleri, Zamanlayıcı, Takvim, Ay evresi, Hava, Ders odağı ve Aylık harcama kartları sadeleşti | On Windows, the AI limits, timer, calendar, moon, weather, study focus and monthly spending cards are simpler
         Orbit bozuk bir kayıttan sonra son sağlam kopyayı koruyor, Windows’ta bekleyen çalışma süresi yeniden kaydedilebiliyor | Orbit keeps the last good copy after a damaged file, and on Windows study time that is waiting can be saved again
         Mac’te Bugünkü çalışma kartı sadeleşti: tek büyük sayı, hedefin yanında, haftan ve konuların altında | On the Mac, the study card is simpler: one large number, your goal beside it, your week and topics below
         Mac’te genel ölçek ve stil artık bütün kartlara uygulanıyor, kendi ölçeğini seçtiğin kart onu koruyor | On the Mac, the general scale and style now reach every card, and a card with a scale of its own keeps it
