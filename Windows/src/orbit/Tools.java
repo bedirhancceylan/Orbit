@@ -101,6 +101,12 @@ public final class Tools {
         b.setIcon(new Glyph("Aşağı",13));b.setHorizontalTextPosition(SwingConstants.LEADING);b.setIconTextGap(5);
         b.setHorizontalAlignment(SwingConstants.LEFT);b.setBorder(null);b.setFont(font(15));b.setBackground(new Color(0,0,0,0));return b;
     }
+    /** The way back to the present day. It is only there while another day is chosen. */
+    static CardStyle.Button today(Runnable action){
+        var b=new CardStyle.Button("Bugün");b.setIcon(new Glyph("Geri al",11));b.setIconTextGap(4);b.setFont(font(12).deriveFont(Font.BOLD));
+        b.setBorder(BorderFactory.createEmptyBorder(0,9,0,9));b.setForeground(green);b.setBackground(new Color(green.getRed(),green.getGreen(),green.getBlue(),34));
+        b.inset=4;Ui.accessible(b,"Bugüne dön");b.addActionListener(e->action.run());return b;
+    }
     /** The one place for what is needed rarely. The menu opens below and ends at the edge of its button. */
     static CardStyle.Button more(String tip,java.util.function.Supplier<JPopupMenu> menu){
         var b=new CardStyle.Button("");b.setIcon(new Glyph("…",15));b.setIconTextGap(0);b.setBorder(null);b.inset=1;
