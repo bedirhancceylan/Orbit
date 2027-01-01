@@ -16,6 +16,14 @@ public final class DesktopSmoke {
         for(int i=0;i<3;i++)EventQueue.invokeAndWait(()->{});
     }
     private static void check(boolean ok,String issue){if(!ok)throw new AssertionError(issue);}
+    /** For what comes a moment later. A busy computer takes longer and a fault never gets there. */
+    private static void until(java.util.function.BooleanSupplier there,java.util.function.Supplier<String> issue) throws Exception {
+        boolean[] done={false};String[] now={""};
+        for(long limit=System.nanoTime()+5_000_000_000L;!done[0]&&System.nanoTime()<limit;){
+            step(()->{done[0]=there.getAsBoolean();if(!done[0])now[0]=issue.get();});if(!done[0])Thread.sleep(5);
+        }
+        check(done[0],now[0]);
+    }
     /** A new card with its data and the window that carries it. */
     private static WindowsDesktop.Tile tile(String kind,String... data) throws Exception {
         var made=new WindowsDesktop.Tile[1];
@@ -90,7 +98,7 @@ public final class DesktopSmoke {
             keyboard(card,at->way[1].equals(named(at)),"The end of "+way[0]);
         }
         press(card,"Önceki hafta",0);
-        Thread.sleep(400);step(()->check(!moving(card.surface()),"A resting card moves"));
+        until(()->!moving(card.surface()),()->"A resting card moves");
         step(()->{button(card,"Saatler").doClick(0);check(moving(card.surface()),"Another view comes without a motion");});
         step(()->{
             Ink.reduced=true;
@@ -101,24 +109,49 @@ public final class DesktopSmoke {
     /** The page with the laps covers the card. The time in its head runs like the card did, and rests with the watch. */
     private static void laps() throws Exception {
         var watch=tile("stopwatch","time.carried","61000","time.laps","30000,60000");var view=(JComponent)watch.view();
-        var drawn=new int[1];var usual=RepaintManager.currentManager(view);
+        var drawn=new ArrayList<Long>();var usual=RepaintManager.currentManager(view);
         step(()->{
             // Only one clock runs at a time.
             TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();});
             RepaintManager.setCurrentManager(new RepaintManager(){
-                @Override public void addDirtyRegion(JComponent part,int x,int y,int w,int h){if(part.getClass().getSimpleName().equals("Total"))drawn[0]++;super.addDirtyRegion(part,x,y,w,h);}
+                @Override public void addDirtyRegion(JComponent part,int x,int y,int w,int h){if(part.getClass().getSimpleName().equals("Total"))drawn.add(System.nanoTime());super.addDirtyRegion(part,x,y,w,h);}
             });
             TimeCards.resumeRecovered(view);InteractionTest.click(view,157*view.getWidth()/320,132*view.getHeight()/168);
         });
         try{
             keyboard(watch,at->at==button(watch,"Kapat"),"The laps");
-            int[] seen=new int[1];step(()->seen[0]=drawn[0]);Thread.sleep(600);
-            step(()->check(drawn[0]-seen[0]>12,"The time above the laps moved "+(drawn[0]-seen[0])+" times in 600 ms"));
-            step(()->TimeCards.pauseRunning(view));Thread.sleep(100);step(()->seen[0]=drawn[0]);Thread.sleep(300);
-            step(()->check(drawn[0]==seen[0],"A watch that stands still is drawn again"));
+            // Under the page the card itself only looks four times a second.
+            int many=13;step(drawn::clear);
+            until(()->drawn.size()>=many&&drawn.get(drawn.size()-1)-drawn.get(drawn.size()-many)<600_000_000L,()->"The time above the laps never moved "+many+" times in 600 ms, "+drawn.size()+" times in all");
+            step(()->TimeCards.pauseRunning(view));step(drawn::clear);Thread.sleep(300);
+            step(()->check(drawn.isEmpty(),"A watch that stands still is drawn again"));
             step(()->button(watch,"Kapat").doClick(0));step(()->check(view.isVisible()&&!CardSheet.open(watch.surface()),"The card does not come back"));
         }finally{step(()->RepaintManager.setCurrentManager(usual));}
         step(()->watch.window().setVisible(false));
+    }
+    /** The notice grows upwards with its news. No step on the way may lie outside of the screen. */
+    private static void notice() throws Exception {
+        var screen=WindowsDesktop.screens().get(0);var asked=new ArrayList<Rectangle>();var made=new ReleaseNotice[1];
+        step(()->{
+            // Every size and every place that a window asks for goes through here.
+            made[0]=new ReleaseNotice("4.4.0 (120)",()->{},()->{},ReleaseNews::included){
+                @Override public void setBounds(int x,int y,int width,int height){asked.add(new Rectangle(x,y,width,height));super.setBounds(x,y,width,height);}
+            };
+            made[0].setVisible(true);
+        });
+        var small=arrived(made[0],asked);
+        step(()->{asked.clear();made[0].list(ReleaseNews.included());check(app.updateIdle(),"The notice holds back an update");});
+        var large=arrived(made[0],asked);
+        for(var place:asked)check(screen.contains(place),"Update notice off the screen at "+place);
+        check(screen.contains(small)&&large.height>small.height&&large.y+large.height==small.y+small.height&&large.x==small.x,"Update notice from "+small+" to "+large);
+        step(made[0]::close);
+    }
+    /** The system moves a window a little after it was asked to, and until then the window can report a place that it has left. */
+    private static Rectangle arrived(Window window,java.util.List<Rectangle> asked) throws Exception {
+        var wanted=new Rectangle[1];step(()->wanted[0]=asked.get(asked.size()-1));
+        until(()->window.getBounds().equals(wanted[0])&&window.getLocationOnScreen().equals(wanted[0].getLocation()),
+            ()->"The notice asked for "+wanted[0]+" and is "+window.getBounds()+" on the screen at "+window.getLocationOnScreen());
+        return wanted[0];
     }
     /** What only a real window can show: the keyboard, long lists and pages that lie above a card. */
     private static void pages() throws Exception {
@@ -173,9 +206,12 @@ public final class DesktopSmoke {
         step(()->button(queue,"Başlat").doClick(0));keyboard(queue,at->at==button(queue,"Duraklat"),"A round that has begun");
         step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The task of the round is out of sight"));
 
-        var sky=tile("stars");var stars=ToolVisual.motion(sky.view());Thread.sleep(120);double[] seen=new double[1];
-        step(()->{sky.window().setVisible(false);seen[0]=stars.time();});Thread.sleep(400);step(()->sky.window().setVisible(true));
-        step(()->check(seen[0]>0&&stars.time()-seen[0]<.3,"Hidden stars went on for "+(stars.time()-seen[0])+" s"));
+        var sky=tile("stars");var stars=ToolVisual.motion(sky.view());until(()->stars.time()>0,()->"The stars stand still");
+        double[] seen=new double[1];long[] shown=new long[1];
+        step(()->{sky.window().setVisible(false);seen[0]=stars.time();});Thread.sleep(400);
+        step(()->{check(stars.time()==seen[0],"Hidden stars went on for "+(stars.time()-seen[0])+" s");shown[0]=System.nanoTime();sky.window().setVisible(true);});
+        until(()->stars.time()>seen[0],()->"The stars do not go on");
+        step(()->{double on=stars.time()-seen[0],since=(System.nanoTime()-shown[0])/1e9;check(on<=since,"The stars went on for "+on+" s in "+since+" s");});
 
         var files=tile("files","item.0","C:\\rapor1.txt","item.1","C:\\kapak.txt","item.2","C:\\rapor2.txt","item.3","C:\\rapor3.txt","item.size","4");
         step(()->all(files.view(),JButton.class).stream().filter(b->"Ara".equals(b.getText())).findFirst().orElseThrow().doClick(0));
@@ -263,17 +299,12 @@ public final class DesktopSmoke {
                 dialog.setSize(200,100);dialog.setVisible(true);
                 if(app.updateIdle())throw new AssertionError("An open editor lost its protection");
                 dialog.dispose();
-                var notice=new ReleaseNotice("4.4.0 (120)",()->{},()->{},ReleaseNews::included);
-                notice.setVisible(true);notice.list(ReleaseNews.included());
-                if(!app.updateIdle()||!screen.contains(notice.getBounds()))throw new AssertionError("Update notice "+notice.getBounds());
-                notice.close();
-                app.silence();
             }catch(Throwable failure){
                 failure.printStackTrace();
                 System.exit(1);
             }
         });
-        try{pages();}catch(Throwable failure){failure.printStackTrace();System.exit(1);}
+        try{notice();step(app::silence);pages();}catch(Throwable failure){failure.printStackTrace();System.exit(1);}
         System.out.println("Desktop smoke: catalog, two live timer windows, collisions, model positions, pages and the keyboard passed.");
         EventQueue.invokeAndWait(app::exit);
     }

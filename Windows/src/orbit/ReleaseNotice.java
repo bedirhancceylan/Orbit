@@ -8,7 +8,7 @@ import java.util.concurrent.*;
 import javax.swing.*;
 
 /** A quiet card above the notification area. It never takes the keyboard. */
-final class ReleaseNotice extends JWindow {
+class ReleaseNotice extends JWindow {
     private static final long serialVersionUID=1;
     private static final int WIDTH=340,ARC=48;
     private static final Color FACE=new Color(0x17191e),EDGE=new Color(255,255,255,33),ACCENT=new Color(0x91f5d2),GOLD=new Color(0xffc872);
@@ -93,14 +93,13 @@ final class ReleaseNotice extends JWindow {
         }
         card.add(commands,BorderLayout.SOUTH);
         setContentPane(card);
-        settle();
+        pack();settle();
     }
-    /** Grows upwards from the corner next to the clock. */
+    /** Grows upwards from the corner next to the clock. Size and place change in one step, or the window would
+     * stand below the edge of the screen until the second one arrives. */
     private void settle(){
-        pack();
-        setSize(WIDTH,getPreferredSize().height);
-        Rectangle area=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
-        setLocation(area.x+area.width-WIDTH-16,area.y+area.height-getHeight()-16);
+        Rectangle area=GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();int height=getPreferredSize().height;
+        setBounds(area.x+area.width-WIDTH-16,area.y+area.height-height-16,WIDTH,height);
         validate();repaint();
     }
     void progress(String text){
