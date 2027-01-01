@@ -100,7 +100,7 @@ final class DeskPanel: NSPanel {
     static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
     static var release:@MainActor ()->Void = {NSApp.deactivate()}
     /// Brings another app forward again. A test sets its own.
-    static var back:@MainActor (Int32)->Void = {_=NSRunningApplication(processIdentifier:$0)?.activate(options:[])}
+    static var back:@MainActor (Int32)->Void = {DeskQuestion.giveBack(to:$0)}
     /// The app that was in front when somebody pressed a card or a card got the keys. The window of a question can bring
     /// Orbit itself forward. Then no other app is in front that could take the keys, and only this one tells the way back.
     private static var former:Int32?
@@ -408,6 +408,7 @@ final class DeskPanel: NSPanel {
     /// question waits for an answer, so it always gets the keys.
     @discardableResult private func opens(question:Bool=false)->Bool {
         openings += 1
+        DeskQuestion.lookAway()
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
         if !isKeyWindow {lent=false;claimed=false}
