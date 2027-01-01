@@ -270,6 +270,59 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,1)
         }
     }
+    /// Somebody quits with two versions of the desk and goes back to choose one: the catalog has to be in front.
+    @MainActor func testWhatAnAnswerOpensComesBeforeTheFormerApp() throws {
+        _=NSApplication.shared
+        let own=ProcessInfo.processInfo.processIdentifier
+        guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier != own}),NSApp.keyWindow==nil,
+              !NSApp.windows.contains(where:{$0.isVisible && $0.canBecomeMain}) else{throw XCTSkip("Another app and no window of this one are needed")}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back)=before}
+        var steps=[String](),here=false
+        DeskQuestion.front={here ? NSRunningApplication.current:other}
+        DeskQuestion.forward={here=true;steps.append("forward")}
+        DeskQuestion.back={app in here=false;steps.append(app===other ? "back":"wrong")}
+        DeskQuestion(NSPanel()).end()
+        XCTAssertEqual(steps,["forward"],"The answer has its turn first")
+        // Another question follows at once.
+        DeskQuestion(NSPanel()).end()
+        RunLoop.main.run(until:Date()+0.05)
+        XCTAssertEqual(steps,["forward","back"])
+        steps=[]
+        DeskQuestion(NSPanel()).end()
+        DeskQuestion.stays()
+        RunLoop.main.run(until:Date()+0.05)
+        XCTAssertEqual(steps,["forward"],"The catalog is open now")
+    }
+    /// The catalog is open behind another app. A question leaves it there, as long as it gets the keys.
+    @MainActor func testAQuietQuestionWithoutTheKeysBringsOrbitForward() throws {
+        _=NSApplication.shared
+        let own=ProcessInfo.processInfo.processIdentifier
+        guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier != own}) else{throw XCTSkip("Another app is needed")}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active)=before}
+        let catalog=NSWindow(contentRect:CGRect(x:40,y:40,width:200,height:120),styleMask:[.titled],backing:.buffered,defer:false)
+        catalog.isReleasedWhenClosed=false
+        catalog.orderFront(nil)
+        defer {catalog.close()}
+        for keys in [true,false] {
+            var came=0
+            DeskQuestion.front={other}
+            DeskQuestion.back={_ in}
+            DeskQuestion.active={keys}
+            DeskQuestion.forward={came += 1}
+            let window=NSPanel(contentRect:CGRect(x:60,y:60,width:100,height:60),styleMask:[.titled],backing:.buffered,defer:false)
+            window.isReleasedWhenClosed=false
+            let question=DeskQuestion(window)
+            XCTAssertEqual(came,0)
+            window.orderFront(nil)
+            RunLoop.main.run(until:Date()+0.4)
+            window.close()
+            question.end()
+            XCTAssertEqual(came,keys ? 0:1)
+            RunLoop.main.run(until:Date()+0.05)
+        }
+    }
     @MainActor func testAFieldThatAPressOpenedKeepsTheCursorWhileTheCardChanges() throws {
         for navigation in [false,true] {
             try card(navigation:navigation) {first,_ in

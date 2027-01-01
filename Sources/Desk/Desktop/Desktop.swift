@@ -1326,7 +1326,11 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
             let host=NSHostingView(rootView:Library(desk:self));host.sizingOptions=[]
             win.contentView=host
         }
-        if activate {NSApp.activate(ignoringOtherApps:true);win.makeKeyAndOrderFront(nil)}
+        if activate {
+            DeskQuestion.stays()
+            NSApp.activate(ignoringOtherApps:true)
+            win.makeKeyAndOrderFront(nil)
+        }
         else {win.orderFrontRegardless()}
     }
     func closeLibrary() {
