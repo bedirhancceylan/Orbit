@@ -105,7 +105,7 @@ extension Kind {
         case .convert:return "ölçü dönüştürücü"
         case .clipboard:return "kopyala paste"
         case .note:return "notlar notes"
-        case .dropZone:return "raf dosya files shelf"
+        case .dropZone:return "raf dosya files shelf teslim kontrolü submission check"
         case .simpleClock,.flip,.word,.clock:return "saat clock klasik classic"
         default:return ""
         }
