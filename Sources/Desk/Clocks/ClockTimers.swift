@@ -349,15 +349,7 @@ extension ClockTile {
     }
 
     func progress(_ now:Date)->some View {
-        let units:[Calendar.Component]=[.year,.month,.weekOfYear,.day]
-        let labels=OrbitLanguage.english ? ["Year","Month","Week","Day"]:["Yıl","Ay","Hafta","Gün"]
-        let colors=[C.violet,C.ice,C.mint,C.gold]
-        return VStack(spacing:3) {
-            ForEach(units.indices,id:\.self) {i in
-                ClockPeriodRow(label:labels[i],color:colors[i],now:now,
-                               interval:civilCalendar.dateInterval(of:units[i],for:now),twelveHour:twelveHour)
-            }
-        }.padding(.horizontal,2)
+        ClockYearFace(now:now,calendar:civilCalendar,twelveHour:twelveHour,seen:visible,moving:moving)
     }
 
     func day(_ now:Date)->some View {
@@ -460,49 +452,6 @@ private struct ClockDateEditor:View {
                 }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }.clockPanel(width:324)
-    }
-}
-
-private struct ClockPeriodRow:View {
-    let label:String
-    let color:Color
-    let now:Date
-    let interval:DateInterval?
-    let twelveHour:Bool
-    @State private var open=false
-    private var usable:DateInterval? {
-        guard let interval,interval.duration>0 else{return nil}
-        return interval
-    }
-    var body:some View {
-        Button {open=true} label:{
-            HStack(spacing:9) {
-                Text(label).clockType(15,ClockInk.gray,.medium).frame(width:51,alignment:.leading)
-                if let span=usable {
-                    let progress=now.timeIntervalSince(span.start)/span.duration
-                    ClockRail(fraction:progress,tint:color,count:36).frame(height:14)
-                    Text(ClockInk.percent(progress)).clockType(17,color).frame(width:63,alignment:.trailing)
-                } else {
-                    Spacer()
-                    Text("—").clockType(17,ClockInk.gray)
-                }
-            }.frame(height:30).contentShape(Rectangle())
-        }.disabled(usable==nil)
-        .popover(isPresented:$open) {
-            if let span=usable {
-                let minutes=max(0,Int(ceil(span.end.timeIntervalSince(now)/60)))
-                VStack(alignment:.leading,spacing:12) {
-                    Text(label).font(.headline)
-                    LabeledContent(orbitText("Başlangıç","Start"),value:date(span.start))
-                    LabeledContent(orbitText("Bitiş","End"),value:date(span.end))
-                    Divider()
-                    LabeledContent(orbitText("Kalan","Remaining"),value:ClockInk.duration(minutes))
-                }.monospacedDigit().clockPanel(width:310)
-            }
-        }
-    }
-    private func date(_ instant:Date)->String {
-        OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
     }
 }
 
