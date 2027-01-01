@@ -111,30 +111,6 @@ final class Ink {
         arm.drawLine(131,31,131,90);arm.drawLine(131,90,110,117);
         arm.setColor(new Color(0xeb6159));arm.setStroke(new BasicStroke(7));arm.drawLine(112,115,105,124);arm.dispose();
     }
-    // A sequence of real CPU samples, never an invented per-core breakdown.
-    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples,double step,double oldMemory,boolean attempted){
-        Color violet=new Color(0xc3a1ff);
-        g.setFont(Tools.font(15));g.setColor(violet);g.drawString("CPU",10,23);
-        g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Ui.percent(Math.round(state[0]*100)),8,68);
-        int x=w-172;
-        for(int i=0;i<12;i++){
-            double n=samples[samples.length-12+i];
-            if(n<0)continue;
-            double xx=x+(i+1-step)*14;int y=h-57;double bar=Math.max(3,Math.min(1,n)*(h-70));
-            g.setPaint(new GradientPaint(0,(float)(y-bar),violet,0,y,new Color(0x5831ac)));
-            g.fill(new RoundRectangle2D.Double(xx,y-bar,11,bar,4,4));
-            g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
-        }
-        g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
-        g.drawString(state[1]<0?"RAM   ·   "+ToolVisual.unavailable(state,1,attempted):
-            "RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
-        long filled=Math.round(ResultMotion.between(oldMemory,state[1],step)*38);
-        var empty=new Color(0x32283c);
-        for(int i=0;i<38;i++){
-            g.setColor(i<filled?violet:empty);
-            g.fill(new RoundRectangle2D.Double(10+i*(w-20)/38.,h-21,6,12,3,3));
-        }
-    }
     static Icon notebook(int i){
         return new Icon(){
             public int getIconWidth(){return 34;}
