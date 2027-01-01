@@ -6,13 +6,6 @@ enum FinanceTone {
     init(percent: Double) {
         self = percent > 0 ? .positive : percent < 0 ? .negative : .unchanged
     }
-    var bright: Color {
-        switch self {
-        case .positive: return .rgb(0x6df8be)
-        case .negative: return .rgb(0xff8c95)
-        case .unchanged: return .rgb(0xa6cdff)
-        }
-    }
     /// For both finishes. The sign and the arrow say the same without a colour.
     var ink: Color {
         switch self {
@@ -30,18 +23,9 @@ enum FinanceTone {
     }
 }
 
-/// Draw only measured intervals. Legacy observations and isolated ticks remain dots.
-struct FinanceTrace: View, Animatable {
-    let samples: [Double]
-    let tone: FinanceTone
-    var phase: Double
-    var continuous: Bool = false
-    var timeline: PersonalStock.Timeline? = nil
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
+/// Where the samples of a stored quote stand. Only measured intervals become a line. Legacy observations and isolated
+/// ticks remain dots.
+enum FinanceTrace {
     static func positions(_ samples: [Double], in frame: CGRect, axis: [Double]? = nil) -> [CGPoint] {
         let domain = axis.flatMap { values -> [Double]? in
             guard values.count == samples.count, PersonalStock.Timeline.validAxis(values) else { return nil }
@@ -79,39 +63,6 @@ struct FinanceTrace: View, Animatable {
             start += length
         }
         return start == points.count ? result : dots()
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            // Room on every side for the last dot while it grows.
-            let box = CGRect(x: 2, y: 7, width: size.width - 9, height: size.height - 14)
-            let runs = Self.runs(samples, in: box, timeline: timeline, continuous: continuous)
-            guard let end = runs.last?.last else { return }
-            let color = tone.bright
-            func disc(_ center: CGPoint, _ radius: CGFloat) -> Path {
-                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-            }
-            for (index, run) in runs.enumerated() {
-                guard let first = run.first, let last = run.last else { continue }
-                guard run.count > 1 else {
-                    if index != runs.count - 1 { context.fill(disc(first, min(2.5, max(0.8, box.width / CGFloat(samples.count) * 0.38))), with: .color(color)) }
-                    continue
-                }
-                // The area ends at the last sample of this run.
-                var line = Path()
-                line.addLines(run)
-                var area = line
-                area.addLine(to: CGPoint(x: last.x, y: size.height))
-                area.addLine(to: CGPoint(x: first.x, y: size.height))
-                area.closeSubpath()
-                context.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.28), color.opacity(0)]),
-                                                         startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-            }
-            let radius = 4 + 2 * CGFloat(sin(phase * .pi))
-            context.fill(disc(end, radius), with: .color(.white))
-            context.stroke(disc(end, radius), with: .color(color), lineWidth: 2)
-        }.accessibilityHidden(true)
     }
 }
 
