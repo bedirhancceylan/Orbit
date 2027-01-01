@@ -141,15 +141,42 @@ final class HeatSensorsTests: XCTestCase {
         XCTAssertEqual(MeterQuery.heat.channel, .power)
     }
 
-    func testColoursFollowTheComponent() {
-        for light in [false, true] {
-            XCTAssertEqual(HeatScale.tone(-10, .cpu, light: light), HeatScale.tone(32, .cpu, light: light))
-            XCTAssertEqual(HeatScale.tone(200, .gpu, light: light), HeatScale.tone(95, .gpu, light: light))
-            XCTAssertEqual(HeatScale.tone(31, .battery, light: light), HeatScale.tone(60, .cpu, light: light))
-            XCTAssertNotEqual(HeatScale.tone(44, .battery, light: light), HeatScale.tone(44, .cpu, light: light))
-        }
+    func testOnlyAHighTemperatureIsAmber() {
+        XCTAssertTrue(HeatScale.hot(98.7, .cpu) && HeatScale.hot(95, .gpu) && HeatScale.hot(45, .battery))
+        XCTAssertFalse(HeatScale.hot(94.9, .cpu) || HeatScale.hot(44.9, .battery) || HeatScale.hot(45, .gpu))
         XCTAssertEqual(HeatStateFace.level(.critical), 3)
         XCTAssertNil(HeatStateFace.level(nil))
+    }
+
+    @MainActor func testTheRangeNamesWhatWasMeasured() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        OrbitLanguage.english = true
+        XCTAssertEqual(SensorTemperature.range([70.8, 98.7, 80]), "70.8 – 98.7°")
+        XCTAssertNil(SensorTemperature.range([31.2, 31.25]), "A flat line has no range")
+        XCTAssertNil(SensorTemperature.range([]))
+    }
+
+    func testOneOutlineTurnsIntoTheOther() {
+        let band = HeatBand(low: 0, high: 100)
+        let flat = HeatShape([[.init(x: 0, y: 20), .init(x: 60, y: 20)]], now: 60, window: 60, band: band)
+        let steep = HeatShape([[.init(x: 30, y: 40), .init(x: 60, y: 100)]], now: 60, window: 60, band: band)
+        XCTAssertEqual(flat.heights, .init(repeating: 0.2, count: HeatShape.places))
+        XCTAssertNil(steep.heights.first ?? 1)
+        XCTAssertEqual((steep.heights.last ?? nil) ?? 0, 1, accuracy: 1e-9)
+        XCTAssertEqual(flat.toward(steep, 0), flat)
+        XCTAssertEqual((flat.toward(steep, 0.5).heights.last ?? nil) ?? 0, 0.6, accuracy: 1e-9)
+        XCTAssertEqual((flat.toward(steep, 0.9).heights.first ?? nil) ?? 0, 0.2, accuracy: 1e-9, "Only one of them was measured there")
+        // A gap stays a gap, and the newest place is empty when the newest reading failed.
+        let gap = HeatShape([[.init(x: 0, y: 1), .init(x: 20, y: 1)], [.init(x: 40, y: 1), .init(x: 50, y: 1)]], now: 60, window: 60, band: band)
+        XCTAssertNil(gap.heights[HeatShape.places / 2])
+        XCTAssertNil(gap.heights[HeatShape.places - 1])
+        XCTAssertEqual(HeatShape.share(0, from: 0, to: 1), 0)
+        XCTAssertEqual(HeatShape.share(1, from: 0, to: 1), 1)
+        // Another source is chosen at 0.4 of the first change. The second one begins there.
+        XCTAssertEqual(HeatShape.share(0.4, from: 0.4, to: 2), 0)
+        XCTAssertEqual(HeatShape.share(1.2, from: 0.4, to: 2), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(HeatShape.share(0, from: 1, to: 1), 1, "Without motion the new one is there at once")
     }
 
     func testTheCurveStaysBetweenItsReadings() {

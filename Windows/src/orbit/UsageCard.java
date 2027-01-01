@@ -135,8 +135,7 @@ public final class UsageCard extends JPanel {
     }
     private JButton button(String title, boolean primary, Runnable runnable) {
         var b = new CardStyle.Button(title);
-        b.setBackground(primary?new Color(0x5752bd):CardStyle.FIELD);
-        b.setForeground(WHITE);
+        CardStyle.accent(b,primary?CardStyle.MINT:CardStyle.FIELD);
         b.setBorder(BorderFactory.createEmptyBorder(6,3,6,3));
         b.setFont(CardStyle.font(Font.BOLD,12));
         if (!preview) {
@@ -305,7 +304,7 @@ public final class UsageCard extends JPanel {
             left=label(reset(w,now),12,MUTED);
             JComponent bar=new JComponent(){
                 @Override protected void paintComponent(Graphics g){
-                    Cards.quality((Graphics2D)g);int y=(getHeight()-6)/2;g.setColor(CardStyle.TRACK);
+                    Cards.quality((Graphics2D)g);int y=(getHeight()-6)/2;g.setColor(CardLook.TRACK);
                     g.fillRoundRect(0,y,getWidth(),6,6,6);
                     g.setColor(w.remaining()>20?GREEN:w.remaining()==0?CardStyle.ROSE:CardStyle.GOLD);
                     if(tint!=null&&w.remaining()>15)g.setColor(tint);

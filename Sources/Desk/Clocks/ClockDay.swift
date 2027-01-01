@@ -129,7 +129,7 @@ struct ClockDayFace:View {
                     let cursor=point(reading.fraction)
                     let disc=Path(ellipseIn:CGRect(x:cursor.x-5.3,y:cursor.y-5.3,width:10.6,height:10.6))
                     ctx.fill(disc,with:.color(ink))
-                    ctx.stroke(disc,with:.color(Color.rgb(dark ? 0x090b10:0xffffff)),lineWidth:1.5)
+                    ctx.stroke(disc,with:.color(Color.rgb(dark ? CardLook.ground:0xffffff)),lineWidth:1.5)
                 }.frame(width:142,height:82).accessibilityHidden(true)
             }
             }

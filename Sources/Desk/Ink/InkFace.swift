@@ -216,10 +216,10 @@ private struct InkMeter:View {
             } else if let data=session.snapshot {
                 SensorInk(battery:design == .battery,data:data,live:visible)
             } else {
-                ZStack {
-                    InkColor.hex(0x090B10)
-                    Text(SystemText.wait).font(.system(size:17,weight:.medium)).foregroundStyle(InkColor.white)
-                }
+                VStack(alignment:.leading,spacing:6) {
+                    Text(design == .battery ? orbitText("Pil","Battery"):orbitText("İşlemci","CPU")).cardText(.label)
+                    Text(SystemText.wait).cardText(.title).frame(height:44)
+                }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).background(InkColor.hex(CardLook.ground))
             }
         }.onChange(of:visible,initial:true){_,enabled in
             session.request(client,kind:channel,enabled:enabled,preview:false)

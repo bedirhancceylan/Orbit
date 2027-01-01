@@ -167,9 +167,10 @@ enum ClockInk {
             return NSColor(srgbRed:CGFloat(n>>16)/255,green:CGFloat(n>>8&255)/255,blue:CGFloat(n&255)/255,alpha:1)
         })
     }
-    static let black=ink(0x090b10,0xffffff),white=ink(0xf7f9fc,0x151920),gray=ink(0xbbc2cf,0x505969)
-    static let plate=ink(0x20232a,0xebedf1),track=ink(0x343844,0xc6cad2),mint=ink(0x91f5d2,0x096b58)
-    static let ember=ink(0xff8661,0xbd431f),gold=ink(0xffce74,0x996010),ice=ink(0x65e7e1,0x006d72)
+    // One accent for every card. What is good and what can be pressed do not compete in two greens.
+    static let black=ink(CardLook.ground,0xffffff),white=ink(CardLook.text,0x151920),gray=ink(CardLook.quiet,0x505969)
+    static let plate=ink(CardLook.raised,0xebedf1),track=ink(CardLook.active,0xc6cad2),mint=ink(CardLook.accent,0x096b58)
+    static let ember=ink(CardLook.critical,0xbd431f),gold=ink(CardLook.caution,0x996010),ice=ink(CardLook.accent,0x096b58)
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))

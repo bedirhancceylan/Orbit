@@ -2,7 +2,7 @@ import SwiftUI
 
 struct GapPalette {
     let dark:Bool
-    var card:Color { .rgb(dark ? 0x08090b:0xfcfdfd) }
+    var card:Color { .rgb(dark ? CardLook.ground:0xfcfdfd) }
     var text:Color { .rgb(dark ? 0xf7f9fc:0x151920) }
     var sub:Color { .rgb(dark ? 0xb4bcca:0x4d5869) }
     var ink:Color { .rgb(dark ? 0x60f0d1:0x096b58) }

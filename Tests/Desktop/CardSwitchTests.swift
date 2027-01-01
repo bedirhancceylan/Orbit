@@ -14,6 +14,6 @@ import XCTest
 
     /// The square processor card writes in the points of the card, like its neighbours with a switch.
     func testCardsWithASwitchAreDrawnInTheirOwnPoints() {
-        for panel in [PanelID.weather, .air, .activity, .limits] { XCTAssertEqual(panel.room, panel.size, panel.name) }
+        for panel in [PanelID.weather, .air, .activity, .limits, .network] { XCTAssertEqual(panel.room, panel.size, panel.name) }
     }
 }

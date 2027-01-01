@@ -17,7 +17,7 @@ final class Ink {
     static final String flag="orbit.ink";
     static final List<String> picks=List.of("ink.pomodoro","ink.timer","ink.music","ink.cpu","ink.tasks","ink.limits");
     static final List<String> catalog=Stream.concat(picks.stream(),Cards.list.stream()).toList();
-    static final Color black=new Color(0x090b10),orange=new Color(0xff983f),lime=new Color(0xc4fa7c);
+    static final Color black=CardLook.GROUND;
     static boolean pick(String key){return picks.contains(key);}
     static boolean supports(String kind){return pick("ink."+kind);}
     static String base(String key){return pick(key)?key.substring(4):key;}
@@ -75,17 +75,16 @@ final class Ink {
         int last=dialTick(left);
         var major=new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
         var minor=new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
-        var inactive=new Color(0x404247);
         for(int i=0;i<60;i++){
             d.setStroke(i%5==0?major:minor);
-            d.setColor(left>0&&i<=last?orange:inactive);
+            d.setColor(left>0&&i<=last?CardLook.ACCENT:CardLook.ACTIVE);
             d.drawLine(0,-54,0,i%5==0?-40:-46);
             d.rotate(Math.PI/30);
         }
-        d.setColor(new Color(0x161719));d.fillOval(-30,-30,60,60);
+        d.setColor(CardLook.RAISED);d.fillOval(-30,-30,60,60);
         d.rotate(dialAngle(left));
         d.setColor(Color.WHITE);d.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));d.draw(new Line2D.Float(0,10,0,-42));
-        d.setColor(orange);d.fillOval(-5,-5,10,10);d.dispose();
+        d.setColor(CardLook.ACCENT);d.fillOval(-5,-5,10,10);d.dispose();
     }
     /** The round label of a record and the dark part of it. They are filled and nothing is cut out with them,
      * because the edge of a clip is never smooth. */

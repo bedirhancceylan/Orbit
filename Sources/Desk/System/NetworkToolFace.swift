@@ -111,7 +111,7 @@ struct NetworkToolFace: View {
             }.frame(height: 22).padding(.top, 4)
             Group {
                 if shown.hasHistory {
-                    NetworkTraceView(shown: shown, colors: colors, compact: true, moving: interactive && !reduced && !still)
+                    NetworkTraceView(shown: shown, colors: colors, mirrored: false, moving: interactive && !reduced && !still)
                 } else { Color.clear }
             }.frame(height: Self.graph).padding(.top, 3)
             HStack {
@@ -130,7 +130,7 @@ struct NetworkToolFace: View {
             Image(systemName: incoming ? "arrow.down" : "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(incoming ? colors.down : colors.up).padding(.trailing, 2)
             Text(verbatim: frame.last == nil ? "–" : rate.number).workType(17, WorkInk.white, .semibold).monospacedDigit().workReading(rate.number)
             Text(verbatim: rate.unit).workType(12, WorkInk.gray)
-            if frame.last != nil { NetworkSample(incoming: incoming, compact: true, colors: colors).padding(.leading, 4) }
+            if frame.last != nil { NetworkSample(incoming: incoming, colors: colors).padding(.leading, 4) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
