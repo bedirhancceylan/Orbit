@@ -64,7 +64,9 @@ struct ClockYearFace:View {
         return ClockPeriodButton(label:label,value:value,span:passed==nil ? nil:span,now:now,twelveHour:twelveHour,moving:moving) {over in
             VStack(alignment:.leading,spacing:8) {
                 HStack(alignment:.firstTextBaseline,spacing:6) {
-                    CardNumber(run:run,value:Double(reading?.left ?? 0),unit:unit,color:C.white,quiet:C.gray) {OrbitFormat.current.number($0)}
+                    if let reading {
+                        CardNumber(run:run,value:Double(reading.left),unit:unit,color:C.white,quiet:C.gray) {OrbitFormat.current.number($0)}
+                    }
                     Spacer(minLength:0)
                     PeriodWords(run:run,index:1,label:label,share:passed,over:over,moving:moving)
                 }
