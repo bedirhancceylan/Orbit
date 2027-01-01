@@ -147,6 +147,17 @@ public final class RhythmCardTest {
         ((JButton)find(host,"day4")).doClick(0);now[0]=at(DAY.plusDays(2),0,1);view.refresh();same("1 Oca Cum",said(host,"date"),"a choice stays");
         ((JButton)find(host,"day6")).doClick(0);now[0]=at(DAY.plusDays(3),0,1);view.refresh();same("Bugün · 4 Oca Pzt",said(host,"date"),"today was no choice");
         host.dispose();
+        // Sunday is still to come. Where the week begins with it, it belongs to a week that stays closed.
+        card=Shown.of(weeks(),0,at(DAY,14,0));card.press("day6");same("3 Oca Paz",card.says("date"),"a day to come");
+        Ui.activate(Ui.Mode.EN);Cards.layout(card.shell);
+        check(card.says("date").startsWith("Today")&&card.says("span").equals("Dec 27 – Jan 2"),"another first weekday "+card.says("date")+" "+card.says("span"));
+        card.host.dispose();Ui.activate(Ui.Mode.TR);
+        // The clock stood a month ahead and was set right.
+        long[] clock={at(DAY.plusDays(30),12,0)};var past=weeks();
+        var wrong=new Tools.Card("rhythm",new Properties(),()->{},false);
+        var late=new RhythmCard(wrong,Rhythm.Goal.sample(0),day->Rhythm.week(past,List.of(),Z,clock[0],false,day,Ui.first()));
+        ((JButton)find(wrong,"day1")).doClick(0);clock[0]=at(DAY,14,0);late.refresh();
+        same("Bugün · 1 Oca Cum",said(wrong,"date"),"a clock that was set back");wrong.dispose();
     }
     private static void goal(){
         var card=Shown.of(weeks(),120,at(DAY,14,0));

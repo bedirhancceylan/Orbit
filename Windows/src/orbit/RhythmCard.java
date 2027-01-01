@@ -95,6 +95,8 @@ final class RhythmCard extends JPanel {
     private Rhythm.Day chosen(){return week.day(selected==null?week.now():selected);}
     void refresh(){
         Rhythm.Week next=source.apply(selected);
+        // Another first weekday or a clock that was set back can put the chosen day into a week that is still closed.
+        if(selected!=null&&!next.days().isEmpty()&&next.day(selected)==null){selected=null;next=source.apply(null);}
         // A day that became today is followed from then on.
         if(next.now().equals(selected))selected=null;
         var preference=goal.snapshot();
