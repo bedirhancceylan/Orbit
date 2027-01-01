@@ -230,6 +230,30 @@ final class ShelfCheckTests: XCTestCase {
         XCTAssertTrue(ShelfRules(formats: ["jpg"]).accepts("jpeg"))
         XCTAssertFalse(ShelfRules(formats: ["doc"]).accepts("docx"))
     }
+    /// Whatever somebody typed, the field shows a number that means the same size when it is saved again.
+    func testAWrittenLimitReadsBackAsTheSameSize() {
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let limits: [Int64] = [1_000, 125_000, 999_999, 1_000_000, 1_001_000, 1_125_000, 2_500_000, 10_125_000, 10_120_000, 10_123_456, 125_000_000,
+                                   1_000_000_000, 1_234_567_000, 1_234_567_891, 1_000_000_000_000]
+            for limit in limits {
+                let draft = ShelfRuleDraft(ShelfRules(limit: limit))
+                XCTAssertEqual(draft.rules?.limit, limit, draft.limit)
+            }
+        }
+        OrbitLanguage.english = false
+        var typed = ShelfRuleDraft()
+        typed.limit = "10,1250"
+        XCTAssertEqual(typed.rules?.limit, 10_125_000)
+        XCTAssertEqual(ShelfRuleDraft(typed.rules).limit, "10,1250")
+        // On the card it stays the plain number.
+        XCTAssertEqual(typed.rules?.summary, "en fazla 10,125 MB")
+        XCTAssertEqual(ShelfRuleDraft(ShelfRules(limit: 125_000)).limit, "0,125")
+        XCTAssertEqual(ShelfRuleDraft(ShelfRules(limit: 125_000_000)).limit, "125")
+        // A region with other digits.
+        let region = OrbitFormat(choice: .system, languages: ["tr"], region: Locale(identifier: "ar_EG"))
+        XCTAssertEqual(ShelfRuleDraft(ShelfRules(limit: 2_500_000), format: region).rules?.limit, 2_500_000)
+    }
     func testRulesComeBackAsTheyWereSaved() throws {
         let rules = ShelfRules(formats: ["pdf", "zip"], count: 2, limit: 2_500_000)
         XCTAssertEqual(ShelfRules(stored: rules.stored), rules)

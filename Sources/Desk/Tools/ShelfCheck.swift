@@ -56,7 +56,7 @@ struct ShelfRuleDraft: Equatable {
         guard let rules else { return }
         formats = rules.formats.joined(separator: ", ")
         count = rules.count.map(String.init) ?? ""
-        limit = rules.limit.map { ShelfRules.megabytes($0, format: format) } ?? ""
+        limit = rules.limit.map { Self.written($0, format: format) } ?? ""
     }
     /// Empty rules for empty fields, nothing while a field cannot be understood.
     var rules: ShelfRules? {
@@ -82,6 +82,15 @@ struct ShelfRuleDraft: Equatable {
             rules.limit = Int64((value * 1_000_000).rounded())
         }
         return rules
+    }
+    /// The size as it can be read back. 10,125 would come back as ten thousand, so it ends with a zero: 10,1250.
+    static func written(_ limit: Int64, format: OrbitFormat = .current) -> String {
+        let whole = String(limit / 1_000_000)
+        var rest = String(format: "%06d", Int(limit % 1_000_000))
+        while rest.hasSuffix("0") { rest.removeLast() }
+        guard !rest.isEmpty else { return whole }
+        // Only these digits and marks can be read, whatever the region writes.
+        return whole + (format.numberLocale.decimalSeparator == "," ? "," : ".") + rest + (rest.count == 3 && whole != "0" ? "0" : "")
     }
     /// 2,5 and 2.5 are the same size. 1.000 is a thousand, 0.125 is not.
     private static func megabytes(_ text: String) -> Double? {
