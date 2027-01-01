@@ -17,12 +17,15 @@ enum CardArrival {
 /// come back with new views, and those must not arrive again.
 @MainActor final class ArrivalMemory {
     private var began: TimeInterval?
+    private var interrupted = false
     /// The first part that asks begins the arrival. Another part of the same card still joins it, a later one stands still.
     func joins(at now: TimeInterval) -> Bool {
         if began == nil { began = now }
         return !over(at: now)
     }
-    func over(at now: TimeInterval) -> Bool { began.map { now - $0 > CardArrival.length } ?? false }
+    /// Hiding a card during the wave ends it. A card hidden before its first reading can still arrive.
+    func conceal() { interrupted = began != nil }
+    func over(at now: TimeInterval) -> Bool { interrupted || (began.map { now - $0 > CardArrival.length } ?? false) }
 }
 
 extension EnvironmentValues {
