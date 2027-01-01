@@ -203,6 +203,7 @@ private struct QuotaFlow: View {
     /// The wells were filled once. A window that goes away does not fill them again.
     @State private var filled = false
     @Environment(\.cardIsLive) private var onDesk
+    /// The card remembers it too, for a way into one provider and back builds these wells anew.
     @Environment(\.cardArrival) private var memory
 
     var body: some View {
@@ -253,7 +254,7 @@ private struct QuotaFlow: View {
         }
     }
 
-    private func fill() {
+    @MainActor private func fill() {
         guard onDesk, water.live, !filled, let first = QuotaLevelChange(filling: water.rings, at: Date.timeIntervalSinceReferenceDate) else { return }
         filled = true
         // What comes back after a cover has arrived before.

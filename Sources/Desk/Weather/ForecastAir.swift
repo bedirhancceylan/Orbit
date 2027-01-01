@@ -48,7 +48,7 @@ struct ForecastAtmosphere:View {
                 case .substances:AirRows(rows:substances).transition(.opacity)
                 case .season:AirRows(rows:season).transition(.opacity)
                 }
-            }.frame(width:WidgetSize.square.content.width,height:AirTrack.height,alignment:.top).padding(.top,8)
+            }.frame(width:ForecastTrack.width,height:AirTrack.height,alignment:.top).padding(.top,8)
         }
     }
 
@@ -118,7 +118,7 @@ private struct AirColumn:View,Animatable {
 
 /// Fine dust for the next day, one column for each hour. A click or the arrow keys pick one.
 struct AirTrack:View {
-    static let height:CGFloat=112,step:CGFloat=12,tall:CGFloat=70
+    static let height:CGFloat=112,step:CGFloat=ForecastTrack.width/24,tall:CGFloat=70
     let model:AtmosphereReading
     let live:Bool
     /// Where the arrival of the card stands.
@@ -160,7 +160,7 @@ struct AirTrack:View {
             if model.hours.isEmpty {
                 Text(orbitText("Saatlik tahmin yok","No hourly forecast")).workType(13,WorkInk.gray).frame(maxHeight:.infinity)
             } else if live {control} else {drawing}
-        }.frame(width:288,height:Self.height,alignment:.top)
+        }.frame(width:ForecastTrack.width,height:Self.height,alignment:.top)
     }
     private var control:some View {
         drawing.contentShape(Rectangle())
@@ -205,9 +205,9 @@ struct AirTrack:View {
                 Text(verbatim:RainWindow.tick(model.hours[hour].hour)).workType(11,WorkInk.gray).fixedSize().position(x:x(hour),y:84)
             }
             if let midnight {
-                Text(orbitText("Yarın","Tomorrow")).workType(11,WorkInk.white,.semibold).fixedSize().position(x:min(260,max(28,x(midnight))),y:84)
+                Text(orbitText("Yarın","Tomorrow")).workType(11,WorkInk.white,.semibold).fixedSize().position(x:min(ForecastTrack.width-28,max(28,x(midnight))),y:84)
             }
-        }.monospacedDigit().frame(width:288,height:92,alignment:.topLeading)
+        }.monospacedDigit().frame(width:ForecastTrack.width,height:92,alignment:.topLeading)
     }
     private func x(_ hour:Int)->CGFloat {(CGFloat(hour)+0.5)*Self.step}
     @ViewBuilder private func column(_ hour:Int)->some View {

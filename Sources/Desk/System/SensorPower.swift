@@ -192,62 +192,154 @@ struct SensorBattery: View {
     }
 }
 
+/// The charge in the row of a device. Its digits roll down while the device is used and up while it charges.
+private struct InputCharge: View {
+    let level: Double?
+    let color: Color
+    @State private var way = CardNumber.Way()
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        RollingDigits(text: SystemText.percent(level), height: 15, down: way.falls(level ?? 0), still: reduced).cardText(.title, color).fixedSize()
+    }
+}
+
+/// The batteries of the keyboard, the mouse and everything else under the hand.
 struct SensorInputs: View {
     let data: MeterReadings
     @State private var selected: UInt64?
     @State private var page = 0
+    @State private var way = PageWay()
+    /// The row under the pointer.
+    @State private var over: String?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var p: SystemPalette { .init(scheme) }
+    private var count: Int { (data.peripherals.count + 1) / 2 }
+    private var first: Int { max(0, min(page, count - 1)) * 2 }
+
+    /// What makes a row the same device. Its charge changes.
+    nonisolated static func key(_ item: SystemReadings.Accessory) -> String {
+        [item.name, item.icon, item.service.map { String($0) } ?? ""].joined(separator: " ")
+    }
+    /// What is known about a device that does not tell its charge, like a keyboard on a cable.
+    nonisolated static func silent(_ detail: String) -> String {
+        let link = detail.hasPrefix("Bluetooth") ? "Bluetooth · " : detail.hasPrefix("USB") ? "USB · " : ""
+        return link + orbitText("Pil bilgisi yok", "No battery reading")
+    }
+
     var body: some View {
-        let p = SystemPalette(scheme)
-        let count = (data.peripherals.count + 1) / 2
-        let first = max(0, min(page, count - 1)) * 2
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(orbitText("Giriş aygıtları", "Input devices")).font(.system(size: 16, weight: .bold))
-                Spacer()
-                SystemPages(count: count, page: $page)
+        Arriving(ready: true) { run in
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Text(orbitText("Giriş aygıtları", "Input devices")).cardText(.title, p.text)
+                    Spacer(minLength: 0)
+                    SystemPages(count: count, page: Binding(get: { page }, set: { turn($0) }))
+                }.frame(height: 20).padding(.top, -2)
+                if data.peripherals.isEmpty {
+                    Text(data.inputsUnavailable ? orbitText("Aygıtlar okunamadı", "Devices unavailable") : orbitText("Aygıt bulunamadı", "No devices found"))
+                        .cardText(.label, p.sub).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
+                }
+                Spacer(minLength: 0)
+                // The first row keeps its place on a page with one row.
+                ZStack(alignment: .top) {
+                    list(run).id(first).transition(PagePassage(way: way))
+                }.frame(height: data.peripherals.isEmpty ? 0 : 96, alignment: .top)
             }
-            if count == 0 {
-                Text(data.inputsUnavailable ? orbitText("Aygıtlar okunamadı", "Devices unavailable") :
-                        orbitText("Aygıt bulunamadı", "No devices found")).foregroundStyle(p.sub)
-            }
-            ForEach(first..<min(first+2, data.peripherals.count), id: \.self) { i in
-                let item = data.peripherals[i]
-                let level = MeterSource.level(item.detail)
-                Button {
-                    selected = item.service
-                } label: {
-                    HStack(spacing: 14) {
-                        let mouse = item.name.lowercased().contains("mouse") || item.icon == "computermouse"
-                        Image(systemName: mouse ? "computermouse" : item.icon)
-                            .font(.system(size: 26)).foregroundStyle(p.aqua).frame(width: 38)
-                        VStack(spacing: 5) {
-                            HStack {
-                                Text(item.name).truncationMode(.middle).help(item.name)
-                                Spacer(minLength: 3)
-                                Text(SystemText.percent(level))
-                            }.font(.system(size: 13, weight: .semibold))
-                            if let level { SystemBar(value: level, color: p.mint) }
-                        }
-                    }.frame(height: 41).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    .popover(isPresented: Binding(
-                        get: { selected != nil && selected == item.service },
-                        set: { if !$0 { selected = nil } }
-                    )) {
-                        VStack(alignment: .leading, spacing: 11) {
-                            Text(item.name).font(.headline).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                            Text(SystemText.percent(level)).font(.system(size: 28, weight: .semibold)).monospacedDigit()
-                            if let level { SystemBar(value: level, color: p.mint) }
-                        }.padding(16).frame(width: 230)
-                    }
-            }
-            Spacer(minLength: 0)
-        }.padding(3).foregroundStyle(p.text).lineLimit(1)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset)
+            .foregroundStyle(p.text).buttonStyle(CardPress())
             .onChange(of: count) { _, n in page = min(page, max(0, n-1)) }
             .onChange(of: data.peripherals) { _, rows in
                 if let selected, !rows.contains(where: { $0.service == selected }) { self.selected = nil }
             }
+    }
+
+    /// The next page comes from the side of its dot.
+    private func turn(_ next: Int) {
+        way.side = next < page ? -1 : 1
+        withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type)) { page = next }
+    }
+
+    /// A device that connects slides in and the others make room. One that leaves closes its gap.
+    private func list(_ run: Double) -> some View {
+        let all = data.peripherals, keys = RowKeys.unique(all.map(Self.key)), last = min(first + 2, all.count)
+        let shown = Array(Array(zip(keys, all))[first..<last])
+        return VStack(spacing: 16) {
+            ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
+                device(row.1, row.0, run).modifier(RowWave(run: run, index: index, count: shown.count))
+                    .transition(.offset(x: PagePassage.room).combined(with: .opacity))
+            }
+        }.animation(CardLook.travel(reduced: reduced), value: keys)
+    }
+
+    private func device(_ item: SystemReadings.Accessory, _ key: String, _ run: Double) -> some View {
+        let level = MeterSource.level(item.detail), raised = over == key && item.service != nil
+        return Button { selected = item.service } label: {
+            Group {
+                // The only device has the whole card for its number.
+                if let level, data.peripherals.count == 1 { lead(item, level, run, raised) } else { line(item, level, run, raised) }
+            }.contentShape(Rectangle())
+        }.disabled(item.service == nil)
+            .onHover { inside in
+                if inside { over = key } else if over == key { over = nil }
+            }
+            .animation(CardLook.motion(.press, reduced: reduced), value: raised)
+            .popover(isPresented: Binding(
+                get: { selected != nil && selected == item.service },
+                set: { if !$0 { selected = nil } }
+            )) { details(item, level) }
+    }
+
+    private func lead(_ item: SystemReadings.Accessory, _ level: Double, _ run: Double, _ raised: Bool) -> some View {
+        HStack(spacing: 16) {
+            plate(item, side: 96, size: 38, raised)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.name).cardText(.label, p.sub).truncationMode(.middle).help(item.name)
+                CardNumber(run: run, value: level * 100, unit: "%", unitFirst: !OrbitFormat.current.english, color: number(level), quiet: p.sub) {
+                    OrbitFormat.current.number($0)
+                }.accessibilityElement(children: .ignore).accessibilityLabel(SystemText.percent(level)).padding(.top, 6)
+                Spacer(minLength: 0)
+                SystemBar(value: level, color: charge(level), height: 8, run: run)
+            }
+        }.frame(height: 96)
+    }
+
+    private func line(_ item: SystemReadings.Accessory, _ level: Double?, _ run: Double, _ raised: Bool) -> some View {
+        HStack(spacing: 12) {
+            plate(item, side: 40, size: 18, raised)
+            VStack(spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.name).cardText(.label, p.sub).truncationMode(.middle).help(item.name)
+                    Spacer(minLength: 0)
+                    if level != nil { InputCharge(level: level, color: number(level)) }
+                }
+                if let level { SystemBar(value: level, color: charge(level), height: 6, run: run) }
+                else { Text(Self.silent(item.detail)).cardText(.note, p.faint).frame(maxWidth: .infinity, alignment: .leading) }
+            }
+        }.frame(height: 40)
+    }
+
+    private func plate(_ item: SystemReadings.Accessory, side: CGFloat, size: CGFloat, _ raised: Bool) -> some View {
+        let mouse = item.name.lowercased().contains("mouse") || item.icon == "computermouse"
+        return Image(systemName: mouse ? "computermouse" : item.icon).font(.system(size: size, weight: .medium)).foregroundStyle(p.text)
+            .frame(width: side, height: side).background(raised ? p.line : p.plate, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func details(_ item: SystemReadings.Accessory, _ level: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(item.name).font(CardLook.Role.title.font).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            if let level {
+                Text(SystemText.percent(level)).cardText(.figure, number(level))
+                SystemBar(value: level, color: charge(level), height: 8)
+            } else { Text(Self.silent(item.detail)).cardText(.label, p.sub) }
+        }.padding(16).frame(width: 230)
+    }
+
+    /// The same colours as on the card of all batteries: amber and red only when somebody has to charge.
+    private func charge(_ level: Double) -> Color { p.charge(.of(level, powered: false)) }
+    private func number(_ level: Double?) -> Color {
+        let mood = BatteryMood.of(level, powered: false)
+        return mood >= .urgent ? p.charge(mood) : p.text
     }
 }
 

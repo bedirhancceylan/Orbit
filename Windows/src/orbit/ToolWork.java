@@ -63,11 +63,12 @@ final class ToolWork {
     static final class Rolling extends CardStyle.Words {
         private final RollingDigits digits=new RollingDigits();
         private final ResultMotion motion=ResultMotion.of(this);
-        Rolling(int size,Color color){
+        /** One that is typed follows a field while somebody writes into it. */
+        Rolling(int size,Color color,boolean typed){
             putClientProperty("html.disable",true);setFont(font(size));setForeground(color);
             addPropertyChangeListener("text",e->{
                 var cause=EventQueue.getCurrentEvent();
-                if(cause instanceof java.awt.event.KeyEvent||cause instanceof java.awt.event.InputMethodEvent)motion.stop();else motion.start();
+                if(typed&&(cause instanceof java.awt.event.KeyEvent||cause instanceof java.awt.event.InputMethodEvent))motion.stop();else motion.start();
             });
         }
         boolean moving(){return motion.running();}
@@ -83,11 +84,14 @@ final class ToolWork {
     }
     /** Says "Kopyalandı" only when the clipboard has taken the text. */
     private static JButton copyButton(Card c,String title,Supplier<String> value,Runnable after){
-        var button=button(title,()->{});var back=new javax.swing.Timer(1400,e->{button.setText(Ui.t(title));button.setForeground(white);});back.setRepeats(false);
+        var button=button(title,()->{});Runnable again=()->{button.setIcon(null);button.setText(Ui.t(title));button.setForeground(white);};
+        var back=new javax.swing.Timer(1400,e->again.run());back.setRepeats(false);
+        // Another text is not the one that was copied.
+        button.addPropertyChangeListener("enabled",e->{if(back.isRunning()){back.stop();again.run();}});
         button.addActionListener(e->{
             if(!copy(c,value.get()))return;
             button.setPreferredSize(null);int width=button.getPreferredSize().width;
-            button.setText(Ui.t("Kopyalandı"));button.setForeground(green);
+            button.setText(Ui.t("Kopyalandı"));button.setIcon(new Tick(button));button.setForeground(green);ResultMotion.of(button).start();
             // The button never becomes narrower, so nothing beside it jumps.
             if(button.getPreferredSize().width<width)button.setPreferredSize(new Dimension(width,button.getPreferredSize().height));
             back.restart();after.run();
@@ -556,7 +560,7 @@ final class ToolWork {
     private static void calculator(Card c){
         JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(22));field.setHorizontalAlignment(SwingConstants.RIGHT);
         // The result is the one number of the card. It stands over the last digit that was written.
-        var result=new Rolling(15,faint);result.setHorizontalAlignment(SwingConstants.RIGHT);
+        var result=new Rolling(15,faint,true);result.setHorizontalAlignment(SwingConstants.RIGHT);
         Locale[] editing={Ui.format()};
         Runnable preview=()->{
             String raw=field.getText();

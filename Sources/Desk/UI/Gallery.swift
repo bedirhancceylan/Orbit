@@ -22,6 +22,8 @@ struct Library:View {
     /// False for the moment in which a page comes, and the side from which it comes.
     @State private var settled=true
     @State private var origin=CGSize.zero
+    /// Counts the pages that came. Quick clicks can end on the page that is drawn already, and that one has to come back too.
+    @State private var arrivals=0
     @State private var detail=CatalogDetail()
     @Namespace private var plates
     /// The detail opens with a click. Return and Esc wait for nothing.
@@ -72,6 +74,7 @@ struct Library:View {
         guard !CatalogPage.keyed else{return}
         origin=from
         settled=false
+        arrivals+=1
     }
     var body:some View {
         GeometryReader{proxy in
@@ -319,6 +322,8 @@ struct Library:View {
             .onScrollPhaseChange {_,phase in conductor.scroll(phase != .idle)}
             .task(id:key) {
                 conductor.interact()
+            }
+            .task(id:arrivals) {
                 guard !settled else{return}
                 await Task.yield()
                 guard !Task.isCancelled else{return}

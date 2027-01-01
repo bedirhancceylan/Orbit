@@ -12,6 +12,11 @@ enum DeskKeys {
     static func refuse(navigation:Bool,visited:Bool)->Bool {navigation && !visited}
     /// The app in front gets them back. While Orbit itself is there, its own windows share them.
     static func returns(front:Int32?,own:Int32)->Bool {front != nil && front != own}
+    /// The app that comes back if a question on a card brings Orbit itself forward. Somebody who presses a card with a
+    /// window of Orbit in front works there, and no app from an earlier press may come in front of that window.
+    static func former(_ known:Int32?,front:Int32?,own:Int32,window:Bool)->Int32? {
+        returns(front:front,own:own) ? front:window ? nil:known
+    }
     /// A disk that sleeps or a second try answers much later. Somebody who has typed since the press works in another app
     /// by then, so what opens on the card leaves the keys there. Both are seconds that have passed.
     static func late(press:Double,key:Double)->Bool {key<press}

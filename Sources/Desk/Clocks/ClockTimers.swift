@@ -170,8 +170,8 @@ extension ClockTile {
     }
 
     /// Redrawn for the hundredths only while it runs and can be seen.
-    private func running<Face:View>(@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
-        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
+    private func running<Face:View>(frames:Double=Cadence.drift,@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
+        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(frames),paused:!visible || !run.running || tile.isPreview)) {frame in
             face(run.elapsed(instant ?? frame.date))
         }
     }
@@ -179,7 +179,8 @@ extension ClockTile {
     /// One minute with the mark of now on it.
     private func stopwatchRuler(_ arrival:Double)->some View {
         VStack(spacing:8) {
-            running {elapsed in
+            // The hand goes once over the ruler in a minute, less than five points in a second.
+            running(frames:Cadence.sky) {elapsed in
                 let seconds=elapsed.truncatingRemainder(dividingBy:60)
                 StopwatchTicks(run:arrival,reached:elapsed>0 ? Int(seconds):-1).equatable().overlay {stopwatchHand(seconds)}
             }.frame(height:64)
@@ -190,21 +191,17 @@ extension ClockTile {
             }.frame(width:280,height:15).accessibilityHidden(true)
         }
     }
-    /// The middle of a number under its mark. The outer two end with the ruler.
+    /// The middle of a number under its mark. The last one ends with the ruler.
     private static func place(_ mark:Int)->CGFloat {
-        switch mark {
-        case 0:return 4
-        case 60:return 272.5
-        default:return 1+278*CGFloat(mark)/60
-        }
+        mark==60 ? 272.5:4+272*CGFloat(mark)/60
     }
-    /// A thin line with a dot says now, like in every chart. It is painted four points wider, so the dot is whole at both ends.
+    /// A thin line with a dot says now, like in every chart. The marks leave room for half a dot at both ends.
     private func stopwatchHand(_ seconds:Double)->some View {
         Canvas {ctx,size in
-            let x=5+(size.width-10)*seconds/60
+            let x=4+(size.width-8)*seconds/60
             ctx.fill(Path(CGRect(x:x-0.5,y:4,width:1,height:size.height-4)),with:.color(C.white.opacity(0.6)))
             ctx.fill(Path(ellipseIn:CGRect(x:x-4,y:0,width:8,height:8)),with:.color(C.mint))
-        }.padding(.horizontal,-4).accessibilityHidden(true)
+        }.accessibilityHidden(true)
     }
 
     private func lapHistory(_ laps:ClockLaps,_ arrival:Double)->some View {
@@ -643,7 +640,7 @@ private struct StopwatchMarks:View,Animatable {
             for i in 0...60 {
                 let share=CardArrival.share(run,i,of:61)
                 guard share>0 else{continue}
-                let x=1+Double(i)*(size.width-2)/60,main=i%5==0
+                let x=4+Double(i)*(size.width-8)/60,main=i%5==0
                 let height:CGFloat=(main ? 40:20)*share
                 var tick=Path()
                 tick.move(to:CGPoint(x:x,y:size.height-height))

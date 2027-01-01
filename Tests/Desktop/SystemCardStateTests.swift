@@ -169,8 +169,9 @@ final class SystemCardInsetTests: XCTestCase {
     @MainActor func testPowerNamesItsDirectionAndKeepsOneScale() {
         // The words follow the language, the numbers follow this Mac.
         let half = OrbitFormat.current.number(21.5, digits: 1), tenth = OrbitFormat.current.number(0.1, digits: 1)
+        let amounts: [String] = ["+\(half)", "−12", "0", "+<\(tenth)", "−<\(tenth)"]
         CardStateTests.each { _ in
-            XCTAssertEqual([21.5, -12, 0, 0.04, -0.04].map { SensorEnergy.amount($0) }, ["+" + half, "−12", "0", "+<" + tenth, "−<" + tenth])
+            XCTAssertEqual([21.5, -12, 0, 0.04, -0.04].map { SensorEnergy.amount($0) }, amounts)
             XCTAssertEqual(Set([5.0, -5, 0].map { SensorEnergy.direction($0) }).count, 3)
         }
         XCTAssertEqual([0, 21.5, -50, 50.1, 140].map { SensorEnergy.bound($0) }, [50, 50, 50, 100, 150])

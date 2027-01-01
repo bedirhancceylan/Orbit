@@ -201,9 +201,6 @@ struct SystemSegments: View {
     @Binding private var selection: Int
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
-    init(left: String, right: String, second: Binding<Bool>) {
-        self.init([left, right], selection: Binding(get: { second.wrappedValue ? 1 : 0 }, set: { second.wrappedValue = $0 == 1 }))
-    }
     init(_ labels: [String], selection: Binding<Int>) {
         self.labels = labels
         _selection = selection

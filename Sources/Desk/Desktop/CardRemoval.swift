@@ -68,7 +68,10 @@ extension Desktop {
             guard alert.runInFront() == .alertSecondButtonReturn,
                   board.active==profile,token==tile.timer.runID,active==tile.hasOpenGap else{return}
         }
-        _=commitRemoval(tile,everywhere:everywhere,ending:active ? token:nil)
+        let place=panels[tile.id].flatMap{$0.isVisible ? $0.frame:nil}
+        let removed=commitRemoval(tile,everywhere:everywhere,ending:active ? token:nil)
+        // While the desk is arranged, its own bar takes back everything at once.
+        if removed,!everywhere,!arranging,let place {ReturnLine.offer(at:place,on:self)}
     }
 
     /// Persist the proposed board, records and study spans in one file change.
@@ -117,7 +120,7 @@ extension Desktop {
             if tile.panel == .calendar || tile.panel == .shuttle {tile.campus.remove(tile)}
             if tile.panel == .three {MainActor.assumeIsolated {tile.studySession.shutdown()}}
             changes.removeValue(forKey:tile.id)
-            panels.removeValue(forKey:tile.id)?.dispose()
+            panels.removeValue(forKey:tile.id)?.leave()
             tile.desktop=nil
             for i in board.profiles.indices {board.profiles[i].remove(tile.id)}
             board.pinned.remove(tile.id);board.undo=nil;editStart?.remove(tile.id)
@@ -125,6 +128,7 @@ extension Desktop {
         } else {
             if !arranging {board.undo=saved.undo}
             board.current.remove(tile.id)
+            panels.removeValue(forKey:tile.id)?.leave()
         }
         closeCardPanel(for:tile.id)
         if editing?.id==tile.id {editing=nil}

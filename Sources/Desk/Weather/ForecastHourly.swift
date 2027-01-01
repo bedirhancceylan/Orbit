@@ -21,30 +21,7 @@ extension Tile {
     }
 }
 
-/// The place above, the age of the data below. What stands between them belongs to the card.
-struct ForecastFrame<Content:View>:View {
-    static var room:CGFloat {WidgetSize.square.content.height-WidgetSize.buttonHeight-20}
-    let place:String
-    let age:WorkAge
-    var credit:(title:String,url:URL)?
-    var busy=false
-    var open:()->Void={}
-    var refresh:()->Void={}
-    @ViewBuilder let content:()->Content
-    var body:some View {
-        VStack(spacing:0) {
-            WorkHeader(place,role:.label,symbol:"location.fill",tint:WorkInk.ice,
-                       hint:place+" · "+orbitText("Konum ve kaynak","Location and source"),open:open) {
-                WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,busy:busy,action:refresh)
-            }
-            content().frame(width:WidgetSize.square.content.width,height:Self.room,alignment:.top)
-            WorkFooter(age:age,credit:credit)
-        }.frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.height)
-            .padding(WidgetSize.inset)
-    }
-}
-
-/// The hourly weather card from edge to edge. The letters and shapes at its edge stand 20 points from it, so the lines of
+/// The cards of the hours and of the air from edge to edge: the place above, the age of the data below. The letters and shapes at its edge stand 20 points from it, so the lines of
 /// text begin a little earlier.
 struct ForecastSheet<Content:View>:View {
     let place:String
@@ -167,7 +144,7 @@ struct ForecastWeather:View {
     private var rain:String {
         if index>0 {return RainWindow.hour(model.rain(at:index))}
         let window=model.hourlyRain.prefix(model.hours.count)
-        return RainWindow.summary(hours:window.map(\.hour),amounts:window.map(\.mm))
+        return RainWindow.summary(hours:window.map(\.hour),amounts:window.map(\.mm),stale:stale)
     }
     /// With the minus of a number and not with a hyphen.
     static func signed(_ value:Int)->String {value<0 ? "−"+String(-value):String(value)}

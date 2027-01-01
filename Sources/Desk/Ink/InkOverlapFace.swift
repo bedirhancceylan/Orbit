@@ -84,7 +84,7 @@ struct OverlapRibbon: View, Animatable {
                     var to = from + 1
                     while to < range.upperBound, (upper ? day.minutes[to].left : day.minutes[to].right) == open, day.minutes[to].shared == first.shared { to += 1 }
                     if open { bar(from, to, y, tint.opacity(0.34)) }
-                    // Each half grows towards the other one until no gap is left between them.
+                    // The block grows out of the gap between both tracks until it covers them.
                     if open, first.shared, upper { bar(from, to, 17.5 - 12.5 * grown, mint.opacity(Double(grown)), 25 * grown) }
                     from = to
                 }

@@ -30,6 +30,38 @@ import XCTest
         }
     }
 
+    func testTheAirCardKeepsTheSameDistance() throws {
+        for page in AirPage.allCases {
+            let card = ForecastSheet(place: "Ankara", age: WorkAge(date: .now), sources: PlaceSource.links(.weather)) {
+                ForecastAtmosphere(model: ForecastExamples.air, live: true, page: .constant(page))
+            }
+            let box = try CardInk.bounds(card, WidgetSize.square.size)
+            XCTAssertEqual(box.minX, CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertEqual(box.minY, CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertEqual(box.maxX, WidgetSize.width - CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertTrue((298.5...304).contains(box.maxY), "\(page) \(box.maxY)")
+        }
+    }
+
+    /// On the light finish every part of the picture still stands out from the white card.
+    func testTheSkyIsSeenOnALightCard() {
+        func light(_ hex: Int) -> Double {
+            func part(_ shift: Int) -> Double {
+                let value = Double(hex >> shift & 255) / 255
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let red = part(16) * 0.2126, green = part(8) * 0.7152, blue = part(0) * 0.0722
+            return red + green + blue
+        }
+        for code in Self.codes {
+            for night in [false, true] {
+                let parts = SkyScene(code, night: night, light: true).parts
+                XCTAssertEqual(parts.count, SkyScene(code, night: night).parts.count)
+                for part in parts { XCTAssertGreaterThan(1.05 / (light(part.tint) + 0.05), 1.8, String(part.tint, radix: 16)) }
+            }
+        }
+    }
+
     func testTheRainCardKeepsTheSameDistance() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

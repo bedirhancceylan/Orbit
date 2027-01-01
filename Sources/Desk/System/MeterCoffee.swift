@@ -430,6 +430,7 @@ struct MeterCoffee: View {
         }
         .onChange(of:visible) { _, value in wake.setVisible(client,value) }
         .onChange(of:wake.end) { _, _ in duration=false; confirm=false }
+        .onChange(of:active,initial:true) { _, active in if !tile.isPreview { tile.motionAvailable = active } }
         .onDisappear { wake.detach(client) }
     }
 
@@ -437,12 +438,12 @@ struct MeterCoffee: View {
     nonisolated static func ring(_ fraction: Double) -> Double { (min(1, max(0, fraction)) * 120).rounded(.up) / 120 }
 
     private var cup: some View {
-        let left = Self.ring(wake.fraction), rises = active && visible && !reduced && !tile.isPreview
+        let left = Self.ring(wake.fraction), still = reduced || tile.motionPaused, rises = active && visible && !still && !tile.isPreview
         return ZStack {
             GaugeRing(value: left, color: colors.accent, width: 3, track: colors.track)
                 .animation(CardLook.travel(reduced: reduced), value: left)
-            // With less motion the steam is painted, so the state is still to be seen.
-            if let image = active && reduced ? Self.steaming : Self.cup {
+            // With less motion, or with the motion of this card paused, the steam is painted, so the state is still to be seen.
+            if let image = active && still ? Self.steaming : Self.cup {
                 Image(nsImage: image).resizable().frame(width: 84, height: 84)
                     .overlay(alignment: .top) {
                         if rises { CupSteam().frame(width: 84, height: 30).transition(.opacity) }

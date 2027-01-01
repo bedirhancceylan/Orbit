@@ -21,6 +21,8 @@ struct StarField {
     private(set) var small: [Star] = []
     private(set) var medium: [Star] = []
     private(set) var bright: [Star] = []
+    /// Every star that only shines, the brightest first. In this order they come out.
+    private(set) var calm: [Star] = []
     var all: [Star] { bright + medium + small }
 
     init(seed: UInt64 = 73) {
@@ -30,6 +32,7 @@ struct StarField {
         }
         medium = place(24, apart: 22, &dice) { x, y, _ in Star(x: x, y: y, radius: 1.1, light: 0.80) }
         small = place(96, apart: 7, &dice) { x, y, dice in Star(x: x, y: y, radius: 0.7, light: dice.next(0.35...0.70)) }
+        calm = (medium + small).sorted { $0.light > $1.light }
     }
 
     /// Tries places until one is free. The sky has far more room than stars.

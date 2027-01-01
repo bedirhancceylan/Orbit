@@ -89,8 +89,9 @@ private struct ActiveLimitsFace:View {
                 if sample {
                     gauges(reading,at:reading.date)
                 } else {
-                    InkReadings(minimumInterval:1,paused:!visible) { date in
-                        gauges(reading,at:date)
+                    // The limits say their time in minutes. Only the wait for another try counts seconds.
+                    InkReadings(minimumInterval:session.retryAt == nil ? 15:1,paused:!visible) { _ in
+                        gauges(reading,at:.now)
                     }
                 }
             } else {

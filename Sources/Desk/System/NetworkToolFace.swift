@@ -35,23 +35,20 @@ struct NetworkToolFace: View {
         VStack(alignment: .leading, spacing: 0) {
             connection.frame(height: 16)
             address.frame(height: 32).padding(.top, 6)
-            // Around the button, which comes and goes with the history. A card that is seen again does not arrive a second time.
-            Arriving(ready: frame.status != .warming) { run in
-                if interactive && frame.hasHistory {
-                    Button { showing.toggle() } label: { traffic(pair, run).contentShape(Rectangle()) }
-                        .buttonStyle(CardPress()).focused($reading).focusEffectDisabled()
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
-                                .padding(.horizontal, -6).opacity(reading ? 1 : 0).allowsHitTesting(false)
-                        }
-                        .help(NetworkTrafficFace.hint(shown, bits: false, mirrored: false))
-                        .accessibilityLabel(spoken(pair))
-                        .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
-                        .popover(isPresented: $showing) { NetworkTrafficDetail(frame: shown, bits: false, minute: $minute) }
-                        .onDisappear { showing = false }
-                } else {
-                    traffic(pair, run).accessibilityElement(children: .ignore).accessibilityLabel(spoken(pair))
-                }
+            if interactive && frame.hasHistory {
+                Button { showing.toggle() } label: { traffic(pair).contentShape(Rectangle()) }
+                    .buttonStyle(CardPress()).focused($reading).focusEffectDisabled()
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
+                            .padding(.horizontal, -6).opacity(reading ? 1 : 0).allowsHitTesting(false)
+                    }
+                    .help(NetworkTrafficFace.hint(shown, bits: false, mirrored: false))
+                    .accessibilityLabel(spoken(pair))
+                    .accessibilityHint(orbitText("Son 30 veya 60 saniyenin ayrıntılarını göster", "Show details for the last 30 or 60 seconds"))
+                    .popover(isPresented: $showing) { NetworkTrafficDetail(frame: shown, bits: false, minute: $minute) }
+                    .onDisappear { showing = false }
+            } else {
+                traffic(pair).accessibilityElement(children: .ignore).accessibilityLabel(spoken(pair))
             }
         }
         // The card already leaves 16 points around its content.
@@ -108,14 +105,14 @@ struct NetworkToolFace: View {
         AccessibilityNotification.Announcement(orbitText("Kopyalandı", "Copied")).post()
     }
 
-    private func traffic(_ pair: NetworkRatePair, _ run: Double) -> some View {
+    private func traffic(_ pair: NetworkRatePair) -> some View {
         let shown = self.shown
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 rate(pair.down, incoming: true)
                 rate(pair.up, incoming: false)
             }.frame(height: 18)
-            Group {
+            Arriving(ready: frame.status != .warming) { run in
                 if shown.hasHistory {
                     NetworkTraceView(shown: shown, colors: colors, mirrored: false, moving: interactive && !reduced && !still, grown: run > 0)
                 } else { Color.clear }

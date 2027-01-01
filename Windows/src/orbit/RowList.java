@@ -19,7 +19,7 @@ final class RowList extends JPanel {
     private double turned;
     /** Where a row stands on its way. Rows are made anew with every change, only their names stay. */
     private static final class Place{
-        final CardMotion.Track y=new CardMotion.Track(true),light=new CardMotion.Track(false);
+        final CardMotion.Track y=new CardMotion.Track(true,.25),light=new CardMotion.Track(false,.002);
         JComponent row;
         int way;
         boolean moving(long now){return y.moving(now)||light.moving(now);}
@@ -29,6 +29,8 @@ final class RowList extends JPanel {
     private final Map<String,Integer> names=new HashMap<>();
     /** Runs only while a row is on its way. */
     private final Timer clock=new Timer(16,e->step());
+    /** Replaced only by a test that looks at a motion half way. */
+    static java.util.function.LongSupplier time=System::nanoTime;
     private boolean seen,still;
     private int way;
     private Integer from;
@@ -103,7 +105,7 @@ final class RowList extends JPanel {
     boolean moving(){return clock.isRunning();}
     /** Gives every row its new goal. What is still on its way goes on from where it stands. */
     private void settle(){
-        long now=System.nanoTime();boolean moves=seen&&!still&&allowed();
+        long now=time.getAsLong();boolean moves=seen&&!still&&allowed();
         var before=places;places=new LinkedHashMap<>();if(!moves)gone.clear();
         for(int i=0;i<count();i++){
             var row=(JComponent)body.getComponent(2*i);String name=(String)row.getClientProperty(NAME);
@@ -122,7 +124,7 @@ final class RowList extends JPanel {
         if(moves&&(!gone.isEmpty()||places.values().stream().anyMatch(p->p.moving(now))))clock.start();
     }
     private void step(){
-        long now=System.nanoTime();gone.values().removeIf(p->!p.light.moving(now));
+        long now=time.getAsLong();gone.values().removeIf(p->!p.light.moving(now));
         if(!allowed()||gone.isEmpty()&&places.values().stream().noneMatch(p->p.moving(now))){clock.stop();gone.clear();}
         body.repaint();
     }
@@ -138,7 +140,7 @@ final class RowList extends JPanel {
             if(isShowing())seen=true;
             var motion=CardMotion.of(this).frame(filled&&live());
             if(!clock.isRunning()&&!motion.running()){super.paintChildren(original);return;}
-            long now=System.nanoTime();double last=0;var view=getVisibleRect();
+            long now=time.getAsLong();double last=0;var view=getVisibleRect();
             for(var place:gone.values()){
                 double light=place.light.at(now);last=Math.max(last,light);
                 // A page that turns is gone sooner, so two of them are never read at once.

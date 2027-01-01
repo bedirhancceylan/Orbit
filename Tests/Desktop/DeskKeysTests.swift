@@ -29,6 +29,11 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.returns(front:8,own:8),"The catalog of Orbit is in front")
         XCTAssertFalse(DeskKeys.returns(front:nil,own:8))
     }
+    func testTheFormerAppIsForgottenOnceSomebodyWorksInOrbit() {
+        for window in [false,true] {XCTAssertEqual(DeskKeys.former(7,front:9,own:8,window:window),9,"The catalog may lie behind it")}
+        XCTAssertEqual(DeskKeys.former(7,front:8,own:8,window:false),7,"A question has brought Orbit forward")
+        XCTAssertNil(DeskKeys.former(7,front:8,own:8,window:true),"The catalog is in front")
+    }
     func testWhatOpensLateLeavesTheKeysToSomebodyWhoTypes() {
         XCTAssertFalse(DeskKeys.late(press:0.1,key:4),"The press on the card came last")
         XCTAssertTrue(DeskKeys.late(press:8,key:0.5),"Somebody types in another app by now")
@@ -341,6 +346,31 @@ final class DeskKeysTests:XCTestCase {
             RunLoop.main.run(until:Date()+0.4)
             XCTAssertEqual(forward,[-7])
             XCTAssertEqual(returned,0,"No other app is in front that could take them")
+        }
+    }
+    /// Somebody works in the catalog and presses a card. The app from an earlier press came in front of the catalog then.
+    @MainActor func testNoAppFromAnEarlierPressComesInFrontOfTheCatalog() throws {
+        let own=ProcessInfo.processInfo.processIdentifier
+        try card(navigation:false,front:-7) {first,_ in
+            try click(first)
+            let catalog=NSWindow(contentRect:CGRect(x:40,y:40,width:200,height:120),styleMask:[.titled],backing:.buffered,defer:false)
+            catalog.isReleasedWhenClosed=false
+            catalog.orderFront(nil)
+            defer {catalog.close()}
+            XCTAssertTrue(DeskQuestion.windowsOpen)
+            DeskPanel.front={own}
+            try popover(on:first).close()
+            RunLoop.main.run(until:Date()+0.5)
+            XCTAssertEqual(forward,[])
+        }
+        try card(navigation:false,front:-7) {first,_ in
+            try click(first)
+            DeskPanel.front={-9}
+            DeskPanel.anotherAppCame()
+            DeskPanel.front={own}
+            try popover(on:first).close()
+            RunLoop.main.run(until:Date()+0.5)
+            XCTAssertEqual(forward,[],"Somebody has used a third app since")
         }
     }
     /// Somebody quits with two versions of the desk and goes back to choose one: the catalog has to be in front.
