@@ -14,22 +14,30 @@ import static orbit.Tools.*;
 final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
-    private final RowList rows=new RowList(35,5);
-    private final JLabel month=text("",13,faint),total=result("",30,CardStyle.GOLD),status=text("",12,faint);
+    private final RowList rows=new RowList(31,3);
+    private final JLabel month=text("",14,white),total=result("",30,CardStyle.GOLD),status=text("",12,faint);
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
-    private YearMonth selected;
-    private String lastId;
-    /** The purchase that was taken away last, its token and its place, until something else changes. */
-    private String gone,goneId;
-    private int place;
+    private final JButton before=arrow("Önceki","Önceki ay",-1),after=arrow("Sonraki","Sonraki ay",1);
+    private final JButton back=today("Bu ay","Bu aya dön",()->{amount.requestFocusInWindow();choose(null);});
+    /** The month of the calendar and the one on the card. They differ only while an earlier one is chosen. */
+    private YearMonth present,selected;
+    /** The last change of a month: the token of a new purchase, or one that was taken away with its token and its place. */
+    private record Change(String added,String gone,String goneId,int place){}
+    /** Each month keeps its own, so looking at another one in between takes no way back. */
+    private final Map<YearMonth,Change> last=new HashMap<>();
     private boolean confirmMonth,unsaved,readable;
     private Locale editing=Ui.format();
     Spending(Card card,Supplier<YearMonth> clock){
-        this.card=card;this.clock=clock;selected=clock.get();
-        // The sum leads. A purchase is one line, like the rows below it.
+        this.card=card;this.clock=clock;selected=present=clock.get();
+        // The sum leads. A purchase is one line, like the rows below it. Month, sum and line keep their
+        // place, whatever month is shown, and the foot keeps the height of its button.
+        var arrows=panel(new GridLayout(1,2));arrows.add(before);arrows.add(after);
+        var ways=panel(new BorderLayout(4,0));ways.add(back);ways.add(arrows,BorderLayout.EAST);
         var head=panel(new BorderLayout());
-        head.add(month,BorderLayout.NORTH);head.add(total);
+        head.add(row(month,ways),BorderLayout.NORTH);head.add(total);
+        total.setPreferredSize(new Dimension(10,total.getFontMetrics(font(30)).getHeight()));
+        status.setPreferredSize(new Dimension(10,undo.getPreferredSize().height));
         var line=panel(new BorderLayout(6,0));line.setBorder(BorderFactory.createEmptyBorder(8,0,0,0));
         amount.setFont(font(15));amount.setPreferredSize(new Dimension(92,36));
         line.add(amount,BorderLayout.WEST);line.add(note);line.add(save,BorderLayout.EAST);
@@ -46,6 +54,19 @@ final class Spending {
         Ui.on(card,()->{if(amount.getText().isBlank())editing=Ui.format();refresh();});
         refresh();card.tick(15000,this::roll);
     }
+    private JButton arrow(String glyph,String tip,int months){
+        var b=small(glyph,tip,()->choose(selected.plusMonths(months)));b.setForeground(white);b.setPreferredSize(new Dimension(28,28));return b;
+    }
+    private boolean earlier(){return !selected.equals(present);}
+    /** Another month is only looked at. What is written there from now on belongs to it, no month to come is ever shown.
+     * Null is the present one, which can have begun a moment ago. */
+    private void choose(YearMonth wanted){
+        if(card.preview||card.closed())return;
+        roll();selected=wanted==null||wanted.isAfter(present)?present:wanted;confirmMonth=false;
+        // An arrow that comes to rest hands the keyboard to the other one.
+        if(!earlier()&&after.isFocusOwner())before.requestFocusInWindow();
+        rows.show(0);refresh();
+    }
     private String prefix(){return "m."+selected+".";}
     private int count(){return Math.max(0,Math.min(500,card.number(prefix()+"size",0)));}
     private String key(int i){return prefix()+i;}
@@ -56,10 +77,12 @@ final class Spending {
         card.onWrite(ok->{unsaved=!ok;say();});
         card.put(prefix()+"size",""+n);refresh();
     }
+    /** A new month comes by itself, unless an earlier one is chosen. */
     private void roll(){
-        if(clock.get().equals(selected))return;
-        selected=clock.get();lastId=gone=null;
-        confirmMonth=!amount.getText().isBlank()||!note.getText().isBlank();
+        var now=clock.get();
+        if(now.equals(present))return;
+        boolean follow=!earlier()||selected.isAfter(now);present=now;
+        if(follow){selected=now;confirmMonth=!amount.getText().isBlank()||!note.getText().isBlank();}
         refresh();
     }
     void add(){
@@ -71,7 +94,7 @@ final class Spending {
             return;
         }
         int n=count();
-        if(n>=500){setStatus(Ui.t("Bu ay 500 kayıt var"),coral);return;}
+        if(n>=500){setStatus(Ui.t("Bir aya en çok 500 kayıt eklenir"),coral);return;}
         BigDecimal value;
         try{
             value=Expressions.number(amount.getText(),editing);
@@ -83,25 +106,25 @@ final class Spending {
         String description=note.getText().strip();
         if(description.length()>2048){setStatus(Ui.t("Açıklama çok uzun"),coral);note.requestFocusInWindow();return;}
         card.data.setProperty(key(n),value.toPlainString()+" "+description);
-        lastId=UUID.randomUUID().toString();gone=null;
-        card.data.setProperty(token(n),lastId);
+        String id=UUID.randomUUID().toString();last.put(selected,new Change(id,null,null,0));
+        card.data.setProperty(token(n),id);
         amount.setText("");note.setText("");editing=Ui.format();
         size(n+1);amount.requestFocusInWindow();
     }
     /** Takes back the last change: a removed purchase returns to its place, a new one goes. */
     private void undo(){
         roll();
-        if(gone!=null){restore();return;}
-        if(lastId==null)return;
-        for(int i=0;i<count();i++)if(lastId.equals(card.get(token(i),""))){remove(i);return;}
+        var change=last.get(selected);if(change==null)return;
+        if(change.gone!=null){restore(change);return;}
+        for(int i=0;i<count();i++)if(change.added.equals(card.get(token(i),""))){amount.requestFocusInWindow();remove(i,null);return;}
     }
-    private void restore(){
-        int n=count(),at=Math.min(place,n);
+    private void restore(Change change){
+        int n=count(),at=Math.min(change.place,n);
         if(card.preview||card.closed()||n>=500)return;
         for(int j=n;j>at;j--)move(j-1,j);
-        card.data.setProperty(key(at),gone);
-        if(goneId==null)card.data.remove(token(at));else card.data.setProperty(token(at),goneId);
-        gone=null;size(n+1);
+        card.data.setProperty(key(at),change.gone);
+        if(change.goneId==null)card.data.remove(token(at));else card.data.setProperty(token(at),change.goneId);
+        last.remove(selected);size(n+1);
         if(rows.row(at) instanceof JPanel line)line.getComponent(1).requestFocusInWindow();
     }
     /** A row without a token stays one, wherever it goes. */
@@ -110,11 +133,11 @@ final class Spending {
         if(card.data.containsKey(token(from)))card.data.setProperty(token(to),card.get(token(from),""));
         else card.data.remove(token(to));
     }
-    private void remove(int i){
+    private void remove(int i,Change change){
         if(card.preview||card.closed())return;
         int n=count();
         if(i<0||i>=n)return;
-        lastId=null;
+        if(change==null)last.remove(selected);else last.put(selected,change);
         for(int j=i;j<n-1;j++)move(j+1,j);
         card.data.remove(key(n-1));card.data.remove(token(n-1));
         size(n-1);
@@ -143,22 +166,25 @@ final class Spending {
             JButton remove=small("Kaldır","Listeden kaldır",()->{
                 roll();
                 if(!displayed.equals(selected)||!item.equals(card.get(key(i),""))||card.preview||card.closed())return;
-                gone=item;goneId=card.data.getProperty(token(i));place=i;remove(i);undo.requestFocusInWindow();
+                remove(i,new Change(null,item,card.data.getProperty(token(i)),i));undo.requestFocusInWindow();
             });
             rows.append(row(row(label,price),remove),i);
         }
-        if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
-        undo.setVisible(lastId!=null||gone!=null);
+        if(count()==0)rows.empty("Finans",earlier()?"Harcama kaydı yok":"Bu ay henüz harcama yok",earlier()?"Yazdığın harcama gösterilen aya eklenir.":"Tutarı yaz ve ekle.");
+        undo.setVisible(last.containsKey(selected));
         String all=readable?currency(sum):"—";
         int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>280)size--;
         total.setFont(font(size));total.setText(all);month.setText(selected.format(Ui.pattern("LLLL uuuu")));
+        after.setEnabled(earlier());after.setForeground(earlier()?white:new Color(0x495162));back.setVisible(earlier());
+        // The month is said with everything that belongs to it.
+        for(var part:new JComponent[]{before,after,amount,note,save,undo})part.getAccessibleContext().setAccessibleDescription(month.getText());
         say();rows.show(scroll);card.revalidate();card.repaint();
     }
     private void say(){
         if(!readable)setStatus(Ui.t("Bazı kayıtlar okunamadı"),coral);
         else if(unsaved)setStatus(Ui.t("Kaydedilemedi"),coral);
         else if(confirmMonth)setStatus(Ui.t("Ay değişti"),CardStyle.GOLD);
-        else if(gone!=null)setStatus(Ui.t("Listeden kaldırıldı."),faint);
+        else if(last.containsKey(selected)&&last.get(selected).gone!=null)setStatus(Ui.t("Listeden kaldırıldı."),faint);
         else setStatus(count()==0?" ":count()+Ui.t(" kayıt"),faint);
     }
 }

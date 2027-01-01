@@ -104,6 +104,8 @@ public final class MediaTest {
         check(MediaCard.action(152,83)==4 && MediaCard.action(201,46)==0);
         check(MediaCard.fraction(147)==0 && MediaCard.fraction(330)==1000000 && Math.abs(MediaCard.fraction(226)-500000)<3000);
         check(MediaCard.mmss(91500).equals("1:31"));
+        for(long position:new long[]{0,1,61_000,61_004,61_999,179_999,180_400,181_000})
+            check(Math.min(180,position/1000)*1000+MediaCard.remaining(position,180_400)==180_000);
         check(MediaCard.readLine(new ByteArrayInputStream("idle\r\n".getBytes(StandardCharsets.US_ASCII))).equals("idle"));
         for (String invalid:new String[]{"","error","ok|",meta.replace("1200","NaN"),meta.replace("1|1","0|2")}) {
             try {MediaCard.parse(invalid,null);throw new AssertionError();} catch(IOException expected) {checks++;}

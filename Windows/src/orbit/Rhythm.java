@@ -38,10 +38,12 @@ final class Rhythm {
     enum Status { READY, EMPTY, UNREADABLE, LOCKED }
     /** What a week adds up to. Days before the first record are not counted as days without work. */
     record Total(long net,long average){}
-    /** Seven days in a row. The present day can lie outside of them. */
-    record Week(Status status,ZoneId zone,LocalDate now,List<Day> days,StudyTopics.Palette colors){
-        Week(Status status,ZoneId zone,LocalDate now,List<Day> days){
-            this(status,zone,now,days,new StudyTopics.Palette(days.stream().flatMap(d->d.spans().stream()).toList()));
+    /** Seven days in a row. The present day can lie outside of them. The first record began on a day of its own,
+     * which is null as long as there is none. */
+    record Week(Status status,ZoneId zone,LocalDate now,LocalDate first,List<Day> days,StudyTopics.Palette colors){
+        Week(Status status,ZoneId zone,LocalDate now,List<Day> days){this(status,zone,now,null,days);}
+        Week(Status status,ZoneId zone,LocalDate now,LocalDate first,List<Day> days){
+            this(status,zone,now,first,days,new StudyTopics.Palette(days.stream().flatMap(d->d.spans().stream()).toList()));
         }
         /** Null for a day outside of this week. */
         Day day(LocalDate date){
@@ -49,6 +51,8 @@ final class Rhythm {
             return null;
         }
         Day today(){return day(now);}
+        /** Whether the week before has anything to show. There is nothing to find before the one with the first record. */
+        boolean earlier(){return first!=null&&!days.isEmpty()&&first.isBefore(days.get(0).date());}
         boolean coming(Day day){return day.date().isAfter(now);}
         /** The same figures for one topic. Null stands for everything. The average is negative without a day to count. */
         Total total(String id){
@@ -76,7 +80,8 @@ final class Rhythm {
             days.add(cut(date,!date.isAfter(today)&&(earliest<end||date.equals(today)),start,end,entries));
             start=next;
         }
-        return new Week(earliest<now?Status.READY:Status.EMPTY,zone,today,List.copyOf(days),history.palette(live,now));
+        LocalDate began=earliest<now?Instant.ofEpochMilli(earliest).atZone(zone).toLocalDate():null;
+        return new Week(began==null?Status.EMPTY:Status.READY,zone,today,began,List.copyOf(days),history.palette(live,now));
     }
     static LocalDate opening(LocalDate day,DayOfWeek first){return day.with(TemporalAdjusters.previousOrSame(first));}
     /** One hour of the clock on the wall. A day with a clock change has 23 or 25 of them. */

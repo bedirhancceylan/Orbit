@@ -66,7 +66,13 @@ public final class DesktopSmoke {
     }
     /** The chart of the study card is one stop of the keyboard, and only a change moves it. */
     private static void study() throws Exception {
-        var card=tile("rhythm");var chart=RhythmTest.find(card.surface(),"plot");var today=java.time.LocalDate.now();
+        // With one week before this one both arrows come to rest in turn. Each hands the keyboard to the other one.
+        long now=System.currentTimeMillis(),week=7*86_400_000L;TimeCards.history().save(new TimeHistory.Entry("recent",now-week-600_000,now-week,""));
+        var card=tile("rhythm");String[][] ends={{"Önceki hafta","Sonraki hafta"},{"Sonraki hafta","Önceki hafta"}};
+        for(var way:ends){press(card,way[0],0);keyboard(card,at->way[1].equals(named(at)),"The other arrow after "+way[0]);}
+        // The first record lies four weeks back, there is no way beyond it.
+        TimeCards.history().save(new TimeHistory.Entry("first",now-4*week-600_000,now-4*week,""));
+        var chart=RhythmTest.find(card.surface(),"plot");var today=java.time.LocalDate.now();
         java.util.function.IntFunction<java.util.function.Predicate<Component>> day=back->
             at->at.getName()!=null&&at.getName().startsWith("day")&&named(at).startsWith(Ui.date(today.minusDays(back)))&&named(at).endsWith(Ui.t(", seçili"));
         step(()->all(chart,JButton.class).stream().filter(Component::isFocusable).findFirst().orElseThrow().requestFocusInWindow());
@@ -79,6 +85,11 @@ public final class DesktopSmoke {
         }
         step(()->check(all(chart,JButton.class).stream().filter(Component::isFocusable).count()==1,"More than one stop in the chart"));
         press(card,"Önceki hafta",0);keyboard(card,at->"Önceki hafta".equals(named(at)),"The arrow after a press");
+        for(var way:ends){
+            while(button(card,way[0]).isEnabled())press(card,way[0],0);
+            keyboard(card,at->way[1].equals(named(at)),"The end of "+way[0]);
+        }
+        press(card,"Önceki hafta",0);
         Thread.sleep(400);step(()->check(!moving(card.surface()),"A resting card moves"));
         step(()->{button(card,"Saatler").doClick(0);check(moving(card.surface()),"Another view comes without a motion");});
         step(()->{
@@ -86,6 +97,28 @@ public final class DesktopSmoke {
             try{button(card,"Hafta").doClick(0);button(card,"Bugüne dön").doClick(0);check(!moving(card.surface()),"Motion although it is reduced");}
             finally{Ink.reduced=false;}
         });
+    }
+    /** The page with the laps covers the card. The time in its head runs like the card did, and rests with the watch. */
+    private static void laps() throws Exception {
+        var watch=tile("stopwatch","time.carried","61000","time.laps","30000,60000");var view=(JComponent)watch.view();
+        var drawn=new int[1];var usual=RepaintManager.currentManager(view);
+        step(()->{
+            // Only one clock runs at a time.
+            TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();});
+            RepaintManager.setCurrentManager(new RepaintManager(){
+                @Override public void addDirtyRegion(JComponent part,int x,int y,int w,int h){if(part.getClass().getSimpleName().equals("Total"))drawn[0]++;super.addDirtyRegion(part,x,y,w,h);}
+            });
+            TimeCards.resumeRecovered(view);InteractionTest.click(view,157*view.getWidth()/320,132*view.getHeight()/168);
+        });
+        try{
+            keyboard(watch,at->at==button(watch,"Kapat"),"The laps");
+            int[] seen=new int[1];step(()->seen[0]=drawn[0]);Thread.sleep(600);
+            step(()->check(drawn[0]-seen[0]>12,"The time above the laps moved "+(drawn[0]-seen[0])+" times in 600 ms"));
+            step(()->TimeCards.pauseRunning(view));Thread.sleep(100);step(()->seen[0]=drawn[0]);Thread.sleep(300);
+            step(()->check(drawn[0]==seen[0],"A watch that stands still is drawn again"));
+            step(()->button(watch,"Kapat").doClick(0));step(()->check(view.isVisible()&&!CardSheet.open(watch.surface()),"The card does not come back"));
+        }finally{step(()->RepaintManager.setCurrentManager(usual));}
+        step(()->watch.window().setVisible(false));
     }
     /** What only a real window can show: the keyboard, long lists and pages that lie above a card. */
     private static void pages() throws Exception {
@@ -156,6 +189,14 @@ public final class DesktopSmoke {
             check(path.length>0&&((JPopupMenu)path[0]).getComponentCount()==2,"Files and folders");MenuSelectionManager.defaultManager().clearSelectedPath();
         });
 
+        laps();
+        // An arrow that comes to rest and a way back that goes hand the keyboard on.
+        var costs=tile("budget");press(costs,"Önceki ay",0);keyboard(costs,at->at==button(costs,"Önceki ay"),"The month before");
+        press(costs,"Sonraki ay",0);keyboard(costs,at->at==button(costs,"Önceki ay"),"The last arrow");
+        press(costs,"Önceki ay",0);press(costs,"Bu aya dön",0);keyboard(costs,at->at==all(costs.view(),JTextField.class).get(0),"Back to this month");
+        // A second press after the undo of a purchase must not turn the month.
+        step(()->all(costs.view(),JTextField.class).get(0).setText("5"));press(costs,"Ekle",0);press(costs,"Geri al",0);
+        keyboard(costs,at->at==all(costs.view(),JTextField.class).get(0),"The line of a purchase");
         var watch=tile("stopwatch");step(()->CardSheet.show(watch.surface(),"Tur süreleri",new JLabel()));
         remove(watch);step(()->check(CardSheet.waiting(watch.view()),"No question above an open page"));
         // A press at the place of the entry that was chosen just before does not answer.

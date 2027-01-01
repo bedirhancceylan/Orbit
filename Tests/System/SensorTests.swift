@@ -264,6 +264,26 @@ extension SensorTests {
         XCTAssertFalse(audio.changeVolume(-0.1))
     }
 
+    /// The first answer is what macOS 26 prints on a Mac where no backup disk was ever chosen.
+    func testAMacWithoutABackupDiskSaysSo() {
+        func list(_ inside: String) -> String {
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict>\(inside)</dict></plist>
+            """
+        }
+        XCTAssertEqual(SystemReadings.unset(list("")), true)
+        XCTAssertEqual(SystemReadings.unset(list("<key>Destinations</key><array/>")), true)
+        XCTAssertEqual(SystemReadings.unset(list("<key>Destinations</key><array><dict><key>Name</key><string>Yedek</string></dict></array>")), false)
+        XCTAssertNil(SystemReadings.unset(list("<key>Other</key><string>1</string>")), "An answer we do not know is no proof")
+        XCTAssertNil(SystemReadings.unset("tmutil: not allowed"))
+        XCTAssertNil(SystemReadings.unset(nil))
+        var backup = SystemReadings.Backup()
+        XCTAssertEqual(SensorBackup.missing(backup), orbitText("Yedek tarihi alınamadı", "Backup date unavailable"))
+        backup.unset = true
+        XCTAssertEqual(SensorBackup.missing(backup), orbitText("Yedek diski seçilmemiş", "No backup disk chosen"))
+    }
     func testBackupNeverAdvancesWhenStatusIsMissing() {
         let running = SystemReadings.backup(status: "Backup session status: { Running = 1; Percent = 0.63; }", timestamp: nil)
         XCTAssertTrue(running.running == true)

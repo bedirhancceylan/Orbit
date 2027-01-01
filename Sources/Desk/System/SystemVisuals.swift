@@ -80,7 +80,7 @@ private struct ReadingChange<Value: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contentTransition(reduced || !numbers ? .identity : .number)
-            .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+            .animation(reduced ? nil : .brief(0.18), value: value)
     }
 }
 
@@ -134,17 +134,23 @@ struct SystemBar: View {
     var instant = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.cardIsLive) private var live
+    private var layered: Bool { live && !instant && !reduced }
     var body: some View {
         GeometryReader { size in
-            ZStack(alignment: .leading) {
-                Capsule().fill(SystemPalette(scheme).plate)
-                if let value, value.isFinite {
-                    Capsule().fill(color).frame(width: size.size.width * min(1, max(0, value)))
-                }
-            }.clipShape(Capsule())
+            if layered {
+                ReadingBars(shares: [value.flatMap { $0.isFinite ? $0 : nil }], colors: [color], plate: SystemPalette(scheme).plate, duration: 0.16)
+            } else {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(SystemPalette(scheme).plate)
+                    if let value, value.isFinite {
+                        Capsule().fill(color).frame(width: size.size.width * min(1, max(0, value)))
+                    }
+                }.clipShape(Capsule())
+            }
         }
         .frame(height: height)
-        .animation(instant || reduced ? nil : .easeOut(duration: 0.16), value: value)
+        .animation(instant || reduced || layered ? nil : .brief(0.16), value: value)
         .accessibilityHidden(true)
     }
 }
@@ -164,7 +170,7 @@ struct SystemDial: View {
                     .rotationEffect(.degrees(-90))
             }
         }
-        .animation(reduced ? nil : .easeOut(duration: 0.18), value: value)
+        .animation(reduced ? nil : .brief(0.18), value: value)
         .accessibilityHidden(true)
     }
 }
@@ -253,7 +259,7 @@ struct SystemHistory: View {
         let edge = timeline.edge(for: key)
         SystemTrace(timeline: timeline, key: key, tint: tint, scale: scale, centered: centered,
                     edge: edge, time: edge.now)
-            .animation(reduced || edge.previous == nil ? nil : .easeOut(duration: 0.18), value: edge.now)
+            .animation(reduced || edge.previous == nil ? nil : .brief(0.18), value: edge.now)
     }
 }
 

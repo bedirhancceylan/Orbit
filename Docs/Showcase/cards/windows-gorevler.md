@@ -6,7 +6,7 @@
 
 *Örnek veriler · [Önizleme ve test kapsamı](../../Validation.md)*
 
-Bir iş ekle ve bitirdiğinde işaretle. Listen bu bilgisayarda saklanır. O iş için süre tutmak istersen **Ders Odak** kartına konuyu kendin yaz. Windows’ta görev listesinden doğrudan odak turu başlamaz.
+Bir iş ekle ve bitirdiğinde işaretle. Listen bu bilgisayarda saklanır. O iş için süre tutmak istersen yanındaki **Odaklan**’ı seç. [Görevden odak turu başlatma](../WindowsKartlari.md#görevden-odak-turu-başlatma)
 
 [Windows kartları](../../../Windows/README.md)
 

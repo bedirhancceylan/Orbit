@@ -122,7 +122,7 @@ struct InkAssignmentView:View {
                     }
                 }.lineLimit(1).minimumScaleFactor(0.82).frame(maxWidth:.infinity,alignment:.leading)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityHint(event.navigationHint)
+            }.buttonStyle(.plain).help(event.help).accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
             Spacer(minLength:0)
             HStack {
                 CampusTaskButton(tile:tile,event:assignment)
@@ -192,7 +192,7 @@ struct InkEventView:View {
                         }.font(.system(size:15,weight:.medium))
                     }.frame(width:278,height:130)
                 }.lineLimit(1).minimumScaleFactor(0.66).contentShape(Rectangle())
-            }.accessibilityHint(event.navigationHint)
+            }.help(event.help).accessibilityValue(event.origin ?? "").accessibilityHint(event.navigationHint)
             Button {action(.configure)} label:{
                 Image(systemName:event.denied || event.partial ? "exclamationmark.triangle.fill":"plus.circle")
                     .foregroundStyle(event.denied || event.partial ? gold:C.gray).frame(width:36,height:36).contentShape(Rectangle())

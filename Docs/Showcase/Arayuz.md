@@ -14,7 +14,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 | Süre | Konu |
 | :---: | :---: |
-| <img src="assets/next/windows-ayarlar.webp" width="368" alt="Süre ve mola ayarları"> | <img src="assets/next/windows-etiket.webp" width="368" alt="Konu alanı ve otomatik geçiş"> |
+| <img src="assets/next/windows-ayarlar.webp" width="368" alt="Süre sayfasında odak, mola ve uzun mola seçenekleri, 25:00 ve bitiş saati 14:30"> | <img src="assets/next/windows-etiket.webp" width="368" alt="Konu sayfasında CS 301 yazılı alan ve Konusuz düğmesi"> |
 
 *Windows · Örnek verilerle üretilen kart içi ayarlar*
 

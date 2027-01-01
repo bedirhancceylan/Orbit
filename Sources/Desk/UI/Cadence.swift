@@ -8,8 +8,20 @@ enum Cadence {
     static let drift = 30.0
     /// Water, animals and other scenes.
     static let scene = 30.0
+    /// Clouds need fewer frames than legs.
+    static let sky = 15.0
 
-    static func interval(_ frames: Double, saving: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> TimeInterval {
+    /// Frames for something that moves this many points of the display in a second. From one to
+    /// the next it moves half a point at most, one pixel of a Retina display, which is too little
+    /// to be seen as a step. There are only two paces and one is half of the other, so the frames
+    /// of several cards can fall together and the Mac draws the desktop once for all of them.
+    static func pace(_ speed: Double) -> Double { abs(speed) <= sky / 2 ? sky : scene }
+
+    /// A test switches the mode of the Mac with this.
+    static var held: Bool?
+    static var saving: Bool { held ?? ProcessInfo.processInfo.isLowPowerModeEnabled }
+
+    static func interval(_ frames: Double, saving: Bool = Cadence.saving) -> TimeInterval {
         1 / (saving ? frames / 2 : frames)
     }
 }

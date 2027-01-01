@@ -4,6 +4,7 @@ struct PersonalDayPanel: View {
     @ObservedObject var tile: Tile
     let date: PersonalDateModel
     let reduced: Bool
+    var seen = false, paused = false
     @State private var detail = false
 
     private var zoneValue: String {
@@ -15,7 +16,7 @@ struct PersonalDayPanel: View {
     }
 
     var body: some View {
-        PersonalDayFace(date: date, reduced: reduced, interactive: !tile.isPreview)
+        PersonalDayFace(date: date, reduced: reduced, interactive: !tile.isPreview, seen: seen, paused: paused)
             .overlay(alignment:.top) {
                 if !tile.isPreview {
                     Button { detail = true } label: {

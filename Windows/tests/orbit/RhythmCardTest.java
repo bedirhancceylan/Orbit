@@ -31,6 +31,8 @@ public final class RhythmCardTest {
         log(history,DAY.minusDays(2),8,0,695,"Diferansiyel denklemler ve uygulamaları");log(history,DAY,9,0,35,"CS 310");
         return history;
     }
+    /** The same with one hour of work in December, a week without any after it and another one before today's two. */
+    private static TimeHistory longer(){var history=weeks();log(history,DAY.minusDays(25),9,0,60,"CS 301");return history;}
     private record Shown(Cards.Surface shell,Tools.Card host,RhythmCard view){
         static Shown of(TimeHistory history,int goal,long now){
             var host=new Tools.Card("rhythm",new Properties(),()->{throw new AssertionError("unexpected write");},false);
@@ -104,9 +106,9 @@ public final class RhythmCardTest {
     /** Whatever day or week is chosen, every control and every line of text stays in its place. */
     private static void still(){
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
-            Ui.activate(mode);var card=Shown.of(weeks(),120,at(DAY,14,0));
+            Ui.activate(mode);var card=Shown.of(longer(),120,at(DAY,14,0));
             Map<String,Rectangle> places=new TreeMap<>();
-            for(int week=0;week<3;week++,card.press("before"))for(int i=0;i<7;i++){
+            for(int week=0;week<4;week++){if(week>0)card.press("before");for(int i=0;i<7;i++){
                 card.press("day"+i);
                 for(String name:List.of("edit","net","detail","before","after","span","views","week","hours","plot","total","topics","menu","hint")){
                     var bounds=card.part(name).getBounds();var old=places.putIfAbsent(name,bounds);
@@ -114,10 +116,34 @@ public final class RhythmCardTest {
                 }
                 var pill=card.part("today");
                 if(pill.isVisible())check(pill.getX()+pill.getWidth()<=card.part("edit").getX()&&pill.getX()>=card.part("date").getX()+card.part("date").getPreferredSize().width,"room for the way back, "+mode);
-            }
+            }}
+            check(!card.part("before").isEnabled(),"the week of the first record, "+mode);
             card.host.dispose();
         }
         Ui.activate(Ui.Mode.TR);
+    }
+    /** One can go back as far as there are records, and no further. */
+    private static void first(){
+        var card=Shown.of(longer(),90,at(DAY,14,0));
+        for(String span:List.of("21 – 27 Ara","14 – 20 Ara","7 – 13 Ara")){
+            card.press("before");same(span,card.says("span"),"week by week");check(card.view.getComponentCount()>0&&card.part("total").isVisible()==!span.startsWith("14"),"an empty week says so once "+span);
+        }
+        check(!card.part("before").isEnabled(),"the week of the first record");card.press("day0");same("1 sa",card.says("net"),"the first record");card.key("LEFT");same("7 Ara Pzt",card.says("date"),"ends there");
+        card.press("after");check(card.part("before").isEnabled(),"and back is open again");card.host.dispose();
+        // On the first day there is no week before, and neither without any record.
+        var one=history();log(one,DAY,9,0,35,"CS 310");
+        for(var history:List.of(one,history())){
+            card=Shown.of(history,0,at(DAY,14,0));check(!card.part("before").isEnabled()&&!card.part("after").isEnabled(),"one week only");
+            card.key("HOME");card.key("LEFT");same("28 Ara – 3 Oca",card.says("span"),"and the keys stay in it");same("Bu günden kayıt yok",card.says("detail"),"nobody knows these days");card.host.dispose();
+        }
+        // The round that runs for the first time began yesterday. It is a record like any other.
+        var sunday=history();log(sunday,LocalDate.of(2026,12,27),23,50,20,"");
+        card=Shown.of(sunday,0,at(LocalDate.of(2026,12,28),14,0));check(card.part("before").isEnabled(),"ten minutes before midnight");
+        card.press("before");same("10 dk",card.part("day6").getAccessibleContext().getAccessibleName().split(", ")[1],"belong to the week before");card.host.dispose();
+        // The same answer from every week, and none from a record that is still to come.
+        var week=Rhythm.week(longer(),List.of(),Z,at(DAY,14,0),false,null,DayOfWeek.MONDAY);same(DAY.minusDays(25),week.first(),"the day of the first record");
+        for(int back:new int[]{7,14,21,25})same(week.first(),Rhythm.week(longer(),List.of(),Z,at(DAY,14,0),false,DAY.minusDays(back),DayOfWeek.MONDAY).first(),"seen from "+back+" days before");
+        var wrong=Rhythm.week(one,List.of(),Z,at(DAY.minusDays(3),14,0),false,null,DayOfWeek.MONDAY);check(wrong.first()==null&&!wrong.earlier(),"a clock that was set back");
     }
     private static void walking(){
         var card=Shown.of(weeks(),0,at(DAY,14,0));
@@ -133,12 +159,14 @@ public final class RhythmCardTest {
         card.press("before");same("27 Ara Paz",card.says("date"),"the same weekday");card.press("after");same("Bugün · 1 Oca Cum",card.says("date"),"a week ahead ends today");
         card.press("day0");card.press("before");same("21 Ara Pzt",card.says("date"),"week before");same("Bu günden kayıt yok",card.says("detail"),"before the first record");
         check(card.part("day0").getAccessibleContext().getAccessibleName().contains("Kayıt yok"),"in words too");
-        card.press("before");check(!card.part("total").isVisible(),"an empty week says so once");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
+        check(!card.part("before").isEnabled()&&card.part("after").isEnabled(),"nothing before the first record");
+        card.key("LEFT");same("21 Ara Pzt",card.says("date"),"the keys end there too");same("21 – 27 Ara",card.says("span"),"on its week");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
         int stops=0;for(int i=0;i<7;i++)if(card.part("day"+i).isFocusable())stops++;same(1,stops,"one Tab for the whole chart");
         check(card.part("day4").getAccessibleContext().getAccessibleName().endsWith("seçili")&&card.part("week").getAccessibleContext().getAccessibleName().equals("Hafta, seçili"),"what is chosen, in words");
         card.press("hours");check(card.part("hours").getAccessibleContext().getAccessibleName().equals("Saatler, seçili")&&!card.part("day0").isShowing(),"hours");
         card.key("LEFT");same("31 Ara Per",card.says("date"),"days change in the hours too");
         card.host.dispose();
+        first();
         // A chosen day stays over midnight, today goes on with the calendar.
         long[] now={at(DAY,23,59)};var history=weeks();
         var host=new Tools.Card("rhythm",new Properties(),()->{},false);
@@ -221,9 +249,9 @@ public final class RhythmCardTest {
         var empty=history();
         for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
             Ui.activate(mode);
-            for(int goal:new int[]{0,1,137,1439})for(var history:List.of(weeks(),many,empty)){
+            for(int goal:new int[]{0,1,137,1439})for(var history:List.of(longer(),many,empty)){
                 var card=Shown.of(history,goal,at(DAY,23,50));
-                for(String view:List.of("week","hours"))for(int i=0;i<2;i++,card.press("before")){
+                for(String view:List.of("week","hours"))for(int i=0;i<2;i++){
                     card.press("week");
                     for(int day=0;day<7;day++){
                         card.press("week");card.press("day"+day);card.press(view);
@@ -231,7 +259,7 @@ public final class RhythmCardTest {
                         var faults=CardWordsTest.look("rhythm","used",card.shell).faults();
                         check(faults.isEmpty(),"words "+mode+" goal "+goal+" "+view+" "+card.says("date")+" "+faults);
                     }
-                    card.press("week");
+                    card.press("week");if(card.part("before").isEnabled())card.press("before");
                 }
                 card.press("edit");var page=card.shell;
                 check(CardWordsTest.look("rhythm","used",page).faults().isEmpty(),"words of the editor "+mode);
