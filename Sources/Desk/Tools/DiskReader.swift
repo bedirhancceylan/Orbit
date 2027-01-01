@@ -47,7 +47,8 @@ import Foundation
         while !Task.isCancelled {
             let round = rounds[disk] ?? start(place, on: disk), rest = patience - round.age
             let alarm = Task {
-                try await Task.sleep(for: .seconds(max(0, rest)))
+                // The time that the Mac sleeps does not count here either.
+                try await Task.sleep(for: .seconds(max(0, rest)), clock: .suspending)
                 try Task.checkCancellation()
                 late()
             }
