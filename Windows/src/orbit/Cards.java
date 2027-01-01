@@ -31,7 +31,7 @@ final class Cards {
         return Tools.create(k,data,changed,preview);
     }
     static void dispose(String k,JComponent card) {
-        ResultMotion.dispose(card);
+        ResultMotion.dispose(card);CardMotion.dispose(card);
         k=Ink.base(k);
         if(time.contains(k))TimeCards.dispose(card);
         else if(k.equals("music"))MediaCard.dispose(card);
@@ -48,8 +48,7 @@ final class Cards {
         int style;
         boolean selected;
         Surface(JComponent child,int style) {super(new BorderLayout());this.style=style;setOpaque(false);add(child);}
-        private static final Color[] top={new Color(0x0d1016),new Color(13,19,29,222),new Color(17,18,28)};
-        private static final Color[] bottom={new Color(0x090b10),new Color(11,15,24,224),new Color(11,12,19)};
+        private static final Color[] face={CardLook.GROUND,new Color(0x0c,0x0d,0x0f,234),CardLook.RAISED};
         Shape outline(double margin){
             double arc=(getWidth()<200?56:70)-2*margin;
             return new RoundRectangle2D.Double(margin,margin,getWidth()-margin*2,getHeight()-margin*2,arc,arc);
@@ -65,7 +64,7 @@ final class Cards {
                 g.setPaint(new RadialGradientPaint(getWidth()*.46f,getHeight()*.46f,getWidth()*.44f,new float[]{0,1},
                     new Color[]{new Color(89,81,176,78),new Color(17,22,34,0)}));
             }
-            else g.setPaint(new GradientPaint(0,0,top[style],getWidth(),getHeight(),bottom[style]));
+            else g.setColor(face[style]);
             g.fill(outline(0));g.dispose();
         }
         @Override protected void paintChildren(Graphics graphics){
@@ -73,8 +72,8 @@ final class Cards {
             Graphics2D child=(Graphics2D)g.create();
             child.clip(outline(1));super.paintChildren(child);child.dispose();
             if(selected){
-                g.setColor(new Color(67,145,255,38));g.fill(outline(1));
-                g.setStroke(new BasicStroke(3));g.setColor(new Color(80,175,255));g.draw(outline(2));
+                g.setColor(CardLook.alpha(CardLook.ACCENT,.12));g.fill(outline(1));
+                g.setStroke(new BasicStroke(3));g.setColor(CardLook.ACCENT);g.draw(outline(2));
             } else if(style!=0&&!Ink.active(getComponent(0))){
                 g.setColor(new Color(255,255,255,30));g.draw(outline(1));
             }

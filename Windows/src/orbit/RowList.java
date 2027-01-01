@@ -60,7 +60,7 @@ final class RowList extends JPanel {
     }
     void empty(String glyph,String title,String detail){
         clear();
-        var icon=new JLabel(new Glyph(glyph,32));icon.setForeground(Tools.blue);
+        var icon=new JLabel(new Glyph(glyph,32));icon.setForeground(Tools.faint);
         body.add(Box.createVerticalGlue());
         for(var line:new JLabel[]{icon,Tools.text(title,16,Tools.white),Tools.text(detail,13,Tools.faint)}){
             line.setAlignmentX(.5f);line.setHorizontalAlignment(SwingConstants.CENTER);

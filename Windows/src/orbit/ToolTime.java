@@ -50,16 +50,16 @@ final class ToolTime {
     static void wordFace(Graphics2D g,int width,LocalDateTime now){wordFace(g,width,now,0);}
     static void wordFace(Graphics2D g,int width,LocalDateTime now,double pulse){
         String[] lines={hours(now.toLocalTime()),minutes(now.toLocalTime()),Ui.date(now)};
-        int[] sizes={36,30,14},baseline={43,81,128};
+        int[] sizes={36,30,14},baseline={34,72,124};
         for(int i=0;i<lines.length;i++){
-            g.setFont(font(wordSize(g,lines[i],width-28,sizes[i])));
-            g.setColor(i==0?white:i==1?blue:faint);g.drawString(lines[i],13,baseline[i]);
-            if(i==1&&pulse>0){g.setColor(new Color(206,250,255,(int)(pulse*180)));g.drawString(lines[i],13,baseline[i]);}
+            g.setFont(font(wordSize(g,lines[i],width,sizes[i])));
+            g.setColor(i==0?white:i==1?green:faint);g.drawString(lines[i],0,baseline[i]);
+            if(i==1&&pulse>0){g.setColor(CardLook.alpha(white,pulse*.7));g.drawString(lines[i],0,baseline[i]);}
         }
         String numeric=Ui.clock(now);
         g.setColor(white);g.setFont(font(15));
-        int left=width-12-g.getFontMetrics().stringWidth(numeric);
-        if(left>22+g.getFontMetrics(font(14)).stringWidth(lines[2]))g.drawString(numeric,left,128);
+        int left=width-g.getFontMetrics().stringWidth(numeric);
+        if(left>12+g.getFontMetrics(font(14)).stringWidth(lines[2]))g.drawString(numeric,left,124);
     }
     static void build(Card c){
         switch(c.kind){
@@ -75,8 +75,8 @@ final class ToolTime {
                     double pulse=c.preview?Ink.demoTime(c)/480.:secondTick.rest();
                     LocalDateTime now=c.preview?Example.NOW.toLocalDateTime():LocalDateTime.now(Tools.time);
                     if(c.kind.equals("clock")){
-                        int x=70,y=h/2,r=Math.min(66,h/2-6);
-                        g.setColor(new Color(4,12,31,125));g.fillOval(x-r,y-r,2*r,2*r);
+                        int x=h/2,y=h/2,r=h/2;
+                        g.setColor(CardLook.RAISED);g.fillOval(x-r,y-r,2*r,2*r);
                         var tick=new java.awt.geom.Line2D.Double();
                         var major=stroke(3);
                         var minor=stroke(1);
@@ -87,35 +87,35 @@ final class ToolTime {
                         hand(g,tick,x,y,32,-4,(now.getHour()+now.getMinute()/60.0)/12,white,stroke(5));
                         hand(g,tick,x,y,46,-4,(now.getMinute()+now.getSecond()/60.0)/60,white,major);
                         double seconds=now.getSecond()+(Ink.reduced?0:now.getNano()/1e9);
-                        hand(g,tick,x,y,54,-10,seconds/60,blue,stroke(2));
-                        g.setColor(blue);g.fillOval(x-4,y-4,8,8);
-                        var side=(Graphics2D)g.create(141,0,w-141,h);
-                        String date=Ui.date(now);int size=13;while(size>11&&g.getFontMetrics(font(size)).stringWidth(date)>w-141)size--;
-                        line(side,Ui.clock(now),w-141,h/2-12,43,white);line(side,date,w-141,h/2+24,size,faint);side.dispose();
+                        hand(g,tick,x,y,54,-10,seconds/60,green,stroke(2));
+                        g.setColor(green);g.fillOval(x-4,y-4,8,8);
+                        int at=h+10;var side=(Graphics2D)g.create(at,0,w-at,h);
+                        String date=Ui.date(now);int size=13;while(size>11&&g.getFontMetrics(font(size)).stringWidth(date)>w-at)size--;
+                        line(side,Ui.clock(now),w-at,h/2-12,44,white);line(side,date,w-at,h/2+24,size,faint);side.dispose();
                     }else if(c.kind.equals("flip")){
                         var format=Ui.pattern(Ui.amPm()?"hh:mm:ss":"HH:mm:ss");
                         String stamp=format.format(now),prior=pulse>0?format.format(now.minusSeconds(1)):stamp;
                         for(int i=0;i<3;i++){
-                            int x=i*(w/3)+4,width=w/3-8;
+                            int width=(w-16)/3,x=i*(width+8);
                             String digits=stamp.substring(i*3,i*3+2);
                             var face=(Graphics2D)g.create();
-                            face.setPaint(new GradientPaint(0,55,ink,0,56,CardStyle.TRACK));
-                            face.fillRoundRect(x,6,width,100,28,28);
+                            face.setPaint(new GradientPaint(0,49,ink,0,50,CardLook.ACTIVE));
+                            face.fillRoundRect(x,0,width,100,24,24);
                             for(int d=0;d<2;d++){
                                 int center=x+width/2+(d==0?-17:17);
                                 var page=(Graphics2D)face.create();
                                 if(pulse>0&&digits.charAt(d)!=prior.charAt(i*3+d)){
-                                    page.translate(0,55*.16*pulse);page.scale(1,1-.16*pulse);
+                                    page.translate(0,49*.16*pulse);page.scale(1,1-.16*pulse);
                                 }
-                                label(page,digits.substring(d,d+1),center,55,52,i==2?blue:white);page.dispose();
+                                label(page,digits.substring(d,d+1),center,49,52,i==2?faint:white);page.dispose();
                             }
-                            face.setColor(new Color(0x0a0c10));face.fillRoundRect(x,54,7,4,4,4);face.fillRoundRect(x+width-7,54,7,4,4,4);face.dispose();
+                            face.setColor(CardLook.GROUND);face.fillRoundRect(x,48,7,4,4,4);face.fillRoundRect(x+width-7,48,7,4,4,4);face.dispose();
                         }
-                        line(g,(Ui.amPm()?Ui.pattern("a").format(now)+"  ·  ":"")+Ui.date(now),w,h-17,15,faint);
+                        line(g,(Ui.amPm()?Ui.pattern("a").format(now)+"  ·  ":"")+Ui.date(now),w,h-8,13,faint);
                     }else if(c.kind.equals("word")){
                         wordFace(g,w,now,pulse);
                     }else{
-                        line(g,Ui.date(now),w,22,16,CardStyle.CYAN);
+                        line(g,Ui.date(now),w,8,15,faint);
                         var format=Ui.pattern(Ui.amPm()?"h:mm:ss a":"HH:mm:ss");
                         String digits=format.format(now);
                         int size=57;do g.setFont(font(--size));while(size>12&&steady(g,digits,0,0,false)>w-2);
@@ -126,11 +126,11 @@ final class ToolTime {
                             int start=0;
                             while(start<stop-1&&start<prior.length()&&digits.charAt(start)==prior.charAt(start))start++;
                             double x=left+steady(g,digits.substring(0,start),0,0,false);
-                            g.setColor(new Color(78,166,204,(int)(pulse*90)));
-                            g.fill(new java.awt.geom.RoundRectangle2D.Double(x-3,43,steady(g,digits.substring(start,stop),0,0,false)+6,68,16,16));
+                            g.setColor(CardLook.alpha(green,pulse*.35));
+                            g.fill(new java.awt.geom.RoundRectangle2D.Double(x-3,h/2-34,steady(g,digits.substring(start,stop),0,0,false)+6,68,16,16));
                         }
-                        g.setColor(white);steady(g,digits,left,77+(fm.getAscent()-fm.getDescent())/2,true);
-                        line(g,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)),w,h-16,13,faint);
+                        g.setColor(white);steady(g,digits,left,h/2+(fm.getAscent()-fm.getDescent())/2,true);
+                        line(g,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)),w,h-8,13,faint);
                     }
                 }));
                 if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,()->{
@@ -168,7 +168,7 @@ final class ToolTime {
                 ZonedDateTime now=instant[0].withZoneSameInstant(z);
                 weekday.setText(now.format(Ui.pattern("EEE")));timeLabel.setText(Ui.clock(now));
                 // The day stands beside the name, the name takes what the time leaves.
-                int room=284-timeLabel.getPreferredSize().width-weekday.getPreferredSize().width-(c.preview?26:56),size=15;
+                int room=CardLook.ROOM-timeLabel.getPreferredSize().width-weekday.getPreferredSize().width-(c.preview?26:56),size=15;
                 String caption=(fallback?"↺ ":"")+name;
                 while(size>12&&city.getFontMetrics(font(size)).stringWidth(caption)>room)size--;
                 if(size!=city.getFont().getSize())city.setFont(font(size));
@@ -209,12 +209,12 @@ final class ToolTime {
         for(var update:updates)update.run();
     }
     private static void calendar(Card c){
-        LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)};JLabel title=text("",16,white),bottom=text("",13,blue);
+        LocalDate[] picked={c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)};JLabel title=text("",16,white),bottom=text("",13,faint);
         bottom.setHorizontalAlignment(SwingConstants.CENTER);
         class Month extends JPanel {
             int from=-1,current=-1;
             final ResultMotion selection=ResultMotion.of(this);
-            Month(){super(new GridLayout(7,7,6,5));setOpaque(false);}
+            Month(){super(new GridLayout(7,7,6,2));setOpaque(false);}
             void pick(int next){
                 if(current>=0&&current!=next){from=current;selection.start();}
                 current=next;
@@ -246,7 +246,7 @@ final class ToolTime {
                     JButton b=button(""+d.getDayOfMonth(),()->{picked[0]=d;run();chosen[0].requestFocusInWindow();});
                     b.setBorder(null);b.setPreferredSize(new Dimension(29,28));
                     b.setBackground(new Color(0,0,0,0));
-                    b.setForeground(d.getMonth()==first.getMonth()?white:new Color(0x9199a7));
+                    b.setForeground(d.getMonth()==first.getMonth()?white:CardLook.FAINT);
                     b.getAccessibleContext().setAccessibleName(Ui.date(d));
                     if(d.equals(c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)))CardStyle.accent(b,green);
                     if(d.equals(picked[0])){days.pick(i+7);chosen[0]=b;}
@@ -281,13 +281,13 @@ final class ToolTime {
         return days+(Ui.en()?days==1?" day  ":" days  ":" gün  ")+time;
     }
     private static void countdown(Card c){
-        JLabel title=text("",16,white),left=result("",29,blue),when=center("",14,faint);
+        JLabel title=text("",16,white),left=result("",29,white),when=center("",14,faint);
         left.setHorizontalAlignment(SwingConstants.CENTER);
         String fallback=date.format((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusYears(1).withDayOfYear(1).atStartOfDay());
         var edit=button("Düzenle",()->{});
         Runnable update=()->{
             String name=c.get("label",Ui.t("Yeni yıl"));
-            int labelSize=16,room=276-edit.getPreferredSize().width;while(labelSize>12&&title.getFontMetrics(font(labelSize)).stringWidth(name)>room)labelSize--;
+            int labelSize=16,room=CardLook.ROOM-8-edit.getPreferredSize().width;while(labelSize>12&&title.getFontMetrics(font(labelSize)).stringWidth(name)>room)labelSize--;
             title.setFont(font(labelSize));title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),name,room));
             title.getAccessibleContext().setAccessibleName(name);title.setToolTipText(name.replace('<','‹'));
             try{
@@ -295,8 +295,8 @@ final class ToolTime {
                 long t=goal.atZone(c.preview?Example.NOW.getZone():ZoneId.systemDefault()).toEpochSecond()-(c.preview?Example.NOW.toEpochSecond():Instant.now(Tools.time).getEpochSecond());
                 String value=countdownText(t);
                 int size=34;
-                while(size>16&&left.getFontMetrics(font(size)).stringWidth(value)>284)size--;
-                left.setForeground(CardStyle.CYAN);left.setFont(font(size));left.setText(value);
+                while(size>16&&left.getFontMetrics(font(size)).stringWidth(value)>CardLook.ROOM)size--;
+                left.setForeground(white);left.setFont(font(size));left.setText(value);
             }catch(DateTimeException ex){left.setText(Ui.t("Tarih seç"));}
         };
         c.top(row(title,edit));edit.addActionListener(press->{
@@ -348,12 +348,12 @@ final class ToolTime {
             LocalDate end=nextPeriod(periodStart(now,n),n).minusDays(1);
             if(c.preview)h-=24;
             String date=Ui.pattern("d MMMM uuuu").format(end);
-            g.setFont(font(13));g.setColor(faint);g.drawString(date,w-g.getFontMetrics().stringWidth(date)-6,70);
-            g.setFont(font(43));g.setColor(white);g.drawString(Ui.percent(String.format(Ui.format(),"%.1f",Math.floor(ratio*1000)/10)),6,54);
-            g.setFont(font(16));g.setColor(green);String name=Ui.t(names[n]);g.drawString(name,w-g.getFontMetrics().stringWidth(name)-6,49);
-            g.setColor(new Color(255,255,255,30));g.fillRoundRect(6,h-24,w-12,11,11,11);
-            g.setPaint(new GradientPaint(0,0,CardStyle.CYAN,w,0,green));double width=(w-12)*ResultMotion.between(before[0],ratio,span.fraction());
-            g.fill(new java.awt.geom.RoundRectangle2D.Double(6,h-24,width,11,11,11));
+            g.setFont(font(13));g.setColor(faint);g.drawString(date,w-g.getFontMetrics().stringWidth(date),70);
+            g.setFont(font(44));g.setColor(white);g.drawString(Ui.percent(String.format(Ui.format(),"%.1f",Math.floor(ratio*1000)/10)),0,54);
+            g.setFont(font(16));g.setColor(green);String name=Ui.t(names[n]);g.drawString(name,w-g.getFontMetrics().stringWidth(name),49);
+            g.setColor(CardLook.TRACK);g.fillRoundRect(0,h-20,w,8,8,8);
+            g.setColor(green);double width=w*ResultMotion.between(before[0],ratio,span.fraction());
+            g.fill(new java.awt.geom.RoundRectangle2D.Double(0,h-20,width,8,8,8));
         }));c.tick(1000,c::repaint);
     }
 }
