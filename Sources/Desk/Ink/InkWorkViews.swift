@@ -154,7 +154,7 @@ struct InkTaskList:View {
 }
 
 /// The large words of an entry: the time that is left, which counts down, or the day.
-private struct InkEventLead:View {
+struct InkEventLead:View {
     let minutes:Int?
     /// Says what the time is, on the line of its last unit.
     var left=""

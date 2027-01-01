@@ -77,7 +77,7 @@ extension CampusAgenda {
         let time=item.timeLeft(at:now)
         let copy=doubtful([item],at:now,failed:failed),origin=origin(of:item,calendar:calendar)
         let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
-        let left=item.allDay || delta<=0 || delta>=86400 ? nil:Int(ceil(delta/60))
+        let left=item.minutesLeft(at:now)
         if item.kind == .homework {
             let remaining=item.pastDue(at:now) ? time:(!item.allDay && delta>0 && delta<86400 ? text:"")
             return .upcoming(.init(title:item.title,stamp:item.deadlineStamp(at:now),detail:remaining,
