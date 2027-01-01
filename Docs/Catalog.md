@@ -68,7 +68,7 @@ Galeride Timer ilk sıradadır. Aşağıdaki tablo [PanelID](../Sources/Desk/Des
 | 16 | Desk · `mac` · Kare | Sistem saati ve IOKit. | Pil bilgisi, yerel saat ve güç kaynağı. [Kahve buharı ve pencere yansıtma](Desk.md) isteğe bağlıdır. |
 | 17 | Rain Radar · `radar` · Kare | Konum seçimiyle RainViewer ve Apple Haritalar. | 10 dakikada bir yenilenir. Yakın geçmişteki kareleri, zamanlarını ve kapsama durumunu gösterir. Tahmin değildir. |
 | 18 | Storage · `disks` · Yatay | On saniyede bir yerel birimler. | Çubuk doluluğu ve metin boş alanı gösterir. Diske tıklayınca Finder açılır. |
-| 19 | CPU & Memory · `activity` · Kare | Üç saniyede bir işlemci, bellek ve işlemler. | Çekirdek yükü, bellek kullanımı ve en yoğun üç işlem. Ok Etkinlik Monitörü’nü açar. |
+| 19 | CPU & Memory · `activity` · Kare | Üç saniyede bir işlemci, bellek ve işlemler. | İşlemci yükü, çekirdekler, bellek kullanımı ve en yoğun üç işlem. **Yoğun işlemler** başlığı Etkinlik Monitörü’nü açar. |
 | 20 | Calendar · `calendar` · Kare | Yerel Gregoryen takvim, pazartesi başlangıcı. | Gün ve ay seçimi, bugüne dönüş. **Sıradaki ve Teslimler** modunda el ile kayıt, yerel ICS dosyası ve izinli EventKit okuma var. |
 | 21 | Clipboard · `clipboard` · Yatay | Başlangıçta kapalı. | Onaydan sonra kopyalanan son iki metin bellekte tutulur. Durdurunca silinir. Hassas içerik filtresi her metni tanıyamaz. |
 | 22 | Devices · `ports` · Kare | Bu Mac’te güç, USB, ekran ve bağlı birimler. | 10 saniyede bir veya elle yenileme. Dörtten fazla kayıt için sayfalama. Fiziksel boş port sayısı tahmin edilmez. |
