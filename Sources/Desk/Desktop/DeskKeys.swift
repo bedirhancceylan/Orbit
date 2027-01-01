@@ -15,6 +15,20 @@ enum DeskKeys {
     /// A disk that sleeps or a second try answers much later. Somebody who has typed since the press works in another app
     /// by then, so what opens on the card leaves the keys there. Both are seconds that have passed.
     static func late(press:Double,key:Double)->Bool {key<press}
+    enum Question {case stays, comesForward, quiet}
+    /// A question or a file panel opens while another app is in front. Orbit comes forward for it. That would bring a
+    /// catalog behind the windows of the other app along, and a card or a popover with the keys would lose its place.
+    /// Then the window only takes the keys and Orbit stays where it is.
+    static func question(away:Bool,keys:Bool,windows:Bool)->Question {
+        !away ? .stays:keys || windows ? .quiet:.comesForward
+    }
+    enum Answered {case nothing, formerApp, window, release}
+    /// The question has closed. Nothing happens if Orbit was in front before, or if somebody has gone to a third app.
+    static func answered(front:Int32?,own:Int32,former:Int32?,keys:Bool)->Answered {
+        guard let former,let front else{return .nothing}
+        if front==own {return .formerApp}
+        return front != former ? .nothing:keys ? .window:.release
+    }
     /// A popover, a question or a file panel has closed. Without keyboard navigation nothing else on the card needs the
     /// keys, unless somebody went on to a text or a chart there.
     static func spare(navigation:Bool,key:Bool,open:Bool,focused:Bool,dragging:Bool)->Bool {

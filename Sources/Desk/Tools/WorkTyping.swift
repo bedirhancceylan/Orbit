@@ -18,7 +18,7 @@ struct WorkTypingField: View {
                 .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onAppear {
                     DeskPanel.askForKeys()
                     focused = true
-                }
+                }.takesCursor()
                 .onSubmit(submit).onExitCommand(perform: cancel).accessibilityLabel(prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }

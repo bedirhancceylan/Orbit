@@ -837,8 +837,29 @@ def entry(card):
     write_on(card, "the reading list: a click into TextEdit")
 
 
+def relatives(card):
+    """Other cards whose press opens something to write in."""
+    def told(step, role):
+        before = card.typist.text()
+        tool("type", "deneme")
+        time.sleep(0.4)
+        got, typed = leaked(card.typist, before), next((words(row) for row in card.list() if row["role"] == role), "no field")
+        card.table.add(card.name, f"{step}, then letters", "“deneme” in the field, nothing in TextEdit", f"field “{typed[:50]}”, TextEdit got “{got}”", "deneme" in typed and not got)
+        card.picture(step)
+    card.open(layout("reading"), ready=ADD_LINK)
+    card.typist.front()
+    card.click(*middle(card.find(ADD_LINK, ("AXButton",)), "Adres ekle"))
+    time.sleep(0.6)
+    told("the plus of an empty reading list", "AXTextField")
+    card.open(layout("quote"), ready="Söz seçenekleri|Quote options")
+    card.typist.front()
+    card.click(*middle(card.find("Söz seçenekleri|Quote options"), "the menu"))
+    choose(card, "Sözleri düzenle|Edit quotes", "Sözleri d")
+    told("edit quotes in the menu", "AXTextArea")
+
+
 CLOSING = [("popover", after_popover), ("file panel", after_files), ("question", after_question), ("web address", address), ("card settings", settings),
-           ("quick menu", quick), ("removal", removal), ("two cards", two_cards), ("field", entry)]
+           ("quick menu", quick), ("removal", removal), ("two cards", two_cards), ("field", entry), ("relatives", relatives)]
 
 
 START, PAUSE, RESUME, RESET = "^(Başlat|Start)$", "^(Duraklat|Pause)$", "^(Sürdür|Resume)$", "^(Sıfırla|Reset)$"
