@@ -172,6 +172,31 @@ extension SourceIssue {
 
 // MARK: Shared pieces
 
+/// The number of a money card with its quiet unit. It counts up once while the card arrives, later only the digits that
+/// differ roll on. A long one first becomes smaller, then it gives up its decimals and at last it is written short. The
+/// exact one is in the help.
+struct MoneyNumber: View {
+    let value: Double
+    let steps: MoneyText.Steps
+    var unit = ""
+    /// Where the arrival of the card stands.
+    var run = 1.0
+    var color = WorkInk.white
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            number(steps.full, .hero)
+            number(steps.full, .figure)
+            number(steps.whole, .figure)
+            number(steps.short, .figure)
+        }
+    }
+    private func number(_ text: String, _ role: CardLook.Role) -> CardNumber {
+        CardNumber(run: run, value: value, unit: unit, role: role, color: color, quiet: WorkInk.gray) { shown in
+            MoneyText.counted(text, value == 0 ? 1 : shown / value)
+        }
+    }
+}
+
 /// A main value. A long one first becomes 28 points high, then it gives up its
 /// decimals and at last it is written short. The exact one is in the help.
 struct MoneyFigure: View {
@@ -256,7 +281,7 @@ struct MoneyFooter: View {
         }.help(note.help).accessibilityElement(children: .combine)
     }
     private func text(_ text: String, _ caution: Bool) -> some View {
-        Text(verbatim: text).workType(11, caution ? WorkInk.gold : WorkInk.gray, minimum: 1).monospacedDigit()
+        Text(verbatim: text).cardText(.note, caution ? WorkInk.gold : WorkInk.gray, minimum: 1)
     }
 }
 
