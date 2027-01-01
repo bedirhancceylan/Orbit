@@ -43,6 +43,8 @@ struct PlaceTool: View {
             session.clear()
             if let query, query == next { session.refresh(tile.kind, query) }
         }
+        // The sky of the weather card goes on moving.
+        .onChange(of: tile.kind == .weather && session.reading != nil, initial: true) { _, moves in if !tile.isPreview { tile.motionAvailable = moves } }
         .allowsHitTesting(!tile.isPreview)
     }
 
@@ -123,12 +125,14 @@ struct PlaceCard: View {
                        hint: place.displayName + " · " + orbitText("Konum ve ayarlar", "Location and settings"), open: open, notice: notice) {
                 WorkButton(orbitText("Yenile", "Refresh"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: busy, automatic: automatic, action: refresh)
             }
-            PlaceClock(moment: moment) { face($0) }.frame(width: 288, height: 228, alignment: .top).padding(.top, 8)
+            PlaceClock(moment: moment) { face($0) }.frame(width: 288 - 2 * edge, height: 228 - 2 * edge, alignment: .top).padding(.top, 8)
             PlaceClock(moment: moment) { now in
                 WorkFooter(age: age, credit: preview ? nil : PlaceSource.credit(kind, short: age.caution(now)))
             }
-        }
+        }.padding(edge)
     }
+    /// The card already leaves 16 points around its content.
+    private var edge: CGFloat { kind == .weather ? CardLook.inset - WidgetSize.inset : 0 }
     /// Whether the values are too old for the word "now". A failed refresh alone does not make them so.
     private func old(_ now: Date) -> Bool {
         guard !preview, let date = age.date, let limit = age.limit else { return false }
