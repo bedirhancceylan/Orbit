@@ -62,7 +62,7 @@ final class QuotaWaterTests: XCTestCase {
             let turns = QuotaWave.loop / abs(layer.period)
             XCTAssertEqual(turns, turns.rounded(), accuracy: 0.000001, "A layer would jump at the end of the loop")
         }
-        for level in [0, 0.0001, 0.42, 0.68, 0.9999, 1] {
+        for level in [0, 0.0001, 0.01, 0.42, 0.5, 0.68, 0.99, 0.9999, 1] {
             let baseline = QuotaWave.baseline(level)
             for layer in codex + claude {
                 for wanted in [-40.0, 0, 40] {
