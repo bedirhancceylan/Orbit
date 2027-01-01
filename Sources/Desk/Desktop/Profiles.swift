@@ -317,6 +317,19 @@ struct DesktopFace:View {
     @ObservedObject var chrome:PanelChrome
     @State private var hover=false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    /// Selected, open in the settings or free to be arranged.
+    @ViewBuilder private var state:some View {
+        let shape=RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
+        if chrome.highlighted {
+            shape.fill(Color.accentColor.opacity(0.14))
+                .overlay(shape.strokeBorder(Color.accentColor,lineWidth:3))
+                .allowsHitTesting(false).transition(.opacity)
+        } else if chrome.inspected {
+            shape.strokeBorder(Color.rgb(0x91f5d2),lineWidth:1.5).allowsHitTesting(false).transition(.opacity)
+        } else if chrome.arranging {
+            shape.strokeBorder(.white.opacity(0.7),lineWidth:1.5).allowsHitTesting(false).transition(.opacity)
+        }
+    }
     var body:some View {
         ScaledFace(tile:tile,shadow:false)
         .background {
@@ -327,20 +340,9 @@ struct DesktopFace:View {
             }
         }
         .overlay {
-            if chrome.highlighted {
-                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
-                    .fill(Color.accentColor.opacity(0.14))
-                    .overlay(RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
-                        .strokeBorder(Color.accentColor,lineWidth:3))
-                    .allowsHitTesting(false)
-            } else if chrome.inspected {
-                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
-                    .strokeBorder(Color.rgb(0x91f5d2),lineWidth:1.5).allowsHitTesting(false)
-            } else if chrome.arranging {
-                RoundedRectangle(cornerRadius:tile.cardRadius*tile.scale,style:.continuous)
-                    .strokeBorder(.white.opacity(0.7),lineWidth:1.5)
-                    .allowsHitTesting(false)
-            }
+            ZStack {state}
+                // Somebody who drags a band over many cards sees each one answer. What a key does is there at once.
+                .animation(NSApp?.currentEvent?.type == .keyDown ? nil:CardLook.motion(.press,reduced:reduced),value:chrome.highlighted)
         }
         .overlay(alignment:.top) {
             if (hover || chrome.arranging || NSWorkspace.shared.isVoiceOverEnabled) && (!(chrome.arranging || tile.covered) || chrome.stacked) {
