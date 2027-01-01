@@ -15,7 +15,7 @@ enum CardLook {
     /// The same roles on a card with the light finish. A card that can be light takes its colours from `SystemPalette`
     /// or `ClockInk`, they know both. On the active plate only `text` and `quiet` are readable, in both finishes.
     enum Light {
-        static let ground = 0xF6F6F6, raised = 0xEBEDF1, active = 0xCDD5DF, track = 0xE4E9F1
+        static let ground = 0xF6F6F6, raised = 0xE4E9F1, active = 0xCDD5DF, track = 0xE4E9F1
         static let text = 0x151920, quiet = 0x505969, faint = 0x5F6878
         static let accent = 0x096B58, onAccent = 0xFFFFFF
         static let caution = 0x974800, critical = 0xBE1E1E

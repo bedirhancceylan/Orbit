@@ -43,6 +43,9 @@ final class CardLookTests: XCTestCase {
                     XCTAssertGreaterThan(contrast(word, ground), 4.5, "\(finish.name) \(String(word, radix: 16)) on \(String(ground, radix: 16))")
                 }
             }
+            // A plate has no edge, only its tone. It stands out on a light card as much as on a dark one.
+            XCTAssertGreaterThan(contrast(finish.grounds[1], finish.grounds[0]), 1.12, finish.name)
+            XCTAssertGreaterThan(contrast(finish.active, finish.grounds[0]), 1.36, finish.name)
             // The plate under the pointer and the one of a choice.
             for word in finish.words.prefix(2) { XCTAssertGreaterThan(contrast(word, finish.active), 4.5, finish.name) }
             // The word on the main action, on a caution and on a failure.
