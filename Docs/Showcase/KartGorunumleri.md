@@ -151,7 +151,7 @@ Kart adının altındaki örneği incelemek için ilgili bölümü aç. Altı Wi
 
 **GitHub deposu · Yerel Git durumu**
 
-<img src="assets/screens/kart-gorunumu-m055.webp" width="320" alt="GitHub deposu · studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Yerel Git durumu · feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor. Çakışma yok.">
+<img src="assets/screens/kart-gorunumu-m055.webp" width="320" alt="GitHub deposu · studio/atlas, main dalı. 128 yıldız, 16 fork. Üç açık issue, ilki 37 numaralı Harita kontrastı."> <img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Yerel Git durumu · feature/atlas dalında 3 dosya commit için hazır, 1 dosya değişti, 2 dosya izlenmiyor.">
 
 **Açık PR’lar · Yerel sunucular**
 

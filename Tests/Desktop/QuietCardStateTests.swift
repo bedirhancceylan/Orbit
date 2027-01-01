@@ -111,4 +111,22 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testGitStates() throws {
+        try sheet("git", .square) { _ in
+            func face(_ text: String, partial: Bool = false, _ commits: [String] = CardSamples.commits) -> AnyView {
+                AnyView(WorkGitSummary(status: WorkStatus(text, truncated: partial), commits: commits).padding(.top, 32).padding(WidgetSize.inset))
+            }
+            let long = "feature/very-long-branch-name-for-the-timetable"
+            let many = String(repeating: "1 M. a\n", count: 128) + String(repeating: "? b\n", count: 1204) + "u UU c\nu UU d"
+            var cells = [(String, AnyView)]()
+            cells.append(("Clean, in sync", face("# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0")))
+            cells.append(("Clean, no remote", face("# branch.head main")))
+            cells.append(("Conflicts, long names", face("# branch.head \(long)\n# branch.upstream origin/\(long)\n# branch.ab +12 -148\n" + many,
+                ["4f2a91c Move the start of the spring term registration one week ahead for every faculty", "9be07d1 Week view", "17c3e5a Time zone", "0aa91fe First drawing"])))
+            cells.append(("Partial result", face("# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -3\n1 M. a\nu UU c", partial: true)))
+            cells.append(("No commits", face("# branch.oid (initial)\n# branch.head main\n? a", [])))
+            return cells
+        }
+    }
 }
