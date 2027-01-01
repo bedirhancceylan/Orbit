@@ -192,7 +192,7 @@ struct InkTasks:View {
                 InkColor.black.frame(width:320,height:168).accessibilityHidden(true)
             } else if let timer=desk.linkedStudyTimer(for:tile),let row=session.linkedTask(for:timer) {
                 StudyTaskActive(tile:tile,timer:timer,row:row)
-                    .padding(.horizontal,22).frame(width:320,height:168).foregroundStyle(.white)
+                    .frame(width:320,height:168).foregroundStyle(.white)
                     .background(InkColor.black).environment(\.colorScheme,.dark)
             } else {list}
         }
