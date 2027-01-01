@@ -132,11 +132,16 @@ private struct EnergyCard:View {
                         }
                     }
                     check()
-                    let start=ProcessInfo.processInfo.systemUptime,cost=cpu()
-                    pump(2)
-                    let elapsed=ProcessInfo.processInfo.systemUptime-start,used=cpu()-cost
-                    check()
-                    print(label,String(format:"%.2fs  %.2f%% CPU",elapsed,100*used/elapsed))
+                    // Separate transition cost from sustained work. An occluded window may
+                    // still drain queued frames for a short time after orderOut.
+                    let count = ProcessInfo.processInfo.environment["ORBIT_QA_CARD_ENERGY"] == "repeat" ? 3 : 1
+                    for index in 1...count {
+                        let start=ProcessInfo.processInfo.systemUptime,cost=cpu()
+                        pump(2)
+                        let elapsed=ProcessInfo.processInfo.systemUptime-start,used=cpu()-cost
+                        check()
+                        print(label,String(format:"%.2fs  %.2f%% CPU",elapsed,100*used/elapsed),"sample",index)
+                    }
                 }
             }
         }
@@ -214,6 +219,6 @@ private struct EnergyCard:View {
         }
         window.orderOut(nil)
         print("PASS · visible → hidden → visible, same clock, paused time unchanged, reduced-motion gate")
-        if env["ORBIT_QA_CARD_ENERGY"]=="1" {measureCards(window,desk:desk)}
+        if ["1", "repeat"].contains(env["ORBIT_QA_CARD_ENERGY"] ?? "") {measureCards(window,desk:desk)}
     }
 }
