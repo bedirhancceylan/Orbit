@@ -318,11 +318,27 @@ final class Gallery extends JPanel {
         if(section.equals("Masaüstünde"))
             return board.items.stream().filter(i->Cards.list.contains(i.kind)).map(i->new Target(Ink.id(i),i.id))
                 .filter(item->matches(item.key,term)).toList();
-        var all=Ink.catalog.stream().filter(k->term.isEmpty()?belongs(k,section):matches(k,term));
-        if(!term.isEmpty())all=all.sorted(Comparator.comparingInt(k->normalized(Ink.title(k)).equals(term)||
-            normalized(aliases(k)).equals(term)||Ink.base(k).equals(term)?0:1));
+        var all=Ink.catalog.stream();
+        if(term.isEmpty())all=all.filter(k->belongs(k,section));
+        else{
+            // Each step keeps the order of the catalogue.
+            var steps=new ArrayList<List<String>>();for(int i=0;i<5;i++)steps.add(new ArrayList<>());
+            for(String k:Ink.catalog)if(matches(k,term))steps.get(fit(k,words(term))).add(k);
+            all=steps.stream().flatMap(List::stream);
+        }
         return all.map(k->new Target(k,null)).toList();
     }
+    /** How well the card fits in either language, as on the Mac: its whole name, another name of it, the beginning
+     * of its name, the beginning of a word in it, or only something else about the card. */
+    private static int fit(String key,String term){
+        String title=Ink.originalTitle(key);var names=List.of(words(title),words(Ui.english(title)));
+        if(names.contains(term))return 0;
+        if(words(aliases(key)).equals(term)||Ink.base(key).equals(term))return 1;
+        if(names.stream().anyMatch(name->name.startsWith(term)))return 2;
+        return names.stream().anyMatch(name->name.contains(" "+term))?3:4;
+    }
+    /** Only letters and digits, with one space between the words. */
+    private static String words(String text){return normalized(text).replaceAll("[’']","").replaceAll("[^\\p{L}\\p{N}]+"," ").strip();}
     List<String> results(String section,String term){
         return targets(section,term).stream().map(Target::key).toList();
     }

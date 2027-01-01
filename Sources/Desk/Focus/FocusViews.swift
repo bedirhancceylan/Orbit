@@ -71,6 +71,8 @@ struct CreditButton: View {
 struct FocusFace: View {
     @ObservedObject var tile: Tile
     @State private var details = false
+    private enum Control:Hashable { case ring, below }
+    @FocusState private var focused:Control?
     var body: some View {
         TimerFrames(tile:tile) { date in
             let timer = tile.timer
@@ -83,7 +85,7 @@ struct FocusFace: View {
                     Image(systemName:timer.running ? "pause.fill" : timer.ringing ? "stop.fill" : "play.fill")
                         .font(.system(size:16,weight:.semibold)).offset(x:timer.running || timer.ringing ? 0 : 1)
                         .frame(width:55,height:55).contentShape(Circle())
-                }.accessibilityLabel(action).help(action).position(x:45,y:47)
+                }.focused($focused,equals:.ring).accessibilityLabel(action).help(action).position(x:45,y:47)
                 Button { if !tile.isPreview { details = true } } label: {
                     VStack(alignment:.leading,spacing:2) {
                         Text(timer.display(at:date)).font(.system(size:29,weight:.semibold,design:.rounded))
@@ -100,7 +102,7 @@ struct FocusFace: View {
                     .accessibilityLabel(orbitText("Sıfırla","Reset")).position(x:223,y:47)
                 HStack(spacing:6) {
                     if done {
-                        Button(action) { tile.toggleInstalledTimer() }
+                        Button(action) { tile.toggleInstalledTimer() }.focused($focused,equals:.below)
                             .font(.system(size:13,weight:.semibold,design:.rounded))
                             .frame(maxWidth:.infinity,minHeight:27)
                             .background(tint.opacity(0.32),in:Capsule())
@@ -112,6 +114,8 @@ struct FocusFace: View {
                     }
                 }.frame(width:226,height:28).position(x:126,y:103)
             }.frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
+                // The round button has the same action and is always there.
+                .keyboardPass($focused,when:done) {$0 == .below && !done ? .ring:nil}
         }.buttonStyle(.plain).allowsHitTesting(!tile.isPreview).accessibilityHidden(tile.isPreview)
     }
     private var action:String {

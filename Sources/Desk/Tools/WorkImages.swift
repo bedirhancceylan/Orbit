@@ -206,6 +206,10 @@ struct WorkImages:View {
     @State private var saved:Bool?
     @State private var job:UUID?
     @State private var targeted=false
+    private enum Control:Hashable {case other,next}
+    @FocusState private var focused:Control?
+    /// Every control rests by itself meanwhile, so the one under the keyboard keeps it.
+    private var busy:Bool {job != nil}
     init(example:Bool=false) {
         guard example,let photo=CardSamples.photo else{return}
         _result=State(initialValue:WorkImageResult(inputSize:"2400 × 1800",data:Data(),thumbnail:photo,pixels:"1200 × 900"))
@@ -218,17 +222,18 @@ struct WorkImages:View {
         VStack(spacing:0) {
             HStack(spacing:8) {
                 WorkTitleMenu(title:mode.title,label:orbitText("İşlem","Action"),commands:WorkImageAction.allCases.map {action in
-                    WorkCommand(action.title,checked:action == mode) {mode=action}
-                })
-                if result != nil,mode != .writeQR {
+                    WorkCommand(action.title,checked:action == mode) {if !busy {mode=action}}
+                }).keyboardRest(busy,dim:1)
+                if result != nil || focused == .other,mode != .writeQR {
                     WorkButton(orbitText("Başka dosya seç","Choose another file"),symbol:"folder",iconOnly:true,size:.regular,action:pick)
+                        .keyboardRest(busy).focused($focused,equals:.other)
                 }
             }.frame(height:32)
             if mode == .writeQR {
                 HStack(spacing:8) {
                     TextField(orbitText("Metin veya adres","Text or address"),text:$qrInput)
-                        .textFieldStyle(.roundedBorder).onSubmit{process()}.widgetInput()
-                    WorkButton(orbitText("Oluştur","Create"),result == nil ? WorkInk.ice:nil,size:.regular){process()}.disabled(qrInput.isEmpty)
+                        .textFieldStyle(.roundedBorder).onSubmit{process()}.widgetInput().keyboardRest(busy,dim:1)
+                    WorkButton(orbitText("Oluştur","Create"),result == nil ? WorkInk.ice:nil,size:.regular){process()}.keyboardRest(busy || qrInput.isEmpty)
                 }.frame(height:32).padding(.top,8)
             }
             Group {
@@ -240,17 +245,18 @@ struct WorkImages:View {
             HStack(spacing:6) {
                 if mode == .resize {
                     MoneyChoice(orbitText("Uzun kenar","Longer side"),code:String(length)+" px",width:90,
-                                [800,1200,1600,2400,3200].map {side in WorkCommand(String(side)+" px",checked:side == length) {length=side}})
+                                [800,1200,1600,2400,3200].map {side in WorkCommand(String(side)+" px",checked:side == length) {if !busy {length=side}}}).keyboardRest(busy,dim:1)
                 }
                 if !reading,mode != .writeQR {
                     MoneyChoice(orbitText("Biçim","Format"),code:format.uppercased(),width:72,
-                                ["png","jpg","heic"].map {type in WorkCommand(type.uppercased(),checked:type == format) {format=type}})
+                                ["png","jpg","heic"].map {type in WorkCommand(type.uppercased(),checked:type == format) {if !busy {format=type}}}).keyboardRest(busy,dim:1)
                 }
                 Spacer(minLength:0)
-                next
+                next.keyboardRest(busy).focused($focused,equals:.next)
             }.frame(height:32).padding(.top,6)
         }
-        .disabled(job != nil)
+        // The next step is another button when a result comes, in the same place.
+        .keyboardPass($focused,when:[result?.text.isEmpty == false,result?.data != nil]) {$0}
         .overlay(RoundedRectangle(cornerRadius:14).stroke(WorkInk.ice.opacity(targeted && mode != .writeQR ? 1:0),lineWidth:2)
             .allowsHitTesting(false))
         .onDrop(of:[.fileURL],isTargeted:$targeted){providers in
@@ -319,13 +325,13 @@ struct WorkImages:View {
     }
     private func turn(_ symbol:String,_ title:String,_ target:Int)->some View {
         let possible=(1...max(1,pages)).contains(target)
-        return Button {page=target} label:{
+        return Button {if possible,!busy {page=target}} label:{
             Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:26,height:24).contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).disabled(!possible).accessibilityLabel(title).help(title)
+        }.buttonStyle(ClockPressure()).keyboardRest(busy || !possible).accessibilityLabel(title).help(title)
     }
     @ViewBuilder private var next:some View {
         if let text=result?.text,!text.isEmpty {
-            WorkButton(orbitText("Metni kopyala","Copy text"),WorkInk.ice,symbol:"doc.on.doc",size:.regular){workCopy(text)}
+            WorkButton(orbitText("Metni kopyala","Copy text"),WorkInk.ice,symbol:"doc.on.doc",size:.regular){if !busy {workCopy(text)}}
         } else if result?.data != nil {
             WorkButton(saved == true ? orbitText("Kaydedildi","Saved"):orbitText("Kaydet…","Save…"),saved == true ? WorkInk.mint:WorkInk.ice,
                        symbol:saved == true ? "checkmark":"square.and.arrow.down",size:.regular,
@@ -335,6 +341,7 @@ struct WorkImages:View {
         }
     }
     private func pick() {
+        guard !busy else{return}
         if let url=workChoose(mode == .pdf ? [.pdf]:[.image]).first {load(url)}
     }
     private var prompt:String {
@@ -349,7 +356,7 @@ struct WorkImages:View {
         } else if !value.text.isEmpty {
             ScrollView {
                 Text(value.text).font(.system(size:14,weight:.medium)).foregroundStyle(WorkInk.white)
-                    .textSelection(.enabled).widgetInput().frame(maxWidth:.infinity,alignment:.leading)
+                    .textSelection(.enabled).widgetInput().takesKeys().frame(maxWidth:.infinity,alignment:.leading)
             }.widgetInput(scrollOnly:true)
         } else {
             Text(orbitText("Okunabilir veri bulunamadı.","No readable content found."))
@@ -374,11 +381,12 @@ struct WorkImages:View {
         job=UUID()
     }
     private func save() {
-        guard let image=result?.data else{return}
+        guard !busy,let image=result?.data else{return}
         let panel=NSSavePanel()
         panel.allowedContentTypes=[fileType]
         let name=mode == .pdf ? orbitText("sayfa","page")+"-\(page)":orbitText("görsel","image")
         panel.nameFieldStringValue="Orbit-"+name+"."+(fileType.preferredFilenameExtension ?? "png")
+        DeskPanel.askForKeys()
         guard panel.runModal() == .OK,let url=panel.url else{return}
         do {try WorkImageEngine.save(image,to:url,source:source);saved=true}
         catch {saved=false}

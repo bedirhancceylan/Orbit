@@ -294,26 +294,31 @@ private struct InkMusic:View {
     @ObservedObject var player:PersonalMusicSession
     let visible:Bool
     @State private var client=UUID()
+    private var track:PersonalMusicTrack? {
+        guard let track=player.track,player.issue==nil,tile.musicSource==track.identity.source else{return nil}
+        return track
+    }
+    /// The last song has ended and the next one has no name yet.
+    private var between:InkState {
+        .music(player.link.note ?? "",tile.musicSource?.rawValue ?? "",playing:true,position:nil,canSeek:false)
+    }
     var body:some View {
         Group {
-            if let track=player.track,player.issue==nil,tile.musicSource==track.identity.source {
+            let track=track
+            if track != nil || player.link == .changing {
+                // A song that streams takes a moment. The card keeps its shape and its buttons, and with them the keyboard.
                 let still=player.link == .reconnecting
-                InkReadings(minimumInterval:1,paused:!visible || !track.playing || still){tick in
-                    InkMotion(state:track.ink(at:tick,held:still ? player.shown:nil,note:player.link.note),visible:visible){event in
+                InkReadings(minimumInterval:1,paused:!visible || track?.playing != true || still){tick in
+                    InkMotion(state:track?.ink(at:tick,held:still ? player.shown:nil,note:player.link.note) ?? between,visible:visible){event in
                         switch event {
                         case .previous:player.send(.back)
                         case .next:player.send(.next)
-                        case .toggle:player.send(.play)
-                        case .seek(let fraction):player.seek(fraction,identity:track.identity)
+                        case .toggle:if track != nil {player.send(.play)}
+                        case .seek(let fraction):if let track {player.seek(fraction,identity:track.identity)}
                         default:break
                         }
-                    }.disabled(player.pending)
+                    }.environment(\.inkResting,player.pending)
                 }
-            } else if player.link == .changing {
-                // A song that streams takes a moment. The card keeps its shape.
-                InkMotion(state:.music(player.link.note ?? "",tile.musicSource?.rawValue ?? "",playing:true,position:nil,canSeek:false),visible:visible){event in
-                    if case .previous=event {player.send(.back)} else if case .next=event {player.send(.next)}
-                }.disabled(player.pending)
             } else if let issue=player.issue,let source=tile.musicSource {
                 InkSurface(state:.empty(.music,issue.reason(source),action:issue.remedy(source))){_ in player.resolve()}
             } else {

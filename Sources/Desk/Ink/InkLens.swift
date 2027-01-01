@@ -269,10 +269,10 @@ struct InkLens:View {
                 .frame(width:164,alignment:.leading).position(x:218,y:67)
             if let p=position,p.count>1 {
                 HStack(spacing:8){
-                    icon("chevron.left",orbitText("Önceki sayfa","Previous page")){turn(-1)}.disabled(p.page<=1)
+                    icon("chevron.left",orbitText("Önceki sayfa","Previous page")){turn(-1)}.keyboardRest(p.page<=1)
                     Text("\(p.page) / \(p.count)").font(.system(size:13,weight:.medium)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.6).frame(width:80)
-                    icon("chevron.right",orbitText("Sonraki sayfa","Next page")){turn(1)}.disabled(p.page>=p.count)
+                    icon("chevron.right",orbitText("Sonraki sayfa","Next page")){turn(1)}.keyboardRest(p.page>=p.count)
                 }.foregroundStyle(.white).position(x:214,y:97)
             }
             HStack(spacing:7){
@@ -334,6 +334,7 @@ struct InkLens:View {
         picker=panel
         panel.allowedContentTypes=[.pdf,.image];panel.canChooseDirectories=false
         panel.allowsMultipleSelection=false
+        DeskPanel.askForKeys()
         panel.begin {response in
             guard token==revision,picker===panel else{return}
             picker=nil

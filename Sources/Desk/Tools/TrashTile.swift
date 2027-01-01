@@ -72,6 +72,8 @@ struct WorkTrash: View {
         _closed = State(initialValue: closed)
     }
     private var counting: Bool { request != nil }
+    private enum Step: Hashable { case count, again }
+    @FocusState private var focused: Step?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -177,17 +179,21 @@ struct WorkTrash: View {
             if count.items != nil {
                 WorkButton(orbitText("Finder’da aç", "Open in Finder"), size: .regular) { open() }
                 WorkButton(orbitText("Yeniden say", "Count again"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: counting) { request = UUID() }
+                    .focused($focused, equals: .again)
             } else {
                 if count.trouble == .refused, !counting {
                     WorkButton(orbitText("İzni aç", "Open Settings"), WorkInk.ice, size: .regular) { allow() }
                     WorkButton(orbitText("Yeniden say", "Count again"), symbol: "arrow.clockwise", iconOnly: true, size: .regular) { request = UUID() }
+                        .focused($focused, equals: .again)
                 } else {
-                    WorkButton(count.trouble == nil ? orbitText("Öğeleri say", "Count items") : orbitText("Tekrar dene", "Retry"), WorkInk.ice, size: .regular) { request = UUID() }
-                        .disabled(counting)
+                    WorkButton(count.trouble == nil ? orbitText("Öğeleri say", "Count items") : orbitText("Tekrar dene", "Retry"), WorkInk.ice, size: .regular) { if !counting { request = UUID() } }
+                        .keyboardRest(counting).focused($focused, equals: .count)
                     WorkButton(orbitText("Finder’da aç", "Open in Finder"), symbol: "folder", iconOnly: true, size: .regular) { open() }
                 }
             }
         }
+        // The first count makes room for the button that counts again.
+        .keyboardPass($focused, when: counting) { $0 == .count && !counting && (count.items != nil || count.trouble == .refused) ? .again : nil }
     }
     private func open() {
         guard live else { return }

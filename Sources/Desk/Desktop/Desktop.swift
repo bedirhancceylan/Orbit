@@ -68,6 +68,7 @@ final class DeskPanel: NSPanel {
     }
     let inputAreas=NSHashTable<WidgetInputArea>.weakObjects()
     let commandAreas=NSHashTable<WorkCommandArea>.weakObjects()
+    let keyAreas=NSHashTable<WidgetKeyArea>.weakObjects()
     private var press:NSEvent?
     private var grab=CGPoint.zero
     private var motion:CADisplayLink?
@@ -92,6 +93,22 @@ final class DeskPanel: NSPanel {
     private var shadeKey = ""
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// Keyboard navigation of macOS. A test sets its own.
+    static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
+    /// The app in front, and the way to hand the keys to it. Orbit counts as active while one of its cards has the keys,
+    /// so the other app gets them as soon as Orbit is not active any more. A test sets its own.
+    static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
+    static var release:@MainActor ()->Void = {NSApp.deactivate()}
+    static func returnKeys() {
+        if DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) {release()}
+    }
+    /// A drag takes the keys, so Esc can end it. Afterwards they go back to where they were.
+    private var borrowed=false
+    private weak var lender:NSWindow?
+    /// Somebody has clicked this card or brought the keys to it since it came on the screen.
+    private var visited=false
+    /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
+    private static weak var pressed:DeskPanel?
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -108,8 +125,15 @@ final class DeskPanel: NSPanel {
         ignoresMouseEvents = false
         animationBehavior = .none
         acceptsMouseMovedEvents = true
+        becomesKeyOnlyIfNeeded = !Self.navigation()
+        // Orbit is hardly ever the active app, and a hint is there for everybody who points at something.
+        allowsToolTipsWhenApplicationIsInactive = !tile.covered
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         level = Self.desktopLevel
+        let center=NotificationCenter.default
+        center.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
+        center.addObserver(self,selector:#selector(questionOpens),name:NSWindow.willBeginSheetNotification,object:self)
+        center.addObserver(self,selector:#selector(popoverOpened),name:NSPopover.didShowNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
@@ -131,8 +155,10 @@ final class DeskPanel: NSPanel {
         }
         orderFrontRegardless()
         updateShadow()
+        if !visited,!isKeyWindow,Self.navigation() {makeFirstResponder(nil)}
     }
     func conceal() {
+        visited=false
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -151,7 +177,9 @@ final class DeskPanel: NSPanel {
     /// but out of sight, so a text that is half written there is not lost.
     private let coveredWindows=NSHashTable<NSWindow>.weakObjects()
     func refreshCover() {
+        allowsToolTipsWhenApplicationIsInactive = !tile.covered
         if tile.covered {
+            if Self.pressed===self {Self.pressed=nil}
             func own(_ window:NSWindow)->[NSWindow] {
                 ((window.childWindows ?? [])+window.sheets).filter{$0 !== shade}.flatMap{[$0]+own($0)}
             }
@@ -295,6 +323,9 @@ final class DeskPanel: NSPanel {
         groupMove=nil;press=nil;moving=false
         group?.finish(commit:commit)
         desk?.resumeReflow()
+        guard borrowed else{return}
+        borrowed=false
+        if let lender,lender.isVisible {lender.makeKey()} else if isKeyWindow {Self.returnKeys()}
     }
 
     func cancelDrag() {
@@ -322,10 +353,68 @@ final class DeskPanel: NSPanel {
         return inputAreas.allObjects.contains{$0.window === self && $0.contains(point,scroll:scroll)}
     }
 
+    /// A click brings the keys along where they are needed. Orbit stays behind the app in front. No control is marked
+    /// before Tab, so a Space that was meant for the other app presses nothing.
+    private func takeKeys(at point:CGPoint) {
+        visited=true
+        let asked=slider(at:point) != nil || keyAreas.allObjects.contains{$0.window === self && $0.contains(point)}
+        let came=bringKeys(asked:asked)
+        desk?.arrive(active:isKeyWindow)
+        if came,Self.navigation(),!(firstResponder is NSText) {makeFirstResponder(nil)}
+    }
+    @discardableResult private func bringKeys(asked:Bool)->Bool {
+        guard DeskKeys.take(navigation:Self.navigation(),asked:asked,key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return false}
+        makeKey()
+        return true
+    }
+    /// A press on a card has opened a text, a file panel or a preview, and the press itself may have left the keys in
+    /// the app in front. The catalog and a popover have keys of their own.
+    static func askForKeys() {
+        guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
+        pressed?.bringKeys(asked:true)
+    }
+
+    /// A popover and a question open only after a press. There is something to type or to choose in them, and Esc closes
+    /// them, so the card has the keys before they come.
+    override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
+        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {bringKeys(asked:true)}
+        super.addChildWindow(child,ordered:place)
+    }
+    @objc private func questionOpens() {bringKeys(asked:true)}
+    @objc private func popoverOpened(_ note:Notification) {
+        guard let child=(note.object as? NSPopover)?.contentViewController?.view.window,child.parent===self,
+              !child.isKeyWindow,bringKeys(asked:true) else{return}
+        child.makeKey()
+    }
+
+    override func becomeKey() {
+        visited=true
+        Self.pressed=self
+        super.becomeKey()
+    }
+    /// AppKit offers the first control of a new window the focus. On a desk of cards that marked one on every card,
+    /// although Space would not have pressed any of them.
+    @discardableResult override func makeFirstResponder(_ responder:NSResponder?)->Bool {
+        if responder != nil,DeskKeys.refuse(navigation:Self.navigation(),visited:visited) {return false}
+        return super.makeFirstResponder(responder)
+    }
+    /// The next key window is known only after this one has let go.
+    @objc private func keysMoved() {
+        DispatchQueue.main.async {[weak self] in self?.unmark()}
+    }
+    /// The keys went to another app, another card or the catalog, so no control of this one is marked any more. A
+    /// popover, a menu or a question of the card takes them only for a while. A text that is half written stays open.
+    private func unmark() {
+        guard !isKeyWindow,firstResponder !== self,!(firstResponder is NSText) else{return}
+        let other=NSApp.keyWindow
+        if other==nil || other is DeskPanel || other===desk?.window {makeFirstResponder(nil)}
+    }
+
     /// Native menus can start a nested tracking loop on mouse-down. Keep the
     /// original up available to that loop. If it wasn't consumed, forward it
     /// to the same SwiftUI view immediately, exactly once.
     private func click(_ down:NSEvent,_ up:NSEvent) {
+        takeKeys(at:down.locationInWindow)
         NSApp.postEvent(up,atStart:true)
         super.sendEvent(down)
         // AppKit copies posted events and rounds their timestamps to nanoseconds.
@@ -364,7 +453,11 @@ final class DeskPanel: NSPanel {
             moving=true
             desk?.iconProtection.refresh()
             groupMove=GroupMove(source:self,grab:grab)
-            if !isKeyWindow {makeKey()}
+            if !isKeyWindow {
+                lender=NSApp.keyWindow
+                borrowed=true
+                makeKey()
+            }
             moveFrame()
             if !up {
                 let link=displayLink(target:self,selector:#selector(moveFrame))
@@ -381,6 +474,16 @@ final class DeskPanel: NSPanel {
         }
     }
 
+    /// Space and Return belong to a text and to a web page for as long as they are held.
+    private var typing:Bool {
+        if firstResponder is NSText {return true}
+        var view=firstResponder as? NSView
+        while let here=view {
+            if here is WKWebView {return true}
+            view=here.superview
+        }
+        return false
+    }
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .keyDown where event.keyCode==53 && (hasDrag || chrome.highlighted || desk?.arranging==true):
@@ -388,6 +491,7 @@ final class DeskPanel: NSPanel {
             return
         // A field below the cover may still have the focus.
         case .keyDown where tile.covered:return
+        case .keyDown where DeskKeys.ignores(repeated:event.isARepeat,code:event.keyCode,typing:typing):return
         case .scrollWheel where abs(event.scrollingDeltaX)>abs(event.scrollingDeltaY)*2 &&
             abs(event.scrollingDeltaX)>3 && tile.panel != .audio && event.momentumPhase.isEmpty &&
             desk?.stack(for:tile.id) != nil && !tracksContent(event):
@@ -408,6 +512,10 @@ final class DeskPanel: NSPanel {
             }
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
+            Self.pressed=self
+            // Without keyboard navigation the keys stay in the app in front, unless the click is on a text or a place
+            // that asks for them. The setting of macOS can change while Orbit runs.
+            becomesKeyOnlyIfNeeded = !Self.navigation()
             if hasDrag {
                 cancelDrag()
                 if event.type == .rightMouseDown {return}
@@ -430,6 +538,7 @@ final class DeskPanel: NSPanel {
                event.modifierFlags.intersection([.command,.shift,.option]).isEmpty,
                let slider=slider(at:event.locationInWindow) {
                 trackingSlider=slider;ownsSliderGesture=true
+                takeKeys(at:event.locationInWindow)
                 slider.mouseDown(with:event)
                 return
             }
@@ -440,13 +549,20 @@ final class DeskPanel: NSPanel {
                 grab=event.locationInWindow
                 return
             }
+            if event.type == .leftMouseDown {takeKeys(at:event.locationInWindow)}
         default: break
         }
         super.sendEvent(event)
     }
 
-    /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {}
+    /// What is open on the card has had the key by now. A card never closes with it.
+    override func cancelOperation(_ sender:Any?) {
+        let open=attachedSheet != nil || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
+        let way=DeskKeys.escape(open:open,typing:firstResponder is NSText,navigation:Self.navigation())
+        guard way != .stays else{return}
+        if firstResponder is NSText {makeFirstResponder(nil)}
+        if way == .goesBack {Self.returnKeys()}
+    }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {
@@ -661,6 +777,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var quitting=false
     var recoveredCount=0
     var escapeMonitor:Any?
+    var wasElsewhere=false
     var isReadOnly:Bool {!writable}
     @Published var items: [Tile] = []
     @Published var editing: Tile?
@@ -726,6 +843,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for name in ["com.apple.screenIsLocked","com.apple.screenIsUnlocked"] {
             DistributedNotificationCenter.default().addObserver(self,selector:#selector(sessionStatus(_:)),name:.init(name),object:nil)
         }
+        workspace.addObserver(self,selector:#selector(anotherAppCame),name:NSWorkspace.didActivateApplicationNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(resumeCommunity),name:NSWorkspace.didWakeNotification,object:nil)
         registerShortcuts()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(sleepNow),name:NSWorkspace.willSleepNotification,object:nil)

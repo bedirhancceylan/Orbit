@@ -182,7 +182,7 @@ extension ClockTile {
                     button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
                         guard live else{return}
                         ClockWater.change(&tile.options,key,by:-1)
-                    }.disabled(count==0)
+                    }.keyboardRest(count==0)
                     button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
                         .popover(isPresented:$showOptions) {
                             ClockWaterGoal(tile:tile,initial:state.goal ?? 8)

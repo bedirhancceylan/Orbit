@@ -115,7 +115,7 @@ struct ForecastFace: View {
         let stale = !feed.error.isEmpty
         return Button { feed.load(id,place.coordinates) } label: {
             pill(feed.loading ? "ellipsis" : stale ? "exclamationmark.triangle.fill" : "arrow.clockwise",stale:stale)
-        }.buttonStyle(.plain).disabled(feed.loading)
+        }.buttonStyle(.plain).keyboardRest(feed.loading)
             .help([stale ? orbitText("Tekrar dene","Retry"):orbitText("Yenile","Refresh"),feed.stamp,feed.error].filter{!$0.isEmpty}.joined(separator:" · "))
             .accessibilityLabel(orbitText("Yenile","Refresh"))
             .accessibilityValue([feed.stamp,feed.error].filter{!$0.isEmpty}.joined(separator:" · "))

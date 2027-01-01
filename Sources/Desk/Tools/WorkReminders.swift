@@ -61,7 +61,7 @@ struct WorkReminders:View {
             .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)) {_ in
                 if store != nil,question==nil {refresh()}
             }
-            .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) {_ in
+            .onReceive(NotificationCenter.default.orbitVisits) {_ in
                 guard !example else{return}
                 // The permission can change in System Settings meanwhile.
                 guard store != nil else {

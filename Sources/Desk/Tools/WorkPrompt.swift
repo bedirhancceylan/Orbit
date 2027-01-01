@@ -71,6 +71,7 @@ struct WorkPrompt: View {
     @State private var visible = false
     @State private var over = false
     @State private var edges = WorkEdges()
+    @FocusState private var focused: Step?
     @Environment(\.workStill) private var still
 
     init(tile: Tile) {
@@ -247,10 +248,10 @@ struct WorkPrompt: View {
     @ViewBuilder private func exact(_ output: WorkOutputPage) -> some View {
         let text = Text(verbatim: output.text).font(.system(size: output.points, design: .monospaced)).foregroundStyle(WorkInk.white)
         if output.fits {
-            text.fixedSize().textSelection(.enabled).widgetInput()
+            text.fixedSize().textSelection(.enabled).widgetInput().takesKeys()
         } else {
             ScrollView([.vertical, .horizontal]) {
-                text.fixedSize().textSelection(.enabled).widgetInput().frame(minWidth: 288, minHeight: 208, alignment: .topLeading)
+                text.fixedSize().textSelection(.enabled).widgetInput().takesKeys().frame(minWidth: 288, minHeight: 208, alignment: .topLeading)
             }
             .onScrollGeometryChange(for: WorkEdges.self) { WorkEdges($0) } action: { _, now in edges = now }
             .workFade(edges).widgetInput(scrollOnly: true)
@@ -265,15 +266,24 @@ struct WorkPrompt: View {
             Text(verbatim: status).workType(11, WorkInk.gray, minimum: 1).monospacedDigit()
             Spacer(minLength: 0)
             // Short work leaves the button as it is, so nothing flickers.
-            if repeats || (slow && request != nil) {
+            switch step {
+            case .stop:
                 WorkButton(orbitText("Durdur", "Stop"), symbol: "stop.fill", size: .regular) { request = nil }
-                    .fixedSize().keyboardShortcut(".", modifiers: .command)
-            } else if case .failed = state.result {
+                    .fixedSize().keyboardShortcut(".", modifiers: .command).focused($focused, equals: .stop)
+            case .retry:
                 WorkButton(orbitText("Tekrar dene", "Try again"), WorkInk.ice, symbol: "arrow.clockwise", size: .regular, action: run).fixedSize()
-            } else {
+                    .focused($focused, equals: .retry)
+            case .run:
                 WorkButton(orbitText("Çalıştır", "Run"), WorkInk.ice, symbol: "play.fill", size: .regular, action: run).fixedSize()
+                    .focused($focused, equals: .run)
             }
-        }.frame(height: 32)
+        }.frame(height: 32).keyboardPass($focused, when: step) { $0 == step ? nil : step }
+    }
+    private enum Step: Hashable { case run, stop, retry }
+    private var step: Step {
+        if repeats || (slow && request != nil) { return .stop }
+        if case .failed = state.result { return .retry }
+        return .run
     }
     private func run() { if running == nil { request = UUID() } }
     private var status: String {

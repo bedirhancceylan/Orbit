@@ -43,7 +43,7 @@ struct RadarFace: View {
                     if track.count > 1 {
                         WorkButton(playTitle, symbol: steps ? "chevron.right" : playing ? "pause.fill" : "play.fill", iconOnly: true, size: .regular) { play() }
                         WorkButton(orbitText("Son görüntüye geç", "Go to latest frame"), symbol: "forward.end.fill", iconOnly: true, size: .regular) { select(track.last) }
-                            .disabled(index == track.last)
+                            .keyboardRest(index == track.last)
                     }
                 }.frame(height: 32).padding(.top, 6)
                 timeline(index).padding(.top, 2)
@@ -159,7 +159,7 @@ struct RadarFace: View {
             }
         }.frame(width: Self.field.width, height: 18)
         if preview { bars } else {
-            bars.focusable(true, interactions: .edit).focusEffectDisabled().focused($focused)
+            bars.focusable(true, interactions: .edit).focusEffectDisabled().focused($focused).takesKeys()
                 .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { press in
                     switch press.key {

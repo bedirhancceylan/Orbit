@@ -228,6 +228,9 @@ struct InkGapFace:View {
     @State private var lastStart:Date?
     @FocusState private var numberFocus:Bool
     @FocusState private var primaryFocus:Bool
+    /// The way to the question before the end, and the way out of it.
+    private enum Ending:Hashable {case end,cancel}
+    @FocusState private var ending:Ending?
 
     static func sample(active:Bool) -> GapCatalogArtwork {GapCatalogArtwork()}
 
@@ -521,7 +524,7 @@ struct InkGapFace:View {
             if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
-                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus)
+                    .contentShape(Rectangle()).focusable().focusEffectDisabled().focused($handleFocus).takesKeys(visible)
                     .accessibilityLabel(orbitText("Süre","Duration")).accessibilityValue(OrbitFormat.current.minutes(chosen))
                     .accessibilityAdjustableAction { direction in
                         choose(chosen+(direction == .increment ? 1:-1))
@@ -608,7 +611,7 @@ struct InkGapFace:View {
                 }
             } else if let decision {
                 minor(orbitText("Vazgeç","Cancel"),width:70) {cancel(decision)}
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(.cancelAction).focused($ending,equals:.cancel)
                 primary(GapOutcome.confirm(decision.elapsed)) {
                     _=desk.confirmEndGap(tile,request:decision)
                     self.decision=nil
@@ -656,7 +659,7 @@ struct InkGapFace:View {
                 minor(rush ? orbitText("Şimdi bitir","End now"):orbitText("Bitir","End")) {
                     decision=desk.beginEndingGap(tile)
                     refresh()
-                }
+                }.focused($ending,equals:.end)
                 if tile.timer.running {
                     primary(orbitText("Duraklat","Pause"),icon:"pause.fill") {
                         guard lastStart.map({Date().timeIntervalSince($0)>0.24}) ?? true else {return}
@@ -675,7 +678,7 @@ struct InkGapFace:View {
                             enabled:desk.saveIssue==nil && plan.resume(left) == .all) {resume(nil)}
                 }
             }
-        }
+        }.keyboardPass($ending,when:decision==nil) {$0 == .end && decision != nil ? .cancel:$0 == .cancel && decision==nil ? .end:nil}
     }
     private func visit(_ blocker:GapConflict)->some View {
         primary(blocker.action,link:true) {
@@ -752,7 +755,7 @@ struct InkGapFace:View {
                     take(marked)
                     return .handled
                 }
-                .onAppear {pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
+                .onAppear {DeskPanel.askForKeys();pickFocus=true}.allowsHitTesting(false).accessibilityHidden(true)
         }
     }
     private func apply(_ text:String) {
@@ -801,7 +804,7 @@ struct InkGapFace:View {
             StudyDot(slot:slot(StudyTopic.named(topicInput)),size:9)
             TextField("",text:$topicInput,prompt:Text("CS 301").foregroundStyle(colors.ruler))
                 .focused($topicFocus).widgetInput().textFieldStyle(.plain).font(.system(size:15,weight:.medium))
-                .onAppear {topicFocus=true}
+                .onAppear {DeskPanel.askForKeys();topicFocus=true}
                 .onSubmit {apply(topicInput)}
                 .onExitCommand {naming=false}
                 .onChange(of:topicInput) {_,text in if text.count>72 {topicInput=String(text.prefix(72))}}
@@ -816,7 +819,7 @@ struct InkGapFace:View {
             if typing {
                 TextField("",text:$input)
                     .focused($numberFocus).widgetInput().textFieldStyle(.plain).multilineTextAlignment(.center)
-                    .onAppear {numberFocus=true}
+                    .onAppear {DeskPanel.askForKeys();numberFocus=true}
                     .onSubmit {if let typed {choose(typed)}}
                     .onExitCommand {typing=false}
                     .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}
@@ -836,13 +839,18 @@ struct InkGapFace:View {
             Image(systemName:step<0 ? "minus":"plus").font(.system(size:13,weight:.medium))
                 .frame(width:GapTopicPill.step,height:36).contentShape(Rectangle())
                 .foregroundStyle(enabled ? colors.text:colors.ruler)
-        }.disabled(!enabled).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
+        }.keyboardRest(!enabled,dim:1).accessibilityLabel(step<0 ? orbitText("Bir dakika azalt","Decrease by one minute"):orbitText("Bir dakika artır","Increase by one minute"))
     }
 
     private func primary(_ text:String,icon:String?=nil,link:Bool=false,width:CGFloat=119,enabled:Bool=true,action:@escaping ()->Void) -> some View {
         HStack(spacing:0) {
             if width==119 {Spacer(minLength:0)}
-            Button(action:action) {
+            Button {
+                let held=primaryFocus
+                action()
+                // Its answer often puts the next step in this place, as another button.
+                if held {DispatchQueue.main.async {primaryFocus=true}}
+            } label:{
                 HStack(spacing:link ? 4:7) {
                     if let icon {Image(systemName:icon).font(.system(size:13,weight:.semibold))}
                     Text(text).font(.system(size:text.count>13 || (link && text.count>10) ? 13:15,weight:.semibold))

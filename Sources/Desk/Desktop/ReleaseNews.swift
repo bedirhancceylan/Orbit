@@ -5,6 +5,10 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Windows’ta güncelleme bildirimi büyürken artık zıplamıyor ve alçak ekranlarda başlığı da görünür kalıyor | On Windows, the update notice no longer jumps while it grows, and its heading stays in sight on low screens
+    Mac’te klavyeyle kullanırken Geri al veya Devam et gibi bir düğme kaybolunca odak kartta kalıyor | On the Mac, the keyboard focus stays on the card when a button like Undo or Resume goes away
+    Kart ararken adı yazdığına uyan kartlar önce geliyor, örneğin Windows’ta saat yazınca önce saatler çıkıyor | Card search puts matching names first, so on Windows “clock” lists the clocks before the timers
+    Mac’te Sıradaki ve teslimler, seçtiğin ödevi teslim zamanından sonra 15 dakika daha gösteriyor | On the Mac, Upcoming & Deadlines shows homework you turned to for 15 more minutes after its deadline
     Mac’te masaüstü kartlarının hareketleri aynı görünüyor ama işlemciyi belirgin biçimde daha az yoruyor | On the Mac, the cards on the desktop move as before but ask clearly less of the processor
     Windows’ta Unix zamanı kartı şehri ve UTC farkını sade dille yazıyor, müzikte geçen ve kalan süre birbirini tutuyor | On Windows, the Unix time card names the city and its UTC offset, and played and remaining time of a song add up
     Çalışma kartında geri gidiş artık ilk kaydının haftasında bitiyor, boş haftalarda kaybolmuyorsun | In the study card, going back now ends at the week of your first record instead of endless empty weeks

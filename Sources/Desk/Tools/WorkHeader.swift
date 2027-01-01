@@ -9,18 +9,21 @@ struct WorkNotice: Identifiable {
     let tone: Tone
     let button: String?
     let seconds: Double
+    /// The row that left had the keyboard. The button that brings it back takes it.
+    let keyboard: Bool
     let action: () -> Void
 
-    private init(_ text: String, _ tone: Tone, _ seconds: Double, button: String? = nil, action: @escaping () -> Void = {}) {
+    private init(_ text: String, _ tone: Tone, _ seconds: Double, button: String? = nil, keyboard: Bool = false, action: @escaping () -> Void = {}) {
         self.text = text
         self.tone = tone
         self.seconds = seconds
         self.button = button
+        self.keyboard = keyboard
         self.action = action
     }
     /// Something was taken away and can come back.
-    static func undo(_ text: String, _ action: @escaping () -> Void) -> WorkNotice {
-        .init(text, .plain, 6, button: orbitText("Geri al", "Undo"), action: action)
+    static func undo(_ text: String, keyboard: Bool = false, _ action: @escaping () -> Void) -> WorkNotice {
+        .init(text, .plain, 6, button: orbitText("Geri al", "Undo"), keyboard: keyboard, action: action)
     }
     var undoes: Bool { tone == .plain && button != nil }
     static func done(_ text: String) -> WorkNotice { .init(text, .good, 3) }
@@ -28,6 +31,21 @@ struct WorkNotice: Identifiable {
     static func note(_ text: String) -> WorkNotice { .init(text, .plain, 10) }
     static func failed(_ text: String, button: String? = nil, action: @escaping () -> Void = {}) -> WorkNotice {
         .init(text, .bad, 10, button: button, action: action)
+    }
+    /// Seconds until it leaves. The time stands still while the pointer reaches for it. The keyboard can come to its
+    /// button by itself and stay there when nobody is at the Mac, so it only gives ten times as long.
+    func stay(pointer: Bool, keyboard: Bool) -> Double? { pointer ? nil : keyboard ? seconds * 10 : seconds }
+}
+
+/// Where the keyboard is at the top of a tool card. The controls make room for a message and the message for them. Its
+/// button takes the keyboard, and without one the words hold it until they go.
+enum WorkHeaderSpot: Hashable {
+    case controls, notice
+    func next(_ notice: WorkNotice?) -> Self? {
+        switch self {
+        case .controls: notice == nil ? nil : .notice
+        case .notice: notice == nil ? .controls : nil
+        }
     }
 }
 
@@ -49,6 +67,7 @@ struct WorkHeader<Trailing: View>: View {
     var hint: String?
     @Binding var notice: WorkNotice?
     @ViewBuilder var trailing: () -> Trailing
+    @FocusState private var spot: WorkHeaderSpot?
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workWide) private var wide
@@ -73,7 +92,7 @@ struct WorkHeader<Trailing: View>: View {
     var body: some View {
         ZStack {
             if let notice {
-                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).transition(.opacity)
+                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).focused($spot, equals: .notice).transition(.opacity)
             } else {
                 HStack(spacing: 8) {
                     if let open {
@@ -82,11 +101,12 @@ struct WorkHeader<Trailing: View>: View {
                         name.help(hint ?? title).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     }
                     trailing()
-                }.transition(.opacity)
+                }.focused($spot, equals: .controls).transition(.opacity)
             }
         }
         .frame(height: height)
         .animation(still || reduced ? nil : .easeOut(duration: 0.18), value: notice?.id)
+        .keyboardPass($spot, when: notice?.id) { $0.next(notice) }
     }
     private var name: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -122,8 +142,26 @@ struct WorkNoticeLine: View {
     let end: () -> Void
     @State private var held = false
     @FocusState private var focused: Bool
+    private var stay: Double? { notice.stay(pointer: held, keyboard: focused) }
 
     var body: some View {
+        Group {
+            // The time of a message that only holds the keyboard goes on. Nothing happens on a press.
+            if notice.button == nil { line.focusable(true, interactions: .activate) } else { line }
+        }
+        .contentShape(Rectangle()).onHover { held = $0 }
+        .task(id: stay) {
+            guard let stay else { return }
+            try? await Task.sleep(for: .seconds(stay))
+            if !Task.isCancelled { end() }
+        }
+        .workHideSensitive(end)
+        .onAppear {
+            AccessibilityNotification.Announcement(notice.text).post()
+            if notice.keyboard { DispatchQueue.main.async { focused = true } }
+        }
+    }
+    private var line: some View {
         HStack(spacing: 10) {
             Text(verbatim: notice.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
                 .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
@@ -131,15 +169,6 @@ struct WorkNoticeLine: View {
                 WorkButton(button, size: .regular) { notice.action(); end() }.focused($focused)
             }
         }
-        .contentShape(Rectangle()).onHover { held = $0 }
-        .task(id: held || focused) {
-            // The time stands still while someone reads it or reaches for it.
-            guard !held, !focused else { return }
-            try? await Task.sleep(for: .seconds(notice.seconds))
-            if !Task.isCancelled { end() }
-        }
-        .workHideSensitive(end)
-        .onAppear { AccessibilityNotification.Announcement(notice.text).post() }
     }
     private var color: Color { notice.tone == .good ? WorkInk.mint : notice.tone == .bad ? WorkInk.ember : WorkInk.white }
 }

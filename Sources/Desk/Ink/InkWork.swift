@@ -256,7 +256,7 @@ struct InkUpcoming:View {
     /// Nothing until somebody turns the page. Then the card shows what comes first.
     @State private var page:CampusPage?
     private func turn(_ event:InkEvent,_ items:[CampusEvent]) {
-        if let next=event.nextIndex {page=next>0 && items.indices.contains(next) ? CampusPage(items[next]):nil}
+        if let next=event.nextIndex {page=next>0 && items.indices.contains(next) ? CampusPage(items[next],at:.now):nil}
         else {tile.desktop?.show(tile)}
     }
     private func doubt(_ state:InkState,agenda:CampusAgenda,at now:Date)->CampusCopy? {
@@ -296,7 +296,7 @@ struct InkUpcoming:View {
             }
         }.onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in
             if visible {session.refresh(tile,force:true)}
-        }.onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
+        }.onReceive(NotificationCenter.default.orbitVisits){_ in
             if visible {session.refresh(tile)}
         }
     }
