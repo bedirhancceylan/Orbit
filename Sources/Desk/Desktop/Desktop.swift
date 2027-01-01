@@ -170,6 +170,8 @@ final class DeskPanel: NSPanel {
         updateShadow()
         if !visited,!isKeyWindow,Self.navigation() {makeFirstResponder(nil)}
     }
+    /// The card and its shadow, which is a window of its own.
+    var arriving:[NSView] {[contentView,shade?.contentView].compactMap {$0}}
     func conceal() {
         visited=false
         desk?.closeCardPanel(for:tile.id)
@@ -1057,7 +1059,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for row in archive.items {track(Tile(row,preview:!writable && row.kind.isSessionCounter),restoring:true)}
         restoreCounterExclusivity(hadParallelSessions:running.count>1)
         if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
-        applyProfile()
+        applyProfile(arriving:true)
         MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
         firstRun=items.isEmpty && writable
         hasStarted=true

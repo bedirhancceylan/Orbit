@@ -66,7 +66,9 @@ extension Desktop {
         selectWidgets(selectedWidgets.intersection(ids))
         reflowDesktop()
     }
-    func applyProfile(){
+    /// Cards that were there before keep their place and do not arrive again.
+    func applyProfile(arriving:Bool=false){
+        let before=Set(panels.keys)
         selectWidgets([])
         for place in current.placements {
             guard let t=item(place.id) else{continue}
@@ -75,6 +77,9 @@ extension Desktop {
             if t.followsScale && t.scale != defaultScale && (current.scale != nil || place.scale==preferences.scale) {t.scale=defaultScale}
         }
         reconcile()
+        guard arriving else {return}
+        let new=panels.filter {!before.contains($0.key)}.map(\.value)
+        MainActor.assumeIsolated {DeskArrival.play(new)}
     }
     func selectProfile(_ id:UUID) {
         guard writable, id != board.active,board.profiles.contains(where:{$0.id==id}),placement==nil else{return}
@@ -100,7 +105,7 @@ extension Desktop {
                                                                          "Display full. Find the remaining cards in the Hub.")}
             }
         }
-        applyProfile();tick();save()
+        applyProfile(arriving:true);tick();save()
     }
     func removeProfile(_ id:UUID) {
         guard board.profiles.count>1,let other=board.profiles.first(where:{$0.id != id}) else{return}
