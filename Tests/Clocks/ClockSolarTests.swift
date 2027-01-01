@@ -120,4 +120,14 @@ final class ClockSolarTests:XCTestCase {
         OrbitLanguage.snapshot=OrbitFormat(choice:.english)
         XCTAssertEqual(next(rise-3670)?.words(from:rise-3670),"Sunrise in 1 h 1 min")
     }
+
+    @MainActor func testADayWithoutMoonriseIsSaidInWords() {
+        let old=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=old}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        XCTAssertEqual(ClockTile.crossing("11:57"),"11:57")
+        XCTAssertEqual(ClockTile.crossing(nil),"Bugün yok")
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertEqual(ClockTile.crossing(nil),"None today")
+    }
 }
