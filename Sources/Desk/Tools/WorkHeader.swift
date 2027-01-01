@@ -135,7 +135,7 @@ extension WorkHeader where Trailing == EmptyView {
 
 private struct WorkWideKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
-    /// Set by the wide tool cards. Their titles are a little smaller.
+    /// Set by the wide tool cards. Their header is a little lower when it has no buttons.
     var workWide: Bool {
         get { self[WorkWideKey.self] }
         set { self[WorkWideKey.self] = newValue }
