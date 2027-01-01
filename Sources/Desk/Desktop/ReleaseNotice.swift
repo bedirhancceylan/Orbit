@@ -166,9 +166,9 @@ struct ReleaseNoticeView: View {
         case .closed: EmptyView()
         case .loading:
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 34)
-                .accessibilityLabel(orbitText("Yenilikler alınıyor", "Loading what is new"))
+                .accessibilityLabel(orbitText("Yenilikler alınıyor", "Loading what’s new"))
         case .unavailable:
-            Text(orbitText("Yenilikler şu an alınamadı.", "What is new could not be loaded.")).font(ShellStyle.note).foregroundStyle(style.warning)
+            Text(orbitText("Yenilikler şu an alınamadı", "Couldn’t load what’s new")).font(ShellStyle.note).foregroundStyle(style.warning)
         case .shown(let entries):
             Arriving(ready: true) { run in
                 if entries.count > 6 { ScrollView { rows(entries, style, run) }.frame(height: 236) } else { rows(entries, style, run) }

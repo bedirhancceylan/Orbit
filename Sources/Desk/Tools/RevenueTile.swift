@@ -173,7 +173,7 @@ private struct RevenueFace: View {
                     Spacer(minLength: 0)
                 }
                 CardSegments(options: [0, 1, 2], selection: session.period, title: { periods[$0] }, choose: { session.show(period: $0) })
-                    .widgetInput().help(orbitText("Gün ve ay, dosyanın okunduğu zamana göredir.", "The day and the month in which the file was read."))
+                    .widgetInput().help(orbitText("Gün ve ay, dosyanın okunduğu zamana göre", "Day and month count from when the file was read"))
                     .accessibilityElement(children: .contain).accessibilityLabel(orbitText("Dönem", "Period"))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 footer.padding(.top, 4)

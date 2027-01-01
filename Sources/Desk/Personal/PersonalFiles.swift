@@ -455,7 +455,7 @@ struct PersonalClipboard: View {
         HStack(spacing: 8) {
             // Orbit looks at the clipboard as long as this is lit.
             Circle().fill(accent).frame(width: 6, height: 6).accessibilityHidden(true)
-            Text(title).cardText(.title).accessibilityLabel(title + ", " + orbitText("izleniyor", "recording"))
+            Text(title).cardText(.title).accessibilityLabel(title + ", " + orbitText("izleniyor", "tracking"))
             Spacer(minLength: 0)
             Button {
                 session.stop()

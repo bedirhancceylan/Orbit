@@ -47,7 +47,7 @@ struct WorkCalculator:View {
             } else {
                 VStack(spacing:4) {
                     HStack(spacing:8) {
-                        Text(orbitText("Hesap","Calculate")).cardText(.title,WorkInk.white).allowsHitTesting(false)
+                        Text(orbitText("Hesap","Calculator")).cardText(.title,WorkInk.white).allowsHitTesting(false)
                         Spacer(minLength:0)
                         if !showTape {
                             WorkButton(orbitText("Sütun topla","Sum column"),action:readColumn)
