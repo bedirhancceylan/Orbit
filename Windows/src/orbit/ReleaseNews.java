@@ -12,6 +12,7 @@ import java.util.*;
 final class ReleaseNews {
     private ReleaseNews(){}
     static final String TEXT="""
+        Mac’te Yerel Git durumu kartı, klasöre ulaşamadığında bunu yazıyor ve erişim dönünce kendiliğinden sürüyor | On the Mac, the Local Git status card says when its folder can’t be reached and goes on by itself once it can
         Mac’te Fotoğraflar kartı, kopan ağ diski geri gelince fotoğrafı kendiliğinden yeniden gösteriyor | On the Mac, the Photos card shows your photo again by itself when a lost network disk comes back
         Mac’te dosyan yanıt vermeyen bir ağ diskindeyse masaüstü donmuyor, kart dosyaya ulaşılamadığını söylüyor | On the Mac, the desktop no longer freezes when a file lies on a network disk that does not answer, and the card says so
         Mac’te Birim çevirici, Pano geçmişi, Parola, Uyku, Uygulama süresi ve AI halkaları sadeleşti, seyrek işler menüde | On the Mac, the unit converter, clipboard, password, sleep, app usage and AI ring cards are simpler, rare actions wait in a menu

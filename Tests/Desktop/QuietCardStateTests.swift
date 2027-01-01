@@ -126,6 +126,13 @@ extension CardStateTests {
             cells.append(("Conflicts, long names", face("# branch.head \(long)\n# branch.upstream origin/\(long)\n# branch.ab +12 -148\n" + many,
                 ["4f2a91c Move the start of the spring term registration one week ahead for every faculty", "9be07d1 Week view", "17c3e5a Time zone", "0aa91fe First drawing"])))
             cells.append(("Partial result", face("# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -3\n1 M. a\nu UU c", partial: true)))
+            func lost(_ trouble: WorkGitTrouble) -> AnyView {
+                let tile = Tile(Record(kind: .git), preview: true)
+                tile.options["source"] = "/Volumes/Okul/orbit"
+                return AnyView(WorkGit(tile: tile, trouble: trouble).padding(WidgetSize.inset))
+            }
+            cells.append(("Share does not answer", lost(.unreachable)))
+            cells.append(("Not a repository", lost(.unreadable)))
             cells.append(("No commits", face("# branch.oid (initial)\n# branch.head main\n? a", [])))
             return cells
         }

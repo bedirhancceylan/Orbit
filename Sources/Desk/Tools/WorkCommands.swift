@@ -5,38 +5,109 @@ struct WorkOutput: Sendable {
     let ok: Bool
     let text: String
     let truncated: Bool
+    /// It gave no answer within its time and was ended.
+    var late = false
+
     static func run(_ tool: String, _ args:[String], seconds: TimeInterval = 12) async -> Self {
-        await Task.detached(priority:.utility) {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath:tool)
-            process.arguments = args
-            process.standardInput = FileHandle.nullDevice
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = pipe
-            process.environment = ["PATH":"/usr/bin:/bin:/usr/sbin:/sbin","LC_ALL":"C","GIT_TERMINAL_PROMPT":"0",
-                                   "GIT_OPTIONAL_LOCKS":"0","GIT_NO_LAZY_FETCH":"1","GIT_CONFIG_GLOBAL":"/dev/null",
-                                   "GIT_CONFIG_NOSYSTEM":"1"]
-            do { try process.run() } catch {
-                return Self(ok:false,text:error.localizedDescription,truncated:false)
+        await Task.detached(priority:.utility) { read(tool,args,seconds:seconds) }.value
+    }
+    /// Comes back only when the process is gone, which can take longer than its time: one that waits for a
+    /// dead share inside the kernel hears nothing. With a `grace` it cannot ignore the end otherwise.
+    static func read(_ tool: String, _ args:[String], seconds: TimeInterval = 12, grace: TimeInterval? = nil) -> Self {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath:tool)
+        process.arguments = args
+        process.standardInput = FileHandle.nullDevice
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.environment = ["PATH":"/usr/bin:/bin:/usr/sbin:/sbin","LC_ALL":"C","GIT_TERMINAL_PROMPT":"0",
+                               "GIT_OPTIONAL_LOCKS":"0","GIT_NO_LAZY_FETCH":"1","GIT_CONFIG_GLOBAL":"/dev/null",
+                               "GIT_CONFIG_NOSYSTEM":"1"]
+        do { try process.run() } catch {
+            return Self(ok:false,text:error.localizedDescription,truncated:false)
+        }
+        let ended = Flag(), clock = DispatchQueue.global(qos:.utility)
+        clock.asyncAfter(deadline:.now()+seconds) {
+            guard process.isRunning else { return }
+            ended.raise()
+            process.terminate()
+            guard let grace else { return }
+            clock.asyncAfter(deadline:.now()+grace) {
+                if process.isRunning { kill(process.processIdentifier,SIGKILL) }
             }
-            DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+seconds) {
-                if process.isRunning { process.terminate() }
-            }
-            let limit = 262_144
-            var data = Data()
-            var truncated = false
-            while true {
-                let chunk = pipe.fileHandleForReading.availableData
-                if chunk.isEmpty { break }
-                let free = limit - data.count
-                if free < chunk.count { truncated = true }
-                if free > 0 { data.append(chunk.prefix(free)) }
-            }
-            process.waitUntilExit()
-            let result = String(decoding:data,as:UTF8.self).trimmingCharacters(in:.newlines)
-            return Self(ok:process.terminationStatus == 0,text:result,truncated:truncated)
-        }.value
+        }
+        let limit = 262_144
+        var data = Data()
+        var truncated = false
+        while true {
+            let chunk = pipe.fileHandleForReading.availableData
+            if chunk.isEmpty { break }
+            let free = limit - data.count
+            if free < chunk.count { truncated = true }
+            if free > 0 { data.append(chunk.prefix(free)) }
+        }
+        process.waitUntilExit()
+        let result = String(decoding:data,as:UTF8.self).trimmingCharacters(in:.newlines), ok = process.terminationStatus == 0
+        return Self(ok:ok,text:result,truncated:truncated,late:!ok && ended.raised)
+    }
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var up = false
+        var raised: Bool { lock.withLock { up } }
+        func raise() { lock.withLock { up = true } }
+    }
+}
+
+/// The two questions of the Git card. Nothing in them writes.
+enum WorkGitCommand: String {
+    case status, log
+    /// A healthy repository answers far sooner. After its time a command is ended, and a moment later it has no choice.
+    static let seconds: TimeInterval = 12, grace: TimeInterval = 3
+
+    private var arguments: [String] {
+        switch self {
+        case .status: return ["status","--ignore-submodules=all","--porcelain=v2","--branch"]
+        case .log: return ["log","--no-show-signature","-4","--format=%h %s"]
+        }
+    }
+    private static func arguments(_ look: String) -> [String] {
+        let parts = look.split(separator:" ",maxSplits:1).map(String.init)
+        return ["--no-pager","--no-optional-locks","-c","core.fsmonitor=false","-c","core.untrackedCache=false",
+                "-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-C",folder(look)] + (Self(rawValue:parts[0])?.arguments ?? [])
+    }
+    /// One word for the question, then the folder.
+    func look(in folder: String) -> String { rawValue + " " + folder }
+    static func folder(_ look: String) -> String { String(look.drop { $0 != " " }.dropFirst()) }
+
+    /// One process for each repository at a time, for all Git cards together. Whoever comes while it runs takes its
+    /// answer, and as long as one cannot be ended there is no second one.
+    @MainActor static func reader(_ tool: String = "/usr/bin/git", seconds: TimeInterval = seconds, grace: TimeInterval = grace) -> DiskReader<WorkOutput> {
+        // Another second for the one that is ended last. What is there after that hangs in the kernel.
+        DiskReader(patience:seconds+grace+1,gate:folder) { look in
+            WorkOutput.read(tool,arguments(look),seconds:seconds,grace:grace)
+        }
+    }
+}
+
+/// Why the Git card has nothing to show.
+enum WorkGitTrouble: Equatable {
+    case unreadable, unreachable
+
+    /// A share that does not answer is out of reach, and so is a folder that git cannot enter. A huge repository
+    /// on this Mac that takes too long is there.
+    init(_ output: WorkOutput, folder: String) {
+        self = output.late && Self.isShare(folder) || output.text.hasPrefix("fatal: cannot change to ") ? .unreachable : .unreadable
+    }
+    /// The process is still there although it was ended.
+    init(stuck folder: String) { self = Self.isShare(folder) ? .unreachable : .unreadable }
+    private static func isShare(_ folder: String) -> Bool { folder.hasPrefix("/Volumes/") }
+
+    var message: String {
+        switch self {
+        case .unreadable: return orbitText("Depo okunamadı.","Couldn’t read repository.")
+        case .unreachable: return orbitText("Klasöre ulaşılamıyor.","The folder can’t be reached.")
+        }
     }
 }
 
@@ -112,15 +183,17 @@ struct WorkCommit:Equatable {
 }
 
 struct WorkGit:View {
+    private static let reader=WorkGitCommand.reader()
     @ObservedObject var tile:Tile
     @State private var status:WorkStatus?
     @State private var commits:[String]
-    @State private var failed=false
+    @State private var trouble:WorkGitTrouble?
     @State private var busy=false
     @State private var visible=false
     @State private var revision=UUID()
-    init(tile:Tile) {
+    init(tile:Tile,trouble:WorkGitTrouble?=nil) {
         self.tile=tile
+        _trouble=State(initialValue:trouble)
         _status=State(initialValue:tile.showsExample ? CardSamples.git:nil)
         _commits=State(initialValue:tile.showsExample ? CardSamples.commits:[])
     }
@@ -134,7 +207,21 @@ struct WorkGit:View {
         revision=UUID()
         status=nil
         commits=[]
-        failed=false
+        trouble=nil
+    }
+    private func lose(_ reason:WorkGitTrouble) {
+        trouble=reason
+        busy=false
+        status=nil
+        commits=[]
+    }
+    /// Nil when the card shows something else by now. A command whose process was held and then had nothing is asked
+    /// again at once, because the disk has only just let go of it.
+    private func ask(_ command:WorkGitCommand,_ target:Selection)async->WorkOutput? {
+        let output=await Self.reader.readWhenBack(command.look(in:target.path),late:{
+            if target==key {lose(.init(stuck:target.path))}
+        },empty:{!$0.ok})
+        return Task.isCancelled || target != key ? nil:output
     }
     var body:some View {
         VStack(alignment:.leading,spacing:status == nil ? 12:0) {
@@ -152,14 +239,18 @@ struct WorkGit:View {
                     Text(name).workType(18,WorkInk.white,.bold).truncationMode(.middle)
                     Spacer(minLength:2)
                     if !path.isEmpty {
-                        WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {revision=UUID()}.disabled(busy)
+                        WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
+                            trouble=nil
+                            revision=UUID()
+                        }.disabled(busy)
                     }
                     WorkButton(path.isEmpty ? orbitText("Klasör seç","Choose folder"):orbitText("Yeniden seç","Choose again"),
-                               symbol:"folder",iconOnly:!path.isEmpty && !failed,action:choose)
+                               symbol:"folder",iconOnly:!path.isEmpty && trouble==nil,action:choose)
                 }
                 Spacer()
-                if busy {ProgressView().controlSize(.small)}
-                else if failed {Text(orbitText("Depo okunamadı.","Couldn’t read repository.")).workType(17,WorkInk.ember)}
+                // A look that only finds out whether it is back does not take the message away.
+                if let trouble {Text(trouble.message).workType(17,WorkInk.ember)}
+                else if busy {ProgressView().controlSize(.small)}
                 else {
                     WorkInputDrawing(kind:.git).frame(maxWidth:.infinity,alignment:.center)
                     Text(orbitText("Güvendiğin yerel bir Git klasörü seç.","Choose a trusted local Git folder."))
@@ -169,33 +260,34 @@ struct WorkGit:View {
             }
         }
         .background{if !tile.isPreview {MeterVisibility(visible:$visible)}}
+        // A share that macOS has connected again.
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didMountNotification)){note in
+            let volume=(note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.path
+            if trouble != nil,visible,!path.isEmpty,FileReach.disk(path)==volume {revision=UUID()}
+        }
         .task(id:key) {
             let target=key
             busy=false
             guard target.visible,!target.path.isEmpty else{return}
             while !Task.isCancelled {
                 busy=true
-                let args=["--no-pager","--no-optional-locks","-c","core.fsmonitor=false","-c","core.untrackedCache=false",
-                          "-c","core.hooksPath=/dev/null","-c","protocol.allow=never","-C",target.path]
-                let snapshot=await WorkOutput.run("/usr/bin/git",args+["status","--ignore-submodules=all","--porcelain=v2","--branch"])
-                guard !Task.isCancelled,target==key else{return}
+                guard let snapshot=await ask(.status,target) else{return}
                 let parsed=WorkStatus(snapshot.text,truncated:snapshot.truncated)
                 guard snapshot.ok,!parsed.branch.isEmpty else {
-                    failed=true
-                    busy=false
-                    status=nil
-                    commits=[]
-                    return
+                    lose(.init(snapshot,folder:target.path))
+                    guard trouble == .unreachable else{return}
+                    // It can be there again in a minute.
+                    do {try await Task.sleep(for:.seconds(60))} catch{return}
+                    continue
                 }
                 var lines=[String]()
                 if !parsed.initial {
-                    let result=await WorkOutput.run("/usr/bin/git",args+["log","--no-show-signature","-4","--format=%h %s"])
-                    guard !Task.isCancelled,target==key else{return}
+                    guard let result=await ask(.log,target) else{return}
                     if result.ok {lines=result.text.split(whereSeparator:\.isNewline).prefix(4).map(String.init)}
                 }
                 status=parsed
                 commits=lines
-                failed=false
+                trouble=nil
                 busy=false
                 do {try await Task.sleep(for:.seconds(60))} catch{return}
             }
