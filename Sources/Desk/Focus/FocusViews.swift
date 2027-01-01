@@ -14,7 +14,7 @@ struct StudyNoticeSettings: View {
                     Label(orbitText("Bitişte bildir","Notify when done"),systemImage:"bell.fill")
                     Spacer()
                     Toggle(orbitText("Bitişte bildir","Notify when done"),isOn:option)
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(.indigo).disabled(pending)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small).tint(ClockInk.mint).disabled(pending)
                 }
             } else {
                 Toggle(orbitText("Bitişte bildirim","Completion notification"),isOn:option).disabled(pending)
