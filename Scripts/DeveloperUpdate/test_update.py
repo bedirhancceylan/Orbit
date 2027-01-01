@@ -305,7 +305,8 @@ class TransactionTests(unittest.TestCase):
                            env=dict(os.environ, CLANG_MODULE_CACHE_PATH=str(work / "Modules")))
             app = work / "Orbit.app"
             for name in ("Info.plist", "MacOS/Orbit", "Resources/Orbit.icns",
-                         "Resources/Beni Oku.txt", "_CodeSignature/CodeResources"):
+                         "Resources/Beni Oku.txt", "Resources/en.lproj/InfoPlist.strings",
+                         "Resources/tr.lproj/InfoPlist.strings", "_CodeSignature/CodeResources"):
                 file = app / "Contents" / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(b"sample")

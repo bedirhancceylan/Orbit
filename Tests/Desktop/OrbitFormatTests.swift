@@ -73,6 +73,21 @@ final class OrbitFormatTests:XCTestCase {
         XCTAssertEqual(en.range(date,date+86400,zone:istanbul),"2:05 PM – 2:05 PM","The same half of another day")
     }
 
+    /// macOS shows these sentences itself, in the language of the Mac.
+    func testEveryPermissionIsExplainedInBothLanguages() throws {
+        let root=URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources")
+        func read(_ name:String) throws -> [String:Any] {
+            try XCTUnwrap(PropertyListSerialization.propertyList(from:Data(contentsOf:root.appendingPathComponent(name)),format:nil) as? [String:Any],name)
+        }
+        let asked=try read("Info.plist").filter{$0.key.hasSuffix("UsageDescription")}.mapValues{$0 as? String ?? ""}
+        let turkish=try read("tr.lproj/InfoPlist.strings") as? [String:String],english=try read("en.lproj/InfoPlist.strings") as? [String:String]
+        XCTAssertGreaterThan(asked.count,3)
+        XCTAssertEqual(turkish,asked)
+        XCTAssertEqual(english.map{Set($0.keys)},Set(asked.keys))
+        XCTAssertTrue(try XCTUnwrap(english).values.allSatisfy{$0.hasPrefix("Orbit") && !$0.contains{"ğışĞİŞ".contains($0)}})
+    }
+
     /// Every minute has its own Turkish ending: altı’ya, dokuz’a, kırk’ta.
     func testTurkishEndingsFollowTheSpokenNumber() {
         let tr=OrbitFormat(choice:.turkish,region:tr),en=OrbitFormat(choice:.english,region:us)
