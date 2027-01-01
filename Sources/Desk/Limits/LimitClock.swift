@@ -3,18 +3,10 @@ import Foundation
 /// Presentation only. Never advance a reading, replenish a quota, or poll
 /// the provider from a card's clock.
 enum LimitClock {
-    static func remaining(until end:Date?,at now:Date)->String? {
-        guard let seconds=end?.timeIntervalSince(now),seconds.isFinite,
-              seconds>0,seconds<253_402_300_800 else{return nil}
-        let total=Int(ceil(seconds)), days=total/86400
-        let clock=String(format:"%02ld:%02ld:%02ld",total/3600%24,total/60%60,total%60)
-        return days>0 ? String(days)+orbitText("g ","d ")+clock:clock
-    }
-
     /// Days and hours, hours and minutes, or minutes alone. Nobody plans a week by its seconds.
     static func span(until end:Date?,at now:Date)->String? {
-        guard remaining(until:end,at:now) != nil,let end else {return nil}
-        let minutes=Int((end.timeIntervalSince(now)/60).rounded(.up)),days=minutes/1440,hours=minutes/60%24,rest=minutes%60
+        guard let seconds=end?.timeIntervalSince(now),seconds.isFinite,seconds>0,seconds<253_402_300_800 else {return nil}
+        let minutes=Int((seconds/60).rounded(.up)),days=minutes/1440,hours=minutes/60%24,rest=minutes%60
         func join(_ a:Int,_ first:String,_ b:Int,_ second:String)->String {String(a)+" "+first+(b>0 ? " "+String(b)+" "+second:"")}
         if days>0 {return join(days,orbitText("g","d"),hours,orbitText("sa","h"))}
         if hours>0 {return join(hours,orbitText("sa","h"),rest,orbitText("dk","min"))}
@@ -23,7 +15,7 @@ enum LimitClock {
 
     /// When a period begins anew, as a sentence. A bare time needs a symbol to be understood.
     static func renewal(_ window:LimitWindowDisplay,at now:Date)->String {
-        if !window.refreshing,let span=remaining(until:window.reset,at:now) {return orbitText(span+" sonra yenilenir","Resets in "+span)}
+        if !window.refreshing,let length=span(until:window.reset,at:now) {return orbitText(length+" sonra yenilenir","Resets in "+length)}
         return window.renewal ?? orbitText("Yenilenme zamanı yok","No reset time")
     }
 

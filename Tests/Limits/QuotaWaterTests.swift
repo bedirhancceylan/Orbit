@@ -144,9 +144,9 @@ final class QuotaWaterTests: XCTestCase {
         XCTAssertTrue(QuotaWater(rings: [busy], y: 66, time: 0, live: true).running)
         XCTAssertFalse(QuotaWater(rings: [busy], y: 66, time: 0, live: false).running, "Reduce Motion stays still")
         XCTAssertFalse(QuotaRing(provider: .cursor, fraction: nil, slot: 0, name: "", reset: nil, busy: true).busy)
-        XCTAssertTrue(QuotaDetail.used(42)?.contains("58") == true)
-        XCTAssertNil(QuotaDetail.used(nil))
-        XCTAssertNil(QuotaDetail.used(.nan))
+        XCTAssertTrue(QuotaFace.used(42)?.contains("58") == true)
+        XCTAssertNil(QuotaFace.used(nil))
+        XCTAssertNil(QuotaFace.used(.nan))
     }
 
     func testSameWindowInterpolatesButANewPeriodOrGapReplacesTheSurface() {
