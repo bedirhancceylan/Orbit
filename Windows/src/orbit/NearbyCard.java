@@ -11,14 +11,13 @@ import static orbit.PeerWire.*;
 final class NearbyCard extends JPanel {
     private static final Set<NearbyCard> visible=Collections.newSetFromMap(new WeakHashMap<>());
     private static Nearby current;
-    private static final Color mint=CardLook.ACCENT, amber=CardLook.DATA;
     private final boolean preview;
     private final JButton open;
     private final List<Peers.Person> sample=List.of(
         new Peers.Person(null,"Deniz",false,WORK),new Peers.Person(null,"Ada",false,BREAK),
         new Peers.Person(null,"Mert",false,CLEAR));
     private List<Peers.Person> list=List.of();
-    private final ResultMotion[] changes=new ResultMotion[3];
+    private final Set<UUID> fresh=new HashSet<>();
 
     static void bind(Nearby nearby){
         current=nearby;
@@ -26,31 +25,22 @@ final class NearbyCard extends JPanel {
     }
     NearbyCard(boolean preview){
         this.preview=preview;
-        for(int i=0;i<3;i++){
-            final int row=i;
-            var marker=new JComponent(){
-                @Override public boolean isShowing(){return NearbyCard.this.isShowing();}
-                @Override public void repaint(){if(row<list.size())NearbyCard.this.repaint(17,86+(2*row-list.size()+1)*18,290,40);}
-            };
-            changes[i]=ResultMotion.of(marker);
-        }
         setLayout(null);setOpaque(false);
-        open=Gallery.button("Yönet",()->{if(!preview&&current!=null)current.open();});
-        open.setBounds(200,14,104,32);open.setForeground(mint);if(!preview)add(open);
+        open=new CardStyle.Button("Yönet");open.addActionListener(e->{if(!preview&&current!=null)current.open();});
+        // Words without a plate. They end where the card ends, the plate under a pointer is a little wider.
+        open.setBackground(new Color(0,0,0,0));open.setForeground(CardLook.ACCENT);if(!preview)add(open);
         addHierarchyListener(e->{if((e.getChangeFlags()&java.awt.event.HierarchyEvent.SHOWING_CHANGED)!=0)sync();});
         Ui.on(this,this::sync);sync();
     }
     @Override public void addNotify(){super.addNotify();if(!preview){visible.add(this);sync();}}
-    @Override public void removeNotify(){visible.remove(this);for(var change:changes)change.stop();super.removeNotify();}
-    private void sync(){
-        var previous=list;
-        list=preview?sample:current!=null&&current.view()!=null?current.view().friends():List.of();
+    @Override public void removeNotify(){visible.remove(this);super.removeNotify();}
+    private void sync(){show(preview?sample:current!=null&&current.view()!=null?current.view().friends():List.of());}
+    void show(List<Peers.Person> next){
+        // Whoever comes to the others appears. The first ones arrive with the card.
+        if(!list.isEmpty())for(var person:next)if(list.stream().noneMatch(old->Objects.equals(old.id(),person.id())))fresh.add(person.id());
+        list=next;
         open.setText(list.isEmpty()?Ui.t("Kişi ekle"):Ui.t("Yönet"));
-        for(int i=0;i<changes.length;i++){
-            if(preview||!isShowing()||i>=list.size()){changes[i].stop();continue;}
-            var person=list.get(i);
-            if(previous.stream().anyMatch(old->Objects.equals(old.id(),person.id())&&old.state()!=person.state()))changes[i].start();
-        }
+        int wide=open.getPreferredSize().width;open.setBounds(WidgetSize.WIDTH-CardLook.INSET-wide+9,14,wide,28);
         getAccessibleContext().setAccessibleName(list.stream().map(p->p.name()+" "+state(p.state()))
             .reduce(Ui.t("Yakınlar, ")+permission(list),(a,b)->a+", "+b));
         repaint();
@@ -61,41 +51,47 @@ final class NearbyCard extends JPanel {
         return Ui.en()?"Sharing enabled for "+allowed:allowed+" kişiye izin verdin";
     }
     static String state(int code){return code==WORK?Ui.t("Çalışıyor"):code==BREAK?Ui.t("Molada"):Ui.t("Güncel durum yok");}
+    /** The accent is for somebody who works right now. */
+    private static Color tone(int code){return code==WORK?CardLook.ACCENT:code==BREAK?CardLook.DATA:CardLook.FAINT;}
+    /** One sign for three states. The ring draws itself, the two bars grow and the line opens, each from where it is. */
+    private static void sign(Graphics2D g,double x,double y,double work,double rest,double none){
+        g.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        if(work>.01){
+            g.draw(new Arc2D.Double(x-9,y-9,18,18,90,-285*work,Arc2D.OPEN));
+            g.fill(new Ellipse2D.Double(x-3*work,y-3*work,6*work,6*work));
+        }
+        if(rest>.01)for(int side=-1;side<2;side+=2)g.fill(new RoundRectangle2D.Double(x+side*4-2,y-7*rest,4,14*rest,4,4));
+        if(none>.01)g.draw(new Line2D.Double(x-6*none,y,x+6*none,y));
+    }
     @Override protected void paintComponent(Graphics graphics){
         Graphics2D g=(Graphics2D)graphics.create();Cards.quality(g);
-        g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,15));g.drawString(Ui.t("Yakınlar"),18,29);
-        g.setFont(CardStyle.font(Font.PLAIN,13));g.setColor(Cards.muted);
-        g.drawString(permission(list),18,48);
-
+        paint(g,CardMotion.of(this).frame(!list.isEmpty()),list,fresh);g.dispose();
+    }
+    static void paint(Graphics2D g,CardMotion motion,List<Peers.Person> list,Set<UUID> fresh){
+        int left=CardLook.INSET,right=WidgetSize.WIDTH-CardLook.INSET,n=list.size();
+        CardLook.text(g,CardLook.Role.TITLE,Ui.t("Yakınlar"),left,33);
+        CardLook.text(g,CardLook.Role.NOTE,permission(list),left,52);
         if(list.isEmpty()){
-            g.setStroke(new BasicStroke(2));g.setColor(mint);
-            for(int i=0;i<3;i++){
-                g.draw(new Ellipse2D.Double(22+i*19,76+i%2*14,34,34));
-            }
-            g.setFont(CardStyle.font(Font.BOLD,15));g.drawString(Ui.t("Birlikte çalış"),114,88);
-            g.setColor(Cards.muted);g.setFont(CardStyle.font(Font.PLAIN,13));
-            g.drawString(Ui.t("Bir arkadaşını davet et."),114,111);
+            // Three places that wait for somebody.
+            g.setStroke(new BasicStroke(2));g.setColor(CardLook.TRACE);
+            for(int i=0;i<3;i++)g.draw(new Ellipse2D.Double(left+1+i*24,96,34,34));
+            CardLook.text(g,CardLook.Role.TITLE,Ui.t("Birlikte çalış"),left+104,109);
+            CardLook.text(g,CardLook.Role.LABEL,Ui.t("Bir arkadaşını davet et."),left+104,130);
         }
-        for(int i=0;i<list.size();i++){
-            var p=list.get(i);double t=preview||i>=changes.length?0:changes[i].rest();
-            int y=106+(2*i-list.size()+1)*18;
-            if(i>0){g.setColor(CardLook.TRACK);g.drawLine(18,y-18,302,y-18);}
-            Color shade=p.state()==WORK?mint:p.state()==BREAK?amber:Cards.muted;
-            g.setStroke(new BasicStroke((float)(2+t),BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));g.setColor(shade);
-            if(t>0)g.draw(new Ellipse2D.Double(24-3*t,y-11-3*t,22+6*t,22+6*t));
-            if(p.state()==WORK){
-                g.draw(new Arc2D.Double(26,y-9,18,18,90-t*70,255,Arc2D.OPEN));
-                g.fill(new Ellipse2D.Double(32,y-3,6,6));
-            }else if(p.state()==BREAK){
-                g.fillRoundRect(29,y-7,4,14,4,4);g.fillRoundRect(37,y-7,4,14,4,4);
-            }else g.drawLine(29,y,41,y);
-            g.setColor(Color.WHITE);g.setFont(CardStyle.font(Font.BOLD,15));
-            String alias=p.name();int n=alias.length();
-            while(n>0&&g.getFontMetrics().stringWidth(alias.substring(0,n)+(n<alias.length()?"…":""))>112)n=alias.offsetByCodePoints(n,-1);
-            g.drawString(alias.substring(0,n)+(n<alias.length()?"…":""),58,y+5);
-            g.setColor(shade);g.setFont(CardStyle.font(Font.PLAIN,13));
-            String status=state(p.state());g.drawString(status,302-g.getFontMetrics().stringWidth(status),y+5);
+        for(int i=0;i<n;i++){
+            var person=list.get(i);String key=person.id()==null?""+i:person.id().toString();
+            var row=(Graphics2D)g.create();
+            // Everybody keeps a place while others come and go.
+            double y=motion.travel(key+".y",110+(2*i-n+1)*14);
+            if(fresh.remove(person.id()))motion.fade(key+".here",0);
+            motion.appear(row,Math.min(motion.arrive(i,n),motion.fade(key+".here",1)),left,y);
+            if(i>0){row.setColor(CardLook.TRACK);row.fill(new Rectangle2D.Double(left,y-14.5,right-left,1));}
+            int code=person.state();var tone=motion.tint(key+".tone",tone(code));
+            row.setColor(tone);sign(row,left+10,y,motion.fade(key+".work",code==WORK?1:0),motion.fade(key+".rest",code==BREAK?1:0),motion.fade(key+".none",code==CLEAR?1:0));
+            String status=state(code);double wide=CardLook.width(row,CardLook.Role.LABEL,status);
+            var name=CardLook.Role.TITLE;int room=(int)(right-wide-14-left-32);
+            CardLook.text(row,name,CardStyle.fit(row.getFontMetrics(name.font),person.name(),room),left+32,y+5);
+            CardLook.text(row,CardLook.Role.LABEL,tone,status,right-wide,y+5);row.dispose();
         }
-        g.dispose();
     }
 }
