@@ -219,7 +219,7 @@ struct SensorBattery: View {
     private func percent(_ level: Double, _ size: CGFloat) -> some View {
         Text(SystemText.percent(level)).font(.system(size: size, weight: .bold)).monospacedDigit()
             .foregroundStyle(mood >= .urgent ? AnyShapeStyle(tint.line.color) : AnyShapeStyle(p.text))
-            .contentTransition(reduced ? .identity : .numericText())
+            .contentTransition(reduced ? .identity : .number)
     }
     /// White on red reads from across the room, in both colour schemes.
     private var alarm: Color { InkColor.hex(0xC9281E) }

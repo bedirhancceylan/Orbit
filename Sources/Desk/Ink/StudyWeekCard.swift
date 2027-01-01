@@ -222,7 +222,7 @@ struct StudyWeekCard:View {
                 Text(title).font(.system(size:10.5,weight:.medium)).foregroundStyle(.white.opacity(0.7))
             }
             Text(value).font(.system(size:12.5,weight:.semibold,design:.rounded)).monospacedDigit()
-                .contentTransition(reduced ? .identity:.numericText())
+                .contentTransition(reduced ? .identity:.number)
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value)
         }.minimumScaleFactor(0.68).padding(.horizontal,5).frame(maxWidth:.infinity).frame(height:31)
             .accessibilityElement(children:.combine)
@@ -232,7 +232,7 @@ struct StudyWeekCard:View {
             Text(title).font(.system(size:12,weight:.semibold)).foregroundStyle(color)
             Text(value.map{StudyTime.text($0)} ?? "—")
                 .font(.system(size:20,weight:.semibold,design:.rounded)).monospacedDigit()
-                .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.numericText())
+                .minimumScaleFactor(0.6).contentTransition(reduced ? .identity:.number)
                 .animation(reduced ? nil:.easeOut(duration:0.18),value:value.map{Int($0)})
         }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
     }
