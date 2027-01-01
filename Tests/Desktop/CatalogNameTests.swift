@@ -40,6 +40,20 @@ final class CatalogNameTests:XCTestCase {
         }
     }
 
+    @MainActor func testNamesThatFitComeBeforeRelatedCards() {
+        let desk=model(),saved=OrbitLanguage.english
+        defer { OrbitLanguage.english=saved }
+        for (english,queries) in [(false,["saat","mola","ağ","MUZIK","gunun","işlemci"]),(true,["clock","calendar","music"])] {
+            OrbitLanguage.english=english
+            for query in queries {
+                let names=desk.catalog(query,group:.all).map {" "+PanelID.normalized($0.name)}
+                let fits=names.map {$0.contains(" "+PanelID.normalized(query))}
+                XCTAssertTrue(fits.contains(true) && fits.contains(false),query)
+                XCTAssertEqual(fits,fits.filter {$0}+fits.filter {!$0},query)
+            }
+        }
+    }
+
     @MainActor func testSharedNamesStayTogetherAndUnitsAreWords() {
         let desk=model(),saved=OrbitLanguage.english
         defer { OrbitLanguage.english=saved }

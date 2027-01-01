@@ -15,6 +15,37 @@ public final class InkTest {
         public void undo(){} public void silence(){} public void icons(boolean value){}
         public void autoShift(boolean value){} public void hideCatalog(){} public void exit(){}
     }
+    /** What the name says comes before what is only known about a card. Nothing is lost and no step is shuffled. */
+    private static void search(Board board){
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);var gallery=new Gallery(board,new Host());
+            for(String typed:List.of("saat","SAAT","clock")){
+                var found=gallery.results("Tümü",Gallery.normalized(typed));
+                check(found.subList(0,5).equals(List.of("clock","digital","flip","word","world")),typed+" in "+mode+" "+found);
+                if(!typed.equals("clock"))check(found.size()==12&&found.subList(5,12).equals(List.of("ink.pomodoro","ink.timer","timer","pomodoro","stopwatch","countdown","progress")),"the rest as in the catalogue "+found);
+            }
+            for(var wanted:Map.of("muzik","ink.music","MÜZİK","ink.music","islemci","cpu","İŞLEMCİ","cpu","gorev","ink.tasks","donen","cube","bel","ram","calis","rhythm","limits","ink.limits","unix","epoch").entrySet())
+                check(gallery.results("Tümü",Gallery.normalized(wanted.getKey())).get(0).equals(wanted.getValue()),wanted+" in "+mode+" "+gallery.results("Tümü",Gallery.normalized(wanted.getKey())));
+            check(gallery.results("Tümü","bel").subList(0,2).equals(List.of("ram","ink.cpu")),"the beginning of a name before a word in it "+gallery.results("Tümü","bel"));
+            for(String key:Ink.catalog)for(String title:List.of(Ink.originalTitle(key),Ui.english(Ink.originalTitle(key)))){
+                check(Ink.originalTitle(gallery.results("Tümü",Gallery.normalized(title)).get(0)).equals(Ink.originalTitle(key)),"its own name finds "+key);
+                for(String word:Gallery.normalized(title).split("[^a-z0-9]+")){
+                    String typed=word.substring(0,Math.min(4,word.length()));int step=0,place=-1;
+                    for(String one:gallery.results("Tümü",typed)){
+                        var names=List.of(Gallery.normalized(Ink.originalTitle(one)),Gallery.normalized(Ui.english(Ink.originalTitle(one))));
+                        // A whole name and another name of a card may come before its other steps.
+                        if(names.contains(typed)||Ink.base(one).equals(typed))continue;
+                        int now=names.stream().anyMatch(name->name.startsWith(typed))?1:names.stream().anyMatch(name->name.matches(".*[^a-z0-9]"+typed+".*"))?2:3,at=Ink.catalog.indexOf(one);
+                        check(now>step||now==step&&at>place,typed+" in "+mode+" "+gallery.results("Tümü",typed));step=now;place=at;
+                    }
+                }
+            }
+            // Cards on the desktop stay in their own order.
+            board.items.add(Ink.item("timer",new Point(0,0)));board.items.add(Ink.item("clock",new Point(300,0)));
+            check(gallery.results("Masaüstünde","saat").equals(List.of("timer","clock")),"the desktop keeps its order");board.items.clear();
+        }
+        Ui.activate(Ui.Mode.TR);
+    }
     private static void catalog(Board board){
         Gallery gallery=new Gallery(board,new Host());
         check(gallery.grid.getComponentCount()==6,"first view");
@@ -75,7 +106,7 @@ public final class InkTest {
         try {
             Properties baseline;
             try(Board board=new Board(root)) {
-                SwingUtilities.invokeAndWait(()->catalog(board));
+                SwingUtilities.invokeAndWait(()->{search(board);catalog(board);});
                 baseline=board.snapshot();board.save(baseline);
             }
             for(int i=0;i<2;i++)try(Board board=new Board(root)){
@@ -89,6 +120,6 @@ public final class InkTest {
             try(var files=Files.list(root)){for(var file:files.toList())Files.delete(file);}
             Files.delete(root);
         }
-        System.out.println("Ink · 6 live faces, 39 originals, 1 peer tile, 1 weekly study tile, 4 previously secondary now visible, visibility, separate stars, two reloads passed");
+        System.out.println("Ink · 6 live faces, 39 originals, 1 peer tile, 1 weekly study tile, 4 previously secondary now visible, visibility, separate stars, two reloads, and a search that puts names first passed");
     }
 }

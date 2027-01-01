@@ -160,8 +160,8 @@ Durumun yeniden görünmesi birkaç dakika sürebilir. Boş durum, arkadaşını
 
 ## Galeride kart bulma
 
-<img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması 12 kart buluyor. Sayaçlardan sonra analog, dijital, kartlı, yazıyla ve dünya saati geliyor.">
+<img src="assets/windows-kartlari/galeri-arama.png" width="560" alt="Tümü altında saat araması 12 kart buluyor. Önce analog, dijital, kartlı, yazıyla ve dünya saati, sonra sayaçlar geliyor.">
 
 **Ayarlar → Dil** ile arayüz dilini seç. Galeride **Seçki** altı siyah kart görünümünü bir araya getirir. **Tümü** bölümünde 42 kart türü ve altı Seçki görünümüyle toplam **48 seçenek** vardır.
 
-Aramaya “saat” yaz. **Dünya saati**’ni bulup **+** ile masaüstüne ekle. Sonra **Masaüstünde**’yi aç. Eklediğin görünümün yanındaki **Karta git** ile karta dön.
+Aramaya “saat” yaz. Adı uyan kartlar önce gelir. **Dünya saati**’ni bulup **+** ile masaüstüne ekle. Sonra **Masaüstünde**’yi aç. Eklediğin görünümün yanındaki **Karta git** ile karta dön.
