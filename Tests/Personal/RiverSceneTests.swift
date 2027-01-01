@@ -204,11 +204,6 @@ final class RiverSceneTests: XCTestCase {
         XCTAssertEqual(RiverPose(time: 0, calm: 0).sip, 0)
     }
 
-    func testLowPowerModeHalvesTheFrames() {
-        XCTAssertEqual(RiverScene.frames(30, saving: false), 30)
-        XCTAssertEqual(RiverScene.frames(30, saving: true), 15)
-    }
-
     func testMistBelongsToTheMorning() {
         XCTAssertGreaterThan(RiverLight(hour: 5, minute: 30).mist, 0.9)
         XCTAssertEqual(RiverLight(hour: 11, minute: 0).mist, 0)

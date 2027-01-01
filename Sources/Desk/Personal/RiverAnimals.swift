@@ -2,30 +2,35 @@ import SwiftUI
 
 /// A shared posture clock keeps reflections, feet and surface contact in sync.
 /// The head rotates independently of the shoulder and settles for each sip.
+/// Every motion goes round a whole number of times in one visit, so a visit can repeat.
 struct RiverPose {
     let time: Double
     /// 1 at the water and 0 on the way. Nobody drinks while walking.
     var calm = 1.0
     var gait = 0.0
     var stride = 0.0
+
+    private func round(_ times: Double) -> Double { time * times * 2 * .pi / RiverVisit.round }
     /// Where a leg stands within its step, and how far the foot is off the ground.
     func swing(_ phase: Double) -> Double { gait * sin(stride - phase) }
     func lift(_ phase: Double) -> Double { gait * max(0, cos(stride - phase)) }
-    var breath: Double { sin(time * 2.45) }
-    var tail: Double { sin(time * 1.86) + 0.21 * sin(time * 4.12) }
-    var blink: Double { RiverLight.smooth((cos(time * 1.49 + 1.8) - 0.982) / 0.018) }
-    var sip: Double { calm * RiverLight.smooth((cos(time * 0.87) + 0.64) / 1.07) }
+    var breath: Double { sin(round(35)) }
+    var tail: Double { sin(round(27)) + 0.21 * sin(round(59)) }
+    var blink: Double { RiverLight.smooth((cos(round(21) + 1.8) - 0.982) / 0.018) }
+    var sip: Double { calm * RiverLight.smooth((cos(round(12)) + 0.64) / 1.07) }
     var neck: Double { -43 + 85 * sip + (1 - sip) * breath * 2 + gait * 3 * sin(stride * 2) }
-    var head: Double { 11 + 41 * sip + (1 - sip) * sin(1.58 * time) * 3 }
+    var head: Double { 11 + 41 * sip + (1 - sip) * sin(round(23)) * 3 }
     /// An owl looks to one side, waits, and looks to the other.
     var gaze: Double {
-        let turn = sin(time * 0.42)
+        let turn = sin(round(6))
         return (turn < 0 ? -1 : 1) * RiverLight.smooth((abs(turn) - 0.25) / 0.45)
     }
+    var sway: Double { sin(round(11)) }
+    var glance: Double { sin(round(14)) }
     /// A wading bird searches the shallows now and then.
-    var dip: Double { RiverLight.smooth((sin(time * 0.27 - 0.9) - 0.42) / 0.4) * (0.94 + 0.06 * sin(time * 5)) }
+    var dip: Double { RiverLight.smooth((sin(round(4) - 0.9) - 0.42) / 0.4) * (0.94 + 0.06 * sin(round(72))) }
     /// A hunter crouches to drink less often than a grazer bows.
-    var crouch: Double { calm * RiverLight.smooth((sin(time * 0.31 - 1.1) - 0.3) / 0.45) }
+    var crouch: Double { calm * RiverLight.smooth((sin(round(4) - 1.1) - 0.3) / 0.45) }
     var joint: CGPoint {
         CGPoint(x: 121 + 41 * cos(neck * .pi/180), y: 122 + 41 * sin(neck * .pi/180))
     }
@@ -35,97 +40,113 @@ struct RiverPose {
 }
 
 extension RiverBrush {
-    var fur: Color { tone(0x184065, 0x903843, 0xad5626) }
-    var hide: Color { tone(0x24557a, 0xd5633c, 0xdd8b37) }
-    var shade: Color { tone(0x0d1b3c, 0x502137, 0x582e2a) }
-    var cream: Color { tone(0x8dc9df, 0xffbc75, 0xffebb2) }
-    var black: Color { tone(0x05091c, 0x29182d, 0x20222c) }
+    var fur: RiverTint { tone(0x184065, 0x903843, 0xad5626) }
+    var hide: RiverTint { tone(0x24557a, 0xd5633c, 0xdd8b37) }
+    var shade: RiverTint { tone(0x0d1b3c, 0x502137, 0x582e2a) }
+    var cream: RiverTint { tone(0x8dc9df, 0xffbc75, 0xffebb2) }
+    var black: RiverTint { tone(0x05091c, 0x29182d, 0x20222c) }
 
-    func riverLife(_ time: Double) {
-        let visit = RiverVisit(time, sky.visitor.way)
-        let pose = RiverPose(time: time, calm: visit.calm, gait: visit.gait, stride: visit.stride)
-        let bank = mirror(true)
-        distance(time)
-        let x = 252 - sky.lightX
-        for i in 0..<85 {
-            let n = Double(i)
-            let y = 111 + (n*19.17).truncatingRemainder(dividingBy: 86)
-            let amplitude = (y-110)/86
-            let focus = i < 40
-            let dx = focus ? (sin(n*1.79) * (11 + amplitude*17)) : (n*57.31).truncatingRemainder(dividingBy: 336) - 200
-            let offset = sin(time * 0.83 + n * 1.9) * (0.6 + amplitude * 3)
-            let width = (1 + Double(i%7)) * (1 + 0.54 * cos(n + time*1.72))
-            let tint = focus ? light.opacity((0.55 - amplitude*0.28) * sky.lightStrength) : deep.opacity(0.22)
-            if (y < 128 && x + dx > 200) || (y < 167 && x + dx < 151) { continue }
-            bank.oval(x + dx + offset, y, width, 0.4 + 0.37*amplitude, tint)
+    /// Moments of a visit at which its pose is asked for. That is often enough for a step.
+    private static let moments = 1800
+
+    func riverLife() {
+        let bank = mirror(true), visitor = sky.visitor, way = visitor.way
+        distance()
+        glitter()
+        bank.window(CGRect(x: -50, y: 166, width: 352, height: 56), opacity: 0.39) { water in
+            water.loop(RiverVisit.round, steps: Self.moments) { $0.at(0.7 * RiverPose(time: $0.time).tail, 166 + 166 * 0.57, 1, -0.57).animal() }
         }
-        var reflection = bank
-        reflection.g.clip(to: Path(CGRect(x: -50, y: 166, width: 352, height: 56)))
-        reflection.g.opacity = 0.39
-        reflection.g.drawLayer { layer in
-            var reflected = bank
-            reflected.g = layer
-            reflected.at(0.7 * pose.tail, 166 + 166 * 0.57, 1, -0.57).animal(pose, visit)
+        bank.loop(RiverVisit.round, from: way.seam, steps: way == .stay ? 0 : Self.moments) { ground in
+            let visit = RiverVisit(ground.time, way)
+            ground.at(visit.offset, 0, opacity: visit.away ? 0 : 1 - visit.depth)
+                .oval(101 - sky.shadow * 0.6, 164, 42 + abs(sky.shadow) * 0.36, 2.5, black.opacity(0.55))
         }
-        if !visit.away {
-            bank.oval(101 - sky.shadow * 0.6 + visit.offset, 164, 42 + abs(sky.shadow)*0.36, 2.5, black.opacity(0.55 * (1 - visit.depth)))
+        bank.animal()
+        if visitor == .lions { bank.oval(184, 162, 18, 0.8, edge.opacity(0.46)) }
+        // Both swings of a wave meet again after five turns.
+        bank.loop(10 * .pi, steps: 120) { wave in
+            for i in 0..<12 {
+                let j = Double(i)
+                wave.oval(74 + Double(i*19%112) + sin(j + wave.time)*2, 168 + Double(i*13%19),
+                          6 + cos(wave.time*1.2 + j)*3, 0.48, light.opacity(0.3))
+            }
         }
-        bank.animal(pose, visit)
-        if sky.visitor == .lions {
-            bank.oval(184, 162, 18, 0.8, edge.opacity(0.46))
+        if visitor.drinks { bank.ripples() }
+        if way == .swim || way == .sink { bank.wake() }
+        foreground()
+    }
+
+    /// Sunlight or moonlight on the water. It gets wider twice while it goes once to and fro.
+    private func glitter() {
+        let x = 252 - sky.lightX, pace = 0.83
+        mirror(true).at(x, 0).loop(2 * .pi / pace, steps: 32) { wave in
+            for i in 0..<85 {
+                let n = Double(i)
+                let y = 111 + (n*19.17).truncatingRemainder(dividingBy: 86)
+                let amplitude = (y-110)/86
+                let focus = i < 40
+                let dx = focus ? (sin(n*1.79) * (11 + amplitude*17)) : (n*57.31).truncatingRemainder(dividingBy: 336) - 200
+                let dry = (y < 128 && x + dx > 200) || (y < 167 && x + dx < 151)
+                let tint = focus ? light.opacity((0.55 - amplitude*0.28) * sky.lightStrength) : deep.opacity(0.22)
+                let offset = sin(wave.time * pace + n * 1.9) * (0.6 + amplitude * 3)
+                let width = (1 + Double(i%7)) * (1 + 0.54 * cos(n + wave.time * 2 * pace))
+                wave.oval(dx + offset, y, width, 0.4 + 0.37*amplitude, tint.opacity(dry ? 0 : 1))
+            }
         }
-        for i in 0..<12 {
-            let j = Double(i)
-            bank.oval(74 + Double(i*19%112) + sin(j + time)*2, 168 + Double(i*13%19),
-                      6 + cos(time*1.2 + j)*3, 0.48, light.opacity(0.3))
-        }
-        let target: CGPoint?
+    }
+
+    /// Where a drinking visitor touches the water, and how clearly.
+    private func sip(_ pose: RiverPose) -> (x: Double, strength: Double) {
+        func depth(_ y: Double) -> Double { min(1, max(0, (y - 161) / 4)) }
         switch sky.visitor {
-        case .stag, .gazelle, .elk, .zebra, .wildebeest:
-            target = pose.nose.y > 161 ? pose.nose : nil
-        case .crocodile, .caiman: target = CGPoint(x: sky.visitor == .caiman ? 177 : 189, y: 164)
-        case .hippo: target = CGPoint(x: 162, y: 165)
-        case .flamingo, .crane: target = CGPoint(x: 129, y: 165)
+        case .stag, .gazelle, .elk, .zebra, .wildebeest: return (pose.nose.x, depth(pose.nose.y))
+        case .crocodile: return (189, depth(164))
+        case .caiman: return (177, depth(164))
+        case .hippo: return (162, 1)
+        case .flamingo, .crane: return (129, 1)
         case .elephant:
             let angle = pose.tail * 4 * Double.pi / 180
-            target = CGPoint(x: 131 + 35*cos(angle) - 44*sin(angle), y: 120 + 35*sin(angle) + 44*cos(angle))
-        case .wolf, .leopard, .lynx, .jackal, .cheetah, .panther, .caracal, .jaguar:
-            target = pose.crouch > 0.9 ? CGPoint(x: 150, y: 165) : nil
-        case .lions: target = pose.crouch > 0.9 ? CGPoint(x: 134, y: 165) : nil
-        default: target = nil
+            return (131 + 35*cos(angle) - 44*sin(angle), depth(120 + 35*sin(angle) + 44*cos(angle)))
+        case .lions: return (134, pose.crouch > 0.9 ? 1 : 0)
+        default: return (150, pose.crouch > 0.9 ? 1 : 0)
         }
-        if let target {
+    }
+
+    private func ripples() {
+        let way = sky.visitor.way, pace = 0.55
+        loop(RiverVisit.round, from: way.seam, steps: Self.moments) { lake in
+            let visit = RiverVisit(lake.time, way), touch = sip(RiverPose(time: lake.time, visit))
+            let spot = lake.at(touch.x, 166, opacity: touch.strength * visit.calm)
             for i in 0..<3 {
-                let t = time * 0.55 + Double(i)/3
-                let phase = t - floor(t)
-                let strength = min(1, max(0, (target.y - 161) / 4))
-                let fade = sin(.pi * phase) * 0.78 * strength * visit.calm
-                bank.oval(target.x, 166, 3+phase*21, 0.9+phase*4.2, light.opacity(fade), width: 0.86)
+                let start = Double(i) / 3
+                spot.loop(1 / pace, from: -start / pace, steps: 16) { wave in
+                    let t = wave.time * pace + start, phase = t - floor(t)
+                    wave.at(0, 0, opacity: sin(.pi * phase)).ring(0, 0, 3+phase*21, 0.9+phase*4.2, light.opacity(0.78), width: 0.86)
+                }
             }
         }
-        if visit.depth > 0, visit.depth < 1 || visit.gait > 0 {
-            // A body moving through the water pushes a wave ahead of it.
-            let front = (sky.visitor == .hippo ? 131 : 150) + visit.offset
-            for i in 0..<3 {
-                let n = Double(i), swell = 1 + 0.2 * sin(time * 3 + n)
-                bank.oval(front - n * 26, 166 + n * 1.4, (30 + n * 9) * swell, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
+    }
+
+    /// A body moving through the water pushes a wave ahead of it.
+    private func wake() {
+        let way = sky.visitor.way, nose = way == .sink ? 131.0 : 150
+        loop(RiverVisit.round, from: way.seam, steps: Self.moments) { lake in
+            let visit = RiverVisit(lake.time, way), moves = visit.depth > 0 && (visit.depth < 1 || visit.gait > 0)
+            let front = lake.at(nose + visit.offset, 166, opacity: moves ? 1 : 0)
+            front.loop(2 * .pi / 3) { wave in
+                for i in 0..<3 {
+                    let n = Double(i)
+                    let swell = 1 + 0.2 * sin(wave.time * 3 + n)
+                    wave.ring(-n * 26, n * 1.4, (30 + n * 9) * swell, 1.6 + n * 0.5, light.opacity(0.5 - 0.13 * n), width: 0.9)
+                }
             }
         }
-        foreground(time)
     }
 
     /// Puts a visitor on its way. It turns around its own middle.
     private func on(_ visit: RiverVisit, _ middle: Double = 95, hop: Double = 0) -> Self {
         let bob = visit.gait * (abs(sin(visit.stride)) * 1.1 + hop * abs(sin(visit.stride / 2)))
-        return at(middle + visit.offset, -bob, visit.facing, 1).at(-middle, 0)
-    }
-
-    /// The lake hides everything below its surface.
-    private func submerged(_ visit: RiverVisit, by depth: Double) -> Self {
-        guard visit.depth > 0 else { return on(visit) }
-        var copy = self
-        copy.g.clip(to: Path(CGRect(x: -160, y: 0, width: 620, height: 166)))
-        return copy.at(visit.offset, depth * visit.depth)
+        return at(middle + visit.offset, -bob, visit.facing, 1, opacity: visit.away ? 0 : 1).at(-middle, 0)
     }
 
     /// A leg swings from its joint and leaves the ground on the way forward.
@@ -136,39 +157,60 @@ extension RiverBrush {
     /// Four beats: hind, fore, other hind, other fore.
     static let beats = (hind: 0.0, fore: Double.pi / 2, farHind: Double.pi, farFore: Double.pi * 1.5)
 
-    private func follow(_ time: Double, _ delay: Double) -> (RiverVisit, RiverPose) {
-        let visit = RiverVisit(time - delay, .walk)
-        return (visit, RiverPose(time: time + delay, calm: visit.calm, gait: visit.gait, stride: visit.stride))
-    }
-
-    private func animal(_ pose: RiverPose, _ visit: RiverVisit) {
-        if sky.visitor.young { child(pose) }
-        guard !visit.away || sky.visitor == .lions else { return }
-        switch sky.visitor.way {
-        case .walk where sky.visitor != .lions: on(visit, hop: sky.visitor == .hare ? 11 : 0).portrait(pose)
-        case .swim: submerged(visit, by: 11).portrait(pose)
-        case .sink: submerged(visit, by: 66).portrait(pose)
-        default: portrait(pose)
+    /// Somebody who stays, or who walks `delay` seconds behind. The way moves the whole
+    /// body, and inside of it the pose moves every part that is not stiff.
+    private func walker(_ name: String, middle: Double = 95, hop: Double = 0, delay: Double = 0, _ draw: (RiverBrush, RiverPose) -> Void) {
+        let from = RiverVisit.Way.walk.seam + delay
+        loop(RiverVisit.round, from: from, steps: Self.moments, name: name + " way") { land in
+            land.on(RiverVisit(land.time - delay, .walk), middle, hop: hop).loop(RiverVisit.round, from: from, steps: Self.moments, name: name) { body in
+                draw(body, RiverPose(time: body.time + delay, RiverVisit(body.time - delay, .walk)))
+            }
         }
     }
 
-    /// The young one walks a few steps behind and copies its parent.
-    private func child(_ parent: RiverPose) {
-        let (visit, pose) = follow(parent.time, 1.7)
-        guard !visit.away else { return }
-        let small = on(visit, 34).at(34, 164, 0.5, 0.5).at(-95, -164)
-        if sky.visitor == .elephant { small.giant(pose, tusks: true, young: true) } else { small.grazer(pose, young: true) }
+    /// The lake hides everything below its surface.
+    private func swimmer(_ way: RiverVisit.Way, by depth: Double) {
+        loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "surface") { lake in
+            let hides = RiverVisit(lake.time, way).depth > 0
+            lake.window(CGRect(x: -160, y: 0, width: 620, height: hides ? 166 : 300)) { water in
+                water.loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "swim") { swim in
+                    let visit = RiverVisit(swim.time, way)
+                    let body = visit.depth > 0 ? swim.at(visit.offset, depth * visit.depth, opacity: visit.away ? 0 : 1) : swim.on(visit)
+                    body.loop(RiverVisit.round, from: way.seam, steps: Self.moments, name: "visitor") {
+                        $0.portrait(RiverPose(time: $0.time, RiverVisit($0.time, way)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func animal() {
+        if sky.visitor.young {
+            // The young one walks a few steps behind and copies its parent.
+            walker("young", middle: 34, delay: 1.7) { land, pose in
+                let small = land.at(34, 164, 0.5, 0.5).at(-95, -164)
+                if sky.visitor == .elephant { small.giant(pose, tusks: true, young: true) } else { small.grazer(pose, young: true) }
+            }
+        }
+        switch sky.visitor.way {
+        case .walk where sky.visitor == .lions:
+            shape("122 163 m 146 155 191 152 221 159 c 197 164 166 162 151 166 c h", deep)
+            loop(RiverVisit.round, steps: Self.moments, name: "lioness") {
+                $0.at(215, 158, -0.77, 0.68).cat(RiverPose(time: $0.time + 2), .lioness)
+            }
+            walker("visitor", middle: 74) { $0.at(41, 165, 1.03, 1.03).cat($1, .lions) }
+            walker("young", middle: 154, delay: 1.5) { $0.at(166, 167, -0.39, 0.44).cat($1, .lioness) }
+        case .walk: walker("visitor", hop: sky.visitor == .hare ? 11 : 0) { $0.portrait($1) }
+        case .swim: swimmer(.swim, by: 11)
+        case .sink: swimmer(.sink, by: 66)
+        case .stay: loop(RiverVisit.round, steps: Self.moments, name: "visitor") { $0.portrait(RiverPose(time: $0.time)) }
+        }
     }
 
     private func portrait(_ pose: RiverPose) {
         switch sky.visitor {
         case .stag, .gazelle, .elk, .zebra, .wildebeest, .giraffe: grazer(pose)
-        case .lions:
-            shape("122 163 m 146 155 191 152 221 159 c 197 164 166 162 151 166 c h", deep)
-            at(215,158,-0.77,0.68).cat(RiverPose(time: pose.time+2), .lioness)
-            let (first, father) = follow(pose.time, 0), (second, cub) = follow(pose.time, 1.5)
-            if !first.away { on(first, 74).at(41,165,1.03,1.03).cat(father, .lions) }
-            if !second.away { on(second, 154).at(166,167,-0.39,0.44).cat(cub, .lioness) }
+        case .lions: break
         case .hippo: hippo(pose)
         case .caracal: at(64,165,1.05,1.12).cat(pose, .caracal)
         case .jaguar: at(57,165,1.18,1.02).cat(pose, .jaguar)
