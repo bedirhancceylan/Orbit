@@ -343,6 +343,55 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,0,"No other app is in front that could take them")
         }
     }
+    @MainActor func testAQuestionFromOrbitDoesNotRestoreAnAppFromAnEarlierPress() throws {
+        try card(navigation:false,front:-7) {first,second in
+            try click(first)
+            DeskPanel.front={ProcessInfo.processInfo.processIdentifier}
+            for panel in [second,first] {
+                try click(panel)
+                NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:panel)
+                guard panel.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                NotificationCenter.default.post(name:NSWindow.didEndSheetNotification,object:panel)
+                RunLoop.main.run(until:Date()+0.3)
+                XCTAssertTrue(forward.isEmpty,"Orbit was already in front on this press")
+                XCTAssertEqual(returned,0)
+            }
+        }
+    }
+    @MainActor func testAQuestionLeavesTheKeysToAnEditorOrANewChoice() throws {
+        enum Next {case editor, arrow, request, otherApp}
+        for next in [Next.editor,.arrow,.request,.otherApp] {
+            try card(navigation:false,front:-7) {panel,_ in
+                try click(panel)
+                let host=try XCTUnwrap(panel.contentView),center=NotificationCenter.default
+                let text=Page(frame:CGRect(x:0,y:20,width:60,height:20))
+                if next == .editor {
+                    host.addSubview(text)
+                    XCTAssertTrue(panel.makeFirstResponder(text))
+                }
+                center.post(name:NSWindow.willBeginSheetNotification,object:panel)
+                guard panel.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                switch next {
+                case .editor:XCTAssertTrue(panel.firstResponder===text)
+                case .request:DeskPanel.askForKeys() // The new field has not appeared yet.
+                case .otherApp:DeskPanel.front={-8}
+                case .arrow:break
+                }
+                center.post(name:NSWindow.didEndSheetNotification,object:panel)
+                if next == .arrow {
+                    let chart=Control(frame:CGRect(x:0,y:20,width:60,height:20))
+                    host.addSubview(chart)
+                    XCTAssertTrue(panel.makeFirstResponder(chart))
+                    panel.sendEvent(try XCTUnwrap(NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[],timestamp:0,
+                        windowNumber:panel.windowNumber,context:nil,characters:"\u{F703}",charactersIgnoringModifiers:"\u{F703}",isARepeat:false,keyCode:124)))
+                    XCTAssertEqual(chart.keys,[124])
+                }
+                RunLoop.main.run(until:Date()+0.3)
+                XCTAssertEqual(returned,0,"After \(next)")
+                XCTAssertTrue(forward.isEmpty)
+            }
+        }
+    }
     /// Somebody quits with two versions of the desk and goes back to choose one: the catalog has to be in front.
     @MainActor func testWhatAnAnswerOpensComesBeforeTheFormerApp() throws {
         _=NSApplication.shared
@@ -373,12 +422,13 @@ final class DeskKeysTests:XCTestCase {
         let own=ProcessInfo.processInfo.processIdentifier
         guard let other=NSWorkspace.shared.runningApplications.first(where:{$0.processIdentifier>0 && $0.processIdentifier != own}),
               NSApp.keyWindow==nil,!DeskQuestion.windowsOpen else{throw XCTSkip("Another app and no window of this one are needed")}
-        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release)
-        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release)=before}
+        let before=(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release,DeskPanel.sinceKey)
+        defer {(DeskQuestion.front,DeskQuestion.forward,DeskQuestion.back,DeskQuestion.active,DeskQuestion.sinceClick,DeskPanel.release,DeskPanel.sinceKey)=before}
         var here=false,keys=false,steps=[String]()
         DeskQuestion.front={here ? NSRunningApplication.current:other}
         DeskQuestion.active={here || keys}
         DeskQuestion.sinceClick={.infinity}
+        DeskPanel.sinceKey={.infinity}
         DeskQuestion.forward={here=true}
         DeskPanel.release={keys=false;steps.append("release")}
         @MainActor func ask(onCard:Bool=false) {
@@ -407,6 +457,16 @@ final class DeskKeysTests:XCTestCase {
         DeskQuestion.back={_ in steps.append("back")}
         ask()
         XCTAssertEqual(steps,["back"])
+        DeskQuestion.sinceClick={.infinity}
+        DeskPanel.sinceKey={0}
+        ask()
+        XCTAssertEqual(steps,["back"],"Keyboard input cancels retries too")
+        // A field opens on the card in the same turn as the answer.
+        steps=[]
+        DeskQuestion.giveBack(to:other.processIdentifier)
+        DeskQuestion.lookAway()
+        RunLoop.main.run(until:Date()+0.2)
+        XCTAssertTrue(steps.isEmpty,"The first handover was still queued")
     }
     /// The catalog is open behind another app. A question leaves it there, as long as it gets the keys.
     @MainActor func testAQuietQuestionWithoutTheKeysBringsOrbitForward() throws {
