@@ -20,11 +20,11 @@ Parça duraklatılmışken de bir an seçebilirsin. Hazır olduğunda **Oynat**�
 
 ## Oynatıcı geç yanıt verdiğinde
 
-**Şimdi çalıyor**, **Müzik denetimi** ve **Müzik** kartları bir kesintide son parçayı, kapağını ve denetimleri korur. Sekiz saniye yanıt gelmezse süre durur ve sanatçı satırında **Yeniden bağlanıyor…** yazar. Yanıt döndüğünde kart kendiliğinden devam eder.
+**Şimdi çalıyor**, **Müzik denetimi** ve **Müzik** kartları bir kesintide son parçayı, kapağını ve denetimleri korur. Sekiz saniye yanıt gelmezse veya art arda üç okuma boş dönerse süre durur ve sanatçı satırında **Bağlanıyor…** yazar. Yanıt döndüğünde kart kendiliğinden devam eder.
 
 İnternetten çalan bir parçaya geçerken oynatıcı yeni parçayı hemen bildirmeyebilir. Kart eski kapağı ve süreyi kaldırır, **Sıradaki parça…** yazar ve bekler. Bu sırada **Sonraki**’ne yeniden basabilirsin. Orbit bir komutu kendiliğinden ikinci kez göndermez.
 
-Hata ekranı yalnızca gerçek bir sorunda çıkar ve çözümü tek düğmede sunar. Oynatıcı kapalıysa **Müzik uygulamasını aç**, izin eksikse **İzin ver** veya **Ayarları aç**, 45 saniye boyunca yanıt yoksa **Yeniden dene** görünür.
+Hata ekranı yalnızca gerçek bir sorunda çıkar ve çözümü tek düğmede sunar. Oynatıcı kapalıysa **Müzik uygulamasını aç**, izin eksikse **İzin ver** veya **Ayarları aç**, 45 saniye boyunca yanıt yoksa **Yeniden dene** görünür. Hiç parça okunmadan yapılan ilk bağlantıda bu düğme beşinci boş okumadan sonra, yaklaşık altı saniyede gelir. Orbit her iki durumda da altı saniyede bir kendiliğinden denemeyi sürdürür.
 
 
 ## English
@@ -39,11 +39,11 @@ With **Reduce Motion** on, the amount of tape and the white dot update without s
 
 ### When the player is slow to respond
 
-**Now Playing**, **Music Controls** and **Music Player** keep the last track, cover and controls during an interruption. After eight seconds without an answer the time stands still and the artist line says **Reconnecting…**. The card continues by itself when the player responds.
+**Now Playing**, **Music Controls** and **Music Player** keep the last track, cover and controls during an interruption. After eight seconds without an answer, or three empty readings in a row, the time stands still and the artist line says **Reconnecting…**. The card continues by itself when the player responds.
 
 A song that streams may take a moment to load. The card removes the old cover and position, shows **Next track…** and waits. You can press **Next** again. Orbit never repeats a command on its own.
 
-An error appears only for a real problem, with the one step that solves it: **Open Music**, **Allow access**, **Open Settings**, or **Retry** after 45 seconds of silence.
+An error appears only for a real problem, with the one step that solves it: **Open Music**, **Allow access**, **Open Settings**, or **Retry** after 45 seconds of silence. On a first connection that never named a song, Retry appears after the fifth empty reading, about six seconds. Orbit keeps trying every six seconds in both cases.
 
 ---
 
