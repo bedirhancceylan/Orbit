@@ -164,6 +164,8 @@ struct UsageDay: Codable, Equatable {
     deinit { loop?.cancel() }
 }
 
+/// How long today, then with what. Stopping and clearing are rare, so they wait in the menu.
+/// Starting again is the one thing to do on a card that stands still, so it has a button there.
 struct SensorUsageFace: View {
     let day: UsageDay
     var tracking = false
@@ -175,13 +177,18 @@ struct SensorUsageFace: View {
     @Environment(\.colorScheme) private var scheme
     @State private var confirm = false
 
+    /// The word after the number: what it counts, and whether it goes on.
+    static func state(tracking: Bool, idle: Bool) -> String {
+        guard tracking else { return orbitText("takip kapalı", "tracking off") }
+        return idle ? orbitText("bugün, şu an boşta", "today, idle now") : orbitText("bugün", "today")
+    }
+
     var body: some View {
         let p = SystemPalette(scheme)
         let title = orbitText("Uygulama süresi", "App usage")
         let go = orbitText("Takibi başlat", "Start tracking")
         let clearText = orbitText("Bugünü temizle", "Clear today")
         let paused = orbitText("Takip kapalı", "Tracking off")
-        let now = idle ? orbitText("Boşta", "Idle") : orbitText("Bugün", "Today")
         Group {
             if !tracking && day.values.isEmpty {
                 HStack(spacing: 20) {
@@ -196,39 +203,51 @@ struct SensorUsageFace: View {
                     }
                 }.padding(.horizontal, 5)
             } else {
-                VStack(spacing: 5) {
-                    HStack {
-                        Text(tracking ? now : paused).font(.system(size: 16, weight: .bold))
-                        Spacer()
-                        Text(SystemText.duration(day.total)).font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(p.mint).monospacedDigit()
-                    }
-                    let rows = day.top
-                    let colors = [p.aqua, p.lilac, p.warm]
-                    if rows.isEmpty { Text(SystemText.wait).font(.system(size: 13)).foregroundStyle(p.sub) }
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            let parts = StudyTime.figures(day.total)
+                            ForEach(parts.indices, id: \.self) { index in
+                                Text(verbatim: parts[index].figure).font(.system(size: 30, weight: .bold, design: .rounded))
+                                Text(verbatim: parts[index].unit).font(.system(size: 17, weight: .semibold, design: .rounded)).opacity(0.75).padding(.trailing, 4)
+                            }
+                            Text(Self.state(tracking: tracking, idle: idle)).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
+                        }.foregroundStyle(tracking && !idle ? p.mint : p.sub).monospacedDigit().readingChange(Int(day.total) / 60, numbers: true)
+                            .accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
+                        if !tracking {
+                            Button(action: start) {
+                                Image(systemName: "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.onMint)
+                                    .frame(width: 32, height: 32).background(p.mint, in: Circle()).contentShape(Circle())
+                            }.buttonStyle(.plain).accessibilityLabel(go).help(go)
+                        }
+                        WorkMenu(orbitText("Seçenekler", "Options"), [
+                            WorkCommand(tracking ? orbitText("Takibi durdur", "Stop tracking") : go, tracking ? "stop.fill" : "play.fill", action: tracking ? stop : start),
+                            WorkCommand(clearText + "…", "trash", destructive: true, enabled: !day.values.isEmpty, separated: true) { confirm = true }
+                        ])
+                    }.frame(height: 36)
+                        .confirmationDialog(clearText, isPresented: $confirm) {
+                            Button(clearText, role: .destructive, action: clear)
+                            Button(SystemText.cancel, role: .cancel) {}
+                        }
+                    let rows = day.top, colors = [p.aqua, p.lilac, p.warm]
+                    if rows.isEmpty { Text(SystemText.wait).font(.system(size: 13)).foregroundStyle(p.sub).padding(.top, 14) }
                     ForEach(rows.indices, id: \.self) { index in
                         let row = rows[index]
-                        HStack(spacing: 6) {
-                            SystemProgramIcon(name: row.key, side: 20)
-                            Text(row.key).frame(width: 73, alignment: .leading).truncationMode(.middle)
-                            SystemBar(value: row.value / max(1, rows.first?.value ?? 1), color: colors[index], height: 8)
-                                .id(row.key)
-                            Text(SystemText.duration(row.value)).monospacedDigit().frame(width: 88, alignment: .trailing)
-                        }.font(.system(size: 12, weight: .medium)).frame(height: 21)
+                        HStack(spacing: 10) {
+                            SystemProgramIcon(name: row.key, side: 24)
+                            VStack(spacing: 3) {
+                                HStack(spacing: 10) {
+                                    Text(row.key).font(.system(size: 14, weight: .semibold)).truncationMode(.middle)
+                                    Spacer(minLength: 0)
+                                    Text(SystemText.duration(row.value)).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(p.sub).layoutPriority(1)
+                                }.frame(height: 18)
+                                SystemBar(value: row.value / max(1, rows.first?.value ?? 1), color: colors[index], height: 4).id(row.key)
+                            }
+                        }.frame(height: 26).padding(.top, 7).help(row.key).accessibilityElement(children: .combine)
                     }
                     Spacer(minLength: 0)
-                    HStack(spacing: 9) {
-                        if !day.values.isEmpty {
-                            SystemAction(label: clearText) { confirm = true }
-                                .confirmationDialog(clearText, isPresented: $confirm) {
-                                    Button(clearText, role: .destructive, action: clear)
-                                    Button(SystemText.cancel, role: .cancel) {}
-                                }
-                        }
-                        SystemAction(label: tracking ? SystemText.stop : go, prominent: !tracking,
-                                     action: tracking ? stop : start)
-                    }
-                }.padding(3)
+                }
             }
         }.lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(p.text)
     }

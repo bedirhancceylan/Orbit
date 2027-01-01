@@ -157,4 +157,23 @@ extension CardStateTests {
             return [("A smaller picture", face(WorkImages(example: true))), ("No file yet", face(WorkImages()))]
         }
     }
+
+    @MainActor func testUsageStates() throws {
+        try sheet("usage", columns: 3, .wide) { _ in
+            func face(_ values: [String: Double], tracking: Bool = true, idle: Bool = false, stopped: Bool = false) -> AnyView {
+                var day = UsageDay(now: .now)
+                day.values = values
+                return AnyView(SensorUsageFace(day: day, tracking: tracking, idle: idle, stopped: stopped).padding(WidgetSize.inset))
+            }
+            let usual: [String: Double] = ["Draft": 4320, "Sketch": 2700, "Read": 1080]
+            var cells = [(String, AnyView)]()
+            cells.append(("Counting", face(usual)))
+            cells.append(("Idle", face(["Draft": 2700], idle: true)))
+            cells.append(("Stopped, long names", face(["Adobe Photoshop 2027": 38_700, "Visual Studio Code - Insiders": 3720, "Diferansiyel Denklemler": 60], tracking: false, stopped: true)))
+            cells.append(("First seconds", face([:])))
+            cells.append(("Half a minute", face(["Draft": 31])))
+            cells.append(("Before the start", face([:], tracking: false)))
+            return cells
+        }
+    }
 }
