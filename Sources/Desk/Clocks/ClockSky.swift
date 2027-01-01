@@ -216,43 +216,32 @@ extension ClockTile {
         let day=city.calendar.dateInterval(of:.day,for:now) ?? DateInterval(start:now,duration:86400)
         let crossing=ClockMoon.horizon(during:day,lat:city.lat,lon:city.lon)
         let amount=OrbitFormat.current.percent(lit*100,digits:1)
-        let rise=crossing.rise.map{time($0,zone:city.zone)},set=crossing.set.map{time($0,zone:city.zone)}
-        let riseWords=rise.map{orbitText("Doğuş ","Moonrise ")+$0} ?? orbitText("Bugün doğmuyor","No moonrise today")
-        let setWords=set.map{orbitText("Batış ","Moonset ")+$0} ?? orbitText("Bugün batmıyor","No moonset today")
-        return VStack(spacing:10) {
-            HStack {
-                placeMenu(city)
-                Spacer()
-                Text(orbitText("Ay takvimi","Moon phases")).clockType(14,C.gray,.medium)
-            }
-            HStack(spacing:16) {
+        return VStack(alignment:.leading,spacing:0) {
+            placeMenu(city).frame(height:32)
+            HStack(spacing:18) {
                 ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:108,height:108)
                     .accessibilityHidden(true)
-                VStack(alignment:.leading,spacing:6) {
-                    Text(ClockMath.moonName(phase)).clockType(21,C.white,.semibold,minimum:0.68)
+                VStack(alignment:.leading,spacing:5) {
+                    // Two lines: the longest names do not fit beside the Moon in one.
+                    Text(ClockMath.moonName(phase)).font(.system(size:21,weight:.bold)).foregroundStyle(C.white)
+                        .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal:false,vertical:true)
                     Text(amount+orbitText(" aydınlık"," illuminated"))
-                        .clockType(15,C.violet,.medium)
+                        .clockType(14,C.violet,.semibold)
                 }.frame(maxWidth:.infinity,alignment:.leading)
-            }
-            HStack {
-                Label(rise ?? "—",systemImage:"moonrise.fill").help(riseWords).accessibilityLabel(riseWords)
-                Spacer()
-                Label(set ?? "—",systemImage:"moonset.fill").help(setWords).accessibilityLabel(setWords)
-            }.clockType(19,C.violet)
-            Divider()
-            ForEach([0.5,0.0],id:\.self) {target in
-                let date=ClockMoon.next(target,after:now)
-                HStack {
-                    Text(target==0.5 ? orbitText("Sonraki dolunay","Next full moon"):orbitText("Sonraki yeni ay","Next new moon"))
-                        .clockType(14,C.gray,.medium)
-                    Spacer()
-                    Text(OrbitFormat.current.date(date,zone:city.zone,template:"d MMMM"))
-                        .clockType(15)
-                }
-            }
-            Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
+            }.padding(.top,10)
+            VStack(spacing:0) {
+                skyRow(orbitText("Ay doğuşu","Moonrise"),Self.crossing(crossing.rise.map {time($0,zone:city.zone)}))
+                skyRow(orbitText("Ay batışı","Moonset"),Self.crossing(crossing.set.map {time($0,zone:city.zone)}))
+                skyRow(orbitText("Sonraki dolunay","Next full moon"),monthDay(ClockMoon.next(0.5,after:now),city))
+                skyRow(orbitText("Sonraki yeni ay","Next new moon"),monthDay(ClockMoon.next(0,after:now),city))
+            }.padding(.top,14)
+            Spacer(minLength:0)
+            Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(11,C.gray,.medium)
         }
     }
+    /// About once a month the Moon skips a rise or a set. The row says so in words.
+    static func crossing(_ time:String?)->String {time ?? orbitText("Bugün yok","None today")}
+    private func monthDay(_ date:Date,_ city:ClockPlace)->String {OrbitFormat.current.date(date,zone:city.zone,template:"d MMMM")}
 
     private func map(_ now:Date,city:ClockPlace)->some View {
         let sky=ClockSun(now)

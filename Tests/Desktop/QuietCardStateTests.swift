@@ -262,4 +262,14 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testMoonStates() throws {
+        try sheet("moon", .square) { _ in
+            var cells = [(String, AnyView)]()
+            cells.append(("Longest name", self.clock(.moon, "2026-12-29T14:05:00")))
+            cells.append(("Full", self.clock(.moon, "2026-12-24T02:00:00")))
+            cells.append(("New, south", self.clock(.moon, "2026-12-09T02:00:00", self.city("Petropavlovsk-Kamchatski", "Australia/Sydney", "-33.87, 151.21"))))
+            return cells
+        }
+    }
 }
