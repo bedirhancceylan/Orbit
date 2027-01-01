@@ -17,9 +17,9 @@ final class Board implements AutoCloseable {
         // preferred. A monitor fallback never belongs in workspace.properties.
         private Point preferred;
         private Point screenFix,iconFix;
-        /** Set when cards grew while the screen of this one was away. True for a card that grew itself.
-         * Its place is looked at once more when that screen is back, unless the person chose another one. */
-        Boolean grew;
+        /** This card has grown while its screen was away. Its place is looked at once more
+         * when that screen is back, unless the person chose another one since. */
+        boolean waits;
         boolean locked, compact;
         int surface;
         final Properties content=new Properties();
@@ -29,7 +29,7 @@ final class Board implements AutoCloseable {
         Rectangle preferredFrame(){return new Rectangle(preferred,size());}
         Rectangle screenFrame(){return new Rectangle(screenFix==null?preferred:screenFix,size());}
         Rectangle frame(){return iconFix==null?screenFrame():new Rectangle(iconFix,size());}
-        void place(Point at){preferred=new Point(at);screenFix=iconFix=null;grew=null;}
+        void place(Point at){preferred=new Point(at);screenFix=iconFix=null;waits=false;}
         void fitScreen(Point at){screenFix=at.equals(preferred)?null:new Point(at);iconFix=null;}
         void avoidIcon(Point at){iconFix=at.equals(screenFrame().getLocation())?null:new Point(at);}
     }
@@ -53,12 +53,26 @@ final class Board implements AutoCloseable {
     boolean protectIcons=true;
     boolean autoShift;
     boolean reduceMotion;
-    /** The sizes that every place on this desk was chosen for. A card that grows gives this a new value. */
-    private static final String SIZES="320.2",BEFORE="320";
-    private String sizes=SIZES;
-    /** The kinds that have grown since this desk was saved. Each of them needs its room once. */
-    Set<String> grown(){return SIZES.equals(sizes)?Set.of():BEFORE.equals(sizes)?Set.of("rhythm"):Set.copyOf(Cards.list);}
-    void sized(){sizes=SIZES;}
+    /** Every build compares "cards" with exactly this number. One that finds another gives every card a new place. */
+    private static final String SHARED=Integer.toString(WidgetSize.WIDTH);
+    /** The kinds that have grown from one row to two after that. They have a list of their own, so an earlier build moves nothing. */
+    private static final Set<String> TALLER=Set.of("rhythm");
+    private boolean shared=true;
+    private final Set<String> taller=new TreeSet<>(TALLER);
+    /** The cards that have grown since their place was chosen. Each of them needs its room once. */
+    Set<Item> grown(){
+        var grown=new LinkedHashSet<Item>();
+        for(Item item:items)if(Cards.list.contains(item.kind)
+            &&(!shared||TALLER.contains(item.kind)&&!taller.contains(item.kind)||item.waits))grown.add(item);
+        return grown;
+    }
+    /** What was in sight for certain when the place was chosen. Nobody knows the size of the first cards. */
+    Dimension before(){return shared?WidgetSize.WIDE.size():new Dimension(1,1);}
+    /** Everything has its room now, except for these. False when that is nothing new. */
+    boolean sized(Collection<Item> later){
+        boolean same=shared&&taller.containsAll(TALLER)&&items.stream().allMatch(item->item.waits==later.contains(item));
+        shared=true;taller.addAll(TALLER);for(Item item:items)item.waits=later.contains(item);return !same;
+    }
     Ui.Mode language=Ui.Mode.SYSTEM;
     Board(Path home) throws IOException {this(home,false);}
     /** With anew, a file without anything usable leaves an empty desk. It is kept at the first save. */
@@ -102,9 +116,13 @@ final class Board implements AutoCloseable {
         reduceMotion=Boolean.parseBoolean(root.getProperty("reduceMotion","false"));
         protectIcons=Boolean.parseBoolean(root.getProperty("protect","true"));
         autoShift=Boolean.parseBoolean(root.getProperty("autoShift","false"));
-        sizes=root.getProperty("cards");
+        shared=SHARED.equals(root.getProperty("cards"));
+        taller.clear();
+        for(String kind:root.getProperty("taller","").split(","))if(!kind.isBlank())taller.add(kind);
         for(String s:root.getProperty("stars","").split(",")) if(!s.isEmpty())stars.add(s);
         items.addAll(file.items);
+        var late=List.of(root.getProperty("waiting","").split(","));
+        for(Item item:items)item.waits=late.contains(item.id.toString());
     }
     private BoardFile backup(){
         try{
@@ -129,7 +147,10 @@ final class Board implements AutoCloseable {
         root.setProperty("reduceMotion",Boolean.toString(reduceMotion));
         root.setProperty("protect",Boolean.toString(protectIcons));
         root.setProperty("autoShift",Boolean.toString(autoShift));
-        if(sizes!=null)root.setProperty("cards",sizes);
+        if(shared)root.setProperty("cards",SHARED);
+        if(!taller.isEmpty())root.setProperty("taller",String.join(",",taller));
+        var late=items.stream().filter(item->item.waits).map(item->item.id.toString()).toList();
+        if(!late.isEmpty())root.setProperty("waiting",String.join(",",late));
         StringJoiner order=new StringJoiner(",");
         for(Item item:items) {
             order.add(item.id.toString());
@@ -140,7 +161,6 @@ final class Board implements AutoCloseable {
             root.setProperty(p+"locked",Boolean.toString(item.locked));
             root.setProperty(p+"compact",Boolean.toString(item.compact));
             root.setProperty(p+"surface",Integer.toString(item.surface));
-            if(item.grew!=null)root.setProperty(p+"grew",item.grew.toString());
             for(String k:item.content.stringPropertyNames())root.setProperty(p+"d."+k,storable(item.content.getProperty(k)));
         }
         root.setProperty("order",order.toString());

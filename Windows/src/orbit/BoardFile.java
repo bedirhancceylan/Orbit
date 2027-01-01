@@ -84,7 +84,6 @@ final class BoardFile {
             if(x==null||y==null)adrift.add(item);
             item.compact=Boolean.parseBoolean(root.getProperty(p+"compact"));
             item.locked=Boolean.parseBoolean(root.getProperty(p+"locked"));
-            if(root.getProperty(p+"grew")!=null)item.grew=Boolean.valueOf(root.getProperty(p+"grew"));
             Integer surface=root.getProperty(p+"surface")==null?Integer.valueOf(0):whole(p+"surface");
             item.surface=surface==null?0:Math.floorMod(surface,3);
             for(String name:names.subSet(p+"d.",p+"d/"))
