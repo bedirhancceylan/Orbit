@@ -150,4 +150,11 @@ extension CardStateTests {
             return cells
         }
     }
+
+    @MainActor func testFileToolStates() throws {
+        try sheet("file-tools", columns: 2, .square) { _ in
+            func face(_ view: WorkImages) -> AnyView { AnyView(view.padding(WidgetSize.inset)) }
+            return [("A smaller picture", face(WorkImages(example: true))), ("No file yet", face(WorkImages()))]
+        }
+    }
 }
