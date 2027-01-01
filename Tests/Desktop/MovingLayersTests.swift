@@ -111,6 +111,140 @@ import XCTest
         }
     }
 
+    /// The layers of the river are recorded from the painted scene. Nothing may get lost there.
+    func testTheRiverLooksLikeThePaintedRiver() throws {
+        let sheet = CGSize(width: 252, height: 252)
+        // Drinking, turning around, walking, diving, and a night with fireflies and a meteor.
+        for (hour, second) in [(9, 2.0), (9, 52.8), (11, 57), (5, 20), (12, 54.5), (0, 57), (20, 22.3)] {
+            let light = RiverLight(hour: hour, minute: 20), date = 820_454_400 - RiverVisit.handover + second
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date)
+            XCTAssertEqual(RiverVisit.clock(Date(timeIntervalSinceReferenceDate: date)), second, accuracy: 1e-6)
+            let moving = try picture(RiverScene(light: light, still: false), sheet)
+            let result = distance(moving, try picture(RiverScene(light: light, still: true, phase: second), sheet))
+            XCTAssertLessThan(result.worst, 0.45, "\(light.visitor) at \(second)")
+            XCTAssertLessThan(result.mean, 0.005, "\(light.visitor) at \(second)")
+        }
+    }
+
+    /// With Reduce Motion, without a window in sight and in the catalog the scene is only painted.
+    func testAStillRiverHasNoLayers() {
+        func stages(_ still: Bool) -> Int {
+            let host = NSHostingView(rootView: RiverScene(light: RiverLight(hour: 9, minute: 0), still: still).frame(width: 252, height: 252))
+            host.frame = CGRect(x: 0, y: 0, width: 252, height: 252)
+            host.layoutSubtreeIfNeeded()
+            func count(_ view: NSView) -> Int { (view is RiverStage ? 1 : 0) + view.subviews.map(count).reduce(0, +) }
+            return count(host)
+        }
+        XCTAssertEqual(stages(true), 0)
+        XCTAssertEqual(stages(false), 2)
+    }
+
+    func testTheStarsGlimmerLikeThePaintedStars() throws {
+        let sky = CGSize(width: StarField.size.width, height: StarField.size.height)
+        for second in [0.0, 3.7, 61.2] {
+            let now = Date(timeIntervalSinceReferenceDate: 820_497_600)
+            var motion = ClockStarMotion()
+            motion.setRunning(true, at: now - second)
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: now.timeIntervalSinceReferenceDate)
+            let result = distance(try picture(StarLayers(motion: motion), sky), try picture(SkyLights(time: motion.time(now)), sky))
+            XCTAssertLessThan(result.worst, 0.2, "\(second)")
+            XCTAssertLessThan(result.mean, 0.002, "\(second)")
+        }
+    }
+
+    func testTheLightsOfTheStageBreatheLikeThePaintedLights() throws {
+        let size = CGSize(width: 288, height: 150)
+        for pearl in [false, true] {
+            let moment = hold(), moving = try picture(StageLight(active: true, pearl: pearl), size)
+            let result = distance(moving, try picture(StageLight(active: true, pearl: pearl, moment: moment.media), size))
+            XCTAssertLessThan(result.worst, 0.05)
+            XCTAssertLessThan(result.mean, 0.01)
+        }
+    }
+
+    func testTheRecordTurnsLikeThePaintedRecord() throws {
+        let size = CGSize(width: TurningLabel.side, height: TurningLabel.side), moment = hold()
+        let start = Date(timeIntervalSinceReferenceDate: moment.date - 2.4), angle = 15 + 2.4 * TurningLabel.speed
+        let moving = try picture(ZStack { RecordPlate(); TurningLabel(image: nil, phase: 15, start: start) }, size)
+        let result = distance(moving, try picture(ZStack { RecordPlate(); RecordLabel().rotationEffect(.degrees(angle)) }, size))
+        XCTAssertLessThan(result.worst, 0.35)
+        XCTAssertLessThan(result.mean, 0.008)
+    }
+
+    func testTheMirroredCounterLooksLikeThePaintedOne() throws {
+        let colors = GapPalette(dark: true), now = Date(timeIntervalSinceReferenceDate: 820_497_600)
+        for (kind, minutes) in [(Kind.pomodoro, 41.0), (.stopwatch, 38.02)] {
+            let tile = Tile(Record(kind: kind))
+            tile.options = ["focus": "48", "rest": "5", "long": "15", "rounds": "4"]
+            tile.options["anchor"] = String(now.timeIntervalSince1970 - minutes * 60)
+            let counter = try XCTUnwrap(GapConflict(tile, at: now))
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: now.timeIntervalSinceReferenceDate)
+            func strip(_ visible: Bool) -> GapCounterStrip { .init(counter: counter, now: now, colors: colors, visible: visible, reduced: false) }
+            let result = distance(try picture(strip(true), CGSize(width: 292, height: 84)), try picture(strip(false), CGSize(width: 292, height: 84)))
+            XCTAssertLessThan(result.worst, 0.25, "\(kind)")
+            XCTAssertLessThan(result.mean, 0.006, "\(kind)")
+        }
+    }
+
+    func testTheHandsOfTheClockCardPointLikeThePaintedHands() throws {
+        for stamp in [820_497_601.0, 820_497_600 + 3 * 3600 + 27 * 60 + 41] {
+            let model = PersonalDateModel(date: Date(timeIntervalSinceReferenceDate: stamp), preview: false, options: ["pZone": "UTC"])
+            func dial(_ reduced: Bool) throws -> NSBitmapImageRep { try picture(PersonalTick(date: model, reduced: reduced), CGSize(width: 96, height: 96)) }
+            let result = distance(try dial(false), try dial(true))
+            XCTAssertLessThan(result.worst, 0.45)
+            XCTAssertLessThan(result.mean, 0.006)
+        }
+    }
+
+    func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
+        // 08:17:42 and, for the long way of the hour hand, 23:59:00.
+        for time in [29_862.0, 86_340] {
+            let date = Calendar.current.startOfDay(for: Date(timeIntervalSinceReferenceDate: 820_497_600)) + time
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: date.timeIntervalSinceReferenceDate)
+            let size = CGSize(width: 128, height: 128)
+            let moving = try picture(PrecisionDial(now: date, seconds: true, moving: true), size)
+            let result = distance(moving, try picture(PrecisionDial(now: date, seconds: true, moving: false), size))
+            XCTAssertLessThan(result.worst, 0.45, "\(time)")
+            XCTAssertLessThan(result.mean, 0.005, "\(time)")
+        }
+    }
+
+    /// The hand of the dial timer and the petals go on alone until their clock changes.
+    func testACounterStartsItsMotionOnce() throws {
+        func state(_ left: Double, study: Bool) -> InkState { .timer(left: left, total: 1500, running: true, caption: "", study: study, rest: false, canSet: false) }
+        let start = EndlessMotion.Moment(media: 5000, date: 820_497_600)
+        for study in [false, true] {
+            let host = InkLayerHost(frame: CGRect(x: 0, y: 0, width: 320, height: 168)), key = study ? "transform" : "transform.rotation.z"
+            func show(_ left: Double, media: Double, date: Double) throws -> (begin: Double, layer: CALayer) {
+                EndlessMotion.held = .init(media: start.media + media, date: start.date + date)
+                host.configure(state(left, study: study), Date(timeIntervalSinceReferenceDate: start.date + date))
+                let layer = try XCTUnwrap(host.layer?.sublayers?.first?.sublayers?.first)
+                return (try XCTUnwrap(layer.animation(forKey: key)).beginTime, layer)
+            }
+            let first = try show(762.5, media: 0, date: 0)
+            if !study {
+                let angle = atan2(Double(first.layer.transform.m12), Double(first.layer.transform.m11))
+                XCTAssertEqual(angle, remainder(-Double.pi / 2 - 42.5 * .pi / 30, 2 * .pi), accuracy: 1e-5)
+            }
+            let second = try show(761.5, media: 1, date: 1)
+            XCTAssertEqual(second.begin, first.begin)
+            XCTAssertTrue(second.layer === first.layer)
+            // The Mac slept for a while. Its own clock went on.
+            XCTAssertNotEqual(try show(660.5, media: 2, date: 102).begin, first.begin)
+        }
+    }
+
+    func testThePetalsCloseTheirRound() {
+        for ring in 0...7 {
+            for progress in [0.0, 0.4, 1] {
+                let a = InkLayerHost.petal(ring, progress: progress, wave: 0), b = InkLayerHost.petal(ring, progress: progress, wave: 2 * .pi)
+                XCTAssertEqual(a.a, b.a, accuracy: 1e-9)
+                XCTAssertEqual(a.b, b.b, accuracy: 1e-9)
+                XCTAssertEqual(a.d, b.d, accuracy: 1e-9)
+            }
+        }
+    }
+
     /// Every round has to join on to itself, or the motion would jump once in each.
     func testEveryWaveClosesItsRound() {
         for provider in [LimitProvider.codex, .claude] {

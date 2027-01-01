@@ -41,7 +41,6 @@ struct PersonalTimeFace: View {
 struct PersonalTick: View {
     let date: PersonalDateModel
     let reduced: Bool
-    @State private var previous: TimeInterval?
     static func advances(from old: TimeInterval?, to new: TimeInterval) -> Bool {
         guard let old, old.isFinite, new.isFinite else { return false }
         return new - old == 1
@@ -49,41 +48,53 @@ struct PersonalTick: View {
 
     var body: some View {
         let now = floor(date.date.timeIntervalSinceReferenceDate)
-        PersonalDial(parts: date.clock, target: now, edge: now)
-            .animation(!reduced && Self.advances(from: previous, to: now) ? .easeOut(duration: 0.18) : nil,
-                       value: now)
-            .onChange(of: now, initial: true) { _, new in previous = new }
+        ZStack {
+            PersonalPlate()
+            if reduced { PersonalDial(parts: date.clock) } else { PersonalHands(parts: date.clock, second: now) }
+        }
     }
 }
 
-private struct PersonalDial: View, Animatable {
-    let parts: DateComponents
-    let target: TimeInterval
-    var edge: TimeInterval
-    var animatableData: Double {
-        get { edge }
-        set { edge = newValue }
-    }
-
+/// Everything of the dial that never moves. It is painted once.
+private struct PersonalPlate: View {
     var body: some View {
         Canvas { context, size in
             let c = size.width/2
-            let center = CGPoint(x: c,y: c)
-            let mark = Double(parts.second ?? 0) + min(0, max(-1, edge - target))
-            let seconds = mark < 0 ? mark + 60 : mark
-            let minutes = Double(parts.minute ?? 0) + mark/60
-            let hours = Double(parts.hour ?? 0)*5 + minutes/12
-            let mint = Color.rgb(0x83ebf8)
-            let amber = Color.rgb(0xffb768)
             let plate = Path(ellipseIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1))
             let depth = Gradient(colors: [Color.rgb(0x2b3d5c), .rgb(0x141c34), .rgb(0x0e1120)])
             context.fill(plate, with: .radialGradient(depth, center: CGPoint(x: c-16, y: c-14),
                                                        startRadius: 1, endRadius: 68))
             context.stroke(plate, with: .color(.white.opacity(0.19)), lineWidth: 1.1)
+            for i in 0..<60 {
+                let major = i.isMultiple(of: 5), angle = 2 * .pi * Double(i)/60
+                let tint: Color = i == 0 ? PersonalHands.amber : major ? .white : .white.opacity(0.52)
+                func end(_ radius: CGFloat) -> CGPoint { CGPoint(x: c + sin(angle)*radius, y: c - cos(angle)*radius) }
+                var mark = Path()
+                mark.move(to: end(major ? 35 : 39.5))
+                mark.addLine(to: end(42))
+                context.stroke(mark, with: .color(tint), style: StrokeStyle(lineWidth: major ? 2.3 : 0.85, lineCap: .round))
+            }
+        }
+    }
+}
+
+/// The hands at one whole second, for a clock that does not move between two of them.
+private struct PersonalDial: View {
+    let parts: DateComponents
+
+    var body: some View {
+        Canvas { context, size in
+            let c = size.width/2
+            let center = CGPoint(x: c,y: c)
+            let seconds = Double(parts.second ?? 0)
+            let minutes = Double(parts.minute ?? 0) + seconds/60
+            let hours = Double(parts.hour ?? 0)*5 + minutes/12
+            let mint = PersonalHands.mint
+            let amber = PersonalHands.amber
             var orbit = Path()
             orbit.addArc(center: center, radius: c-1.5, startAngle: .degrees(-90),
                          endAngle: .degrees(seconds*6-90), clockwise: false)
-            context.stroke(orbit, with: .linearGradient(Gradient(colors: [.rgb(0x9388fb),mint]),
+            context.stroke(orbit, with: .linearGradient(Gradient(colors: [PersonalHands.violet,mint]),
                                                          startPoint: .zero, endPoint: CGPoint(x: c*2, y: c*2)),
                            style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
             func end(_ mark: Double, _ radius: CGFloat) -> CGPoint {
@@ -95,11 +106,6 @@ private struct PersonalDial: View, Animatable {
                 path.move(to: a)
                 path.addLine(to: b)
                 context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
-            }
-            for i in 0..<60 {
-                let major = i.isMultiple(of: 5)
-                let tint: Color = i == 0 ? amber : major ? .white : .white.opacity(0.52)
-                line(end(Double(i),major ? 35 : 39.5), end(Double(i),42), tint, major ? 2.3 : 0.85)
             }
             line(center, end(hours,23), .white, 4.25)
             line(center, end(minutes,34), mint, 2.8)

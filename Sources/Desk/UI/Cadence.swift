@@ -8,6 +8,8 @@ enum Cadence {
     static let drift = 30.0
     /// Water, animals and other scenes.
     static let scene = 30.0
+    /// Clouds need fewer frames than legs.
+    static let sky = 15.0
 
     static func interval(_ frames: Double, saving: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled) -> TimeInterval {
         1 / (saving ? frames / 2 : frames)

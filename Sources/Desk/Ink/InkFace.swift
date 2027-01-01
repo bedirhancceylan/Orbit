@@ -21,8 +21,8 @@ struct InkReadings<Content:View>:View {
     }
 }
 
-// The one-second clock updates text only. The illustration uses the
-// host display clock or continuously interpolated compositor animations.
+// The one-second clock updates text only. Core Animation moves the
+// illustration in between.
 struct InkMotion:View {
     var state:InkState
     let visible:Bool
