@@ -375,7 +375,7 @@ extension LimitReading {
         let rows=presentation(at:date),start=min(max(0,page),ringPages-1)*Self.ringsPerPage
         return .limits(rows.dropFirst(start).prefix(Self.ringsPerPage).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
-                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
+                     countdown:LimitClock.span(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
                      cycleEnd:$0.reset,provider:provider,busy:busy)
         })
     }

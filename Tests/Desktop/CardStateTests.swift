@@ -49,9 +49,8 @@ final class CardStateTests: XCTestCase {
             let week = ring(42, 68).weekly
             let detail = AnyView(ZStack {
                 InkColor.black
-                QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: 84, time: 2, live: false)
-                QuotaDetail(remaining: week?.remaining, renewal: week?.renewal)
-                    .background { QuotaLegibility(detail: true) }
+                QuotaWater(rings: [.init(provider: .claude, fraction: 0.42, slot: 0, name: "", reset: nil)], y: QuotaFace.middle, time: 2, live: false, zoom: QuotaFace.side / 112)
+                QuotaFace(title: "Claude", remaining: week?.remaining, lines: QuotaFace.detail(week?.remaining, week?.renewal)).position(x: 160, y: 80)
             })
             try export("limits-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
                 ("Both", pair(ring(68, 41), ring(42, 88))), ("Later", pair(ring(68, 41), ring(42, 88), time: 7.3)),

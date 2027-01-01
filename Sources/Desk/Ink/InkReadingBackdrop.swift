@@ -48,7 +48,7 @@ struct InkReadingBackdrop:View {
                 .id(route)
         case let .limits(quotas):
             let rings = quotas.prefix(2).enumerated().map { QuotaRing($0.element, index: $0.offset) }
-            QuotaWater(rings: rings, y: 72, time: time, live: live).equatable()
+            QuotaWater(rings: rings, y: QuotaFace.middle, time: time, live: live, zoom: QuotaFace.side / 112).equatable()
         default:EmptyView()
         }
     }
