@@ -78,7 +78,7 @@ Aynı depoyu yenilediğinde listeye hangi kayıtların geldiğini, kaç PR’ın
 
 ### [Yerel Git durumu ve sistem komutları](YerelKomutlar.md) · macOS
 
-[<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Çakışma yok. Altta son commit’ler sıralanıyor.">](YerelKomutlar.md)
+[<img src="assets/screens/kart-gorunumu-m056.webp" width="320" alt="Örnek feature/atlas dalında üç staged, bir unstaged ve iki untracked dosya var. Altta son commit’ler sıralanıyor.">](YerelKomutlar.md)
 
 Commit öncesi yerel değişiklikleri gözden geçir. Bir sistem komutunu bir kez veya seçtiğin aralıkla çalıştır.
 

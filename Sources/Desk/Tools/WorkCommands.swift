@@ -83,6 +83,32 @@ struct WorkStatus {
         }
         if branch == "(detached)" { branch = "HEAD \(oid)" }
     }
+
+    /// Nothing waits. A cut off list cannot say that.
+    var clean:Bool {!partial && staged+unstaged+untracked+conflicts==0}
+    /// How far the branch is from its remote one, as of the last fetch. Zeros are left out.
+    var distance:String? {
+        guard hasDelta else{return nil}
+        let steps=[ahead>0 ? orbitText("\(ahead) önde","\(ahead) ahead"):nil,behind>0 ? orbitText("\(behind) geride","\(behind) behind"):nil].compactMap(\.self)
+        return steps.isEmpty ? orbitText("aynı","in sync"):steps.joined(separator:", ")
+    }
+    /// Files that need a decision before anything else. A cut off list knows that there are some, not how many.
+    var trouble:String? {
+        guard conflicts>0 else{return nil}
+        if partial {return orbitText("Çakışma var","There are conflicts")}
+        return orbitText("\(conflicts) dosyada çakışma",conflicts==1 ? "Conflict in 1 file":"Conflicts in \(conflicts) files")
+    }
+}
+
+/// One line of the log: the words first, the short name of the commit behind them.
+struct WorkCommit:Equatable {
+    let mark:String
+    let subject:String
+    init(_ line:String) {
+        let parts=line.split(separator:" ",maxSplits:1)
+        mark=parts.first.map(String.init) ?? ""
+        subject=parts.count>1 ? String(parts[1]):""
+    }
 }
 
 struct WorkGit:View {
@@ -101,27 +127,36 @@ struct WorkGit:View {
     private struct Selection:Equatable {let path:String;let visible:Bool;let version:UUID}
     private var path:String {tile.options["source"] ?? ""}
     private var key:Selection {Selection(path:path,visible:visible && !tile.isPreview,version:revision)}
+    private var name:String {path.isEmpty ? orbitText("Yerel Git durumu","Local Git status"):URL(fileURLWithPath:path).lastPathComponent}
+    private func choose() {
+        guard let dir=workChoose([],folders:true).first else{return}
+        tile.options["source"]=dir.path
+        revision=UUID()
+        status=nil
+        commits=[]
+        failed=false
+    }
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {
-                Text(path.isEmpty ? orbitText("Yerel Git durumu","Local Git status"):URL(fileURLWithPath:path).lastPathComponent)
-                    .workType(18,WorkInk.white,.bold).truncationMode(.middle)
-                Spacer(minLength:2)
-                if !path.isEmpty {
-                    WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true){revision=UUID()}.disabled(busy)
+        VStack(alignment:.leading,spacing:status == nil ? 12:0) {
+            if let status {
+                // The card reads by itself every minute, and the folder is chosen once.
+                WorkHeader(name,role:.label,middle:true) {
+                    if status.partial {Text(orbitText("Kısmi sonuç","Partial result")).workType(12,WorkInk.gold,.semibold)}
+                    WorkMenu(orbitText("Seçenekler","Options"),[
+                        WorkCommand(orbitText("Yenile","Refresh"),"arrow.clockwise",enabled:!busy) {revision=UUID()},
+                        WorkCommand(orbitText("Başka klasör seç…","Choose another folder…"),"folder",action:choose)])
                 }
-                WorkButton(path.isEmpty ? orbitText("Klasör seç","Choose folder"):orbitText("Yeniden seç","Choose again"),
-                           symbol:"folder",iconOnly:!path.isEmpty && !failed) {
-                    guard let dir=workChoose([],folders:true).first else{return}
-                    tile.options["source"]=dir.path
-                    revision=UUID()
-                    status=nil
-                    commits=[]
-                    failed=false
+                WorkGitSummary(status:status,commits:commits)
+            } else {
+                HStack {
+                    Text(name).workType(18,WorkInk.white,.bold).truncationMode(.middle)
+                    Spacer(minLength:2)
+                    if !path.isEmpty {
+                        WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {revision=UUID()}.disabled(busy)
+                    }
+                    WorkButton(path.isEmpty ? orbitText("Klasör seç","Choose folder"):orbitText("Yeniden seç","Choose again"),
+                               symbol:"folder",iconOnly:!path.isEmpty && !failed,action:choose)
                 }
-            }
-            if let status {WorkGitSummary(status:status,commits:commits)}
-            else {
                 Spacer()
                 if busy {ProgressView().controlSize(.small)}
                 else if failed {Text(orbitText("Depo okunamadı.","Couldn’t read repository.")).workType(17,WorkInk.ember)}
@@ -168,51 +203,66 @@ struct WorkGit:View {
     }
 }
 
+/// The branch leads, then what waits in it, then what came before. A count that is zero steps
+/// back, and a conflict has a row of its own only when there is one.
 struct WorkGitSummary:View {
     let status:WorkStatus
     let commits:[String]
     var body:some View {
-        VStack(alignment:.leading,spacing:9) {
-            HStack {
-                Image(systemName:"arrow.triangle.branch").foregroundStyle(WorkInk.mint)
-                Text(status.branch).workType(22,WorkInk.white,.bold).truncationMode(.middle)
-                Spacer(minLength:3)
-                if status.partial {Text(orbitText("Kısmi sonuç","Partial result")).workType(13,WorkInk.ember)}
+        VStack(alignment:.leading,spacing:0) {
+            HStack(spacing:8) {
+                Image(systemName:"arrow.triangle.branch").font(.system(size:17,weight:.semibold)).foregroundStyle(WorkInk.mint).accessibilityHidden(true)
+                Text(status.branch).workType(24,WorkInk.white,.bold,minimum:0.8).truncationMode(.middle).help(status.branch)
+            }.frame(height:34).padding(.top,4)
+            HStack(spacing:12) {
+                Text(status.upstream.isEmpty ? orbitText("Uzak dal yok","No upstream branch"):status.upstream)
+                    .workType(13,WorkInk.gray,minimum:0.9).truncationMode(.middle)
+                Spacer(minLength:0)
+                if let distance=status.distance {Text(distance).workType(13,WorkInk.white,.semibold).fixedSize().workReading(distance)}
+            }.monospacedDigit().frame(height:18)
+                .help(status.upstream+"\n"+orbitText("Son fetch’teki duruma göre. Kart uzak depoya bağlanmaz.","As of the last fetch. The card does not contact the remote."))
+            if let trouble=status.trouble {
+                HStack(spacing:7) {
+                    Image(systemName:"exclamationmark.triangle.fill").font(.system(size:13))
+                    Text(trouble)
+                }.workType(15,WorkInk.ember,.semibold).frame(height:22).padding(.top,10)
             }
-            if !status.upstream.isEmpty {
-                HStack {
-                    Text(orbitText("Yerel referans","Local reference")+" · "+status.upstream)
-                        .workType(13,WorkInk.gray).truncationMode(.middle)
-                    Spacer()
-                    if status.hasDelta {Text("↑\(status.ahead)  ↓\(status.behind)").workType(14)}
+            Group {
+                if status.clean {
+                    HStack(spacing:10) {
+                        Image(systemName:"checkmark.circle.fill").font(.system(size:22)).foregroundStyle(WorkInk.mint)
+                        Text(orbitText("Temiz, bekleyen değişiklik yok","Clean, nothing to commit")).workType(15,WorkInk.white,.semibold)
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                } else {
+                    HStack(spacing:0) {
+                        stat("Staged",status.staged,WorkInk.mint)
+                        stat("Unstaged",status.unstaged,WorkInk.gold)
+                        stat("Untracked",status.untracked,WorkInk.ice)
+                    }
                 }
-            }
-            HStack(spacing:7) {
-                stat(orbitText("Çakışma","Conflict"),status.conflicts,WorkInk.pink)
-                stat("Staged",status.staged,WorkInk.mint)
-                stat("Unstaged",status.unstaged,WorkInk.gold)
-                stat("Untracked",status.untracked,WorkInk.ice)
-            }
+            }.frame(height:52).padding(.top,status.trouble == nil ? 12:6)
             if status.initial {
-                Text(orbitText("Commit yok","No commits")).workType(15,WorkInk.gray)
+                Text(orbitText("Commit yok","No commits")).workType(13,WorkInk.gray).padding(.top,18)
             } else if !commits.isEmpty {
-                Text(orbitText("Son commit’ler","Recent commits")).workType(13,WorkInk.gray)
-                ForEach(Array(commits.enumerated()),id:\.offset){_,line in
-                    Text(line).font(.system(size:13,design:.monospaced)).lineLimit(1)
-                        .foregroundStyle(WorkInk.white).help(line)
+                Text(orbitText("Son commit’ler","Recent commits")).workType(12,WorkInk.gray).frame(height:16).padding(.top,status.trouble == nil ? 18:12)
+                ForEach(Array(commits.prefix(status.trouble == nil ? 4:3).enumerated()),id:\.offset) {_,line in
+                    let commit=WorkCommit(line)
+                    HStack(alignment:.firstTextBaseline,spacing:12) {
+                        Text(verbatim:commit.subject).workType(13,WorkInk.white,minimum:0.95)
+                        Spacer(minLength:0)
+                        Text(verbatim:commit.mark).font(.system(size:11,design:.monospaced)).foregroundStyle(WorkInk.gray).fixedSize()
+                    }.frame(height:23).help(line).accessibilityElement(children:.combine)
                 }
             }
-            Spacer(minLength:1)
+            Spacer(minLength:0)
         }
     }
     private func stat(_ label:String,_ value:Int,_ color:Color)->some View {
-        VStack(spacing:5) {
-            Text(status.partial ? "—":String(value)).workType(24,color,.semibold)
-                .monospacedDigit().workReading(status.partial ? nil:value)
-            Text(label).workType(12,WorkInk.white)
-        }
-        .padding(.vertical,8).frame(maxWidth:.infinity)
-        .background(color.opacity(0.12),in:RoundedRectangle(cornerRadius:12))
+        VStack(alignment:.leading,spacing:1) {
+            Text(status.partial ? "—":String(value)).clockType(30,value>0 && !status.partial ? color:WorkInk.gray,.semibold,minimum:0.6)
+                .workReading(status.partial ? nil:value).frame(height:34)
+            Text(label).workType(12,WorkInk.gray)
+        }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
     }
 }
 
