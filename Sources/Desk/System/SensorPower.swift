@@ -221,6 +221,11 @@ struct SensorInputs: View {
     nonisolated static func key(_ item: SystemReadings.Accessory) -> String {
         [item.name, item.icon, item.service.map { String($0) } ?? ""].joined(separator: " ")
     }
+    /// What is known about a device that does not tell its charge, like a keyboard on a cable.
+    nonisolated static func silent(_ detail: String) -> String {
+        let link = detail.hasPrefix("Bluetooth") ? "Bluetooth · " : detail.hasPrefix("USB") ? "USB · " : ""
+        return link + orbitText("Pil bilgisi yok", "No battery reading")
+    }
 
     var body: some View {
         Arriving(ready: true) { run in
@@ -306,9 +311,10 @@ struct SensorInputs: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.name).cardText(.label, p.sub).truncationMode(.middle).help(item.name)
                     Spacer(minLength: 0)
-                    InputCharge(level: level, color: number(level))
+                    if level != nil { InputCharge(level: level, color: number(level)) }
                 }
                 if let level { SystemBar(value: level, color: charge(level), height: 6, run: run) }
+                else { Text(Self.silent(item.detail)).cardText(.note, p.faint).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }.frame(height: 40)
     }
@@ -322,8 +328,10 @@ struct SensorInputs: View {
     private func details(_ item: SystemReadings.Accessory, _ level: Double?) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(item.name).font(CardLook.Role.title.font).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            Text(SystemText.percent(level)).cardText(.figure, number(level))
-            if let level { SystemBar(value: level, color: charge(level), height: 8) }
+            if let level {
+                Text(SystemText.percent(level)).cardText(.figure, number(level))
+                SystemBar(value: level, color: charge(level), height: 8)
+            } else { Text(Self.silent(item.detail)).cardText(.label, p.sub) }
         }.padding(16).frame(width: 230)
     }
 
