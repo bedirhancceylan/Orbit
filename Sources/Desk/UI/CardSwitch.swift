@@ -23,6 +23,8 @@ struct CardSwitch: View {
             }.padding(2)
         }.frame(height: Self.height)
             .background(WorkInk.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
+            // The press goes straight to the switch. It does not wait for a drag of the card.
+            .widgetInput()
     }
     private func part(_ index: Int) -> some View {
         Button { withAnimation(still || reduced ? nil : .spring(duration: 0.26, bounce: 0.1)) { chosen = index } } label: {
