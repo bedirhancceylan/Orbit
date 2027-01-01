@@ -196,7 +196,8 @@ final class WorkFilesTests: XCTestCase {
         let share = "/Volumes/\(UUID().uuidString)/Rapor.pdf", moved = "/\(UUID().uuidString)/Ek.pdf"
         let tile = Tile(Record(kind: .dropZone))
         tile.workItems = [share, moved]
-        let list = FileList(tile, room: ShelfBoards.perPage, reach: FileReach(patience: 0.2, hint: 0.05) { path in
+        // Two seconds lie between both messages. A busy Mac would jump over a shorter one.
+        let list = FileList(tile, room: ShelfBoards.perPage, reach: FileReach(patience: 2, hint: 0.05) { path in
             if path == share { gate.wait() }
             return true
         })

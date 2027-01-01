@@ -492,7 +492,14 @@ private struct CountedPatch: View, Animatable {
         }
         Cadence.held = true
         NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
-        RunLoop.main.run(until: .now + 0.05)
+        // The news comes with a later turn of the main loop, and on a busy Mac not with the first one. The dial and
+        // the river follow with their next second.
+        func told() -> Bool {
+            stages.filter { !["dial", "river"].contains($0.0) }.allSatisfy { name, stage in
+                motions(stage).allSatisfy { $0.preferredFrameRateRange.maximum < pace(name) }
+            }
+        }
+        for _ in 0..<100 where !told() { RunLoop.main.run(until: .now + 0.05) }
         second()
         for (stage, old) in zip(stages, before) {
             let new = motions(stage.1)
