@@ -67,7 +67,8 @@ final class SystemWidgetLookTests: XCTestCase {
         paused.session = .init(topic: feed.recent[0], ends: nil, left: 960, total: 1500)
         all += [("nova", AnyView(NovaWidgetFace(feed: feed, now: now, space: space))),
                 ("nova paused", AnyView(NovaWidgetFace(feed: paused, now: now, space: space))),
-                ("tasks", AnyView(TasksWidgetFace(feed: feed, space: space)))]
+                ("tasks", AnyView(TasksWidgetFace(feed: feed, space: space))),
+                ("limits", AnyView(LimitsWidgetFace(feed: feed, now: now, space: space)))]
         return all
     }
 }
