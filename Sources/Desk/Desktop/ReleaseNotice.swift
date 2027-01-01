@@ -53,6 +53,22 @@ private final class ReleaseNoticePanel: NSPanel {
         setFrame(next, display: true, animate: false)
         invalidateShadow()
     }
+
+    /// Goes back to the edge it came from and takes no click meanwhile. A panel with the keys gives them back at once.
+    func leave() {
+        guard !isKeyWindow, isVisible, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { end(); return }
+        ignoresMouseEvents = true
+        model.entered = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CardLook.Pace.change.rawValue))
+            self.end()
+        }
+    }
+    private func end() {
+        orderOut(nil)
+        contentView = nil
+        close()
+    }
 }
 
 struct ReleaseNoticeView: View {
@@ -62,6 +78,14 @@ struct ReleaseNoticeView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
 
+    private var updated: Bool {
+        guard case .updated = model.subject else { return false }
+        return true
+    }
+    /// It comes from the edge of the screen a little slower than it goes back.
+    private var passage: Animation? {
+        reduced ? Animation.easeOut(duration: CardLook.Pace.press.rawValue) : CardLook.motion(model.entered ? .arrive : .change, reduced: false)
+    }
     private var working: Bool { desk.releaseState?.installing == true || desk.releaseActivity != nil }
     private var title: String {
         switch model.subject {
@@ -91,14 +115,17 @@ struct ReleaseNoticeView: View {
         let style = ShellStyle(scheme)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(nsImage: OrbitMark.icon).resizable().frame(width: 42, height: 42).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 15, weight: .bold)).lineLimit(1)
-                    Text(detail).font(.system(size: 12.5)).foregroundStyle(style.muted).fixedSize(horizontal: false, vertical: true)
+                Image(nsImage: OrbitMark.icon).resizable().frame(width: 40, height: 40).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(title).font(ShellStyle.section).lineLimit(1)
+                        if updated { check(style) }
+                    }
+                    Text(detail).font(ShellStyle.note).foregroundStyle(style.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if !working {
-                    Button { desk.dismissReleaseNotice(later: true) } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)) }
+                    Button { desk.dismissReleaseNotice(later: true) } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .medium)) }
                         .buttonStyle(ShellButton(.icon)).frame(width: 24, height: 24)
                         .help(close).accessibilityLabel(close)
                 }
@@ -115,10 +142,18 @@ struct ReleaseNoticeView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
         .onHover { model.hovering = $0 }
         .offset(x: model.entered || reduced ? 0 : 36).opacity(model.entered ? 1 : 0)
-        .animation(.easeOut(duration: reduced ? 0.15 : 0.32), value: model.entered)
+        .animation(passage, value: model.entered)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Orbit.Update.Notice")
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Draws itself once, when the notice has come. Nothing else says so well that all went right.
+    private func check(_ style: ShellStyle) -> some View {
+        CheckMark().trim(from: 0, to: model.entered ? 1 : 0)
+            .stroke(style.accent, style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 12, height: 10).accessibilityHidden(true)
+            .animation(CardLook.motion(.arrive, reduced: reduced)?.delay(0.22), value: model.entered)
     }
 
     private var close: String {
@@ -133,42 +168,45 @@ struct ReleaseNoticeView: View {
             ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 34)
                 .accessibilityLabel(orbitText("Yenilikler alınıyor", "Loading what is new"))
         case .unavailable:
-            Text(orbitText("Yenilikler şu an alınamadı.", "What is new could not be loaded.")).font(.system(size: 12.5)).foregroundStyle(style.warning)
+            Text(orbitText("Yenilikler şu an alınamadı.", "What is new could not be loaded.")).font(ShellStyle.note).foregroundStyle(style.warning)
         case .shown(let entries):
-            if entries.count > 6 { ScrollView { rows(entries, style) }.frame(height: 236) } else { rows(entries, style) }
+            Arriving(ready: true) { run in
+                if entries.count > 6 { ScrollView { rows(entries, style, run) }.frame(height: 236) } else { rows(entries, style, run) }
+            }
         }
     }
 
-    private func rows(_ entries: [ReleaseNews.Entry], _ style: ShellStyle) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func rows(_ entries: [ReleaseNews.Entry], _ style: ShellStyle, _ run: Double) -> some View {
+        let seen = min(entries.count, 8)
+        return VStack(alignment: .leading, spacing: 8) {
             if entries.isEmpty {
                 Text(orbitText("Bu sürüm hataları gideriyor ve Orbit’i hızlandırıyor.", "This version fixes problems and makes Orbit faster."))
             }
-            ForEach(entries, id: \.self) { entry in
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Circle().fill(style.muted).frame(width: 5, height: 5).offset(y: -2).accessibilityHidden(true)
+            ForEach(Array(entries.enumerated()), id: \.element) { index, entry in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(style.muted).frame(width: 4, height: 4).offset(y: -2).accessibilityHidden(true)
                     Text(entry.text).fixedSize(horizontal: false, vertical: true)
-                }
+                }.modifier(ShellWave(run: run, index: index, count: seen))
             }
-        }.font(.system(size: 12.5)).frame(maxWidth: .infinity, alignment: .leading)
+        }.font(ShellStyle.note).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func progress(_ style: ShellStyle) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(desk.releaseActivity ?? ReleaseMenuState.installing.title).font(ShellStyle.action).monospacedDigit()
             GeometryReader { area in
                 Capsule().fill(style.control).overlay(alignment: .leading) {
                     Capsule().fill(style.accent)
                         .frame(width: area.size.width * (desk.releaseState?.installing == true ? 1 : desk.releaseProgress ?? 0.03))
-                        .animation(.easeOut(duration: 0.25), value: desk.releaseProgress)
+                        .animation(CardLook.travel(reduced: reduced), value: desk.releaseProgress)
                 }
-            }.frame(height: 5)
+            }.frame(height: 4)
         }.frame(minHeight: 32).accessibilityElement(children: .combine)
     }
 
     private func commands(_ style: ShellStyle) -> some View {
         HStack(spacing: 8) {
-            if let number { Text(number).font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(style.muted).lineLimit(1) }
+            if let number { Text(number).font(ShellStyle.note).monospacedDigit().foregroundStyle(style.muted).lineLimit(1) }
             Spacer(minLength: 0)
             if number != nil && (model.news == .closed || model.news == .unavailable) {
                 Button(orbitText("Yenilikler", "What’s New")) { desk.showReleaseNews() }.buttonStyle(ShellButton(.secondary))
@@ -208,7 +246,7 @@ extension Desktop {
         dismissReleaseNotice()
         let model = ReleaseNoticeModel(subject), panel = ReleaseNoticePanel(model, area: area)
         panel.later = { [weak self] in MainActor.assumeIsolated { self?.dismissReleaseNotice(later: true) } }
-        let host = NSHostingView(rootView: ReleaseNoticeView(desk: self, model: model) { [weak panel] in panel?.fit($0) })
+        let host = NSHostingView(rootView: ReleaseNoticeView(desk: self, model: model) { [weak panel] in panel?.fit($0) }.environment(\.cardIsLive, true))
         let size = host.fittingSize
         host.sizingOptions = []
         panel.contentView = host
@@ -232,10 +270,8 @@ extension Desktop {
     @MainActor func dismissReleaseNotice(later: Bool = false) {
         guard let panel = releaseNoticePanel as? ReleaseNoticePanel else { return }
         if later, case .offer = panel.model.subject { ReleasePause.start() }
-        panel.orderOut(nil)
-        panel.contentView = nil
-        panel.close()
         releaseNoticePanel = nil
+        panel.leave()
     }
 
     @MainActor func showReleaseNews() {
