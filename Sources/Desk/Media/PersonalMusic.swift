@@ -174,6 +174,8 @@ extension Tile {
     @Published private(set) var pending = false
     @Published private(set) var cover: CGImage?
     @Published private(set) var seekRejected = false
+    /// The requested position confirmed by this reading, before playback advanced.
+    @Published private(set) var verifiedSeek: Double?
     @Published private(set) var link: PlaybackLink = .off
     /// What the clocks and the reels follow. While the player is silent the
     /// song stands still, and the controls keep their meaning.
@@ -435,6 +437,7 @@ extension Tile {
         frozen = nil
         if track != nil { track = nil }
         if seekRejected { seekRejected = false }
+        if verifiedSeek != nil { verifiedSeek = nil }
         if issue != problem { issue = problem }
     }
     private func clear() {
@@ -523,6 +526,7 @@ extension Tile {
             if track == nil, link != .changing { settle(.connecting) }
         }
         if seekRejected { seekRejected = false }
+        if target != nil, verifiedSeek != nil { verifiedSeek = nil }
         poll = Task { [weak self] in
             var initial = true
             var verifySeek = target
@@ -554,15 +558,20 @@ extension Tile {
                 switch result {
                 case .success(let snapshot):
                     failures = 0
+                    var verifiedGoal: Double?
                     if snapshot.identity != previous?.identity { noticeUntil = .distantPast }
                     if !initial, let (id, goal) = verifySeek {
                         let advance = snapshot.playing ? min(8, max(0, snapshot.sampled.timeIntervalSince(requested))) : 0
-                        if previous != nil, snapshot.identity == id, let actual = snapshot.elapsed,
-                           actual < goal - 2.5 || actual > goal + advance + 2.5 {
-                            noticeUntil = Date().addingTimeInterval(3)
+                        if previous != nil, snapshot.identity == id, let actual = snapshot.elapsed {
+                            if actual < goal - 2.5 || actual > goal + advance + 2.5 {
+                                noticeUntil = Date().addingTimeInterval(3)
+                            } else {
+                                verifiedGoal = goal
+                            }
                         }
                         verifySeek = nil
                     }
+                    if self?.verifiedSeek != verifiedGoal { self?.verifiedSeek = verifiedGoal }
                     self?.accept(snapshot)
                     if initial && (command != .info || target != nil) { wait = .milliseconds(350) }
                     else if !snapshot.playing { wait = .seconds(5) }

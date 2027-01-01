@@ -183,6 +183,7 @@ struct TapeDeck: View {
     @State private var transport=TapeTransport()
     private struct Reading: Equatable {
         var track: PersonalMusicTrack
+        var verifiedSeek: Double?
         var pending, rejected, active, reduced: Bool
     }
 
@@ -199,7 +200,7 @@ struct TapeDeck: View {
         let same=transport.track?.identity == track.identity
         let frame=example ? (sample?.frame ?? TapeFrame.sample(track,turn:reduced ? 0:turn))
                           : (same ? transport.frame:TapeFrame.sample(track))
-        let reading=Reading(track:track,pending:player.pending,rejected:player.seekRejected,
+        let reading=Reading(track:track,verifiedSeek:player.verifiedSeek,pending:player.pending,rejected:player.seekRejected,
                             active:active,reduced:reduced)
         let flowing=example ? (sample?.needsFrames ?? (pulse>0)) : transport.needsFrames
         ZStack {
@@ -224,7 +225,7 @@ struct TapeDeck: View {
         }
         .onChange(of:reading,initial:true) { _, next in
             if !example {
-                transport.observe(next.track,pending:next.pending,rejected:next.rejected,
+                transport.observe(next.track,pending:next.pending,rejected:next.rejected,verifiedSeek:next.verifiedSeek,
                                   visible:next.active,reduced:next.reduced,at:.now)
             }
         }

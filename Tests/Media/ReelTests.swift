@@ -143,6 +143,26 @@ final class ReelTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(view.frame.seconds),42)
     }
 
+    func testOnlyTheMatchingVerificationCanReleaseALateSeekInReducedMotion() throws {
+        let song=sample(76,playing:true)
+        var view=deck(song,reduced:true)
+        XCTAssertNotNil(view.input(.skip(-34),identity:song.identity,at:zero))
+        let late=sample(45,playing:true,at:3)
+        for (pending,goal) in [(false,nil),(false,76.0),(true,42.0)] as [(Bool,Double?)] {
+            view.observe(late,pending:pending,rejected:false,verifiedSeek:goal,visible:true,reduced:true,at:t(3))
+            XCTAssertEqual(view.awaiting,42)
+            XCTAssertEqual(view.frame.seconds,42)
+            XCTAssertFalse(view.needsSeconds)
+        }
+        view.observe(late,pending:false,rejected:false,verifiedSeek:42,visible:true,reduced:true,at:t(3))
+        XCTAssertNil(view.awaiting)
+        XCTAssertTrue(view.needsSeconds)
+        XCTAssertFalse(view.needsFrames)
+        view.step(at:t(4))
+        XCTAssertEqual(try XCTUnwrap(view.frame.seconds),46,accuracy:0.001)
+        XCTAssertEqual(view.frame.travel,0)
+    }
+
     func testFirstSecondSpeedRatioAndSpokePhaseBound() {
         var view=deck(sample(4,playing:true))
         for i in 1...180 {
@@ -343,6 +363,28 @@ final class ReelTests: XCTestCase {
         let before=view.frame
         view.step(at:t(3+41/60.0))
         XCTAssertGreaterThan((before.leftAngle-view.frame.leftAngle),first*20)
+    }
+
+    func testPausedLongWindClearsBlurOnItsLastFrameInBothDirections() throws {
+        for (start,goal) in [(20.0,170.0),(170.0,20.0)] {
+            let song=sample(start)
+            var view=deck(song)
+            view.input(.press(goal/200),identity:song.identity,at:zero)
+            XCTAssertNotNil(view.input(.release(goal/200),identity:song.identity,at:zero))
+            view.observe(sample(goal,at:0.1),pending:false,rejected:false,visible:true,reduced:false,at:t(0.1))
+            XCTAssertNil(view.awaiting)
+            var peak=0.0
+            // Stop with the display link. An extra tick would hide residual blur.
+            for tick in 4...36 {
+                guard view.needsFrames else {break}
+                view.step(at:t(Double(tick)/30))
+                peak=max(peak,view.rush)
+            }
+            XCTAssertGreaterThan(peak,0.18)
+            XCTAssertEqual(try XCTUnwrap(view.frame.seconds),goal,accuracy:0.001)
+            XCTAssertFalse(view.needsFrames)
+            XCTAssertEqual(view.rush,0)
+        }
     }
 
     func testLongJumpsWindFastAndAFollowingReadDoesNotRestartThem() throws {

@@ -138,7 +138,7 @@ struct TapeTransport {
 
     /// The only state transition fed by the player. Neither a poll nor a
     /// visibility change may send a seek. Never carry motion into a new song.
-    mutating func observe(_ next: PersonalMusicTrack, pending: Bool, rejected: Bool,
+    mutating func observe(_ next: PersonalMusicTrack, pending: Bool, rejected: Bool, verifiedSeek: Double? = nil,
                           visible: Bool, reduced: Bool, at date: Date) {
         let previous=track
         let changed=previous?.identity != next.identity
@@ -162,9 +162,10 @@ struct TapeTransport {
         }
         if held != nil { step(at:date);return }
         if let goal=awaiting {
-            // A player may acknowledge the command before its position
-            // changes. Keep the target until its verification read arrives.
-            guard rejected || (!pending && abs(current-goal)<=2.5) else {step(at:date);return}
+            // A first reply may still show the old position. The session's
+            // verification also accounts for playback since the request.
+            let confirmed=verifiedSeek.map {abs($0-goal)<0.001} ?? false
+            guard rejected || (!pending && (confirmed || abs(current-goal)<=2.5)) else {step(at:date);return}
             awaiting=nil
             if rejected {
                 glide=nil
@@ -257,6 +258,8 @@ struct TapeTransport {
 
     mutating func step(at date: Date) {
         guard visible,let goal=held ?? awaiting ?? projected(date) else {return}
+        // There is no following frame to clear the blur after the last turn.
+        defer {if !needsFrames {rush=0}}
         var target=goal
         if let glide {
             let p=min(1,max(0,date.timeIntervalSince(glide.start)/glide.span))
