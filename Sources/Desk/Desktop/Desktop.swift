@@ -206,6 +206,7 @@ final class DeskPanel: NSPanel {
         contentView=nil
     }
     func dispose() {
+        tile.cardArrival.conceal()
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
