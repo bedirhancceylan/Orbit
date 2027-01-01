@@ -86,6 +86,7 @@ private final class SteamHost: NSView {
             ribbons.filters = [filter]
         }
         plume.addSublayer(ribbons)
+        // Both motions stay when the scene stands in no window for a moment. macOS would take them away.
         for keys in Self.keys {
             let tint = CAGradientLayer()
             tint.frame = size
@@ -104,6 +105,7 @@ private final class SteamHost: NSView {
             let move = CAKeyframeAnimation(keyPath: "path")
             move.duration = Self.cycle
             move.repeatCount = .infinity
+            move.isRemovedOnCompletion = false
             move.values = keys
             move.calculationMode = .discrete
             shape.add(move, forKey: "steam")
@@ -124,6 +126,7 @@ private final class SteamHost: NSView {
         sway.duration = 2.5
         sway.autoreverses = true
         sway.repeatCount = .infinity
+        sway.isRemovedOnCompletion = false
         sway.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer?.addSublayer(glint)
         glint.add(sway, forKey: "glint")

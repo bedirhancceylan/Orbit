@@ -90,10 +90,11 @@ extension ClockTile {
     func world(_ now:Date)->some View {
         let cities=ClockTowns.rows(tile.options,preview:tile.isPreview)
         let reference=ClockReference(instant:now,zone:.current)
+        let stage:[String]=cities+[notice?.id.uuidString ?? ""]
         return VStack(spacing:6) {
             ZStack {
                 if let notice {
-                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
+                    WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id).focused($spot,equals:.undo)
                 } else {
                     HStack {
                         VStack(alignment:.leading,spacing:1) {
@@ -102,13 +103,13 @@ extension ClockTile {
                                 .clockType(13,C.gray,.medium).help(reference.zone.identifier)
                         }
                         Spacer()
-                        if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil)}
+                        if !cities.isEmpty {ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)}
                     }
                 }
             }.frame(height:36)
             if cities.isEmpty {
                 Spacer()
-                ClockWorldChooser(tile:tile,cities:cities,replacing:nil)
+                ClockWorldChooser(tile:tile,cities:cities,replacing:nil).focused($spot,equals:.add)
                 Spacer()
             } else if cities.count<=4 {
                 zones(cities,reference:reference)
@@ -117,6 +118,7 @@ extension ClockTile {
                     .frame(maxHeight:.infinity).scrollIndicators(.automatic).scrollTargetBehavior(.viewAligned)
             }
         }.frame(maxHeight:.infinity,alignment:.top)
+            .keyboardPass($spot,when:stage) {$0.world(cities,notice)}
     }
 
     private func zones(_ cities:[String],reference:ClockReference)->some View {
@@ -146,7 +148,7 @@ extension ClockTile {
                     // A dash would read like a missing value here.
                     button("xmark",orbitText("\(city) şehrini kaldır","Remove \(city)"),color:C.gray,fill:.clear,size:28) {
                         remove(code,city:city)
-                    }
+                    }.focused($spot,equals:.city(code))
                 }.frame(height:60)
                 .overlay(alignment:.bottom){if cities.last != code {Divider()}}
             }

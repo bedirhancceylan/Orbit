@@ -142,6 +142,8 @@ struct WorkSecret:View {
     /// Nil before a try. False when macOS did not take the marked password.
     @State private var copied:Bool?
     @State private var maskID=UUID()
+    private enum Step:Hashable {case generate,copy}
+    @FocusState private var focused:Step?
     static func copyTitle(_ done:Bool?)->String {
         switch done {
         case true?:return orbitText("Kopyalandı","Copied")
@@ -205,14 +207,15 @@ struct WorkSecret:View {
                 Spacer(minLength:0)
                 if secret.isEmpty {
                     WorkButton(orbitText("Üret","Generate"),WorkInk.gold,symbol:"key",size:.regular,action:generate)
+                        .focused($focused,equals:.generate)
                 } else {
                     WorkButton(Self.copyTitle(copied==true ? true:nil),copied==true ? WorkInk.mint:WorkInk.gold,symbol:copied==true ? "checkmark":"doc.on.doc",size:.regular) {
                         guard !secret.isEmpty else{return}
                         copied=workCopyConfirmed(secret,privateText:true)
                         shown=false
-                    }
+                    }.focused($focused,equals:.copy)
                 }
-            }.frame(height:32).padding(.bottom,4)
+            }.frame(height:32).padding(.bottom,4).keyboardPass($focused,when:secret.isEmpty) {_ in secret.isEmpty ? .generate:.copy}
         }
         .onDisappear {clear()}
         .workHideSensitive{clear()}
@@ -225,11 +228,12 @@ struct WorkSecret:View {
     private func step(_ symbol:String,_ title:String,_ change:Int)->some View {
         let possible=Self.lengths.contains(length+change)
         return Button {
+            guard possible else {return}
             length+=change
             renew()
         } label:{
             Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:27,height:32).contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).buttonRepeatBehavior(.enabled).disabled(!possible)
+        }.buttonStyle(ClockPressure()).buttonRepeatBehavior(.enabled).keyboardRest(!possible)
             .accessibilityLabel(title).accessibilityValue(Self.count(length)).help(title)
     }
     /// Another length or other characters need another password. Without one there is nothing to renew.

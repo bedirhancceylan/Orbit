@@ -215,7 +215,7 @@ struct ShortcutTile: View {
         confirmed.removeValue(forKey: name)
         endTyping()
         run.clear()
-        notice = .undo(orbitText("“\(name)” kaldırıldı", "“\(name)” removed")) { tile.workItems = removal.restoring(tile.workItems) }
+        notice = .undo(orbitText("“\(name)” kaldırıldı", "“\(name)” removed"), keyboard: focus == name) { tile.workItems = removal.restoring(tile.workItems) }
     }
     private func clear() {
         endTyping()

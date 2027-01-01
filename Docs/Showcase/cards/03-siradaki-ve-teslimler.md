@@ -8,7 +8,7 @@
 
 Dersini, sınavını veya ödev teslimini ekle. Saat 14.00’te, 14.30’daki derse yarım saat kaldığını görürsün. Teslim saati belli değilse **Saat yok** seç. Orbit tarihi gösterir. Kayıtları elle girebilir, yerel bir ICS dosyasından alabilir veya izin vererek seçtiğin takvimi okuyabilirsin.
 
-Tek kayıt varsa **Ayrıntıları aç** ile kartın ayarlarına gidersin. İki veya daha fazla kayıt varsa **Sonraki kayıt** ile aralarında gezinebilirsin. Seçtiğin kayıt, ondan öncekiler bitse de kartta kalır. O da bitince zamanı gelen sonraki kayıt görünür.
+Tek kayıt varsa **Ayrıntıları aç** ile kartın ayarlarına gidersin. İki veya daha fazla kayıt varsa **Sonraki kayıt** ile aralarında gezinebilirsin. Seçtiğin kayıt, ondan öncekiler bitse de kartta kalır. O da bitince zamanı gelen sonraki kayıt görünür. Seçtiğin ödevin teslim zamanı geçerse ödev 15 dakika daha kartta kalır. Sonra kart yeniden sıradaki ilk kaydı gösterir, ödev listede kalır.
 
 Bir kaydın nereden geldiğini görmek için işaretçiyi üstünde beklet: **Elle eklendi**, **Takvim** veya **Takvim dosyası**. VoiceOver da bunu okur.
 

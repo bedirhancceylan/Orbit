@@ -134,6 +134,14 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         if (s.length()>1700) throw new IOException();
         return new String(Base64.getDecoder().decode(s),StandardCharsets.UTF_8).replaceAll("\\p{Cntrl}"," ").strip();
     }
+    /** A cover is drawn with every turn of the record. One int for each pixel is the quickest to draw, so it is
+     * turned into that once, when it arrives. */
+    private static BufferedImage plain(BufferedImage art) {
+        int type=art.getColorModel().hasAlpha()?BufferedImage.TYPE_INT_ARGB:BufferedImage.TYPE_INT_RGB;
+        if (art.getType()==type) return art;
+        var copy=new BufferedImage(art.getWidth(),art.getHeight(),type);
+        var g=copy.createGraphics();g.drawImage(art,0,0,null);g.dispose();return copy;
+    }
     static BufferedImage artwork(String encoded) {
         if (encoded.isEmpty()) return null;
         try (var stream=new MemoryCacheImageInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(encoded)))) {
@@ -147,7 +155,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 var params=reader.getDefaultReadParam();
                 int step=Math.max(1,Math.max(w,h)/256);
                 params.setSourceSubsampling(step,step,0,0);
-                return reader.read(0,params);
+                return plain(reader.read(0,params));
             } finally {reader.dispose();}
         } catch (IOException | RuntimeException ex) {return null;}
     }
