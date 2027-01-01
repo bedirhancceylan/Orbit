@@ -69,7 +69,7 @@ final class CardStyle {
     private static final java.awt.font.FontRenderContext[] SCALES=java.util.Arrays.stream(new double[]{1,1.25,1.5,2})
         .mapToObj(scale->new java.awt.font.FontRenderContext(java.awt.geom.AffineTransform.getScaleInstance(scale,scale),true,false)).toArray(java.awt.font.FontRenderContext[]::new);
     /** The room that a text needs at every scale of Windows. At 125 percent the same letters can be wider than at 100. */
-    private static int room(FontMetrics metrics,String text){
+    static int room(FontMetrics metrics,String text){
         double widest=metrics.stringWidth(text);
         for(var scale:SCALES)widest=Math.max(widest,metrics.getFont().getStringBounds(text,scale).getWidth());
         return (int)Math.ceil(widest-.01);
