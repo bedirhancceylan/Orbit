@@ -1,6 +1,6 @@
 # AI kullanım sınırları
 
-Katalogda **Geliştirme → AI Limitleri** kartını masaüstüne ekle. Üstte sağlayıcıyı seç. Kart oturum dosyalarını veya editördeki konuşmaları taramaz. Eski token sayacı kaldırıldı.
+Katalogda **Geliştirme → AI Limitleri** kartını masaüstüne ekle. Kartın başlığı sağlayıcının adıdır. Ona tıklayıp başka bir sağlayıcı seçebilirsin. Kısa dönemin kalan hakkı büyük yazar, daha uzun dönemler altında durur. Bir dönem bittiğinde yeri değişmez, yalnız rengi değişir. **Yenile**, **Kullanım sayfasını aç** ve oturum kapatma sağ üstteki **…** menüsündedir. Kart oturum dosyalarını veya editördeki konuşmaları taramaz. Eski token sayacı kaldırıldı.
 
 ## Codex
 
