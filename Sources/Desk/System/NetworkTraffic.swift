@@ -4,6 +4,10 @@ import Foundation
 struct NetworkRatePair: Equatable {
     let down: MeterReadings.Rate
     let up: MeterReadings.Rate
+    private var factor = 1.0, point = "."
+
+    /// Another speed in the unit of this pair, for a number that counts up to its value.
+    func number(_ value: Double) -> String { Self.write(value * factor, point) }
 
     init(_ sample: NetworkTrafficFrame.Reading?, bits: Bool, english: Bool? = nil,
          detail: Bool = false) {
@@ -29,24 +33,26 @@ struct NetworkRatePair: Equatable {
             default: unit = "B/s"; factor = 125_000
             }
         }
-        func show(_ value: Double) -> MeterReadings.Rate {
-            let scaled = value * factor
-            // Keep the front at one decimal. In details preserve fractional
-            // byte units, e.g. 10 Mbps is 1.25 MB/s and 2 Mbps is 0.25 MB/s.
-            let precision = detail ? 1_000.0 : 10.0
-            let rounded = (scaled * precision).rounded() / precision
-            var text: String
-            if value > 0 && scaled < 1 / precision {
-                text = detail ? "<0.001" : "<0.1"
-            } else {
-                text = String(format: detail ? "%.3f" : "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
-                while text.last == "0" { text.removeLast() }
-                if text.last == "." { text.removeLast() }
-            }
-            return .init(number: text.replacingOccurrences(of: ".", with: point), unit: unit)
+        down = .init(number: Self.write(sample.down * factor, point, detail: detail), unit: unit)
+        up = .init(number: Self.write(sample.up * factor, point, detail: detail), unit: unit)
+        self.factor = factor
+        self.point = point
+    }
+
+    private static func write(_ scaled: Double, _ point: String, detail: Bool = false) -> String {
+        // Keep the front at one decimal. In details preserve fractional
+        // byte units, e.g. 10 Mbps is 1.25 MB/s and 2 Mbps is 0.25 MB/s.
+        let precision = detail ? 1_000.0 : 10.0
+        let rounded = (scaled * precision).rounded() / precision
+        var text: String
+        if scaled > 0 && scaled < 1 / precision {
+            text = detail ? "<0.001" : "<0.1"
+        } else {
+            text = String(format: detail ? "%.3f" : "%.1f", locale: Locale(identifier: "en_US_POSIX"), rounded)
+            while text.last == "0" { text.removeLast() }
+            if text.last == "." { text.removeLast() }
         }
-        down = show(sample.down)
-        up = show(sample.up)
+        return text.replacingOccurrences(of: ".", with: point)
     }
 }
 

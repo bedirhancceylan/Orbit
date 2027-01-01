@@ -99,6 +99,20 @@ final class CardMotionTests: XCTestCase {
         }
     }
 
+    // MARK: Network
+
+    @MainActor func testTheNetworkKeepsItsDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for style in [NetworkTrafficStyle.ink, .bytes] {
+                let face = NetworkTrafficFace(frame: .example, style: style).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
+                Self.check(try Self.ink(face), "network \(style) \(english)")
+            }
+        }
+    }
+
     // MARK: Processor
 
     func testOnlyACoreWithoutRoomIsAmber() {

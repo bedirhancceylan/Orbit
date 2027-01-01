@@ -100,16 +100,16 @@ private struct CountedPatch: View, Animatable {
 
     func testTheNetworkLayersLookLikeThePaintedLines() throws {
         let colors = NetworkColors(light: false)
-        for (compact, height, peak) in [(false, NetworkTrafficStyle.ink.graphHeight, false), (false, NetworkTrafficStyle.ink.graphHeight, true),
-                                        (true, NetworkToolFace.graph, false)] {
+        for (mirrored, height, peak) in [(true, NetworkTrafficFace.graph, false), (true, NetworkTrafficFace.graph, true),
+                                         (false, NetworkToolFace.graph, false), (false, NetworkToolFace.graph, true)] {
             let frame = traffic(peak: peak), size = CGSize(width: 284, height: height)
             XCTAssertEqual(frame.scale.knee != nil, peak)
-            let moving = try picture(NetworkTraceLayers(frame: frame, look: colors.trace(compact: compact, apart: false), duration: nil), size)
-            let painted = try picture(NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: .init(now: 30, previous: nil),
+            let moving = try picture(NetworkTraceLayers(frame: frame, look: colors.trace(mirrored: mirrored, apart: false), duration: nil), size)
+            let painted = try picture(NetworkHistory(frame: frame, colors: colors, mirrored: mirrored, cursor: .init(now: 30, previous: nil),
                                                      motion: NetworkPlotMotion(frame)), size)
             let result = distance(moving, painted)
-            XCTAssertLessThan(result.worst, 0.25, "compact \(compact) peak \(peak)")
-            XCTAssertLessThan(result.mean, 0.008, "compact \(compact) peak \(peak)")
+            XCTAssertLessThan(result.worst, 0.25, "mirrored \(mirrored) peak \(peak)")
+            XCTAssertLessThan(result.mean, 0.008, "mirrored \(mirrored) peak \(peak)")
         }
     }
 
@@ -117,8 +117,8 @@ private struct CountedPatch: View, Animatable {
     func testTheTraceTakesNoMoreFramesThanItNeeds() throws {
         Cadence.held = false
         defer { Cadence.held = nil }
-        let colors = NetworkColors(light: false), size = CGSize(width: 284, height: NetworkTrafficStyle.ink.graphHeight), plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
-        func look() -> NetworkTraceLayers.Look { colors.trace(compact: false, apart: false) }
+        let colors = NetworkColors(light: false), size = CGSize(width: 284, height: NetworkTrafficFace.graph), plot = NetworkForm.plot(size, mirrored: true)
+        func look() -> NetworkTraceLayers.Look { colors.trace(mirrored: true, apart: false) }
         func frame(_ last: Int, rise: Double = 0) -> NetworkTrafficFrame {
             .init(samples: (1...last).map { .init(end: Double($0), span: 1, down: 10 + ($0 == 40 ? rise : 0), up: 5) }, now: Double(last), status: .active)
         }
@@ -130,7 +130,7 @@ private struct CountedPatch: View, Animatable {
                                                    ("minute", frame(39).extended, frame(40).extended, 15, false), ("half", frame(39), frame(40), 30, false),
                                                    ("rise", frame(39).extended, frame(40, rise: 1.4).extended, 30, false), ("scale", frame(39), frame(40, rise: 9), 30, true)] {
             let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size)), duration = try XCTUnwrap(after.revealDuration(live: true, reduced: false), name)
-            XCTAssertEqual(NetworkTraceShape(after, plot: plot).rescaled, bends, name)
+            XCTAssertEqual(NetworkTraceShape(after, plot: plot, mirrored: true).rescaled, bends, name)
             host.show(before, look(), nil)
             host.show(after, look(), duration)
             func all(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(all) + (layer.mask.map(all) ?? []) }
@@ -141,24 +141,45 @@ private struct CountedPatch: View, Animatable {
         }
         // At its end the bent outline is the painted one.
         let peak = traffic(peak: true), frame = NetworkTrafficFrame(samples: Array(peak.samples.prefix(9)), now: 9, status: .active)
-        XCTAssertTrue(NetworkTraceShape(frame, plot: plot).rescaled)
+        XCTAssertTrue(NetworkTraceShape(frame, plot: plot, mirrored: true).rescaled)
         let result = distance(try picture(NetworkTraceLayers(frame: frame, look: look(), duration: 0.94), size),
-                              try picture(NetworkHistory(frame: frame, colors: colors, compact: false, cursor: .init(now: 9, previous: nil), motion: NetworkPlotMotion(frame)), size))
+                              try picture(NetworkHistory(frame: frame, colors: colors, mirrored: true, cursor: .init(now: 9, previous: nil), motion: NetworkPlotMotion(frame)), size))
         XCTAssertLessThan(result.worst, 0.25)
         XCTAssertLessThan(result.mean, 0.008)
+    }
+
+    /// The trace of a card that arrives comes out once. A reading in the middle of it does not start it again.
+    func testTheTraceArrivesOnlyOnce() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil; EndlessMotion.held = nil }
+        EndlessMotion.held = .init(media: 5000, date: 820_497_600)
+        let size = CGSize(width: 280, height: NetworkTrafficFace.graph), host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size))
+        let look = NetworkColors(light: false).trace(mirrored: true, apart: false)
+        func opening() -> [CFTimeInterval] { (host.layer?.sublayers ?? []).compactMap { $0.animation(forKey: "bounds.size.width")?.beginTime } }
+        host.show(traffic(), look, nil, grown: false)
+        XCTAssertEqual(host.layer?.sublayers?.filter(\.isHidden).count, 2, "The trace and its marks wait, the axis is there")
+        host.show(traffic(), look, nil)
+        XCTAssertEqual(host.layer?.sublayers?.filter(\.isHidden).count, 0)
+        XCTAssertEqual(opening(), [5000 + CardLook.wave(1, of: 2)])
+        EndlessMotion.held = .init(media: 5000.3, date: 820_497_600.3)
+        host.show(traffic(swapped: true), look, 0.94)
+        XCTAssertEqual(opening(), [5000 + CardLook.wave(1, of: 2)], "It goes on where it was")
+        EndlessMotion.held = .init(media: 5001, date: 820_497_601)
+        host.show(traffic(), look, 0.94)
+        XCTAssertEqual(opening(), [])
     }
 
     /// In one colour only the form is left to tell the two ways apart. Two lines of one form
     /// would give the same picture with the ways exchanged.
     func testReceivedAndSentDifferWithoutColour() throws {
-        for (compact, height) in [(false, NetworkTrafficStyle.ink.graphHeight), (true, NetworkToolFace.graph)] {
-            let look = NetworkTraceLayers.Look(down: .white, up: .white, idle: .gray, grid: .darkGray, core: .black, ink: .white, compact: compact, apart: false)
+        for (mirrored, height) in [(true, NetworkTrafficFace.graph), (false, NetworkToolFace.graph)] {
+            let look = NetworkTraceLayers.Look(down: .white, up: .white, upMark: .white, idle: .gray, core: .black, ink: .white, mirrored: mirrored, apart: false)
             func grey(_ frame: NetworkTrafficFrame) throws -> NSBitmapImageRep {
                 try picture(NetworkTraceLayers(frame: frame, look: look, duration: nil), .init(width: 284, height: height))
             }
             let result = distance(try grey(traffic()), try grey(traffic(swapped: true)))
-            XCTAssertGreaterThan(result.worst, 0.5, "compact \(compact)")
-            XCTAssertGreaterThan(result.mean, 0.04, "compact \(compact)")
+            XCTAssertGreaterThan(result.worst, 0.5, "mirrored \(mirrored)")
+            XCTAssertGreaterThan(result.mean, 0.04, "mirrored \(mirrored)")
         }
     }
 

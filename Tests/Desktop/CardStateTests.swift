@@ -109,7 +109,11 @@ final class CardStateTests: XCTestCase {
                 ("60 s with the spike", frame(spike).extended), ("Gigabit", frame(gigabit))
             ]
             try export("network-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168),
-                       faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) })
+                       faces.map { ($0.0, AnyView(NetworkTrafficFace(frame: $0.1, style: .ink))) } + [
+                        ("First reading", AnyView(NetworkTrafficFace(frame: .warming, style: .ink))),
+                        ("Bytes, dark", AnyView(NetworkTrafficFace(frame: frame(page), style: .bytes).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark))),
+                        ("Bytes, light", AnyView(NetworkTrafficFace(frame: frame(page), style: .bytes).background(.white).environment(\.colorScheme, .light)))
+                       ])
         }
     }
 
