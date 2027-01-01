@@ -99,8 +99,10 @@ final class DeskPanel: NSPanel {
     /// so the other app gets them as soon as Orbit is not active any more. A test sets its own.
     static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
     static var release:@MainActor ()->Void = {NSApp.deactivate()}
-    static func returnKeys() {
-        if DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) {release()}
+    @discardableResult static func returnKeys()->Bool {
+        guard DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) else{return false}
+        release()
+        return true
     }
     /// A drag takes the keys, so Esc can end it. Afterwards they go back to where they were.
     private var borrowed=false

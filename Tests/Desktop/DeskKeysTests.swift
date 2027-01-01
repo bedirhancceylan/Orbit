@@ -197,6 +197,21 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertTrue(second.isKeyWindow || page.view.window?.isKeyWindow==true,"Esc closes the popover")
         }
     }
+    @MainActor func testTheQuickMenuGivesTheKeysBack() throws {
+        try card(navigation:false) {first,_ in
+            let desk=try XCTUnwrap(first.desk)
+            desk.toggleHub()
+            guard desk.hub?.isKeyWindow==true else{desk.closeHub();throw XCTSkip("No window of this process gets the keys here")}
+            desk.closeHub(restore:true)
+            XCTAssertEqual(returned,1,"The app in front")
+            try click(first)
+            DeskPanel.askForKeys()
+            desk.toggleHub()
+            desk.closeHub(restore:true)
+            XCTAssertTrue(first.isKeyWindow,"Somebody was typing on the card")
+            XCTAssertEqual(returned,1)
+        }
+    }
     @MainActor func testTheFirstClickAfterAnotherAppReadsTheCardsAgain() {
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let desk=Desktop(file:LayoutFile(url:file))
