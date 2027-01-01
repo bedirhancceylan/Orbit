@@ -16,6 +16,15 @@ final class StarFieldTests: XCTestCase {
         XCTAssertEqual(StarField().all, stars, "The sky is the same at every start")
     }
 
+    /// The seven bright ones lead. All others follow by their light, and none is left out.
+    func testTheBrightestStarsComeOutFirst() {
+        let sky = StarField.night, light = sky.calm.map(\.light)
+        XCTAssertEqual(light, light.sorted(by: >))
+        XCTAssertEqual(sky.calm.count, sky.small.count + sky.medium.count)
+        XCTAssertTrue((sky.small + sky.medium).allSatisfy { sky.calm.contains($0) })
+        XCTAssertTrue(sky.bright.allSatisfy { $0.light > light[0] })
+    }
+
     func testDepthFollowsTheRoundedCard() {
         XCTAssertEqual(StarField.depth(160, 0), 0, accuracy: 0.001)
         XCTAssertEqual(StarField.depth(160, 84), 84, accuracy: 0.001)
