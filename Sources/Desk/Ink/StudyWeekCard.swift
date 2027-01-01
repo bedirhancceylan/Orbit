@@ -173,7 +173,7 @@ struct StudyWeekCard:View {
                 StudyGoalRing(progress:progress,identity:"\(day.day.timeIntervalSince1970) \(page.goal ?? 0)",still:desk==nil)
                     .contentShape(Circle())
             }.accessibilityLabel(orbitText("Günlük hedef","Daily goal"))
-                .accessibilityValue(goalText(page,progress)).help(goalText(page,progress))
+                .accessibilityValue(goalText(page,day,progress)).help(goalText(page,day,progress))
                 .popover(isPresented:$editsGoal) {
                     StudyGoalEditor(current:page.goal,save:{desk?.changeStudyGoal($0) ?? false},close:{editsGoal=false})
                 }
@@ -201,7 +201,7 @@ struct StudyWeekCard:View {
         } else if day.total==nil {
             Text(day.study>0 ? orbitText("Diğer sayaçların geçmişi eksik","Other timers: incomplete history"):orbitText("Bu günden kayıt yok","No record of this day"))
         } else if let progress {
-            Text(progress.reached ? orbitText("Günlük hedef tamam","Daily goal reached"):orbitText("Hedefe \(StudyTime.text(progress.left)) kaldı","\(StudyTime.text(progress.left)) to your goal")).monospacedDigit()
+            Text(progress.reached ? orbitText("Günlük hedef tamam","Daily goal reached"):Self.missing(progress,over:day.day<page.today)).monospacedDigit()
         } else {
             link(orbitText("Günlük hedef koy","Set a daily goal")) {editsGoal=true}
         }
@@ -240,12 +240,17 @@ struct StudyWeekCard:View {
         if day.study>0 {return orbitText("Bu günde konu adı yok","No topic names on this day")}
         return day.day==page.today ? orbitText("Nova veya Ders Odak ile başla","Start with Nova or Study Focus"):""
     }
-    private func goalText(_ page:StudyPage,_ progress:StudyGoalProgress?)->String {
+    /// Nothing is left of a day that is over. What was missing stays missing.
+    static func missing(_ progress:StudyGoalProgress,over:Bool)->String {
+        let left=StudyTime.text(progress.left)
+        return over ? orbitText("Hedeften \(left) eksik","\(left) short of your goal"):orbitText("Hedefe \(left) kaldı","\(left) to your goal")
+    }
+    private func goalText(_ page:StudyPage,_ day:StudyColumn,_ progress:StudyGoalProgress?)->String {
         guard let goal=page.goal else{return orbitText("Günlük hedef belirle","Set a daily goal")}
         let whole=format.duration(minutes:goal)
         guard let progress else{return orbitText("Günlük hedef ","Daily goal ")+whole}
         if progress.reached {return orbitText("Günlük hedef tamamlandı · ","Daily goal reached · ")+whole}
-        return orbitText("Hedefe \(StudyTime.text(progress.left)) kaldı · \(whole)","\(StudyTime.text(progress.left)) to your goal · \(whole)")
+        return Self.missing(progress,over:day.day<page.today)+" · "+whole
     }
     /// The week in one sentence. A chosen topic takes its place, so its figures never pass for the whole week.
     private func week(_ page:StudyPage,_ topic:String?,_ palette:StudyPalette)->some View {

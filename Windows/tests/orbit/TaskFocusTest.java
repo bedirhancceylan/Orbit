@@ -49,7 +49,7 @@ public final class TaskFocusTest {
             check(t.worked()==900000&&t.identity().equals(id),"15 minutes single identity");
             check(t.finish()&&t.finish()&&!list2.focus.blocked(),"finish once");
             check(TimeCards.history().recorded(id)==900000,"session total");
-            check(Rhythm.week(TimeCards.history(),java.util.List.of(),ZoneId.systemDefault(),now,false).today().net()==900000,"weekly total");
+            check(RhythmTest.recent(TimeCards.history(),java.util.List.of(),ZoneId.systemDefault(),now,false).today().net()==900000,"weekly total");
             t.cancel();
             check(list.draft.getText().equals("Ek taslak")&&row.content.getProperty("item.1").equals("0Ödev"),"pending entry and source");
             check(row.preferredFrame().getLocation().equals(new Point(210,80))&&before.equals(other.content),"no layout or timer change");

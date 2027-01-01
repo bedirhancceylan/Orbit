@@ -9,56 +9,105 @@ import XCTest
         try CardSheetTests.image(view.background(Color.black), size, scale: 2, settle: 0.02)
     }
     /// Both pictures show this instant, however long the Mac takes to draw them.
-    private func hold() -> EndlessMotion.Moment {
-        let moment = EndlessMotion.Moment()
+    private func hold(_ date: Double) -> EndlessMotion.Moment {
+        var moment = EndlessMotion.Moment()
+        moment.date = date
         EndlessMotion.held = moment
         return moment
     }
     override func tearDown() async throws { EndlessMotion.held = nil }
 
     private func distance(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep) -> (worst: Double, mean: Double) {
-        var worst = 0.0, sum = 0.0, count = 0.0
-        for y in stride(from: 0, to: a.pixelsHigh, by: 2) {
-            for x in stride(from: 0, to: a.pixelsWide, by: 2) {
-                guard let p = a.colorAt(x: x, y: y), let q = b.colorAt(x: x, y: y) else { continue }
-                let d = Double(max(abs(p.redComponent - q.redComponent), abs(p.greenComponent - q.greenComponent), abs(p.blueComponent - q.blueComponent)))
+        XCTAssertEqual([a.pixelsWide, a.pixelsHigh], [b.pixelsWide, b.pixelsHigh])
+        guard let p = a.bitmapData, let q = b.bitmapData else { XCTFail("No picture"); return (1, 1) }
+        // The bytes themselves. Both pictures are opaque, and a colour object for each pixel takes longer than the drawing.
+        var worst = 0, sum = 0, count = 0, y = 0
+        while y < min(a.pixelsHigh, b.pixelsHigh) {
+            var x = 0
+            while x < min(a.pixelsWide, b.pixelsWide) {
+                let i = y * a.bytesPerRow + x * 4, j = y * b.bytesPerRow + x * 4
+                var d = 0, k = 0
+                while k < 3 { d = max(d, abs(Int(p[i + k]) - Int(q[j + k]))); k += 1 }
                 worst = max(worst, d)
                 sum += d
                 count += 1
+                x += 2
             }
+            y += 2
         }
-        return (worst, sum / max(1, count))
+        return (Double(worst) / 255, Double(sum) / Double(max(1, count)) / 255)
     }
 
     func testWaterAtRestLooksLikeThePaintedWater() throws {
-        for (left, right) in [(0.42, 0.68), (0.02, 0.96)] {
+        // The start of a round, its middle and the last moment before it joins on to itself.
+        for (left, right, share) in [(0.42, 0.68, 0.0), (0.42, 0.68, 0.5), (0.02, 0.96, 0.5), (0.42, 0.68, 0.999)] {
             let rings = [QuotaRing(provider: .codex, fraction: left, slot: 0, name: "a", reset: nil),
                          QuotaRing(provider: .claude, fraction: right, slot: 1, name: "b", reset: nil)]
             func water(_ time: Double, live: Bool) -> QuotaWater { .init(rings: rings, y: 84, time: time, live: live) }
-            let moment = hold(), moving = try picture(water(0, live: true), WidgetSize.wide.size)
+            let moment = hold(share * QuotaWave.loop), moving = try picture(water(0, live: true), WidgetSize.wide.size)
             let result = distance(moving, try picture(water(moment.date, live: false), WidgetSize.wide.size))
-            XCTAssertLessThan(result.worst, 0.25, "\(left) \(right)")
-            XCTAssertLessThan(result.mean, 0.008, "\(left) \(right)")
+            XCTAssertLessThan(result.worst, 0.25, "\(left) \(right) at \(share)")
+            XCTAssertLessThan(result.mean, 0.008, "\(left) \(right) at \(share)")
         }
     }
 
     func testTheRibbonLooksLikeThePaintedRibbon() throws {
         // With Reduce Motion the painted ribbon stands at the start of its round. A card
         // then shows only that one, the hosted Macs have the setting on.
-        let elapsed = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 1.13
+        let shares: [Double] = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? [0] : [0, 0.5, 0.98]
         for (ready, worked) in [(true, [Range<Double>]()), (false, [0.0..<900])] {
-            var painted = OrbitGapRibbon(state: ready ? .ready : .playing, selection: 0..<5400, now: ready ? 0 : 900, busy: [6300..<6900],
-                                         spans: worked, phase: 0.07 + elapsed / OrbitGapRibbon.period, active: true)
-            let whole = try picture(painted, OrbitGapRibbon.size), moment = hold()
-            var under = painted
-            under.part = .under
-            painted.part = .over
-            let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
-                                    elapsed: elapsed, uptime: moment.media)
-            let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
-            let result = distance(layered, whole)
-            XCTAssertLessThan(result.worst, 0.08, "ready \(ready)")
-            XCTAssertLessThan(result.mean, 0.006, "ready \(ready)")
+            for share in shares {
+                var painted = OrbitGapRibbon(state: ready ? .ready : .playing, selection: 0..<5400, now: ready ? 0 : 900, busy: [6300..<6900],
+                                             spans: worked, phase: 0.07 + share, active: true)
+                let whole = try picture(painted, OrbitGapRibbon.size), moment = hold(0)
+                var under = painted
+                under.part = .under
+                painted.part = .over
+                let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
+                                        elapsed: share * OrbitGapRibbon.period, uptime: moment.media)
+                let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
+                let result = distance(layered, whole)
+                XCTAssertLessThan(result.worst, 0.08, "ready \(ready) at \(share)")
+                XCTAssertLessThan(result.mean, 0.006, "ready \(ready) at \(share)")
+            }
+        }
+    }
+
+    /// Traffic that crosses, with a mark at both ends. A brief peak compresses the scale.
+    private func traffic(swapped: Bool = false, peak: Bool = false) -> NetworkTrafficFrame {
+        let list = (1...30).map { second -> NetworkTrafficFrame.Reading in
+            let t = Double(second), a = 10 + 6 * sin(t / 3), b = 11 + 6 * cos(t / 2.3)
+            return .init(end: t, span: 1, down: peak && second == 9 ? 900 : swapped ? b : a, up: swapped ? a : b)
+        }
+        return .init(samples: list, now: 30, status: .active)
+    }
+
+    func testTheNetworkLayersLookLikeThePaintedLines() throws {
+        let colors = NetworkColors(light: false)
+        for (compact, height, peak) in [(false, NetworkTrafficStyle.ink.graphHeight, false), (false, NetworkTrafficStyle.ink.graphHeight, true),
+                                        (true, NetworkToolFace.graph, false)] {
+            let frame = traffic(peak: peak), size = CGSize(width: 284, height: height)
+            XCTAssertEqual(frame.scale.knee != nil, peak)
+            let moving = try picture(NetworkTraceLayers(frame: frame, look: colors.trace(compact: compact, apart: false), duration: nil), size)
+            let painted = try picture(NetworkHistory(frame: frame, colors: colors, compact: compact, cursor: .init(now: 30, previous: nil),
+                                                     motion: NetworkPlotMotion(frame)), size)
+            let result = distance(moving, painted)
+            XCTAssertLessThan(result.worst, 0.25, "compact \(compact) peak \(peak)")
+            XCTAssertLessThan(result.mean, 0.008, "compact \(compact) peak \(peak)")
+        }
+    }
+
+    /// In one colour only the form is left to tell the two ways apart. Two lines of one form
+    /// would give the same picture with the ways exchanged.
+    func testReceivedAndSentDifferWithoutColour() throws {
+        for (compact, height) in [(false, NetworkTrafficStyle.ink.graphHeight), (true, NetworkToolFace.graph)] {
+            let look = NetworkTraceLayers.Look(down: .white, up: .white, idle: .gray, grid: .darkGray, core: .black, ink: .white, compact: compact, apart: false)
+            func grey(_ frame: NetworkTrafficFrame) throws -> NSBitmapImageRep {
+                try picture(NetworkTraceLayers(frame: frame, look: look, duration: nil), .init(width: 284, height: height))
+            }
+            let result = distance(try grey(traffic()), try grey(traffic(swapped: true)))
+            XCTAssertGreaterThan(result.worst, 0.5, "compact \(compact)")
+            XCTAssertGreaterThan(result.mean, 0.04, "compact \(compact)")
         }
     }
 

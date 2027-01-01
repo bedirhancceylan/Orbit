@@ -1,71 +1,101 @@
 import SwiftUI
 
-/// A shared, elapsed-time axis. The two tracks follow actual available minutes
-/// in each city, including gaps and both occurrences of a repeated local hour.
+/// A shared, elapsed-time axis. Each city has its track, including gaps and both occurrences
+/// of a repeated local hour. Both tracks are bright where both cities work, pale where one does.
 private struct OverlapRibbon: View {
+    static let size = CGSize(width: 288, height: 50)
     let day: OverlapDay
     let date: Date
     let selection: DateInterval?
     let sample: Bool
     let pulse: CGFloat
     let emphasis: Bool
+    /// Stands in the place of the hours.
+    var note: String?
+
+    private var shown: Range<Int> {
+        let count = day.minutes.count
+        guard sample else { return 0..<count }
+        let start = max(0, min(count - 120, day.index(date) - 45))
+        return start..<min(count, start + 120)
+    }
+    private func x(_ minute: Int) -> CGFloat { CGFloat(minute - shown.lowerBound) / CGFloat(shown.count) * Self.size.width }
 
     var body: some View {
-        Canvas { canvas, size in
-            let n = day.minutes.count
-            let width = size.width
-            let axis = size.height / 2
-            let start = sample ? max(0, min(n - 120, day.index(date) - 45)) : 0
-            let stop = sample ? min(n, start + 120) : n
-            let length = Double(stop - start)
-            let mint = InkColor.mint
-            func x(_ i: Int) -> CGFloat {
-                CGFloat(i - start) / length * width
+        ZStack(alignment: .topLeading) {
+            drawing
+            if let note {
+                Text(verbatim: note).font(.system(size: 13, weight: .semibold)).position(x: Self.size.width / 2, y: 43)
+            } else {
+                let marks = day.marks(shown, every: sample ? 30 : 360)
+                ForEach(marks, id: \.self) { minute in
+                    let text = sample ? day.pair.left.time(day.instant(minute)) : RainWindow.tick(OverlapHours.text(day.minutes[minute].a))
+                    label(text, at: x(minute))
+                }
+                if !sample { label(OrbitFormat.current.twelveHour ? RainWindow.tick("00:00") : "24", at: Self.size.width) }
             }
-            func bar(_ range: Range<Int>, _ y: CGFloat, _ height: CGFloat, _ color: Color) {
-                let lo = max(start, range.lowerBound), hi = min(stop, range.upperBound)
-                guard lo < hi else { return }
-                let rect = CGRect(x: x(lo), y: y-height/2, width: x(hi)-x(lo), height: height)
-                canvas.fill(Path(roundedRect: rect, cornerRadius: min(4, rect.width/2, height/2)), with: .color(color))
+        }.frame(width: Self.size.width, height: Self.size.height).accessibilityHidden(true)
+    }
+    /// The first and the last hour stay inside the card.
+    private func label(_ text: String, at x: CGFloat) -> some View {
+        let edge: Alignment = x < 20 ? .leading : x > Self.size.width - 20 ? .trailing : .center
+        return Text(verbatim: text).font(.system(size: 11, weight: .medium)).foregroundStyle(InkColor.gray).monospacedDigit().fixedSize()
+            .frame(width: 0, alignment: edge).position(x: x, y: 43)
+    }
+
+    private var drawing: some View {
+        Canvas { canvas, size in
+            let range = shown, mint = InkColor.mint
+            func bar(_ from: Int, _ to: Int, _ y: CGFloat, _ color: Color) {
+                let rect = CGRect(x: x(from), y: y, width: max(1, x(to) - x(from) - (to < range.upperBound ? 1 : 0)), height: 11)
+                canvas.fill(Path(roundedRect: rect, cornerRadius: min(4, rect.width / 2)), with: .color(color))
             }
             for upper in [true, false] {
-                let y = axis + (upper ? -10.0 : 10.0)
+                let y: CGFloat = upper ? 5 : 19
                 let tint = upper ? InkColor.hex(0xffd47f) : InkColor.hex(0x85eacc)
-                bar(start..<stop, y, 12, .white.opacity(0.1))
-                var begin: Int?
-                for i in start...stop {
-                    let open = i < stop && (upper ? day.minutes[i].left : day.minutes[i].right)
-                    if open && begin == nil { begin = i }
-                    if !open, let first = begin {
-                        bar(first..<i, y, 12, tint.opacity(0.70))
-                        begin = nil
-                    }
+                canvas.fill(Path(roundedRect: CGRect(x: 0, y: y, width: size.width, height: 11), cornerRadius: 4), with: .color(.white.opacity(0.1)))
+                var from = range.lowerBound
+                while from < range.upperBound {
+                    let first = day.minutes[from], open = upper ? first.left : first.right
+                    var to = from + 1
+                    while to < range.upperBound, (upper ? day.minutes[to].left : day.minutes[to].right) == open, day.minutes[to].shared == first.shared { to += 1 }
+                    if open { bar(from, to, y, tint.opacity(first.shared ? 0.95 : 0.34)) }
+                    from = to
                 }
-            }
-            let step = sample ? 15 : 60
-            for i in start..<stop where day.minutes[i].a % step == 0 {
-                let r = day.minutes[i].a % (step * 3) == 0 ? 1.25 : 0.7
-                let dot = CGRect(x: x(i)-r, y: axis-r, width: 2*r, height: 2*r)
-                canvas.fill(Path(ellipseIn: dot), with: .color(.white.opacity(0.53)))
-            }
-            for slot in day.slots {
-                bar(slot, axis, 3, mint.opacity(0.86))
             }
             if let selection {
                 let left = x(day.index(selection.start))
                 let right = x(day.index(selection.start) + Int(selection.duration / 60))
-                let box = CGRect(x: left, y: 2, width: right-left, height: size.height-4)
-                let shape = Path(roundedRect: box, cornerRadius: min(5, box.width/2))
-                canvas.fill(shape, with: .color(mint.opacity(0.20 + 0.24 * Double(pulse))))
-                canvas.stroke(shape, with: .color(.white.opacity(0.73 + 0.27 * Double(pulse))), lineWidth: 1.5 + pulse)
+                let box = CGRect(x: left, y: 1, width: max(3, right - left), height: 33)
+                let shape = Path(roundedRect: box, cornerRadius: min(5, box.width / 2))
+                canvas.fill(shape, with: .color(.white.opacity(0.2 + 0.2 * Double(pulse))))
+                canvas.stroke(shape, with: .color(.white), lineWidth: 1.6 + pulse)
             } else {
-                let cursor = min(width-1, max(1, x(day.index(date))))
+                let cursor = min(size.width - 1, max(1, x(day.index(date))))
                 let drawing = InkDrawing(ctx: canvas, time: 0)
-                drawing.line(cursor, 1, cursor, size.height-1, .black.opacity(0.4), 3.5)
-                drawing.line(cursor, 1, cursor, size.height-1, .white, 1.55)
-                drawing.dot(cursor, axis, emphasis ? 5.5 : 4.5, .white)
+                drawing.line(cursor, 0, cursor, 35, .black.opacity(0.4), 3.5)
+                drawing.line(cursor, 0, cursor, 35, emphasis ? mint : .white, 1.8)
+                drawing.dot(cursor, 17.5, emphasis ? 5.5 : 4.5, .white)
             }
-        }.accessibilityHidden(true)
+        }
+    }
+}
+
+extension OverlapDay {
+    /// The minutes that carry an hour below the ribbon, in the time of the first city.
+    /// An hour that comes twice has its name once.
+    func marks(_ shown: Range<Int>, every step: Int) -> [Int] {
+        var named = Set<Int>()
+        return shown.filter { minutes[$0].a % step == 0 && named.insert(minutes[$0].a).inserted }
+    }
+}
+
+extension OverlapCity {
+    /// The date of this city, only where it is not the one that stands between the arrows.
+    func note(_ start: Date, _ end: Date, shown: String) -> String? {
+        let first = dayName(start), last = dayName(end)
+        guard first != shown || last != first else { return nil }
+        return first + (last == first ? "" : "–" + last)
     }
 }
 
@@ -95,119 +125,121 @@ struct InkOverlapFace: View {
         return city.stamp(date)
     }
 
-    @ViewBuilder private func span(_ item: OverlapCity, _ slot: DateInterval) -> some View {
-        let changesDay = !item.calendar.isDate(slot.start, inSameDayAs: slot.end)
-        if item.needsOffsets(slot) {
-            ForEach([slot.start, slot.end], id: \.self) { instant in
-                Text(item.time(instant) + " " + item.offset(instant))
-                    .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-            }
-        } else {
-            Text(item.timeRange(slot)).font(.system(size: 19, weight: .semibold, design: .rounded))
-                .lineLimit(1).minimumScaleFactor(0.55)
-        }
-        let suffix = changesDay ? "–" + item.dayName(slot.end) : ""
-        Text(item.dayName(slot.start) + suffix)
-            .font(.system(size: 11, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(InkColor.gray)
-    }
-
     private func city(_ item: OverlapCity, first: Bool) -> some View {
         let tint = first ? InkColor.hex(0xffd47f) : InkColor.hex(0x85eacc)
         let text = localLabel(item)
+        let range = selected ?? DateInterval(start: date, duration: 0)
+        let day = item.note(range.start, range.end, shown: self.day.pair.left.dayName(date))
+        // A wall time that comes twice says which one it is.
+        let twice = selected == nil && item.repeated(date) ? item.offset(date) : nil
         return Button { action(first ? .left : .right) } label: {
-            VStack(alignment: first ? .leading : .trailing, spacing: 1) {
-                Text(item.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(tint)
-                    .lineLimit(1).truncationMode(.tail).minimumScaleFactor(0.82)
-                if let selected {
-                    span(item, selected)
-                } else {
-                    Text(item.time(date)).font(.system(size: 24, weight: .semibold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.76)
-                    let suffix = item.repeated(date) ? " · " + item.offset(date) : ""
-                    Text(item.dayName(date) + suffix)
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(InkColor.gray)
-                        .lineLimit(1).minimumScaleFactor(0.76)
-                }
-            }.monospacedDigit().frame(width: 119, height: 60, alignment: first ? .leading : .trailing)
+            VStack(alignment: first ? .leading : .trailing, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(item.title).foregroundStyle(tint).truncationMode(.tail)
+                    if let note = [day, twice].compactMap({ $0 }).first { Text("· " + note).foregroundStyle(InkColor.gray).fixedSize() }
+                }.font(.system(size: 13, weight: .semibold)).frame(height: 17)
+                Group {
+                    if let selected, item.needsOffsets(selected) {
+                        VStack(alignment: first ? .leading : .trailing, spacing: 0) {
+                            ForEach([selected.start, selected.end], id: \.self) { instant in
+                                Text(item.time(instant) + " " + item.offset(instant)).font(.system(size: 12, weight: .semibold))
+                            }
+                        }
+                    } else {
+                        Text(selected.map { item.timeRange($0) } ?? item.time(date))
+                            .font(.system(size: selected == nil ? 25 : 19, weight: .semibold, design: .rounded))
+                    }
+                }.minimumScaleFactor(0.55).frame(height: 30)
+            }.lineLimit(1).monospacedDigit().frame(width: 124, height: 47, alignment: first ? .topLeading : .topTrailing)
                 .contentShape(Rectangle())
         }.help(text + "\n" + orbitText("Şehir ve çalışma saatlerini değiştir", "Change city and working hours"))
             .accessibilityLabel(text).accessibilityHint(orbitText("Şehri düzenle", "Edit city"))
     }
 
-    private func icon(_ symbol: String, _ title: String, _ event: Action, width: Double = 27) -> some View {
-        Button { action(event) } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                .frame(width: width, height: 30).contentShape(Rectangle())
-        }.help(title).accessibilityLabel(title)
+    /// Takes both times along, so it stands between them.
+    private var copyButton: some View {
+        let title = copied ? orbitText("Kopyalandı", "Copied") : orbitText("İki şehirdeki saati kopyala", "Copy both local times")
+        return Button { action(.copy) } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(copied ? InkColor.mint : InkColor.white).frame(width: 30, height: 30)
+                .background(Color.white.opacity(0.08), in: Circle()).contentShape(Circle())
+        }.help(title).accessibilityLabel(title).opacity(noSlot ? 0 : 1).disabled(noSlot).accessibilityHidden(noSlot)
     }
 
     private var track: some View {
         OverlapRibbon(day: day, date: date, selection: selected, sample: !interactive,
-                      pulse: interactive ? 0 : pulse, emphasis: dragging || active)
-            .frame(width: 276, height: 46).contentShape(Rectangle())
+                      pulse: interactive ? 0 : pulse, emphasis: dragging || active,
+                      note: noSlot ? orbitText("Bugün sığmıyor", "No slot today") : nil)
+            .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { event in
                 guard interactive else { return }
                 dragging = true
-                action(.select(day.selected(event.location.x / 276)))
+                action(.select(day.selected(event.location.x / 288)))
             }.onEnded { _ in dragging = false })
             .background { if interactive { Color.clear.widgetInput() } }
             .accessibilityElement()
             .accessibilityLabel(orbitText("İki şehirde saat", "Time in both cities"))
-            .accessibilityValue(selected.map(day.pair.copied) ?? day.pair.copied(date))
+            .accessibilityValue((selected.map(day.pair.copied) ?? day.pair.copied(date)) + "\n" + day.label)
             .accessibilityAdjustableAction { direction in action(.select(date + (direction == .increment ? 60 : -60))) }
-            .help(orbitText("Saati seçmek için sürükle. İki şerit çalışma saatlerini, yeşil çizgi ortak aralığı gösterir.",
-                            "Drag to select a time. The tracks show working hours. The green line shows overlap."))
+            .help(orbitText("Saati seçmek için sürükle. Parlak bölümde iki şehirde de çalışma saati var. Alttaki saatler \(day.pair.left.title) saatidir.",
+                            "Drag to select a time. Both cities are at work in the bright part. The hours below are those of \(day.pair.left.title)."))
     }
 
+    private func arrow(_ symbol: String, _ title: String, _ event: Action) -> some View {
+        Button { action(event) } label: {
+            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).frame(width: 25, height: 30).contentShape(Rectangle())
+        }.help(title).accessibilityLabel(title)
+    }
+
+    /// The day on the left, what to look for on the right. Swapping the cities is rare.
     private var controls: some View {
         HStack(spacing: 0) {
-            icon("chevron.left", orbitText("Önceki gün", "Previous day"), .previous, width: 22)
+            arrow("chevron.left", orbitText("Önceki gün", "Previous day"), .previous).padding(.leading, -7)
+            arrow("chevron.right", orbitText("Sonraki gün", "Next day"), .next)
             Button { action(.calendar) } label: {
-                Text(day.pair.left.dayName(date)).lineLimit(1).minimumScaleFactor(0.75).frame(width: 45, height: 30)
-            }.help(orbitText("Tarihi ve süreyi seç", "Choose date and duration"))
-            icon("chevron.right", orbitText("Sonraki gün", "Next day"), .next, width: 22)
-            Spacer(minLength: 1)
+                Text(day.pair.left.dayName(date)).lineLimit(1).fixedSize().frame(height: 30).contentShape(Rectangle())
+            }.help(orbitText("Tarihi ve süreyi seç", "Choose date and duration")).padding(.leading, 3)
+            if !live {
+                Button { action(.now) } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "arrow.uturn.backward").font(.system(size: 9.5, weight: .bold))
+                        Text(orbitText("Şimdi", "Now")).font(.system(size: 11.5, weight: .semibold))
+                    }.padding(.horizontal, 8).frame(height: 20).foregroundStyle(InkColor.mint)
+                        .background(InkColor.mint.opacity(0.14), in: Capsule()).frame(height: 30).contentShape(Rectangle())
+                }.help(orbitText("Şimdiki saate dön", "Return to now")).fixedSize().padding(.leading, 8)
+            }
+            Spacer(minLength: 4)
             if noSlot {
-                Button(orbitText("Yarına bak", "Check tomorrow")) { action(.tomorrow) }
-                    .foregroundStyle(InkColor.mint).lineLimit(1).minimumScaleFactor(0.8)
+                find(orbitText("Yarına bak", "Try tomorrow"), .tomorrow, help: "")
+            } else if day.total == 0 {
+                Text(day.label).foregroundStyle(InkColor.gray).lineLimit(1).minimumScaleFactor(0.8)
             } else {
-                Button { action(.suggest) } label: {
-                    Text(selected != nil ? orbitText("Sonraki", "Next") : day.label)
-                        .lineLimit(1).minimumScaleFactor(0.76).foregroundStyle(InkColor.mint)
-                        .padding(.horizontal, 6).frame(width: 91, height: 25)
-                        .background(InkColor.mint.opacity(0.12), in: Capsule())
-                }.help(orbitText("Uygun saati bul", "Find a time") + "\n" + day.summary)
+                find(selected != nil ? orbitText("Sonraki", "Next") : orbitText("Saat bul", "Find a time"), .suggest,
+                     help: orbitText("Uygun saati bul", "Find a time") + " · " + day.label + "\n" + day.summary)
             }
-            Spacer(minLength: 1)
-            Button { action(.now) } label: {
-                HStack(spacing: 4) {
-                    if live { Circle().fill(InkColor.mint).frame(width: 5, height: 5) }
-                    Text(orbitText("Şimdi", "Now")).lineLimit(1).minimumScaleFactor(0.8)
-                }.frame(width: 51, height: 30).foregroundStyle(live ? InkColor.gray : InkColor.white)
-            }.help(orbitText("Şimdiki saate dön", "Return to now"))
-            if !noSlot {
-                icon(copied ? "checkmark" : "doc.on.doc", copied ? orbitText("Kopyalandı", "Copied") :
-                        orbitText("İki şehirdeki saati kopyala", "Copy both local times"), .copy, width: 31)
-                    .foregroundStyle(copied ? InkColor.mint : InkColor.white)
-            }
-        }.font(.system(size: 12, weight: .semibold)).frame(width: 283)
+            WorkMenu(orbitText("Seçenekler", "Options"), size: .small, [
+                WorkCommand(orbitText("Tarihi ve süreyi seç…", "Choose date and duration…"), "calendar") { action(.calendar) },
+                WorkCommand(orbitText("\(day.pair.left.title) ve çalışma saatleri…", "\(day.pair.left.title) and its working hours…"), "clock") { action(.left) },
+                WorkCommand(orbitText("\(day.pair.right.title) ve çalışma saatleri…", "\(day.pair.right.title) and its working hours…"), "clock") { action(.right) },
+                WorkCommand(orbitText("Şehirlerin yerini değiştir", "Swap cities"), "arrow.left.arrow.right", separated: true) { action(.swap) }
+            ]).padding(.leading, 6).padding(.trailing, -2)
+        }.font(.system(size: 13, weight: .semibold)).frame(width: 288, height: 30)
+    }
+    private func find(_ title: String, _ event: Action, help: String) -> some View {
+        Button { action(event) } label: {
+            Text(title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(InkColor.mint)
+                .padding(.horizontal, 11).frame(height: 28).background(InkColor.mint.opacity(0.16), in: Capsule()).contentShape(Capsule())
+        }.help(help.isEmpty ? title : help)
     }
 
     var body: some View {
         ZStack {
             InkColor.black
-            city(day.pair.left, first: true).position(x: 80, y: 41)
-            city(day.pair.right, first: false).position(x: 240, y: 41)
-            icon("arrow.left.arrow.right", orbitText("Şehirleri değiştir", "Swap cities"), .swap, width: 30)
-                .foregroundStyle(InkColor.gray).background(Color.white.opacity(0.07), in: Circle()).position(x: 160, y: 40)
-            if noSlot {
-                Text(orbitText("Bugün sığmıyor", "No slot today"))
-                    .font(.system(size: 14, weight: .medium)).position(x: 160, y: 97)
-            } else {
-                track.position(x: 160, y: 97)
-            }
-            controls.position(x: 159, y: 140)
+            city(day.pair.left, first: true).position(x: 78, y: 39)
+            city(day.pair.right, first: false).position(x: 242, y: 39)
+            copyButton.position(x: 160, y: 41)
+            track.position(x: 160, y: 92)
+            controls.position(x: 160, y: 141)
         }.frame(width: 320, height: 168).foregroundStyle(InkColor.white).buttonStyle(.plain)
             .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .allowsHitTesting(interactive)

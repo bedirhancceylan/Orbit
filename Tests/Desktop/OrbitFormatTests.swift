@@ -108,6 +108,8 @@ final class OrbitFormatTests:XCTestCase {
         func read(_ name:String) throws -> [String:Any] {
             try XCTUnwrap(PropertyListSerialization.propertyList(from:Data(contentsOf:root.appendingPathComponent(name)),format:nil) as? [String:Any],name)
         }
+        // Orbit speaks English on a French Mac. Then macOS has to ask in English as well.
+        XCTAssertEqual(try read("Info.plist")["CFBundleDevelopmentRegion"] as? String,"en")
         let asked=try read("Info.plist").filter{$0.key.hasSuffix("UsageDescription")}.mapValues{$0 as? String ?? ""}
         let turkish=try read("tr.lproj/InfoPlist.strings") as? [String:String],english=try read("en.lproj/InfoPlist.strings") as? [String:String]
         XCTAssertGreaterThan(asked.count,3)

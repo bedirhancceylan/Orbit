@@ -29,7 +29,7 @@ final class ForecastMidnightTests:XCTestCase {
         let stamp=try XCTUnwrap(model.measured)
         XCTAssertEqual(stamp.zone.identifier,"Pacific/Kiritimati")
         XCTAssertEqual(stamp.instant,try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-12-31T09:15:00Z")))
-        XCTAssertEqual(model.hours.map(\.name),["Now","00","01","02","03"])
+        XCTAssertEqual(model.hours.map(\.name),["Now"]+(0...9).map {String(format:"%02d",$0)})
         XCTAssertEqual(model.range(at:0),9...17)
         XCTAssertEqual(model.range(at:1),-5...7)
         XCTAssertEqual(model.range(at:2),-5...7)
@@ -41,7 +41,8 @@ final class ForecastMidnightTests:XCTestCase {
         XCTAssertEqual(model.rain(at:1),0)
         XCTAssertEqual(model.rain(at:2),2.4)
         XCTAssertNil(model.rain(at:3))
-        XCTAssertNil(model.rain(at:5))
+        XCTAssertEqual(model.rain(at:10),0)
+        XCTAssertNil(model.rain(at:11))
     }
 
     func testDateAndTimeUseTheCityInBothLanguages() throws {

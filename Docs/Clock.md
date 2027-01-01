@@ -41,7 +41,7 @@ Kronometre, Pomodoro ve Molalar başlangıç anını ve duraklatılmış süreyi
 
 ## Sağlık
 
-- **Mola hatırlatıcısı** ile oturumu kendin başlat. Göz molası ve ayağa kalkma aralıklarını ayrı ayrı belirle. Kart bir uyarı gösterir ve seçtiysen ses çalar. **5 dk ertele** aynı uyarıyı beş dakika sonra yeniden getirir, o sırada satırda **Ertelendi** yazar. İki mola birlikte geldiyse ikisi de ertelenir. Süre Mac uykudayken dolarsa uyarı uyanınca bir kez ve sessiz görünür. **Molayı aldım** uyarıyı kapatır. Kullanıcının oturup oturmadığını ölçmez.
+- **Mola hatırlatıcısı** ile oturumu kendin başlat. Kartta en büyük yazan süre sıradaki molaya kalan zamandır, öteki mola altında durur. Göz molası ve ayağa kalkma aralıklarını **…** menüsündeki **Mola aralıkları** ile ayrı ayrı belirle. **Sıfırla** da aynı menüdedir. Kart bir uyarı gösterir ve seçtiysen ses çalar. **5 dk ertele** aynı uyarıyı beş dakika sonra yeniden getirir, o sırada molanın yanında **Ertelendi** yazar. İki mola birlikte geldiyse ikisi de ertelenir. Süre Mac uykudayken dolarsa uyarı uyanınca bir kez ve sessiz görünür. **Molayı aldım** uyarıyı kapatır. Kullanıcının oturup oturmadığını ölçmez.
 - **Nefes ritmi** ayarlarında Kutu nefesi, 4-7-8 nefesi veya Dengeli nefes seçeneklerinden birini seç. 1–15 dakikalık oturum bittiğinde, durdurulduğunda veya uykuya girildiğinde geçen saniyeler başlangıç gününe yazılır. Uygulamayı kapatmak yarım oturumu kaydetmez.
 - **Su takibi** kartında bardağa tıklayarak sayıyı artır, eksiyle geri al. Hedefi ayarlar düğmesinden belirle. Yeni gün için ayrı kayıt kullanılır.
 - Su takibi ve Nefes ritmi son yedi günü gösterir. Günlük sayılar Orbit’in yerel düzeninde saklanır. Bu kartlar sağlık hizmetlerinden veri okumaz.

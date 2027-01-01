@@ -44,7 +44,7 @@ public final class HistoryRecoveryTest {
         }
         return seen.size();
     }
-    private static Rhythm.Week week(TimeHistory history){return Rhythm.week(history,List.of(),Z,NOW,false);}
+    private static Rhythm.Week week(TimeHistory history){return RhythmTest.recent(history,List.of(),Z,NOW,false);}
     private static boolean holds(byte[] all,byte[] part){return new String(all,StandardCharsets.ISO_8859_1).contains(new String(part,StandardCharsets.ISO_8859_1));}
 
     /** Opens a file that ends in damage, studies once more and starts again. */

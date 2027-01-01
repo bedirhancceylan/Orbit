@@ -44,30 +44,57 @@ final class NetworkTraceShapeTests: XCTestCase {
         XCTAssertEqual(shape.curves.count, 2)
         for curve in shape.curves {
             XCTAssertEqual(curve.last.x, plot.maxX, accuracy: 1e-6)
+            XCTAssertEqual(curve.fill != nil, curve.incoming, "Only the received line stands on a fill")
             // It starts where the last frame of the reading before stood and ends on this one.
             let rate = curve.incoming ? 6.0 : 2, target = curve.incoming ? 3.0 : 1
             XCTAssertEqual(try XCTUnwrap(curve.ends.first), plot.maxY - plot.height * frame.previousScale.fraction(rate), accuracy: 1e-6)
             XCTAssertEqual(try XCTUnwrap(curve.ends.last), plot.maxY - plot.height * frame.scale.fraction(target), accuracy: 1e-6)
         }
     }
+    private func points(_ path: CGPath) -> [CGPoint] {
+        var ends: [CGPoint] = []
+        path.applyWithBlock { element in
+            switch element.pointee.type {
+            case .moveToPoint: ends.append(element.pointee.points[0])
+            case .addCurveToPoint: ends.append(element.pointee.points[2])
+            default: break
+            }
+        }
+        return ends
+    }
     func testEveryPointStandsWhereTheFrameByFrameCurveHadIt() throws {
         let frame = Frame(samples: readings([1, 4, 2, 6, 3, 5, 5, 0.5]), now: 8, status: .active)
         let shape = NetworkTraceShape(frame, plot: plot), motion = NetworkPlotMotion(frame)
         for curve in shape.curves {
-            var ends: [CGPoint] = []
-            curve.path.applyWithBlock { element in
-                switch element.pointee.type {
-                case .moveToPoint: ends.append(element.pointee.points[0])
-                case .addCurveToPoint: ends.append(element.pointee.points[2])
-                default: break
-                }
-            }
+            let ends = points(curve.path)
             XCTAssertEqual(ends.count, frame.samples.count)
             for (point, sample) in zip(ends, frame.samples) {
                 let before = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: frame.historyEdge, plot: plot)
                 // A path keeps its points in single precision.
                 XCTAssertEqual(point.x, before.x, accuracy: 0.001)
                 XCTAssertEqual(point.y, before.y, accuracy: 0.001)
+            }
+        }
+    }
+    /// The way to a new reading at its start, in the middle and at its end, while a peak changes the scale.
+    func testTheMovingTraceStandsOnThePaintedOneAllTheWay() throws {
+        let frame = Frame(samples: readings([1, 4, 2, 6, 3, 40]), now: 6, status: .active)
+        let shape = NetworkTraceShape(frame, plot: plot), edge = frame.historyEdge, before = try XCTUnwrap(edge.previous)
+        XCTAssertTrue(shape.rescaled)
+        XCTAssertEqual(shape.curves.count, 2)
+        for share in [0.0, 0.5, 1.0] {
+            var motion = NetworkPlotMotion(frame)
+            motion.vector = before + share * (edge.now - before)
+            let part = CGFloat(share)
+            for curve in shape.curves {
+                let then = points(curve.before), now = points(curve.path)
+                // The newest piece still lies behind the right edge. Everything before it is in sight.
+                for (n, sample) in frame.samples.enumerated().dropLast() {
+                    let painted = motion.point(sample, incoming: curve.incoming, frame: frame, cursor: edge, plot: plot)
+                    // Core Animation moves the belt and the outline in straight lines.
+                    XCTAssertEqual(now[n].x + shape.shift * (1 - part), painted.x, accuracy: 0.001)
+                    XCTAssertEqual(then[n].y + (now[n].y - then[n].y) * part, painted.y, accuracy: 0.001)
+                }
             }
         }
     }

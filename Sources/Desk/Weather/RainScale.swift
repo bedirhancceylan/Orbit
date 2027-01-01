@@ -40,6 +40,10 @@ enum RainScale {
         let wide=min(17.4,step(hours)-4.7)
         return CGRect(x:center(column,of:hours)-wide/2,y:ground-pitch*Double(index+1)+gap,width:wide,height:pitch-gap)
     }
+    /// The whole place of an hour, as high as the chart.
+    static func place(_ column:Int,of hours:Int)->CGRect {
+        CGRect(x:center(column,of:hours)-step(hours)/2+1,y:58,width:step(hours)-2,height:68)
+    }
     /// The middle of a part, and the line above it.
     static func middle(_ part:Strength)->Double {ground-pitch*Double(perPart)*(Double(part.rawValue)+0.5)+gap/2}
     static func border(_ part:Strength)->Double {ground-pitch*Double(perPart*(part.rawValue+1))+gap/2}

@@ -29,7 +29,7 @@ Select **Codex** and **Claude** in the card menu. The percentage and the water s
 
 ## Windows
 
-<img src="../assets/cards/windows-ai-limitleri.png" width="320" alt="Windows’ta Codex kullanım göstergeleri ve sağlayıcı sekmeleri.">
+<img src="../assets/cards/windows-ai-limitleri.png" width="320" alt="Windows’ta Codex’in beş saatlik ve yedi günlük dönemden kalan kullanımı iki halkada. Sağlayıcı, kartın üstündeki addan seçiliyor.">
 
 Windows’ta halkalar ve çubuklar ayrı kartlardır. Bağlanmak için [Windows rehberine](../../../Windows/README.md) bak. Mac’te Codex bağlantısı için imzası doğrulanabilen bir Codex kurulumu gerekir.
 

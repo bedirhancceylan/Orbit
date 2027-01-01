@@ -27,43 +27,88 @@ enum ShelfBoards {
     }
 }
 
-/// Files stand on a shelf. An icon is what a person takes out of it.
+/// Files stand on a shelf. An icon is what a person takes out of it. With the
+/// rules of a submission the title says whether everything on it fits.
 struct ShelfTile: View {
+    private struct Key: Equatable {
+        let files: [String]
+        let visible: Bool
+        /// The pointer is on the card.
+        let near: Bool
+        let asked: Int
+    }
     @ObservedObject var tile: Tile
     @State private var list: FileList
     @State private var dropping: Bool
+    /// What is known about the files. Kept in memory only.
+    @State private var facts: [String: ShelfFacts]
+    @State private var visible = false
+    @State private var near = false
+    /// Counts the times that somebody asked for a check, and the ones that got their answer.
+    @State private var asked = 0
+    @State private var answered = 0
+    /// The first look takes long enough to say so.
+    @State private var slow = false
+    @State private var editing = false
+    /// Only the files that did not pass stand on the shelf.
+    @State private var narrowed: Bool
     @Environment(\.workStill) private var still
     /// Only a file that was just put there comes down onto its board.
     private static let fall = AnyTransition.asymmetric(insertion: .offset(y: -10).combined(with: .opacity), removal: .opacity)
 
-    init(tile: Tile, list: FileList? = nil, dropping: Bool = false) {
+    init(tile: Tile, list: FileList? = nil, dropping: Bool = false, facts: [String: ShelfFacts] = [:], narrowed: Bool = false) {
         self.tile = tile
         _list = State(initialValue: list ?? FileList(tile, room: ShelfBoards.perPage))
         _dropping = State(initialValue: dropping)
+        _facts = State(initialValue: facts)
+        _narrowed = State(initialValue: narrowed)
     }
 
     var body: some View {
-        let files = tile.workItems
+        let files = tile.workItems, rules = tile.shelfRules
+        let key = Key(files: rules == nil || tile.isPreview ? [] : files, visible: visible, near: near, asked: asked)
+        let waiting = key.files.contains { facts[$0] == nil }
         ZStack(alignment: .top) {
-            if files.isEmpty { empty } else { shelf(files) }
+            if files.isEmpty { empty(rules) } else { shelf(files, rules) }
         }
         .fileDrop(tile, over: $dropping) { list.add($0) }
+        .onHover { near = rules != nil && $0 }
+        .background { commands(rules) }
+        .overlay(alignment: .topLeading) { panel(rules) }
+        .onChange(of: list.additions) { _, _ in narrowed = false }
         .task(id: list.additions) { await list.settle() }
+        .task(id: key) { await watch(key) }
+        .task(id: waiting) {
+            slow = false
+            guard waiting else { return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            slow = true
+        }
     }
 
-    private var empty: some View {
+    private func empty(_ rules: ShelfRules?) -> some View {
         WorkIntro(art: .drawing(.dropZone, active: dropping), title: orbitText("Elinin altında kalsın", "Keep files within reach"),
-                  text: orbitText("Dosyaları buraya bırak. Raf yalnızca yerlerini hatırlar.", "Drop files here. The shelf only remembers where they are."),
-                  primary: (orbitText("Dosya ekle", "Add files"), "plus", { list.choose() }))
+                  text: rules.map { orbitText("Bıraktığın dosyalar kontrol edilir.", "The files you drop are checked.") + "\n" + $0.summary }
+                      ?? orbitText("Dosyaları buraya bırak. Raf yalnızca yerlerini hatırlar.", "Drop files here. The shelf only remembers where they are."),
+                  primary: (orbitText("Dosya ekle", "Add files"), "plus", { list.choose() }),
+                  menu: rules == nil ? [] : checks(rules, separated: false))
             .overlay(alignment: .top) { FileMessage(list: list) }
     }
 
-    private func shelf(_ files: [String]) -> some View {
+    private func shelf(_ all: [String], _ rules: ShelfRules?) -> some View {
+        let notes = all.reduce(into: [String: [ShelfNote]]()) { found, path in found[path] = facts[path].flatMap { rules?.notes($0) } }
+        let verdict = rules.flatMap { ShelfVerdict($0, all.map { facts[$0] }) }
+        let marked = all.filter { notes[$0]?.isEmpty == false }
+        // On one page they are all in sight anyway.
+        let choice = ShelfBoards.pages(all.count) > 1 && !marked.isEmpty && marked.count < all.count
+        let files = choice && narrowed ? marked : all
         let pages = ShelfBoards.pages(files.count), page = min(list.page, pages - 1)
         let range = ShelfBoards.range(page, of: files.count)
         let captions = PersonalFileCaption.captions(for: files)
-        return VStack(spacing: 12) {
-            WorkHeader(orbitText("Dosya rafı", "File shelf"), notice: $list.notice) {
+        return VStack(spacing: rules == nil ? 12 : 8) {
+            WorkHeader(verdict?.title ?? orbitText("Dosya rafı", "File shelf"), detail: rules.map { Text(verbatim: detail($0, verdict, narrowed: choice && narrowed)) },
+                       ink: verdict.map { color($0) }, hint: rules.map { help($0, verdict, choice: choice) },
+                       open: choice ? { narrowed.toggle(); list.page = 0 } : nil, opened: narrowed, notice: $list.notice) {
                 HStack(spacing: 10) {
                     if pages > 1 { WorkPager(page: $list.page, count: pages) }
                     WorkButton(orbitText("Dosya ekle", "Add files"), symbol: "plus", iconOnly: true, size: .regular) { list.choose() }
@@ -73,11 +118,12 @@ struct ShelfTile: View {
                 if range.count <= ShelfBoards.columns { hint }
                 ForEach(Array(files[range].enumerated()), id: \.element) { place, path in
                     let origin = ShelfBoards.origin(place)
-                    ShelfSlot(path: path, caption: captions[range.lowerBound + place], scale: CGFloat(tile.scale), list: list)
+                    ShelfSlot(path: path, caption: captions[range.lowerBound + place], scale: CGFloat(tile.scale), list: list,
+                              rules: rules, notes: notes[path], more: checks(rules, separated: true))
                         .offset(x: origin.x, y: origin.y - 2)
                         .transition(list.arrived.contains(path) ? Self.fall : AnyTransition.opacity)
                 }
-                if dropping, let free = ShelfBoards.free(page, of: files.count) {
+                if dropping, files.count == all.count, let free = ShelfBoards.free(page, of: files.count) {
                     let origin = ShelfBoards.origin(free)
                     outline.offset(x: origin.x + 16, y: origin.y + 2).transition(AnyTransition.opacity)
                 }
@@ -92,6 +138,8 @@ struct ShelfTile: View {
             .animation(still ? nil : .smooth(duration: 0.22), value: files)
             .workChange(page).workChange(dropping)
         }
+        .workChange(facts)
+        .onChange(of: choice) { _, now in if !now { narrowed = false } }
     }
     /// The empty lower board says what the card is for.
     private var hint: some View {
@@ -106,6 +154,66 @@ struct ShelfTile: View {
             .frame(width: ShelfBoards.icon, height: ShelfBoards.icon)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
+
+    // MARK: Check
+
+    private func color(_ verdict: ShelfVerdict) -> Color {
+        switch verdict.tone {
+        case .good: return WorkInk.mint
+        case .bad: return WorkInk.ember
+        case .open: return WorkInk.gold
+        }
+    }
+    /// The rules, or what else there is to say about the files.
+    private func detail(_ rules: ShelfRules, _ verdict: ShelfVerdict?, narrowed: Bool) -> String {
+        if narrowed { return orbitText("Yalnız uygun olmayanlar", "Only what didn’t pass") }
+        if slow { return orbitText("Kontrol ediliyor…", "Checking…") }
+        return verdict?.detail ?? rules.summary
+    }
+    private func help(_ rules: ShelfRules, _ verdict: ShelfVerdict?, choice: Bool) -> String {
+        guard choice else { return rules.fullSummary }
+        let action = narrowed ? orbitText("Tüm dosyaları göster", "Show all files") : orbitText("Yalnız uygun olmayanları göster", "Show only what didn’t pass")
+        return [verdict?.title, verdict?.detail, rules.fullSummary, action].compactMap { $0 }.joined(separator: "\n")
+    }
+    /// What every menu of the card offers about the check.
+    private func checks(_ rules: ShelfRules?, separated: Bool) -> [WorkCommand] {
+        let edit = WorkCommand(orbitText("Teslim kontrolü…", "Submission check…"), "checklist", separated: separated) { if !tile.isPreview { editing = true } }
+        // Checks also what waits for the pointer, for everybody who uses the keyboard.
+        return rules == nil ? [edit] : [edit, WorkCommand(orbitText("Yeniden kontrol et", "Check again"), "arrow.clockwise") { asked += 1 }]
+    }
+    /// The commands for a right click beside the files, and what the check needs to know about the card.
+    private func commands(_ rules: ShelfRules?) -> some View {
+        Color.clear.workCommands(checks(rules, separated: false))
+            .background { if rules != nil, !tile.isPreview { MeterVisibility(visible: $visible) } }
+            .padding(-WidgetSize.inset).accessibilityHidden(true)
+    }
+    private func panel(_ rules: ShelfRules?) -> some View {
+        Color.clear.frame(width: 120, height: 36).allowsHitTesting(false).accessibilityHidden(true)
+            .popover(isPresented: $editing, arrowEdge: .bottom) {
+                ShelfRulesPanel(current: rules, save: { new in
+                    editing = false
+                    list.setRules(new)
+                    asked += 1
+                }, close: { editing = false })
+            }
+    }
+    /// Every five seconds while the card is in sight, mostly without opening a file.
+    private func watch(_ key: Key) async {
+        guard key.visible, !key.files.isEmpty else { return }
+        while !Task.isCancelled {
+            let known = facts, wanted = key.asked != answered
+            let fresh = await Task.detached(priority: .utility) { ShelfFacts.read(key.files, known: known, atHand: key.near || wanted) }.value
+            guard !Task.isCancelled else { return }
+            // The same answer again draws nothing.
+            if fresh != facts { facts = fresh }
+            if wanted {
+                answered = key.asked
+                let verdict = tile.shelfRules.flatMap { ShelfVerdict($0, key.files.map { fresh[$0] }) }
+                if let verdict { AccessibilityNotification.Announcement(verdict.title).post() }
+            }
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+        }
+    }
 }
 
 private struct ShelfSlot: View {
@@ -113,16 +221,29 @@ private struct ShelfSlot: View {
     let caption: PersonalFileCaption
     let scale: CGFloat
     let list: FileList
+    let rules: ShelfRules?
+    /// Nothing without rules or before the first look. Empty means that the file passed.
+    let notes: [ShelfNote]?
+    let more: [WorkCommand]
     @State private var over = false
     @State private var picture: CGImage?
     @FocusState private var focused: Bool
     @Environment(\.workStill) private var still
 
-    private var missing: Bool { list.missing.contains(path) }
+    private var missing: Bool { list.missing.contains(path) || notes?.first == .missing }
     private var shown: Bool { over || focused }
+    /// The first problem, and how many more there are.
+    private var problem: (text: String, color: Color)? {
+        guard let rules, let notes, let first = notes.first else { return nil }
+        return (rules.short(first) + (notes.count > 1 ? " +\(notes.count - 1)" : ""), first.isProblem ? WorkInk.ember : WorkInk.gold)
+    }
+    private var result: String {
+        guard let rules, let notes else { return missing ? orbitText("Bulunamadı", "Not found") : "" }
+        return notes.isEmpty ? orbitText("Uygun", "Passes") : notes.map(rules.full).joined(separator: ". ")
+    }
 
     var body: some View {
-        let commands = list.commands(path)
+        let commands = list.commands(path) + more
         ZStack(alignment: .topLeading) {
             icon.offset(x: (ShelfBoards.slot.width - ShelfBoards.icon) / 2, y: 4)
             name.offset(x: 4, y: 77)
@@ -154,8 +275,10 @@ private struct ShelfSlot: View {
         Button { list.open(path) } label: {
             VStack(spacing: 0) {
                 Text(verbatim: caption.name).foregroundStyle(missing ? WorkInk.ember : WorkInk.white)
-                    .lineLimit(caption.folder == nil ? 2 : 1)
-                if let folder = caption.folder {
+                    .lineLimit(caption.folder == nil && problem == nil ? 2 : 1)
+                if let problem {
+                    Text(verbatim: problem.text).foregroundStyle(problem.color).lineLimit(1).minimumScaleFactor(0.917).padding(.horizontal, -2)
+                } else if let folder = caption.folder {
                     Text(verbatim: folder).foregroundStyle(WorkInk.gray).lineLimit(1)
                 }
             }
@@ -165,8 +288,8 @@ private struct ShelfSlot: View {
         }
         .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
         .onDeleteCommand { list.remove(path) }
-        .help(workPath(path)).accessibilityLabel(caption.spoken)
-        .accessibilityValue(missing ? orbitText("Bulunamadı", "Not found") : "")
+        .help(problem == nil ? workPath(path) : workPath(path) + "\n" + result).accessibilityLabel(caption.spoken)
+        .accessibilityValue(result)
         .accessibilityHint(orbitText("Dosyayı açar", "Opens the file"))
     }
 }

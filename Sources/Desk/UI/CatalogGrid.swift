@@ -178,10 +178,10 @@ private struct SavedGalleryCell:View {
                 CatalogIllustration(size:tile.size,radius:tile.cardRadius,source:{tile.example},key:key,
                                     edge:edge,selected:selected || focused)
                     .id(CatalogLook(tile))
-            }.focused($focused).accessibilityLabel(tile.modeTitle+", "+(current ? show:add))
+            }.focused($focused).accessibilityLabel(tile.shownTitle+", "+(current ? show:add))
             HStack(spacing:6) {
                 VStack(alignment:.leading,spacing:2) {
-                    Text(tile.modeTitle).font(.system(size:14,weight:.semibold)).lineLimit(2)
+                    Text(tile.shownTitle).font(.system(size:14,weight:.semibold)).lineLimit(2)
                     if current && desk.preferences.hidden {Text(orbitText("Gizli","Hidden")).font(.caption)}
                     else if current && desk.stack(for:tile.id) != nil {Text(orbitText("Yığında","In a stack")).font(.caption)}
                 }.frame(maxWidth:.infinity,alignment:.leading)
