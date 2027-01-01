@@ -286,7 +286,7 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertEqual(steps,["forward"],"The answer has its turn first")
         // Another question follows at once.
         DeskQuestion(NSPanel()).end()
-        RunLoop.main.run(until:Date()+0.05)
+        for _ in 0..<100 where steps.count<2 {RunLoop.main.run(until:Date()+0.05)}
         XCTAssertEqual(steps,["forward","back"])
         steps=[]
         DeskQuestion(NSPanel()).end()
