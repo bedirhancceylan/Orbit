@@ -583,6 +583,27 @@ extension SensorTests {
         XCTAssertNil(source.celsius)
     }
 
+    /// A missing value is told by its age and never repeated as a reading of now.
+    func testALostTemperatureIsNamedByItsAge() {
+        let before=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=before}
+        var timeline=SensorTimeline()
+        for second in stride(from:0.0,through:130,by:5) {
+            timeline.append(second<=10 ? ["heat.gpu":47.6,"heat.cpu":59]:["heat.cpu":59],at:second,window:300,maximumGap:8)
+        }
+        XCTAssertEqual(timeline.latest("heat.gpu")?.value,47.6)
+        XCTAssertEqual(timeline.latest("heat.gpu")?.age,120)
+        XCTAssertEqual(timeline.latest("heat.cpu")?.age,0)
+        XCTAssertNil(timeline.latest("temperature"))
+        OrbitLanguage.english=false
+        XCTAssertEqual(SensorTemperature.last(timeline.latest("heat.gpu"),window:300),"Son okuma 2 dk önce · 47,6 °C")
+        XCTAssertEqual(SensorTemperature.last(nil,window:300),"Son 5 dk içinde okuma yok")
+        OrbitLanguage.english=true
+        XCTAssertTrue(SensorTemperature.last(timeline.latest("heat.gpu"),window:300).hasPrefix("Last reading 2 min ago · 47"))
+        timeline.append([:],at:400,window:300,maximumGap:8)
+        XCTAssertNil(timeline.latest("heat.gpu"))
+    }
+
     func testTemperatureHistoryDoesNotBridgeMissingOrDifferentSources() {
         var timeline=SensorTimeline()
         var source=SystemReadings.Power()

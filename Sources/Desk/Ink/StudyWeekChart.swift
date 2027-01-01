@@ -114,7 +114,7 @@ struct StudyWeekChart: View {
                  : ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"])[index]
     }
 
-    static func spoken(_ day: StudyColumn, today: Date) -> String {
+    static func spoken(_ day: StudyColumn, today: Date, zone: TimeZone = .autoupdatingCurrent) -> String {
         var parts = [String]()
         if day.day == today { parts.append(orbitText("Bugün", "Today")) }
         if day.future {
@@ -130,9 +130,17 @@ struct StudyWeekChart: View {
             if shares.contains(where: { $0.topic != nil }) {
                 parts += shares.map { StudyTopic.title($0.topic) + " " + StudyTime.spoken($0.seconds) }
             }
-            if day.reset { parts.append(orbitText("Bu gün kartta sıfırlandı", "Reset on this card")) }
+            if day.resetUntil != nil { parts.append(resetNote(day, zone: zone)) }
+            else if day.reset { parts.append(orbitText("Bu gün kartta sıfırlandı", "Reset on this card")) }
         }
         return parts.joined(separator: ", ")
+    }
+
+    /// A day that went on after its reset names the moment up to which it is empty.
+    static func resetNote(_ day: StudyColumn, zone: TimeZone = .autoupdatingCurrent) -> String {
+        guard let until = day.resetUntil else { return orbitText("Kartta sıfırlandı", "Card reset") }
+        let format = OrbitFormat.current
+        return format.english ? "Reset until " + format.time(until, zone: zone) : format.until(until, zone: zone) + " sıfırlandı"
     }
 
     /// The bubble under the pointer.
@@ -168,7 +176,7 @@ struct StudyWeekChart: View {
             let item = page.days[index]
             identifier = "study.week.day.\(index)"
             date = OrbitFormat.current.date(item.day, zone: page.calendar.timeZone, template: "EEEE d MMMM y")
-            value = StudyWeekChart.spoken(item, today: page.today)
+            value = StudyWeekChart.spoken(item, today: page.today, zone: page.calendar.timeZone)
             selected = index == selectedIndex
         }
     }

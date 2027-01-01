@@ -375,6 +375,24 @@ final class CardStateTests: XCTestCase {
                         .frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
                 }
             }
+            // Covers whose edges are easy to lose: white, black, half transparent, wide, and full of words.
+            for (name, size, paint) in [
+                ("white", CGSize(width: 300, height: 300), { $0.setFillColor(.white); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("black", CGSize(width: 300, height: 300), { $0.setFillColor(.black); $0.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) }),
+                ("transparent", CGSize(width: 300, height: 300), { $0.setFillColor(CGColor(srgbRed: 0.3, green: 0.8, blue: 0.9, alpha: 0.5)); $0.fillEllipse(in: CGRect(x: 30, y: 30, width: 240, height: 240)) }),
+                ("wide", CGSize(width: 480, height: 270), { $0.draw(cover!, in: CGRect(x: 0, y: 0, width: 480, height: 270)) }),
+                ("words", CGSize(width: 300, height: 300), { c in
+                    c.setFillColor(CGColor(srgbRed: 0.95, green: 0.85, blue: 0.3, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+                    c.setFillColor(.black); for row in 0..<9 { c.fill(CGRect(x: 14, y: 20 + row * 31, width: row % 2 == 0 ? 272 : 190, height: 12)) }
+                })
+            ] as [(String, CGSize, (CGContext) -> Void)] {
+                let context = try XCTUnwrap(CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                paint(context)
+                let tile = Tile(Record(kind: .music))
+                try await session(tile, "Sunlit", "Mira West", cover: context.makeImage())
+                cells.append(("Cover, " + name, AnyView(PersonalPlayer(tile: tile).scaleEffect(0.94).frame(width: 320, height: 168).background(Color.rgb(0x1a1013)))))
+            }
             try export("music-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, cells)
         }
     }
@@ -441,10 +459,11 @@ final class CardStateTests: XCTestCase {
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),
-                ("No sensor, nominal", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
-                ("No sensor, fair", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
-                ("No sensor, serious", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
-                ("No sensor, critical", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
+                ("Sensors silent", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
+                ("No sensor, nominal", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil }),
+                ("No sensor, fair", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
+                ("No sensor, serious", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
+                ("No sensor, critical", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
             ])
         }
         // What the Mac that runs this test really has. A virtual Mac has no controller.

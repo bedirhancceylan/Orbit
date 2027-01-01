@@ -12,6 +12,7 @@ final class ProviderRingTests:XCTestCase {
         tile.chooseFirstLimit(.claude)
         XCTAssertEqual(tile.limitProvider,.claude)
         XCTAssertEqual(tile.ringProviders,[.codex,.claude])
+        XCTAssertEqual(tile.ringProviders.map(\.ringName),["Chat","Claude"])
         let copy=try JSONDecoder().decode(Record.self,from:JSONEncoder().encode(tile.record))
         XCTAssertEqual(Tile(copy).ringProviders,[.codex,.claude])
         tile.chooseFirstLimit(.cursor)

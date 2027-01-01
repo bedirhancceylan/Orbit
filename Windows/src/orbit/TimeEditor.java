@@ -150,7 +150,8 @@ final class TimeEditor extends JPanel {
             if(stage==clock.stageIndex()){
                 boolean invalid=clock.active()&&duration<=clock.elapsed(now);
                 message(endHint(clock,duration,now,ZoneId.systemDefault()),invalid?Tools.coral:Cards.muted);
-            }else message(Ui.t("Dakika veya dk:sn"),Cards.muted);
+            // A running round keeps its length. The others take theirs when they begin.
+            }else message(Ui.t(clock.active()?"Bu bölüm başlayınca geçerli olur":"Dakika veya dk:sn"),Cards.muted);
         }catch(IllegalArgumentException ex){error(Ui.t("1 sn – 24 sa"));}
     }
     private void error(String s){message(s,Tools.coral);}

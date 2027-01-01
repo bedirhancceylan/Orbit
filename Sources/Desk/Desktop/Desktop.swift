@@ -1012,7 +1012,10 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
                 self.show(design.draft(self))
             }
         }
-        add.command("Pomodoro…") { [weak self] in self?.show(Tile(Record(kind:.pomodoro,locked:false),preview:true)) }
+        add.command("Pomodoro…") { [weak self] in
+            guard let self else { return }
+            show(CatalogEntry.tool(.pomodoro).draft(in:self))
+        }
         add.addItem(.separator())
         add.command(orbitText("Başlangıç düzeni ekle","Add starter layout")) { [weak self] in
             guard let self else{return}
@@ -1039,16 +1042,14 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for value in Finish.surfaces {
             style.command(value.surfaceName,checked:preferences.style == value) { [weak self] in
                 guard let self else { return }
-                preferences.style = value
-                refreshDefaults()
+                changeDefaults { self.preferences.style = value }
             }
         }
         let scale = appearance.child(orbitText("Genel ölçek","Scale"))
         for value in Metrics.scales {
             scale.command(OrbitFormat.current.percent(value*100),checked:preferences.scale == value) { [weak self] in
                 guard let self else { return }
-                preferences.scale = value
-                refreshDefaults()
+                changeDefaults { self.preferences.scale = value }
             }
         }
         menu.addItem(.separator())

@@ -107,6 +107,12 @@ final class StudyWeekChartTests: XCTestCase {
             XCTAssertTrue(value(partial).contains(english ? "incomplete history" : "eksik geçmiş"))
             XCTAssertTrue(value(zero).contains(english ? "All timers 0 sec" : "Tüm sayaçlar 0 sn"))
             XCTAssertTrue(value(reset).contains(english ? "Reset on this card" : "kartta sıfırlandı"))
+            var during = reset
+            during.resetUntil = day(2) + 14.5 * 3600
+            let note = StudyWeekChart.resetNote(during, zone: page.calendar.timeZone)
+            XCTAssertTrue(note.contains("2:30") || note.contains("14:30"), note)
+            XCTAssertEqual(note.hasPrefix("Reset until"), english, note)
+            XCTAssertEqual(StudyWeekChart.resetNote(reset), english ? "Card reset" : "Kartta sıfırlandı")
             XCTAssertTrue(value(extra).contains(english ? "Less than one second" : "Bir saniyeden az"))
             XCTAssertEqual(value(page.days[6]), english ? "Upcoming" : "Henüz başlamadı")
         }

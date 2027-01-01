@@ -39,6 +39,7 @@ final class StudyWeekTests:XCTestCase {
         XCTAssertEqual(first().total,7200)
         XCTAssertTrue(archive.ledger!.change(day:mon,at:mon+3600,calendar:cal,undo:false))
         XCTAssertEqual(first().total,3600)
+        XCTAssertEqual(first().resetUntil,mon+3600,"The card can name the moment")
         XCTAssertTrue(archive.ledger!.change(day:mon,at:mon+7300,calendar:cal,undo:false))
         XCTAssertEqual(first().total,0)
         XCTAssertEqual(first().study,0)

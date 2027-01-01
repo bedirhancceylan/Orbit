@@ -40,6 +40,8 @@ final class RowList extends JPanel {
     }
     /** Puts the keyboard on the button that a row begins with, and nowhere when the row is hidden. */
     void focus(int entry){var row=row(entry);if(row!=null)row.getComponent(0).requestFocusInWindow();}
+    /** Brings a row into view and leaves the keyboard where it is. */
+    void reveal(int entry){var row=row(entry);if(row!=null)row.scrollRectToVisible(new Rectangle(0,0,row.getWidth(),height));}
     void append(JComponent row){append(row,count());}
     void append(JComponent row,int entry){
         row.putClientProperty(ENTRY,entry);

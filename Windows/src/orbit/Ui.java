@@ -83,6 +83,15 @@ final class Ui {
         return new SystemChoice(labels,original.display,original.region,Boolean.parseBoolean(parts[1]),
             DayOfWeek.of(day==0?7:day),Boolean.parseBoolean(parts[3]));
     }
+    /** Java asks Windows for the time zone once. Whoever travels would see the old time until the next start. */
+    static boolean zone(){
+        var before=TimeZone.getDefault();
+        System.clearProperty("user.timezone");TimeZone.setDefault(null);
+        var now=TimeZone.getDefault();
+        if(now.hasSameRules(before)&&now.getID().equals(before.getID()))return false;
+        if(Tools.time.equals(Clock.system(before.toZoneId())))Tools.time=Clock.systemDefaultZone();
+        apply(profile);return true;
+    }
     static boolean reduced(){return system.reduce;}
     static String option(Mode m){
         if(m==Mode.SYSTEM)return t("Sistem")+" ("+option(resolve(m,system).words==TR?Mode.TR:Mode.EN)+")";

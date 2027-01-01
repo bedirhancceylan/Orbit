@@ -99,6 +99,23 @@ public final class DesktopSmoke {
             check(!row.getVisibleRect().isEmpty(),"A new link is out of sight");
         });
 
+        var note=tile("note");var paper=all(note.view(),JTextArea.class).get(0);step(()->{app.frame.setVisible(false);note.window().requestFocus();paper.requestFocusInWindow();});
+        keyboard(note,at->at==paper,"A note");
+        step(()->KeyboardFocusManager.getCurrentKeyboardFocusManager().dispatchEvent(new KeyEvent(paper,KeyEvent.KEY_PRESSED,System.currentTimeMillis(),InputEvent.CTRL_DOWN_MASK,KeyEvent.VK_F,KeyEvent.CHAR_UNDEFINED)));
+        step(()->check(!app.frame.isVisible(),"A shortcut took the keyboard from a note"));step(app::showCatalog);
+
+        var many=new ArrayList<String>();for(int i=0;i<9;i++){many.add("item."+i);many.add("0Görev "+i);}many.add("item.size");many.add("9");
+        step(()->TimerGate.live().forEach(clock->{if(clock.running())TimerGate.blocker(null).pause();}));
+        var queue=tile("tasks",many.toArray(String[]::new));
+        step(()->all(queue.surface(),JButton.class).stream().filter(b->b.getText().equals("Odaklan")).skip(8).findFirst().orElseThrow().doClick(0));
+        step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The chosen task is out of sight"));
+        step(()->button(queue,"Başlat").doClick(0));keyboard(queue,at->at==button(queue,"Duraklat"),"A round that has begun");
+        step(()->check(!button(queue,"Görev 8").getVisibleRect().isEmpty(),"The task of the round is out of sight"));
+
+        var sky=tile("stars");var stars=ToolVisual.motion(sky.view());Thread.sleep(120);double[] seen=new double[1];
+        step(()->{sky.window().setVisible(false);seen[0]=stars.time();});Thread.sleep(400);step(()->sky.window().setVisible(true));
+        step(()->check(seen[0]>0&&stars.time()-seen[0]<.3,"Hidden stars went on for "+(stars.time()-seen[0])+" s"));
+
         var files=tile("files","item.0","C:\\rapor1.txt","item.1","C:\\kapak.txt","item.2","C:\\rapor2.txt","item.3","C:\\rapor3.txt","item.size","4");
         step(()->all(files.view(),JButton.class).stream().filter(b->"Ara".equals(b.getText())).findFirst().orElseThrow().doClick(0));
         step(()->all(files.view(),JTextField.class).get(0).setText("rapor"));

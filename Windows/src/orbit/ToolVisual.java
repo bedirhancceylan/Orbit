@@ -61,11 +61,28 @@ final class ToolVisual {
         if(ratio<0)return attempted?Ui.t("Disk okunamadı"):Ui.t("Ölçüm bekleniyor");
         return String.format(Ui.format(),Ui.t("%.1f GiB boş"),free);
     }
+    /** The counter of the system tells the load since it was asked before. The first answer
+     * covers no time and says 0 %, one after a long pause covers the whole pause. */
+    static final class Load{
+        private static final long PAUSE=10_000_000_000L;
+        private long last;
+        private boolean begun;
+        synchronized double read(java.util.function.DoubleSupplier counter,java.util.function.LongSupplier nanos,Runnable wait){
+            if(!begun||nanos.getAsLong()-last>PAUSE){counter.getAsDouble();wait.run();}
+            begun=true;double load=counter.getAsDouble();last=nanos.getAsLong();return load;
+        }
+    }
     private static final Metrics local=new Metrics(){
+        private final Load load=new Load();
         private com.sun.management.OperatingSystemMXBean os(){
             return (com.sun.management.OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
         }
-        public double cpu(){return os().getCpuLoad();}
+        public double cpu(){
+            // Runs beside the event thread, the card says that it is waiting.
+            return load.read(()->os().getCpuLoad(),System::nanoTime,()->{
+                try{Thread.sleep(600);}catch(InterruptedException stopped){Thread.currentThread().interrupt();}
+            });
+        }
         public Capacity memory(){
             var bean=os();
             return new Capacity(bean.getTotalMemorySize(),bean.getFreeMemorySize());
@@ -142,7 +159,7 @@ final class ToolVisual {
             double step=change.fraction();
             double[] data=state[0];g.setFont(font(14).deriveFont(Font.BOLD));
             if(Ink.active(c)&&c.kind.equals("cpu")){
-                Ink.monitor(g,w,h,data,samples,step,previous[0][1]);
+                Ink.monitor(g,w,h,data,samples,step,previous[0][1],measured[0]);
                 if(data[0]<0)label(g,unavailable(data,0,measured[0]),w-88,30,13,faint);
                 return;
             }
@@ -261,21 +278,25 @@ final class ToolVisual {
         return cycles-Math.floor(cycles);
     }
     static Instant moonDay(ZonedDateTime now,int relative){return now.plusDays(relative).toInstant();}
+    private static int distance(LocalDate today,LocalDate day){return day==null?0:(int)java.time.temporal.ChronoUnit.DAYS.between(today,day);}
     /** The middle of the room beside the moon. */
     private static final int MOON=199;
     private static void moon(Card c){
-        int[] offset={0},prior={0};
+        // A chosen day stays when midnight passes. Without one the card follows the calendar.
+        LocalDate[] day={null},prior={null};
         var phaseShift=ResultMotion.of(c);
-        java.util.function.IntConsumer move=to->{
-            if(offset[0]==to)return;
-            prior[0]=offset[0];offset[0]=to;phaseShift.start();c.repaint();
+        java.util.function.Consumer<LocalDate> move=next->{
+            var to=next.equals(LocalDate.now(Tools.time))?null:next;
+            if(java.util.Objects.equals(day[0],to))return;
+            prior[0]=day[0];day[0]=to;phaseShift.start();c.repaint();
         };
+        java.util.function.IntConsumer step=days->move.accept((day[0]==null?LocalDate.now(Tools.time):day[0]).plusDays(days));
         c.add(art((g,w,h)->{
             var now=c.preview?Example.NOW:ZonedDateTime.now(Tools.time);
-            double target=moonPhase(moonDay(now,offset[0]));
+            var today=now.toLocalDate();int offset=distance(today,day[0]);double target=moonPhase(moonDay(now,offset));
             double phase=target;
             if(phaseShift.running()){
-                double from=moonPhase(moonDay(now,prior[0]));
+                double from=moonPhase(moonDay(now,distance(today,prior[0])));
                 double distance=Math.IEEEremainder(target-from,1);
                 phase=target-distance*phaseShift.rest();
                 phase-=Math.floor(phase);
@@ -307,13 +328,13 @@ final class ToolVisual {
             if(c.preview)g.translate(0,18);
             label(g,Ui.percent(Math.round((1-Math.cos(target*2*Math.PI))*50))+Ui.t(" aydınlık"),MOON,33,20,white);
             label(g,(target<.5?Ui.t("Büyüyen"):Ui.t("Küçülen"))+Ui.t(" Ay · Yaklaşık"),MOON,61,13,faint);
-            String date=Ui.date((c.preview?Example.NOW.toLocalDate():LocalDate.now(Tools.time)).plusDays(offset[0]));
+            String date=Ui.date(today.plusDays(offset));
             int textSize=13;while(textSize>11&&g.getFontMetrics(font(textSize)).stringWidth(date)>164)textSize--;
             label(g,date,MOON,85,textSize,blue);
         }));
         if(!c.preview){
-            var days=grid(1,3,button("‹ Dün",()->move.accept(offset[0]-1)),button("Bugün",()->move.accept(0)),button("Yarın ›",()->move.accept(offset[0]+1)));
-            for(var day:days.getComponents())((JButton)day).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
+            var days=grid(1,3,button("‹ Dün",()->step.accept(-1)),button("Bugün",()->move.accept(LocalDate.now(Tools.time))),button("Yarın ›",()->step.accept(1)));
+            for(var button:days.getComponents())((JButton)button).setBorder(BorderFactory.createEmptyBorder(5,3,5,3));
             c.foot(days);
         }
         c.tick(60000,c::repaint);
@@ -325,11 +346,19 @@ final class ToolVisual {
         private final JLabel title;
         private final JButton toggle;
         private final boolean breath;
-        boolean requested,advancing;
+        boolean requested,advancing,away;
+        private String said;
         private double held;
         private long started;
         Motion(Card c,boolean isBreath){
             card=c;breath=isBreath;requested=!breath;timer=c.frames(breath);
+            // A scene rests while nobody can see it and goes on from there. An exercise keeps its time.
+            away=!breath&&!card.isShowing();
+            if(!breath)card.addHierarchyListener(e->{
+                if(away!=card.isShowing())return;
+                if(away)started=System.nanoTime();else held=time();
+                away=!away;
+            });
             title=text("",14,faint);toggle=button("",this::toggle);
             card.foot(row(title,toggle));
             if(breath)CardStyle.accent(toggle,green);
@@ -338,7 +367,14 @@ final class ToolVisual {
         }
         double time(){
             if(card.preview)return 1.4+Ink.demoTime(card)/1000.;
-            return held+(advancing?(System.nanoTime()-started)/1e9:0);
+            return held+(advancing&&!away?(System.nanoTime()-started)/1e9:0);
+        }
+        /** The step of the breath for whoever cannot see the circle. The keyboard rests on this button. */
+        void say(double time){
+            String step=advancing?breathPhase(time)+" "+(time%10<4?4:6)+(Ui.en()?" s":" sn"):"";
+            if(step.equals(said))return;
+            said=step;card.speak(()->Ui.t("Nefes")+(said.isEmpty()?"":", "+said));
+            toggle.getAccessibleContext().setAccessibleName(step.isEmpty()?null:toggle.getText()+", "+step);
         }
         void toggle(){
             if(card.preview||card.closed()||!breath&&Ink.reduced)return;
@@ -446,7 +482,7 @@ final class ToolVisual {
         Motion motion=new Motion(c,breath);
         c.add(art((g,w,h)->{
             double time=motion.time();
-            if(breath)breathing(g,w,h,time,motion.requested);
+            if(breath){motion.say(time);breathing(g,w,h,time,motion.requested);}
             else if(cube)cube(g,w,h,time);
             else stars(g,w,h,time,0);
         }));

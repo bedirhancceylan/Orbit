@@ -88,7 +88,11 @@ final class ToolWork {
             }
             if(c.kind.equals("words"))status.setText(counts(s,input.getLineCount()));
         };
-        if(c.kind.equals("words"))c.foot(status);
+        if(c.kind.equals("words")){
+            c.foot(status);
+            Runnable rule=()->status.setToolTipText(Ui.t("Boşluklar sözcükleri ayırır. Karakter bir Unicode kod noktasıdır, bir emoji birden çok sayılabilir."));
+            rule.run();Ui.on(status,rule);
+        }
         else Ui.on(c,()->{
             if(!status.getText().isEmpty())status.setText(Ui.t(status.getForeground().equals(green)?"Kaydedildi":"Kaydedilemedi"));
         });
@@ -104,13 +108,20 @@ final class ToolWork {
     }
     static String linkText(FontMetrics metrics,String value,int width){
         int slash=value.indexOf('/'),tail=value.lastIndexOf('/');
-        if(slash<0||metrics.stringWidth(value)<=width)return CardStyle.fit(metrics,value,width);
+        if(metrics.stringWidth(value)<=width)return value;
+        if(slash<0)return site(metrics,value,width);
         String host=value.substring(0,slash);
         String end=value.substring(tail);
         String prefix=host+(tail==slash?"":"/…");
         if(metrics.stringWidth(prefix+end)<=width)return prefix+end;
-        if(metrics.stringWidth(prefix)>width-40)return CardStyle.fit(metrics,host,width);
+        if(metrics.stringWidth(prefix)>width-40)return site(metrics,host,width);
         return prefix+CardStyle.fit(metrics,end,width-metrics.stringWidth(prefix));
+    }
+    /** The end of an address says whose it is, so a long one loses its beginning. */
+    private static String site(FontMetrics metrics,String host,int width){
+        String shown=host;
+        while(metrics.stringWidth(shown)>width&&host.indexOf('.')>=0){host=host.substring(host.indexOf('.')+1);shown="…"+host;}
+        return CardStyle.fit(metrics,shown,width);
     }
     static URI safeURL(String input){
         URI uri=URI.create(input.strip());
@@ -275,9 +286,43 @@ final class ToolWork {
                 r.setInput(stream,true,true);
                 int w=r.getWidth(0),h=r.getHeight(0);if((long)w*h>100_000_000)throw new IOException();
                 ImageReadParam params=r.getDefaultReadParam();int step=Math.max(1,(Math.max(w,h)+1599)/1600);
-                params.setSourceSubsampling(step,step,0,0);return r.read(0,params);
+                params.setSourceSubsampling(step,step,0,0);return upright(r.read(0,params),turned(file));
             }finally{r.dispose();}
         }
+    }
+    /** How the camera was held, 1 to 8 as in the Exif standard. Phones store a portrait lying on its side. */
+    static int turned(File file){
+        try(var in=new DataInputStream(new BufferedInputStream(new FileInputStream(file)))){
+            if(in.readUnsignedShort()!=0xffd8)return 1;
+            while(true){
+                int marker=in.readUnsignedShort(),length=in.readUnsignedShort()-2;
+                if(marker>>8!=0xff||marker==0xffda||length<0)return 1;
+                var part=java.nio.ByteBuffer.wrap(in.readNBytes(length));
+                if(marker!=0xffe1||length<14||part.getInt(0)!=0x45786966)continue;
+                part=part.slice(6,length-6);
+                part.order(part.get(0)=='I'?java.nio.ByteOrder.LITTLE_ENDIAN:java.nio.ByteOrder.BIG_ENDIAN);
+                int first=part.getInt(4)+2;
+                for(int i=0;i<part.getShort(first-2);i++)if(part.getShort(first+12*i)==0x112){
+                    int way=part.getShort(first+12*i+8);return way>=1&&way<=8?way:1;
+                }
+                return 1;
+            }
+        }catch(IOException|RuntimeException unknown){return 1;}
+    }
+    static java.awt.image.BufferedImage upright(java.awt.image.BufferedImage image,int way){
+        int w=image.getWidth(),h=image.getHeight();
+        if(way==1)return image;
+        var turn=switch(way){
+            case 2->new AffineTransform(-1,0,0,1,w,0);
+            case 3->new AffineTransform(-1,0,0,-1,w,h);
+            case 4->new AffineTransform(1,0,0,-1,0,h);
+            case 5->new AffineTransform(0,1,1,0,0,0);
+            case 6->new AffineTransform(0,1,-1,0,h,0);
+            case 7->new AffineTransform(0,-1,-1,0,h,w);
+            default->new AffineTransform(0,-1,1,0,0,w);
+        };
+        var whole=new java.awt.image.BufferedImage(way>4?h:w,way>4?w:h,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g=whole.createGraphics();g.drawImage(image,turn,null);g.dispose();return whole;
     }
     // Original vector artwork for the empty state. No sample image ever enters the user's photo store.
     static void landscape(Graphics2D g,int w,int h){
@@ -362,6 +407,14 @@ final class ToolWork {
         }
         return HexFormat.of().formatHex(digest.digest());
     }
+    /** A file that changes while it is read would get the digest of a mixture that never existed. */
+    static String digest(java.nio.file.Path file)throws Exception{
+        Object before=state(file);String result;
+        try(InputStream input=Files.newInputStream(file)){result=digest(input);}
+        if(!before.equals(state(file)))throw new ConcurrentModificationException();
+        return result;
+    }
+    private static Object state(java.nio.file.Path file)throws IOException{return java.util.List.of(Files.size(file),Files.getLastModifiedTime(file));}
     static final String SAMPLE_HASH="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static void checksum(Card c){
         JTextArea out=area(c.preview?SAMPLE_HASH:"","SHA-256");
@@ -377,17 +430,35 @@ final class ToolWork {
             copy.setEnabled(false);select.setEnabled(false);out.setText(Ui.t("Hesaplanıyor…"));
             heading.setText(FileShelf.fitName(heading.getFontMetrics(heading.getFont()),f.getName(),211));
             heading.getAccessibleContext().setAccessibleName(f.getName());heading.setToolTipText(" "+f.getName());
+            boolean[] moved={false};
             c.async(()->{
-                try(InputStream input=Files.newInputStream(f.toPath())){return digest(input);}
+                try{return digest(f.toPath());}catch(ConcurrentModificationException change){moved[0]=true;throw change;}
             },result->{out.setText(result);out.setCaretPosition(0);ResultMotion.of(out).start();select.setEnabled(true);copy.setEnabled(true);},
-            ()->{out.setText(Ui.t("Dosya okunamadı."));select.setEnabled(true);});
+            ()->{out.setText(Ui.t(moved[0]?"Dosya değişti. Yeniden seç.":"Dosya okunamadı."));select.setEnabled(true);});
         });
         c.foot(select);
     }
     static String encode(String value,boolean url,boolean decode){
         var charset=StandardCharsets.UTF_8;
-        if(url)return decode?URLDecoder.decode(value,charset):URLEncoder.encode(value,charset);
-        return decode?new String(Base64.getDecoder().decode(value.strip()),charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
+        if(!decode)return url?URLEncoder.encode(value,charset):Base64.getEncoder().encodeToString(value.getBytes(charset));
+        // Long Base64 is often broken into lines.
+        byte[] bytes=url?percent(value):Base64.getDecoder().decode(value.replaceAll("\\s+",""));
+        // Bytes that are no text are a mistake and never a row of question marks.
+        try{return charset.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();}
+        catch(java.nio.charset.CharacterCodingException invalid){throw new IllegalArgumentException(invalid);}
+    }
+    private static byte[] percent(String value){
+        var bytes=new ByteArrayOutputStream();
+        for(int i=0;i<value.length();){
+            int point=value.codePointAt(i);
+            if(point=='%'){
+                if(i+3>value.length())throw new IllegalArgumentException();
+                bytes.write(HexFormat.fromHexDigits(value,i+1,i+3));i+=3;
+            }else{
+                bytes.writeBytes((point=='+'?" ":Character.toString(point)).getBytes(StandardCharsets.UTF_8));i+=Character.charCount(point);
+            }
+        }
+        return bytes.toByteArray();
     }
     private static void codec(Card c){
         JTextArea input=area(c.preview?"Orbit":"","Kaynak metin"),output=area(c.preview?encode("Orbit",false,false):"","Sonuç");
@@ -430,7 +501,8 @@ final class ToolWork {
         input.setFont(CardStyle.font(Font.PLAIN,18));input.setHorizontalAlignment(SwingConstants.CENTER);
         Ui.on(c,update);listen(input,update);update.run();c.add(grid(2,1,row(input,unit),out));
         c.head("Unix zamanı",button("Şimdi",()->input.setText(""+Instant.now(Tools.time).getEpochSecond())));
-        c.foot(center((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId(),12,faint));
+        var zone=center("",12,faint);Runnable where=()->zone.setText((c.preview?Example.NOW.getZone():ZoneId.systemDefault()).getId());
+        where.run();Ui.on(c,where);c.foot(zone);
     }
     static String decimal(double value){
         if(!Double.isFinite(value))throw new IllegalArgumentException();

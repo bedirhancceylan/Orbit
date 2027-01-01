@@ -275,16 +275,14 @@ struct OrbitSettings:View {
             Text(orbitText("Varsayılan stil","Default style")).foregroundStyle(style.muted)
             ShellFinishPicker(selection:Binding(get:{desk.preferences.style},set:{value in
                 guard value != desk.preferences.style else{return}
-                desk.preferences.style=value
-                desk.refreshDefaults()
+                desk.changeDefaults{desk.preferences.style=value}
             }))
             Divider()
             let scale=orbitText("Ölçek","Scale")
             ShellRow(title:scale) {
                 Picker(scale,selection:Binding(get:{desk.preferences.scale},set:{value in
                     guard value != desk.preferences.scale else{return}
-                    desk.preferences.scale=value
-                    desk.refreshDefaults()
+                    desk.changeDefaults{desk.preferences.scale=value}
                 })) {
                     ForEach(Metrics.scales,id:\.self){Text(OrbitFormat.current.percent($0*100)).tag($0)}
                 }.labelsHidden()
@@ -417,6 +415,29 @@ struct OrbitSettings:View {
     }
 }
 extension Desktop {
+    /// Changes the general style or scale for the whole group.
+    func changeDefaults(_ change:()->Void) {
+        joinDefaults()
+        change()
+        refreshDefaults()
+    }
+    /// Up to build 130 a tool kept the scale it was added with and stayed behind when the
+    /// group changed. One that still stands on the general value has never chosen another.
+    private func joinDefaults() {
+        for p in current.placements {
+            guard let t=item(p.id),t.panel==nil else{continue}
+            if !t.followsStyle && t.finish==defaultStyle {t.followsStyle=true}
+            if !t.followsScale && t.scale==defaultScale {t.followsScale=true}
+        }
+        for i in board.profiles.indices where board.profiles[i].id != board.active {
+            let profile=board.profiles[i]
+            for n in profile.placements.indices {
+                guard let t=item(profile.placements[n].id),t.panel==nil else{continue}
+                if profile.placements[n].finish==profile.style ?? preferences.style {board.profiles[i].placements[n].followsStyle=true}
+                if profile.placements[n].scale==profile.scale ?? preferences.scale {board.profiles[i].placements[n].followsScale=true}
+            }
+        }
+    }
     func refreshDefaults() {
         for p in current.placements {
             guard let t=item(p.id) else{continue}

@@ -37,6 +37,18 @@ struct GapHourRow:View {
         }
     }
 
+    /// Read aloud, the first time of another day brings its weekday along.
+    static func spoken(from origin:Date,format:OrbitFormat = .current,zone:TimeZone = .autoupdatingCurrent,twelveHour:Bool?)->[String] {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=zone
+        let all=dates(from:origin)
+        return all.enumerated().map { i,date in
+            let time=format.time(date,zone:zone,twelveHour:twelveHour)
+            guard i>0,!calendar.isDate(date,inSameDayAs:all[i-1]) else {return time}
+            return format.date(date,zone:zone,template:"EEEE")+" "+time
+        }
+    }
+
     var body:some View {
         let ticks=Self.labels(from:origin,twelveHour:twelveHour)
         let period=ticks[0].contains(" ")
@@ -51,7 +63,7 @@ struct GapHourRow:View {
             }
         }.frame(width:280,height:16).allowsHitTesting(false)
             .accessibilityElement(children:.ignore)
-            .accessibilityLabel(Self.dates(from:origin).map{OrbitFormat.current.time($0,twelveHour:twelveHour)}.joined(separator:", "))
+            .accessibilityLabel(Self.spoken(from:origin,twelveHour:twelveHour).joined(separator:", "))
     }
 }
 
@@ -73,7 +85,7 @@ private struct GapAxis:View {
     var twelveHour:Bool?
     private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
     private var description:String {
-        var parts=(0...4).map{stamp(plan.origin+Double($0*1800))}
+        var parts=GapHourRow.spoken(from:plan.origin,twelveHour:twelveHour)
         if !detail.isEmpty {parts+=detail}
         else if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
         for interval in plan.busy where interval.start<plan.origin+GapPlan.horizon {

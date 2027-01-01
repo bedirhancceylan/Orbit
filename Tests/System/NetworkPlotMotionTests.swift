@@ -111,6 +111,62 @@ extension NetworkPlotMotionTests {
         XCTAssertEqual(frame.revealDuration(live: true, reduced: false), 0.94)
     }
 
+    /// Two seconds with 106,450 bytes in and 70,075 bytes out.
+    func testBytesOfTwoSecondsBecomeTheSpeedOnTheCard() throws {
+        var sampler = NetworkTrafficSampler()
+        _ = sampler.consume(.init(when: 10, interfaces: ["en0": .init(inbound: 5_000, outbound: 900, index: 1)]))
+        let frame = sampler.consume(.init(when: 12, interfaces: ["en0": .init(inbound: 111_450, outbound: 70_975, index: 1)]))
+        let rate = try XCTUnwrap(frame.last), pair = NetworkRatePair(rate, bits: true, english: true)
+        XCTAssertEqual([pair.down, pair.up], [.init(number: "425.8", unit: "kbps"), .init(number: "280.3", unit: "kbps")])
+        let down = frame.point(rate, incoming: true, edge: frame.now, plot: plot), up = frame.point(rate, incoming: false, edge: frame.now, plot: plot)
+        XCTAssertEqual((plot.maxY - up.y) / (plot.maxY - down.y), 70_075.0 / 106_450, accuracy: 1e-9, "The ends keep the ratio of the bytes")
+        XCTAssertGreaterThan(up.y - down.y, 15)
+    }
+
+    /// The same thirty seconds on every face: silence, a steady speed, small changes, one
+    /// peak, an upload at the same time, a lost connection and its return.
+    func testOneRecordingOfThirtySecondsTellsTheSameOnEveryFace() throws {
+        let down = Array(repeating: 0, count: 5) + Array(repeating: 50_000, count: 6) + [48_000, 51_000, 49_000, 52_000, 4_000_000]
+            + Array(repeating: 50_000, count: 5), up = Array(repeating: 0, count: 16) + Array(repeating: 30_000, count: 5)
+        var sampler = NetworkTrafficSampler(), received: UInt64 = 1_000, sent: UInt64 = 500, frame = NetworkTrafficFrame.warming
+        func read(_ second: Int, connected: Bool = true) -> SystemReadings.Network {
+            .init(when: Double(second), interfaces: connected ? ["en0": .init(inbound: received, outbound: sent, index: 1)] : [:])
+        }
+        _ = sampler.consume(read(0))
+        for second in 1...21 {
+            received += UInt64(down[second - 1]); sent += UInt64(up[second - 1])
+            frame = sampler.consume(read(second))
+            XCTAssertEqual(frame.last?.down ?? -1, Double(down[second - 1]) / 125_000, accuracy: 1e-9, "\(second)")
+        }
+        for second in 22...24 { frame = sampler.consume(read(second, connected: false)) }
+        XCTAssertEqual(frame.status, .disconnected)
+        XCTAssertNil(frame.last)
+        // Whatever arrived meanwhile belongs to no measured second.
+        received += 9_000_000
+        XCTAssertEqual(sampler.consume(read(25)).status, .warming)
+        for second in 26...30 { received += 50_000; frame = sampler.consume(read(second)) }
+        XCTAssertEqual(frame.samples.map { Int($0.end) }, Array(1...21) + Array(26...30))
+        XCTAssertEqual(frame.runs.first { $0.contains { $0.end == 21 } }?.last?.end, 21, "No line crosses the lost connection")
+        var faces: [[Double]] = []
+        for height in [NetworkTrafficStyle.ink.graphHeight, NetworkTrafficStyle.compact.graphHeight, NetworkToolFace.graph] {
+            let box = CGRect(x: 0, y: 0, width: 280, height: height - 6)
+            func share(_ second: Int, incoming: Bool = true) -> Double {
+                let sample = frame.samples.first { Int($0.end) == second }!
+                return 1 - frame.point(sample, incoming: incoming, edge: frame.now, plot: box).y / box.height
+            }
+            XCTAssertEqual((1...5).map { share($0) }, Array(repeating: 0, count: 5), "Silence lies on the ground")
+            XCTAssertEqual(Set((6...11).map { share($0) }).count, 1, "A steady speed is a level line")
+            XCTAssertTrue(share(12) < share(14) && share(14) < share(6) && share(6) < share(13) && share(13) < share(15))
+            XCTAssertEqual((1...30).filter { s in frame.samples.contains { Int($0.end) == s } }.max { share($0) < share($1) }, 16)
+            XCTAssertLessThanOrEqual(share(16), 1)
+            XCTAssertGreaterThan(share(6), 0.5, "The peak does not press the rest to the ground")
+            XCTAssertEqual(share(18, incoming: false) / share(18), 0.6, accuracy: 1e-9)
+            XCTAssertEqual(share(30), share(6), accuracy: 1e-9)
+            faces.append(frame.samples.flatMap { [share(Int($0.end)), share(Int($0.end), incoming: false)] })
+        }
+        for other in faces.dropFirst() { XCTAssertTrue(zip(faces[0], other).allSatisfy { abs($0 - $1) < 1e-9 }, "Every face draws the same shares") }
+    }
+
     func testTrueConstantRateDoesNotWobbleAndQuietStaysAtZero() {
         for speed in [0, 0.000008, 0.008, 0.4258, 3, 80] {
             let series = (1...30).map { Frame.Reading(end: Double($0), span: 1, down: speed, up: speed / 4) }

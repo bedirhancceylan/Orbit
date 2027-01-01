@@ -215,9 +215,11 @@ final class TaskFocus {
         }
         return settle(intent);
     }
+    /** A file that could not be opened may be free by now. Then the time is still there to be saved. */
+    boolean again(){return stage==Stage.UNVERIFIED&&clock!=null&&clock.history.blocked()&&(restored!=null||clock.history.unsaved(id)!=null);}
     void retry(){
-        if(stage!=Stage.FAILED||card.closed()||concealed)return;
-        verifyAndSave(afterRetry);
+        if(stage!=Stage.FAILED&&!again()||card.closed()||concealed)return;
+        if(verifyAndSave(afterRetry)&&stage!=Stage.DONE)TimerGate.register(clock,card);
     }
     void cancel(){
         if(stage==Stage.CONFIRM){stage=Stage.PAUSED;save();}
