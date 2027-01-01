@@ -7,12 +7,23 @@ final class TapeKnob: DeskSlider {
     var song: PlaybackIdentity? {
         didSet { if oldValue != song {pressed=nil} }
     }
-    /// The time that the knob last said. Every frame brings a new position, a second only one.
-    var spoken: String?
+    /// What the knob last said. Every frame brings a new position, but only a second or another language new words.
+    private var spoken: [String]=[]
     private var pressed: PlaybackIdentity?
     var send: ((TapeTransport.Input,PlaybackIdentity)->Void)?
     override var acceptsFirstResponder: Bool {isEnabled}
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {true}
+
+    func say(_ frame: TapeFrame) {
+        let time=PlaybackPosition.clock(frame.seconds ?? 0)+" / "+PlaybackPosition.clock(frame.duration ?? 0)
+        let name=orbitText("Parça konumu","Playback position")
+        guard spoken != [name,time] else {return}
+        spoken=[name,time]
+        doubleValue=frame.position ?? 0
+        setAccessibilityLabel(name)
+        setAccessibilityValueDescription(time)
+        toolTip=orbitText("Tıkla veya sürükle · ← / → 5 saniye","Click or drag · ← / → 5 seconds")
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         guard window?.firstResponder === self else {return}
@@ -90,14 +101,7 @@ private struct TapeControl: NSViewRepresentable {
         view.send=input
         view.song=track.identity
         if view.isEnabled != enabled {view.isEnabled=enabled}
-        let elapsed=PlaybackPosition.clock(frame.seconds ?? 0)
-        let duration=PlaybackPosition.clock(frame.duration ?? 0)
-        guard view.spoken != elapsed+" / "+duration else {return}
-        view.spoken=elapsed+" / "+duration
-        view.doubleValue=frame.position ?? 0
-        view.setAccessibilityLabel(orbitText("Parça konumu","Playback position"))
-        view.setAccessibilityValueDescription(elapsed+" / "+duration)
-        view.toolTip=orbitText("Tıkla veya sürükle · ← / → 5 saniye","Click or drag · ← / → 5 seconds")
+        view.say(frame)
     }
     static func dismantleNSView(_ view:TapeKnob,coordinator:()) {
         view.send=nil
