@@ -1,0 +1,25 @@
+# Compares ways to play the same motion on a disposable Mac. Changes nothing.
+name: Orbit soak
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/measure/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  grid:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          swiftc -swift-version 5 -O .github/measure/desk.swift -o /tmp/desk && /tmp/desk mode
+          swiftc -swift-version 5 -O .github/measure/grid.swift -o /tmp/grid
+          sleep 20
+          /tmp/grid
