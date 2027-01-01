@@ -9,6 +9,9 @@ enum DeskKeys {
     }
     /// Nobody has come to the card, so none of its controls may look as if the next Space would press it.
     static func refuse(navigation:Bool,visited:Bool)->Bool {navigation && !visited}
+    /// A key that is still held presses nothing again. The button that was pressed may have made room for another one,
+    /// and that one would get a press that nobody meant for it. Space is 49, Return 36 and on the number pad 76.
+    static func ignores(repeated:Bool,code:UInt16,typing:Bool)->Bool {repeated && !typing && [49,36,76].contains(code)}
     /// While Orbit is in front itself, there is no other app to give them to.
     static func giveBack(navigation:Bool,key:Bool,active:Bool)->Bool {navigation && key && !active}
     /// A card that was only moved lets somebody type on in the other app.
