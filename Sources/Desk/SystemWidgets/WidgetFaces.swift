@@ -635,24 +635,41 @@ struct DayWidgetFace: View {
         let start = calendar.startOfDay(for: now), end = calendar.date(byAdding: .day, value: 1, to: start) ?? start + 86400
         let share = now.timeIntervalSince(start) / end.timeIntervalSince(start), left = Int(end.timeIntervalSince(now)) / 60, format = OrbitFormat.current
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(verbatim: format.date(now, zone: zone, template: "EEEE")).font(.system(size: 14, weight: .semibold))
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: format.date(now, zone: zone, template: "EEEE")).widgetText(.title)
                 Spacer(minLength: 4)
-                Text(verbatim: format.date(now, zone: zone, template: "d MMM")).font(.system(size: 12, weight: .medium))
-            }.lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: format.date(now, zone: zone, template: "d MMM")).widgetText(.label, .text)
+            }
             Spacer(minLength: 0)
             // One line below the animals, on the dark end of the scene.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 WidgetFigure(format.percent((share * 100).rounded(.down)), role: space == .large ? .hero : .figure, unit: .text).layoutPriority(1)
                 Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left"))
-                    .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    .widgetText(space == .large ? .label : .note, .text, minimum: 0.7).contentTransition(.opacity)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            Capsule().fill(.white.opacity(0.28)).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { room in Capsule().fill(.white).frame(width: max(3, room.size.width * share)) }
-            }.padding(.top, 5)
+            DayLine(share: share)
         }
-        .foregroundStyle(.white).widgetInset().accessibilityElement(children: .combine).accessibilityHint(DayWidgetScene.light(now, calendar).description(english: format.english))
+        // The line keeps the distance, the dot on it reaches four points below.
+        .padding(.horizontal, WidgetInk.inset).padding(.top, WidgetInk.inset - 3).padding(.bottom, WidgetInk.inset - 4)
+        .accessibilityElement(children: .combine).accessibilityHint(DayWidgetScene.light(now, calendar).description(english: format.english))
+    }
+}
+
+/// The day from midnight to midnight. The dot says "now", as in every chart of Orbit, and travels with each picture.
+private struct DayLine: View {
+    let share: Double
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        GeometryReader { room in
+            let place = room.size.width * min(1, max(0, share))
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.28)).frame(height: 3)
+                Capsule().fill(WidgetTone.text).frame(width: max(3, place), height: 3)
+                Circle().fill(WidgetTone.accent).frame(width: 8, height: 8).widgetAccentable()
+                    .offset(x: min(max(0, place - 4), max(0, room.size.width - 8)))
+            }.animation(WidgetInk.motion(reduced: reduced), value: share)
+        }.frame(height: 8)
     }
 }
 
