@@ -35,7 +35,7 @@ struct ProcessorCard: View {
                 // A held measurement is never shown without its time.
                 Text(orbitText("İşlemci", "CPU") + (held?.measuredAt.map { " · " + OrbitFormat.current.time($0) } ?? "")).cardText(.label)
                 if let cpu = value.cpu { ProcessorLoad(load: cpu, run: run) }
-                else { Text(value.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title).frame(height: 44) }
+                else { Text(value.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title).frame(height: 44).lateSign(!value.unavailable) }
             }.contentShape(Rectangle())
         }.disabled(value.cpu == nil).focused($focused, equals: .load)
             .accessibilityLabel(orbitText("İşlemci yükü", "CPU load")).accessibilityValue(SystemText.percent(value.cpu))

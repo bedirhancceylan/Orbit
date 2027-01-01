@@ -81,7 +81,7 @@ struct MeterFace: View {
                     SensorPanel(id: id, data: data, refresh: refresh)
                         .allowsHitTesting(live)
                 } else {
-                    Text(SystemText.wait).font(.system(size: 15, weight: .medium))
+                    Text(SystemText.wait).font(.system(size: 15, weight: .medium)).lateSign()
                 }
             }
         }

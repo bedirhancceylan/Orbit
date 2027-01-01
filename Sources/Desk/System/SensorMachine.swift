@@ -32,7 +32,7 @@ struct SensorSystem: View {
                         .cardText(.label, p.sub)
                     if let primary {
                         if compact || historical { lead(primary, run) }
-                    } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait).cardText(.title, p.text) }
+                    } else { Text(data.unavailable ? orbitText("Ölçüm alınamadı", "Readings unavailable") : SystemText.wait).cardText(.title, p.text).lateSign(!data.unavailable) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .topTrailing) {
                         if primary != nil {
@@ -182,7 +182,7 @@ struct SensorCPU: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(orbitText("İşlemci yükü", "CPU load") + (held?.measuredAt.map { " · " + OrbitFormat.current.time($0) } ?? "")).cardText(.label, p.sub)
                             if let cpu = value.cpu { ProcessorLoad(load: cpu, run: run) }
-                            else { Text(value.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text).frame(height: 44) }
+                            else { Text(value.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text).frame(height: 44).lateSign(!value.unavailable) }
                         }
                         Spacer(minLength: 0)
                         if held != nil { Text(SystemText.resume).cardText(.label, p.mint) }
@@ -204,7 +204,7 @@ struct SensorProcesses: View {
     var body: some View {
         Group {
             if let reading = session.snapshot { SensorActivity(data: reading, compact: false) }
-            else { Text(SystemText.wait) }
+            else { Text(SystemText.wait).lateSign() }
         }.frame(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height).padding(WidgetSize.inset)
             .background(MeterVisibility(visible: $visible))
             .onChange(of: visible, initial: true) { _, active in
@@ -294,7 +294,7 @@ struct SensorActivity: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(orbitText("İşlemci yükü", "CPU load")).cardText(.label, p.sub)
                             if let cpu = data.cpu { ProcessorLoad(load: cpu, run: run) }
-                            else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text).frame(height: 44) }
+                            else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text).frame(height: 44).lateSign(!data.unavailable) }
                         }.accessibilityElement(children: .combine)
                         Spacer(minLength: 0)
                         if !data.cores.isEmpty {

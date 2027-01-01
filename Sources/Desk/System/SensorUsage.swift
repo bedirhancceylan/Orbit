@@ -231,7 +231,7 @@ struct SensorUsageFace: View {
                             Button(SystemText.cancel, role: .cancel) {}
                         }
                     let rows = day.top, colors = [p.aqua, p.lilac, p.warm]
-                    if rows.isEmpty { Text(SystemText.wait).font(.system(size: 13)).foregroundStyle(p.sub).padding(.top, 14) }
+                    if rows.isEmpty { Text(SystemText.wait).font(.system(size: 13)).foregroundStyle(p.sub).padding(.top, 14).lateSign() }
                     ForEach(rows.indices, id: \.self) { index in
                         let row = rows[index]
                         HStack(spacing: 10) {

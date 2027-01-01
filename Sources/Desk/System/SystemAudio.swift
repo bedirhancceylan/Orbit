@@ -199,7 +199,7 @@ struct SystemAudio: View {
             Arriving(ready: session.snapshot?.audio != nil) { run in
                 if let audio = session.snapshot?.audio {
                     SensorAudioPair(output: audio.output, input: audio.input, stamp: session.snapshot?.measuredAt, run: run, refresh: session.refreshDevices)
-                } else { Text(SystemText.wait).cardText(.title, SystemPalette(scheme).text) }
+                } else { Text(SystemText.wait).cardText(.title, SystemPalette(scheme).text).lateSign() }
             }
         }.background(MeterVisibility(visible: $visible))
             .onChange(of: visible, initial: true) { _, on in session.observe(client, query: .audio, enabled: on) }

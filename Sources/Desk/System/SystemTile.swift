@@ -55,7 +55,7 @@ private struct LiveSystemTool: View {
                 SensorTool(kind: kind, data: value, heat: .init(get: { tile.options["heatSource"] ?? "" },
                                                                set: { tile.options["heatSource"] = $0 }),
                            refresh: session.refreshDevices)
-            } else { Text(SystemText.wait).font(.system(size: 15, weight: .medium)) }
+            } else { Text(SystemText.wait).font(.system(size: 15, weight: .medium)).lateSign() }
         }
         .background(MeterVisibility(visible: $visible))
         .onChange(of: visible, initial: true) { _, on in session.observe(client, query: query, enabled: on) }
