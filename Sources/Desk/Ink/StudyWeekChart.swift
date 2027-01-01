@@ -27,33 +27,29 @@ struct StudyWeekGuides: Equatable {
     }
     /// Room for one line of small text.
     static let room: CGFloat = 11
+    /// The goal says its name above its line and its value below. A round value needs this distance to it.
+    static let clear: CGFloat = 1.5 * room
     let lines: [Line]
-    /// Where the goal lies, and where its name stands beside it.
-    let goal: CGFloat?, name: CGFloat?
+    let goal: CGFloat?
 
     init(_ scale: StudyWeekScale, goal minutes: Int?, ground: CGFloat = StudyWeekChart.ground, tallest: CGFloat = StudyWeekChart.tallest) {
         func height(_ seconds: Double) -> CGFloat { ground - tallest * seconds / scale.seconds }
         // Two lines at most. They give the height of the bars a measure and nothing more.
         let steps: [Double] = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720]
         let step = (steps.first { scale.seconds / 60 / $0 < 3 } ?? 720) * 60
-        lines = stride(from: step, through: scale.seconds, by: step).map { Line(seconds: $0, y: height($0)) }
-        guard let minutes, Double(minutes * 60) <= scale.seconds else {
-            goal = nil
-            name = nil
-            return
-        }
-        let place = height(Double(minutes * 60))
+        let place = minutes.flatMap { Double($0 * 60) <= scale.seconds ? height(Double($0 * 60)) : nil }
         goal = place
-        // The value of a line stays at its line. The name of the goal makes way for it.
-        guard let near = lines.map(\.y).min(by: { abs($0 - place) < abs($1 - place) }), abs(near - place) < Self.room else {
-            name = place
-            return
-        }
-        name = near + (place <= near ? -Self.room : Self.room)
+        // "2 h" right above "Goal" would read as a goal of two hours.
+        lines = stride(from: step, through: scale.seconds, by: step).map { Line(seconds: $0, y: height($0)) }
+            .filter { line in place.map { abs($0 - line.y) >= Self.clear } ?? true }
     }
 
-    func holdsGoal(_ line: Line) -> Bool { goal.map { abs($0 - line.y) < 0.5 } ?? false }
-
+    /// The goal in one short unit, like 1.5 h.
+    static func text(goal minutes: Int) -> String {
+        guard minutes >= 60 else { return OrbitFormat.current.minutes(minutes) }
+        let hours = Double(minutes) / 60, digits = minutes % 60 == 0 ? 0 : minutes % 30 == 0 ? 1 : 2
+        return OrbitFormat.current.number(hours, digits: digits) + " " + orbitText("sa", "h")
+    }
     /// Round values only, so one short unit is enough.
     static func text(_ seconds: Double) -> String {
         let minutes = Int(seconds / 60)
@@ -340,12 +336,12 @@ private struct StudyWeekPlot: View {
             }
             if note == nil {
                 ForEach(guides.lines, id: \.seconds) { line in
-                    // A goal on the line shares its color with the value, so the two read as one.
-                    mark(StudyWeekGuides.text(line.seconds), guides.holdsGoal(line) ? mint : .white.opacity(0.6), at: line.y)
+                    mark(StudyWeekGuides.text(line.seconds), .white.opacity(0.6), at: line.y)
                 }
             }
-            if let name = note == nil ? guides.name : guides.goal {
-                mark(orbitText("Hedef", "Goal"), mint, at: name, weight: .semibold)
+            if let y = guides.goal, let goal = page.goal {
+                mark(orbitText("Hedef", "Goal"), mint, at: y - StudyWeekGuides.room / 2 - 0.5, weight: .semibold)
+                mark(StudyWeekGuides.text(goal: goal), mint, at: y + StudyWeekGuides.room / 2 + 0.5)
             }
             Capsule().fill(page.days[selected].day == page.today ? ice : .white)
                 .frame(width: 28, height: 19)
@@ -384,7 +380,7 @@ private struct StudyWeekPlot: View {
             if let note {
                 Text(verbatim: note).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.66))
                     .multilineTextAlignment(.center).lineLimit(2).frame(width: days - 20)
-                    .position(x: days / 2, y: 48)
+                    .position(x: days / 2, y: 54)
             }
         }
         .frame(width: StudyWeekChart.size.width, height: StudyWeekChart.size.height)
