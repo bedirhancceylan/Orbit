@@ -75,6 +75,8 @@ final class TaskFocus {
             long from=Long.parseLong(card.get(KEY+"from","")),to=Long.parseLong(card.get(KEY+"to",""));
             if(from<0||to<=from||to-from>elapsed)return Stage.UNVERIFIED;
             var item=new TimeHistory.Entry(id+"/"+raw,from,to,"Odak");
+            // The file may be free in a moment. Until then nothing is known, and the time stays within reach.
+            if(clock.history.blocked()){afterRetry=intent;restored=item;return Stage.UNVERIFIED;}
             if(!clock.history.verifiable(id,item,elapsed))return Stage.UNVERIFIED;
             if(clock.history.stored(item.id())!=null)return intent;
             afterRetry=intent;restored=item;
