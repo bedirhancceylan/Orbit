@@ -11,6 +11,8 @@ struct ShellStyle {
     var input:Color {.rgb(dark ? CardLook.ground:0xffffff)}
     /// A button, the plate of a choice and a row under the pointer. One step above a panel.
     var control:Color {.rgb(dark ? CardLook.active:0xe4e9f1)}
+    /// The plate under the open page of the side list. In the light it is white, like the one of the choices on a card.
+    var plate:Color {dark ? control:panel}
     var text:Color {.rgb(dark ? CardLook.text:0x151920)}
     var muted:Color {.rgb(dark ? CardLook.quiet:0x505969)}
     var accent:Color {.rgb(dark ? CardLook.accent:0x096b58)}

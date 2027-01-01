@@ -67,6 +67,8 @@ final class ShellTests:XCTestCase {
             }
             let button=try contrast(style.onAccent,style.accent)
             XCTAssertGreaterThan(button,4.5)
+            let plate=try contrast(style.plate,style.sidebar)
+            XCTAssertGreaterThan(plate,1.15,"The open page has to stand out in the side list")
         }
     }
 

@@ -477,8 +477,8 @@ private struct CatalogTabButton:View {
                 Spacer(minLength:0)
             }.padding(.horizontal,8).padding(.vertical,4).frame(minHeight:32).contentShape(Rectangle())
             .background {
-                if selected {shape.fill(style.control).matchedGeometryEffect(id:"plate",in:plates)}
-                else if over {shape.fill(style.control.opacity(0.5))}
+                if selected {shape.fill(style.plate).matchedGeometryEffect(id:"plate",in:plates)}
+                else if over {shape.fill(style.plate.opacity(0.5))}
             }
         }.buttonStyle(CardPress()).onHover {over=$0}
             .animation(CardLook.motion(.press,reduced:reduced),value:over)
