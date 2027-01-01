@@ -26,7 +26,7 @@ struct WorkTypingField: View {
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)
-        .background(WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight))
+        .workPlate()
         .overlay { CardLook.corner(WidgetSize.buttonHeight).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         .widgetInput().textEntry()
     }
@@ -56,7 +56,7 @@ struct WorkTypingHint: View {
     var body: some View {
         Text(verbatim: text).font(.system(size: 13, weight: .medium)).foregroundStyle(failed ? WorkInk.ember : WorkInk.gray)
             .lineLimit(2).multilineTextAlignment(.leading).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(WorkInk.plate, in: CardLook.corner(36))
+            .workPlate(height: 36)
     }
 }
 

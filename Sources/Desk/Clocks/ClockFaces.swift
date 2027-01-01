@@ -188,21 +188,25 @@ struct ClockFigure:View {
         guard dial else {return 64}
         return seconds && twelveHour ? 30:seconds || twelveHour ? 38:44
     }
-    /// 10:46:05 is 10:46 and 05.
-    nonisolated static func parts(_ digits:String)->(main:String,seconds:String?) {
-        let groups=digits.split(separator:":").map(String.init)
-        return (groups.prefix(2).joined(separator:":"),groups.count>2 ? groups[2]:nil)
-    }
     var body:some View {
-        let reading=ClockDigits(text),parts=Self.parts(reading.digits)
+        let reading=ClockDigits(text),groups=reading.digits.split(separator:":").map(String.init)
         HStack(alignment:.firstTextBaseline,spacing:4) {
             if let before=reading.before {small(before)}
-            RollingDigits(text:parts.main,height:size,down:false,still:!moving)
-                .font(.system(size:size,weight:.medium)).tracking(-size*0.02)
-            if let seconds=parts.seconds {small(seconds)}
+            HStack(alignment:.firstTextBaseline,spacing:0) {
+                digits(groups.first ?? text)
+                if groups.count>1 {
+                    // A font lifts the colon to the middle of the digits only inside one text.
+                    Text(verbatim:":").offset(y:-size*0.09)
+                    digits(groups[1])
+                }
+            }.font(.system(size:size,weight:.medium)).tracking(-size*0.02)
+            if groups.count>2 {small(groups[2])}
             if let after=reading.after {small(after)}
         }.monospacedDigit().lineLimit(1).fixedSize().foregroundStyle(ClockInk.white).frame(height:size)
             .accessibilityElement(children:.ignore).accessibilityLabel(text)
+    }
+    private func digits(_ text:String)->some View {
+        RollingDigits(text:text,height:size,down:false,still:!moving)
     }
     private func small(_ text:String)->some View {
         Text(text).font(.system(size:size>60 ? 24:size>30 ? 17:15,weight:.medium)).foregroundStyle(ClockInk.gray)
@@ -213,6 +217,9 @@ struct ClockFigure:View {
 struct ClockDayLine:View,Animatable {
     var fraction:Double
     var run=1.0
+    /// Over a picture both parts are white.
+    var ground=ClockInk.track
+    var passed=ClockInk.gray
     var animatableData:AnimatablePair<Double,Double> {
         get {.init(fraction,run)}
         set {(fraction,run)=(newValue.first,newValue.second)}
@@ -225,8 +232,8 @@ struct ClockDayLine:View,Animatable {
     var body:some View {
         GeometryReader {room in
             let x=Self.place(fraction,run:run,in:room.size.width),middle=room.size.height/2
-            Capsule().fill(ClockInk.track).frame(height:4).position(x:room.size.width/2,y:middle)
-            Capsule().fill(ClockInk.gray).frame(width:x,height:4).position(x:x/2,y:middle)
+            Capsule().fill(ground).frame(height:4).position(x:room.size.width/2,y:middle)
+            Capsule().fill(passed).frame(width:x,height:4).position(x:x/2,y:middle)
             NowMark(value:middle,color:ClockInk.mint).position(x:x,y:middle)
         }.frame(height:12).accessibilityHidden(true)
     }
@@ -279,7 +286,7 @@ struct DialArms:View,Animatable {
     }
     var body:some View {
         if moving && run>=1 {
-            ClockHands(now:now)
+            ClockHands(now:now).transition(.identity)
         } else {
             // On their way they aim at this very moment, so the layers that follow go on from the same place.
             // Without the seconds the minute hand waits for the next minute.
@@ -288,7 +295,7 @@ struct DialArms:View,Animatable {
                 arm(.hour,shown,C.white,0)
                 arm(.minute,shown,C.white,1)
                 if seconds {arm(.second,shown,C.mint,2)}
-            }
+            }.transition(.identity)
         }
     }
     private func arm(_ hand:ClockHand,_ time:Double,_ color:Color,_ index:Int)->some View {
@@ -357,10 +364,11 @@ struct FlapTurn:View,Animatable {
         ZStack {
             half(new,top:true,shade.upper)
             half(fall<1 ? before:new,top:false,shade.lower)
+            // The flap is there from its first moment to its last. It never fades.
             if fall<0.5 {
-                half(before,top:true,0.3*fall).rotation3DEffect(.degrees(-180*fall),axis:(x:1,y:0,z:0),perspective:0.5)
+                half(before,top:true,0.3*fall).rotation3DEffect(.degrees(-180*fall),axis:(x:1,y:0,z:0),perspective:0.5).transition(.identity)
             } else if fall<1 {
-                half(new,top:false,0.3*(1-fall)).rotation3DEffect(.degrees(180*(1-fall)),axis:(x:1,y:0,z:0),perspective:0.5)
+                half(new,top:false,0.3*(1-fall)).rotation3DEffect(.degrees(180*(1-fall)),axis:(x:1,y:0,z:0),perspective:0.5).transition(.identity)
             }
             Rectangle().fill(.black.opacity(0.86)).frame(height:1.5)
         }
@@ -371,7 +379,7 @@ struct FlapTurn:View,Animatable {
         return ZStack {
             plate.fill(Color.rgb(top ? 0x26282c:CardLook.track))
             Text(text).font(.system(size:compact ? 62:84,weight:.medium))
-                .tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(ink)
+                .tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(ink).contentTransition(.identity)
             plate.fill(.black.opacity(shade))
         }.mask {Rectangle().frame(height:ClockFlap.height/2).offset(y:(top ? -1:1)*ClockFlap.height/4)}
     }

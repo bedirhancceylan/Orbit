@@ -86,30 +86,40 @@ final class Ink {
         d.setColor(Color.WHITE);d.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));d.draw(new Line2D.Float(0,10,0,-42));
         d.setColor(CardLook.ACCENT);d.fillOval(-5,-5,10,10);d.dispose();
     }
+    /** Where the record turns, how large it is and how large the label on it is. */
+    static final int DISC_X=76,DISC_Y=92,DISC=56,LABEL_R=26;
+    /** The muted red of the record, of the head of its arm and of what has been played. */
+    static final Color RED=new Color(0xc4574e);
     /** The round label of a record and the dark part of it. They are filled and nothing is cut out with them,
      * because the edge of a clip is never smooth. */
-    private static final Ellipse2D LABEL=new Ellipse2D.Double(-28,-28,56,56);
-    private static final Area SHADE=new Area(new Arc2D.Double(-29,-2,69,54,0,180,Arc2D.PIE));
+    private static final Ellipse2D LABEL=circle(LABEL_R);
+    private static final Area SHADE=new Area(new Arc2D.Double(-27,-2,64,50,0,180,Arc2D.PIE));
     static{SHADE.intersect(new Area(LABEL));}
-    static void vinyl(Graphics2D g,BufferedImage cover,double angle){
-        Graphics2D v=(Graphics2D)g.create();v.translate(74,88);v.rotate(angle);
-        v.setColor(new Color(0x151619));v.fillOval(-61,-61,122,122);
-        for(int r=29;r<=61;r+=2){
-            v.setPaint(new GradientPaint(-r,-r,new Color(0x5c5e66),r,r,new Color(0x171719)));
-            v.drawOval(-r,-r,r*2,r*2);
-        }
+    private static Ellipse2D circle(double r){return new Ellipse2D.Double(-r,-r,2*r,2*r);}
+    /** The light on the record stays where the lamp is, only the label turns. Less than fully open it is turning over. */
+    static void vinyl(Graphics2D g,BufferedImage cover,double angle,double open){
+        Graphics2D v=(Graphics2D)g.create();v.translate(DISC_X,DISC_Y);
+        v.setColor(new Color(0x17181b));v.fill(circle(DISC));
+        v.setColor(new Color(0x2b2d32));v.setStroke(new BasicStroke(.8f));
+        for(double r=LABEL_R+3;r<DISC-.5;r+=2.5)v.draw(circle(r));
+        v.setColor(new Color(255,255,255,7));
+        for(int i=0;i<6;i++)for(int at:new int[]{45,225})v.fill(new Arc2D.Double(-DISC,-DISC,2*DISC,2*DISC,at-27+4*i,54-8*i,Arc2D.PIE));
+        v.scale(Math.max(.02,open),1);v.rotate(angle);
         if(cover!=null){v.setPaint(new TexturePaint(cover,LABEL.getBounds2D()));v.fill(LABEL);}
-        else {
-            v.setPaint(new GradientPaint(0,-26,new Color(0xffbd82),0,24,new Color(0xc52019)));
-            v.fill(LABEL);v.setColor(new Color(0xffebbb));v.fillOval(-10,-22,12,12);
+        else{
+            v.setColor(RED);v.fill(LABEL);v.setColor(new Color(0xffebbb));v.fill(new Ellipse2D.Double(-10,-20,11,11));
             v.setColor(new Color(0x7e231b));v.fill(SHADE);
         }
-        v.setColor(black);v.fillOval(-3,-3,6,6);v.dispose();
-        Graphics2D arm=(Graphics2D)g.create();
-        arm.setColor(new Color(0x84868a));arm.fillOval(123,23,16,16);
-        arm.setColor(new Color(0xd4d6dd));arm.setStroke(new BasicStroke(3));
-        arm.drawLine(131,31,131,90);arm.drawLine(131,90,110,117);
-        arm.setColor(new Color(0xeb6159));arm.setStroke(new BasicStroke(7));arm.drawLine(112,115,105,124);arm.dispose();
+        v.setColor(black);v.fill(circle(3));v.dispose();
+    }
+    /** The angle of the arm. It follows the song from the first groove to the last one and lies beside the record
+     * while nothing plays. */
+    static double arm(boolean playing,double share){return playing?92+17*Math.max(0,Math.min(1,share)):81;}
+    static void arm(Graphics2D g,double degrees){
+        Graphics2D arm=(Graphics2D)g.create();arm.translate(130,28);arm.rotate(Math.toRadians(degrees));
+        arm.setColor(new Color(0x84868a));arm.fill(circle(8));
+        arm.setColor(new Color(0xd4d6dd));arm.setStroke(new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));arm.draw(new Line2D.Double(0,0,62,0));
+        arm.setColor(RED);arm.fill(new RoundRectangle2D.Double(60,-3.5,13,7,4,4));arm.dispose();
     }
     static Icon notebook(int i){
         return new Icon(){

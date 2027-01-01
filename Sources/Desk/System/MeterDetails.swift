@@ -95,7 +95,7 @@ struct SensorTool: View {
             case .cameraMic: SensorPrivacyFace(privacy: data.privacy ?? .init())
             case .disks: SensorStorage(data: data, compact: false)
             case .ports: SensorDevices(data: data, compact: false, refresh: refresh)
-            case .timeMachine: SensorBackup(backup: data.backup ?? .init())
+            case .timeMachine: BackupCard(backup: data.backup ?? .init())
             case .appTime: SensorUsageFace(day: CardSamples.usage, tracking: true)
             case .speedTest: SensorSpeedFace(state: .complete(CardSamples.speed, data.measuredAt ?? .now))
             case .audio: SensorAudioPreview()

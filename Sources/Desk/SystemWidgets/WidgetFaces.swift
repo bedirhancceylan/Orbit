@@ -98,6 +98,24 @@ private struct RingShare: View {
     }
 }
 
+/// A plain bar. Its end travels to the next value.
+private struct PlainBar: View {
+    let share: Double
+    var tone = WidgetTone.data
+    var height: CGFloat = 4
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var part: Double { min(1, max(0, share)) }
+    var body: some View {
+        RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(WidgetTone.track).frame(height: height).overlay(alignment: .leading) {
+            GeometryReader { room in
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(tone)
+                    .frame(width: part > 0 ? max(height, room.size.width * part) : 0)
+                    .widgetAccentable().animation(WidgetInk.motion(reduced: reduced), value: part)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
 /// Gives Orbit an order. A button reaches only an Orbit that runs. While it is
 /// closed the same place is a link that opens it with the order.
 private struct OrderButton<Intent: AppIntent, Label: View>: View {
@@ -301,6 +319,7 @@ struct NovaWidgetFace: View {
     let feed: WidgetFeed
     let now: Date
     let space: WidgetSpace
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(spacing: 20) {
@@ -314,25 +333,33 @@ struct NovaWidgetFace: View {
             if let ends = session.ends {
                 clock(Text(timerInterval: now...max(now, ends), countsDown: true))
                 Spacer(minLength: 4)
-                // macOS itself moves the time and this bar while the session runs.
+                // macOS itself moves the time and this bar while the session runs. Its own height differs from place to place.
                 ProgressView(timerInterval: ends.addingTimeInterval(-max(1, session.total))...ends, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                    .tint(Color.rgb(WidgetTone.accent.hex)).widgetAccentable().padding(.bottom, 8)
+                    .tint(Color.rgb(WidgetTone.accent.hex)).widgetAccentable().frame(height: 6).padding(.bottom, 8)
                 MainButton(title: orbitText("Duraklat", "Pause"), symbol: "pause.fill", order: .pause, intent: HoldNovaIntent(paused: false))
             } else {
                 clock(Text(verbatim: String(format: "%d:%02d", Int(session.left) / 60, Int(session.left) % 60)))
                 Spacer(minLength: 4)
-                ProgressView(value: min(1, max(0, session.left / max(1, session.total)))).tint(Color.rgb(WidgetTone.data.hex)).padding(.bottom, 8)
+                PlainBar(share: session.left / max(1, session.total), height: 6).padding(.bottom, 8)
                 if session.check == true { MainButton(title: orbitText("Kontrol et", "Check again"), symbol: "calendar", order: .resume, intent: HoldNovaIntent(paused: true)) }
                 else { MainButton(title: orbitText("Sürdür", "Resume"), symbol: "play.fill", order: .resume, intent: HoldNovaIntent(paused: true)) }
             }
         } else {
             Text(verbatim: "Nova").widgetText(.label).frame(height: 16)
             WidgetFigure(OrbitFormat.current.minutes(feed.minutes)).invalidatableContent()
-            if feed.session == nil, let ready = feed.ready { TopicName(topic: ready, role: .note) }
-            else { Text(verbatim: feed.session == nil ? orbitText("Odaklan", "Focus time") : orbitText("Tamamlandı", "Finished")).widgetText(.note) }
+            if feed.session != nil { finished }
+            else if let ready = feed.ready { TopicName(topic: ready, role: .note) }
+            else { Text(verbatim: orbitText("Odaklan", "Focus time")).widgetText(.note) }
             Spacer(minLength: 4)
             MainButton(title: orbitText("Başlat", "Start"), symbol: "play.fill", order: .start(nil), intent: StartNovaIntent(nil))
         }
+    }
+    /// Comes once, in the picture that ends a session.
+    private var finished: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(WidgetTone.accent)
+            Text(verbatim: orbitText("Tamamlandı", "Finished")).widgetText(.note, .accent)
+        }.widgetAccentable().transition(reduced ? AnyTransition.opacity : AnyTransition.scale(scale: 0.96).combined(with: .opacity))
     }
     /// The time that is left. It looks pale from a click until Orbit has answered.
     private func clock(_ text: Text) -> some View {
@@ -399,7 +426,7 @@ struct TasksWidgetFace: View {
     private var single: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 4) {
-                WidgetFigure([.init(words: "\(done)", number: true), .init(words: " / \(feed.tasks.count)", number: false)]).invalidatableContent()
+                WidgetFigure([.init(words: "\(done)", number: true), .init(words: " / \(feed.tasks.count)", number: false)])
                 Spacer(minLength: 4)
                 RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true).padding(.top, 3)
             }
@@ -449,24 +476,6 @@ struct TasksWidgetFace: View {
 }
 
 // MARK: AI limits
-
-/// A plain bar. Its end travels to the next value.
-private struct PlainBar: View {
-    let share: Double
-    var tone = WidgetTone.data
-    var height: CGFloat = 4
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private var part: Double { min(1, max(0, share)) }
-    var body: some View {
-        RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(WidgetTone.track).frame(height: height).overlay(alignment: .leading) {
-            GeometryReader { room in
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(tone)
-                    .frame(width: part > 0 ? max(height, room.size.width * part) : 0)
-                    .widgetAccentable().animation(WidgetInk.motion(reduced: reduced), value: part)
-            }
-        }.accessibilityHidden(true)
-    }
-}
 
 struct LimitsWidgetFace: View {
     let feed: WidgetFeed
@@ -635,24 +644,41 @@ struct DayWidgetFace: View {
         let start = calendar.startOfDay(for: now), end = calendar.date(byAdding: .day, value: 1, to: start) ?? start + 86400
         let share = now.timeIntervalSince(start) / end.timeIntervalSince(start), left = Int(end.timeIntervalSince(now)) / 60, format = OrbitFormat.current
         return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(verbatim: format.date(now, zone: zone, template: "EEEE")).font(.system(size: 14, weight: .semibold))
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: format.date(now, zone: zone, template: "EEEE")).widgetText(.title)
                 Spacer(minLength: 4)
-                Text(verbatim: format.date(now, zone: zone, template: "d MMM")).font(.system(size: 12, weight: .medium))
-            }.lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: format.date(now, zone: zone, template: "d MMM")).widgetText(.label, .text)
+            }
             Spacer(minLength: 0)
             // One line below the animals, on the dark end of the scene.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 WidgetFigure(format.percent((share * 100).rounded(.down)), role: space == .large ? .hero : .figure, unit: .text).layoutPriority(1)
                 Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left"))
-                    .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    .widgetText(space == .large ? .label : .note, .text, minimum: 0.7).contentTransition(.opacity)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            Capsule().fill(.white.opacity(0.28)).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { room in Capsule().fill(.white).frame(width: max(3, room.size.width * share)) }
-            }.padding(.top, 5)
+            DayLine(share: share)
         }
-        .foregroundStyle(.white).widgetInset().accessibilityElement(children: .combine).accessibilityHint(DayWidgetScene.light(now, calendar).description(english: format.english))
+        // The line keeps the distance, the dot on it reaches four points below.
+        .padding(.horizontal, WidgetInk.inset).padding(.top, WidgetInk.inset - 3).padding(.bottom, WidgetInk.inset - 4)
+        .accessibilityElement(children: .combine).accessibilityHint(DayWidgetScene.light(now, calendar).description(english: format.english))
+    }
+}
+
+/// The day from midnight to midnight. The dot says "now", as in every chart of Orbit, and travels with each picture.
+private struct DayLine: View {
+    let share: Double
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        GeometryReader { room in
+            let place = room.size.width * min(1, max(0, share))
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.28)).frame(height: 3)
+                Capsule().fill(WidgetTone.text).frame(width: max(3, place), height: 3)
+                Circle().fill(WidgetTone.accent).frame(width: 8, height: 8).widgetAccentable()
+                    .offset(x: min(max(0, place - 4), max(0, room.size.width - 8)))
+            }.animation(WidgetInk.motion(reduced: reduced), value: share)
+        }.frame(height: 8)
     }
 }
 

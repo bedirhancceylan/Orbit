@@ -14,7 +14,7 @@ struct NetworkColors {
     var upMark: Color { p.lilac }
     var text: Color { p.text }
     var secondary: Color { p.sub }
-    var background: Color { InkColor.hex(light ? 0xF5F6F8 : CardLook.ground) }
+    var background: Color { InkColor.hex(light ? CardLook.Light.ground : CardLook.ground) }
     func trace(mirrored: Bool, apart: Bool) -> NetworkTraceLayers.Look {
         .init(down: NSColor(down), up: NSColor(up), upMark: NSColor(upMark), idle: NSColor(secondary).withAlphaComponent(0.7),
               core: NSColor(background), ink: NSColor(text), mirrored: mirrored, apart: apart)
@@ -113,9 +113,10 @@ struct NetworkTrafficFace: View {
 
     var body: some View {
         let pair = NetworkRatePair(frame.last, bits: bits)
-        Group {
+        // Around the button, which comes and goes with the history. A card that is seen again does not arrive a second time.
+        Arriving(ready: frame.status != .warming) { run in
             if interactive && frame.hasHistory {
-                Button { showing.toggle() } label: { content(pair).contentShape(Rectangle()) }
+                Button { showing.toggle() } label: { content(pair, run).contentShape(Rectangle()) }
                     .buttonStyle(CardPress())
                     .help(Self.hint(shown, bits: bits))
                     .accessibilityLabel(label(pair))
@@ -125,33 +126,31 @@ struct NetworkTrafficFace: View {
                     }
                     .onDisappear { showing = false }
             } else {
-                content(pair).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
+                content(pair, run).accessibilityElement(children: .ignore).accessibilityLabel(label(pair))
             }
         }.frame(width: WidgetSize.width, height: WidgetSize.wide.height)
             .background(style == .ink || solid ? colors.background : Color.clear)
     }
 
-    private func content(_ pair: NetworkRatePair) -> some View {
-        Arriving(ready: frame.status != .warming) { run in
-            VStack(spacing: 0) {
-                if let last = frame.last {
-                    HStack(alignment: .top, spacing: 8) {
-                        column(pair, last.down, incoming: true, run)
-                        column(pair, last.up, incoming: false, run)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(orbitText("Ağ", "Network")).cardText(.label, colors.secondary)
-                        Text(state).cardText(.title, colors.text).frame(height: 28)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
+    private func content(_ pair: NetworkRatePair, _ run: Double) -> some View {
+        VStack(spacing: 0) {
+            if let last = frame.last {
+                HStack(alignment: .top, spacing: 8) {
+                    column(pair, last.down, incoming: true, run)
+                    column(pair, last.up, incoming: false, run)
                 }
-                Spacer(minLength: 0)
-                if frame.hasHistory {
-                    NetworkTraceView(shown: shown, colors: colors, mirrored: true, moving: interactive && !reduced, grown: run > 0)
-                        .frame(height: Self.graph).accessibilityHidden(true)
-                }
-            }.cardInset()
-        }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(orbitText("Ağ", "Network")).cardText(.label, colors.secondary)
+                    Text(state).cardText(.title, colors.text).frame(height: 28)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 0)
+            if frame.hasHistory {
+                NetworkTraceView(shown: shown, colors: colors, mirrored: true, moving: interactive && !reduced, grown: run > 0)
+                    .frame(height: Self.graph).accessibilityHidden(true)
+            }
+        }.cardInset()
     }
 
     private func column(_ pair: NetworkRatePair, _ value: Double, incoming: Bool, _ run: Double) -> some View {

@@ -91,6 +91,8 @@ final class DeskPanel: NSPanel {
     var canFit = true
     private var shade: NSPanel?
     private var shadeKey = ""
+    /// While the card is held or comes down.
+    var lift: LiftShadow?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     /// Keyboard navigation of macOS. A test sets its own.
@@ -99,9 +101,19 @@ final class DeskPanel: NSPanel {
     /// so the other app gets them as soon as Orbit is not active any more. A test sets its own.
     static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
     static var release:@MainActor ()->Void = {NSApp.deactivate()}
-    @discardableResult static func returnKeys()->Bool {
-        guard DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) else{return false}
-        release()
+    /// Brings another app forward again. A test sets its own.
+    static var back:@MainActor (Int32)->Void = {DeskQuestion.giveBack(to:$0)}
+    /// The app that was in front when somebody pressed a card or a card got the keys. The window of a question can bring
+    /// Orbit itself forward. Then no other app is in front that could take the keys, and only this one tells the way back.
+    private static var former:Int32?
+    private static func remember() {
+        if let app=front(),DeskKeys.returns(front:app,own:ProcessInfo.processInfo.processIdentifier) {former=app}
+    }
+    @discardableResult static func returnKeys(to former:Int32?=nil)->Bool {
+        let own=ProcessInfo.processInfo.processIdentifier
+        if DeskKeys.returns(front:front(),own:own) {release();return true}
+        guard let former,DeskKeys.returns(front:former,own:own) else{return false}
+        back(former)
         return true
     }
     /// A drag takes the keys, so Esc can end it. Afterwards they go back to where they were.
@@ -111,6 +123,10 @@ final class DeskPanel: NSPanel {
     private var lent=false
     /// What had the focus then. AppKit offers the first chart of a card the focus by itself.
     private weak var offered:NSResponder?
+    /// Something on the card itself has asked for them, a line to type in or a list with arrows.
+    private var claimed=false
+    /// Counts what opens on the card. Whoever still waits for the one before to close stops.
+    private var openings=0
     /// The popover of the card that is open.
     private weak var popover:NSPopover?
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
@@ -321,12 +337,15 @@ final class DeskPanel: NSPanel {
         #else
         let rect=target
         #endif
-        if frame != rect {setFrame(rect,display:true)}
+        let before=frame
+        if before != rect {setFrame(rect,display:true)}
         updateShadow()
+        if before.size != rect.size {grow(from:before)}
     }
     func dragLevel(_ value:NSWindow.Level) {
         level=value
         shade?.level=value
+        lift?.level(value)
     }
     func refreshDragMap() {groupMove?.refresh(reproject:true)}
     private func resetDrag(commit:Bool=false) {
@@ -379,6 +398,7 @@ final class DeskPanel: NSPanel {
     }
     @discardableResult private func bringKeys(asked:Bool)->Bool {
         guard DeskKeys.take(navigation:Self.navigation(),asked:asked,key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return false}
+        Self.remember()
         makeKey()
         return true
     }
@@ -387,13 +407,16 @@ final class DeskPanel: NSPanel {
     static func askForKeys() {
         guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
         pressed?.opens()
+        pressed?.claimed=true
     }
     /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too. A
     /// question waits for an answer, so it always gets the keys.
     @discardableResult private func opens(question:Bool=false)->Bool {
+        openings += 1
+        DeskQuestion.lookAway()
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
-        if !isKeyWindow {lent=false}
+        if !isKeyWindow {lent=false;claimed=false}
         guard question || !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
         lent=true
         offered=firstResponder
@@ -401,15 +424,22 @@ final class DeskPanel: NSPanel {
     }
     /// The card is the key window again once what lay above it has closed. What a choice there opened next, like a text,
     /// has its turn first.
-    @objc private func openedClosed() {
-        guard lent else{return}
+    @objc private func openedClosed() {look(openings,until:ProcessInfo.processInfo.systemUptime+2)}
+    /// AppKit tells that something has closed while its window still leaves, and nothing may tell when it has gone. So
+    /// this looks again until then.
+    private func look(_ opening:Int,until end:Double) {
+        guard lent,!Self.navigation() else{return}
         DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {[weak self] in
-            guard let self,lent else{return}
-            let focused=firstResponder !== self && firstResponder !== contentView && firstResponder !== offered
-            guard DeskKeys.spare(navigation:Self.navigation(),key:isKeyWindow,open:holdsOpen || NSApp.modalWindow != nil,
-                                 focused:focused,dragging:hasDrag) else{return}
-            lent=false
-            Self.returnKeys()
+            guard let self,lent,opening==openings else{return}
+            // SwiftUI gives a chart the focus by itself, and later than the card got the keys. Nobody has asked for that.
+            let focused=(typing || claimed) && firstResponder !== self && firstResponder !== contentView && firstResponder !== offered
+            // Without any key window of Orbit the letters would go nowhere.
+            let key=isKeyWindow || NSApp.keyWindow==nil && NSApp.isActive
+            if DeskKeys.spare(navigation:Self.navigation(),key:key,open:holdsOpen || NSApp.modalWindow != nil,
+                              focused:focused,dragging:hasDrag) {
+                lent=false
+                Self.returnKeys(to:Self.former)
+            } else if !focused,ProcessInfo.processInfo.systemUptime<end {look(opening,until:end)}
         }
     }
     private var holdsOpen:Bool {
@@ -570,6 +600,7 @@ final class DeskPanel: NSPanel {
             if let press {trackPress(press,event);return}
         case .leftMouseDown,.rightMouseDown,.otherMouseDown:
             Self.pressed=self
+            Self.remember()
             // Without keyboard navigation the keys stay in the app in front, unless the click is on a text or a place
             // that asks for them. The setting of macOS can change while Orbit runs.
             becomesKeyOnlyIfNeeded = !Self.navigation()
@@ -623,7 +654,8 @@ final class DeskPanel: NSPanel {
         let way=DeskKeys.escape(open:holdsOpen,typing:firstResponder is NSText,navigation:Self.navigation())
         guard way != .stays else{return}
         if firstResponder is NSText {makeFirstResponder(nil)}
-        if way == .goesBack {Self.returnKeys()}
+        // A question may have brought Orbit forward. An open window of Orbit is a reason of its own to be there.
+        if way == .goesBack {Self.returnKeys(to:DeskQuestion.windowsOpen ? nil:Self.former)}
     }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.

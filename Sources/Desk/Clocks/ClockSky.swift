@@ -251,36 +251,47 @@ extension ClockTile {
         let local=TimeZone.current
         let selectedDay=ClockMapDay(at:now,in:city.zone,relativeTo:local)
         let clock=time(now,zone:city.zone),light=daylight ? orbitText("gündüz","daytime"):orbitText("gece","night")
+        let spoken=[city.title,selectedDay.fullDate,clock,light].joined(separator:" · ")
         // The chosen city leads. This Mac and UTC stand below, because the Mac shows its own time anyway.
-        return VStack(alignment:.leading,spacing:0) {
-            HStack(alignment:.top,spacing:8) {
-                placeMenu(city)
+        return Arriving(ready:visible) {run in
+            VStack(alignment:.leading,spacing:0) {
+                HStack(alignment:.top,spacing:8) {
+                    placeMenu(city)
+                    Spacer(minLength:0)
+                    mapClock(clock,daylight:daylight,badge:selectedDay.badge).accessibilityElement(children:.ignore).accessibilityLabel(spoken)
+                }.frame(height:46,alignment:.top)
+                ClockEarth(sky:sky,place:city,accent:C.mint,run:run).frame(width:280,height:140)
+                    .background(C.plate,in:RoundedRectangle(cornerRadius:16,style:.continuous)).accessibilityHidden(true)
+                mapTowns(now,local,run).padding(.top,12)
                 Spacer(minLength:0)
-                VStack(alignment:.trailing,spacing:0) {
-                    HStack(spacing:7) {
-                        Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").font(.system(size:13,weight:.semibold)).foregroundStyle(daylight ? C.gold:C.violet)
-                        Text(clock).clockType(24,C.white,.bold,minimum:1)
-                    }.frame(height:30)
-                    Text(selectedDay.badge ?? "").clockType(12,C.ice,.medium).frame(height:14)
-                }.fixedSize().accessibilityElement(children:.ignore)
-                    .accessibilityLabel([city.title,selectedDay.fullDate,clock,light].joined(separator:" · "))
-            }.frame(height:46,alignment:.top)
-            ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.width/2)
-                .background(C.plate,in:RoundedRectangle(cornerRadius:15)).accessibilityHidden(true)
-            HStack(alignment:.top,spacing:2) {
-                ForEach([6,10,17],id:\.self) {i in
-                    let city=ClockPlace.places[i]
-                    let day=ClockMapDay(at:now,in:city.zone,relativeTo:local)
-                    VStack(spacing:1) {
-                        Text(city.title).clockType(13,C.gray,.medium).frame(height:17)
-                        Text(time(now,zone:city.zone)).clockType(18).frame(height:22)
-                        Text(day.badge ?? "").clockType(12,C.ice,.medium).frame(height:15)
-                    }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
-                        .accessibilityLabel(city.title+" · "+day.fullDate+" · "+time(now,zone:city.zone))
-                }
-            }.padding(.top,12)
-            Spacer(minLength:0)
-            Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).clockType(11,C.gray,.medium)
+                Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).cardText(.note,C.gray)
+            }
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal,CardLook.inset-WidgetSize.inset)
+    }
+    /// The minutes roll on. With another city every digit that differs does.
+    private func mapClock(_ clock:String,daylight:Bool,badge:String?)->some View {
+        VStack(alignment:.trailing,spacing:0) {
+            HStack(spacing:8) {
+                Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").font(.system(size:13,weight:.medium)).foregroundStyle(C.gray)
+                RollingDigits(text:clock,height:28,down:false,still:!moving).cardText(.figure,C.white,minimum:1)
+            }.frame(height:30)
+            Text(badge ?? "").cardText(.note,C.gray).frame(height:14)
+        }.fixedSize()
+    }
+    private func mapTowns(_ now:Date,_ local:TimeZone,_ run:Double)->some View {
+        HStack(alignment:.top,spacing:4) {
+            ForEach([6,10,17],id:\.self) {i in
+                let city=ClockPlace.places[i],clock=time(now,zone:city.zone)
+                let day=ClockMapDay(at:now,in:city.zone,relativeTo:local)
+                VStack(spacing:1) {
+                    Text(city.title).cardText(.label,C.gray).frame(height:17)
+                    Text(clock).cardText(.title,C.white).frame(height:22)
+                    Text(day.badge ?? "").cardText(.note,C.gray).frame(height:15)
+                }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
+                    .accessibilityLabel(city.title+" · "+day.fullDate+" · "+clock)
+                    .sourceArrival(run,[6:1,10:2,17:3][i] ?? 1,of:4)
+            }
         }
     }
 }
@@ -392,7 +403,11 @@ struct ClockMoonDisk: View, Animatable {
 struct ClockEarth: View {
     let sky: ClockSun
     let place: ClockPlace
+    /// The mark of the chosen city. The land itself is neither good nor bad.
     let accent: Color
+    /// Where the arrival of the card stands. The land appears from the west to the east.
+    var run = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     // Hand sketched continent outlines. The tile is a time display, not navigation data.
     static let land: [(Int,Int)] = {
@@ -455,7 +470,7 @@ struct ClockEarth: View {
                 if sky.elevation(Double(lat),Double(lon))>0 {dayDots.addEllipse(in:area)}
                 else {nightDots.addEllipse(in:area)}
             }
-            context.fill(dayDots,with:.color(accent))
+            context.fill(dayDots,with:.color(ClockInk.white.opacity(0.85)))
             context.fill(nightDots,with:.color(Color.rgb(0xa3add1).opacity(0.64)))
             let sun=xy(sky.declination/ClockSun.degree,sky.longitude)
             // Wrap the marker at the date line to keep both edge halves visible.
@@ -464,14 +479,16 @@ struct ClockEarth: View {
                 let disk=Path(ellipseIn:CGRect(x:c.x-5,y:c.y-5,width:10,height:10))
                 context.fill(disk,with:.color(.rgb(0xffcf75)))
                 context.stroke(disk,with:.color(.rgb(0x401905)),lineWidth:1)
-                let halo=Path(ellipseIn:CGRect(x:c.x-17,y:c.y-17,width:34,height:34))
-                context.fill(halo,with:.radialGradient(Gradient(colors:[Color.rgb(0xffcf75).opacity(0.5),.clear]),
-                                                        center:c,startRadius:1,endRadius:17))
             }
-            let location=xy(place.lat,place.lon)
-            let pin=Path(ellipseIn:CGRect(x:location.x-3.8,y:location.y-3.8,width:7.6,height:7.6))
-            context.stroke(pin,with:.color(.black),lineWidth:3)
-            context.fill(pin,with:.color(.rgb(0xff765b)))
-        }.clipShape(RoundedRectangle(cornerRadius: 15))
+        }
+        .mask(alignment:.leading) {Rectangle().scaleEffect(x:run,y:1,anchor:.leading)}
+        .overlay {
+            // With another city the mark travels there, also in the middle of its way.
+            GeometryReader {room in
+                NowMark(value:(90-place.lat)/180*room.size.height,color:accent)
+                    .position(x:(place.lon+180)/360*room.size.width,y:room.size.height/2)
+            }.opacity(run).animation(CardLook.travel(reduced:reduced),value:[place.lat,place.lon])
+        }
+        .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
     }
 }

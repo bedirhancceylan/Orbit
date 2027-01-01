@@ -22,7 +22,10 @@ struct Library:View {
     /// False for the moment in which a page comes, and the side from which it comes.
     @State private var settled=true
     @State private var origin=CGSize.zero
+    @State private var detail=CatalogDetail()
     @Namespace private var plates
+    /// The detail opens with a click. Return and Esc wait for nothing.
+    private var passage:Animation? {CatalogPage.keyed ? nil:CardLook.motion(.change,reduced:reduce)}
     private var motionAllowed:Bool {
         exposed && appVisible && !reduce && !desk.isDesktopIdle && desk.opening==nil &&
         desk.editing==nil && desk.placement==nil && desk.catalogPlan==nil &&
@@ -79,7 +82,7 @@ struct Library:View {
                 VStack(spacing:0){
                     toolbar(mini, width:width, offer:desk.catalogOffer)
                     if desk.failure != nil {LayoutNotice(desk:desk).padding(.horizontal,16)}
-                    else if let note=desk.message {banner(note).transition(AnyTransition.offset(y:-8).combined(with:.opacity))}
+                    else if let note=desk.message {banner(note)}
                     browser(width:min(width-44,664))
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
                     .animation(CardLook.motion(.arrive,reduced:reduce),value:desk.message==nil)
@@ -99,15 +102,15 @@ struct Library:View {
             .overlay {
                 if let tile=desk.editing,tile.isPreview {
                     style.scrim.onTapGesture {desk.editing=nil}
-                    CatalogPreview(desk:desk,tile:tile,available:proxy.size).id(tile.id)
+                    CatalogPreview(desk:desk,tile:tile,available:proxy.size) {detail.sent=true}.id(tile.id)
                         .clipShape(RoundedRectangle(cornerRadius:24,style:.continuous))
                         .overlay(RoundedRectangle(cornerRadius:24,style:.continuous).strokeBorder(style.edge))
                         .shadow(color:.black.opacity(0.22),radius:24,y:9)
-                        .transition(reduce ? .identity:.opacity.combined(with:.scale(scale:0.96)))
+                        .transition(CatalogPassage(detail:detail))
                         .accessibilityAddTraits(.isModal)
                 }
             }
-            .animation(CatalogPage.keyed ? nil:CardLook.motion(.change,reduced:reduce),value:desk.editing?.id)
+            .animation(passage,value:desk.editing?.id)
             .sheet(item:$desk.catalogPlan) {plan in CatalogConfirmation(desk:desk,plan:plan)}
             .alert(orbitText("Kart bu profilde görünmüyor","Card is hidden in this profile"),
                    isPresented:Binding(get:{desk.hiddenCardID != nil},set:{if !$0 {desk.hiddenCardID=nil}}),
@@ -129,7 +132,7 @@ struct Library:View {
         .onChange(of:desk.searchRequest){_,_ in if desk.editing==nil && !desk.hubIsVisible {searching=true}}
         .onChange(of:desk.query){_,_ in index = -1}
         .onChange(of:desk.editing?.id) {_,id in
-            if id != nil {focusBeforePreview=searching;searching=false}
+            if id != nil {detail.sent=false;focusBeforePreview=searching;searching=false}
             else if focusBeforePreview {searching=true;focusBeforePreview=false}
         }
         .onChange(of:section){_,_ in index = -1}
@@ -282,6 +285,7 @@ struct Library:View {
                 .buttonStyle(ShellButton(.icon)).accessibilityLabel(orbitText("Kapat","Close"))
         }.padding(.leading,12).padding(.trailing,4).padding(.vertical,4)
             .background(style.panel,in:RoundedRectangle(cornerRadius:12,style:.continuous)).padding(.horizontal,16)
+            .transition(AnyTransition.offset(y:-8).combined(with:.opacity))
     }
     private func browser(width:CGFloat)->some View {
         let list=choices
@@ -418,7 +422,10 @@ struct Library:View {
 /// A category of the overview opens to the right, where its arrow points.
 enum CatalogPage {
     /// What a key does is there at once.
-    @MainActor static var keyed:Bool {NSApp?.currentEvent?.type == .keyDown}
+    @MainActor static var keyed:Bool {
+        let event=NSApp?.currentEvent?.type
+        return event == .keyDown || event == .keyUp
+    }
 
     static func place(_ tab:OrbitTab,collection:Bool)->Int {
         if collection {return 0}
@@ -429,6 +436,19 @@ enum CatalogPage {
         opens ? CGSize(width:PagePassage.room,height:0):CGSize(width:0,height:to<from ? -PagePassage.room:PagePassage.room)
     }
     static func row(from:Int,to:Int)->CGSize {CGSize(width:to<from ? -PagePassage.room:PagePassage.room,height:0)}
+}
+
+/// Whether the card of the open detail went to the desktop.
+final class CatalogDetail {var sent=false}
+
+/// The detail grows a little as it comes and shrinks as it goes. When its card went to the desktop, it rises instead.
+/// What leaves keeps its last picture, so it asks only when it moves.
+struct CatalogPassage:Transition {
+    let detail:CatalogDetail
+    func body(content:Content,phase:TransitionPhase)->some View {
+        let rises=phase.value>0 && detail.sent
+        return content.scaleEffect(phase.isIdentity || rises ? 1:0.96).offset(y:rises ? -24:0).opacity(phase.isIdentity ? 1:0)
+    }
 }
 
 /// One line of the side list. The plate belongs to the whole list and lies under the open page.
@@ -446,7 +466,7 @@ private struct CatalogTabButton:View {
         Button(action:open) {
             HStack(spacing:8){
                 Image(systemName:icon).font(.system(size:14,weight:.medium)).frame(width:20)
-                    .foregroundStyle(selected ? style.accent:style.muted)
+                    .foregroundStyle(selected ? style.accent:style.muted).accessibilityHidden(true)
                 Text(name).font(ShellStyle.action).foregroundStyle(selected || over ? style.text:style.muted)
                     .lineLimit(2).minimumScaleFactor(0.9)
                 Spacer(minLength:0)

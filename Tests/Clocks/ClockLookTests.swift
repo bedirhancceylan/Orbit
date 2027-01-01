@@ -30,12 +30,8 @@ final class ClockLookTests: XCTestCase {
         XCTAssertEqual(ClockDayLine.place(1.03, run: 1, in: 140), 136)
     }
 
-    func testTheSecondsAreTheSmallPartOfTheTime() {
-        XCTAssertEqual(ClockFigure.parts("10:46:05").main, "10:46")
-        XCTAssertEqual(ClockFigure.parts("10:46:05").seconds, "05")
-        XCTAssertEqual(ClockFigure.parts("9:59").main, "9:59")
-        XCTAssertNil(ClockFigure.parts("9:59").seconds)
-        // What stands beside the time takes room from it.
+    /// What stands beside the time takes room from it.
+    func testTheTimeIsAsLargeAsItsFormatAllows() {
         XCTAssertGreaterThan(ClockFigure.size(dial: true, seconds: false, twelveHour: false), ClockFigure.size(dial: true, seconds: true, twelveHour: false))
         XCTAssertGreaterThan(ClockFigure.size(dial: true, seconds: true, twelveHour: false), ClockFigure.size(dial: true, seconds: true, twelveHour: true))
         XCTAssertGreaterThan(ClockFigure.size(dial: false, seconds: true, twelveHour: true), ClockFigure.size(dial: true, seconds: false, twelveHour: false))
@@ -88,5 +84,20 @@ final class ClockLookTests: XCTestCase {
         // A spring may shoot over its goal.
         XCTAssertEqual(ClockDayArc.share(1.02, run: 1), 1)
         XCTAssertEqual(ClockDayArc.share(-0.02, run: 1), 0)
+    }
+
+    // MARK: World
+
+    /// One scale for all towns: the mark of a town that is three hours ahead stands an eighth of the line further.
+    func testTheTownsShareOneScale() throws {
+        let zones = try ["Europe/London", "Europe/Istanbul", "America/New_York"].map { try XCTUnwrap(TimeZone(identifier: $0)) }
+        let noon = Date(timeIntervalSince1970: 1_798_804_800) // 1 January 2027, 12:00 in London
+        let places = zones.map { ClockZones.passed(noon + 59, in: $0) }
+        XCTAssertEqual(places[0], 0.5, accuracy: 1e-9, "Seconds do not move the mark")
+        XCTAssertEqual(places[1] - places[0], 3.0 / 24, accuracy: 1e-9)
+        XCTAssertEqual(places[0] - places[2], 5.0 / 24, accuracy: 1e-9)
+        // The night in which the clocks go forward has 23 hours. Noon is the eleventh of them.
+        let short = Date(timeIntervalSince1970: 1_806_231_600) // 28 March 2027, 11:00 GMT
+        XCTAssertEqual(ClockZones.passed(short, in: zones[0]), 11.0 / 23, accuracy: 1e-9)
     }
 }

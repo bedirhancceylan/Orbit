@@ -44,6 +44,55 @@ public final class RowMotionTest {
     }
     private static void on(Runnable step)throws Exception{SwingUtilities.invokeAndWait(step);}
     private static List<Integer> full;
+    /** A key that somebody pressed, with what it does. */
+    private static final class Typed extends java.awt.event.KeyEvent implements ActiveEvent{
+        private final transient Runnable work;
+        Typed(Component source,Runnable work){super(source,KEY_TYPED,0,0,VK_UNDEFINED,'7');this.work=work;}
+        @Override public void dispatch(){work.run();}
+    }
+    /** The result of the calculator rolls when a button is pressed and stands at once for whoever types. */
+    private static void result()throws Exception{
+        var number=new ToolWork.Rolling(28,CardLook.TEXT);
+        on(()->{number.setPreferredSize(new Dimension(200,40));number.setText("= 12");desk=new Desk(number);picture(desk);number.setText("= 15");picture(desk);check(number.moving(),"rolls");});
+        Thread.sleep(350);
+        on(()->check(!number.moving(),"and comes to rest"));
+        Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new Typed(number,()->number.setText("= 7")));
+        on(()->{
+            check(number.getText().equals("= 7")&&!number.moving(),"what is typed stands at once");
+            card=(Tools.Card)Tools.create("calculator",new Properties(),()->{},false);var shown=ToolsTest.find(card,ToolWork.Rolling.class,null);
+            press("1",0);press("2",0);check(shown.getText().equals("= 12"),"counts along "+shown.getText());
+            // Half an expression is no mistake: the last result only steps back.
+            press("+",0);check(shown.getText().equals("= 12")&&shown.getForeground().equals(CardLook.QUIET),"waits for the next number "+shown.getText());
+            press("3",0);check(shown.getText().equals("= 15")&&shown.getForeground().equals(CardLook.TEXT),"goes on "+shown.getText());
+            press("+",0);press("=",0);check(shown.getText().equals(Ui.t("İşlemi kontrol et"))&&shown.getForeground().equals(CardLook.CRITICAL),"a mistake when it is asked for");Tools.dispose(card);
+        });
+    }
+    private static int mint(int x,int y,int width,int height){
+        var image=picture(desk);int count=0;
+        for(int i=x;i<x+width;i++)for(int j=y;j<y+height;j++){var c=new Color(image.getRGB(i,j));if(c.getGreen()>170&&c.getRed()<170)count++;}
+        return count;
+    }
+    /** A finished task draws its check, its words step back, and the last one of all gets a check beside the count. */
+    private static void finish()throws Exception{
+        int[] first=new int[2];
+        on(()->{
+            var data=new Properties();data.setProperty("item.size","2");data.setProperty("item.0","1Bir");data.setProperty("item.1","0İki");
+            open("tasks",data,false);
+        });
+        Thread.sleep(600);
+        on(()->{
+            check(mint(160,0,160,top)==0,"the count is quiet while something is open");
+            ((JButton)rows.row(1).getComponent(0)).doClick(0);check(card.get("item.1","").equals("1İki"),"finished at once");
+            first[0]=mint(25,top+58,30,50);first[1]=mint(160,0,160,top);
+        });
+        Thread.sleep(320);
+        on(()->{
+            int drawn=mint(25,top+58,30,50),all=mint(160,0,160,top);
+            check(first[0]<drawn*.8&&drawn>20,"the check draws itself "+first[0]+" "+drawn);check(all>first[1]&&first[1]>20,"and one for all of them "+first[1]+" "+all);
+            check(((JButton)rows.row(1).getComponent(0)).getForeground().equals(CardLook.QUIET),"the words step back");
+            ((JButton)rows.row(0).getComponent(0)).doClick(0);Tools.dispose(card);
+        });
+    }
     public static void main(String[] args)throws Exception{
         on(()->{
             Ui.activate(Ui.Mode.TR);open("files",files(),false);
@@ -75,6 +124,7 @@ public final class RowMotionTest {
             check(!rows.moving(),"nothing runs on a closed card");
             open("files",new Properties(),true);check(plates().size()==4&&!rows.moving(),"an example stands still "+plates());Tools.dispose(card);
         });
-        System.out.println("Rows · one arrival, a gap that closes, a way back half way, search, less motion and examples passed");
+        finish();result();
+        System.out.println("Rows · one arrival, a gap that closes, a way back half way, search, less motion, examples, a finished task and a rolling result passed");
     }
 }

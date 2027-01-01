@@ -117,13 +117,21 @@ struct SceneStage: View {
     /// What the picture shows, in words.
     let label: String
     @Binding var angle: Double
+    @State private var built = false
     @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.sceneLean) private var lean
     @Environment(\.colorScheme) private var scheme
+    private var leaning: IslandPose {
+        var pose = pose
+        pose.lean = lean
+        return pose
+    }
 
     var body: some View {
         Group {
             if stage.supports3D {
-                IslandView(kind: stage.kind, tint: tile.tint, pose: pose, still: still, light: scheme == .light)
+                LeaningIsland(kind: stage.kind, tint: tile.tint, pose: leaning, still: still, light: scheme == .light, arrives: live && !still && !built)
                     // The colours of the model are chosen when it is built.
                     .id([tile.accent, scheme] as [AnyHashable])
                     .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isImage)
@@ -133,15 +141,45 @@ struct SceneStage: View {
                     .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(.isImage)
             }
         }.allowsHitTesting(false)
+            // Another colour makes a new model. That one stands there at once.
+            .onAppear { built = true }
+    }
+}
+
+private struct SceneLeanKey: EnvironmentKey { static let defaultValue = SceneLean() }
+
+extension EnvironmentValues {
+    /// How the pointer leans the scene of this card.
+    var sceneLean: SceneLean {
+        get { self[SceneLeanKey.self] }
+        set { self[SceneLeanKey.self] = newValue }
+    }
+}
+
+/// Watches the pointer for the sliders and for the scene, which leans towards it and comes back when it leaves.
+private struct SceneRoom: ViewModifier {
+    @Binding var over: Bool
+    @State private var lean = SceneLean()
+    @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
+
+    func body(content: Content) -> some View {
+        let room = WidgetSize.square.content
+        content.environment(\.sceneLean, lean)
+            .frame(width: room.width, height: room.height, alignment: .topLeading)
+            .contentShape(Rectangle()).onHover { over = $0 }
+            .onContinuousHover { phase in
+                var next = SceneLean()
+                if case .active(let point) = phase, live, !still { next = SceneLean(point, in: room) }
+                guard next != lean else { return }
+                withAnimation(CardLook.travel(reduced: still)) { lean = next }
+            }
     }
 }
 
 extension View {
     /// The content room of a scene. The pointer anywhere on it shows the sliders.
-    func sceneRoom(_ over: Binding<Bool>) -> some View {
-        frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height, alignment: .topLeading)
-            .contentShape(Rectangle()).onHover { over.wrappedValue = $0 }
-    }
+    func sceneRoom(_ over: Binding<Bool>) -> some View { modifier(SceneRoom(over: over)) }
 }
 
 extension OrbitFormat {

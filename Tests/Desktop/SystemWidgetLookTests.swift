@@ -61,12 +61,16 @@ final class SystemWidgetLookTests: XCTestCase {
         }
     }
     @MainActor private func faces(_ feed: WidgetFeed, _ now: Date, _ space: WidgetSpace) -> [(String, AnyView)] {
-        var all = [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space)))]
+        var all = [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space))),
+                   ("day", AnyView(DayWidgetFace(now: now, zone: TimeZone(identifier: "Europe/Istanbul") ?? .current, space: space)))]
         guard space != .large else { return all }
         var paused = feed
         paused.session = .init(topic: feed.recent[0], ends: nil, left: 960, total: 1500)
+        var over = paused
+        over.session?.left = 0
         all += [("nova", AnyView(NovaWidgetFace(feed: feed, now: now, space: space))),
                 ("nova paused", AnyView(NovaWidgetFace(feed: paused, now: now, space: space))),
+                ("nova finished", AnyView(NovaWidgetFace(feed: over, now: now, space: space))),
                 ("tasks", AnyView(TasksWidgetFace(feed: feed, space: space))),
                 ("limits", AnyView(LimitsWidgetFace(feed: feed, now: now, space: space))),
                 ("countdown", AnyView(CountdownWidgetFace(feed: feed, now: now, space: space)))]

@@ -13,21 +13,40 @@ enum CardArrival {
     }
 }
 
+/// Remembers, for as long as a card lies on the desktop, when it arrived. The readings of a covered card go away and
+/// come back with new views, and those must not arrive again.
+@MainActor final class ArrivalMemory {
+    private var began: TimeInterval?
+    /// The first part that asks begins the arrival. Another part of the same card still joins it, a later one stands still.
+    func joins(at now: TimeInterval) -> Bool {
+        if began == nil { began = now }
+        return !over(at: now)
+    }
+    func over(at now: TimeInterval) -> Bool { began.map { now - $0 > CardArrival.length } ?? false }
+}
+
+extension EnvironmentValues {
+    @Entry var cardArrival: ArrivalMemory?
+}
+
 /// Lets a card arrive once, with its first data. A refresh, a cover that goes away and another value never repeat it.
 /// Examples and pictures stand still at the end of it. With less motion the card only fades in.
 struct Arriving<Content: View>: View {
     let ready: Bool
     @ViewBuilder let content: (Double) -> Content
     @State private var arrived = false
+    @Environment(\.cardArrival) private var memory
     @Environment(\.cardIsLive) private var live
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        content(arrived || reduced || !live ? 1 : 0)
-            .opacity(reduced && live && ready && !arrived ? 0 : 1)
+        let done = arrived || !live || memory?.over(at: EndlessMotion.moment.media) == true
+        content(done || reduced ? 1 : 0)
+            .opacity(reduced && ready && !done ? 0 : 1)
             .onChange(of: ready, initial: true) { _, ready in
                 guard ready, live, !arrived else { return }
-                withAnimation(.linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length)) { arrived = true }
+                let joins = memory?.joins(at: EndlessMotion.moment.media) ?? true
+                withAnimation(joins ? .linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length) : nil) { arrived = true }
             }
     }
 }

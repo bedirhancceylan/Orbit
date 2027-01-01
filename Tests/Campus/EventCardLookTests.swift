@@ -52,6 +52,57 @@ import XCTest
         XCTAssertEqual(key([first,second],1),key([second],0))
     }
 
+    func testTheSquareCardKeepsItsDistanceToTheEdge() throws {
+        let size=WidgetSize.square.size
+        let face=UpcomingFace(tile:Tile(PanelID.calendar.record(),preview:true)).scaleEffect(WidgetSize.sheetZoom).frame(width:size.width,height:size.height)
+            .foregroundStyle(Metrics.white).background(InkColor.hex(CardLook.ground))
+        CardMotionTests.check(try CardMotionTests.ink(face,size),"up next",size)
+    }
+
+    /// The line holds every entry of today, also one that is over, and six hours at least.
+    func testTheLineOfTodayHoldsItsEntries() throws {
+        let calendar=CampusClock.istanbul
+        func entry(_ id:String,_ hour:Int,_ length:Double=50,day:Int=28,allDay:Bool=false) -> CampusEvent {
+            let start=CampusClock.date(2026,12,day,hour,40)
+            return CampusEvent(id:id,title:id,start:start,end:start+length*60,allDay:allDay,timeZone:"Europe/Istanbul")
+        }
+        let line=try XCTUnwrap(CampusDayLine([entry("b",14),entry("a",9),entry("b",14),entry("c",9,day:29),entry("d",8,allDay:true)],at:now,calendar:calendar))
+        XCTAssertEqual(line.from,CampusClock.date(2026,12,28,9,0))
+        XCTAssertEqual(line.to,CampusClock.date(2026,12,28,16,0))
+        XCTAssertEqual(line.parts.map(\.id),["a","b"])
+        XCTAssertEqual(line.parts.map(\.over),[true,false])
+        XCTAssertEqual(line.place(now),5.0/7,accuracy:1e-9)
+        XCTAssertEqual(line.parts[0].start,(40.0/60)/7,accuracy:1e-9)
+        XCTAssertEqual(line.parts[0].end,1.5/7,accuracy:1e-9)
+        // One late class still gets six hours, which end with the day.
+        let late=try XCTUnwrap(CampusDayLine([entry("a",22,120)],at:CampusClock.date(2026,12,28,22,0),calendar:calendar))
+        XCTAssertEqual(late.from,CampusClock.date(2026,12,28,18,0))
+        XCTAssertEqual(late.to,CampusClock.date(2026,12,29,0,0))
+        XCTAssertEqual(late.parts[0].end,1)
+        XCTAssertNil(CampusDayLine([entry("c",9,day:29),entry("d",8,allDay:true)],at:now,calendar:calendar))
+    }
+
+    func testTheSharedHoursKeepTheirDistanceToTheEdge() throws {
+        let ink=try CardMotionTests.ink(InkOverlapFace.sample(active:false).background(InkColor.hex(CardLook.ground)))
+        XCTAssertEqual(ink.minX,CardLook.inset,accuracy:2)
+        XCTAssertEqual(WidgetSize.width-ink.maxX,CardLook.inset,accuracy:2)
+        XCTAssertEqual(WidgetSize.wide.height-ink.maxY,CardLook.inset,accuracy:2)
+    }
+
+    /// The mark is one line for a moment and has two edges for a time that was found, so it can travel between both.
+    func testTheMarkOfTheSharedHoursStandsWhereItsTimeIs() throws {
+        let moment=Date(timeIntervalSince1970:1_798_554_600),day=OverlapDay(pair:OverlapPair(),at:moment),width=Double(OverlapRibbon.size.width)
+        func ribbon(_ slot:DateInterval?) -> OverlapRibbon {
+            OverlapRibbon(day:day,date:moment,selection:slot,sample:false,pulse:0,emphasis:false,note:nil,run:1)
+        }
+        let mark=ribbon(nil)
+        XCTAssertEqual(mark.left,mark.right)
+        XCTAssertEqual(mark.left,day.fraction(moment)*width,accuracy:0.01)
+        let slot=try XCTUnwrap(day.firstSlot(length:60,now:moment)),box=ribbon(slot)
+        XCTAssertEqual(box.left,day.fraction(slot.start)*width,accuracy:0.01)
+        XCTAssertEqual(box.right-box.left,60/Double(day.minutes.count)*width,accuracy:0.01)
+    }
+
     func testTheMarkNeverLeavesItsLine() {
         XCTAssertEqual([-0.1,0,0.5,1,1.05].map {InkLastHour.place($0,in:280)},[0,0,140,280,280])
     }

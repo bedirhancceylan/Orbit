@@ -30,7 +30,6 @@ struct WorkCompare: View {
         Group {
             if let result = state.result {
                 WorkCompareResult(result: result, index: $state.index, all: $state.all, edit: { state.result = nil }, clear: { state = .init(words: state.words) })
-                    .workArrival()
             } else {
                 input
             }
@@ -61,11 +60,10 @@ struct WorkCompare: View {
     private var input: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(orbitText("Metin farkı", "Text diff")).workType(17, WorkInk.white, .bold).accessibilityAddTraits(.isHeader)
+                Text(orbitText("Metin farkı", "Text diff")).cardText(.title, WorkInk.white).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                SystemSegments([orbitText("Satır", "Lines"), orbitText("Sözcük", "Words")],
-                               selection: Binding(get: { state.words ? 1 : 0 }, set: { state.words = $0 == 1 }))
-                    .frame(width: 140)
+                CardSegments(options: [false, true], selection: state.words, title: { $0 ? orbitText("Sözcük", "Words") : orbitText("Satır", "Lines") },
+                             choose: { state.words = $0 })
             }.frame(height: 32)
             Group {
                 field(orbitText("Önce", "Before"), orbitText("Eski metni yapıştır", "Paste the old text"), $state.old)
@@ -102,10 +100,20 @@ private struct WorkCompareResult: View {
     @Environment(\.workStill) private var still
     private var current: Int { min(max(0, index), max(0, result.count - 1)) }
 
+    /// How much changed comes first, then the changes, then the way through them.
     var body: some View {
+        Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                answer.workPart(run, 0, of: 3)
+                list.frame(width: 288, height: 184).padding(.top, 10).workPart(run, 1, of: 3)
+                steps.workPart(run, 2, of: 3)
+            }
+        }
+    }
+    private var answer: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text(result.answer).clockType(28, result.count == 0 ? WorkInk.mint : WorkInk.white).accessibilityAddTraits(.isHeader)
+                Text(result.answer).cardText(.figure, result.count == 0 ? WorkInk.mint : WorkInk.white).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 WorkMenu(orbitText("Karşılaştırma seçenekleri", "Comparison options"), [
                     WorkCommand(orbitText("Değişmeyenleri göster", "Show unchanged"), checked: all, enabled: result.count > 0 && result.same > 0) {
@@ -115,20 +123,21 @@ private struct WorkCompareResult: View {
                     WorkCommand(orbitText("Metinleri temizle", "Clear both texts"), "trash", destructive: true, separated: true, action: clear)
                 ])
             }.frame(height: 34)
-            Text(result.summary).workType(13, WorkInk.gray, minimum: 0.85).monospacedDigit().frame(height: 18).padding(.top, 2).help(result.summary)
-            list.frame(width: 288, height: 184).padding(.top, 10)
-            HStack(spacing: 0) {
-                WorkButton(orbitText("Düzenle", "Edit"), symbol: "pencil", size: .regular, action: edit)
-                Spacer(minLength: 8)
-                if result.count > 1 {
-                    WorkButton(orbitText("Önceki fark", "Previous change"), symbol: "chevron.up", iconOnly: true, size: .regular) { go(-1) }
-                    Text(verbatim: "\(current + 1) / \(result.count)").workType(12, WorkInk.gray, .semibold, minimum: 0.85).monospacedDigit()
-                        .workReading(current).frame(width: 52)
-                        .accessibilityLabel(orbitText("Fark \(current + 1) / \(result.count)", "Change \(current + 1) of \(result.count)"))
-                    WorkButton(orbitText("Sonraki fark", "Next change"), symbol: "chevron.down", iconOnly: true, size: .regular) { go(1) }
-                }
-            }.frame(height: 32).padding(.top, 8)
+            Text(result.summary).cardText(.label, WorkInk.gray, minimum: 0.85).frame(height: 18).padding(.top, 2).help(result.summary)
         }
+    }
+    private var steps: some View {
+        HStack(spacing: 0) {
+            WorkButton(orbitText("Düzenle", "Edit"), symbol: "pencil", size: .regular, action: edit)
+            Spacer(minLength: 8)
+            if result.count > 1 {
+                WorkButton(orbitText("Önceki fark", "Previous change"), symbol: "chevron.up", iconOnly: true, size: .regular) { go(-1) }
+                Text(verbatim: "\(current + 1) / \(result.count)").cardText(.label, WorkInk.gray, minimum: 0.85)
+                    .workReading(current).frame(width: 52)
+                    .accessibilityLabel(orbitText("Fark \(current + 1) / \(result.count)", "Change \(current + 1) of \(result.count)"))
+                WorkButton(orbitText("Sonraki fark", "Next change"), symbol: "chevron.down", iconOnly: true, size: .regular) { go(1) }
+            }
+        }.frame(height: 32).padding(.top, 8)
     }
 
     private var list: some View {
@@ -159,7 +168,7 @@ private struct WorkCompareResult: View {
             .onChange(of: target) { _, id in
                 guard let id else { return }
                 target = nil
-                withAnimation(still ? nil : .easeOut(duration: 0.2)) { reader.scrollTo(id, anchor: .top) }
+                withAnimation(CardLook.motion(.change, reduced: still || NSApp?.currentEvent?.type == .keyDown)) { reader.scrollTo(id, anchor: .top) }
             }
         }
     }

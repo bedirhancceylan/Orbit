@@ -90,6 +90,42 @@ extension CardStateTests {
             ])
         }
     }
+
+    @MainActor func testBusyProgramStates() throws {
+        try Self.each { english in
+            let usual = SystemPreview.sample
+            var full = usual, bare = usual
+            full.cores = (0..<24).map { Double(4 + $0 * 37 % 7) / 10 }
+            full.top = [.init(name: "com.apple.WebKit.WebContent", load: 1240, bytes: 13_314_000_000), .init(name: "Adobe Photoshop 2027", load: 318, bytes: 3_328_000_000),
+                        .init(name: "Read", load: 19, bytes: 410_000_000)]
+            full.topMemory = full.top
+            (bare.top, bare.topMemory, bare.cores) = ([], [], [])
+            @MainActor func face(_ data: MeterReadings, memory: Bool = false, selected: ProcessSample? = nil) -> AnyView {
+                Self.card(SensorActivity(data: data, compact: false, memory: memory, selected: selected).frame(width: 288, height: 136).padding(WidgetSize.inset))
+            }
+            let one = ProcessSample(program: usual.top[0], memory: false, time: usual.measuredAt ?? .distantPast)
+            try export("busy-programs-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.wide.size, [
+                ("Usual", face(usual)), ("Memory", face(usual, memory: true)), ("All cores, long names", face(full)), ("One program", face(usual, selected: one)),
+                ("Nothing measured", face(bare)), ("Light", Self.tool(.activity, usual, light: true))
+            ])
+        }
+    }
+
+    @MainActor func testBackupStates() throws {
+        try Self.each { english in
+            let moment = SystemPreview.sample.measuredAt ?? .distantPast
+            @MainActor func face(_ backup: SystemReadings.Backup, light: Bool = false) -> AnyView {
+                var data = MeterReadings()
+                data.backup = backup
+                return Self.tool(.timeMachine, data, light: light)
+            }
+            try export("backup-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, [
+                ("Running", face(.init(running: true, percent: 0.63, last: moment - 3600))), ("Running, no share yet", face(.init(running: true, percent: nil, last: moment - 3600))),
+                ("First backup", face(.init(running: true, percent: 0.02, last: nil))), ("At rest", face(.init(running: false, percent: nil, last: moment - 3600))),
+                ("No date", face(.init())), ("Light", face(.init(running: true, percent: 0.63, last: moment - 3600), light: true))
+            ])
+        }
+    }
 }
 
 final class SystemCardInsetTests: XCTestCase {
@@ -109,10 +145,8 @@ final class SystemCardInsetTests: XCTestCase {
         try CardStateTests.each { english in
             let card = SensorActivity(data: SystemPreview.sample, compact: true).frame(width: 320, height: 320).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
             let ink = try CardMotionTests.ink(card, WidgetSize.square.size)
-            for (side, distance) in [("left", ink.minX), ("right", 320 - ink.maxX), ("top", ink.minY)] {
-                XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "square \(side) \(english)")
-            }
-            XCTAssertGreaterThanOrEqual(320 - ink.maxY, CardLook.inset - 2)
+            // The list ends where its last row ends, so the lower edge may be farther away.
+            CardMotionTests.check(CGRect(x: ink.minX, y: ink.minY, width: ink.width, height: min(ink.maxY, 300) < 300 ? 300 - ink.minY : ink.height), "square \(english)", WidgetSize.square.size)
         }
     }
 
@@ -120,8 +154,8 @@ final class SystemCardInsetTests: XCTestCase {
         try check([("standing", CardStateTests.tool(.battery, SystemPreview.sample))])
         try CardStateTests.each { english in
             let ink = try CardMotionTests.ink(CardStateTests.panel(.batteries, SystemPreview.sample))
-            for distance in [ink.minX, ink.minY, WidgetSize.wide.height - ink.maxY] { XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "row \(english)") }
-            XCTAssertGreaterThanOrEqual(WidgetSize.width - ink.maxX, CardLook.inset - 2)
+            // Three batteries leave room at the right.
+            CardMotionTests.check(CGRect(x: ink.minX, y: ink.minY, width: max(ink.width, WidgetSize.width - CardLook.inset - ink.minX), height: ink.height), "row \(english)")
         }
     }
 
@@ -152,6 +186,29 @@ final class SystemCardInsetTests: XCTestCase {
             }
             XCTAssertEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset, accuracy: 3, "bottom \(english)")
         }
+    }
+
+    @MainActor func testTheProgramsKeepTheirDistanceToTheEdge() throws {
+        try CardStateTests.each { english in
+            let ink = try CardMotionTests.ink(CardStateTests.tool(.activity, SystemPreview.sample))
+            for (side, distance) in [("left", ink.minX), ("right", WidgetSize.width - ink.maxX), ("top", ink.minY)] {
+                XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "\(side) \(english)")
+            }
+            XCTAssertGreaterThanOrEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset - 2)
+        }
+    }
+
+    @MainActor func testTheBackupKeepsItsDistanceToTheEdge() throws {
+        try check([("backup", CardStateTests.tool(.timeMachine, SystemPreview.sample))])
+    }
+
+    @MainActor func testTheAppUsageKeepsItsDistanceToTheEdge() throws {
+        var day = UsageDay(now: .now)
+        day.values = ["Draft": 4320, "Sketch": 2700, "Read": 1080]
+        func card(_ day: UsageDay, tracking: Bool) -> AnyView {
+            CardStateTests.card(SensorUsageFace(day: day, tracking: tracking).frame(width: 288, height: 136).padding(WidgetSize.inset))
+        }
+        try check([("counting", card(day, tracking: true)), ("before the start", card(UsageDay(now: .now), tracking: false))])
     }
 
     func testOnlyAFullPartIsAmber() {

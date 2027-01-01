@@ -185,10 +185,10 @@ struct WorkImageSizes:View {
     var body:some View {
         HStack(spacing:8) {
             if !from.isEmpty {
-                Text(verbatim:from).workType(13,WorkInk.gray)
+                Text(verbatim:from).cardText(.label,WorkInk.gray)
                 Image(systemName:"arrow.right").font(.system(size:11,weight:.semibold)).foregroundStyle(WorkInk.gray).accessibilityHidden(true)
             }
-            Text(verbatim:to+" px").workType(13,from.isEmpty ? WorkInk.gray:WorkInk.ice,.semibold).workReading(to)
+            Text(verbatim:to+" px").cardText(.label,from.isEmpty ? WorkInk.gray:WorkInk.white).workReading(to)
         }.monospacedDigit().accessibilityElement(children:.combine)
     }
 }
@@ -208,6 +208,7 @@ struct WorkImages:View {
     @State private var targeted=false
     private enum Control:Hashable {case other,next}
     @FocusState private var focused:Control?
+    @Environment(\.workStill) private var still
     /// Every control rests by itself meanwhile, so the one under the keyboard keeps it.
     private var busy:Bool {job != nil}
     init(example:Bool=false) {
@@ -236,11 +237,14 @@ struct WorkImages:View {
                     WorkButton(orbitText("Oluştur","Create"),result == nil ? WorkInk.ice:nil,size:.regular){process()}.keyboardRest(busy || qrInput.isEmpty)
                 }.frame(height:32).padding(.top,8)
             }
-            Group {
-                if let result {preview(result)}
+            ZStack {
+                if let result {preview(result).id(result.pixels).transition(.opacity)}
                 else if job != nil {ProgressView()}
                 else {empty}
-            }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.top,8)
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                // Only what comes fades in. What is hidden or forgotten goes at once.
+                .animation(result == nil ? nil:CardLook.motion(.arrive,reduced:still),value:result?.pixels)
+                .padding(.top,8)
             line.frame(height:24)
             HStack(spacing:6) {
                 if mode == .resize {
@@ -255,10 +259,10 @@ struct WorkImages:View {
                 next.keyboardRest(busy).focused($focused,equals:.next)
             }.frame(height:32).padding(.top,6)
         }
+        .padding(CardLook.inset-WidgetSize.inset)
         // The next step is another button when a result comes, in the same place.
         .keyboardPass($focused,when:[result?.text.isEmpty == false,result?.data != nil]) {$0}
-        .overlay(RoundedRectangle(cornerRadius:14).stroke(WorkInk.ice.opacity(targeted && mode != .writeQR ? 1:0),lineWidth:2)
-            .allowsHitTesting(false))
+        .workDropRim(targeted && mode != .writeQR,radius:WidgetSize.radius)
         .onDrop(of:[.fileURL],isTargeted:$targeted){providers in
             guard job==nil,mode != .writeQR,let provider=providers.first else{return false}
             let expected=mode
@@ -296,19 +300,19 @@ struct WorkImages:View {
     private var empty:some View {
         VStack(spacing:12) {
             if mode == .writeQR {
-                Image(systemName:"qrcode").font(.system(size:55,weight:.medium)).foregroundStyle(WorkInk.ice).accessibilityHidden(true)
+                Image(systemName:"qrcode").font(.system(size:55,weight:.medium)).foregroundStyle(WorkInk.gray).accessibilityHidden(true)
             } else {
                 WorkInputDrawing(kind:.dropTools,active:targeted,height:83)
             }
-            Text(prompt).font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+            Text(prompt).font(CardLook.Role.title.font).foregroundStyle(WorkInk.white)
                 .fixedSize(horizontal:false,vertical:true).multilineTextAlignment(.center)
         }
     }
     /// One line for what the result is, or for why there is none.
     private var line:some View {
         HStack(spacing:6) {
-            if let message=problem?.errorDescription {Text(message).workType(13,WorkInk.ember,.semibold)}
-            else if saved == false {Text(orbitText("Yeni, yazılabilir bir ad seç.","Choose a new, writable name.")).workType(13,WorkInk.ember,.semibold)}
+            if let message=problem?.errorDescription {Text(message).cardText(.label,WorkInk.ember)}
+            else if saved == false {Text(orbitText("Yeni, yazılabilir bir ad seç.","Choose a new, writable name.")).cardText(.label,WorkInk.ember)}
             else if let result,result.thumbnail != nil {WorkImageSizes(from:result.inputSize,to:result.pixels)}
             Spacer(minLength:0)
             if job != nil,result != nil {ProgressView().controlSize(.mini)}
@@ -318,7 +322,7 @@ struct WorkImages:View {
     private var pager:some View {
         HStack(spacing:2) {
             turn("chevron.left",orbitText("Önceki sayfa","Previous page"),page-1)
-            Text(verbatim:"\(page) / \(pages)").workType(13,WorkInk.white,.semibold).monospacedDigit().fixedSize()
+            Text(verbatim:"\(page) / \(pages)").cardText(.label,WorkInk.white).fixedSize()
                 .accessibilityLabel(orbitText("Sayfa \(page) / \(pages)","Page \(page) of \(pages)"))
             turn("chevron.right",orbitText("Sonraki sayfa","Next page"),page+1)
         }
@@ -326,7 +330,7 @@ struct WorkImages:View {
     private func turn(_ symbol:String,_ title:String,_ target:Int)->some View {
         let possible=(1...max(1,pages)).contains(target)
         return Button {if possible,!busy {page=target}} label:{
-            Image(systemName:symbol).font(.system(size:12,weight:.bold)).foregroundStyle(WorkInk.white).frame(width:26,height:24).contentShape(Rectangle())
+            Image(systemName:symbol).font(.system(size:12,weight:.semibold)).foregroundStyle(WorkInk.white).frame(width:26,height:24).contentShape(Rectangle())
         }.buttonStyle(ClockPressure()).keyboardRest(busy || !possible).accessibilityLabel(title).help(title)
     }
     @ViewBuilder private var next:some View {
@@ -345,9 +349,9 @@ struct WorkImages:View {
         if let url=workChoose(mode == .pdf ? [.pdf]:[.image]).first {load(url)}
     }
     private var prompt:String {
-        if mode == .writeQR {return orbitText("Kodu çevrimdışı PNG olarak oluştur.","Create an offline PNG code.")}
-        return mode == .pdf ? orbitText("PDF bırak veya seç.","Drop or choose a PDF."):
-            orbitText("Görsel bırak veya seç.","Drop or choose an image.")
+        if mode == .writeQR {return orbitText("Kodu çevrimdışı PNG olarak oluştur","Create an offline PNG code")}
+        return mode == .pdf ? orbitText("PDF bırak veya seç","Drop or choose a PDF"):
+            orbitText("Görsel bırak veya seç","Drop or choose an image")
     }
     @ViewBuilder private func preview(_ value:WorkImageResult)->some View {
         if let thumb=value.thumbnail {
@@ -360,7 +364,7 @@ struct WorkImages:View {
             }.widgetInput(scrollOnly:true)
         } else {
             Text(orbitText("Okunabilir veri bulunamadı.","No readable content found."))
-                .workType(15,WorkInk.gray).frame(maxWidth:.infinity,maxHeight:.infinity)
+                .cardText(.label,WorkInk.gray).frame(maxWidth:.infinity,maxHeight:.infinity)
         }
     }
     private func clear(){result=nil;problem=nil;saved=nil;job=nil}

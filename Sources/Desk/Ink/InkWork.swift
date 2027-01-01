@@ -62,11 +62,12 @@ extension CampusAgenda {
     func ink(at now:Date,live:[CampusEvent],permitted:Bool,index:Int,bad:Bool=false,partial:Bool=false,failed:String?=nil,calendar:String?=nil)->InkState {
         let denied=calendarID != nil && !permitted
         let items=visibleEvents(at:now,live:permitted && calendarID != nil ? live:[])
-        if bad {return .empty(.upcoming,orbitText("Kayıt okunamadı","Unable to read events"),action:orbitText("Ayarlar","Settings"))}
+        // The second line says what it means. Without one the card asks for an event.
+        if bad {return .empty(.upcoming,orbitText("Kayıt okunamadı\nMevcut kayıt korundu","Unable to read events\nThe record itself is kept"),action:orbitText("Ayarlar","Settings"))}
         let i=min(max(0,index),max(0,items.count-1))
         guard items.indices.contains(i) else {
             if partial && permitted {
-                return .empty(.upcoming,orbitText("Kısmi takvim","Partial calendar"),action:orbitText("Kaynağı kontrol et","Check the source"))
+                return .empty(.upcoming,orbitText("Kısmi takvim\nBazı etkinlikler okunamadı","Partial calendar\nSome events could not be read"),action:orbitText("Kaynağı kontrol et","Check the source"))
             }
             let expired=saved.contains{enabled.contains($0.kind) && !$0.active(at:now)}
             let message=denied ? orbitText("Takvim erişimi yok","Calendar unavailable"):
@@ -77,7 +78,7 @@ extension CampusAgenda {
         let time=item.timeLeft(at:now)
         let copy=doubtful([item],at:now,failed:failed),origin=origin(of:item,calendar:calendar)
         let text=item.allDay || delta<=0 || delta>86400 ? time:orbitText("\(time) kaldı","\(time) left")
-        let left=item.allDay || delta<=0 || delta>=86400 ? nil:Int(ceil(delta/60))
+        let left=item.minutesLeft(at:now)
         if item.kind == .homework {
             let remaining=item.pastDue(at:now) ? time:(!item.allDay && delta>0 && delta<86400 ? text:"")
             return .upcoming(.init(title:item.title,stamp:item.deadlineStamp(at:now),detail:remaining,

@@ -51,7 +51,7 @@ private struct WorkSlow: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: busy) {
             guard busy else { slow = false; return }
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: LateSign.wait)
             if !Task.isCancelled { slow = true }
         }
     }
@@ -59,7 +59,7 @@ private struct WorkSlow: ViewModifier {
 
 extension View {
     func workFade(_ edges: WorkEdges, top: CGFloat = 16) -> some View { modifier(WorkFade(edges: edges, top: top)) }
-    /// `slow` turns on once the work has taken longer than 0.2 seconds.
+    /// `slow` turns on once the work has taken longer than 0.3 seconds.
     func workSlow(_ busy: Bool, _ slow: Binding<Bool>) -> some View { modifier(WorkSlow(busy: busy, slow: slow)) }
 }
 

@@ -32,6 +32,7 @@ struct WorkClipboard:View {
     /// The row that was just copied. It says so itself.
     @State private var copied:String?
     @State private var notice:WorkNotice?
+    @Environment(\.workStill) private var still
     init(example:Bool=false,history:WorkClipboardHistory?=nil,copied:String?=nil) {
         self.example=example
         _history=State(initialValue:history ?? (example ? CardSamples.clipboard:.init()))
@@ -55,16 +56,16 @@ struct WorkClipboard:View {
                 WorkInputDrawing(kind:.clipboard,height:84).frame(maxWidth:.infinity,alignment:.center)
                 Text(orbitText("Başlattıktan sonra kopyaladığın son 20 metin bellekte kalır. Hassas bilgiler görünebilir.",
                                "The last 20 texts copied after you start are kept in memory. Sensitive content may appear."))
-                    .font(.system(size:16,weight:.medium)).foregroundStyle(WorkInk.white)
+                    .font(CardLook.Role.label.font).foregroundStyle(WorkInk.gray)
                     .fixedSize(horizontal:false,vertical:true)
                     .multilineTextAlignment(.center).frame(maxWidth:.infinity,alignment:.center).padding(.top,10)
                 Spacer()
-                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.violet,symbol:"play.fill",size:.regular){start()}
+                WorkButton(orbitText("İzlemeyi başlat","Start monitoring"),WorkInk.ice,symbol:"play.fill",size:.regular){start()}
                     .frame(maxWidth:.infinity,alignment:.leading)
             } else {
                 WorkHeader(orbitText("Pano geçmişi","Clipboard history"),detail:detail,hint:orbitText("En çok 20 metin tutulur","Keeps up to 20 texts"),notice:$notice) {
                     if !history.active {
-                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.violet,symbol:"play.fill",iconOnly:true,size:.regular){start()}
+                        WorkButton(orbitText("Sürdür","Resume"),WorkInk.ice,symbol:"play.fill",iconOnly:true,size:.regular){start()}
                     }
                     WorkMenu(orbitText("Seçenekler","Options"),[
                         history.active ? WorkCommand(orbitText("Durdur, liste kalsın","Stop and keep the list"),"stop.fill") {history.stop();skipped=false}
@@ -76,15 +77,19 @@ struct WorkClipboard:View {
                 }
                 if history.items.isEmpty {
                     Spacer()
-                    Text(orbitText("Bir metin kopyala.","Copy some text.")).workType(17)
-                    Text(orbitText("Kilit ve uyku listeyi siler.","Lock and sleep delete the list.")).workType(14,WorkInk.gray).padding(.top,6)
+                    Text(orbitText("Bir metin kopyala","Copy some text")).cardText(.title,WorkInk.white)
+                    Text(orbitText("Kilit ve uyku listeyi siler","Lock and sleep delete the list")).cardText(.label,WorkInk.gray).padding(.top,4)
                     Spacer()
                 } else {
                     ScrollView {
+                        // A new text comes in from above and moves the others down. One that leaves does so at once,
+                        // because no picture of a private text may stay in a transition.
                         LazyVStack(alignment:.leading,spacing:0) {
-                            ForEach(history.items,id:\.self) {item in row(item)}
-                        }
-                    }.scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
+                            ForEach(history.items,id:\.self) {item in
+                                row(item).transition(.asymmetric(insertion:.offset(y:-12).combined(with:.opacity),removal:.identity))
+                            }
+                        }.animation(CardLook.travel(reduced:still),value:history.items)
+                    }.transition(.identity).scrollIndicators(.never).widgetInput(scrollOnly:true).padding(.top,8)
                 }
             }
         }
@@ -119,10 +124,9 @@ struct WorkClipboard:View {
             history.skip(to:NSPasteboard.general.changeCount)
         } label:{
             HStack(spacing:10) {
-                Text(String(item.prefix(170))).font(.system(size:15,weight:.medium)).foregroundStyle(WorkInk.white)
+                Text(String(item.prefix(170))).font(CardLook.Role.label.font).foregroundStyle(WorkInk.white)
                     .lineLimit(2).multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
-                Image(systemName:done ? "checkmark":"doc.on.doc").font(.system(size:13,weight:.semibold))
-                    .foregroundStyle(done ? WorkInk.mint:WorkInk.gray).frame(width:18).workReading(done,numeric:false)
+                CopySign(done:done,quiet:WorkInk.gray,lit:WorkInk.mint)
             }.padding(.vertical,8).frame(minHeight:38)
                 .overlay(alignment:.bottom) {if item != history.items.last {Rectangle().fill(WorkInk.track).frame(height:1)}}
                 .contentShape(Rectangle())
@@ -323,6 +327,7 @@ struct WorkAwake: View {
     @StateObject private var assertion: WorkAssertion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.workStill) private var still
     private var colors: SleepControlColors { SleepControlColors(scheme) }
     static let screen = NSImage(data:Data(#"""
 <svg xmlns="http://www.w3.org/2000/svg" width="91" height="80" viewBox="0 0 182 160" fill="none" role="img" aria-label="Display">
@@ -372,11 +377,11 @@ struct WorkAwake: View {
                 else { Image(systemName:"display").resizable().scaledToFit() }
             }.frame(width:91,height:80)
                 .overlay {
+                    // The edge of the display closes when it starts and opens again when it ends.
                     RoundedRectangle(cornerRadius:7,style:.continuous)
-                        .stroke(colors.accent,lineWidth:2)
+                        .trim(from:0,to:assertion.active ? 1:0).stroke(colors.accent,style:.init(lineWidth:2,lineCap:.round))
                         .frame(width:84,height:54).offset(y:-5)
-                        .opacity(assertion.active ? 1:0)
-                        .workReading(assertion.active,numeric:false)
+                        .animation(CardLook.motion(.arrive,reduced:still),value:assertion.active)
                         .allowsHitTesting(false)
                 }.accessibilityHidden(true)
             VStack(alignment:.leading,spacing:0) {
@@ -385,9 +390,9 @@ struct WorkAwake: View {
                     .foregroundStyle(assertion.failed ? colors.error : colors.detail).frame(height:17)
                 Group {
                     if !assertion.active { duration }
-                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().foregroundStyle(colors.accent) }
-                    else { Text(Self.label(0)).foregroundStyle(colors.accent) }
-                }.font(.system(size:28,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
+                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().transition(.opacity) }
+                    else { Text(Self.label(0)).transition(.opacity) }
+                }.font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
                 Group {
                     if assertion.active {
                         Text(assertion.display ? orbitText("Ekran da açık kalıyor","Display stays on") : orbitText("Ekran uyuyabilir","Display may sleep"))
@@ -403,8 +408,11 @@ struct WorkAwake: View {
                     guard enabled else { return }
                     if assertion.active { assertion.stop() } else { assertion.start() }
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:130)
-        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:131)
+                .animation(CardLook.motion(.change,reduced:still),value:assertion.active)
+            // The picture has its own edge on the left, and the first line begins three points below its box.
+        }.padding(.top,1).padding([.bottom,.trailing],CardLook.inset-WidgetSize.inset)
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
             .foregroundStyle(colors.ink)
             .onDisappear { assertion.stop() }
     }
@@ -412,6 +420,7 @@ struct WorkAwake: View {
     private struct ScreenSwitch: ToggleStyle {
         let colors: SleepControlColors
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.workStill) private var still
 
         func makeBody(configuration: Configuration) -> some View {
             let label = HStack(spacing:3) {
@@ -424,6 +433,7 @@ struct WorkAwake: View {
                         Circle().fill(configuration.isOn ? colors.selected : .white)
                             .frame(width:15,height:15).padding(2)
                     }
+                    .animation(CardLook.travel(reduced:still || NSApp?.currentEvent?.type == .keyDown),value:configuration.isOn)
             }.contentShape(Rectangle())
             Group {
                 if enabled {
@@ -442,8 +452,8 @@ struct WorkAwake: View {
     @ViewBuilder private var duration: some View {
         let title = orbitText("Uyanık tut","Keep awake")
         let choice = HStack(spacing:8) {
-            Text(Self.label(assertion.minutes)).font(.system(size:28,weight:.bold)).monospacedDigit()
-            Image(systemName:"chevron.down").font(.system(size:12,weight:.bold)).foregroundStyle(colors.detail).accessibilityHidden(true)
+            Text(Self.label(assertion.minutes)).font(CardLook.Role.figure.font).monospacedDigit()
+            Image(systemName:"chevron.down").font(.system(size:12,weight:.semibold)).foregroundStyle(colors.detail).accessibilityHidden(true)
         }.foregroundStyle(colors.ink).contentShape(Rectangle())
         if !enabled {
             choice.accessibilityElement(children:.combine).accessibilityLabel(title)

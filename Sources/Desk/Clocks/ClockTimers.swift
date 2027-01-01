@@ -295,73 +295,109 @@ extension ClockTile {
     }
 
     @ViewBuilder func countdown(_ now:Date)->some View {
-        let target=ClockDeadline.target(tile.options,now:now,preview:tile.isPreview)
-        if let target {
+        if let target=ClockDeadline.target(tile.options,now:now,preview:tile.isPreview) {
             let state=ClockDeadline(now:now,target:target)
-            let title=(tile.options["title"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
-            let fallback=tile.isPreview ? orbitText("Yeni yıl","New Year"):orbitText("Geri sayım","Countdown")
-            VStack(spacing:4) {
-                HStack {
-                    Text(title.isEmpty ? fallback:title).clockType(17,C.gold).help(title)
-                    Spacer(minLength:0)
-                    button("pencil",orbitText("Tarihi düzenle","Edit date")) {showOptions.toggle()}
-                        .popover(isPresented:$showOptions) {ClockDateEditor(tile:tile,date:target)}
-                }
-                if state.finished {
-                    Text(orbitText("Süre doldu","Time’s up")).clockType(34,C.white,.medium)
-                        .frame(maxWidth:.infinity,minHeight:64,alignment:.leading)
-                } else {
-                    HStack(alignment:.lastTextBaseline,spacing:8) {
-                        ForEach(state.leading..<4,id:\.self) {i in
-                            let main=i==state.leading
-                            VStack(spacing:0) {
-                                Text(main ? String(state.values[i]):String(format:"%02d",state.values[i]))
-                                    .clockType(main ? 43:25,main ? C.white:C.gray,.semibold,minimum:0.42)
-                                    .contentTransition(moving ? .number:.identity)
-                                    .animation(moving ? .easeOut(duration:0.18):nil,value:state.values[i])
-                                    .frame(height:main ? 50:36)
-                                Text(state.name(i)).clockType(13,main ? C.gold:C.gray,.medium)
-                            }.frame(maxWidth:.infinity)
+            Arriving(ready:true) {arrival in
+                VStack(alignment:.leading,spacing:0) {
+                    countdownHeader(target)
+                    ZStack(alignment:.leading) {
+                        if state.finished {
+                            CountdownEnd(still:!moving).transition(.opacity)
+                        } else {
+                            CountdownParts(run:arrival,state:state,still:!moving).transition(.opacity)
                         }
-                    }.frame(height:65)
+                    }.frame(height:64,alignment:.topLeading).animation(CardLook.motion(.change,reduced:!moving),value:state.finished)
+                    Spacer(minLength:0)
+                    countdownFooter(target,now:now,finished:state.finished)
                 }
-                HStack {
-                    Text(OrbitFormat.current.date(target,template:"d MMMM y")+" · "+time(target))
-                        .clockType(13,C.gray,.medium)
-                    Spacer(minLength:5)
-                    if !state.finished,let stamp=ClockMath.timestamp(tile.options["since"]),target.timeIntervalSince1970>stamp {
-                        let progress=(now.timeIntervalSince1970-stamp)/(target.timeIntervalSince1970-stamp)
-                        ClockRail(fraction:min(1,max(0,progress)),tint:C.gold,count:23)
-                            .frame(width:86,height:8)
-                    }
-                }.frame(height:22)
-            }.padding(.horizontal,4)
-        } else {
-            VStack(spacing:14) {
-                Text(orbitText("Tarihe geri sayım","Event countdown")).clockType(20)
-                Button {showOptions.toggle()} label:{
-                    Label(orbitText("Tarih seç","Choose date"),systemImage:"calendar")
-                        .clockType(15,C.black).padding(.horizontal,19)
-                        .frame(height:38).background(C.gold,in:Capsule())
-                }.popover(isPresented:$showOptions){ClockDateEditor(tile:tile,date:now)}
             }
+            // The content room already keeps 16 points, and lines of text stand away from their boxes.
+            .padding(.horizontal,4).padding(.top,4)
+        } else {
+            VStack(alignment:.leading,spacing:0) {
+                Text(orbitText("Tarihe geri sayım","Event countdown")).cardText(.label,C.gray)
+                Spacer(minLength:0)
+                CounterButton(icon:"calendar",title:orbitText("Tarih seç","Choose date"),hint:orbitText("Tarih seç","Choose date"),main:true) {showOptions.toggle()}
+                    .popover(isPresented:$showOptions) {ClockDateEditor(tile:tile,date:now)}
+            }.padding(.horizontal,4).padding(.top,1).padding(.bottom,4)
         }
+    }
+    /// What is counted down to, and the way to another date.
+    private func countdownHeader(_ target:Date)->some View {
+        let title=(tile.options["title"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
+        let fallback=tile.isPreview ? orbitText("Yeni yıl","New Year"):orbitText("Geri sayım","Countdown")
+        return HStack(alignment:.top,spacing:8) {
+            Text(title.isEmpty ? fallback:title).cardText(.title,C.white).help(title).padding(.top,-3)
+            Spacer(minLength:0)
+            CounterButton(icon:"pencil",hint:orbitText("Tarihi düzenle","Edit date"),height:28) {showOptions.toggle()}
+                .popover(isPresented:$showOptions) {ClockDateEditor(tile:tile,date:target)}
+        }.frame(height:28)
+    }
+    /// The date, and how much of the wait is over.
+    private func countdownFooter(_ target:Date,now:Date,finished:Bool)->some View {
+        HStack(spacing:16) {
+            Text(OrbitFormat.current.date(target,template:"d MMMM y")+" · "+time(target)).cardText(.note,C.gray)
+            Spacer(minLength:0)
+            if !finished,let stamp=ClockMath.timestamp(tile.options["since"]),target.timeIntervalSince1970>stamp {
+                let progress=(now.timeIntervalSince1970-stamp)/(target.timeIntervalSince1970-stamp)
+                ZStack {
+                    Rectangle().fill(C.track)
+                    Rectangle().fill(C.mint).scaleEffect(x:CGFloat(min(1,max(0,progress))),anchor:.leading)
+                }.frame(width:80,height:4).clipShape(RoundedRectangle(cornerRadius:2,style:.continuous)).accessibilityHidden(true)
+            }
+        }.frame(height:15)
     }
 
     func progress(_ now:Date)->some View {
-        let units:[Calendar.Component]=[.year,.month,.weekOfYear,.day]
-        let labels=OrbitLanguage.english ? ["Year","Month","Week","Day"]:["Yıl","Ay","Hafta","Gün"]
-        let colors=[C.violet,C.ice,C.mint,C.gold]
-        return VStack(spacing:3) {
-            ForEach(units.indices,id:\.self) {i in
-                ClockPeriodRow(label:labels[i],color:colors[i],now:now,
-                               interval:civilCalendar.dateInterval(of:units[i],for:now),twelveHour:twelveHour)
-            }
-        }.padding(.horizontal,2)
+        ClockYearFace(now:now,calendar:civilCalendar,twelveHour:twelveHour,seen:visible,moving:moving)
     }
 
     func day(_ now:Date)->some View {
         ClockDayFace(tile:tile,reading:ClockDayReading(date:now,zone:ClockTowns.day(tile.options),twelveHour:tile.options["12h"]))
+    }
+}
+
+/// Days, hours, minutes and seconds on one line. The largest part that is left leads, its neighbours are quiet.
+private struct CountdownParts:View,Animatable {
+    /// Where the arrival of the card stands. The parts come one after the other and count up.
+    var run:Double
+    let state:ClockDeadline
+    let still:Bool
+    var animatableData:Double {get{run} set{run=newValue}}
+    var body:some View {
+        let count=4-state.leading,last=state.leading==3 ? SecondBeat.count(Double(state.values[3])):0
+        // A wait of years has more digits. All parts still stand on one line.
+        HStack(alignment:.top,spacing:state.values[0]>999 ? 10:16) {
+            ForEach(state.leading..<4,id:\.self) {i in
+                let main=i==state.leading,share=CardArrival.share(run,i-state.leading,of:count)
+                VStack(alignment:.leading,spacing:4) {
+                    number(Int((Double(state.values[i])*share).rounded()),main,large:main && state.values[i]<=9999)
+                        .modifier(SecondBeat(count:last)).animation(last>0 ? CardLook.motion(.arrive,reduced:still):nil,value:last)
+                    Text(state.name(i)).cardText(.note,ClockInk.gray)
+                }.opacity(share)
+            }
+        }
+    }
+    /// All numbers stand on the same line, whatever their size is.
+    private func number(_ value:Int,_ main:Bool,large:Bool)->some View {
+        let text=main ? String(value):String(format:"%02d",value),role=large ? CardLook.Role.hero:CardLook.Role.figure
+        return RollingDigits(text:text,height:large ? 44:28,still:still || run<1)
+            .font(role.font).tracking(role.tracking).monospacedDigit().lineLimit(1).fixedSize()
+            .foregroundStyle(main ? ClockInk.white:ClockInk.gray).frame(height:44,alignment:.bottom).offset(y:large ? 0:-3)
+    }
+}
+
+/// The moment that was counted down to. The check draws itself once.
+private struct CountdownEnd:View {
+    let still:Bool
+    @State private var check=0.0
+    var body:some View {
+        HStack(spacing:12) {
+            CheckMark().trim(from:0,to:still ? 1:check).stroke(ClockInk.mint,style:.init(lineWidth:3,lineCap:.round,lineJoin:.round))
+                .frame(width:22,height:17).accessibilityHidden(true)
+            Text(orbitText("Süre doldu","Time’s up")).font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking)
+                .lineLimit(1).foregroundStyle(ClockInk.white)
+        }.frame(height:44).onAppear {withAnimation(CardLook.motion(.arrive,reduced:false)?.delay(0.1)) {check=1}}
     }
 }
 
@@ -416,49 +452,6 @@ private struct ClockDateEditor:View {
                 }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
             }
         }.clockPanel(width:324)
-    }
-}
-
-private struct ClockPeriodRow:View {
-    let label:String
-    let color:Color
-    let now:Date
-    let interval:DateInterval?
-    let twelveHour:Bool
-    @State private var open=false
-    private var usable:DateInterval? {
-        guard let interval,interval.duration>0 else{return nil}
-        return interval
-    }
-    var body:some View {
-        Button {open=true} label:{
-            HStack(spacing:9) {
-                Text(label).clockType(15,ClockInk.gray,.medium).frame(width:51,alignment:.leading)
-                if let span=usable {
-                    let progress=now.timeIntervalSince(span.start)/span.duration
-                    ClockRail(fraction:progress,tint:color,count:36).frame(height:14)
-                    Text(ClockInk.percent(progress)).clockType(17,color).frame(width:63,alignment:.trailing)
-                } else {
-                    Spacer()
-                    Text("—").clockType(17,ClockInk.gray)
-                }
-            }.frame(height:30).contentShape(Rectangle())
-        }.disabled(usable==nil)
-        .popover(isPresented:$open) {
-            if let span=usable {
-                let minutes=max(0,Int(ceil(span.end.timeIntervalSince(now)/60)))
-                VStack(alignment:.leading,spacing:12) {
-                    Text(label).font(.headline)
-                    LabeledContent(orbitText("Başlangıç","Start"),value:date(span.start))
-                    LabeledContent(orbitText("Bitiş","End"),value:date(span.end))
-                    Divider()
-                    LabeledContent(orbitText("Kalan","Remaining"),value:ClockInk.duration(minutes))
-                }.monospacedDigit().clockPanel(width:310)
-            }
-        }
-    }
-    private func date(_ instant:Date)->String {
-        OrbitFormat.current.date(instant,template:"d MMM y")+" · "+OrbitFormat.current.time(instant,twelveHour:twelveHour)
     }
 }
 
