@@ -67,112 +67,161 @@ struct MountedVolume: Equatable {
     }
 }
 
+/// Names for the rows of a list. Two of the same kind keep two names, so a row that comes or leaves moves its neighbours.
+enum RowKeys {
+    static func unique(_ keys: [String]) -> [String] {
+        var seen = [String: Int]()
+        return keys.map { key in
+            let before = seen[key, default: 0]
+            seen[key] = before + 1
+            return before == 0 ? key : key + " #" + String(before)
+        }
+    }
+}
+
+/// One row of a list that comes as a wave, with the first one in the lead.
+struct RowWave: ViewModifier, Animatable {
+    /// Where the arrival of the card stands.
+    var run: Double
+    let index: Int
+    let count: Int
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    func body(content: Content) -> some View {
+        let share = CardArrival.share(run, index, of: count)
+        content.opacity(share).offset(y: 8 * (1 - share))
+    }
+}
+
 struct SensorStorage: View {
     let data: MeterReadings
     let compact: Bool
     @State private var page = 0
     @State var selection: MountedVolume?
     @State private var failed = false
+    @State private var way = PageWay()
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     private var count: Int { (data.disks.count + 1) / 2 }
+    private var first: Int { max(0, min(count - 1, page)) * 2 }
     private var current: MeterReadings.Disk? {
         guard let selection else { return nil }
         return data.disks.first(where: selection.matches)
     }
+    /// Less than a tenth is free, which is worth a look.
+    nonisolated static func scarce(_ free: Double?) -> Bool { free.map { $0 < 0.1 } ?? false }
 
     var body: some View {
-        VStack(spacing: 4) {
-            if !compact {
-                HStack {
-                    Text(orbitText("Depolama", "Storage")).font(.system(size: 16, weight: .bold))
-                    Spacer()
-                    if current != nil || failed { close }
-                    else {
-                        SystemPages(count: count, page: $page)
-                        Text(SystemText.freeSpace).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                    }
-                }
-            }
-            if data.disks.isEmpty || failed {
-                HStack {
-                    Text(data.volumesUnavailable || failed ? orbitText("Disk okunamadı", "Drive unavailable") :
-                            orbitText("Disk bulunamadı", "No drives found"))
-                    if compact && failed { close }
-                }.font(.system(size: 13)).frame(maxHeight: .infinity)
-            } else {
-                HStack(spacing: compact ? 9 : 18) {
-                    VStack(spacing: 3) {
-                        SensorDriveArt().scaleEffect(compact ? 0.82 : 1)
-                            .frame(width: compact ? 75 : 88, height: compact ? 63 : 75)
-                        if current == nil && compact {
-                            Text(SystemText.freeSpace).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                            SystemPages(count: count, page: $page)
-                        }
-                    }
-                    if let selected = current { detail(selected) }
-                    else {
-                        VStack(spacing: compact ? 12 : 16) {
-                            let first = max(0, min(count-1, page)) * 2
-                            ForEach(first..<min(first+2, data.disks.count), id: \.self) { index in
-                                row(data.disks[index], tint: index % 2 == 0 ? p.aqua : p.lilac)
-                            }
-                        }
-                    }
-                }.frame(maxHeight: .infinity)
-            }
+        Group {
+            if compact { card.cardInset().inCardPoints(.wide) }
+            // The card of a tool already leaves 16 points around its content.
+            else { card.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).padding(.bottom, CardLook.inset - WidgetSize.inset) }
         }
-        .padding(.horizontal, compact ? 12 : 3).padding(.vertical, compact ? 6 : 3)
-        .foregroundStyle(p.text).buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.78)
+        .foregroundStyle(p.text).buttonStyle(CardPress())
         .onChange(of: data.disks.compactMap(MountedVolume.init)) { _, mounted in
             if let selection, !mounted.contains(selection) { self.selection = nil }
             page = max(0, min(page, count - 1))
         }
     }
 
-    private var close: some View {
-        Button { selection = nil; failed = false } label: {
-            Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
-                .frame(width: 23, height: 23).background(p.plate, in: Circle())
-        }.accessibilityLabel(orbitText("Kapat", "Close"))
+    private var card: some View {
+        Arriving(ready: !data.disks.isEmpty) { run in
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    if let current { Text(current.name).cardText(.title, p.text).truncationMode(.middle) }
+                    else { Text(SystemText.freeSpace).cardText(.label, p.sub) }
+                    Spacer(minLength: 0)
+                    if current != nil || failed { close }
+                    else { SystemPages(count: count, page: Binding(get: { page }, set: { turn($0) })) }
+                }.frame(height: 20).padding(.top, -2)
+                Spacer(minLength: 0)
+                if data.disks.isEmpty || failed {
+                    Text(data.volumesUnavailable || failed ? orbitText("Disk okunamadı", "Drive unavailable") : orbitText("Disk bulunamadı", "No drives found"))
+                        .cardText(.title, p.text)
+                    Spacer(minLength: 0)
+                } else {
+                    HStack(spacing: 16) {
+                        SensorDriveArt()
+                        ZStack(alignment: .leading) {
+                            if let current { detail(current).transition(PagePassage(way: way)) }
+                            else { list(run).id(first).transition(PagePassage(way: way)) }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(height: 82)
+                }
+            }
+        }
     }
 
-    private func row(_ disk: MeterReadings.Disk, tint: Color) -> some View {
-        return Button {
-            selection = MountedVolume(disk)
-        } label: {
-            VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                HStack(spacing: 3) {
-                    Text(disk.name).truncationMode(.middle)
-                    Spacer(minLength: 2)
-                    Text(disk.freeLabel).monospacedDigit().foregroundStyle(tint).layoutPriority(1)
-                }.font(.system(size: compact ? 12 : 13, weight: .semibold))
-                if let fraction = disk.freeFraction {
-                    SystemBar(value: fraction, color: tint, height: 6)
-                        .id(disk.volumeID ?? disk.name)
-                }
-            }.contentShape(Rectangle())
-        }.disabled(MountedVolume(disk) == nil)
-            .accessibilityLabel(disk.spoken)
+    /// The next page comes from the side of its dot, a drive from the right, and the list from where it went.
+    private func move(_ side: CGFloat, _ change: () -> Void) {
+        way.side = side
+        withTransaction(PagePassage.change(still: reduced, after: NSApp?.currentEvent?.type), change)
+    }
+    private func turn(_ next: Int) { move(next < page ? -1 : 1) { page = next } }
+
+    private var close: some View {
+        Button { move(-1) { selection = nil; failed = false } } label: {
+            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }.accessibilityLabel(orbitText("Kapat", "Close")).help(orbitText("Kapat", "Close")).padding(.trailing, -9)
+    }
+
+    private func list(_ run: Double) -> some View {
+        let keys = RowKeys.unique(data.disks.map { $0.volumeID ?? $0.name }), last = min(first + 2, data.disks.count)
+        let rows = Array(zip(keys, data.disks))[first..<last], single = data.disks.count == 1
+        return VStack(spacing: 20) {
+            ForEach(Array(rows.enumerated()), id: \.element.0) { index, row in
+                Button { move(1) { selection = MountedVolume(row.1) } } label: {
+                    Group {
+                        if single { lead(row.1, run) } else { line(row.1, run) }
+                    }.contentShape(Rectangle())
+                }.disabled(MountedVolume(row.1) == nil).accessibilityLabel(row.1.spoken)
+                    .modifier(RowWave(run: run, index: index, count: rows.count))
+                    .transition(.offset(x: PagePassage.room).combined(with: .opacity))
+            }
+        }.animation(CardLook.travel(reduced: reduced), value: keys)
+    }
+    private func bar(_ disk: MeterReadings.Disk, _ run: Double, height: CGFloat) -> some View {
+        SystemBar(value: disk.freeFraction, color: Self.scarce(disk.freeFraction) ? p.warm : p.lilac, height: height, run: run)
+            .id(disk.volumeID ?? disk.name)
+    }
+    private func line(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
+        VStack(spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
+                Spacer(minLength: 0)
+                Text(disk.freeLabel).cardText(.title, Self.scarce(disk.freeFraction) ? p.warm : p.text).layoutPriority(1)
+            }
+            if disk.freeFraction != nil { bar(disk, run, height: 6) }
+        }
+    }
+    /// The only drive of a Mac has the whole card for its number.
+    private func lead(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
+        let parts = disk.freeLabel.split(separator: " ").map(String.init), unit = parts.count > 1 ? parts[1] : ""
+        let sizes: [String: Double] = ["TB": 1e12, "GB": 1e9, "MB": 1e6, "kB": 1e3]
+        let free = Double(disk.free ?? 0) / (sizes[unit] ?? 1)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
+            CardNumber(run: run, value: free, unit: unit, color: Self.scarce(disk.freeFraction) ? p.warm : p.text, quiet: p.sub) {
+                // It counts in whole numbers and ends with the same words as everywhere.
+                $0 == free ? parts.first ?? "—" : OrbitFormat.current.number($0)
+            }.padding(.top, 4)
+            Spacer(minLength: 0)
+            if disk.freeFraction != nil { bar(disk, run, height: 8) }
+        }
     }
 
     private func detail(_ disk: MeterReadings.Disk) -> some View {
-        return VStack(alignment: .leading, spacing: compact ? 5 : 9) {
-            HStack {
-                Text(disk.name).font(.system(size: compact ? 14 : 16, weight: .bold)).truncationMode(.middle)
-                Spacer(minLength: 3)
-                if compact { close }
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(disk.detailLines.enumerated()), id: \.offset) { index, line in
+                Text(line).cardText(.label, index == 0 ? p.text : p.sub)
             }
-            ViewThatFits(in: .horizontal) {
-                if !compact { Text(disk.summary).fixedSize() }
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(disk.detailLines, id: \.self) { line in
-                        Text(line).lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                }
-            }.font(.system(size: compact ? 12 : 13, weight: .semibold)).foregroundStyle(p.lilac)
+            Spacer(minLength: 0)
             if let url = disk.url, let id = disk.volumeID {
-                SystemAction(label: orbitText("Finder’da aç", "Show in Finder"), prominent: true, height: compact ? 27 : 32) {
+                Button {
                     // Never open a replacement volume at an old mount path.
                     let fresh = URL(fileURLWithPath: url.path, isDirectory: true)
                     guard let verified = SystemReadings.disk(fresh), verified.volumeID == id,
@@ -181,6 +230,9 @@ struct SensorStorage: View {
                         selection = nil
                         return
                     }
+                } label: {
+                    Text(orbitText("Finder’da aç", "Show in Finder")).cardText(.label, p.onMint).frame(maxWidth: .infinity).frame(height: 36)
+                        .background(p.mint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                 }
             }
         }
