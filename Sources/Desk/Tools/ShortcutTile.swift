@@ -285,7 +285,7 @@ private struct WorkScene: View {
             if running {
                 ProgressView().controlSize(.small).transition(.opacity)
             } else if answer == true {
-                SceneCheck(side: size).transition(.opacity)
+                WorkCheck(side: size).transition(.opacity)
             } else {
                 Image(systemName: symbol).font(.system(size: size, weight: size > 20 ? .medium : .semibold)).foregroundStyle(ink).id(symbol).transition(.opacity)
             }
@@ -297,20 +297,6 @@ private struct WorkScene: View {
         if running { return orbitText("Çalışıyor", "Running") }
         guard let answer else { return "" }
         return answer ? orbitText("Kestirme çalıştırıldı.", "Shortcut ran.") : orbitText("Kestirme çalışmadı.", "Shortcut didn’t run.")
-    }
-}
-
-/// A shortcut that ran well closes its ring and draws its check, once for each run.
-private struct SceneCheck: View {
-    let side: CGFloat
-    var body: some View {
-        let pen = StrokeStyle(lineWidth: max(1.5, side * 0.09), lineCap: .round, lineJoin: .round)
-        Arriving(ready: true) { run in
-            ZStack {
-                Circle().trim(from: 0, to: run).stroke(WorkInk.mint, style: pen).rotationEffect(.degrees(-90)).padding(pen.lineWidth / 2)
-                CheckMark().trim(from: 0, to: run).stroke(WorkInk.mint, style: pen).frame(width: side * 0.4, height: side * 0.32)
-            }.frame(width: side, height: side)
-        }.accessibilityHidden(true)
     }
 }
 
