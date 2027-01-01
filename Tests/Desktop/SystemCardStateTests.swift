@@ -57,6 +57,39 @@ extension CardStateTests {
             ])
         }
     }
+
+    @MainActor static func battery(_ level: Double?, charging: Bool = false, plugged: Bool = false, minutes: Int? = nil) -> SystemReadings.Power {
+        var power = SystemReadings.Power()
+        power.level = level
+        power.hasBattery = level != nil
+        power.charging = charging
+        power.plugged = plugged || charging
+        power.onBattery = !power.plugged
+        power.minutes = minutes
+        return power
+    }
+    @MainActor func testBatteryRowAndStandingBatteryStates() throws {
+        try Self.each { english in
+            @MainActor func standing(_ power: SystemReadings.Power, light: Bool = false) -> AnyView {
+                var data = MeterReadings()
+                data.powerSource = power
+                return Self.tool(.battery, data, light: light)
+            }
+            let usual = SystemPreview.sample
+            var many = usual, low = usual, none = MeterReadings()
+            many.power += [.init(name: "Magic Keyboard with Touch ID", level: 1, symbol: "keyboard"), .init(name: "iPhone", level: nil, symbol: "iphone")]
+            low.power = [.init(name: "This Mac", level: 0.18, symbol: "laptopcomputer", charging: false), .init(name: orbitText("Kulaklık", "Headphones"), level: 0.07, symbol: "headphones"),
+                         .init(name: orbitText("Fare", "Mouse"), level: 0.04, symbol: "computermouse", charging: true)]
+            none.powerSource = Self.battery(nil)
+            try export("batteries-" + (english ? "en" : "tr"), columns: 4, cell: WidgetSize.wide.size, [
+                ("Three", Self.panel(.batteries, usual)), ("Five, first page", Self.panel(.batteries, many)), ("Low, very low, charging", Self.panel(.batteries, low)),
+                ("None", Self.panel(.batteries, none)), ("Three, light", Self.panel(.batteries, usual, light: true)),
+                ("Charging", standing(Self.battery(0.74, charging: true, minutes: 48))), ("On battery", standing(Self.battery(0.56, minutes: 312))),
+                ("Low", standing(Self.battery(0.16, minutes: 41))), ("Very low", standing(Self.battery(0.08, minutes: 18))), ("Closing", standing(Self.battery(0.03))),
+                ("Full", standing(Self.battery(1, plugged: true))), ("Light", standing(Self.battery(0.16, minutes: 41), light: true)), ("No battery", standing(Self.battery(nil)))
+            ])
+        }
+    }
 }
 
 final class SystemCardInsetTests: XCTestCase {
@@ -80,6 +113,15 @@ final class SystemCardInsetTests: XCTestCase {
                 XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "square \(side) \(english)")
             }
             XCTAssertGreaterThanOrEqual(320 - ink.maxY, CardLook.inset - 2)
+        }
+    }
+
+    @MainActor func testTheBatteriesKeepTheirDistanceToTheEdge() throws {
+        try check([("standing", CardStateTests.tool(.battery, SystemPreview.sample))])
+        try CardStateTests.each { english in
+            let ink = try CardMotionTests.ink(CardStateTests.panel(.batteries, SystemPreview.sample))
+            for distance in [ink.minX, ink.minY, WidgetSize.wide.height - ink.maxY] { XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "row \(english)") }
+            XCTAssertGreaterThanOrEqual(WidgetSize.width - ink.maxX, CardLook.inset - 2)
         }
     }
 

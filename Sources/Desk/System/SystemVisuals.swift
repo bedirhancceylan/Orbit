@@ -19,6 +19,8 @@ struct SystemPalette {
     var trace: Color { color(0x8F939B, 0x6B7484) }
     var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
     var background: Color { color(CardLook.ground, 0xF8F9FC) }
+    /// A battery follows the words that its card shows.
+    func charge(_ mood: BatteryMood) -> Color { mood == .calm ? mint : mood == .low ? warm : critical }
     /// A part of the Mac that is nearly full is amber, everything else is neutral.
     func load(_ share: Double?) -> Color { share.map(SensorCores.busy) == true ? warm : lilac }
 }
