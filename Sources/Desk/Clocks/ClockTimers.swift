@@ -584,14 +584,24 @@ struct RoundDone:View {
     }
 }
 
-/// One small beat for every whole step of `count`, however it gets there.
+/// One small beat for a new second. After a pause, or when the card can be seen again, `count` comes from zero or jumps
+/// over several seconds. Only its last step is a beat then, so the digits never tremble.
 struct SecondBeat:ViewModifier,Animatable {
     var count:Double
+    /// Where `count` is on its way to.
+    let goal:Double
+    init(count:Double) {
+        self.count=count
+        goal=count
+    }
     var animatableData:Double {get{count} set{count=newValue}}
     /// The last ten seconds count one each, all others nothing.
     nonisolated static func count(_ left:Double)->Double {(1...10).contains(left) ? 11-left:0}
-    nonisolated static func size(_ count:Double)->Double {1+0.06*sin(.pi*(count-count.rounded(.down)))}
-    func body(content:Content)->some View {content.scaleEffect(Self.size(count))}
+    nonisolated static func size(_ count:Double,to goal:Double)->Double {
+        let step=min(1,max(0,count-goal+1))
+        return 1+0.06*sin(.pi*step)
+    }
+    func body(content:Content)->some View {content.scaleEffect(Self.size(count,to:goal))}
 }
 
 private struct PhaseRing:View,Animatable {

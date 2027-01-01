@@ -59,9 +59,13 @@ final class CounterLookTests: XCTestCase {
         let beats = (1...10).reversed().map { SecondBeat.count(Double($0)) }
         XCTAssertEqual(beats, (1...10).map(Double.init))
         for beat in beats {
-            XCTAssertEqual(SecondBeat.size(beat), 1, accuracy: 1e-9)
-            XCTAssertEqual(SecondBeat.size(beat - 0.5), 1.06, accuracy: 1e-9)
+            XCTAssertEqual(SecondBeat.size(beat, to: beat), 1, accuracy: 1e-9)
+            XCTAssertEqual(SecondBeat.size(beat - 0.5, to: beat), 1.06, accuracy: 1e-9)
         }
+        // A counter that goes on after a pause comes from zero. That is one beat and not seven.
+        let way = stride(from: 0.0, through: 7, by: 0.05).map { SecondBeat.size($0, to: 7) }
+        XCTAssertTrue(way.prefix(120).allSatisfy { abs($0 - 1) < 1e-9 })
+        XCTAssertEqual(way.max() ?? 0, 1.06, accuracy: 1e-3)
     }
 
     // MARK: Timer
