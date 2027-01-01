@@ -24,6 +24,21 @@ final class DeskKeysTests:XCTestCase {
         // Tab, the arrows and Delete go on for as long as they are held.
         for code in [UInt16(48),51,123,124,125,126] {XCTAssertFalse(DeskKeys.ignores(repeated:true,code:code,typing:false))}
     }
+    func testTheKeysGoBackOnlyToAnotherApp() {
+        XCTAssertTrue(DeskKeys.returns(front:7,own:8))
+        XCTAssertFalse(DeskKeys.returns(front:8,own:8),"The catalog of Orbit is in front")
+        XCTAssertFalse(DeskKeys.returns(front:nil,own:8))
+    }
+    func testEscapeTakesOneStepAtATime() {
+        for navigation in [false,true] {
+            for typing in [false,true] {
+                XCTAssertEqual(DeskKeys.escape(open:true,typing:typing,navigation:navigation),.stays,"A popover closes first")
+            }
+            XCTAssertEqual(DeskKeys.escape(open:false,typing:false,navigation:navigation),.goesBack)
+        }
+        XCTAssertEqual(DeskKeys.escape(open:false,typing:true,navigation:true),.leavesText,"Tab goes on from the text")
+        XCTAssertEqual(DeskKeys.escape(open:false,typing:true,navigation:false),.goesBack)
+    }
     func testNoControlIsOfferedBeforeSomebodyComes() {
         XCTAssertTrue(DeskKeys.refuse(navigation:true,visited:false))
         XCTAssertFalse(DeskKeys.refuse(navigation:true,visited:true))
@@ -39,11 +54,16 @@ final class DeskKeysTests:XCTestCase {
         var keys=[UInt16]()
         override func keyDown(with event:NSEvent) {keys.append(event.keyCode)}
     }
-    @MainActor private func card(navigation:Bool=true,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
+    /// How often the other app got its keys back.
+    private var returned=0
+    @MainActor private func card(navigation:Bool=true,front other:Int32 = -1,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
-        let before=DeskPanel.navigation
-        defer {DeskPanel.navigation=before}
+        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)
+        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)=before}
         DeskPanel.navigation={navigation}
+        returned=0
+        DeskPanel.front={other}
+        DeskPanel.release={self.returned += 1}
         guard let area=NSScreen.main?.visibleFrame,area.width>=700,area.height>=400 else{throw XCTSkip("A screen is needed")}
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let desk=Desktop(file:LayoutFile(url:file))
@@ -66,6 +86,54 @@ final class DeskKeysTests:XCTestCase {
             panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with:type,location:CGPoint(x:6,y:160),modifierFlags:[],
                 timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:panel.windowNumber,context:nil,eventNumber:0,
                 clickCount:1,pressure:type == .leftMouseUp ? 0:1)))
+        }
+    }
+
+    @MainActor private func move(_ panel:NSPanel) throws {
+        for (type,x) in [(NSEvent.EventType.leftMouseDown,CGFloat(6)),(.leftMouseDragged,30),(.leftMouseUp,40)] {
+            panel.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with:type,location:CGPoint(x:x,y:160),modifierFlags:[],
+                timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:panel.windowNumber,context:nil,eventNumber:0,
+                clickCount:1,pressure:type == .leftMouseUp ? 0:1)))
+        }
+    }
+    @MainActor func testAMoveGivesTheKeysBack() throws {
+        for navigation in [false,true] {
+            try card(navigation:navigation) {_,panel in
+                try move(panel)
+                guard panel.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                XCTAssertEqual(returned,1,"The app in front")
+                // The card has the keys now, so the next move takes them from nobody.
+                try move(panel)
+                XCTAssertEqual(returned,1)
+            }
+            try card(navigation:navigation,front:ProcessInfo.processInfo.processIdentifier) {_,panel in
+                try move(panel)
+                XCTAssertEqual(returned,0,"Orbit itself is in front")
+            }
+        }
+    }
+    @MainActor func testAMoveLeavesTheKeysToTheCardThatHadThem() throws {
+        try card {first,second in
+            try click(first)
+            guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+            try move(second)
+            XCTAssertTrue(first.isKeyWindow)
+            XCTAssertEqual(returned,0)
+        }
+    }
+    @MainActor func testEscapeLeavesTheTextAndThenTheCard() throws {
+        for navigation in [false,true] {
+            try card(navigation:navigation) {panel,_ in
+                let text=NSTextView(frame:CGRect(x:0,y:20,width:60,height:20))
+                panel.contentView?.addSubview(text)
+                try click(panel)
+                XCTAssertTrue(panel.makeFirstResponder(text))
+                panel.cancelOperation(nil)
+                XCTAssertTrue(panel.firstResponder === panel)
+                XCTAssertEqual(returned,navigation ? 0:1)
+                panel.cancelOperation(nil)
+                XCTAssertEqual(returned,navigation ? 1:2)
+            }
         }
     }
 
