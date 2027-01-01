@@ -135,7 +135,7 @@ final class ToolTime {
         var line=(Graphics2D)g.create();
         double scale=1.5,first=RollingDigits.width(g,CardLook.Role.HERO.font,time)*scale,next=RollingDigits.width(g,CardLook.Role.HERO.font,seconds)*scale,
             tail=half.isEmpty()?0:g.getFontMetrics(CardLook.Role.TITLE.font).getStringBounds(half,g).getWidth()+6,size=Math.min(1,w/(first+next+tail));
-        line.translate(-2*size,h/2.+24*size);line.scale(size,size);motion.appear(line,motion.arrive(0,4),first/2,-24);
+        line.translate(0,h/2.+24*size);line.scale(size,size);motion.appear(line,motion.arrive(0,4),first/2,-24);
         var large=(Graphics2D)line.create();large.scale(scale,scale);motion.number(large,"time",CardLook.Role.HERO,white,time,0,0);large.translate(first/scale,0);motion.number(large,"seconds",CardLook.Role.HERO,CardLook.FAINT,seconds,0,0);large.dispose();
         if(!half.isEmpty()){line.setFont(CardLook.Role.TITLE.font);line.setColor(faint);line.drawString(half,(float)(first+next+6),0);}
         line.dispose();
