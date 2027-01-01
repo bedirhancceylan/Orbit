@@ -353,10 +353,11 @@ final class RiverReel {
         }
     }
 
-    /// Neighbours that keep their distance at every moment are one picture.
+    /// Neighbours that keep their distance at every moment are one picture. Those that fade have
+    /// to do it together, like a light and its halo.
     private static func stiff(_ marks: [RiverTape.Mark], _ rest: [RiverTape.Place], _ moments: (([RiverTape.Place]) -> Void) -> Void) -> [Part] {
         var joined = marks.indices.map { $0 > 0 && marks[$0].kind == .picture && marks[$0 - 1].kind == .picture }
-        var fades = marks.map { _ in false }
+        var fades = marks.map { _ in false }, alike = marks.map { _ in true }
         let back = rest.map { $0.matrix.inverted() }
         moments { places in
             guard places.count == marks.count else { assertionFailure("A loop may not hide a mark"); return }
@@ -365,12 +366,13 @@ final class RiverReel {
                 let way = back[i].concatenating(places[i].matrix)
                 if joined[i], !way.isNear(last) { joined[i] = false }
                 if places[i].opacity != rest[i].opacity { fades[i] = true }
+                if i > 0, places[i].opacity != places[i - 1].opacity { alike[i] = false }
                 last = way
             }
         }
         var groups: [Range<Int>] = []
         for i in marks.indices {
-            if joined[i], !fades[i], !fades[i - 1], let last = groups.popLast() { groups.append(last.lowerBound..<i + 1) } else { groups.append(i..<i + 1) }
+            if joined[i], alike[i] || !fades[i] && !fades[i - 1], let last = groups.popLast() { groups.append(last.lowerBound..<i + 1) } else { groups.append(i..<i + 1) }
         }
         return groups.map { Part(kind: marks[$0.lowerBound].kind, marks: $0, fades: fades[$0.lowerBound]) }
     }
