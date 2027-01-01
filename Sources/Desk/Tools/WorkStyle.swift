@@ -62,7 +62,7 @@ private struct WorkPlate:ViewModifier {
 }
 
 struct WorkButton:View {
-    /// Regular: 32 points high. Small: a circle of 24 in a row or a cell. The
+    /// Regular: 32 points high. Small: a plate of 24 in a row or a cell. The
     /// first cards still use the classic size.
     enum Size {
         case classic,regular,small
