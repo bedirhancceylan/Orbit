@@ -1,5 +1,6 @@
 package orbit;
 
+import java.awt.Color;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
@@ -45,6 +46,24 @@ public final class InkTest {
             check(gallery.results("Masaüstünde","saat").equals(List.of("timer","clock")),"the desktop keeps its order");board.items.clear();
         }
         Ui.activate(Ui.Mode.TR);
+    }
+    private static int light(int rgb){return (rgb>>16&255)+(rgb>>8&255)+(rgb&255);}
+    /** The edge of the label passes through pixels that are partly covered. A clip would step from one to the next. */
+    private static void label(){
+        var cover=new BufferedImage(64,64,BufferedImage.TYPE_INT_RGB);var paint=cover.createGraphics();paint.setColor(new Color(0xffd9a0));paint.fillRect(0,0,64,64);paint.dispose();
+        for(double scale:new double[]{1,1.25,1.5,2})for(var art:new BufferedImage[]{null,cover})for(double angle:new double[]{0,.4}){
+            var image=new BufferedImage((int)(150*scale),(int)(160*scale),BufferedImage.TYPE_INT_RGB);
+            var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);Ink.vinyl(g,art,angle);g.dispose();
+            int hard=0,rows=0;
+            for(int y=(int)Math.ceil((88-24)*scale);y<(88-10)*scale;y++,rows++){
+                double edge=74+Math.sqrt(28*28-Math.pow((y+.5)/scale-88,2));int from=(int)((edge-3)*scale),to=(int)((edge+1)*scale);
+                int inside=light(image.getRGB(from,y)),step=0;
+                for(int x=from;x<to;x++)step=Math.max(step,light(image.getRGB(x,y))-light(image.getRGB(x+1,y)));
+                // The grooves outside are dark grey.
+                if(step>.97*(inside-170))hard++;
+            }
+            check(hard<rows/2,"the label at "+scale+(art==null?"":" with a cover")+": "+hard+" of "+rows+" rows end in one step");
+        }
     }
     private static void catalog(Board board){
         Gallery gallery=new Gallery(board,new Host());
@@ -106,7 +125,7 @@ public final class InkTest {
         try {
             Properties baseline;
             try(Board board=new Board(root)) {
-                SwingUtilities.invokeAndWait(()->{search(board);catalog(board);});
+                SwingUtilities.invokeAndWait(()->{label();search(board);catalog(board);});
                 baseline=board.snapshot();board.save(baseline);
             }
             for(int i=0;i<2;i++)try(Board board=new Board(root)){
@@ -120,6 +139,6 @@ public final class InkTest {
             try(var files=Files.list(root)){for(var file:files.toList())Files.delete(file);}
             Files.delete(root);
         }
-        System.out.println("Ink · 6 live faces, 39 originals, 1 peer tile, 1 weekly study tile, 4 previously secondary now visible, visibility, separate stars, two reloads, and a search that puts names first passed");
+        System.out.println("Ink · 6 live faces, 39 originals, 1 peer tile, 1 weekly study tile, 4 previously secondary now visible, visibility, separate stars, two reloads, a smooth label and a search that puts names first passed");
     }
 }
