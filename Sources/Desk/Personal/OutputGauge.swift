@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The ring represents the output level, never a microphone sample or a
-/// playback measurement. A disconnected output has no colored ticks.
-struct OutputGauge: View, Animatable {
-    enum Device: Equatable {
+/// playback measurement. A disconnected output has no bright marks.
+struct OutputGauge: View {
+    enum Device: Hashable {
         case buds, speakers, headphones, display, airplay, unavailable
 
         init(name: String, transport: String) {
@@ -29,53 +29,47 @@ struct OutputGauge: View, Animatable {
 
     let device: Device
     var percent: Double
-    var animatableData: Double {
-        get { percent }
-        set { percent = newValue }
+    /// Where the arrival of the card stands. The marks light up one after the other.
+    var run = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    nonisolated static let marks = 45
+    /// How many marks are lit.
+    nonisolated static func lit(_ percent: Double, run: Double = 1) -> Int {
+        guard percent.isFinite else { return 0 }
+        return Int((min(100, max(0, percent)) * Double(marks) / 100 * CardArrival.share(run)).rounded())
     }
 
     var body: some View {
         ZStack {
-            Canvas { context, _ in
-                let center = CGPoint(x: 44, y: 44)
-                let glow = Gradient(colors: [.rgb(0xa75bca).opacity(0.34), .rgb(0x8a4aa0).opacity(0)])
-                context.fill(Path(ellipseIn: .init(x: 0, y: 0, width: 88, height: 88)),
-                             with: .radialGradient(glow, center: center, startRadius: 3, endRadius: 44))
-                let scale = Gradient(colors: [.rgb(0x8a93ff), .rgb(0xef8bff), .rgb(0xff8ca4), .rgb(0xffdf91)])
-                let paint = GraphicsContext.Shading.linearGradient(scale, startPoint: .init(x: 0, y: 44),
-                                                                  endPoint: .init(x: 88, y: 44))
-                let segments = 45
-                let filled = Int((min(100, max(0, percent)) * Double(segments) / 100).rounded())
-                for tick in 0..<segments {
-                    let angle = Double.pi * (124 + 292 * Double(tick) / Double(segments - 1)) / 180
-                    let x = cos(angle), y = sin(angle)
-                    let radius: Double = tick.isMultiple(of: 4) ? 35.5 : 38
-                    var ray = Path()
-                    ray.move(to: .init(x: 44 + radius * x, y: 44 + radius * y))
-                    ray.addLine(to: .init(x: 44 + 42 * x, y: 44 + 42 * y))
-                    context.stroke(ray, with: tick < filled ? paint : .color(.white.opacity(0.23)),
-                                   style: StrokeStyle(lineWidth: 2.3, lineCap: .round))
-                }
-                if device == .buds {
-                    Self.bud(context, mirror: false)
-                    Self.bud(context, mirror: true)
-                } else if device == .speakers {
-                    Self.speaker(context)
-                }
-            }
-            if device != .buds && device != .speakers {
-                Image(systemName: device.symbol)
-                    .font(.system(size: 36, weight: .medium))
-                    .foregroundStyle(LinearGradient(colors: [.white, .rgb(0xbcb6f5)], startPoint: .top, endPoint: .bottom))
-            }
+            OutputRing(percent: percent, run: run)
+            // Another device takes the place of the one before. The marks only travel to its level.
+            picture.id(device).transition(.scale(scale: 0.96).combined(with: .opacity))
             Image(systemName: percent <= 0 ? "speaker.slash.fill" : percent < 40 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.rgb(0xf9c2e4)).offset(y: 34)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(InkColor.hex(CardLook.quiet)).offset(y: 34)
                 .opacity(device == .unavailable ? 0 : 1)
         }
+        .animation(CardLook.motion(.arrive, reduced: reduced), value: device)
         .frame(width: 88, height: 88)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private var picture: some View {
+        switch device {
+        case .buds, .speakers:
+            let pair = device == .buds
+            Canvas { context, _ in
+                if pair {
+                    Self.bud(context, mirror: false)
+                    Self.bud(context, mirror: true)
+                } else { Self.speaker(context) }
+            }
+        default:
+            Image(systemName: device.symbol).font(.system(size: 36, weight: .medium))
+                .foregroundStyle(InkColor.hex(device == .unavailable ? CardLook.faint : CardLook.text))
+        }
     }
 
     private static func bud(_ source: GraphicsContext, mirror: Bool) {
@@ -123,6 +117,32 @@ struct OutputGauge: View, Animatable {
             let sheen = Gradient(colors: [.rgb(0xffd7ec), .rgb(0xff83b6), .rgb(0x812981)])
             context.fill(dome, with: .radialGradient(sheen, center: .init(x: 44 - r * 0.14, y: y - r * 0.16),
                                                      startRadius: 0, endRadius: r * 0.55))
+        }
+    }
+}
+
+/// Marks around the device, open at the foot.
+private struct OutputRing: View, Animatable {
+    var percent: Double
+    var run: Double
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(percent, run) }
+        set { (percent, run) = (newValue.first, newValue.second) }
+    }
+    var body: some View {
+        let lit = OutputGauge.lit(percent, run: run)
+        Canvas { context, _ in
+            let count = OutputGauge.marks
+            for mark in 0..<count {
+                let angle = Double.pi * (124 + 292 * Double(mark) / Double(count - 1)) / 180
+                let x = cos(angle), y = sin(angle)
+                let radius: Double = mark.isMultiple(of: 4) ? 35.5 : 38
+                var ray = Path()
+                ray.move(to: .init(x: 44 + radius * x, y: 44 + radius * y))
+                ray.addLine(to: .init(x: 44 + 42 * x, y: 44 + 42 * y))
+                context.stroke(ray, with: .color(InkColor.hex(mark < lit ? 0xC9CCD2 : CardLook.active)),
+                               style: StrokeStyle(lineWidth: 2.3, lineCap: .round))
+            }
         }
     }
 }
