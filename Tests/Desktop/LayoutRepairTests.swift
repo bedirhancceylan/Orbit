@@ -241,7 +241,10 @@ final class LayoutRepairTests:XCTestCase {
         XCTAssertTrue(desk.isReadOnly)
         XCTAssertEqual(try Data(contentsOf:file.url),broken)
         file.inject=nil
+        XCTAssertNil(desk.hotkeys.call)
         XCTAssertNil(desk.useBackup(backup))
+        XCTAssertNotNil(desk.hotkeys.call,"The shortcuts of the backup work without a new start")
+        XCTAssertNotNil(desk.coverKeys.call)
         XCTAssertTrue(desk.writable)
         XCTAssertNil(desk.failure)
         XCTAssertEqual(desk.items.map(\.id),backup.archive.items.map(\.id))
