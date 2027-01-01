@@ -159,8 +159,13 @@ struct NetworkTraceLayers: NSViewRepresentable {
         if let shown, shown.frame == frame, shown.look == look, shown.size == bounds.size, self.grown == grown { return }
         if grown, !self.grown { arrived = EndlessMotion.moment.media }
         self.grown = grown
-        // The same reading in another look or size does not arrive twice.
-        pending = shown?.frame == frame ? nil : duration
+        // A new window already contains the latest reading. Scroll only from a tip shown here.
+        if let shown, shown.frame.window == frame.window,
+           let end = shown.frame.last?.end, end == frame.historyEdge.previous {
+            pending = duration
+        } else {
+            pending = nil
+        }
         shown = (frame, look, bounds.size)
         rebuild()
     }

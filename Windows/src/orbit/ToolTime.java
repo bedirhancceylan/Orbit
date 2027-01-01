@@ -84,7 +84,7 @@ final class ToolTime {
                         case "clock" -> hands(g,w,h,now,motion);
                         case "flip" -> flaps(g,w,h,now,motion);
                         case "word" -> wordFace(g,w,now,motion,Ink.demoTime(c)/480.);
-                        default -> digits(g,w,h,now,motion,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)));
+                        default -> digits(g,w,h,now,motion,c.preview?Ink.demoTime(c)/480.:0,Zones.here(c.preview?Example.NOW.getZone():ZoneId.systemDefault(),c.preview?Example.NOW.toInstant():Instant.now(Tools.time)));
                     }
                 }));
                 if(c.kind.equals("clock"))c.frames(true);else c.tick(1000,()->{
@@ -129,14 +129,25 @@ final class ToolTime {
         line.dispose();return (wide+tail)*size;
     }
     /** The whole time in one line. Hours and minutes lead, the seconds follow them quietly. */
-    private static void digits(Graphics2D g,int w,int h,LocalDateTime now,CardMotion motion,String place){
+    private static void digits(Graphics2D g,int w,int h,LocalDateTime now,CardMotion motion,double preview,String place){
         String time=Ui.pattern(Ui.amPm()?"h:mm":"HH:mm").format(now),seconds=Ui.pattern(":ss").format(now),half=Ui.amPm()?Ui.pattern("a").format(now):"";
         var top=(Graphics2D)g.create();motion.appear(top,motion.arrive(1,4),0,8);top.setFont(CardLook.Role.LABEL.font);top.setColor(faint);top.drawString(Ui.date(now),0,10);top.dispose();
         var line=(Graphics2D)g.create();
         double scale=1.5,first=RollingDigits.width(g,CardLook.Role.HERO.font,time)*scale,next=RollingDigits.width(g,CardLook.Role.HERO.font,seconds)*scale,
             tail=half.isEmpty()?0:g.getFontMetrics(CardLook.Role.TITLE.font).getStringBounds(half,g).getWidth()+6,size=Math.min(1,w/(first+next+tail));
-        line.translate(-2*size,h/2.+24*size);line.scale(size,size);motion.appear(line,motion.arrive(0,4),first/2,-24);
-        var large=(Graphics2D)line.create();large.scale(scale,scale);motion.number(large,"time",CardLook.Role.HERO,white,time,0,0);large.translate(first/scale,0);motion.number(large,"seconds",CardLook.Role.HERO,CardLook.FAINT,seconds,0,0);large.dispose();
+        line.translate(0,h/2.+24*size);line.scale(size,size);motion.appear(line,motion.arrive(0,4),first/2,-24);
+        var large=(Graphics2D)line.create();large.scale(scale,scale);
+        motion.number(large,"time",CardLook.Role.HERO,white,time,0,0);
+        large.translate(first/scale,0);
+        if(preview>0){
+            // Scrub a single second with the gallery pulse, without starting a real clock.
+            var wheel=new RollingDigits();
+            var font=CardLook.Role.HERO.font;
+            wheel.set(large,font,seconds,0,false);
+            wheel.set(large,font,Ui.pattern(":ss").format(now.plusSeconds(1)),0,true);
+            wheel.paint(large,CardLook.FAINT,0,0,Math.round(CardLook.CHANGE*Math.min(1,preview)));
+        }else motion.number(large,"seconds",CardLook.Role.HERO,CardLook.FAINT,seconds,0,0);
+        large.dispose();
         if(!half.isEmpty()){line.setFont(CardLook.Role.TITLE.font);line.setColor(faint);line.drawString(half,(float)(first+next+6),0);}
         line.dispose();
         var foot=(Graphics2D)g.create();motion.appear(foot,motion.arrive(2,4),0,h-4);foot.setFont(CardLook.Role.NOTE.font);foot.setColor(CardLook.FAINT);foot.drawString(place,0,h-4);foot.dispose();

@@ -206,6 +206,7 @@ final class DeskPanel: NSPanel {
         contentView=nil
     }
     func dispose() {
+        tile.cardArrival.conceal()
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -428,7 +429,14 @@ final class DeskPanel: NSPanel {
         if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
         let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
         if !isKeyWindow {lent=false;claimed=false}
-        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
+        guard question || !DeskKeys.late(press:press,key:Self.sinceKey()) else{return false}
+        // AppKit can make the panel key before attaching a SwiftUI popover.
+        // In that case bringKeys is a no-op, but an unclaimed loan still has to end.
+        if isKeyWindow {
+            if !typing && !claimed && !Self.navigation() && former != nil {lent=true}
+            return true
+        }
+        guard bringKeys(asked:true) else{return false}
         lent=true
         return true
     }
@@ -465,6 +473,10 @@ final class DeskPanel: NSPanel {
     override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
         if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
+    }
+    override func removeChildWindow(_ child:NSWindow) {
+        super.removeChildWindow(child)
+        if child !== shade && lent {openedClosed()}
     }
     @objc private func questionOpens() {opens(question:true)}
     @objc private func popoverOpened(_ note:Notification) {
@@ -1120,7 +1132,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         restoreCounterExclusivity(hadParallelSessions:running.count>1)
         if !board.orphans.isEmpty { message=orbitText("Eksik kayda ait konum sayısı · ","Positions without a card · ") + String(board.orphans.count) }
         applyProfile()
-        MainActor.assumeIsolated { social.updateCounters(timed.values,at:Date(),restoring:true,stored:archive.counterDay) }
+        MainActor.assumeIsolated { social.updateCounters(timed.values,at:focus.now(),restoring:true,stored:archive.counterDay) }
         firstRun=items.isEmpty && writable
         hasStarted=true
     }
@@ -1562,13 +1574,15 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         pending=work
         DispatchQueue.main.asyncAfter(deadline:.now()+0.16,execute:work)
     }
-    func snapshot() -> LayoutFile.Archive {
+    func snapshot(at date:Date?=nil) -> LayoutFile.Archive {
         capture()
         var saved=board
         if let start=editStart,arranging {saved.current=start}
         let rows=items.map(\.record)
         saved.normalize(rows)
-        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:MainActor.assumeIsolated {social.counterDay})
+        // Closing the previous counter day updates the ledger in focus.archive.
+        let counterDay=MainActor.assumeIsolated {social.counterSnapshot(at:date ?? focus.now())}
+        return .init(items:rows,preferences:preferences,board:saved,focus:focus.archive,counterDay:counterDay)
     }
     // Keep edits in the live model while a write is pending. Only one
     // complete archive can be queued from here. When it finishes, serialize

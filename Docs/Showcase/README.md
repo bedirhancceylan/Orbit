@@ -6,6 +6,8 @@
 
 ## Masaüstünden başla
 
+[1 Ocak kart güncellemesi · Nova, ağ, müzik ve çalışma ritmi](KartGuncellemesi.md)
+
 [Günün akışı](GununAkisi.md) · [Müzik denetimi](MuzikDenetimi.md) · [Ağ trafiği](cards/12-ag-etkinligi.md)
 
 Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir ayarı düzeltmek için kartın kendi menüsünü aç.

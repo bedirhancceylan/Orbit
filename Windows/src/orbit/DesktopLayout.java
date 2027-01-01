@@ -51,39 +51,49 @@ final class DesktopLayout {
         if(!visible.equals(base))blocked.add(visible);
     }
 
-    /** Gives every card that has grown its room. One whose screen is away, or was larger when its
-     * place was chosen, waits for it. True when there is something new to save. */
+    /** Retry when the original screen or enough free space becomes available.
+     * True when there is something new to save. */
     static boolean seat(Board board,List<Rectangle> screens){
         Set<Board.Item> grown=board.grown();
         if(grown.isEmpty()||screens.isEmpty())return false;
         Dimension before=board.before();
-        List<Board.Item> later=grown.stream().filter(item->!fits(new Rectangle(item.preferredFrame().getLocation(),before),screens)).toList();
+        Set<Board.Item> later=new LinkedHashSet<>();
+        for(var item:grown)if(!fits(new Rectangle(item.preferredFrame().getLocation(),before),screens))later.add(item);
         grown.removeAll(later);
-        spread(board.items.stream().filter(item->Cards.list.contains(item.kind)).toList(),screens,grown);
-        // A card that has just got its room does not wait any more, and that has to be saved too.
-        return board.sized(later)||!grown.isEmpty();
+        var moved=spread(board.items.stream().filter(item->Cards.list.contains(item.kind)).toList(),screens,grown,later);
+        // place() already cleared the wait flag on moved cards.
+        return board.sized(later)||!moved.isEmpty();
     }
 
     /** Cards that grew may cover others. Every card that still has its place
      * keeps it, locked ones first and grown ones last. The others take the
      * nearest free place, and that becomes their own. Two cards that did not
-     * grow stay as they are, whatever lies between them. Runs once. */
+     * grow stay as they are, whatever lies between them. */
     static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens,Set<Board.Item> grew){
+        return spread(items,screens,grew,new LinkedHashSet<>());
+    }
+    private static Set<Board.Item> spread(List<Board.Item> items,List<Rectangle> screens,Set<Board.Item> grew,
+                                         Set<Board.Item> later){
         List<Board.Item> order=new ArrayList<>(items);
         order.sort(Comparator.comparing((Board.Item item)->!item.locked).thenComparing(grew::contains));
         List<Board.Item> seated=new ArrayList<>();
         List<Board.Item> homeless=new ArrayList<>();
         Set<Board.Item> moved=new LinkedHashSet<>();
+        // While a card waited, a monitor fallback or an icon correction may
+        // have taken its old place or the nearest free one.
+        List<Rectangle> taken=new ArrayList<>();
+        for(var item:items)if(!grew.contains(item))reserveTemporary(item,taken);
         for(var item:order){
             Rectangle home=item.preferredFrame();
             // A card of a screen that is not connected waits for its screen.
             boolean known=screens.stream().anyMatch(s->s.contains(home.x,home.y));
             if(!known)continue;
             boolean grown=grew.contains(item);
-            if((!grown||fits(home,screens))&&seated.stream().noneMatch(other->(grown||grew.contains(other))&&home.intersects(other.preferredFrame())))seated.add(item);
+            boolean available=!grown||fits(home,screens)&&taken.stream().noneMatch(home::intersects);
+            if(available&&seated.stream().noneMatch(other->(grown||grew.contains(other))&&home.intersects(other.preferredFrame())))seated.add(item);
             else homeless.add(item);
         }
-        List<Rectangle> taken=new ArrayList<>(seated.stream().map(Board.Item::preferredFrame).toList());
+        for(var item:seated)taken.add(item.preferredFrame());
         for(var item:homeless){
             Point home=item.preferredFrame().getLocation(),best=null;
             for(Rectangle area:screens){
@@ -92,16 +102,23 @@ final class DesktopLayout {
                 if(p!=null&&area.contains(home)){best=p;break;}
                 if(p!=null&&(best==null||p.distanceSq(home)<best.distanceSq(home)))best=p;
             }
-            if(best==null)continue;
+            if(best==null){item.fitScreen(home);later.add(item);continue;}
             item.place(best);taken.add(item.preferredFrame());moved.add(item);
         }
         return moved;
+    }
+
+    // A waiting card on a missing screen can still use a temporary seat.
+    // On a full screen its saved frame may fit but overlap another card.
+    private static boolean waitingForRoom(Board.Item item,List<Rectangle> screens){
+        return item.waits&&fits(item.preferredFrame(),screens);
     }
 
     /** Restore saved homes together. Old layouts may have overlaps or gaps
      * smaller than today's minimum. Only another card's temporary position
      * can block a return, never its already saved home. */
     static Set<Board.Item> fitScreens(List<Board.Item> items,List<Rectangle> screens){
+        items=items.stream().filter(item->!waitingForRoom(item,screens)).toList();
         Set<Board.Item> returning=new LinkedHashSet<>();
         Queue<Rectangle> blocked=new ArrayDeque<>();
         for(var item:items){
@@ -152,7 +169,7 @@ final class DesktopLayout {
         List<Rectangle> padded=enabled?DesktopIcons.protectedAreas(raw):List.of();
         Set<Board.Item> changed=new LinkedHashSet<>();
         for(var item:items){
-            if(item.locked||!fits(item.frame(),screens))continue;
+            if(item.locked||waitingForRoom(item,screens)||!fits(item.frame(),screens))continue;
             Rectangle current=item.frame(),base=item.screenFrame();
             boolean displaced=!current.equals(base);
             boolean hit=enabled&&raw.stream().anyMatch(current::intersects);

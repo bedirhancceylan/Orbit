@@ -462,8 +462,15 @@ final class Gallery extends JPanel {
             }
             for(boolean stays:new boolean[]{false,true})for(int i=0;i<covers.size();i++){
                 var tile=getComponent(i);var from=away.get(covers.get(i).entry);if(stays!=(from!=null))continue;
-                double x=tile.getX()+(stays?from.x*(1-passed):0),y=tile.getY()+(stays?from.y*(1-passed):0);
+                double dx=stays?from.x*(1-passed):0,dy=stays?from.y*(1-passed):0;
+                double x=tile.getX()+dx,y=tile.getY()+dy;
                 if(clip!=null&&!clip.intersects(x,y,tile.getWidth(),tile.getHeight()))continue;
+                // Use Swing's final rendering below half a device pixel, once the card is fully opaque.
+                if((stays||Math.round(255*passed)==255)&&Math.hypot(dx*device.getScaleX(),dy*device.getScaleY())<.5){
+                    var live=context.create(tile.getX(),tile.getY(),tile.getWidth(),tile.getHeight());
+                    try{tile.paint(live);}finally{live.dispose();}
+                    continue;
+                }
                 var g=(Graphics2D)context.create();
                 // What is new appears in its place, from nothing to its light and from 96 to 100 percent of its size.
                 if(!stays){

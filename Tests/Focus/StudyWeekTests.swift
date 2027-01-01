@@ -181,6 +181,54 @@ final class StudyWeekTests:XCTestCase {
         XCTAssertNil(try LayoutFile(url:file.url).load()?.focus?.ledger?.cutoffs[start])
     }
 
+    @MainActor func testFailedUndoCannotTakeBackEarlierResetAfterHistoryUndoesLatest() throws {
+        let temp=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:temp,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:temp)}
+        let file=LayoutFile(url:temp.appendingPathComponent("week.json"))
+        XCTAssertNil(try file.load())
+        let desk=Desktop(file:file)
+        desk.focus.archive.timeZone="GMT"
+        desk.hasStarted=true
+        let start=StudyPage.monday(day,in:desk.focus.archive.calendar)
+        let first=start+3600,second=first+600
+        var now=first
+        desk.focus.now={now}
+        func item()->StudyWeekCard.Request {
+            let archive=desk.focus.report()
+            let column=StudyPage(start,at:now,archive:archive,live:[]).days[0]
+            return .init(column:column,prior:archive.ledger?.cutoffs[start]?.last)
+        }
+        let id=UUID()
+        desk.focus.archive.sessions[id]=FocusEntry(id:id,widget:id,label:"",started:first-300,
+                                                   spans:[.init(start:first-300,end:first)],completed:true)
+        XCTAssertNil(item().apply(to:desk,undo:false))
+        now=second
+        desk.focus.archive.sessions[id]?.spans.append(.init(start:first,end:second))
+        XCTAssertNil(item().apply(to:desk,undo:false))
+        XCTAssertEqual(desk.focus.archive.ledger?.cutoffs[start],[first,second])
+
+        let original=item()
+        file.inject={_ in throw LayoutFile.Problem.full}
+        let failed=try XCTUnwrap(original.apply(to:desk,undo:true))
+        file.inject=nil
+        now+=30
+        let retry=try XCTUnwrap(failed.retry(on:start,in:desk.focus.report()))
+        XCTAssertTrue(retry.undo)
+        XCTAssertEqual(retry.request.id,original.id)
+        XCTAssertEqual(retry.request.prior,second)
+        XCTAssertNil(failed.retry(on:start+86400,in:desk.focus.report()))
+
+        // History undoes the second reset while the card still has the failed action.
+        XCTAssertTrue(desk.changeStudyDay(start,undo:true,expected:second))
+        XCTAssertNil(failed.retry(on:start,in:desk.focus.report()))
+        // Even a press queued before the card redraw must still target the second reset.
+        _=retry.request.apply(to:desk,undo:retry.undo)
+        XCTAssertEqual(item().column.study,600)
+        XCTAssertEqual(desk.focus.archive.ledger?.cutoffs[start],[first])
+        XCTAssertEqual(try LayoutFile(url:file.url).load()?.focus?.ledger?.cutoffs[start],[first])
+    }
+
     /// English in the United States showed "21 – Dec 27".
     @MainActor func testAnArrowThatComesToRestHandsTheKeyboardToTheOther() {
         func next(_ spot:StudyWeekCard.Spot?,_ earliest:Bool,_ latest:Bool)->StudyWeekCard.Spot? {

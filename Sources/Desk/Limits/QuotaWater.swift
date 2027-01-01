@@ -3,27 +3,27 @@ import SwiftUI
 /// A card has at most two 104 pt wells. Codex and Claude supply measured levels.
 struct QuotaRing: Equatable {
     struct Period: Hashable {
+        let provider: LimitProvider
         let slot: Int
         let name: String
         let reset: Date?
         let measured: Bool
     }
 
-    let provider: LimitProvider
+    var provider: LimitProvider { period.provider }
     let level: Double?
     let period: Period
     /// A request to the provider is on its way. The last level stays visible.
     let busy: Bool
 
     init(provider: LimitProvider, fraction: Double?, slot: Int, name: String, reset: Date?, busy: Bool = false) {
-        self.provider = provider
         self.busy = busy && provider.live
         if provider.live, let fraction, fraction.isFinite, (0...1).contains(fraction) {
             level = fraction
         } else {
             level = nil
         }
-        period = Period(slot: slot, name: name, reset: provider.live ? reset : nil, measured: level != nil)
+        period = Period(provider: provider, slot: slot, name: name, reset: provider.live ? reset : nil, measured: level != nil)
     }
 
     init(_ quota: InkQuota, index: Int) {
@@ -93,6 +93,8 @@ enum QuotaWave {
                .init(period: 2.4, size: 1, ripple: 0.18, shift: 0)]
     }
 
+    static func hasSurface(_ level: Double) -> Bool { level > 0 && level < 1 }
+
     static func baseline(_ level: Double) -> Double { (1 - level) * diameter }
 
     static func amplitude(_ level: Double) -> Double {
@@ -133,10 +135,14 @@ struct QuotaWater: View, Equatable {
     var zoom: CGFloat = 1
 
     static func flows(_ level: Double, live: Bool) -> Bool {
-        live && level > 0 && level < 1
+        live && QuotaWave.hasSurface(level)
     }
 
     var running: Bool { live && rings.contains { $0.busy || Self.flows($0.level ?? 0, live: live) } }
+
+    func needsTimeline(for change: QuotaLevelChange?) -> Bool {
+        live && (change != nil || rings.contains(where: \.busy))
+    }
 
     var body: some View {
         ZStack {
@@ -158,26 +164,33 @@ struct QuotaWater: View, Equatable {
 struct QuotaLevelChange {
     let start: Double
     private let origins: [Double?]
+    private let end: Double
+
+    private init?(origins: [Double?], targets: [QuotaRing], at time: Double) {
+        guard origins.contains(where: { $0 != nil }) else { return nil }
+        start = time
+        self.origins = origins
+        // Only a changing surface can still tilt after the level arrives.
+        let settles = targets.indices.contains { origins[$0] != nil && QuotaWave.hasSurface(targets[$0].level ?? 0) }
+        end = time + (settles ? QuotaWave.rest : QuotaWave.duration)
+    }
 
     /// The first reading fills the wells from the bottom.
     init?(filling rings: [QuotaRing], at time: Double) {
-        guard rings.contains(where: { $0.level ?? 0 > 0 }) else { return nil }
-        start = time
-        origins = rings.map { $0.level == nil ? nil : 0 }
+        self.init(origins: rings.map { ($0.level ?? 0) > 0 ? 0 : nil }, targets: rings, at: time)
     }
 
     init?(from old: [QuotaRing], to new: [QuotaRing], previous: Self?, at time: Double) {
         guard old.count == new.count else { return nil }
-        start = time
-        origins = old.indices.map { i -> Double? in
+        let origins = old.indices.map { i -> Double? in
             guard old[i].period == new[i].period, let a = old[i].level, let b = new[i].level else { return nil }
             let visible = previous?.value(i, target: a, at: time) ?? a
             return visible == b ? nil : visible
         }
-        if !origins.contains(where: { $0 != nil }) { return nil }
+        self.init(origins: origins, targets: new, at: time)
     }
 
-    func finished(at time: Double) -> Bool { time >= start + QuotaWave.rest }
+    func finished(at time: Double) -> Bool { time >= end }
 
     /// The liquid follows its new level a little late, like in a glass that
     /// was just moved.
@@ -208,7 +221,7 @@ private struct QuotaFlow: View {
 
     var body: some View {
         // Only a new level and a request paint frames. The water at rest moves by itself.
-        let running = water.live && (change != nil || water.rings.contains(where: \.busy))
+        let running = water.needsTimeline(for: change)
         TimelineView(.animation(minimumInterval: Cadence.interval(Cadence.scene), paused: !running)) { tick in
             let now = running ? tick.date.timeIntervalSinceReferenceDate : water.time
             let done = change?.finished(at: now) == true

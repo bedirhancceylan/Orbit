@@ -76,7 +76,7 @@ struct PresenceDay {
     private var deadline:Date?
     private var previous:Date?
     private var resume=false
-    private var interval:DateInterval?
+    private(set) var interval:DateInterval?
     private var cached:(date:Date,total:Double,through:Date)?
 
     static func valid(_ spans:[StudySpan],calendar:Calendar) -> Bool {
@@ -115,24 +115,22 @@ struct PresenceDay {
         deadline=nil
     }
 
-    mutating func observe(_ sample:PresenceSample, at date:Date, calendar:@autoclosure ()->Calendar,
-                          restoring:Bool=false, stored:[StudySpan]?=nil) {
+    mutating func beginDay(_ bounds:DateInterval,at date:Date,restoring:Bool,stored:[StudySpan]?) {
         if restoring {
             self=PresenceDay()
-            if let stored,Self.valid(stored,calendar:calendar()) {finished=stored}
+            finished=stored ?? []
             resume=true
         }
-        if interval.map({date < $0.start || date >= $0.end}) ?? true {
-            interval=calendar().dateInterval(of:.day,for:date)
-            if let start=interval?.start {
-                finished=finished.compactMap { span in
-                    guard span.end>start,span.start<date else{return nil}
-                    return StudySpan(start:max(span.start,start),end:min(span.end,date))
-                }
-                if let began {self.began=max(began,start)}
-            }
-            invalidate()
+        interval=bounds
+        finished=finished.compactMap { span in
+            guard span.end>bounds.start,span.start<date else{return nil}
+            return StudySpan(start:max(span.start,bounds.start),end:min(span.end,date))
         }
+        if let began {self.began=max(began,bounds.start)}
+        invalidate()
+    }
+
+    mutating func observe(_ sample:PresenceSample, at date:Date) {
         if let previous,date<previous {
             // Moving the clock back must not create future credit or an inverted interval.
             finished.removeAll {$0.start>=date}

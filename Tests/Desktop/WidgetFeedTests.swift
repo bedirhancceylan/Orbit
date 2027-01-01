@@ -107,7 +107,8 @@ final class WidgetFeedTests: XCTestCase {
         data.targets = [.init(title: "A", date: now + 5400), .init(title: "B", date: now + 6000), .init(title: "C", date: now + 900_000)]
         let hours = SystemWidget.countdown.moments(data, from: now)
         XCTAssertEqual(Array(hours.prefix(5)), [0, 1801, 5400, 5401, 6000].map { now + $0 }, "Full hours before the date, and the dates themselves")
-        XCTAssertEqual(hours.count, 28)
+        let hourly = (0..<24).map { now + 1801 + Double($0) * 3600 }
+        XCTAssertEqual(hours, (hourly + [now, now + 5400, now + 6000, midnight, midnight + 1]).sorted(), "C loses a day one second after midnight")
         for kind in SystemWidget.allCases {
             for source in [nil, running, data] {
                 let moments = kind.moments(source, from: now)
@@ -116,6 +117,41 @@ final class WidgetFeedTests: XCTestCase {
                 XCTAssertLessThanOrEqual(moments.count, 81)
             }
         }
+    }
+
+    func testCountdownStartsTheLiveTimerOneSecondAfterExactlyOneDay() {
+        var data = feed()
+        let target = now + 86400
+        data.targets = [.init(title: "A", date: target)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(2)), [now, now + 1])
+        XCTAssertTrue(moments.contains(target))
+
+        data.targets.insert(.init(title: "Earlier", date: now + 5400), at: 0)
+        XCTAssertEqual(Array(SystemWidget.countdown.moments(data, from: now).prefix(2)), [now, now + 1], "The second row also switches to a live timer")
+    }
+
+    func testCountdownRowsLoseDaysAtTheirOwnMinutes() {
+        var data = feed()
+        data.targets = [.init(title: "A", date: now + 86400 + 11 * 60), .init(title: "B", date: now + 86400 + 37 * 60)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(4)), [now, now + 661, now + 2221, now + 4261])
+        XCTAssertFalse(moments.contains(now + 5821), "The second row needs no hourly steps")
+
+        let late = now + 23 * 3600 + 37 * 60
+        data.targets[1].date = late + 2 * 86400
+        XCTAssertTrue(SystemWidget.countdown.moments(data, from: now).contains(late + 1),
+                      "The second row can lose a day after the last hourly step")
+    }
+
+    func testCountdownSchedulesRowsVisibleAtTheDayChange() {
+        var data = feed()
+        data.targets = [.init(title: "A", date: now + 1200), .init(title: "B", date: now + 86400 + 300),
+                        .init(title: "C", date: now + 86400 + 600), .init(title: "D", date: now + 86400 + 900),
+                        .init(title: "E", date: now + 2 * 86400 + 1500), .init(title: "F", date: now + 3 * 86400 + 1800)]
+        let moments = SystemWidget.countdown.moments(data, from: now)
+        XCTAssertEqual(Array(moments.prefix(8)), [0, 301, 601, 901, 1200, 1201, 1501, 4801].map { now + $0 },
+                       "E becomes visible after A expires, F is still hidden")
     }
 
     /// macOS asks for the next list after the last moment. No picture may outlive
@@ -183,6 +219,43 @@ final class WidgetFeedTests: XCTestCase {
         XCTAssertFalse(WidgetFeed.Limit.Window(title: "A", left: 4).ended(now))
     }
 
+    func testLimitGaugeReservesZeroForAnExhaustedAllowance() {
+        let tr = OrbitFormat(choice: .turkish), en = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
+        let cases: [(Double, String, String)] = [
+            (0, "%0", "0%"), (0.01, "<%0,1", "<0.1%"), (100 - 99.9, "%0,1", "0.1%"),
+            (0.5, "%0,5", "0.5%"), (0.99, "%0,9", "0.9%"), (1, "%1", "1%"),
+            (9.9, "%9", "9%"), (10.1, "%10", "10%"), (99.99, "%99", "99%"), (100, "%100", "100%")
+        ]
+        for (left, turkish, english) in cases {
+            let window = WidgetFeed.Limit.Window(title: "A", left: left, reset: now + 1)
+            XCTAssertEqual(window.gauge(at: now)?.text(tr), turkish, "left = \(left)")
+            XCTAssertEqual(window.gauge(at: now)?.text(en), english, "left = \(left)")
+            XCTAssertNil(window.gauge(at: now + 1))
+        }
+        XCTAssertNil(WidgetFeed.Limit.Window(title: "A", left: nil).gauge(at: now))
+    }
+
+    func testLimitReloadFollowsBothTheDisplayedNumberAndTheWarning() {
+        func reading(_ left: Double?) -> WidgetFeed {
+            var data = feed()
+            data.limits = [.init(name: "Codex", windows: [.init(title: "A", left: 68),
+                                                        .init(title: "B", left: left, reset: now + 600)], read: now)]
+            return data
+        }
+        let limits = SystemWidget.limits
+        XCTAssertFalse(limits.same(reading(10.1), reading(9.9)))
+        XCTAssertFalse(limits.same(reading(41.1), reading(40.9)), "The number alone changes")
+        XCTAssertFalse(limits.same(reading(10.1), reading(10)), "Only the critical warning changes")
+        XCTAssertFalse(limits.same(reading(30.1), reading(30)), "Only the caution warning changes")
+        XCTAssertFalse(limits.same(reading(1), reading(0.5)))
+        XCTAssertFalse(limits.same(reading(0.4), reading(0.3)))
+        XCTAssertFalse(limits.same(reading(0.01), reading(0)))
+        XCTAssertFalse(limits.same(reading(0), reading(nil)))
+        XCTAssertTrue(limits.same(reading(40.2), reading(40.9)))
+        XCTAssertTrue(limits.same(reading(0.5), reading(0.59)))
+        XCTAssertTrue(limits.same(reading(0.01), reading(0.09)))
+    }
+
     /// Orbit saves every few seconds. A widget may not be drawn anew each time.
     func testOnlyAVisibleChangeAsksForANewPicture() {
         let old = feed(topic: a), later = old.at(now + 40)
@@ -224,15 +297,44 @@ final class WidgetFeedTests: XCTestCase {
         let own = UUID(), linked = UUID()
         data.tasks = [.init(id: own, title: "A", course: "", done: false, own: true), .init(id: linked, title: "", course: "", done: false, own: false)]
         XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: true)])
-        data.session = .init(topic: a, ends: now, left: 0, total: 1500)
+        data.session = .init(topic: a, ends: now + 1, left: 1, total: 1500)
         XCTAssertEqual(WidgetOrder.all(data), [.pause, .task(own, done: true)])
+        XCTAssertEqual(WidgetOrder.all(data.at(now + 1)), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: true)])
         data.session?.ends = nil
         data.tasks[0].done = true
         XCTAssertEqual(WidgetOrder.all(data), [.resume, .task(own, done: false)], "A late second click does not take the first one back")
+        data.session?.left = 0
+        XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: false)])
         XCTAssertEqual(Set(([.start(nil), .start(a.mark), .start(b.mark), .pause, .resume, .task(own, done: true), .task(own, done: false), .task(linked, done: true)] as [WidgetOrder]).map(\.name)).count, 8)
         // The mark belongs to the words, not to the place or the colour.
         XCTAssertEqual(a.mark, WidgetFeed.Topic(name: "CS 301", slot: 7).mark)
         XCTAssertEqual(Set(["CS 301", "CS301", "cs 301", "", "Türkçe"].map { WidgetFeed.Topic(name: $0).mark }).count, 5)
+    }
+
+    func testNovaSwitchesToStartExactlyWhenTimeRunsOut() {
+        var data = feed(topic: a)
+        data.closed = true
+        let end = now + 1500, nova = SystemWidget.nova
+        let last = data.at(end - 0.5), finished = data.at(end)
+        XCTAssertTrue(nova.same(data.at(end - 1), last), "Small differences still count as the same running clock")
+        XCTAssertFalse(nova.same(last, finished), "The clock tolerance must not hide the new button")
+        XCTAssertEqual(nova.address(last, .small), WidgetOrder.pause.link)
+        XCTAssertEqual(finished.session?.left, 0, "Nova still needs the finished session for its checkmark")
+        XCTAssertEqual(WidgetOrder.all(finished), [.start(nil)])
+        XCTAssertEqual(nova.address(finished, .small), WidgetOrder.start(nil).link)
+        XCTAssertEqual(nova.address(data.at(end + 60), .small), WidgetOrder.start(nil).link)
+
+        var paused = last
+        paused.session?.ends = nil
+        paused.session?.check = true
+        XCTAssertEqual(nova.address(paused, .small), WidgetOrder.resume.link)
+        var over = paused
+        over.session?.left = 0
+        XCTAssertFalse(nova.same(paused, over))
+        XCTAssertEqual(nova.address(over, .small), WidgetOrder.start(nil).link)
+        over.cover([.nova])
+        XCTAssertEqual(WidgetOrder.all(over), [])
+        XCTAssertEqual(nova.address(over, .small), nova.link)
     }
 
     /// macOS hands over addresses. Everything but its own ones is ignored.

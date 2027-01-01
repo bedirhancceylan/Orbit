@@ -91,7 +91,10 @@ import XCTest
 
     /// The mark is one line for a moment and has two edges for a time that was found, so it can travel between both.
     func testTheMarkOfTheSharedHoursStandsWhereItsTimeIs() throws {
-        let moment=Date(timeIntervalSince1970:1_798_554_600),day=OverlapDay(pair:OverlapPair(),at:moment),width=Double(OverlapRibbon.size.width)
+        let pair=OverlapPair(["overlap.a":"Europe/Istanbul","overlap.b":"Europe/London"])
+        // At 11:30 in Istanbul, London is still half an hour from opening.
+        let moment=CampusClock.date(2026,12,29,11,30)
+        let day=OverlapDay(pair:pair,at:moment),width=Double(OverlapRibbon.size.width)
         func ribbon(_ slot:DateInterval?) -> OverlapRibbon {
             OverlapRibbon(day:day,date:moment,selection:slot,sample:false,pulse:0,emphasis:false,note:nil,run:1)
         }
@@ -99,8 +102,14 @@ import XCTest
         XCTAssertEqual(mark.left,mark.right)
         XCTAssertEqual(mark.left,day.fraction(moment)*width,accuracy:0.01)
         let slot=try XCTUnwrap(day.firstSlot(length:60,now:moment)),box=ribbon(slot)
+        XCTAssertEqual(slot,DateInterval(start:CampusClock.date(2026,12,29,12,0),duration:3600))
         XCTAssertEqual(box.left,day.fraction(slot.start)*width,accuracy:0.01)
         XCTAssertEqual(box.right-box.left,60/Double(day.minutes.count)*width,accuracy:0.01)
+
+        // At 17:30 in Istanbul only the final half hour fits.
+        let late=CampusClock.date(2026,12,29,17,30)
+        XCTAssertEqual(day.firstSlot(length:30,now:late),DateInterval(start:late,duration:1800))
+        XCTAssertNil(day.firstSlot(length:60,now:late))
     }
 
     func testTheMarkNeverLeavesItsLine() {

@@ -69,10 +69,12 @@ struct GapHourRow:View {
     }
 }
 
-private struct GapAxis:View {
+struct GapAxis:View {
     let plan:GapPlan
     let colors:GapPalette
     let start:Date?
+    /// The session can end beyond the visible four hours after a pause.
+    let end:Date?
     var edge:Double
     let spans:[StudySpan]
     let position:Date
@@ -88,15 +90,20 @@ private struct GapAxis:View {
     var covered=false
     var twelveHour:Bool?
     private func stamp(_ date:Date) -> String {OrbitFormat.current.time(date,twelveHour:twelveHour)}
-    private var description:String {
+    var description:String {
         var parts=GapHourRow.spoken(from:plan.origin,twelveHour:twelveHour)
         if !detail.isEmpty {parts+=detail}
-        else if let start {parts.append(stamp(start)+" – "+stamp(plan.origin+edge*GapPlan.horizon))}
+        else if let start,let end {parts.append(stamp(start)+" – "+stamp(end))}
         for interval in plan.busy where interval.start<plan.origin+GapPlan.horizon {
             parts.append(orbitText("Meşgul","Busy")+" "+stamp(interval.start)+" – "+stamp(interval.end))
         }
         if let date=plan.limits.departure {parts.append(orbitText("Çıkış ","Leave ")+stamp(date))}
         return parts.joined(separator:", ")
+    }
+
+    var hours:GapHourRow {
+        let chosen=ready || (finished && !early) ? plan.origin+edge*GapPlan.horizon:position
+        return GapHourRow(origin:plan.origin,colors:colors,twelveHour:twelveHour,chosen:chosen)
     }
 
     var body:some View {
@@ -105,7 +112,7 @@ private struct GapAxis:View {
                                  position:position,finished:finished,ready:ready,active:active,dragging:dragging,pulse:catalogPulse ?? 0,early:early,tint:tint)
             if catalogPulse != nil {ribbon.picture(at:0)}
             else if !covered {ribbon}
-            GapHourRow(origin:plan.origin,colors:colors,twelveHour:twelveHour,chosen:ready || finished ? plan.origin+edge*GapPlan.horizon:position).offset(y:40)
+            hours.offset(y:40)
         }.frame(width:280,height:56,alignment:.top).accessibilityElement(children:.ignore)
             .accessibilityLabel(description)
     }
@@ -137,7 +144,7 @@ struct GapCatalogArtwork:View {
                 Text(GapLead.free(plan.fullMinutes)).cardText(.label)
                 Image(systemName:"calendar").font(.system(size:15,weight:.medium)).foregroundStyle(colors.sub)
             }.frame(width:280,height:34).position(x:160,y:GapLead.header)
-            GapAxis(plan:plan,colors:colors,start:plan.now,edge:plan.fraction(end),spans:[],position:plan.now,
+            GapAxis(plan:plan,colors:colors,start:plan.now,end:end,edge:plan.fraction(end),spans:[],position:plan.now,
                     finished:false,ready:true,mode:.still,active:false,tint:GapTopicPill.tint("CS 310",1),catalogPulse:pulse)
                 .position(x:160,y:GapLead.axis)
             HStack(spacing:8) {
@@ -590,20 +597,24 @@ struct InkGapFace:View {
         if tile.timer.paused {return .paused}
         return .playing
     }
-    private var track:some View {
+    func axis(mode:GapRibbon.Mode,covered:Bool)->GapAxis {
         let spans=entry?.spans ?? []
+        let end=self.end
         let selection=outcome?.selectedEnd ?? end
         let edge=dragging.map{(start.map(plan.fraction) ?? 0)+$0*60/GapPlan.horizon} ?? selection.map(plan.fraction) ?? 0
+        return GapAxis(plan:plan,colors:colors,start:start,end:end,edge:edge,spans:spans,
+                       position:finished ? (end ?? now):now,finished:finished,
+                       ready:ready,mode:mode,active:keyboardFocus && handleFocus,
+                       dragging:dragging != nil,early:outcome?.early==true,tint:GapTopicPill.tint(topic,slot(topic)),
+                       detail:details,covered:covered,twelveHour:twelveHour)
+    }
+    private var track:some View {
         let offers=picking ? self.tasks:[]
         // Editors replace the band. Keep the hour labels, and do not animate a needle behind them.
         let covered=naming || !offers.isEmpty || typing || (inspecting && (!details.isEmpty || (start != nil && end != nil)))
+        let strip=axis(mode:motion,covered:covered)
         return ZStack(alignment:.top) {
-            GapAxis(plan:plan,colors:colors,start:start,edge:edge,spans:spans,
-                    position:finished ? (end ?? now):now,finished:finished,
-                    ready:ready,mode:motion,active:keyboardFocus && handleFocus,
-                    dragging:dragging != nil,early:outcome?.early==true,tint:GapTopicPill.tint(topic,slot(topic)),
-                    detail:details,covered:covered,twelveHour:twelveHour)
-                .contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
+            strip.contentShape(Rectangle()).onTapGesture {inspecting.toggle()}
             if ready,!typing,!naming,offers.isEmpty,!inspecting,start != nil,plan.capacity>=GapPlan.shortest {
                 Color.clear.frame(width:32,height:32)
                     // The ribbon draws its own circular focus indicator at the end marker.
@@ -634,7 +645,7 @@ struct InkGapFace:View {
                             choose(value)
                         })
                     .background {if visible {Color.clear.widgetInput()}}
-                    .position(x:OrbitGapRibbon.trackWidth*edge,y:22)
+                    .position(x:OrbitGapRibbon.trackWidth*strip.edge,y:22)
             }
             if naming {
                 // The ruler ends at both sides and must not look out behind the names.

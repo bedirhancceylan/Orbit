@@ -165,17 +165,17 @@ struct CampusPlan: Codable, Equatable {
         if today < start { return Window(state:.later) }
         if today > end { return Window(state:.expired) }
         let special = route.special[CampusRoute.key(today)] != nil
-        // A day explicitly marked empty must not fall through to a later
-        // departure. A service after midnight may still require leaving today.
-        if route.times(today).isEmpty {
-            return Window(state:special ? .holiday:.noService,exception:special)
-        }
+        // On an empty day only tomorrow's rides that require leaving before
+        // midnight count. A leave time of exactly midnight belongs to tomorrow.
+        let emptyToday = route.times(today).isEmpty
+        let days = emptyToday ? 1...1 : 0...366
         var rides:[Date] = [], missed:Date?
-        for offset in 0...366 {
+        for offset in days {
             guard let day = cal.date(byAdding:.day,value:offset,to:today), day <= end else { break }
             let dep = route.times(day)
             guard dep.allSatisfy({ (0..<1440).contains($0) }) else { return Window(state:.invalid) }
             for minute in Set(dep).sorted() {
+                if emptyToday && minute >= walk+buffer { break }
                 guard let time = cal.date(byAdding:.minute,value:minute,to:day), time > date else { continue }
                 guard reaches(time,at:date) else { missed = time; continue }
                 rides.append(time)
@@ -184,6 +184,9 @@ struct CampusPlan: Codable, Equatable {
             if rides.count == 2 { break }
         }
         guard let firstRide = rides.first else {
+            if emptyToday && missed == nil {
+                return Window(state:special ? .holiday:.noService,exception:special)
+            }
             return Window(state:missed == nil ? .lastPassed:.missed,missed:missed,exception:special)
         }
         let leave = firstRide.addingTimeInterval(-Double(walk+buffer)*60)

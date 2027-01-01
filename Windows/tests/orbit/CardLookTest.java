@@ -137,7 +137,14 @@ public final class CardLookTest {
                 // The buttons below the bar take room from the placed card only.
                 var card=Cards.create(key,data,()->{},!key.equals("progress"));card.setSize(WidgetSize.WIDTH,168);Cards.layout(card);
                 var image=new BufferedImage(WidgetSize.WIDTH,168,BufferedImage.TYPE_INT_ARGB);var g=image.createGraphics();card.printAll(g);g.dispose();Cards.dispose(key,card);
-                int top=CardLook.INSET+56;while(top<168&&(image.getRGB(30,top)>>>24<250||image.getRGB(150,top)>>>24<250))top++;
+                // A segmented meter has transparent gaps. Locate its top through the centres
+                // of the first and last cells, then check the clearance across the full width.
+                boolean split=!key.equals("progress");
+                int cell=(WidgetSize.WIDTH-2*CardLook.INSET+4)/MeterCard.CELLS;
+                int left=split?CardLook.INSET+cell/2:30;
+                int right=split?WidgetSize.WIDTH-left:150;
+                int top=CardLook.INSET+56;
+                while(top<168&&(image.getRGB(left,top)>>>24<250||image.getRGB(right,top)>>>24<250))top++;
                 check(top<168,"no bar on "+key);
                 for(int y=top-4;y<top-1;y++)for(int x=CardLook.INSET;x<WidgetSize.WIDTH-CardLook.INSET;x++)check(image.getRGB(x,y)>>>24<40,key+" writes into its bar at "+x+" "+y);
             }

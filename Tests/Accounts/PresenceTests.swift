@@ -237,6 +237,88 @@ final class PresenceTests:XCTestCase {
         XCTAssertNil(model.counterDay)
     }
 
+    @MainActor private func overnightStopwatch() throws -> (Desktop,PresenceClock,Date) {
+        let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock {try? FileManager.default.removeItem(at:dir)}
+        let file=LayoutFile(url:dir.appendingPathComponent("layout.json"))
+        XCTAssertNil(try file.load())
+        let desk=Desktop(file:file)
+        desk.hasStarted=true
+        desk.focus.archive.timeZone="Europe/Istanbul"
+        let midnight=try XCTUnwrap(desk.focus.archive.calendar.date(from:.init(year:2026,month:12,day:28)))
+        let clock=PresenceClock(start:midnight-600)
+        desk.focus.now={clock.now}
+        let watch=Tile(Record(kind:.stopwatch))
+        ClockRun(watch.options).toggle(clock.now,options:&watch.options)
+        desk.track(watch,restoring:false)
+        desk.tick()
+        XCTAssertEqual(desk.social.currentCounter?.id,watch.id)
+        // No more ticks or counter edits between 23:50 and the first save at 00:05.
+        clock.offset=900
+        return (desk,clock,midnight)
+    }
+
+    @MainActor func testRunningStopwatchSurvivesMidnightExitAndRelaunchWithoutATick() throws {
+        let (desk,clock,midnight)=try overnightStopwatch()
+        let yesterday=desk.focus.archive.calendar.startOfDay(for:clock.start)
+        XCTAssertTrue(desk.approveExit(discard:{false}))
+        let saved=try XCTUnwrap(LayoutFile(url:desk.file.url).load())
+        XCTAssertEqual(saved.focus?.ledger?.other[yesterday],[StudySpan(start:clock.start,end:midnight)])
+        XCTAssertEqual(saved.counterDay,[StudySpan(start:midnight,end:clock.now)])
+        // Termination flushes again after suspension. The first ten minutes must appear once.
+        desk.social.sleep()
+        desk.flush()
+        XCTAssertNil(desk.saveIssue)
+        clock.offset+=120
+        let language=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=language}
+        let reopened=Desktop(file:LayoutFile(url:desk.file.url))
+        reopened.focus.now={clock.now}
+        reopened.restore()
+        XCTAssertNil(reopened.failure)
+        XCTAssertEqual(reopened.social.localState,.study)
+        XCTAssertEqual(reopened.focus.archive.ledger?.other[yesterday],saved.focus?.ledger?.other[yesterday])
+        func total(_ day:Date)->Double? {
+            StudyPage(day,at:clock.now,archive:reopened.focus.report(),live:reopened.social.counterDay ?? [])
+                .days.first{$0.day==day}?.total
+        }
+        XCTAssertEqual(total(yesterday),600)
+        XCTAssertEqual(total(midnight),300)
+        clock.offset+=30
+        XCTAssertEqual(total(midnight),330)
+        XCTAssertTrue(reopened.focus.archive.sessions.isEmpty)
+    }
+
+    @MainActor func testFirstSaveWhileAsleepClosesYesterdayWithoutCountingSleep() throws {
+        let (desk,clock,midnight)=try overnightStopwatch()
+        let yesterday=desk.focus.archive.calendar.startOfDay(for:clock.start)
+        let suspended=clock.now
+        desk.social.sleep()
+        clock.offset+=120
+        desk.flush()
+        let saved=try XCTUnwrap(LayoutFile(url:desk.file.url).load())
+        XCTAssertEqual(saved.focus?.ledger?.other[yesterday],[StudySpan(start:clock.start,end:midnight)])
+        XCTAssertEqual(saved.counterDay,[StudySpan(start:midnight,end:suspended)])
+        XCTAssertEqual(desk.social.localState,.away)
+    }
+
+    @MainActor func testResetAsFirstActionAfterMidnightKeepsTheClosedDay() throws {
+        for resetToday in [true,false] {
+            let (desk,clock,midnight)=try overnightStopwatch()
+            let yesterday=desk.focus.archive.calendar.startOfDay(for:clock.start)
+            let day=resetToday ? midnight:yesterday
+            let cutoff=resetToday ? clock.now:midnight
+            XCTAssertTrue(desk.changeStudyDay(day,undo:false,expected:nil))
+            let saved=try XCTUnwrap(LayoutFile(url:desk.file.url).load())
+            XCTAssertEqual(saved.focus?.ledger?.cutoffs[day],[cutoff])
+            XCTAssertEqual(saved.focus?.ledger?.other[yesterday],[StudySpan(start:clock.start,end:midnight)])
+            XCTAssertEqual(saved.counterDay,[StudySpan(start:midnight,end:clock.now)])
+            XCTAssertEqual(desk.focus.archive.ledger,saved.focus?.ledger)
+            XCTAssertTrue(desk.changeStudyDay(day,undo:true,expected:cutoff))
+            XCTAssertEqual(desk.focus.archive.ledger?.other[yesterday],saved.focus?.ledger?.other[yesterday])
+        }
+    }
+
     func testRejectMalformedIntervalsAndKeepFieldsThroughRetirement() throws {
         let focus=FocusArchive(timeZone:"UTC")
         let rows=[Record(kind:.news)]

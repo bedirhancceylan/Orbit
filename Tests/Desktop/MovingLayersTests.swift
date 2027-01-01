@@ -149,6 +149,40 @@ private struct CountedPatch: View, Animatable {
         XCTAssertLessThan(result.mean, 0.008)
     }
 
+    func testTheTraceOpensAtTheLatestReadingAndScrollsOnlyFromItsOwnWindow() throws {
+        let samples = [8.0, 2, 6, 4, 3, 5].enumerated().map {
+            NetworkTrafficFrame.Reading(end: Double($0.offset + 1), span: 1, down: $0.element, up: 0)
+        }
+        func keys(_ layer: CALayer) -> [String] {
+            (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(keys) + (layer.mask.map(keys) ?? [])
+        }
+        for (mirrored, height) in [(true, NetworkTrafficFace.graph), (false, NetworkToolFace.graph)] {
+            let size = CGSize(width: 284, height: height), plot = NetworkForm.plot(size, mirrored: mirrored)
+            let look = NetworkColors(light: false).trace(mirrored: mirrored, apart: false)
+            for minute in [false, true] {
+                let host = NetworkTraceHost(frame: CGRect(origin: .zero, size: size))
+                let layer = try XCTUnwrap(host.layer)
+                func show(_ count: Int, minute: Bool) throws -> [String] {
+                    let frame = NetworkTrafficFrame(samples: Array(samples.prefix(count)), now: Double(count), status: .active)
+                    let shown = minute ? frame.extended : frame
+                    let duration = try XCTUnwrap(shown.revealDuration(live: true, reduced: false))
+                    host.show(shown, look, duration)
+                    let tip = try XCTUnwrap(layer.sublayers?.last?.sublayers?.first)
+                    let level = NetworkForm.level(shown.scale.fraction(samples[count - 1].down), incoming: true, plot: plot, mirrored: mirrored)
+                    XCTAssertEqual(tip.position.y, level, accuracy: 0.001)
+                    return keys(layer)
+                }
+                // Changing the window creates a new host with the 8 → 2 Mbps drop already in its history.
+                XCTAssertTrue(try show(2, minute: minute).isEmpty, "Opening the window must not replay the drop")
+                let live = try show(3, minute: minute)
+                XCTAssertTrue(live.contains("position.x"))
+                XCTAssertTrue(live.contains("position.y"))
+                XCTAssertTrue(try show(4, minute: !minute).isEmpty, "Even a reused host must settle on a window change")
+                XCTAssertTrue(try show(6, minute: !minute).isEmpty, "The host never displayed the fifth reading")
+            }
+        }
+    }
+
     /// The trace of a card that arrives comes out once. A reading in the middle of it does not start it again.
     func testTheTraceArrivesOnlyOnce() throws {
         Cadence.held = false

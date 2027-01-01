@@ -1090,23 +1090,14 @@ def main(words_):
             install(words_[1])
             hosts(QUIET)
             typist = Typist()
-            wanted = words_[2] if len(words_) > 2 else ""
-            if "ways".startswith(wanted):
-                go("ways", lambda card: ways(card, True, check=True), table, out, typist)
-                go("typing", lambda card: typing(card, True, check=True), table, out, typist)
-            for name, work in CARDS:
-                if name.startswith(wanted):
-                    go(name, work, table, out, typist, look=True)
-            if "mouse".startswith(wanted) or "closing".startswith(wanted):
-                off = navigation(False)
-                table.add("the Mac", "keyboard navigation for the mouse", "off", "off" if off else "on", off)
-            if "mouse".startswith(wanted):
-                go("ways", lambda card: ways(card, False, check=True), table, out, typist)
-                go("typing", lambda card: typing(card, False, check=True), table, out, typist)
-                go("mouse", mouse, table, out)
-            if "closing".startswith(wanted):
-                for name, work in CLOSING:
-                    go(f"closing {name}", work, table, out, typist)
+            go("typing", lambda card: typing(card, True, check=True), table, out, typist)
+            off = navigation(False)
+            table.add("the Mac", "keyboard navigation for the mouse", "off", "off" if off else "on", off)
+            go("typing", lambda card: typing(card, False, check=True), table, out, typist)
+            go("closing popover", after_popover, table, out, typist)
+            go("closing question", after_question, table, out, typist)
+            go("closing removal", removal, table, out, typist)
+            go("processor", processor, table, out, typist)
     finally:
         run("pkill", "-x", "Orbit")
         run("pkill", "-x", "TextEdit")

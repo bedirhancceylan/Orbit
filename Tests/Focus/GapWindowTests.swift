@@ -154,6 +154,15 @@ final class GapWindowTests:XCTestCase {
         @discardableResult func start(_ minutes:Int=25) -> Bool {desk.startGap(tile,minutes:minutes,at:now)}
         func advance(_ seconds:TimeInterval) {time.elapsed+=seconds}
         func update() {desk.focus.update(tile,at:now)}
+        func novaAxis() throws -> GapAxis {
+            let run=try XCTUnwrap(tile.gapRun)
+            let anchor=tile.timer.phase == .finished || tile.timer.ringing ? desk.focus.gapEntry(tile)?.spans.last?.end ?? now:now
+            let origin=run.origin(at:anchor,fallback:time.base)
+            let plan=desk.gapPlan(for:tile,at:now,origin:origin)
+            let face=InkGapFace(tile:tile,desk:desk,plan:plan,now:now,minutes:Int(run.target/60),reference:time.base,
+                                visible:true,refresh:{})
+            return face.axis(mode:.still,covered:false)
+        }
     }
 
     /// The hours own their strip. No title, control or overlay may cover it.
@@ -218,11 +227,11 @@ final class GapWindowTests:XCTestCase {
                 // The row ends the axis, and it has its own place under the line of another counter.
                 let middle=mirrored == nil ? GapLead.axis+20:GapCounterStrip.hours
                 XCTAssertEqual(middle,96,"The clock row never moves between planning, running and mirroring")
-                // A live needle lights the time it is on. A brighter first tick must match the same brighter reference.
-                let running=mirrored != nil || s.tile.timer.running || s.tile.timer.paused
+                // The early stop above is confirmed at the same instant as the last work interval ends.
+                let onNow=mirrored != nil || s.tile.timer.running || s.tile.timer.paused || state.name=="ended early"
                 let hours=ZStack {
                     colors.card
-                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil),chosen:running ? s.now:nil).position(x:160,y:middle)
+                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil),chosen:onNow ? s.now:nil).position(x:160,y:middle)
                 }
                 let card=try CardSheetTests.image(face,size,scale:2),alone=try CardSheetTests.image(hours,size,scale:2)
                 let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData)
@@ -643,6 +652,52 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(s.saved,9000,accuracy:0.01)
         XCTAssertEqual(s.desk.focus.gapEntry(s.tile)?.spans.last?.end.timeIntervalSince(begin) ?? 0,9000,accuracy:0.01)
         XCTAssertEqual(s.desk.focus.archive.completedCount,1)
+    }
+
+    @MainActor func testNovaSpeaksTheEndBeyondTheFourHourAxisAfterAMidnightPause() throws {
+        let begin=try XCTUnwrap(Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:23)))
+        let s=Scenario(begin)
+        s.tile.options["12h"]="0"
+        XCTAssertTrue(s.start(150))
+        s.advance(30*60)
+        XCTAssertTrue(s.desk.pauseGap(s.tile))
+        s.advance(100*60)
+        let paused=try s.novaAxis()
+        XCTAssertEqual(paused.plan.origin,begin)
+        XCTAssertEqual(paused.edge,1)
+        XCTAssertEqual(paused.hours.chosen,s.now)
+        XCTAssertTrue(paused.description.hasSuffix("23:00 – 03:10"),paused.description)
+
+        XCTAssertTrue(s.desk.resumeGap(s.tile,at:s.now))
+        let running=try s.novaAxis()
+        XCTAssertEqual(running.edge,1)
+        XCTAssertTrue(running.description.hasSuffix("23:00 – 03:10"),running.description)
+        s.advance(120*60)
+        s.update()
+        let completed=try s.novaAxis()
+        XCTAssertTrue(completed.finished)
+        XCTAssertFalse(completed.early)
+        XCTAssertEqual(completed.plan.origin,begin+GapPlan.horizon)
+        XCTAssertEqual(completed.hours.chosen,begin+250*60)
+        XCTAssertTrue(completed.description.hasSuffix("23:00 – 03:10"),completed.description)
+    }
+
+    @MainActor func testNovaEarlyFinishHighlightsMidnightAndPreservesThePlannedEnd() throws {
+        let begin=try XCTUnwrap(Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:23)))
+        let s=Scenario(begin)
+        s.tile.options["12h"]="0"
+        XCTAssertTrue(s.start(150))
+        s.advance(60*60)
+        let midnight=s.now
+        let request=try XCTUnwrap(s.desk.beginEndingGap(s.tile))
+        s.advance(90)
+        XCTAssertTrue(s.desk.confirmEndGap(s.tile,request:request))
+        let axis=try s.novaAxis()
+        XCTAssertTrue(axis.finished && axis.early)
+        XCTAssertEqual(axis.plan.origin+axis.edge*GapPlan.horizon,begin+150*60)
+        XCTAssertEqual(axis.position,midnight)
+        XCTAssertEqual(axis.hours.chosen,GapHourRow.dates(from:begin)[1])
+        XCTAssertTrue(axis.description.contains("23:00:00 – 00:00:00"),axis.description)
     }
 
     /// What an older version has started or paused keeps its time, its goal and its question after two hours.
