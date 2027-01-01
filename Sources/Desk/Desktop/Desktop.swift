@@ -341,8 +341,9 @@ final class DeskPanel: NSPanel {
     private func takeKeys(at point:CGPoint) {
         visited=true
         let asked=slider(at:point) != nil || keyAreas.allObjects.contains{$0.window === self && $0.contains(point)}
-        guard bringKeys(asked:asked),Self.navigation() else{return}
-        if !(firstResponder is NSText) {makeFirstResponder(nil)}
+        let came=bringKeys(asked:asked)
+        desk?.arrive(active:isKeyWindow)
+        if came,Self.navigation(),!(firstResponder is NSText) {makeFirstResponder(nil)}
     }
     @discardableResult private func bringKeys(asked:Bool)->Bool {
         guard DeskKeys.take(navigation:Self.navigation(),asked:asked,key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return false}
@@ -746,6 +747,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
     var quitting=false
     var recoveredCount=0
     var escapeMonitor:Any?
+    var wasElsewhere=false
     var isReadOnly:Bool {!writable}
     @Published var items: [Tile] = []
     @Published var editing: Tile?
@@ -811,6 +813,7 @@ final class Desktop: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDe
         for name in ["com.apple.screenIsLocked","com.apple.screenIsUnlocked"] {
             DistributedNotificationCenter.default().addObserver(self,selector:#selector(sessionStatus(_:)),name:.init(name),object:nil)
         }
+        workspace.addObserver(self,selector:#selector(anotherAppCame),name:NSWorkspace.didActivateApplicationNotification,object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(resumeCommunity),name:NSWorkspace.didWakeNotification,object:nil)
         registerShortcuts()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(sleepNow),name:NSWorkspace.willSleepNotification,object:nil)
