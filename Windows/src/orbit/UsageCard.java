@@ -204,11 +204,11 @@ public final class UsageCard extends JPanel {
         boolean connected=account&&!preview&&session.exe!=null;
         List<Window> windows=preview?List.of(new Window(68,300,0),new Window(42,10080,0)):
             !account||browserError||busy&&(!claude||session.windows.isEmpty())?List.of():priority(featured(session.current(now)),now);
-        JButton web=button(account?Ui.t("Web’de aç"):Ui.t("Kullanımı aç"),!account,this::web),leave=null;
+        JButton web=button(account?Ui.t("Tarayıcıda aç"):Ui.t("Kullanımı aç"),!account,this::web),leave=null;
         if(!account)first=web;
         else{
             rare.add(web);
-            if(busy)first=button("İptal",false,()->session.stop("İşlem iptal edildi."));
+            if(busy)first=button("Vazgeç",false,()->session.stop("İşlem iptal edildi."));
             else if(!connected)first=button("Bağlan",true,this::choose);
             else{
                 JButton again=button("Yenile",true,()->session.refresh());

@@ -196,7 +196,7 @@ public final class RhythmCardTest {
         card.press("edit");check(find(card.shell,"minutes")!=null,"the ring opens the editor");card.key("ESCAPE");same("29 Ara Sal",card.says("date"),"and the day is still chosen");
         card.host.dispose();
         var none=Shown.of(weeks(),0,at(DAY,14,0));
-        check(none.part("link").isVisible()&&!none.part("link").isFocusable()&&((JButton)none.part("link")).getText().equals("Günlük hedef koy"),"an invitation without a goal");
+        check(none.part("link").isVisible()&&!none.part("link").isFocusable()&&((JButton)none.part("link")).getText().equals("Günlük hedef belirle"),"an invitation without a goal");
         none.press("link");check(find(none.shell,"minutes")!=null,"which opens the editor");none.host.dispose();
     }
     private static void topics(){

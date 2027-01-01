@@ -308,7 +308,7 @@ final class Nearby {
                         Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(v.invitation()),null);
                         if(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JButton button)button.setText(Ui.t("Kopyalandı"));
                     }catch(RuntimeException ex){countdown.setText(Ui.t("Kopyalanamadı"));}
-                }),countdown,Gallery.button("İptal",()->loop.execute(peers::cancel))));
+                }),countdown,Gallery.button("Vazgeç",()->loop.execute(peers::cancel))));
                 else{
                     append(body,row(text(v.code(),24,mint),countdown));
                     append(body,row(text(Ui.t("Kodu arkadaşınla başka bir kanaldan karşılaştır."),13,Cards.muted)));

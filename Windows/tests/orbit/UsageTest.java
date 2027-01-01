@@ -127,8 +127,8 @@ public final class UsageTest {
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Claude, Sağlayıcı seç")!=null);
             equal(true,((javax.swing.JRadioButtonMenuItem)live.providers().getComponent(1)).isSelected());
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")!=null);
-            equal(List.of("Web’de aç"),words(live.options()));
-            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Web’de aç")==null);
+            equal(List.of("Tarayıcıda aç"),words(live.options()));
+            equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Tarayıcıda aç")==null);
             choose(live,"Cursor");
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Bağlan")==null);
             equal(true,ToolsTest.find(live,javax.swing.JButton.class,"Kullanımı aç")!=null);
@@ -146,20 +146,20 @@ public final class UsageTest {
                 if(!look.faults().isEmpty())throw new AssertionError(key+" "+provider+" "+mode+" "+look.faults());
                 int large=look.words().stream().mapToInt(w->w.font().getSize()).max().orElse(0);
                 if(key.equals("limits"))equal(List.of(Ui.percent(provider.equals("CODEX")?68:100)),look.words().stream().filter(w->w.font().getSize()==large).map(w->w.text()).toList());
-                equal(mode==Ui.Mode.EN?List.of("Refresh","Open on web","-",provider.equals("CODEX")?"Sign out":"Disconnect"):List.of("Yenile","Web’de aç","-",provider.equals("CODEX")?"Çıkış":"Bağlantıyı kes"),words(((UsageCard)card).options()));
+                equal(mode==Ui.Mode.EN?List.of("Refresh","Open in browser","-",provider.equals("CODEX")?"Sign out":"Disconnect"):List.of("Yenile","Tarayıcıda aç","-",provider.equals("CODEX")?"Çıkış":"Bağlantıyı kes"),words(((UsageCard)card).options()));
                 Cards.dispose(key,card);
             }
             // The last reading stays while the next one runs, and that one can still be stopped.
             Ui.activate(Ui.Mode.TR);UsageCard.CLAUDE_SESSION.sample(List.of(new Window(69,0,soon,Window.SESSION)),new UsageClient());
             var turn=new Properties();turn.setProperty("limitsProvider","CLAUDE");var running=(UsageCard)UsageCard.create(turn,()->{},false);
-            equal(List.of("İptal","Web’de aç"),words(running.options()));UsageCard.dispose(running);
+            equal(List.of("Vazgeç","Tarayıcıda aç"),words(running.options()));UsageCard.dispose(running);
             UsageCard.CLAUDE_SESSION.sample(List.of());UsageCard.CODEX_SESSION.sample(List.of());
             int[] clicked=new int[2];
             var first=new javax.swing.JButton("Yenile");first.addActionListener(e->clicked[0]++);
-            var second=new javax.swing.JButton("Web’de aç");second.addActionListener(e->clicked[1]++);
+            var second=new javax.swing.JButton("Tarayıcıda aç");second.addActionListener(e->clicked[1]++);
             var commands=UsageCard.menu(List.of(first,second));
             equal(2,commands.getComponentCount());
-            equal("Web’de aç",((javax.swing.JMenuItem)commands.getComponent(1)).getText());
+            equal("Tarayıcıda aç",((javax.swing.JMenuItem)commands.getComponent(1)).getText());
             ((javax.swing.JMenuItem)commands.getComponent(1)).doClick(0);
             equal(0,clicked[0]);equal(1,clicked[1]);
             var settings = new Properties();

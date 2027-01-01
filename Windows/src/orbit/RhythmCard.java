@@ -298,7 +298,7 @@ final class RhythmCard extends JPanel {
         }
         /** One line under the number: how far the goal of this day is, or how to get one. */
         private void detail(Rhythm.Day day,boolean coming){
-            String action=coming||!day.known()?null:goalError?"Hedefi düzelt":currentGoal==0?"Günlük hedef koy":null;
+            String action=coming||!day.known()?null:goalError?"Hedefi düzelt":currentGoal==0?"Günlük hedef belirle":null;
             long left=currentGoal*60000L-day.net();
             String whole=StudyDay.amount(currentGoal*60000L),rest=StudyDay.amount(Math.max(60000,(left+59999)/60000*60000));
             var words=coming?Ui.t("Henüz başlamadı"):!day.known()?Ui.t("Bu günden kayıt yok"):action!=null?"":
@@ -392,7 +392,7 @@ final class RhythmCard extends JPanel {
             var popup=new JPopupMenu();if(host.preview||host.closed())return popup;
             var day=chosen();
             var list=popup.add(Ui.t("Saat aralıkları"));list.addActionListener(e->intervals());list.setEnabled(!day.spans().isEmpty());
-            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef koy…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));return popup;
+            popup.add(Ui.t(currentGoal==0&&!goalError?"Günlük hedef belirle…":"Günlük hedefi değiştir…")).addActionListener(e->open(Mode.EDIT,"menu"));return popup;
         }
     }
     /** Chips side by side. */
@@ -460,7 +460,7 @@ final class RhythmCard extends JPanel {
             known=currentGoal>0&&!goalError&&day!=null;
             share=known?Math.min(1,day.net()/(currentGoal*60000d)):0;reached=known&&share>=1;
             if(before&&known&&Math.abs(seen-share)>.002){previous=seen;ResultMotion.of(this).start();}else if(!ResultMotion.of(this).running())previous=share;
-            String said=goalError?Ui.t("Hedefi düzelt"):currentGoal==0?Ui.t("Günlük hedef koy"):Ui.t("Günlük hedef")+" · "+StudyDay.amount(currentGoal*60000L)
+            String said=goalError?Ui.t("Hedefi düzelt"):currentGoal==0?Ui.t("Günlük hedef belirle"):Ui.t("Günlük hedef")+" · "+StudyDay.amount(currentGoal*60000L)
                 +(reached?" · "+Ui.t("tamam"):known?" · "+percent():"");
             getAccessibleContext().setAccessibleName(said);setToolTipText(said);setForeground(goalError?WRONG:FG);repaint();
         }

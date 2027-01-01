@@ -480,7 +480,7 @@ final class Strings {
         labels.put("Varsayılan ·","Default ·");
         labels.put("Vazgeç","Cancel");
         labels.put("Ver","Exhale");
-        labels.put("Web’de aç","Open on web");
+        labels.put("Tarayıcıda aç","Open in browser");
         labels.put("Widget ara","Search widgets");
         labels.put("Widget ara · Ctrl+F","Search widgets · Ctrl+F");
         labels.put("Windows medya","Windows media");
@@ -654,8 +654,8 @@ final class Strings {
         labels.put("Yazdığın harcama gösterilen aya eklenir.","What you add goes to the month shown.");
         labels.put("Ders odağı ile başla","Start with Study focus");
         labels.put("Gün seçenekleri","Day options");
-        labels.put("Günlük hedef koy","Set a daily goal");
-        labels.put("Günlük hedef koy…","Set a daily goal…");
+        labels.put("Günlük hedef belirle","Set a daily goal");
+        labels.put("Günlük hedef belirle…","Set a daily goal…");
         labels.put("Günlük hedefi değiştir…","Change the daily goal…");
         labels.put("Haftada öne çıkar","Highlight in the week");
         labels.put("Hedef %s","Goal %s");
@@ -695,7 +695,6 @@ final class Strings {
         labels.put("Sonraki fark","Next difference");
         labels.put("İlk metin","First text");
         labels.put("İmza veya özel oturum alanı doğrulanamadı.","Can’t verify signature or session.");
-        labels.put("İptal","Cancel");
         labels.put("İstek gönder","Send request");
         labels.put("İşlem","Expression");
         labels.put("İşlem iptal edildi.","Canceled.");
