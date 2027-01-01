@@ -14,14 +14,17 @@ struct WidgetFigure: View {
     let tone: WidgetTone
     /// Digits of one width. A number that stands alone begins where the words below it begin.
     let steady: Bool
-    init(_ parts: [Part], role: WidgetInk.Role = .hero, tone: WidgetTone = .text, steady: Bool = true) {
+    /// A picture behind the number needs a brighter unit than the card.
+    let unit: WidgetTone
+    init(_ parts: [Part], role: WidgetInk.Role = .hero, tone: WidgetTone = .text, steady: Bool = true, unit: WidgetTone = .quiet) {
         self.parts = parts
         self.role = role
         self.tone = tone
         self.steady = steady
+        self.unit = unit
     }
-    init(_ words: String, role: WidgetInk.Role = .hero, tone: WidgetTone = .text) {
-        self.init(Self.split(words), role: role, tone: tone)
+    init(_ words: String, role: WidgetInk.Role = .hero, tone: WidgetTone = .text, unit: WidgetTone = .quiet) {
+        self.init(Self.split(words), role: role, tone: tone, unit: unit)
     }
 
     /// A comma or a point between two digits belongs to the number.
@@ -41,7 +44,7 @@ struct WidgetFigure: View {
         if part.number { return Text(verbatim: part.words).font(role.font).tracking(role.tracking) }
         // The sign stands a little apart from its number. Turkish writes it in front.
         let words = part.words == "%" ? (index == 0 ? "%\u{200A}" : "\u{200A}%") : part.words
-        return Text(verbatim: words).font(role.unit).foregroundStyle(WidgetTone.quiet)
+        return Text(verbatim: words).font(role.unit).foregroundStyle(unit)
     }
     private var line: Text {
         let whole = parts.indices.reduce(Text(verbatim: "")) { $0 + text($1) }
@@ -52,28 +55,6 @@ struct WidgetFigure: View {
             // The line of a large number is higher than its digits.
             .frame(height: role == .hero ? 44 : 28)
     }
-}
-
-/// Large figures share one voice on every widget.
-private struct Figure: View {
-    let text: Text
-    let size: CGFloat
-    /// A running time keeps its width. A number that stands still begins where
-    /// the words below it begin.
-    let steady: Bool
-    init(_ value: String, _ size: CGFloat, steady: Bool = true) { self.init(Text(verbatim: value), size, steady: steady) }
-    init(_ text: Text, _ size: CGFloat, steady: Bool = true) { self.text = text; self.size = size; self.steady = steady }
-    var body: some View {
-        let font = Font.system(size: size, weight: .medium)
-        text.font(steady ? font.monospacedDigit() : font).lineLimit(1).minimumScaleFactor(0.55)
-    }
-}
-
-/// The word above a figure.
-private struct Caption: View {
-    let text: String
-    var color = WidgetInk.quiet
-    var body: some View { Text(verbatim: text).font(.system(size: 13, weight: .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.8) }
 }
 
 private struct TopicName: View {
@@ -402,6 +383,8 @@ struct TasksWidgetFace: View {
     let space: WidgetSpace
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var done: Int { feed.tasks.filter(\.done).count }
+    /// A finished task leaves upwards and the next one follows it.
+    private var follow: AnyTransition { reduced ? .opacity : .push(from: .bottom) }
     /// The text of these two ends with a line of letters, the list ends with a mark.
     private var below: Bool { feed.tasks.isEmpty || space == .small }
 
@@ -421,7 +404,6 @@ struct TasksWidgetFace: View {
                 RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true).padding(.top, 3)
             }
             Spacer(minLength: 2)
-            // A finished task leaves upwards and the next one follows it.
             Group {
                 if let next = feed.tasks.first(where: { !$0.done }) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -431,7 +413,7 @@ struct TasksWidgetFace: View {
                 } else {
                     Text(verbatim: orbitText("Bugünün işleri tamam", "Everything for today is done")).widgetText(.title, lines: 3)
                 }
-            }.transition(reduced ? .opacity : .push(from: .bottom))
+            }.transition(follow)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private var list: some View {
@@ -575,59 +557,66 @@ struct CountdownWidgetFace: View {
     let feed: WidgetFeed
     let now: Date
     let space: WidgetSpace
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         Group {
             let ahead = feed.targets.filter { $0.date > now }
             // Without a further date the last one of today says that it has come.
             if let first = ahead.first ?? feed.targets.last(where: { WidgetFeed.calendar().isDate($0.date, inSameDayAs: now) }) {
-                HStack(alignment: .top, spacing: 18) {
+                HStack(alignment: .top, spacing: 20) {
                     main(first)
-                    if space != .small, ahead.count > 1 {
-                        VStack(alignment: .leading, spacing: 9) {
-                            ForEach(Array(ahead.dropFirst().prefix(3).enumerated()), id: \.offset) { _, target in
-                                HStack(spacing: 8) {
-                                    Text(verbatim: target.title).lineLimit(1)
-                                    Spacer(minLength: 4)
-                                    Group {
-                                        // Less than a day counts by itself, so it is never old.
-                                        if days(target) > 0 { Text(verbatim: short(target)) }
-                                        else { Text(timerInterval: now...target.date, countsDown: true).multilineTextAlignment(.trailing).frame(width: 66, alignment: .trailing) }
-                                    }.monospacedDigit().foregroundStyle(WidgetInk.sand)
-                                }.font(.system(size: 13, weight: .semibold))
-                            }
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    }
+                    if space != .small, ahead.count > 1 { further(Array(ahead.dropFirst().prefix(3))) }
                 }
             } else {
                 Invitation(title: orbitText("Geri sayım", "Countdown"), text: orbitText("Orbit’teki Geri sayım kartına bir tarih yaz.", "Set a date on the Countdown card in Orbit."),
                            symbol: "calendar.badge.clock")
             }
-        }.widgetInset()
+        }.widgetInset(textBelow: true)
     }
+    private var arrival: AnyTransition { reduced ? .opacity : .scale(scale: 0.96).combined(with: .opacity) }
     // The same division as on the card.
     private func days(_ target: WidgetFeed.Target) -> Int { Int(target.date.timeIntervalSince(now)) / 86400 }
-    private func short(_ target: WidgetFeed.Target) -> String { orbitText("\(days(target)) gün", days(target) == 1 ? "1 day" : "\(days(target)) days") }
+    private func number(_ count: Int) -> String { OrbitFormat.current.number(Double(count), grouping: true) }
+    private func unit(_ count: Int) -> String { orbitText(" gün", count == 1 ? " day" : " days") }
     private func main(_ target: WidgetFeed.Target) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: target.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(WidgetInk.sand).lineLimit(2).minimumScaleFactor(0.85)
+            Text(verbatim: target.title).widgetText(.title, lines: 2, minimum: 0.85)
             Spacer(minLength: 4)
             if days(target) > 0 {
-                Figure("\(days(target))", 50, steady: false)
-                Text(verbatim: orbitText("gün", days(target) == 1 ? "day" : "days") + " " + hours(target)).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                WidgetFigure([.init(words: number(days(target)), number: true), .init(words: unit(days(target)), number: false)], steady: false)
+                if let rest = hours(target) { Text(verbatim: rest).widgetText(.label).contentTransition(.opacity).padding(.top, 2) }
             } else if target.date > now {
-                Figure(Text(timerInterval: now...target.date, countsDown: true), 32)
+                Text(timerInterval: now...target.date, countsDown: true).widgetText(.hero, minimum: 0.55).frame(height: 44)
             } else {
-                Figure(orbitText("Süre doldu", "Time’s up"), 26, steady: false)
+                // Comes once, when the time is up.
+                Text(verbatim: orbitText("Süre doldu", "Time’s up")).widgetText(.figure, minimum: 0.7)
+                    .transition(arrival)
             }
             Spacer(minLength: 4)
             Text(verbatim: OrbitFormat.current.date(target.date, zone: WidgetFeed.here, template: "d MMMM") + " · " + OrbitFormat.current.time(target.date, zone: WidgetFeed.here))
-                .font(.system(size: 12, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(1).minimumScaleFactor(0.8)
+                .widgetText(.note)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    private func hours(_ target: WidgetFeed.Target) -> String {
+    private func further(_ targets: [WidgetFeed.Target]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(targets.enumerated()), id: \.offset) { _, target in
+                HStack(spacing: 8) {
+                    Text(verbatim: target.title).widgetText(.label, minimum: 0.9)
+                    Spacer(minLength: 4)
+                    // Less than a day counts by itself, so it is never old.
+                    if days(target) > 0 {
+                        Text(verbatim: number(days(target)) + unit(days(target))).widgetText(.label, .text).contentTransition(.opacity).layoutPriority(1)
+                    } else {
+                        Text(timerInterval: now...target.date, countsDown: true).widgetText(.label, .text).multilineTextAlignment(.trailing).frame(width: 66, alignment: .trailing)
+                    }
+                }
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+    }
+    private func hours(_ target: WidgetFeed.Target) -> String? {
         let count = Int(target.date.timeIntervalSince(now)) % 86400 / 3600
-        return count > 0 ? orbitText("\(count) saat", count == 1 ? "1 hour" : "\(count) hours") : ""
+        return count > 0 ? orbitText("\(count) saat", count == 1 ? "1 hour" : "\(count) hours") : nil
     }
 }
 
@@ -654,7 +643,7 @@ struct DayWidgetFace: View {
             Spacer(minLength: 0)
             // One line below the animals, on the dark end of the scene.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Figure(format.percent((share * 100).rounded(.down)), space == .large ? 34 : 22).layoutPriority(1)
+                WidgetFigure(format.percent((share * 100).rounded(.down)), role: space == .large ? .hero : .figure, unit: .text).layoutPriority(1)
                 Text(verbatim: orbitText("\(format.duration(minutes: left)) kaldı", "\(format.duration(minutes: left)) left"))
                     .font(.system(size: space == .large ? 15 : 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: .trailing)
