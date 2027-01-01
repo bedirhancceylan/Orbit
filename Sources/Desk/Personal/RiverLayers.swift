@@ -84,6 +84,10 @@ struct RiverLayers: NSViewRepresentable {
         if room != bounds.size { refresh() }
     }
     override func compose() { refresh() }
+    override func changePace() {
+        look?.saving = Cadence.saving
+        refresh()
+    }
     /// A sheet is shown 1.27 times as large. The rest keeps a turning leg sharp.
     override var density: CGFloat { super.density * 2 }
 
