@@ -12,7 +12,10 @@ Güncelleme desteği bulunan bir GitHub sürümünde Orbit menüsünden **Günce
 
 - Yeni ve boş bir profilde **Bu Mac’te başla** ile hesapsız çalışabilirsin. **Hesapla devam et** ile yerel hesap oluşturabilir veya davetle arkadaş sunucuna katılabilirsin. Önceden Orbit kullanıyorsan ve düzenine bağlı bir hesap yoksa kayıtlı düzen doğrudan açılır. [Giriş ve arkadaşlar](Accounts.md) rehberinde hesap türlerinin farklarını bulabilirsin.
 - Uygulama dosyaları ile kişisel kayıtlar ayrı konumlardadır. Her macOS kullanıcısı kendi `~/Library/Application Support/KiyiDesktop/` klasörünü kullanır. `layout.json` kartları, profilleri ve çalışma geçmişini saklar. Yeni hesap bilgileri `account.json` dosyasına yazılır. Oturum anahtarları Anahtar Zinciri’nde tutulur.
-- [Kaldırılan kartları](Catalog.md) içeren eski bir düzen ilk kaydedildiğinde özgün dosya `layout.json.pre-4-1` adıyla korunur. Uygulamayı yenilerken kişisel kayıt klasörünü silme.
+- [Kaldırılan kartları](Catalog.md) içeren eski bir düzen ilk kaydedildiğinde özgün dosya `layout.json.pre-4-1` adıyla korunur. Aynı adla başka bir kopya varsa ona dokunulmaz, yenisi `layout.json.pre-4-1-2` gibi bir adla yanına yazılır. Uygulamayı yenilerken kişisel kayıt klasörünü silme.
+- Düzen dosyasını başka bir program veya ikinci bir Orbit değiştirirse katalogda **Düzeni seç…** düğmesi çıkar. Ekrandaki düzenle veya dosyadaki düzenle devam edersin. Seçmediğin düzen `layout.json.conflict` adlı bir kopyada kalır.
+- Orbit düzende okuyamadığı bir favori, görünüm veya çalışma aralığı bulursa yalnızca onu ayırır ve masanın geri kalanını açar. Özgün dosya `layout.json.unread` adıyla korunur. Dosyanın tümü okunamıyorsa katalogda **Yedeği incele…** düğmesi çıkar. `layout.json.last-good` son kayıttan önceki düzendir. **Bu yedeği kullan…** ile ona dönebilirsin. Okunamayan dosya da aynı adla saklanır.
+- Daha eski bir Orbit’e dönersen o sürümün tanımadığı ayarlar yeni kayıtlarda yer almaz. Düzeni kaydeden sürüm dosyaya yazılır. Eski sürüm ilk kayıttan önce özgün dosyayı `layout.json.newer` adıyla saklar. Bu koruma, dönülen sürüm bu özelliği içeriyorsa çalışır.
 
 ## Yerel derleme
 

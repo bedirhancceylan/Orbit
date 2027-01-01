@@ -28,6 +28,10 @@ enum CardSamples {
         default:return [:]
         }
     }
+    /// What the example of a day card counted on one day of its last week.
+    static func count(_ kind:Kind,on day:Date,at now:Date)->Int {
+        options(kind,now:now)[ClockMath.dayKey(day)].flatMap(Int.init) ?? 0
+    }
     private static func app(_ name:String)->String {"/System/Applications/\(name).app"}
     /// Two of the apps above are open, so that the mark explains itself.
     static var running:Set<String> {[app("Notes"),app("Music")]}
@@ -80,14 +84,13 @@ enum CardSamples {
          "17c3e5a "+orbitText("Saat dilimi","Fix time zone")]
     }
     static let calendar="""
-        January 2027
+       December 2026
     Su Mo Tu We Th Fr Sa
-                    1  2
-     3  4  5  6  7  8  9
-    10 11 12 13 14 15 16
-    17 18 19 20 21 22 23
-    24 25 26 27 28 29 30
-    31
+           1  2  3  4  5
+     6  7  8  9 10 11 12
+    13 14 15 16 17 18 19
+    20 21 22 23 24 25 26
+    27 28 29 30 31
     """
     static func reminders(now:Date = .now,calendar:Calendar = .current)->[WorkReminderItem] {
         func due(_ day:Int,_ hour:Int?=nil,_ minute:Int?=nil)->DateComponents? {
@@ -105,7 +108,7 @@ enum CardSamples {
                 .init(id:"4",title:orbitText("Diş hekimini ara","Call the dentist"),due:due(6),list:list,priority:0,readOnly:false)]
     }
     static var revenueRead:Date {
-        Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:30,hour:19,minute:11)) ?? .distantPast
+        Calendar(identifier:.gregorian).date(from:.init(year:2026,month:12,day:29,hour:14,minute:5)) ?? .distantPast
     }
     static var revenue:LocalRevenue {
         let calendar=Calendar(identifier:.gregorian)

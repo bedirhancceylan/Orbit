@@ -25,20 +25,21 @@ struct PersonalAudio:View {
 
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    private func readout(_ value: Int, volume: Binding<Double>, canAdjust: Bool) -> some View {
+    private func readout(_ value: Int, volume: Binding<Double>, canAdjust: Bool, fixed: Bool) -> some View {
         let number = orbitText("%\(value)", "\(value)%")
         let hint = canAdjust ? orbitText("Mac çıkış sesi", "Mac output volume") :
+            fixed ? orbitText("Bu aygıt ses ayarını desteklemiyor", "This output has no volume control") :
             orbitText("Kart ayarlarından ses denetimine izin ver", "Enable control in card settings")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(verbatim: number)
                     .font(.system(size: 23, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .contentTransition(reduced ? .identity : .numericText(value: Double(value)))
+                    .contentTransition(reduced ? .identity : .number)
                     .accessibilityLabel(orbitText("Ses seviyesi", "Volume") + " " + number)
                 if !canAdjust && !tile.isPreview {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .accessibilityLabel(orbitText("Ses denetimi kilitli", "Volume control locked"))
+                        .accessibilityLabel(orbitText("Ses denetimi kilitli", "Volume control locked") + ". " + hint)
                         .help(hint)
                 }
             }.frame(height: 27)
@@ -55,6 +56,10 @@ struct PersonalAudio:View {
                     }
                     .frame(height: 24)
                 }.frame(width: 126, height: 24).accessibilityHidden(true)
+            } else if fixed {
+                // A slider that can never move gives no reason. The words need no pointer.
+                Text(orbitText("Ses denetimi yok", "No volume control"))
+                    .font(.system(size: 12, weight: .medium)).opacity(0.83).frame(height: 24).help(hint)
             } else {
                 PersonalSlider(value: volume, live: true, enabled: canAdjust)
                     .frame(width: 126, height: 24).help(hint)
@@ -94,7 +99,7 @@ struct PersonalAudio:View {
                         .font(.system(size: 12, weight: .medium)).opacity(0.83)
                         .lineLimit(2).padding(.top, 6)
                 } else {
-                    readout(value, volume: volume, canAdjust: canAdjust).padding(.top, 3)
+                    readout(value, volume: volume, canAdjust: canAdjust, fixed: live && device?.writable == nil).padding(.top, 3)
                 }
             }.frame(width: 128, alignment: .leading)
         }

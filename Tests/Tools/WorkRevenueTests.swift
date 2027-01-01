@@ -25,6 +25,24 @@ final class WorkRevenueTests:XCTestCase {
         XCTAssertThrowsError(try LocalRevenue.read("amount\nbad"))
     }
 
+    /// 1,234 is a thousand times more or less, depending on who wrote it.
+    func testAnUnclearSeparatorIsReportedAndNeverGuessed()throws {
+        let comma=try LocalRevenue.read("currency,amount,notes\nTRY,100,\"rent, \"\"May\"\"\"\nTRY,\"1,234\",a\nTRY,-25,refund\nTRY,\"1,234.56\",b")
+        XCTAssertEqual(comma.group("TRY").net,75)
+        XCTAssertEqual(comma.skipped,2)
+        XCTAssertEqual(comma.firstIssue,3)
+        let point=try LocalRevenue.read("tutar;para birimi\n1.234;TRY\n12,5;TRY\n1,125;TRY")
+        XCTAssertEqual(point.entries.map(\.amount),[12.5,1.125])
+        XCTAssertEqual(point.firstIssue,2)
+        // Another amount of the file or the currency itself settles it.
+        let proven=try LocalRevenue.read("currency,amount\nTRY,\"1,234\"\nTRY,\"12,50\"")
+        XCTAssertEqual(proven.group("TRY").net,Decimal(string:"13.734"))
+        let dinar=try LocalRevenue.read("currency,amount\nKWD,\"1,234\"\nKWD,\"0,125\"")
+        XCTAssertEqual(dinar.group("KWD").net,Decimal(string:"1.359"))
+        XCTAssertThrowsError(try LocalRevenue.read("amount\n\"1,234\""))
+        XCTAssertEqual(try LocalRevenue.read("amount\n1.234").group("—").net,Decimal(string:"1.234"))
+    }
+
     func testS51S52OnlyTheChosenDateColumnSuppliesTheTimeZone() throws {
         var cal=Calendar(identifier:.gregorian)
         cal.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))

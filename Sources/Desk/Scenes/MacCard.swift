@@ -65,7 +65,7 @@ struct MacPower: Equatable {
             state = orbitText("Düşük pil", "Low battery")
             tone = .low
         } else if power.onBattery {
-            symbol = percent > 87 ? "battery.100percent" : percent > 62 ? "battery.75percent" : percent > 37 ? "battery.50percent" : "battery.25percent"
+            symbol = Self.symbol(charge)
             state = orbitText("Pilde", "On battery")
         }
         if let left = power.remainingLabel, let minutes = power.minutes {
@@ -75,6 +75,12 @@ struct MacPower: Equatable {
         }
         spoken = [orbitText("Pil yüzde \(percent)", "Battery \(percent) percent"), state.lowercased(with: format.locale), rest]
             .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// The sign of a battery that is not plugged in.
+    static func symbol(_ level: Double) -> String {
+        let percent = Int((min(1, max(0, level)) * 100).rounded())
+        return percent > 87 ? "battery.100percent" : percent > 62 ? "battery.75percent" : percent > 37 ? "battery.50percent" : "battery.25percent"
     }
 
     /// The example of the catalog.

@@ -184,8 +184,12 @@ extension Tile {
                                          PersonalMusicTrack?, (PlaybackIdentity, Double)?,
                                          PlaybackReader.Instant?) -> PersonalMusicEvents.Response
     typealias Delay = @Sendable (Duration) async throws -> Void
+    /// Sleeps until one exact moment. A test holds it just before and lets it go.
+    typealias Alarm = @Sendable (ContinuousClock.Instant) async throws -> Void
+    nonisolated static let alarm: Alarm = { try await Task.sleep(until: $0, clock: .continuous) }
     private let query: Query
     private let delay: Delay
+    private let alarm: Alarm
     /// After `expiry` the position is no longer certain. After `patience`
     /// the player is lost and the card says why.
     private let expiry: Duration
@@ -222,22 +226,24 @@ extension Tile {
     convenience init(tile: Tile, seek: @escaping Seek = { _,_ in .failure(.seekRejected) },
                      artwork: @escaping Artwork = { _ in nil }, catalog: @escaping Artwork = { _ in nil }, covers: PlaybackCovers? = nil,
                      expiry: Duration = .seconds(8), patience: Duration = .seconds(45),
-                     delay: @escaping Delay = { try await Task.sleep(for: $0) }, request: @escaping Request) {
+                     delay: @escaping Delay = { try await Task.sleep(for: $0) }, alarm: @escaping Alarm = PersonalMusicSession.alarm,
+                     request: @escaping Request) {
         self.init(tile: tile, artwork: artwork, catalog: catalog, covers: covers, expiry: expiry, patience: patience,
-                  delay: delay) { source, command, ask, _, target, _ in
+                  delay: delay, alarm: alarm) { source, command, ask, _, target, _ in
             if let (identity, seconds) = target { return seek(identity, seconds) }
             return request(source, command, ask)
         }
     }
     private init(tile: Tile, artwork: @escaping Artwork, catalog: @escaping Artwork, covers: PlaybackCovers?,
                  expiry: Duration, patience: Duration,
-                 delay: @escaping Delay, query: @escaping Query) {
+                 delay: @escaping Delay, alarm: @escaping Alarm = PersonalMusicSession.alarm, query: @escaping Query) {
         self.tile = tile
         self.query = query
         self.loadCover = artwork
         self.catalogCover = catalog
         self.covers = covers
         self.delay = delay
+        self.alarm = alarm
         self.expiry = expiry
         self.patience = patience
     }
@@ -466,11 +472,12 @@ extension Tile {
         let age = Duration.seconds(max(0, Date().timeIntervalSince(sample.sampled)))
         let deadline = ContinuousClock.now + max(.zero, expiry - age)
         expiryTask?.cancel()
+        let alarm = alarm
         expiryTask = Task { [weak self] in
-            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            do { try await alarm(deadline) } catch { return }
             guard let self, sampleToken == stamp, !Task.isCancelled else { return }
             if track != nil { settle(.reconnecting) }
-            do { try await Task.sleep(until: heard + patience, clock: .continuous) } catch { return }
+            do { try await alarm(heard + patience) } catch { return }
             guard sampleToken == stamp, !Task.isCancelled else { return }
             discardTrack(.unavailable)
         }

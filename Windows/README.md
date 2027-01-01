@@ -64,7 +64,7 @@ Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü k
 
 **Uygulamalar.** **+ Ekle** ile bir uygulama veya kısayol seç. Kart kendi simgesini ve adını gösterir, imleç üstündeyken tam konumu okursun. Uygulama başka bir klasöre taşındıysa satır bunu yazar, tıklayınca yenisini seçersin. Fotoğraf kartında bir görsel seçtiğinde **Doldur** çerçeveyi kaplar, **Sığdır** görselin tamamını gösterir. Görünüm tercihi asıl dosyayı değiştirmez.
 
-**Günlük kullanım.** Analog, dijital, kartlı, kelime ve dünya saatleri, geri sayım, dönem ilerlemesi, takvim, görevler, notlar, okuma listesi, dosya ve uygulama kısayolları, fotoğraf ve metin sayacı bulunur. Nefes ve su takibi yereldir. Sistem kartları CPU, bellek ve Orbit’in çalışma ortamını barındıran diskle ilgili ölçümler gösterir. Ay evresi yaklaşık hesaplanır. Küp ve yıldız animasyonlarını duraklatabilirsin.
+**Günlük kullanım.** Analog, dijital, kartlı, kelime ve dünya saatleri, geri sayım, dönem ilerlemesi, takvim, görevler, notlar, okuma listesi, dosya ve uygulama kısayolları, fotoğraf ve metin sayacı bulunur. Dünya saatinde Ankara, Pekin veya San Francisco gibi şehirleri Türkçe ya da İngilizce adıyla ara. Kart, seçtiğin şehrin adını gösterir. Arama internet kullanmaz. Nefes ve su takibi yereldir. Sistem kartları CPU, bellek ve Orbit’in çalışma ortamını barındıran diskle ilgili ölçümler gösterir. Takvimde ok tuşlarıyla günler ve haftalar arasında ilerlersin. Ay evresi yaklaşık hesaplanır. Küp ve yıldız animasyonlarını duraklatabilirsin.
 
 **Araçlar.** Hesap makinesi, birim çevirici, renk seçici, aylık harcama listesi, iki metnin farklarını sırayla gezme, Base64 ve URL dönüştürme, Unix zamanı ve seçilen dosya için SHA-256 özeti vardır. Base64 şifreleme sağlamaz. Aylık harcamada **Geri al** son değişikliği geri çevirir. Kaldırdığın kayıt yerine döner, yeni eklediğin kayıt silinir.
 
@@ -81,6 +81,10 @@ Klasik görünümde **Günlük**, Seçki görünümünde **Geçmiş** o günü k
 ## Kayıtlar ve güncelleme
 
 Windows hesabına ait düzen, favoriler ve kart verileri `%LOCALAPPDATA%\Orbit\workspace.properties` dosyasındadır. Her kartın son elle seçilen konumu kaydedilir. Ekran ve simge kaynaklı geçici konumlar bellekte tutulur. Günlük çalışma kayıtları `focus-history.tsv`, Çalışma ritmi hedefi `focus-goal.txt` içinde tutulur. Bu dosyalar şifreli değildir. Notlara parola veya erişim anahtarı yazma. Codex’in ayrı klasörü `%LOCALAPPDATA%\Orbit-Codex` konumundadır. Arşivlere kişisel dosyalar veya hesap bilgileri eklenmez.
+
+Orbit yazdığı düzeni geri okuyamıyorsa kaydetmez. Bir önceki sağlam düzen `workspace.properties.last-good` adıyla yanında durur. Dosya hasarlanırsa Orbit okunabilen her kartı açar, büyük bölümü kayıpsa sağlam kopyayı kullanır. Dosyanın ilk hâlini `workspace.properties.kept-1` gibi yeni bir adla saklar ve bunu sana söyler. Orbit açıkken yerine konan başka bir düzen dosyası da aynı şekilde saklanır. Sakladığın bir düzene dönmek için Orbit’ten çık ve dosyayı `workspace.properties` adıyla aynı klasöre kopyala.
+
+Elektrik kesintisi çalışma geçmişinde yarım bir satır bırakırsa Orbit onu silmeden `focus-history.tsv.fragment` dosyasına ayırır. Diğer kayıtlar ve haftan görünmeye devam eder.
 
 Aynı kullanıcı için tek Orbit çalışır. Orbit normal çıkış sırasında diske yazılamayan çalışma geçmişini yeniden kaydetmeyi dener. Kayıt hatası sürerse çıkışı iptal edip disk alanını ve klasör izinlerini kontrol edebilirsin. Görevler kartı **Kayıt doğrulanamadı.** diyorsa **Turu bırak** ile yarım kalan turu silip kartı yeniden kullanabilirsin. Kaydedilmiş geçmiş değişmez. macOS düzeni otomatik aktarılmaz. Orbit’i kullanmak için hesap gerekmez.
 

@@ -330,7 +330,7 @@ enum SystemReadings {
     }
     static func devices() -> [Accessory] { inputReadings() ?? [] }
     static func inputReadings() -> [Accessory]? {
-        let keys = ["Product", "BatteryPercent", "Transport", "Built-In"]
+        let keys = ["Product", "BatteryPercent", "Transport", "Built-In", "PrimaryUsagePage", "PrimaryUsage"]
         let sources = ["IOHIDDevice", "AppleDeviceManagementHIDEventService", "IOHIDEventService"]
         let results = sources.compactMap { readRegistry($0, keys, identity: true) }
         guard results.count == sources.count else { return nil }
@@ -351,10 +351,7 @@ enum SystemReadings {
                 guard ["Bluetooth", "USB", "Bluetooth Low Energy"].contains(link) || row["BatteryPercent"] != nil else { continue }
                 var detail = link.isEmpty ? "HID" : link
                 if let level = row["BatteryPercent"] as? Int, (0...100).contains(level) { detail += " · %\(level)" }
-                let lower = name.lowercased()
-                let icon = lower.contains("mouse") ? "computermouse" :
-                    (lower.contains("trackpad") ? "rectangle.roundedbottom" : "keyboard")
-                groups[name, default: []].append(.init(name: name, detail: detail, icon: icon,
+                groups[name, default: []].append(.init(name: name, detail: detail, icon: glyph(name, row),
                                                          service: row["_service"] as? UInt64))
             }
             for (name, devices) in groups {
@@ -366,6 +363,20 @@ enum SystemReadings {
         }
         return selected.values.flatMap { $0 }.sorted {
             $0.name == $1.name ? ($0.service ?? 0) < ($1.service ?? 0) : $0.name < $1.name
+        }
+    }
+    /// The name first, then what the device says about itself. A name like MX Master
+    /// or a game controller is no keyboard.
+    static func glyph(_ name: String, _ row: [String: Any]) -> String {
+        let lower = name.lowercased()
+        if lower.contains("mouse") || lower.contains("fare") { return "computermouse" }
+        if lower.contains("trackpad") { return "rectangle.roundedbottom" }
+        if lower.contains("keyboard") || lower.contains("klavye") { return "keyboard" }
+        guard row["PrimaryUsagePage"] as? Int == 1 else { return "keyboard" }
+        switch row["PrimaryUsage"] as? Int {
+        case 1, 2: return "computermouse"
+        case 4, 5: return "gamecontroller"
+        default: return "keyboard"
         }
     }
     static func usbDevice(_ row: [String: Any]) -> Accessory {

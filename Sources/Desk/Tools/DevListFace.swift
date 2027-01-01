@@ -301,7 +301,7 @@ private struct RepositoryFace: View {
     }
     @ViewBuilder private var rest: some View {
         if state.listed {
-            Text(orbitText("Açık issue yok", "No open issues")).workType(15, WorkInk.gray)
+            Text(verbatim: DevListText.none(full: state.session.result?.pageFull == true)).workType(15, WorkInk.gray)
         } else {
             DevListGap(title: orbitText("Liste alınamadı", "List unavailable"), reason: reason(state.session.result?.listError))
         }

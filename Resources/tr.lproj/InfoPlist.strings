@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Orbit’te takvim widget’ında seçtiğin günün etkinliklerini göstermek için takvim erişimi gerekiyor.";
+NSRemindersFullAccessUsageDescription = "Orbit’te seçtiğin anımsatıcıları listelemek ve onayladığın görevleri güncellemek için erişim gerekiyor.";
+NSAppleEventsUsageDescription = "Orbit, widget’ları dosyaların üzerine koymamak için Finder’dan masaüstü simgelerinin konumlarını alır. Seçtiğin özelliklerde çöp sayısını almak ve müzik çaları denetlemek için de Otomasyon kullanılır.";
+NSCameraUsageDescription = "Orbit, Ayna widget’ını açtığında yerel, kaydedilmeyen kamera önizlemesi için erişim gerekiyor.";

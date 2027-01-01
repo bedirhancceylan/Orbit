@@ -13,9 +13,9 @@ Sağ tıklayıp **İçerik ayarları** ile kaynağı ve yenileme aralığını g
 | 14 | Batteries | 30 sn | Dahili pil ve macOS’a pil yüzdesi bildiren HID aygıtları. Yalnızca Mac pili varsa güç durumu ve sağlanan ek bilgiler de görünür. Üçten fazla aygıtta karta tıklayarak ilerle. Bazı Bluetooth kulaklıklar pil bilgisini bu arayüzden paylaşmaz. |
 | 15 | Network Activity | 1 sn | [Ağ etkinliği](System.md#ağ-etkinliği) iki yönün hızını aynı ölçekte gösterir. Karta tıklayarak son 30 saniyedeki en yüksek hızı ve ölçülen sürenin ortalamasını incele. Uyku ve bağlantı kesintileri ortalamaya katılmaz. |
 | 18 | Storage | 10 sn | Bağlı yerel birimlerde metin ve çubuklar boş alanı gösterir. Bir diske tıkla, kapasitesini incele ve istersen **Finder’da aç**’ı seç. |
-| 19 | CPU & Memory | 3 sn | Çekirdek yükü, yaklaşık bellek kullanımı, App, Wired ve Compressed dağılımı ve en yoğun üç işlem. Bir işlemin yükü %100’ü aşabilir. Sağ üstteki ok Etkinlik Monitörü’nü açar. |
-| 22 | Devices | 10 sn veya elle | Güç kaynağı, ekranlar, USB aygıtları, bağlı yerel birimler ve başlangıç diski. Dört satırdan fazla kayıtta alttaki sayfa düğmesiyle ilerle. Sağ alttaki yenile düğmesi taramayı tekrarlar. Solda son tarama saati yer alır. |
-| 23 | Caffeine | Elle | Üst yuvarlak düğmeden 1–720 dakika seç. Alttaki Başlat düğmesine basıp onayla. Mac bu süre boyunca boşta uyumaz. Ekran yine uyuyabilir. Durdurma, son görünümün kaldırılması ve çıkış güç isteğini sonlandırır. macOS’a da süre sınırı verilir. Yeniden açılışta oturum otomatik başlamaz. |
+| 19 | CPU & Memory | 3 sn | Çekirdek yükü, yaklaşık bellek kullanımı ve en yoğun üç işlem. İşlemleri **CPU** veya **RAM** düğmesiyle sırala. Bir işlemin yükü %100’ü aşabilir. Sağ üstteki ok Etkinlik Monitörü’nü açar. |
+| 22 | Devices | 10 sn veya elle | Güç kaynağı, ekranlar, USB aygıtları, bağlı yerel birimler ve başlangıç diski. Dört satırdan fazla kayıtta alttaki sayfa noktalarıyla ilerle. Sağ üstteki ok taramayı tekrarlar. |
+| 23 | Caffeine | Elle | Süreye tıklayıp 1–720 dakika seç. Alttaki **Başlat** düğmesine basıp onayla. Mac bu süre boyunca boşta uyumaz. Ekran yine uyuyabilir. Durdurma, son görünümün kaldırılması ve çıkış güç isteğini sonlandırır. macOS’a da süre sınırı verilir. Yeniden açılışta oturum otomatik başlamaz. |
 
 Devices ekranındaki USB hızı bağlantı sınıfıdır. Bir disk imajı da macOS’ta bağlı birim olarak görünebilir. Tek aygıt hem USB bağlantısı hem de bağlı disk olarak listelenebilir. Boş fiziksel port sayısı bu ölçümlerden güvenilir biçimde hesaplanamaz. Güç adaptörünün watt değeri kapasiteyi belirtir.
 

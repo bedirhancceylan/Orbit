@@ -71,8 +71,12 @@ struct StudyColumn:Equatable,Identifiable {
     let total:Double?
     let future:Bool
     let reset:Bool
+    /// The moment of a reset in the middle of the day. Time after it counts again.
+    var resetUntil:Date?=nil
     /// The study time in the order of the day. Together they make `study`.
     var pieces:[StudyPiece]=[]
+    /// Other counters ran beside the study time. They are the striped part of a bar.
+    var hasOthers:Bool {!future && (total ?? study)-study>=1}
     var nonempty:Bool {!future && (total ?? study)>0}
 }
 
@@ -148,11 +152,11 @@ struct StudyPage {
         days=(0..<7).map { offset in
             let day=cal.date(byAdding:.day,value:offset,to:first)!
             let counted=Self.spans(on:day,at:now,archive:archive,study:study,live:live)
+            let end=cal.date(byAdding:.day,value:1,to:day) ?? now,cut=archive.ledger?.cutoffs[day]?.last
             return StudyColumn(day:day,study:counted.net.reduce(0){$0+$1.seconds},
                                total:counted.all.map{$0.reduce(0){$0+$1.seconds}},
-                               future:day>today,reset:archive.ledger?.cutoffs[day]?.isEmpty==false,
-                               pieces:StudyPiece.pieces(topics,from:archive.ledger?.cutoffs[day]?.last ?? day,
-                                                        to:min(now,cal.date(byAdding:.day,value:1,to:day) ?? now)))
+                               future:day>today,reset:cut != nil,resetUntil:cut.flatMap{$0<end ? $0:nil},
+                               pieces:StudyPiece.pieces(topics,from:cut ?? day,to:min(now,end)))
         }
     }
 

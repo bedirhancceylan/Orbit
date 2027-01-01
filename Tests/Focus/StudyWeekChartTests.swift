@@ -107,9 +107,91 @@ final class StudyWeekChartTests: XCTestCase {
             XCTAssertTrue(value(partial).contains(english ? "incomplete history" : "eksik geçmiş"))
             XCTAssertTrue(value(zero).contains(english ? "All timers 0 sec" : "Tüm sayaçlar 0 sn"))
             XCTAssertTrue(value(reset).contains(english ? "Reset on this card" : "kartta sıfırlandı"))
+            var during = reset
+            during.resetUntil = day(2) + 14.5 * 3600
+            let note = StudyWeekChart.resetNote(during, zone: page.calendar.timeZone)
+            XCTAssertTrue(note.contains("2:30") || note.contains("14:30"), note)
+            XCTAssertEqual(note.hasPrefix("Reset until"), english, note)
+            XCTAssertEqual(StudyWeekChart.resetNote(reset), english ? "Card reset" : "Kartta sıfırlandı")
             XCTAssertTrue(value(extra).contains(english ? "Less than one second" : "Bir saniyeden az"))
             XCTAssertEqual(value(page.days[6]), english ? "Upcoming" : "Henüz başlamadı")
         }
+    }
+
+    /// Every scale a week can have, with every goal the editor offers.
+    func testGuidesStandOnRoundValuesAndTheirNamesNeverMeet() {
+        func scale(_ seconds: Double) -> StudyWeekScale {
+            var archive = FocusArchive(timeZone: zone)
+            let id = UUID()
+            archive.sessions[id] = FocusEntry(id: id, widget: id, label: "", started: day(0), spans: [.init(start: day(0), end: day(0) + seconds)], completed: true)
+            return StudyWeekScale(page: StudyPage(day(0), at: day(7), archive: archive, live: []))
+        }
+        let round: Set<Double> = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720]
+        for minutes in Array(1...120) + Array(stride(from: 135, through: 1440, by: 15)) {
+            let scale = scale(Double(minutes) * 60), plain = StudyWeekGuides(scale, goal: nil)
+            XCTAssertTrue((1...2).contains(plain.lines.count), "\(minutes)")
+            XCTAssertTrue(round.contains(plain.lines[0].seconds / 60), "\(minutes)")
+            XCTAssertNil(plain.name)
+            for line in plain.lines {
+                XCTAssertEqual(Double((StudyWeekChart.ground - line.y) / StudyWeekChart.tallest) * scale.seconds, line.seconds, accuracy: 0.01)
+            }
+            for goal in stride(from: 1, through: Int(scale.seconds / 60), by: max(1, minutes / 40)) {
+                let guides = StudyWeekGuides(scale, goal: goal)
+                guard let line = guides.goal, let name = guides.name else { return XCTFail("\(minutes) \(goal)") }
+                XCTAssertEqual(Double((StudyWeekChart.ground - line) / StudyWeekChart.tallest) * scale.seconds, Double(goal * 60), accuracy: 0.01)
+                XCTAssertLessThanOrEqual(abs(name - line), StudyWeekGuides.room + 0.001)
+                XCTAssertGreaterThanOrEqual(name, 5, "The chart cuts off what is higher")
+                for other in guides.lines where abs(other.y - line) > 0.001 { XCTAssertEqual(other.y < line, other.y < name, "\(minutes) \(goal)") }
+                for other in guides.lines { XCTAssertGreaterThanOrEqual(abs(other.y - name), StudyWeekGuides.room - 0.001, "\(minutes) \(goal)") }
+            }
+        }
+    }
+
+    func testAGoalOnALineIsKnownThere() {
+        var data = archive()
+        data.goal = 60
+        let page = StudyPage(day(2), at: day(7), archive: data, live: [])
+        let guides = StudyWeekGuides(StudyWeekScale(page: page), goal: 60), next = StudyWeekGuides(StudyWeekScale(page: page), goal: 90)
+        XCTAssertEqual(guides.lines.filter(guides.holdsGoal).map(\.seconds), [3600])
+        XCTAssertTrue(next.lines.filter(next.holdsGoal).isEmpty)
+    }
+
+    func testGuideValuesAreShortInBothLanguages() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        OrbitLanguage.english = false
+        XCTAssertEqual([60.0, 1800, 3600, 57600].map(StudyWeekGuides.text), ["1 dk", "30 dk", "1 sa", "16 sa"])
+        OrbitLanguage.english = true
+        XCTAssertEqual([60.0, 1800, 3600, 57600].map(StudyWeekGuides.text), ["1 min", "30 min", "1 h", "16 h"])
+    }
+
+    /// The large number of the card. An empty day has minutes too, never "0 sec".
+    func testTheLargeFigureKeepsItsUnitsApart() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        func text(_ seconds: Double) -> [String] { StudyTime.figures(seconds).map { $0.figure + " " + $0.unit } }
+        OrbitLanguage.english = false
+        XCTAssertEqual([0, 0.4, 42, 60, 3599, 3600, 5700].map(text), [["0 dk"], ["<1 sn"], ["42 sn"], ["1 dk"], ["59 dk"], ["1 sa"], ["1 sa", "35 dk"]])
+        OrbitLanguage.english = true
+        XCTAssertEqual([0, 18480].map(text), [["0 min"], ["5 h", "8 min"]])
+    }
+
+    /// A counter that runs adds less than half a point a second. The bar moves only when it can be seen.
+    func testASecondOfARunningCounterStartsNoMotion() {
+        XCTAssertEqual(StudyWeekLevel(study: 0.5, total: 0.5).steps, StudyWeekLevel(study: 0.5 + 1.0 / 7200, total: 0.5 + 1.0 / 7200).steps)
+        XCTAssertNotEqual(StudyWeekLevel(study: 0.5, total: 0.5).steps, StudyWeekLevel(study: 0.52, total: 0.52).steps)
+    }
+
+    /// The grey key belongs to days with other counters, not to unknown or future ones.
+    func testOnlyOtherCountersAskForTheirKey() {
+        func column(_ study: Double, _ total: Double?, future: Bool = false) -> StudyColumn {
+            .init(day: day(0), study: study, total: total, future: future, reset: false)
+        }
+        XCTAssertTrue(column(600, 660).hasOthers)
+        XCTAssertTrue(column(0, 60).hasOthers)
+        XCTAssertFalse(column(600, 600.0001).hasOthers)
+        XCTAssertFalse(column(600, nil).hasOthers)
+        XCTAssertFalse(column(0, 60, future: true).hasOthers)
     }
 
     func testMotionDurationsAndReducedMotion() {
@@ -142,7 +224,7 @@ final class StudyWeekChartTests: XCTestCase {
             host.frame = rect
             panel.contentView = host
             host.layoutSubtreeIfNeeded()
-            _ = host.accessibilityHitTest(panel.convertPoint(toScreen: NSPoint(x: 20, y: 70)))
+            _ = host.accessibilityHitTest(panel.convertPoint(toScreen: NSPoint(x: 60, y: 70)))
             let buttons = try XCTUnwrap(host.accessibilityChildren()?.map { $0 as AnyObject })
             XCTAssertEqual(buttons.count, 7)
             let weekdays = english

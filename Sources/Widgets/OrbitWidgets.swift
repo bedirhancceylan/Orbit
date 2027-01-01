@@ -47,7 +47,7 @@ private struct OrbitSheet<Face: View, Ground: View>: View {
     private var space: WidgetSpace { family == .systemSmall ? .small : family == .systemLarge ? .large : .medium }
     var body: some View {
         Group {
-            if let feed = entry.feed { face(feed, space).environment(\.widgetWay, .of(feed, space)) } else { WidgetWelcome() }
+            if entry.feed?.covers(kind) == true { WidgetCover() } else if let feed = entry.feed { face(feed, space).environment(\.widgetWay, .of(feed, space)) } else { WidgetWelcome() }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark)
         // A date that counts by itself would speak the language of the Mac.

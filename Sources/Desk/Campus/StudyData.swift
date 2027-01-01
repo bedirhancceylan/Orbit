@@ -20,6 +20,20 @@ struct StudyAction: Identifiable, Equatable, Codable {
     var finished: Date?
     var remoteID: String?
     var assignmentKey:String?
+    /// Written by the person. Without it the key is missing from the file, and
+    /// an older Orbit that meets the key passes over it.
+    var minutes:Int?
+
+    static let estimates=5...1440
+    /// A linked reminder belongs to another app and gets no estimate here.
+    var estimate:Int? {
+        guard remoteID==nil,let minutes,Self.estimates.contains(minutes) else {return nil}
+        return minutes
+    }
+    /// The lengths of the menu. One that is already written stays in it.
+    static func lengths(with own:Int?)->[Int] {
+        Set([5,10,15,20,25,30,40,45,50,60,75,90,120,150,180,240]+(own.map{[$0]} ?? [])).sorted()
+    }
 }
 
 struct StudyBoard: Codable, Equatable {
@@ -30,7 +44,7 @@ struct StudyBoard: Codable, Equatable {
             row.listed && row.start <= now && (row.finished.map { $0 >= day && calendar.isDate($0,inSameDayAs:now) } ?? true)
         }.prefix(3))
     }
-    mutating func add(_ title:String,course:String,now:Date,remoteID:String? = nil) {
+    mutating func add(_ title:String,course:String,now:Date,remoteID:String? = nil,minutes:Int? = nil) {
         let clean = String(title.trimmingCharacters(in:.whitespacesAndNewlines).prefix(200))
         if let remoteID {
             guard !remoteID.isEmpty, !rows.contains(where:{ $0.remoteID == remoteID }) else { return }
@@ -38,6 +52,13 @@ struct StudyBoard: Codable, Equatable {
         // External names never enter the archive or search index.
         rows.append(StudyAction(title:remoteID == nil ? clean : "",course:String(course.prefix(40)),
                                 listed:today(now).count < 3, remoteID:remoteID))
+        setEstimate(rows[rows.count-1].id,minutes)
+    }
+    /// Nothing means that the person has no estimate. No other value replaces it.
+    mutating func setEstimate(_ id:UUID,_ minutes:Int?) {
+        guard minutes.map(StudyAction.estimates.contains) ?? true,
+              let index=rows.firstIndex(where:{$0.id==id && $0.remoteID==nil && $0.finished==nil}) else {return}
+        rows[index].minutes=minutes
     }
     @discardableResult mutating func select(_ id:UUID, now:Date) -> Bool {
         guard let index = rows.firstIndex(where:{$0.id==id}) else { return false }
@@ -101,7 +122,14 @@ struct StudyBoard: Codable, Equatable {
     mutating func setDone(_ id:UUID, done:Bool, now:Date, submit:(String,Bool) throws -> Void) throws {
         guard let index = rows.firstIndex(where:{$0.id==id}), (rows[index].finished != nil) != done else { return }
         if let key = rows[index].remoteID { try submit(key,done) }
-        rows[index].finished = done ? now : nil
+        if done { rows[index].finished = now } else { reopen(index, now:now) }
+    }
+    /// An older task comes back to the other tasks while three are chosen for today.
+    /// It must not push one of them off the card.
+    mutating func reopen(_ index:Int, now:Date) {
+        let active = today(now)
+        if active.count == 3 && !active.contains(where:{$0.id == rows[index].id}) { rows[index].listed = false }
+        rows[index].finished = nil
     }
     // Sample identities stay stable across redraws and language switches.
     private static let samples = [

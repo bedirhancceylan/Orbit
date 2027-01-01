@@ -208,8 +208,18 @@ struct SensorTemperature: View {
                     header(sources, source)
                     if expanded { details(source) } else { reading(source) }
                 }
-            } else { HeatStateFace(state: power.thermal, label: power.thermalLabel, refresh: refresh) }
+            } else { HeatStateFace(state: power.thermal, label: power.thermalLabel, recent: recent, refresh: refresh) }
         }.padding(.horizontal, 3).foregroundStyle(p.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A sensor that answered a moment ago is silent, not missing.
+    private var recent: String? {
+        // The battery has several sensors. Without one of them the key of the last is unknown.
+        let battery = Set(data.observations.points.flatMap(\.values.keys)).filter { $0.hasPrefix("temperature") }
+        let keys = battery.map { (HeatSource.battery, $0) } + [HeatSource.cpu, .gpu].map { ($0, HeatReading.key($0)) }
+        return keys.compactMap { source, key in data.observations.latest(key).map { (source, $0) } }
+            .min { $0.1.age < $1.1.age }
+            .map { Self.name($0.0) + " · " + Self.last($0.1, window: data.observations.window) }
     }
 
     private func header(_ sources: [HeatSource], _ selected: HeatSource) -> some View {
@@ -248,7 +258,7 @@ struct SensorTemperature: View {
                     // Balances the unit so that the number itself is centred.
                     Text("°C").hidden()
                     Text(shown).font(.system(size: 54, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .contentTransition(reduced ? .identity : .numericText(value: value))
+                        .contentTransition(reduced ? .identity : .number)
                     Text("°C").foregroundStyle(p.sub).padding(.top, 9)
                 }.font(.system(size: 18, weight: .semibold, design: .rounded))
                     .foregroundStyle(tint(value, source)).frame(height: 56)
@@ -259,14 +269,25 @@ struct SensorTemperature: View {
                 Text(range(values, source)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
                     .monospacedDigit().frame(height: 15)
             } else {
-                // A graphics unit that switched itself off has no temperature.
-                Text("—").font(.system(size: 44, weight: .semibold, design: .rounded)).foregroundStyle(p.sub).frame(height: 56)
-                Text(orbitText("Şu an ölçüm yok", "No reading right now"))
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).frame(height: 15)
+                // A graphics unit that switched itself off has no temperature. Orbit keeps asking.
+                Text(orbitText("Ölçüm bekleniyor", "Waiting for a reading")).font(.system(size: 22, weight: .semibold, design: .rounded))
+                    .frame(height: 56).accessibilityLabel(title(source) + ", " + orbitText("ölçüm bekleniyor", "waiting for a reading"))
+                Text(Self.last(data.observations.latest(key(source)), window: data.observations.window))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).monospacedDigit().frame(height: 15)
             }
             HeatTrace(timeline: data.observations, key: key(source), source: source).id(key(source))
                 .frame(maxHeight: .infinity)
         }.lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    /// An old value never stands alone. Its age says that it is no measurement of now.
+    static func last(_ reading: (value: Double, age: TimeInterval)?, window: TimeInterval) -> String {
+        guard let reading else {
+            let time = SystemText.duration(window)
+            return orbitText("Son \(time) içinde okuma yok", "No reading in the last \(time)")
+        }
+        let time = SystemText.duration(max(1, reading.age)), value = SystemText.one(reading.value) + " °C"
+        return orbitText("Son okuma \(time) önce · \(value)", "Last reading \(time) ago · \(value)")
     }
 
     private func range(_ values: [Double], _ source: HeatSource) -> String {
@@ -289,8 +310,9 @@ struct SensorTemperature: View {
             }
             if let state = power.thermalLabel { row(orbitText("Sistemin ısıl durumu", "System thermal state"), state) }
             if let fans = data.heat?.fans, !fans.isEmpty { row(orbitText("Fan", "Fan"), Self.fans(fans)) }
-            if let measured = data.measuredAt {
-                row(orbitText("Son ölçüm", "Last reading"), OrbitFormat.current.time(measured, seconds: true))
+            // The time of this component. The others may still be answering.
+            if let measured = data.measuredAt, let latest = data.observations.latest(key(source)) {
+                row(orbitText("Son ölçüm", "Last reading"), OrbitFormat.current.time(measured - latest.age, seconds: true))
             }
             Spacer(minLength: 0)
         }.padding(.top, 10).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).monospacedDigit()
@@ -320,6 +342,8 @@ struct SensorTemperature: View {
 struct HeatStateFace: View {
     let state: ProcessInfo.ThermalState?
     let label: String?
+    /// The last temperature, when a sensor has answered in the last minutes.
+    var recent: String?
     var refresh: (() -> Void)?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -361,7 +385,7 @@ struct HeatStateFace: View {
                 }
             }.frame(height: 24)
             Spacer(minLength: 0)
-            Text(label ?? "—").font(.system(size: 42, weight: .semibold, design: .rounded))
+            Text(label ?? orbitText("Okunamadı", "Unavailable")).font(.system(size: label == nil ? 28 : 42, weight: .semibold, design: .rounded))
                 .foregroundStyle(level.map { color($0, p) } ?? p.sub)
             Text(note(level)).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub).padding(.top, 1)
             Spacer(minLength: 8)
@@ -370,8 +394,8 @@ struct HeatStateFace: View {
                     Capsule().fill(index <= (level ?? -1) ? color(index, p) : p.plate).frame(height: index == level ? 7 : 4)
                 }
             }.frame(height: 7).accessibilityHidden(true)
-            Text(orbitText("Bu Mac sıcaklık değeri paylaşmıyor.", "This Mac does not share a temperature."))
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(p.sub).padding(.top, 7)
+            Text(recent ?? orbitText("Bu Mac sıcaklık değeri paylaşmıyor.", "This Mac does not share a temperature."))
+                .font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(p.sub).padding(.top, 7)
         }.lineLimit(1).minimumScaleFactor(0.8)
             .animation(reduced ? nil : .easeInOut(duration: 0.4), value: level)
     }

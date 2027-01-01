@@ -19,7 +19,7 @@ struct ForecastRadar: View {
         }
         if !live {
             let minutes=(index+1-model.captions.count)*10
-            return minutes == 0 ? orbitText("Şimdi","Now") : OrbitFormat.current.minutes(minutes)
+            return minutes == 0 ? RadarExamples.newest : OrbitFormat.current.minutes(minutes)
         }
         return model.captions[index]
     }
@@ -57,12 +57,13 @@ struct ForecastRadar: View {
                 .padding(.horizontal,12).frame(height:29).frame(maxWidth:live ? 194 : 224)
                 .background(.black.opacity(0.52), in:Capsule()).fixedSize(horizontal:true,vertical:false)
                 .offset(x:10,y:10)
-            HStack(spacing:5) {
+            // The brightest rain leaves white words a contrast of 1.6 to 1. The plate makes it 8.9.
+            HStack(spacing:3) {
                 Circle().fill(Color.rgb(0x3686EB)).overlay(Circle().strokeBorder(.white,lineWidth:2)).frame(width:16,height:16)
                 Text(name).font(.system(size:12,weight:.semibold)).lineLimit(1)
-                    .shadow(color:.black.opacity(0.9),radius:1,y:1)
-            }.frame(width:live ? 124 : 134,alignment:.leading)
-                .offset(x:live ? 118 : 112,y:live ? 118 : 158)
+                    .padding(.horizontal,5).frame(height:18).background(.black.opacity(0.64),in:Capsule())
+            }.frame(width:live ? 130 : 134,alignment:.leading)
+                .offset(x:live ? 118 : 112,y:live ? 117 : 157)
             let step = min(28,218 / CGFloat(max(1,model.captions.count)))
             HStack(spacing:0) {
                 ForEach(model.captions.indices,id:\.self) { i in
@@ -81,6 +82,7 @@ struct ForecastRadar: View {
                 .frame(width:232).offset(x:10,y:190)
             Group {
                 if live {Link("RainViewer · Apple Maps",destination:URL(string:"https://www.rainviewer.com/")!).tint(.white)}
+                else {Text(orbitText("Örnek veri","Example data"))}
             }
             .font(.system(size:10,weight:.medium)).foregroundStyle(.white.opacity(0.88))
             .padding(.horizontal,8).frame(height:20).background(.black.opacity(0.53),in:Capsule())

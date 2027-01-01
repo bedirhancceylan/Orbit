@@ -3,7 +3,9 @@ import SwiftUI
 /// The list and enlarged card share the same local examples. These wall
 /// times have no provider or device timezone, and are never passed to a feed.
 enum RadarExamples {
-    static var panelCity:String {orbitText("İstanbul","Istanbul")}
+    /// The land and the rain are drawn, so they stand for no real city and no real moment.
+    static var panelCity:String {orbitText("Örnek şehir","Example city")}
+    static var newest:String {orbitText("Son kare","Latest")}
     static let historyFrames=(0..<6).map {Date(timeIntervalSince1970:Double(10*3600+($0-5)*600))}
     static let selected=3
     static func clock(_ date:Date,format:OrbitFormat = .current)->String {

@@ -34,18 +34,8 @@ struct SensorBatteries: View {
     @State private var page = 0
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
-    private var batteryRows: [MeterReadings.Battery] {
-        var result = data.power
-        if let mac = data.powerSource, mac.hasBattery == true, mac.level == nil {
-            result.insert(.init(name: "This Mac", level: nil, symbol: "laptopcomputer", charging: mac.charging), at: 0)
-        }
-        for input in data.peripherals where MeterSource.level(input.detail) == nil {
-            result.append(.init(name: input.name, level: nil, symbol: input.icon))
-        }
-        return result
-    }
     var body: some View {
-        let rows = batteryRows
+        let rows = MeterSource.rows(data)
         let count = (rows.count + 2) / 3
         if rows.isEmpty {
             Text(data.powerSource?.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable)
@@ -229,7 +219,7 @@ struct SensorBattery: View {
     private func percent(_ level: Double, _ size: CGFloat) -> some View {
         Text(SystemText.percent(level)).font(.system(size: size, weight: .bold)).monospacedDigit()
             .foregroundStyle(mood >= .urgent ? AnyShapeStyle(tint.line.color) : AnyShapeStyle(p.text))
-            .contentTransition(reduced ? .identity : .numericText())
+            .contentTransition(reduced ? .identity : .number)
     }
     /// White on red reads from across the room, in both colour schemes.
     private var alarm: Color { InkColor.hex(0xC9281E) }
@@ -417,6 +407,8 @@ struct SensorEnergy: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         let p = SystemPalette(scheme)
+        // Temperatures share these readings and keep five minutes of them.
+        let timeline = self.timeline.recent(60)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(orbitText("Pil gücü", "Battery power")).font(.system(size: 16, weight: .bold))

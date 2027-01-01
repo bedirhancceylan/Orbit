@@ -15,6 +15,9 @@ final class ClockLanguageTests:XCTestCase {
         XCTAssertEqual(try reading(10,35).phrase,"ON BİRE YİRMİ BEŞ VAR")
         XCTAssertEqual(try reading(12,26).phrase,"ON İKİYİ YİRMİ BEŞ GEÇİYOR")
         XCTAssertEqual(try reading(17,33).phrase,"SAAT BEŞ BUÇUK")
+        XCTAssertEqual(try reading(12,30).phrase,"SAAT YARIM")
+        XCTAssertEqual(try reading(0,34).phrase,"SAAT YARIM")
+        XCTAssertEqual(try reading(12,35).phrase,"BİRE YİRMİ BEŞ VAR")
         XCTAssertEqual(try reading(10,35,true).phrase,"IT IS TWENTY FIVE MINUTES TO ELEVEN")
         XCTAssertEqual(try reading(23,0,true).phrase,"IT IS ELEVEN O’CLOCK")
         XCTAssertEqual(try reading(0,55,true).phrase,"IT IS FIVE MINUTES TO ONE")
@@ -24,6 +27,29 @@ final class ClockLanguageTests:XCTestCase {
                 XCTAssertEqual(result.remainder,m%5)
                 XCTAssertFalse(result.phrase.isEmpty)
                 XCTAssertEqual(result.rows.count,result.lit.count)
+            }
+        }
+    }
+
+    func testExactlyTheWordOfTheHourIsColouredAtEveryTime() throws {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone = .gmt
+        let midnight=try XCTUnwrap(calendar.date(from:.init(year:2026,month:12,day:29)))
+        for english in [false,true] {
+            // A nominative is enough: every other form of a Turkish number begins like it.
+            let names=english ? ["TWELVE","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINE","TEN","ELEVEN"]
+                :["ON İKİ","BİR","İKİ","ÜÇ","DÖR","BEŞ","ALTI","YEDİ","SEKİZ","DOKUZ","ON","ON BİR"]
+            for minute in 0..<1440 {
+                let clock=WordReading(at:midnight+Double(minute)*60,english:english,calendar:calendar)
+                let coloured=clock.hourRows.flatMap {row in clock.rows[row].filter{clock.lit[row].contains($0)}}
+                let next=minute%60>=35 ? 1:0
+                let hour=(minute/60+next)%12
+                XCTAssertEqual(coloured.count,1,"\(minute): \(clock.phrase)")
+                let half = !english && hour==0 && (30..<35).contains(minute%60)
+                XCTAssertTrue(coloured.first?.hasPrefix(half ? "YARIM":names[hour]) == true,"\(minute): \(coloured)")
+                // The words stay in their places, so a row never becomes wider at one time of day.
+                XCTAssertEqual(clock.rows.map(\.count),english ? [3,3,2,2,3,3,2,2,2,1]:[1,3,3,2,2,3,3,2,1,1])
+                XCTAssertLessThanOrEqual(clock.rows.map{$0.joined(separator:" ").count}.max() ?? 0,22)
             }
         }
     }

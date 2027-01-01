@@ -90,8 +90,13 @@ final class WorkTilesTests: XCTestCase {
         let entries = WorkReadingQueue.entries(items, locale: Locale(identifier: "en_US"))
         XCTAssertEqual(entries.map(\.address), items)
         XCTAssertEqual(entries.map(\.headline), ["Kent notes", "Kent notes", "example.com", "example.com", "—"])
-        XCTAssertEqual(entries.map(\.detail), ["/kent-notes?a=1", "/kent-notes?a=2", "", "/watch?v=1", "kötü değer"])
+        XCTAssertEqual(entries.map(\.detail), ["example.org/kent-notes?a=1", "example.org/kent-notes?a=2", "", "/watch?v=1", "kötü değer"])
         XCTAssertNil(entries[4].url)
+    }
+    func testLinksWithTheSameWordsKeepTheirSite() {
+        let items = ["https://example.org/kent-notes?a=1", "https://example.org/kent-notes", "https://www.example.org/kent-notes", "http://example.org/kent-notes", "https://example.com/kent-notes"]
+        let entries = WorkReadingQueue.entries(items, locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(entries.map(\.detail), ["example.org/kent-notes?a=1", items[1], items[2], items[3], "example.com"])
     }
     func testOpenedLinkIsTheOneThatIsRead() throws {
         let items = ["https://example.org/a", "https://example.org/b", "https://example.org/c"]

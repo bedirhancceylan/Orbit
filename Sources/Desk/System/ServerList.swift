@@ -70,6 +70,12 @@ struct ServerReading: Equatable {
     init() {}
     init(_ rows: [SystemReadings.Listener]) { take(rows) }
 
+    /// Whether the program still waits on its port. Another one can have taken it
+    /// since the card was read. Without an answer the row counts.
+    static func holds(_ server: LocalServer, in rows: [SystemReadings.Listener]?) -> Bool {
+        rows.map { LocalServer.merge($0).contains { $0.id == server.id } } ?? true
+    }
+
     mutating func take(_ rows: [SystemReadings.Listener]?) {
         if let rows {
             servers = LocalServer.merge(rows)

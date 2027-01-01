@@ -127,9 +127,11 @@ extension WorkImageEngine {
         let rotated=(5...8).contains(data[kCGImagePropertyOrientation] as? Int ?? 1)
         return rotated ? "\(height) × \(width)":"\(width) × \(height)"
     }
-    static func save(_ data:Data,to destination:URL,source:URL?)throws {
+    static func save(_ data:Data,to destination:URL,source:URL?,
+                     write:(FileHandle,Data)throws->Void={try $0.write(contentsOf:$1)})throws {
         guard destination.isFileURL,source?.standardizedFileURL != destination.standardizedFileURL else{throw WorkImageError.cannotConvert}
-        try data.write(to:destination,options:.withoutOverwriting)
+        // An ordinary file of the person, readable like any other picture.
+        try ShelfPacket.place(data,at:destination,mode:0o666,write:write)
     }
 }
 

@@ -63,7 +63,7 @@ struct ClockWriting: View {
             Text(verbatim: reading.digits)
                 .font(.system(size: ClockTypeChoice.size(index, twelveHour: twelveHour), weight: ClockTypeChoice.weight(index).font, design: ClockTypeChoice.design(index).font))
                 .tracking(-3).padding(.trailing, 3).lineLimit(1).minimumScaleFactor(0.6).monospacedDigit().foregroundStyle(ClockInk.white)
-                .contentTransition(moving ? .numericText() : .identity)
+                .contentTransition(moving ? .number : .identity)
                 .animation(moving ? .easeOut(duration: 0.18) : nil, value: reading.digits)
             if let after = reading.after { period(after) }
         }

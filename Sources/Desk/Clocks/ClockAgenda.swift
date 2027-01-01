@@ -71,7 +71,7 @@ private struct ClockAgendaDetails: View {
                 }.buttonStyle(.borderedProminent)
             } else {
                 if entries.isEmpty {
-                    Text(orbitText("Bugün için etkinlik yok.","No events for this day.")).foregroundStyle(.secondary)
+                    Text(orbitText("Bu güne ait etkinlik yok.","No events for this day.")).foregroundStyle(.secondary)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {

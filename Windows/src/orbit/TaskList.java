@@ -20,6 +20,7 @@ final class TaskList {
     private final java.util.List<JButton> focusActions=new java.util.ArrayList<>();
     final TaskFocus focus;
     private boolean adding,leaving;
+    private JButton toggle;
 
     private int minutes=25;
 
@@ -166,8 +167,15 @@ final class TaskList {
         if(card.closed()||card.preview||focus.hidden())return;
         if(focus.stage()!=TaskFocus.Stage.LIST){adding=false;controls();return;}
         if(!entry(index).startsWith("0"))return;
-        minutes=25;subject.setText(entry(index).substring(1));subject.setCaretPosition(0);
+        minutes=25;subject.setText(topic(entry(index).substring(1)));subject.setCaretPosition(0);
         focus.draft(index);
+    }
+    /** The words of a long task that a topic has room for. */
+    static String topic(String title){
+        if(title.length()<=80)return title;
+        int end=title.lastIndexOf(' ',80);
+        if(end<40)end=Character.isLowSurrogate(title.charAt(80))?79:80;
+        return title.substring(0,end).strip();
     }
     void start(){
         if(focus.stage()!=TaskFocus.Stage.DRAFT||focus.hidden())return;
@@ -175,7 +183,9 @@ final class TaskList {
             message.setForeground(coral);message.setText(Ui.t("Konuyu 80 karaktere indir"));
             subject.requestFocusInWindow();return;
         }
-        if(!focus.start(subject.getText(),minutes*60_000L))controls();
+        if(!focus.start(subject.getText(),minutes*60_000L)){controls();return;}
+        // The pressed button is gone. The keyboard goes on beside it and not to the top of the list.
+        toggle.requestFocusInWindow();
     }
     private void escape(){
         if(adding||leaving){adding=leaving=false;controls();return;}
@@ -198,6 +208,8 @@ final class TaskList {
         g.drawRoundRect(x-17,y-4,34,23,9,9);g.fillOval(x-3,y+5,6,6);
         label(g,Ui.t("Görevlerin gizlendi"),x,y+65,15,faint);
     });
+    /** The task of the round stays in sight, however long the list is. */
+    private void reveal(){for(int i=0;i<count();i++)if(focus.selected(i)){list.reveal(i);return;}}
     private JPanel removed(){message.setText(Ui.t("Listeden kaldırıldı."));return row(message,undo);}
     private void controls(){
         if(card.closed())return;
@@ -256,13 +268,14 @@ final class TaskList {
                 add.getAccessibleContext().setAccessibleName(Ui.t("Yeni görev"));
                 head.add(row(summary,add),BorderLayout.EAST);
                 String session=focus.identity();
-                var toggle=button(focus.running()?Ui.t("Duraklat"):Ui.t("Sürdür"),()->{
+                toggle=button(focus.running()?Ui.t("Duraklat"):Ui.t("Sürdür"),()->{
                     if(focus.stage()!=stage||!focus.identity().equals(session))return;
                     if(focus.running())focus.pause();
                     else if(focus.blocked())TimerGate.explain(card,null);
                     else focus.resume();
                 });
                 CardStyle.accent(toggle,green);
+                toggle.addFocusListener(new java.awt.event.FocusAdapter(){@Override public void focusGained(java.awt.event.FocusEvent e){reveal();}});
                 footer.add(row(duration,row(toggle,button("Bitir",focus::review))));
             }else if(stage==TaskFocus.Stage.CONFIRM){
                 String prompt=Ui.t("%s çalıştın. Turu bitir?").formatted(workedTime());
@@ -278,7 +291,11 @@ final class TaskList {
                 if(leaving){
                     footer.add(text("Yarım kalan tur silinsin mi? Geçmişin korunur.",13,faint),BorderLayout.NORTH);
                     footer.add(grid(1,2,button("Vazgeç",this::escape),button("Turu sil",()->{leaving=false;focus.discard();})));
-                }else footer.add(row(text("Kayıt doğrulanamadı.",14,coral),button("Turu bırak",()->{leaving=true;controls();})));
+                }else{
+                    var words=text(focus.again()?"Süre kaydedilemedi.":"Kayıt doğrulanamadı.",14,coral);var leave=button("Turu bırak",()->{leaving=true;controls();});
+                    if(focus.again()){footer.add(words,BorderLayout.NORTH);footer.add(grid(1,2,leave,button("Tekrar dene",focus::retry)));}
+                    else footer.add(row(words,leave));
+                }
             }else{
                 String saved=focus.recovered()==focus.worked()&&focus.recovered()>0
                     ?Ui.t("%s Odak olarak kaydedildi.").formatted(workedTime()):workedTime()+Ui.t(" kaydedildi");
@@ -290,5 +307,6 @@ final class TaskList {
             }
         }
         card.revalidate();card.repaint();
+        if(!idle&&!adding){card.validate();reveal();}
     }
 }

@@ -80,7 +80,8 @@ public final class Orbit implements Gallery.Host {
             String base=System.getenv("LOCALAPPDATA");
             if(base==null||base.isBlank()||!Path.of(base).isAbsolute())throw new IOException();
             Path home=Path.of(base).resolve("Orbit");
-            Board data=new Board(home);
+            Board data=open(home);
+            if(data==null)return;
             TimeCards.initialize(home);
             SwingUtilities.invokeLater(()->{
                 try{Ui.activate(data.language);new Orbit(data).start(home);}
@@ -95,13 +96,28 @@ public final class Orbit implements Gallery.Host {
             else unreadable();
         }
     }
+    /** Null when the person closes Orbit instead. An empty desk is only ever their own choice. */
+    private static Board open(Path home)throws IOException{
+        try{return new Board(home);}
+        catch(Board.Unreadable damaged){
+            Object[] choices={Ui.t("Boş masaüstüyle başla"),Ui.t("Son sürümü indir"),Ui.t("Kapat")};
+            int choice=JOptionPane.showOptionDialog(null,
+                Ui.t("Kart düzeni dosyası okunamadı, sağlam bir kopyası da yok.")+"\n"+
+                Ui.t("Boş masaüstüyle başlarsan okunamayan dosya aynı klasörde saklanır."),
+                "Orbit",JOptionPane.DEFAULT_OPTION,JOptionPane.ERROR_MESSAGE,null,choices,choices[2]);
+            if(choice==1)download();
+            return choice==0?new Board(home,true):null;
+        }
+    }
     /** Orbit cannot update itself here. A newer version may be the one that reads the workspace. */
     private static void unreadable(){
         Object[] choices={Ui.t("Son sürümü indir"),Ui.t("Kapat")};
         int choice=JOptionPane.showOptionDialog(null,
             Ui.t("Çalışma alanı açılamadı. Mevcut kayıtlar korundu. Yerel uygulama verileri klasörünü kontrol et."),
             "Orbit",JOptionPane.DEFAULT_OPTION,JOptionPane.ERROR_MESSAGE,null,choices,choices[1]);
-        if(choice!=0)return;
+        if(choice==0)download();
+    }
+    private static void download(){
         try{Desktop.getDesktop().browse(java.net.URI.create("https://github.com/bedirhancceylan/Orbit/releases/latest"));}
         catch(IOException|RuntimeException unavailable){/* The address stays on the page of the project. */}
     }
@@ -126,6 +142,7 @@ public final class Orbit implements Gallery.Host {
         });
         writer=new Writer(board,()->status(Ui.t("Kaydedilemedi. Disk alanını ve klasör izinlerini kontrol et.")),
             (snapshot,ok)->{
+                tell(false);
                 if(!closing&&desktop!=null)for(var tile:desktop.tiles.values()){
                     if(tile.view() instanceof Tools.Card card)card.written(snapshot,tile.data().id,ok);
                 }
@@ -137,16 +154,50 @@ public final class Orbit implements Gallery.Host {
         desktop.start();
         nearby=new Nearby(board,home);
         releases.start(home);
+        // The damaged file gets its own name now, not at the next edit.
+        if(board.recovered())changed();
+        new javax.swing.Timer(15000,e->Ui.zone()).start();
         Runtime.getRuntime().addShutdownHook(new Thread(()->{
             try {writer.finishPending();}catch(Exception ignored){/* normal quit reports write failures in the UI */}
         },"Orbit • son kayıt"));
         if(tray==null)status(Ui.t("Bildirim alanı kullanılamıyor. Küçültülen katalog görev çubuğunda kalır."));
+    }
+    /** What happened to a file that Orbit could not use, and where it is now. */
+    static String told(Board.Kept file){
+        String text=switch(file.reason()){
+            case REPAIRED -> Ui.t("Kart düzeni dosyasının bir bölümü okunamadı. Okunabilen her şey açıldı.");
+            case BACKUP -> Ui.t("Kart düzeni dosyası okunamadı. Şu tarihli son sağlam kopya açıldı:")+" "+
+                Ui.input(false).format(file.since().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime());
+            case EMPTY -> Ui.t("Kart düzeni dosyası okunamadı. Boş masaüstü açıldı.");
+            case MISSING -> Ui.t("Kart düzeni dosyası bulunamadı. Boş masaüstü açıldı.");
+            case REPLACED -> Ui.t("Kart düzeni dosyası Orbit açıkken değiştirildi. Ekrandaki düzen kaydedildi.");
+        };
+        String place=switch(file.reason()){
+            case MISSING -> "Son sağlam kopya şu adla duruyor:";
+            case REPLACED -> "Öteki dosya şu adla duruyor:";
+            default -> "Dosyanın ilk hâli şu adla duruyor:";
+        };
+        return text+"\n"+Ui.t(place)+" "+file.name();
+    }
+    private JDialog told;
+    /** Cards stay usable behind the message. Only on the way out it has to be closed first. */
+    private void tell(boolean leaving){
+        var files=board.kept();
+        if(files.isEmpty())return;
+        String text=String.join("\n\n",files.stream().map(Orbit::told).toList());
+        if(leaving){JOptionPane.showMessageDialog(frame,text,"Orbit",JOptionPane.INFORMATION_MESSAGE);return;}
+        status(text.replace('\n',' '));
+        if(told!=null)told.dispose();
+        told=new JOptionPane(text,JOptionPane.INFORMATION_MESSAGE).createDialog(frame,"Orbit");
+        told.setModal(false);told.setVisible(true);
     }
     private boolean shortcut(KeyEvent e){
         if(e.getID()!=KeyEvent.KEY_PRESSED||!e.isControlDown()||e.isAltDown()||e.isShiftDown())return false;
         Component source=e.getComponent();
         Window target=source instanceof Window w?w:SwingUtilities.getWindowAncestor(source);
         if(target!=frame&&!desktop.tiles.containsKey(target))return false;
+        // Whoever writes on a card keeps the keyboard there.
+        if(target!=frame&&source instanceof JTextComponent)return false;
         if(e.getKeyCode()==KeyEvent.VK_Z&&(!(source instanceof JTextComponent)||source==gallery.query&&gallery.query.getText().isEmpty())){undo();return true;}
         if(e.getKeyCode()==KeyEvent.VK_F){showCatalog();gallery.query.requestFocusInWindow();gallery.query.selectAll();return true;}
         return false;
@@ -308,6 +359,8 @@ public final class Orbit implements Gallery.Host {
             if(!updateIdle() || !TimeCards.flushHistory())return false;
             var snapshot=board.snapshot();
             writer.schedule(snapshot);writer.finishPending();
+            // A message about a kept file would be lost with this window.
+            if(board.telling())return false;
             String saved=UpdateGuard.saved(data,snapshot);
             if(!updateIdle())return false;
             // No nested event loop from the last check through the approval.
@@ -325,6 +378,7 @@ public final class Orbit implements Gallery.Host {
             TimeCards.checkpoint();
             writer.schedule(board.snapshot());
             writer.finishPending();
+            tell(true);
             if(!TimeCards.flushHistory())throw new IOException(Ui.t("Çalışma geçmişi kaydedilemedi."));
         }catch(Exception ex){
             closing=false;showCatalog();

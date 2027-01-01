@@ -10,7 +10,8 @@ struct WorkDiff: Identifiable, Equatable, Sendable {
         func tokens(_ text: String) -> [String] {
             if text.isEmpty { return [] }
             return words ? text.split(whereSeparator: \.isWhitespace).map(String.init)
-                : text.components(separatedBy: "\n")
+                // Letter by letter, so that a line with a Windows ending is a line of its own too.
+                : text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { String($0) }
         }
         guard old.utf8.count + new.utf8.count <= 131_072 else { return nil }
         let left = tokens(old), right = tokens(new)
@@ -52,6 +53,12 @@ struct WorkDiffText: Equatable, Sendable {
     var mark = ""
     var end = ""
     var whole: String { start + mark + end }
+
+    /// The ending of a Windows line draws nothing. It gets its sign where it is
+    /// the change, and is left out elsewhere.
+    var readable: Self {
+        Self(start: start.replacingOccurrences(of: "\r", with: ""), mark: mark.replacingOccurrences(of: "\r", with: "␍"), end: end.replacingOccurrences(of: "\r", with: ""))
+    }
 
     /// The words between the common start and the common end of two lines.
     static func pair(_ old: String, _ new: String) -> (old: Self, new: Self) {
@@ -110,6 +117,8 @@ struct WorkDiffResult: Equatable, Sendable {
     let removed: Int
     let added: Int
     let same: Int
+    /// Every line reads the same and only ends differently.
+    let endings: Bool
     private let lines: [WorkDiffLine]
     private let allLines: [WorkDiffLine]
     private let phrases: [WorkDiffPhrase]
@@ -125,6 +134,10 @@ struct WorkDiffResult: Equatable, Sendable {
         removed = rows.filter { $0.change < 0 }.count
         added = rows.filter { $0.change > 0 }.count
         same = rows.count - removed - added
+        func plain(without change: Int) -> [String] {
+            rows.filter { $0.change != change }.map { $0.token.hasSuffix("\r") ? String($0.token.dropLast()) : $0.token }
+        }
+        endings = !words && !starts.isEmpty && plain(without: 1) == plain(without: -1)
         lines = words ? [] : Self.lines(rows, all: starts.isEmpty)
         allLines = words ? [] : Self.lines(rows, all: true)
         phrases = words ? Self.phrases(rows, all: starts.isEmpty) : []
@@ -146,7 +159,7 @@ struct WorkDiffResult: Equatable, Sendable {
             } else {
                 let after = i == 0 ? 0 : lineContext, before = end == rows.count ? 0 : lineContext
                 let hidden = all ? 0 : end - i - after - before
-                let same = rows[i..<end].map { WorkDiffLine(id: $0.id, text: WorkDiffText(start: $0.token)) }
+                let same = rows[i..<end].map { WorkDiffLine(id: $0.id, text: WorkDiffText(start: $0.token).readable) }
                 if hidden > 1 {
                     result += same.prefix(after)
                     result.append(WorkDiffLine(id: -1 - rows[i].id, folded: hidden))
@@ -167,11 +180,11 @@ struct WorkDiffResult: Equatable, Sendable {
         var result: [WorkDiffLine] = []
         for (n, row) in gone.enumerated() {
             let text = n < texts.count ? texts[n].old : WorkDiffText(start: row.token)
-            result.append(WorkDiffLine(id: row.id, group: group, change: -1, text: text))
+            result.append(WorkDiffLine(id: row.id, group: group, change: -1, text: text.readable))
         }
         for (n, row) in fresh.enumerated() {
             let text = n < texts.count ? texts[n].new : WorkDiffText(start: row.token)
-            result.append(WorkDiffLine(id: row.id, group: group, change: 1, text: text))
+            result.append(WorkDiffLine(id: row.id, group: group, change: 1, text: text.readable))
         }
         return result
     }
@@ -216,6 +229,7 @@ struct WorkDiffResult: Equatable, Sendable {
             let equal = amount(same) + orbitText(" aynı", same == 1 ? " matches" : " match")
             return words ? equal + orbitText(", boşluklar sayılmadı", ", spaces ignored") : equal
         }
+        if endings { return orbitText("Yalnız satır sonları farklı", "Only the line endings differ") }
         return [removed > 0 ? amount(removed) + orbitText(" silindi", " removed") : nil, added > 0 ? amount(added) + orbitText(" eklendi", " added") : nil]
             .compactMap(\.self).joined(separator: ", ")
     }

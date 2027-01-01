@@ -47,6 +47,8 @@ extension Desktop {
     @Published var challenge:String?
     @Published var verifiedReset=false
     let bundled:Bool
+    /// Private cards are covered. A name in a notification would undo that.
+    var hidesNames:()->Bool={false}
     var authenticated:Bool {token != nil}
     var friends:[StudyPeer]{peers.filter{$0.relation == .friend}}
     var incoming:Int{peers.filter{$0.relation == .received}.count}
@@ -302,16 +304,28 @@ extension Desktop {
     private func notify(_ next:[StudyPeer]) {
         let existing=Dictionary(uniqueKeysWithValues:peers.map{($0.code,$0)})
         for peer in next {
-            let old=existing[peer.code]
+            guard let words=Self.alert(peer,since:existing[peer.code],nameless:hidesNames()) else{continue}
             let content=UNMutableNotificationContent()
-            if peer.relation == .received && old==nil {
-                content.body=orbitText("Arkadaşlık isteği","Friend request")
-            } else if peer.relation == .friend,old?.relation == .friend,old?.state != peer.state,
-                      peer.state == .study || peer.state == .rest {
-                content.body=peer.state.label
-            } else {continue}
-            content.title=peer.name
+            (content.title,content.body)=words
             UNUserNotificationCenter.current().add(.init(identifier:"orbit.friends."+peer.code,content:content,trigger:nil))
+        }
+    }
+    /// Without its name a request still says that it is there. A changed state would say nothing.
+    static func alert(_ peer:StudyPeer,since old:StudyPeer?,nameless:Bool)->(String,String)? {
+        if peer.relation == .received && old==nil {
+            return (nameless ? "Orbit":peer.name,orbitText("Arkadaşlık isteği","Friend request"))
+        }
+        guard !nameless,peer.relation == .friend,old?.relation == .friend,old?.state != peer.state,
+              peer.state == .study || peer.state == .rest else{return nil}
+        return (peer.name,peer.state.label)
+    }
+    /// Those in Notification Center carry names. The people and requests stay on the card.
+    static func removeAlerts() {
+        guard StudyAlerts.available else{return}
+        Task {
+            let center=UNUserNotificationCenter.current()
+            let own=await center.deliveredNotifications().map(\.request.identifier).filter{$0.hasPrefix("orbit.friends.")}
+            center.removeDeliveredNotifications(withIdentifiers:own)
         }
     }
     private func stopPublishing(){

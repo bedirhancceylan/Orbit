@@ -13,7 +13,7 @@ SceneKit sahneleri uygulamanın içinde geometriden üretilir. Kum saati, Mac’
 
 ## Fiyat grafiğini okuma
 
-<img src="Showcase/assets/cards/fiyat-artis.png" width="252" alt="Örnek hisse fiyatı 222,22 dolar. Yukarı ok yüzde 3,84 artışı gösteriyor."> <img src="Showcase/assets/cards/fiyat-dusus.png" width="252" alt="Örnek hisse fiyatı 211,40 dolar. Aşağı ok yüzde 1,22 düşüşü gösteriyor.">
+<img src="Showcase/assets/screens/kart-gorunumu-m011.webp" width="252" alt="Örnek hisse fiyatı 24,20 dolar. Yukarı ok yüzde 5,22 artışı gösteriyor. Çizgi veri olmayan aralıkta kesiliyor."> <img src="Showcase/assets/cards/fiyat-dusus.png" width="252" alt="Örnek hisse fiyatı 98,10 dolar. Aşağı ok yüzde 3,31 düşüşü gösteriyor. Alt satır verinin eski olduğunu söylüyor.">
 
 *Hisse fiyatı kartının iki örnek görünümü · Temsili veriler*
 

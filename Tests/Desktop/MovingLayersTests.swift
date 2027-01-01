@@ -43,20 +43,20 @@ import XCTest
     }
 
     func testTheRibbonLooksLikeThePaintedRibbon() throws {
+        // With Reduce Motion the painted ribbon stands at the start of its round. A card
+        // then shows only that one, the hosted Macs have the setting on.
+        let elapsed = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 1.13
         for (ready, worked) in [(true, [Range<Double>]()), (false, [0.0..<900])] {
             var painted = OrbitGapRibbon(state: ready ? .ready : .playing, selection: 0..<5400, now: ready ? 0 : 900, busy: [6300..<6900],
-                                         spans: worked, phase: 0.07 + 1.13 / OrbitGapRibbon.period, active: true)
+                                         spans: worked, phase: 0.07 + elapsed / OrbitGapRibbon.period, active: true)
             let whole = try picture(painted, OrbitGapRibbon.size), moment = hold()
             var under = painted
             under.part = .under
             painted.part = .over
             let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
-                                    elapsed: 1.13, uptime: moment.media)
+                                    elapsed: elapsed, uptime: moment.media)
             let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
             let result = distance(layered, whole)
-            if result.worst >= 0.08 {
-                for (n, p) in [("KATMAN", layered), ("CIZIM", whole)] { print("RESIM \(n) \(ready) " + (p.representation(using: .png, properties: [:])?.base64EncodedString() ?? "")) }
-            }
             XCTAssertLessThan(result.worst, 0.08, "ready \(ready)")
             XCTAssertLessThan(result.mean, 0.006, "ready \(ready)")
         }

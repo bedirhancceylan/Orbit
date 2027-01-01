@@ -367,18 +367,9 @@ private struct QuotaLiquid: View, Equatable {
 /// A soft central scrim leaves the two ends of the waterline unobscured.
 struct QuotaLegibility: View {
     var detail = false
-    var heading = false
     var body: some View {
-        ZStack {
-            RadialGradient(colors: [.black.opacity(detail ? 0.82 : 0.51), .clear],
-                           center: .center, startRadius: 35, endRadius: 70)
-            if heading {
-                RadialGradient(colors: [.black.opacity(0.65), .clear],
-                               center: .center, startRadius: 14, endRadius: 20)
-                    .frame(width: 40, height: 40).scaleEffect(x: 1.95, y: 1)
-                    .offset(y: -31)
-            }
-        }
+        RadialGradient(colors: [.black.opacity(detail ? 0.82 : 0.51), .clear],
+                       center: .center, startRadius: 35, endRadius: 70)
         .frame(width: 104, height: 104).clipShape(Circle())
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -389,7 +380,6 @@ struct QuotaLegibility: View {
 struct QuotaDetail: View {
     let remaining: Double?
     let renewal: String?
-    let session: String?
     let age: String?
 
     static func used(_ remaining: Double?) -> String? {
@@ -399,14 +389,13 @@ struct QuotaDetail: View {
     }
     var body: some View {
         VStack(spacing: 2) {
-            Text(orbitText("\(LimitWindowDisplay.percentage(remaining)) kaldı", "\(LimitWindowDisplay.percentage(remaining)) left"))
+            Text(LimitWindowDisplay.left(remaining) ?? LimitWindowDisplay.percentage(remaining))
                 .font(.system(size: 14, weight: .bold, design: .rounded))
             if let used = Self.used(remaining) { Text(used).font(.system(size: 11, weight: .semibold)).opacity(0.86) }
             if let renewal {
                 Text(renewal.replacingOccurrences(of: " · ", with: "\n")).font(.system(size: 10.5, weight: .medium))
                     .lineLimit(2).multilineTextAlignment(.center)
             }
-            if let session { Text(session).font(.system(size: 10.5, weight: .medium)).opacity(0.86) }
             if let age { Text(age).font(.system(size: 10, weight: .medium)).opacity(0.74) }
         }.monospacedDigit().frame(width: 88).foregroundStyle(InkColor.white)
     }

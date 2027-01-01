@@ -37,6 +37,37 @@ final class CardSurfaceTests:XCTestCase {
         XCTAssertTrue(desk.items.isEmpty)
     }
 
+    /// One scale for the whole desk, or the columns have different widths.
+    @MainActor func testTheGeneralScaleReachesEveryKindOfCard() {
+        let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        for entry in desk.catalog("",group:.all) {
+            let placed=Tile(entry.draft(in:desk).record)
+            XCTAssertTrue(placed.followsScale,entry.dragKey)
+            XCTAssertTrue(placed.followsStyle,entry.dragKey)
+        }
+        // A tool from a layout of build 130, one with a scale of its own, and a main card.
+        let old=Tile(Record(kind:.calculator,scale:1)),own=Tile(Record(kind:.note,scale:1.25)),main=Tile(PanelID.clock.record())
+        XCTAssertFalse(old.followsScale)
+        var other=OrbitProfile(type:.study)
+        for tile in [old,own,main] {
+            desk.items.append(tile)
+            desk.itemsByID[tile.id]=tile
+            desk.board.current.put(OrbitLocation(tile.record))
+            other.put(OrbitLocation(tile.record))
+        }
+        other.scale=1.25
+        desk.board.profiles.append(other)
+        desk.changeDefaults {desk.preferences.scale=1.5}
+        XCTAssertEqual([old,own,main].map(\.scale),[1.5,1.25,1.5])
+        XCTAssertEqual(desk.board.profiles.last?.placements.map(\.followsScale),[false,true,true])
+        desk.changeDefaults {desk.preferences.scale=0.75}
+        XCTAssertEqual([old,own,main].map(\.scale),[0.75,1.25,0.75])
+        // The general value passes the one that a card chose. The card keeps its own.
+        desk.changeDefaults {desk.preferences.scale=1.25}
+        desk.changeDefaults {desk.preferences.scale=1}
+        XCTAssertEqual([old,own,main].map(\.scale),[1,1.25,1])
+    }
+
     @MainActor func testEveryCardHasOneOfTwoSizesAndTheSameWidth() {
         let desk=Desktop(file:LayoutFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
         var used=[WidgetSize:Int]()

@@ -41,6 +41,23 @@
 
 Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kartında günlerin bu renklere ayrılır.
 
+<a id="sigan-gorev"></a>
+
+## Bu boşluğa hangi iş sığar?
+
+[Bugünün Üçü](01-bugunun-ucu.md#tahmini-süre) kartındaki bir işe tahmini süre yazdıysan, başlığın yanında küçük bir liste simgesi çıkar. **28 dk boş** yazısına tıkla. Şeridin yerinde o süreye uyan işleri görürsün.
+
+1. 15 dakikalık okuma **Okuma · 15 dk** olarak, 40 dakikalık rapor **Rapor · 28 / 40 dk** olarak görünür. İkincisi raporun ilk 28 dakikasıdır.
+2. Birini seç. Konu ve süre alt satıra yazılır, sayaç başlamaz. İstersen ikisini de değiştir.
+3. **Başlat**’a veya Return’e bas.
+
+- Süresini yazmadığın iş burada görünmez. Orbit senin yerine süre tahmin etmez.
+- Önce bugünün işleri gelir, sonra diğerleri. Her bölümde tamamı sığan işler öndedir. En çok 12 iş gösterilir.
+- İşin **Ders** alanı doluysa konu odur, boşsa işin adıdır. Bugünün Üçü’nden başlattığın turla aynı konuya ve aynı renge yazılır.
+- Raporun ilk bölümünü bitirdiğinde tahmini süre 40 dakika kalır. Kalan işi sen bilirsin, süreyi kartın menüsünden değiştir. Nova işi tamamlandı olarak da işaretlemez.
+- Boş süre beş dakikadan kısaysa, takvim okunamıyorsa veya başka bir sayaç çalışıyorsa öneri çıkmaz. Tek seferde en çok 90 dakika önerilir.
+- Listeyi klavyeyle açtıysan sol ve sağ okla gez, Return ile seç. Esc şeride döner.
+
 ## Hangi sayaç çalışıyor?
 
 <img src="../assets/cards/nova-diger-tur.png" width="320" alt="Kadranlı sayaçta 90 dakikanın 36 dakikası geçti. Nova 54 dakika kaldığını ve yüzde 40 dolu bir şerit gösteriyor."> <img src="../assets/cards/nova-pomodoro.png" width="320" alt="Pomodoro’nun ikinci odak bölümünde 28 dakika kaldı. Üç odak ve üç mola şeritte sırayla görünüyor.">
@@ -72,7 +89,7 @@ Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre ge
 
 Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
 
-Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Uygun aralık ilerideyse turu o zaman sen başlatırsın.
+Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Dosya yedi günden uzun süre önce okunduysa takvim simgesinde küçük bir uyarı işareti çıkar. Süre yine kullanılabilir. Şeride basınca **Eski veri · 12 Ara** yazısını görürsün. Takvim simgesine basıp **Dosyayı yenile** ile [yeni dosyayı seç](03-siradaki-ve-teslimler.md#eski-kopya). Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 
 <details>
 <summary>Nova · English</summary>
@@ -87,11 +104,15 @@ Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS do
 
 **What is this time for?** Click **Topic** beside **Start** and type a course, a project or any name. Recent topics wait above the row. Return saves the name, a second Return starts, Esc cancels. You can leave it empty. Change the topic during a session and the time so far keeps the old one. Each topic has its own color in [Study Today](04-bugunku-calisma.md). A topic is offered again for two hours, so yesterday’s subject never names today’s work.
 
+**Which task fits?** Give a task in [Today’s Three](01-bugunun-ucu.md) an estimated time and a small list symbol appears beside the free time. Click **28 min free**. A 15-minute reading shows as **Reading · 15 min**, a 40-minute report as **Report · 28 / 40 min**, its first part. Choosing one fills in the topic and the time below and starts nothing. Press **Start** or Return when you are ready. A task without an estimate never appears, and Nova neither changes the estimate nor ticks off the task. The course of the task becomes the topic, or its name if it has none. Opened from the keyboard, the arrow keys move through the list, Return chooses and Esc closes it.
+
 Start any Orbit timer on this Mac. Nova shows its name, label, elapsed and remaining time, progress and what comes next with its time. The ribbon and the clock labels share one scale. Use **View timer** to open the source card or **View session** to return to Study Focus. A stopwatch shows elapsed time and lap marks. Starting a second timer elsewhere names the running one and lets you pause it there.
 
 **Switch without losing progress.** Choose 26 minutes in Nova. Start a three-round Pomodoro with 40 minutes of focus, a 7-minute short break and an 18-minute long break. Twelve minutes into the second focus, Nova shows **Round 2/3** and **28:00**. **Next 7 min break** tells you what comes next and when. During a break, Nova shows the next focus length. Choose **Pause** in Nova. If 26 minutes still fit, choose **Start**. Pause Nova to resume Pomodoro at **28:00**.
 
 One timer runs at a time across profiles on this Mac. A running break counts. Paused sessions and pending alarms leave room to start a different timer.
+
+**Is the calendar file old?** If a file was read more than seven days ago, the calendar icon carries a small warning mark. The free time stays usable. Click the ribbon to see **Old data** with the date, or open the calendar icon and choose **Refresh file**.
 
 </details>
 

@@ -92,7 +92,7 @@ struct OrbitPeerPane: View {
         if circle.offer != nil { compact = 394 }
         else if addingNew { compact = 353 + (joining ? 54 : 0) + (circle.people.isEmpty ? 0 : 31) }
         else { compact = 219 + CGFloat(circle.people.count) * 109 + (circle.full ? 0 : 32) + (circle.allowed > 0 ? 36 : 0) }
-        return min(compact + (account == nil ? 0 : 32) + (circle.issue == nil ? 0 : 45) + (details ? 162 : 0),
+        return min(compact + (account == nil ? 0 : 32) + (circle.storageIssue != nil ? 79 : circle.issue == nil ? 0 : 45) + (details ? 162 : 0),
                    (NSScreen.main?.visibleFrame.height ?? 700) - 100)
     }
 
@@ -116,7 +116,7 @@ struct OrbitPeerPane: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if let problem = circle.issue,
+                    if let problem = circle.notice,
                        !(problem == .disconnected && circle.connected && circle.people.contains(where: \.failed)) {
                         Label(message(problem), systemImage: "exclamationmark.circle")
                             .font(.callout).foregroundStyle(scheme == .dark ? Color.rgb(0xFFB565) : Color.rgb(0x904107)).fixedSize(horizontal: false, vertical: true)
@@ -318,7 +318,15 @@ struct OrbitPeerPane: View {
         case .expired: return orbitText("Davet sona erdi.", "Invitation expired.")
         case .declined: return orbitText("İstek iptal edildi.", "Request cancelled.")
         case .disconnected: return orbitText("Bağlantı kesildi. Yeniden deniyoruz.", "Connection lost. Retrying.")
-        case .storage: return orbitText("Eşleşmeler kaydedilemedi. Orbit’i yeniden aç.", "Couldn’t save pairings. Reopen Orbit.")
+        case .storage: return orbitText("Eşleşmeler okunamadı. Paylaşım kapalı.", "Couldn’t read pairings. Sharing is off.")
+        case .paused: return orbitText("Kayıt yapılamıyor. Paylaşım, kayıt düzelene kadar herkes için durdu.",
+                                       "Couldn’t save. Sharing is paused for everyone until saving works.")
+        case .withheld: return orbitText("Paylaşım durdu. Değişiklik henüz kaydedilemedi, Orbit yeniden deniyor. Orbit kapansa bile paylaşım kapalı kalır.",
+                                         "Sharing stopped. The change isn’t saved yet, Orbit keeps trying. Sharing stays off even if Orbit closes.")
+        case .exposed: return orbitText("Paylaşım durdu ama disk hiçbir kaydı kabul etmiyor. Boş alanı kontrol et ve Orbit’i açık tut. Şimdi kapanırsa eski izin geri gelebilir.",
+                                        "Sharing stopped, but the disk accepts no changes. Check free space and keep Orbit open. If it closes now, the old permission may return.")
+        case .restored: return orbitText("Orbit son değişikliği kaydedemeden kapandı. Paylaşım herkes için kapalı. Kişileri kontrol et, istediğine yeniden aç.",
+                                         "Orbit closed before saving your last change. Sharing is off for everyone. Turn it on again where you want.")
         case .limited: return orbitText("Günlük sınıra ulaşıldı. Paylaşım bekliyor.", "Rate limit reached. Sharing is waiting.")
         case .removed: return orbitText("Bir eşleşme kaldırıldı.", "A pairing was removed.")
         }

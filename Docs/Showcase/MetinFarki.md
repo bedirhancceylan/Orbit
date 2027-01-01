@@ -2,9 +2,9 @@
 
 macOS · [Kart dizini](README.md#kartlar) · [Kart ekle ve düzenle](Arayuz.md)
 
-<img src="assets/screens/metin-farki.png" width="320" alt="Metin farkı örneğinde sekizinci satırdaki let size değeri 12’den 16’ya değişiyor.">
+<img src="assets/screens/kart-gorunumu-m061.webp" width="320" alt="İki fark. Buluşma saati 14.00 yerine 15.30, süre bir saat yerine iki saat olmuş.">
 
-*Orbit Design Studio · Örnek verilerle hazırlanmış macOS katalog tasarımı.*
+*Orbit’in macOS kartı · Örnek veriler.*
 
 ## İki sürümü karşılaştır
 

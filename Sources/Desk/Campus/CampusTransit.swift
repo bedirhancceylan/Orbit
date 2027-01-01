@@ -9,6 +9,7 @@ extension CampusPlan.Window {
         case .later: return orbitText("Dönem başlamadı","Not in effect")
         case .noService,.holiday: return orbitText("Bugün sefer yok","No service today")
         case .lastPassed: return orbitText("Son sefer geçti","Last shuttle left")
+        case .missed: return Self.noMoreToday
         case .reduced: return orbitText("Payın azaldı","Leave soon")
         case .go: return orbitText("Şimdi çık","Leave now")
         case .waiting,.tomorrow,.otherDay:
@@ -17,6 +18,50 @@ extension CampusPlan.Window {
             if state == .tomorrow { return orbitText("Yarın ","Tomorrow ")+CampusClock.format(leave,"HH:mm") }
             if state == .otherDay { return CampusClock.format(leave,"d MMM HH:mm") }
             return orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")
+        }
+    }
+}
+
+extension CampusPlan.Window {
+    static var noMoreToday:String { orbitText("Bugün başka sefer yok","No more shuttles today") }
+    static func tooLate(_ time:String) -> String {
+        orbitText("\(time) servisine artık yetişemezsin","You can’t make the \(time) shuttle anymore")
+    }
+    var missedText:String? { missed.map { Self.tooLate(CampusClock.format($0,"HH:mm")) } }
+    private var nextIsLater:Bool { state == .tomorrow || state == .otherDay }
+
+    /// Lines under the headline, for a card with room for whole sentences.
+    func notes(_ route:CampusRoute?) -> [String] {
+        if state == .expired,let route { return [Self.lastDay(route)] }
+        return [missedText,nextIsLater ? Self.noMoreToday:nil].compactMap { $0 }
+    }
+    /// The departure of the timetable. The time beside the route is the time to leave.
+    static func departs(_ time:Date) -> String { orbitText("Sefer ","Departs ")+CampusClock.format(time,"HH:mm") }
+    /// The one short remark that fits beside the countdown.
+    var remark:String? {
+        if nextIsLater { return orbitText("Bugün başka sefer yok","No more today") }
+        return missed.map { time in
+            let stamp = CampusClock.format(time,"HH:mm")
+            return orbitText("\(stamp) için geç","Too late for \(stamp)")
+        }
+    }
+    static func lastDay(_ route:CampusRoute) -> String {
+        orbitText("Son geçerli gün: ","Last valid day: ")+CampusClock.format(route.last,"d MMMM yyyy")
+    }
+    /// The button of a card without a departure. It opens the timetable, where
+    /// the official page comes first once the term is over.
+    var remedy:String {
+        switch state {
+        case .choose: return orbitText("Hat seç","Choose route")
+        case .expired: return orbitText("Güncel saatleri bul","Find current times")
+        default: return orbitText("Tarifeyi aç","View schedule")
+        }
+    }
+    var alertText:String? {
+        departures.first.map { time in
+            let stamp = CampusClock.format(time,"HH:mm")
+            return orbitText("\(stamp) servisi için çıkış zamanı. Resmî tarifeyi kontrol et.",
+                             "Time to leave for the \(stamp) shuttle. Check the official timetable.")
         }
     }
 }
@@ -53,12 +98,13 @@ struct ShuttleFace:View {
         }.frame(height: 8).padding(.top, 3).accessibilityHidden(true)
     }
 
-    private func face(_ model:CampusPlan,at now:Date) -> some View {
+    func face(_ model:CampusPlan,at now:Date) -> some View {
         let trip = model.window(at:now)
         let route = model.current
         let urgent = trip.state == .reduced
         let calendar = CampusClock.istanbul
         let available = trip.leave != nil
+        let notes = trip.notes(route)
         return Button { tile.desktop?.show(tile) } label: {
             VStack(alignment:.leading,spacing:0) {
                 HStack(spacing:6) {
@@ -77,9 +123,8 @@ struct ShuttleFace:View {
                     }
                     Spacer(minLength:2)
                     if let leave=trip.leave {
-                        Text(CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
+                        Text(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
                             .monospacedDigit().opacity(0.8).fixedSize()
-                            .accessibilityLabel(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm"))
                     }
                 }
                 Spacer()
@@ -90,6 +135,10 @@ struct ShuttleFace:View {
                 if let progress = trip.departureProgress(at: now) {
                     departureMarker(progress, urgent: urgent)
                         .id(trip.leave)
+                }
+                ForEach(notes,id:\.self) { note in
+                    Text(note).font(.system(size:12,weight:.medium)).monospacedDigit().opacity(0.8)
+                        .lineLimit(1).minimumScaleFactor(0.78).padding(.top,3)
                 }
                 Spacer()
                 if available {
@@ -107,7 +156,7 @@ struct ShuttleFace:View {
                         }
                     }
                 } else {
-                    Label(orbitText("Tarifeyi aç","View schedule"),systemImage:"arrow.up.right")
+                    Label(trip.remedy,systemImage:"arrow.up.right")
                         .font(.system(size:12,weight:.medium)).opacity(0.75).lineLimit(1)
                 }
             }.padding(.horizontal,14).padding(.vertical,14).frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height).contentShape(Rectangle())
@@ -149,14 +198,13 @@ struct ShuttleSettings:View {
                         Text(route.direction+" · "+(route.official ? "SU":route.station)).tag(route.id)
                     }
                 }
+                let ended = plan.current?.official == true && plan.window(at:Date()).state == .expired
                 if let route = plan.current {
                     details(route,plan:plan)
                     Divider()
                     exception(route)
                 }
-                if let url = URL(string:CampusRoute.officialPage) {
-                    Link(orbitText("Sabancı Üniversitesi · Resmî seferler","Sabancı University · Official timetable"),destination:url)
-                }
+                if !ended { source }
                 Text(orbitText("Saatler İstanbul saatidir. Yalnız kalkış noktaları kullanılır. Rezervasyon ve güncel değişiklikleri resmî sayfadan doğrula.",
                                "Times are in Istanbul. Only origin departures are used. Check reservations and service changes on the official page."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
@@ -185,6 +233,12 @@ struct ShuttleSettings:View {
         }
     }
 
+    @ViewBuilder private var source:some View {
+        if let url = URL(string:CampusRoute.officialPage) {
+            Link(orbitText("Sabancı Üniversitesi · Resmî seferler","Sabancı University · Official timetable"),destination:url)
+        }
+    }
+
     @ViewBuilder private func details(_ route:CampusRoute,plan:CampusPlan) -> some View {
         let dates = CampusClock.format(route.first,"d MMM yyyy")+" – "+CampusClock.format(route.last,"d MMM yyyy")
         let checked = CampusClock.format(route.checked,"dd.MM.yyyy")
@@ -192,6 +246,15 @@ struct ShuttleSettings:View {
         let trip = plan.window(at:now)
         let custom = !(plan.overrides[route.id] ?? [:]).isEmpty
         Text(route.direction).font(.headline)
+        if trip.state == .expired {
+            Text(CampusPlan.Window.lastDay(route)).foregroundStyle(.orange)
+            Text(route.official ? orbitText("Bu saatler artık geçerli değil. Yeni saatleri resmî sayfada bul, sonra elle ekle.",
+                                            "These times are no longer valid. Find the new ones on the official page, then add them manually.")
+                                : orbitText("Bu saatler artık geçerli değil. Düzenle ile yeni dönemi gir.",
+                                            "These times are no longer valid. Choose Edit to enter the new term."))
+                .fixedSize(horizontal:false,vertical:true)
+            if route.official { source }
+        }
         Text(orbitText("Kalkış durağı · ","Departure stop · ")+route.departureStop)
         Text(route.official ? orbitText("Sabancı Üniversitesi · dönem kopyası","Sabancı University · term snapshot") : orbitText("Elle girildi","Entered manually"))
             .font(.callout)
@@ -222,7 +285,8 @@ struct ShuttleSettings:View {
                 let hours = route.id == "kadikoy-in" ? orbitText("3,5","3.5") : "3"
                 Text(orbitText("Bu gece seferine en az \(hours) saat önce rezervasyon gerekir.","Reserve this night service at least \(hours) hours ahead.")).font(.callout).foregroundStyle(.orange)
             }
-        } else { Text(trip.headline).foregroundStyle(.orange) }
+        } else if trip.state != .expired { Text(trip.headline).foregroundStyle(.orange) }
+        if let missed = trip.missedText { Text(missed).font(.callout) }
         if !tile.isPreview {
             if let alarm = plan.alarm, alarm > now {
                 HStack {

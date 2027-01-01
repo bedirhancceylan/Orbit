@@ -16,6 +16,10 @@ enum FileIcons {
         init(patience:TimeInterval=2,most:Int=4) {self.patience=patience;self.most=most}
         /// Whether an icon is still being drawn or waits for its turn.
         var busy:Bool {lock.withLock {current != nil || !late.isEmpty || !waiting.isEmpty}}
+        /// Whether the next answer is still due in time.
+        var moving:Bool {lock.withLock {current != nil || !waiting.isEmpty && late.count<most}}
+        /// The requests that have stepped aside and have not returned.
+        var overdue:Set<Int> {lock.withLock {late}}
 
         func add(_ work:@escaping @Sendable ()->Void) {
             lock.withLock {waiting.append(work)}
@@ -48,9 +52,8 @@ enum FileIcons {
             }
         }
     }
-    private static let line=Line()
     /// A picture of a card is complete once no icon is on its way.
-    static var busy:Bool {line.busy}
+    static let line=Line()
     private static let cache:NSCache<NSString,CGImage> = {
         let cache=NSCache<NSString,CGImage>()
         cache.countLimit=96
@@ -73,7 +76,9 @@ enum FileIcons {
         let type=UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data
         return await draw(key(path,byType:byType,pixels:pixels)) {
             // Even naming the first icon waits for the service.
-            let source=byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:path)
+            // Safari is a link in the Applications folder. Its icon would carry the arrow of an alias.
+            let place=path.hasSuffix(".app") ? URL(fileURLWithPath:path).resolvingSymlinksInPath().path:path
+            let source=byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:place)
             var rect=CGRect(x:0,y:0,width:pixels,height:pixels)
             return source.cgImage(forProposedRect:&rect,context:nil,hints:nil)
         }

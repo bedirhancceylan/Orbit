@@ -26,7 +26,7 @@ struct PlaceTool: View {
         ZStack(alignment: .topLeading) {
             if let place, let reading {
                 PlaceCard(kind: tile.kind, reading: reading, place: place, tint: tile.tint, age: age, busy: session.busy, automatic: session.automatic,
-                          preview: tile.isPreview, moment: tile.isPreview ? PlaceExample.moment(tile.kind) : nil, notice: $notice,
+                          preview: tile.isPreview, moment: tile.isPreview ? PlaceExample.moment : nil, notice: $notice,
                           open: { settings = true }, refresh: refresh)
             } else {
                 PlaceIntro(kind: tile.kind, place: place, tint: tile.tint, busy: session.busy, issue: session.issue, browsing: $browsing, choose: choose, connect: refresh)
@@ -217,7 +217,6 @@ enum PlaceExample {
         kind == .radar ? ForecastPlace(name: orbitText("Münih", "Munich"), latitude: 48.14, longitude: 11.58)
             : ForecastPlace(name: ForecastExamples.weather.place, latitude: 47.57, longitude: 10.29)
     }
-    /// Friday, 25 December 2026 at 10:00. The weather stands on the Tuesday after it, like the hourly card.
-    static let day = Date(timeIntervalSince1970: 1_798_192_800)
-    static func moment(_ kind: Kind) -> Date { kind == .weather ? day.addingTimeInterval(4 * 86400) : day }
+    /// Tuesday, 29 December 2026 at 10:00, the day of the hourly card.
+    static let moment = Date(timeIntervalSince1970: 1_798_538_400)
 }

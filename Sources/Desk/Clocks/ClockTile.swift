@@ -14,6 +14,8 @@ struct ClockTile: View {
     @State var reminder:ClockBreakReminder?
     @State var exportError:String?
     @State var breathStart:Date?
+    /// Stands in the place of the header while something can come back.
+    @State var notice:WorkNotice?
     @State private var onScreen=false
     @State private var shield=Set<String>()
     var visible:Bool {onScreen && shield.isEmpty}
@@ -81,6 +83,10 @@ struct ClockTile: View {
     func int(_ key:String,_ fallback:Int)->Int {
         guard let value=Int(tile.options[key] ?? ""),(0...Int(Int32.max)).contains(value) else{return fallback}
         return value
+    }
+    /// The example fills the week of the day it shows, not of the day it was made on.
+    func logged(_ day:Date,_ now:Date)->Int {
+        tile.showsExample ? CardSamples.count(tile.kind,on:day,at:now):int(ClockMath.dayKey(day),0)
     }
     func value(_ key:String,_ fallback:String)->Binding<String> {
         Binding(get:{tile.options[key] ?? fallback},set:{tile.options[key]=$0})

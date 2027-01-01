@@ -196,7 +196,7 @@ extension ClockTile {
                 Text(offsets ?? orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(12,C.gray,.regular)
             } else {
                 Spacer()
-                let up=sky.elevation(city.lat,city.lon)>0
+                let up=sky.staysUp(city.lat,city.lon)
                 Image(systemName:up ? "sun.max.fill":"moon.stars.fill")
                     .font(.system(size:62)).foregroundStyle(up ? C.gold:C.violet)
                 Text(orbitText("Bu tarihte Güneş ufku geçmiyor.","No sunrise or sunset on this date."))
@@ -209,12 +209,12 @@ extension ClockTile {
     private func moon(_ now:Date,city:ClockPlace)->some View {
         let phase=ClockMoon(now).phase
         let lit=0.5*(1-cos(2 * .pi*phase))
-        let names=OrbitLanguage.english
-            ? ["New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous","Last quarter","Waning crescent"]
-            : ["Yeni ay","Büyüyen hilal","İlk dördün","Büyüyen şişkin ay","Dolunay","Küçülen şişkin ay","Son dördün","Küçülen hilal"]
         let day=city.calendar.dateInterval(of:.day,for:now) ?? DateInterval(start:now,duration:86400)
         let crossing=ClockMoon.horizon(during:day,lat:city.lat,lon:city.lon)
         let amount=OrbitFormat.current.percent(lit*100,digits:1)
+        let rise=crossing.rise.map{time($0,zone:city.zone)},set=crossing.set.map{time($0,zone:city.zone)}
+        let riseWords=rise.map{orbitText("Doğuş ","Moonrise ")+$0} ?? orbitText("Bugün doğmuyor","No moonrise today")
+        let setWords=set.map{orbitText("Batış ","Moonset ")+$0} ?? orbitText("Bugün batmıyor","No moonset today")
         return VStack(spacing:10) {
             HStack {
                 placeMenu(city)
@@ -225,15 +225,15 @@ extension ClockTile {
                 ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:108,height:108)
                     .accessibilityHidden(true)
                 VStack(alignment:.leading,spacing:6) {
-                    Text(names[Int((phase*8).rounded())%8]).clockType(21,C.white,.semibold,minimum:0.68)
+                    Text(ClockMath.moonName(phase)).clockType(21,C.white,.semibold,minimum:0.68)
                     Text(amount+orbitText(" aydınlık"," illuminated"))
                         .clockType(15,C.violet,.medium)
                 }.frame(maxWidth:.infinity,alignment:.leading)
             }
             HStack {
-                Label(crossing.rise.map{time($0,zone:city.zone)} ?? "—",systemImage:"moonrise.fill")
+                Label(rise ?? "—",systemImage:"moonrise.fill").help(riseWords).accessibilityLabel(riseWords)
                 Spacer()
-                Label(crossing.set.map{time($0,zone:city.zone)} ?? "—",systemImage:"moonset.fill")
+                Label(set ?? "—",systemImage:"moonset.fill").help(setWords).accessibilityLabel(setWords)
             }.clockType(19,C.violet)
             Divider()
             ForEach([0.5,0.0],id:\.self) {target in

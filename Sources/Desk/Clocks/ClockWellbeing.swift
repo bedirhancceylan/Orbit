@@ -1,35 +1,6 @@
 import SwiftUI
 import AppKit
 
-enum ClockBreakReminder {
-    case eye,stand,both
-    var title:String {
-        switch self {
-        case .eye:return orbitText("Göz molası","Eye break")
-        case .stand:return orbitText("Ayağa kalkma vakti","Time to stand up")
-        case .both:return orbitText("Göz ve hareket molası","Eye and movement break")
-        }
-    }
-}
-
-/// Only a boundary witnessed in real time can prompt. Late wakeups,
-/// option changes and already visible prompts must not replay a sound.
-struct ClockBreakCue {
-    let reminder:ClockBreakReminder
-    let sound:Bool
-    init?(previous:Int?,elapsed:Int,eyes:Int,stand:Int,active:Bool,
-          soundEnabled:Bool,studyBreak:@autoclosure ()->Bool) {
-        guard active,let previous,previous>=0,elapsed>0,previous==elapsed-1,
-              eyes>0,stand>0 else{return nil}
-        let eyeDue=elapsed%eyes==0
-        let standDue=elapsed%stand==0
-        guard eyeDue || standDue else{return nil}
-        reminder=eyeDue && standDue ? .both:standDue ? .stand:.eye
-        let combined=studyBreak()
-        sound=soundEnabled && !combined
-    }
-}
-
 extension ClockBreath.Rhythm {
     var label:String {
         switch self {
@@ -42,12 +13,17 @@ extension ClockBreath.Rhythm {
 
 extension ClockTile {
     func breaks(_ now:Date)->some View {
-        let elapsed=Int(run.elapsed(now))
+        let elapsed=run.seconds(now)
         let eyes=min(120,max(1,int("eyes",20)))*60
         let stand=min(120,max(1,int("stand",50)))*60
+        let snooze=ClockSnooze(tile.options)
         return VStack(spacing:11) {
             HStack(spacing:9) {
-                Text(ClockMath.mmss(Double(elapsed))).clockType(34,C.white,.semibold,minimum:0.44)
+                HStack(alignment:.firstTextBaseline,spacing:6) {
+                    Text(ClockMath.mmss(Double(elapsed))).clockType(30,C.white,.semibold,minimum:0.44)
+                    // Without a name the first number of the card reads like the time to the break.
+                    Text(orbitText("geçti","elapsed")).clockType(13,C.gray,.medium)
+                }.accessibilityElement(children:.combine)
                 Spacer(minLength:4)
                 controls(C.mint)
                 button("slider.horizontal.3",orbitText("Mola aralıkları","Break intervals"),size:36) {
@@ -65,49 +41,61 @@ extension ClockTile {
                 VStack(spacing:8) {
                     Text(reminder.title).clockType(17,C.mint)
                     HStack(spacing:10) {
-                        Button {self.reminder=nil} label:{
+                        Button {
+                            guard live else{return}
+                            ClockSnooze.finish(reminder,&tile.options)
+                            self.reminder=nil
+                        } label:{
                             Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark.circle.fill")
                                 .clockType(14,C.black).padding(.horizontal,14)
                                 .frame(height:32).background(C.mint,in:Capsule())
                         }
-                        Button {self.reminder=nil} label:{
-                            Text(orbitText("Atla","Skip")).clockType(14).frame(width:68,height:32)
+                        Button {
+                            guard live else{return}
+                            // Read the time again. The last drawn second can be old.
+                            ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
+                            self.reminder=nil
+                        } label:{
+                            Text(orbitText("5 dk ertele","Snooze 5 min")).clockType(14).padding(.horizontal,14).frame(height:32)
                                 .background(C.plate,in:Capsule())
                         }
                     }
                 }
             } else {
-                let nextEye=eyes-elapsed%eyes<=stand-elapsed%stand
-                breakRow("eye",orbitText("Göz molası","Eye break"),elapsed,eyes,C.ice,nextEye)
-                breakRow("figure.stand",orbitText("Ayağa kalk","Stand up"),elapsed,stand,C.violet,!nextEye)
+                let eyeWait=ClockBreakWait(elapsed:elapsed,period:eyes,back:snooze.eye)
+                let standWait=ClockBreakWait(elapsed:elapsed,period:stand,back:snooze.stand)
+                let nextEye=eyeWait.left<=standWait.left
+                breakRow("eye",orbitText("Göz molası","Eye break"),eyeWait,eyes,C.ice,nextEye)
+                breakRow("figure.stand",orbitText("Ayağa kalk","Stand up"),standWait,stand,C.violet,!nextEye)
             }
         }.padding(.horizontal,2)
         .onChange(of:visible){_,_ in lastStep=nil}
         .onChange(of:run.running){_,_ in lastStep=nil}
         .onChange(of:elapsed,initial:true) {_,current in
             defer {lastStep=current}
-            guard live,visible,run.running,!showOptions,reminder==nil,
+            guard live,visible,run.running,!showOptions,
                   let desk=tile.desktop,!desk.isDesktopIdle,
                   let cue=ClockBreakCue(previous:lastStep,elapsed:current,eyes:eyes,stand:stand,
-                       active:true,soundEnabled:int("sound",1)==1,
+                       active:true,snooze:snooze,shown:reminder,soundEnabled:int("sound",1)==1,
                        studyBreak:desk.focus.hasRunningStudyBreak) else{return}
             reminder=cue.reminder
             if cue.sound {NSSound(named:"Tink")?.play()}
         }
     }
 
-    private func breakRow(_ symbol:String,_ label:String,_ elapsed:Int,_ period:Int,_ color:Color,_ first:Bool)->some View {
+    private func breakRow(_ symbol:String,_ label:String,_ wait:ClockBreakWait,_ period:Int,_ color:Color,_ first:Bool)->some View {
         HStack(spacing:8) {
             Image(systemName:symbol).font(.system(size:15,weight:.medium)).foregroundStyle(color)
                 .frame(width:19).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:1) {
                 Text(label).clockType(14,C.white)
                 let interval=period/60
-                Text(orbitText("\(interval) dakikada bir",interval==1 ? "Every minute":"Every \(interval) minutes"))
+                Text(wait.snoozed ? orbitText("Ertelendi","Snoozed")
+                     :orbitText("\(interval) dakikada bir",interval==1 ? "Every minute":"Every \(interval) minutes"))
                     .clockType(12,C.gray,.medium)
             }.frame(width:102,alignment:.leading)
-            ClockRail(fraction:Double(elapsed%period)/Double(period),tint:color,count:16).frame(height:14)
-            Text(ClockMath.mmss(Double(period-elapsed%period)))
+            ClockRail(fraction:wait.fraction,tint:color,count:16).frame(height:14)
+            Text(ClockMath.mmss(Double(wait.left)))
                 .clockType(first ? 21:15,first ? color:C.gray).frame(width:66,alignment:.trailing)
         }.frame(height:34).accessibilityElement(children:.combine)
     }
@@ -149,7 +137,10 @@ extension ClockTile {
                         guard live else{return}
                         if let breathStart {
                             recordBreathing(breathStart,seconds:min(duration,Int(Date.now.timeIntervalSince(breathStart))))
-                        } else {self.breathStart = .now}
+                        } else {
+                            // The words change on whole seconds and the ring has to turn with them.
+                            self.breathStart=ClockMath.second(.now)
+                        }
                     }
                     if !running {
                         button("slider.horizontal.3",orbitText("Ritim seç","Choose rhythm")) {showOptions.toggle()}
@@ -160,7 +151,7 @@ extension ClockTile {
                     Text(ClockMath.mmss(Double(duration)-passed)).clockType(30,C.ice,.medium)
                     ClockRail(fraction:min(1,passed/Double(duration)),tint:C.ice,count:26).frame(height:12)
                 } else {
-                    let total=ClockMath.week(now).reduce(0){$0+int(ClockMath.dayKey($1),0)}
+                    let total=ClockMath.week(now).reduce(0){$0+logged($1,now)}
                     Text(orbitText("Son 7 gün · \(total/60) dk \(total%60) sn","Last 7 days · \(total/60) min \(total%60) s"))
                         .clockType(13,C.gray,.medium)
                     weekBars(now,minimum:60)
@@ -200,13 +191,13 @@ extension ClockTile {
 
     func water(_ now:Date)->some View {
         let key=ClockMath.dayKey(now)
-        let state=ClockWater(count:int(key,0),goal:tile.options["goal"])
+        let state=ClockWater(count:logged(now,now),goal:tile.options["goal"])
         let count=state.count,fraction=state.level
         let add=orbitText("Bir bardak ekle","Add a glass")
         return HStack(spacing:16) {
             Button {
                 guard live else{return}
-                tile.options[key]=String(min(Int(Int32.max),count+1))
+                ClockWater.change(&tile.options,key,by:1)
             } label:{
                 ZStack {
                     WaterLevel(fraction:fraction)
@@ -222,7 +213,7 @@ extension ClockTile {
                     Spacer(minLength:2)
                     button("minus",orbitText("Bir bardak çıkar","Remove a glass")) {
                         guard live else{return}
-                        tile.options[key]=String(max(0,count-1))
+                        ClockWater.change(&tile.options,key,by:-1)
                     }.disabled(count==0)
                     button("slider.horizontal.3",orbitText("Hedef belirle","Set goal")) {showOptions.toggle()}
                         .popover(isPresented:$showOptions) {
@@ -237,7 +228,7 @@ extension ClockTile {
 
     private func weekBars(_ now:Date,minimum:Int)->some View {
         let days=ClockMath.week(now)
-        let values=days.map{int(ClockMath.dayKey($0),0)}
+        let values=days.map{logged($0,now)}
         let limit=max(minimum,values.max() ?? 0)
         return HStack(alignment:.bottom,spacing:6) {
             ForEach(days.indices,id:\.self) {index in
@@ -267,6 +258,12 @@ struct ClockWater {
     init(count:Int,goal:String?) {
         self.count=max(0,count)
         self.goal=goal.flatMap(Int.init).flatMap{(1...50).contains($0) ? $0:nil}
+    }
+    /// Counts from the stored number. A second quick press can come before the
+    /// card was drawn again.
+    static func change(_ options:inout [String:String],_ day:String,by step:Int) {
+        let stored=options[day].flatMap(Int.init).flatMap{(0...Int(Int32.max)).contains($0) ? $0:nil} ?? 0
+        options[day]=String(min(Int(Int32.max),max(0,stored+step)))
     }
     var completed:Bool {goal.map{count>=$0} ?? false}
     var level:Double {goal.map{min(1,Double(count)/Double($0))} ?? 0}

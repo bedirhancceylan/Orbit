@@ -24,7 +24,7 @@ Yeni kartı katalogdan ekle. Bir süreyi değiştirmek, dosya seçmek veya bir a
 
 <img src="assets/next/orbit-amber.png" width="105" alt="Orbit uygulama simgesi">
 
-**[İlk düzenini kur](Baslangic.md)** · [Hareketli tasarım örneği](README.md#hareket)
+**[İlk düzenini kur](Baslangic.md)**
 
 ## Mac · Kart ayarları
 
@@ -39,6 +39,10 @@ Kartın üzerine geldiğinde üstteki ayar düğmesini seç veya sağ tıkla ve 
 <img src="assets/screens/orbit-dil.png" width="512" alt="Orbit Ayarları’nda Türkçe, Cam görünümü ve yüzde yüz ölçek seçili.">
 
 Orbit menüsünde **Ayarlar → Genel → Dil** yolunu izle. **Türkçe** ve **English** arasında geçiş yaptığında kendi yazdığın etiketler ve çalışan sayacın korunur. Mac’in dilini izlemek için sistem seçeneğini kullan.
+
+**Sistem** seçiliyken Orbit, macOS’taki tercih ettiğin diller listesinde yukarıdan aşağıya ilk Türkçe veya İngilizceyi bulur. Listede ikisi de yoksa İngilizce açılır. Bölge, saat dilimi ve klavye yalnızca sayıları, saat biçimini ve haftanın ilk gününü etkiler, dili değiştirmez. Windows’ta aynı sıra geçerlidir. Takvim, kamera ve Otomasyon izni pencerelerini macOS gösterir, bu yüzden açıklamaları Orbit’te seçtiğin dilde değil, Mac’in dilinde görünür.
+
+**English** · With **System** selected, Orbit takes the first Turkish or English entry of your preferred languages. If there is neither, it opens in English. Region, time zone and keyboard change numbers, the clock and the first day of the week, never the language. macOS shows permission windows in the language of the Mac.
 
 **Görünüm** altında stilin kart üzerinde nasıl duracağını karşılaştır. Kendi stilini seçtiğin kartlar bu varsayılanı kullanmaz.
 

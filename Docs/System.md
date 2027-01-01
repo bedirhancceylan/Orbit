@@ -9,7 +9,7 @@ Bu widget’lar katalog önizlemesinde veri toplamıyor. Masaüstüne yerleşen 
 | Kart | Nasıl çalışır | Kapsam |
 | --- | --- | --- |
 | Sistem | Mach çekirdek sayaçları, VM istatistikleri ve başlangıç birimi kapasitesi | CPU grafiği yaklaşık bir dakikalık örnekleri içerir. RAM tahmini dahili, kablolu ve sıkıştırılmış sayfalardan temizlenebilir sayfaları düşer. GPU yüzdesi yalnızca IOAccelerator bu alanı sunuyorsa görünür. |
-| İşlemci yükü | Çekirdek başına çubuklar ve en yoğun üç işlem | CPU veya RAM düğmesiyle sırala. `ps` işlem başına CPU oranını verir, birden çok çekirdek kullanan bir işlem %100’ü aşabilir. RAM değeri RSS’tir. Komut satırı argümanları toplanmaz. |
+| İşlemci yükü | Çekirdek başına çubuklar ve en yoğun üç işlem. Çubuklar zaman değil, çekirdeklerin şu anki yüküdür | CPU veya RAM düğmesiyle sırala. `ps` işlem başına CPU oranını verir, birden çok çekirdek kullanan bir işlem %100’ü aşabilir. RAM değeri RSS’tir. Komut satırı argümanları toplanmaz. |
 | Pil | IOKit güç kaynağı verileri | Dahili pilin yüzdesi ve sistem sağladığında kalan süre, adaptör gücü, döngü sayısı görünür. |
 | Pil gücü | AppleSmartBattery akım ve gerilim değerlerini çarpar | Pile giren veya çıkan net güç görünür. **Son dakika** ile geçen 60 saniyenin grafiğine bak. Bu değer Mac’in toplam tüketimini veya elektrik maliyetini göstermez. |
 | [Sıcaklık](Showcase/PilSicakligi.md) | Pil, işlemci ve grafik işlemci sensörlerini, son beş dakikayı, fan hızını ve macOS ısıl durumunu gösterir | Pil değeri AppleSmartBattery’den, orada yoksa donanım denetleyicisinden (SMC) okunur. İşlemci ve grafik değerleri çalışan sensörlerin ortalamasıdır. Uyuyan çekirdeklerin sabit değerleri sayılmaz. Orbit SMC’ye yalnızca okuma isteği gönderir, yönetici izni istemez. Sensör paylaşmayan Mac’lerde ısıl durum görünür. |
@@ -27,7 +27,7 @@ Donanım kayıtlarındaki özellikler işletim sistemi ve modele göre değişir
 
 ## Ağ etkinliği
 
-Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Düz çizgi alınan, kesik çizgi gönderilen veriyi gösterir. [Ink 01 kartında](Showcase/cards/12-ag-etkinligi.md) iki yön aynı anda kbps veya Mbps kullanır. Klasik kart ve bağımsız araç saniyedeki bayt miktarını gösterir. Örneğin 1 MB/s, 8 Mbps’ye karşılık gelir.
+Bir dosya yüklerken gönderme ve indirme hızlarını ayrı ayrı izle. Turkuaz çizgi alınan, mor çizgi gönderilen veriyi gösterir. Erişilebilirlik ayarlarında **Renk kullanmadan ayırt et** açıksa mor çizgi kesikli olur. [Ink 01 kartında](Showcase/cards/12-ag-etkinligi.md) iki yön aynı anda kbps veya Mbps kullanır. Klasik kart ve bağımsız araç saniyedeki bayt miktarını gösterir. Örneğin 1 MB/s, 8 Mbps’ye karşılık gelir.
 
 **Ağ özeti** kartında adresin üzerine gelince kopyalama düğmesi belirir. Adres yalnızca sen kopyaladığında panoya yazılır.
 

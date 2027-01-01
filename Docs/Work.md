@@ -30,7 +30,7 @@ Notlar, sözler, dosya yolları, bağlantılar ve kestirme adları uygulamanın 
 
 ## Araçlar
 
-- **Pano** yalnızca **İzlemeyi başlat** sonrasında değişen metinleri tutar. Son 20 benzersiz metin bellekte kalır. Durdurunca silinir. 64 KiB üzerindeki metinleri ve bazı gizli veya geçici pano türlerini atlar. Her uygulama hassas içeriği etiketlemez.
+- **Pano** yalnızca **İzlemeyi başlat** sonrasında değişen metinleri tutar. Son 20 benzersiz metin bellekte kalır. **Durdur** yalnızca yeni metinleri almayı bırakır, liste kartta kalır ve **Sürdür** ile devam eder. **Listeyi sil** bütün metinleri siler. Mac kilitlenince, uyuyunca, kullanıcı değişince, kart gizlenince veya kaldırılınca ve Orbit kapanınca liste silinir ve izleme durur. 64 KiB üzerindeki metinleri ve bazı gizli veya geçici pano türlerini atlar. Her uygulama hassas içeriği etiketlemez.
 - **Dosya rafı** dosyaları iki tahtada, sayfa başına altı tane gösterir. Simgeye tıklamak dosyayı açar, simgeyi çekmek bir kopyasını başka bir uygulamaya bırakır. Üç nokta menüsündeki **Raftan çıkar** yalnızca raftaki yeri siler ve altı saniye boyunca geri alınabilir. Raf dosyanın kopyasını oluşturmaz.
 - **Klasör** seçilen tek klasörün ilk düzeyini yaklaşık 5 saniyede bir günceller. Gizli dosyalar gösterilmez. Tıklama varsayılan uygulamayı açar, simge dışarı sürüklenir. Yeni gelen dosyalar sen karta bakıp ayrılana kadar **Yeni** diye işaretlenir. İşaretler saklanmaz. Klasöre ulaşılamazsa son liste saatiyle birlikte soluk kalır ve klasör dönünce kendiliğinden yenilenir. **Klasörü değiştir** üç nokta menüsündedir.
 - **Çöp Sepeti** öğe sayısını Finder’dan yalnızca **Öğeleri say** veya **Yeniden say** düğmesine bastığında, Otomasyon izniyle sorar. Sayının yanında ne zaman sayıldığı yazar. Finder yanıt vermezse son sayı kalır. Sayı saklanmaz. Kart çöpü boşaltmaz veya boyutunu taramaz.
@@ -82,26 +82,25 @@ Kart en fazla 2.000 satır okur. Boş satırları atlar ve diğer satırların �
 
 ```csv
 date,currency,amount
-2026-03-21,TRY,125.25
-2026-03-21,TRY,-5.25
-2026-03-22,EUR,8.00
+2026-12-03,TRY,40
+2026-12-09,TRY,35
+2026-12-14,TRY,25
+2026-12-17,TRY,-25
 ```
 
-<img src="Showcase/assets/cards/csv-gelir.png" width="340" alt="TRY seçili. Bir ödeme 125,25 TL, bir iade 5,25 TL. Net tutar 120 TL.">
+<img src="Showcase/assets/screens/kart-gorunumu-m082.webp" width="320" alt="Net gelir 75 lira. Brüt 100 lira, iade 25 lira. Sütunlar 3 ile 17 Aralık arasını gösteriyor.">
 
-*Örnek dosyanın TRY özeti · [İngilizce görünüm](Showcase/assets/cards/csv-gelir-en.png)*
+*Örnek dosyanın özeti · [İngilizce görünüm](Showcase/assets/screens/katalog-ornek-m082-en.webp)*
 
-**Tümü** seçiliyken TRY ile 125,25 TL brüt ve 5,25 TL iade görürsün. Net tutar 120 TL’dir. Para birimini EUR olarak değiştirince yalnızca 8 avroluk işlem görünür. Gün ve ay düğmelerinde dosyanın okunduğu tarih görünür. Örneğin bu dosyada **22 Mar**’ı seçersen o gün TRY işlemi bulunmaz. **Mar 2026**’yı seçersen aylık toplamı görürsün.
+**Tümü** seçiliyken üç ödemenin toplamı olan 100 TL brüt ve 25 TL iade görürsün. Net tutar 75 TL’dir. Dosyada ikinci bir para birimi varsa üstte para birimi menüsü çıkar. Gün ve ay düğmelerinde dosyanın okunduğu tarih görünür. Bu dosyayı aralığın son günlerinde açıp gün düğmesini seçersen o gün işlem bulunmaz. **Ara 2026**’yı seçersen aylık toplamı görürsün.
 
 ### Ay değiştiğinde
 
-<img src="Showcase/assets/cards/csv-aralik.png" width="308" alt="31 Aralık 2026 saat 23.59’da dosya okundu. Aralık toplamı 75 TL."> <img src="Showcase/assets/cards/csv-ocak.png" width="308" alt="1 Ocak 2027 saat 00.00.10’da aynı dosya yeniden okundu. Ocak toplamı 7 TL.">
-
-Bu ikinci örnekte dosyayı 31 Aralık’ta açtın. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
+Aynı dosyada 1 Ocak tarihli 7 TL’lik bir işlem daha olduğunu ve dosyayı 31 Aralık’ta açtığını düşün. Gece yarısı geçtiğinde aralık toplamı 75 TL olarak kalır. **Yeniden oku**’yu seçtiğinde kart aynı dosyayı yeniden okur ve ocak ayındaki 7 TL’lik işlemi gösterir.
 
 Birden fazla tarih sütunu varsa soldan ilk tanınan sütun kullanılır. Saat dilimi belirtilmeyen bir zaman damgası, seçilen sütun **created (utc)** ise UTC olarak, diğer durumlarda Mac’in yerel saatine göre okunur. ISO 8601 biçiminde açıkça yazılan saat farkı korunur.
 
-`tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
+`tarih;para birimi;tutar` başlığı ve ondalık virgül de kullanılabilir. Para birimi üç Latin harfi olmalı. Binlik ayırıcı kullanma. Virgüllü dosyada **1,234**, noktalı virgüllü dosyada **1.234** iki anlama gelebilir. Dosyadaki başka bir tutar bunu açıklamıyorsa satır hesaba katılmaz ve atlanan satırlarda görünür. Tarihsiz satırlar yalnızca **Tümü** görünümüne dahil edilir. En fazla 100.000 veri satırı, 256 sütun ve toplam bir milyon sütun ayracı desteklenir. Bağlı mağaza API’si, bakiye veya müşteri sayımı yok.
 
 ## Test kapsamı
 

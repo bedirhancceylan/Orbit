@@ -27,6 +27,21 @@ final class DevTests: XCTestCase {
         XCTAssertTrue(pulls.first?.detail?.contains("Taslak") == true)
     }
 
+    func testTheDayOfPublicationComesFirst() throws {
+        let base = try XCTUnwrap(URL(string: "https://example.test/rss"))
+        let day = Date(timeIntervalSince1970: 1_749_528_000)
+        func days(_ dates: String...) throws -> [Date?] {
+            let items = dates.map { "<item><title>Same</title><link>/one</link>\($0)</item>" }.joined()
+            return try DevFeed.entries(Data("<rss xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel>\(items)</channel></rss>".utf8), base: base).map(\.publicationDate)
+        }
+        XCTAssertEqual(try days("<pubDate>Tue, 10 Jun 2025 04:00:00 GMT</pubDate><dc:date>2025-06-11T04:00:00Z</dc:date>",
+                                "<updated>2026-01-01T00:00:00Z</updated><published>2025-06-10T04:00:00Z</published>",
+                                "<pubDate>10 Jun 25 04:00:00 +0000</pubDate>", "<pubDate>Tue, 10 Jun 2025 04:00 GMT</pubDate>",
+                                "<pubDate>soon</pubDate><updated>2025-06-10T04:00:00Z</updated>"), Array(repeating: day, count: 5))
+        // A day that nobody can read is left out. The entries keep their order and their number.
+        XCTAssertEqual(try days("<pubDate>soon</pubDate>", "", "<pubDate>Tue, 10 Jun 2025 04:00:00 GMT</pubDate>"), [nil, nil, day])
+    }
+
     func testFeedFormatsAndLinks() throws {
         let base = try XCTUnwrap(URL(string: "https://example.test/rss"))
         let rss = Data("""

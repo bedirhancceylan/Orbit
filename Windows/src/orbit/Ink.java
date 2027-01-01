@@ -109,7 +109,7 @@ final class Ink {
         arm.setColor(new Color(0xeb6159));arm.setStroke(new BasicStroke(7));arm.drawLine(112,115,105,124);arm.dispose();
     }
     // A sequence of real CPU samples, never an invented per-core breakdown.
-    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples,double step,double oldMemory){
+    static void monitor(Graphics2D g,int w,int h,double[] state,double[] samples,double step,double oldMemory,boolean attempted){
         Color violet=new Color(0xc3a1ff);
         g.setFont(Tools.font(15));g.setColor(violet);g.drawString("CPU",10,23);
         g.setFont(Tools.font(38));g.setColor(Color.WHITE);g.drawString(state[0]<0?"—":Ui.percent(Math.round(state[0]*100)),8,68);
@@ -123,7 +123,7 @@ final class Ink {
             g.setColor(new Color(0xd7c3ff));g.fill(new RoundRectangle2D.Double(xx,y-bar,11,3,3,3));
         }
         g.setFont(Tools.font(14));g.setColor(new Color(0xc0c3c9));
-        g.drawString(state[1]<0?ToolVisual.denied(state,1)?"RAM   ·   "+Ui.t("Erişim izni yok"):"RAM   —":
+        g.drawString(state[1]<0?"RAM   ·   "+ToolVisual.unavailable(state,1,attempted):
             "RAM    "+ToolVisual.capacityText(state[3],state[4]),10,h-31);
         long filled=Math.round(ResultMotion.between(oldMemory,state[1],step)*38);
         var empty=new Color(0x32283c);
