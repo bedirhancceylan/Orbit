@@ -224,15 +224,44 @@ final class WidgetFeedTests: XCTestCase {
         let own = UUID(), linked = UUID()
         data.tasks = [.init(id: own, title: "A", course: "", done: false, own: true), .init(id: linked, title: "", course: "", done: false, own: false)]
         XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: true)])
-        data.session = .init(topic: a, ends: now, left: 0, total: 1500)
+        data.session = .init(topic: a, ends: now + 1, left: 1, total: 1500)
         XCTAssertEqual(WidgetOrder.all(data), [.pause, .task(own, done: true)])
+        XCTAssertEqual(WidgetOrder.all(data.at(now + 1)), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: true)])
         data.session?.ends = nil
         data.tasks[0].done = true
         XCTAssertEqual(WidgetOrder.all(data), [.resume, .task(own, done: false)], "A late second click does not take the first one back")
+        data.session?.left = 0
+        XCTAssertEqual(WidgetOrder.all(data), [.start(nil), .start(a.mark), .start(b.mark), .task(own, done: false)])
         XCTAssertEqual(Set(([.start(nil), .start(a.mark), .start(b.mark), .pause, .resume, .task(own, done: true), .task(own, done: false), .task(linked, done: true)] as [WidgetOrder]).map(\.name)).count, 8)
         // The mark belongs to the words, not to the place or the colour.
         XCTAssertEqual(a.mark, WidgetFeed.Topic(name: "CS 301", slot: 7).mark)
         XCTAssertEqual(Set(["CS 301", "CS301", "cs 301", "", "Türkçe"].map { WidgetFeed.Topic(name: $0).mark }).count, 5)
+    }
+
+    func testNovaSwitchesToStartExactlyWhenTimeRunsOut() {
+        var data = feed(topic: a)
+        data.closed = true
+        let end = now + 1500, nova = SystemWidget.nova
+        let last = data.at(end - 0.5), finished = data.at(end)
+        XCTAssertTrue(nova.same(data.at(end - 1), last), "Small differences still count as the same running clock")
+        XCTAssertFalse(nova.same(last, finished), "The clock tolerance must not hide the new button")
+        XCTAssertEqual(nova.address(last, .small), WidgetOrder.pause.link)
+        XCTAssertEqual(finished.session?.left, 0, "Nova still needs the finished session for its checkmark")
+        XCTAssertEqual(WidgetOrder.all(finished), [.start(nil)])
+        XCTAssertEqual(nova.address(finished, .small), WidgetOrder.start(nil).link)
+        XCTAssertEqual(nova.address(data.at(end + 60), .small), WidgetOrder.start(nil).link)
+
+        var paused = last
+        paused.session?.ends = nil
+        paused.session?.check = true
+        XCTAssertEqual(nova.address(paused, .small), WidgetOrder.resume.link)
+        var over = paused
+        over.session?.left = 0
+        XCTAssertFalse(nova.same(paused, over))
+        XCTAssertEqual(nova.address(over, .small), WidgetOrder.start(nil).link)
+        over.cover([.nova])
+        XCTAssertEqual(WidgetOrder.all(over), [])
+        XCTAssertEqual(nova.address(over, .small), nova.link)
     }
 
     /// macOS hands over addresses. Everything but its own ones is ignored.

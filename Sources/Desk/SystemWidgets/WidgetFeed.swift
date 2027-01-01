@@ -108,6 +108,12 @@ struct WidgetFeed: Codable, Equatable {
 }
 
 extension WidgetFeed {
+    /// Keep the finished session for Nova's checkmark, but offer a new start.
+    var unfinishedSession: Session? {
+        guard let session, session.left > 0 else { return nil }
+        return session
+    }
+
     func covers(_ kind: SystemWidget) -> Bool { covered?.contains(kind) == true }
     /// What no widget shows is not in the file either.
     mutating func cover(_ kinds: [SystemWidget]) {
@@ -240,7 +246,9 @@ enum SystemWidget: String, CaseIterable, Codable {
         }
         switch self {
         case .study: return old.goal == new.goal && session && old.days.count == new.days.count && zip(old.days, new.days).allSatisfy(same)
-        case .nova: return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.ready == new.ready && old.recent == new.recent && session && same(old.today(new.written), new.today(new.written))
+        case .nova:
+            return (old.closed == true) == (new.closed == true) && old.minutes == new.minutes && old.ready == new.ready && old.recent == new.recent &&
+                (old.unfinishedSession == nil) == (new.unfinishedSession == nil) && session && same(old.today(new.written), new.today(new.written))
         case .tasks: return (old.closed == true) == (new.closed == true) && old.tasks == new.tasks
         case .limits:
             return old.limits.count == new.limits.count && zip(old.limits, new.limits).allSatisfy { a, b in
@@ -352,7 +360,7 @@ enum WidgetOrder: Equatable {
     /// Everything a feed offers.
     static func all(_ feed: WidgetFeed) -> [WidgetOrder] {
         let session: [WidgetOrder]
-        if let current = feed.session { session = [current.ends == nil ? .resume : .pause] }
+        if let current = feed.unfinishedSession { session = [current.ends == nil ? .resume : .pause] }
         else { session = [.start(nil)] + feed.recent.map { .start($0.mark) } }
         // A widget with a cover has no buttons.
         return (session + feed.tasks.filter(\.own).map { .task($0.id, done: !$0.done) }).filter { !feed.covers($0.widget) }

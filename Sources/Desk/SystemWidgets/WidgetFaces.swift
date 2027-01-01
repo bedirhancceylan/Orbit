@@ -326,7 +326,7 @@ struct NovaWidgetFace: View {
         }.widgetInset()
     }
     @ViewBuilder private var timer: some View {
-        if let session = feed.session, session.left > 0 {
+        if let session = feed.unfinishedSession {
             TopicName(topic: session.topic).frame(height: 16)
             if let ends = session.ends {
                 clock(Text(timerInterval: now...max(now, ends), countsDown: true))
@@ -365,7 +365,7 @@ struct NovaWidgetFace: View {
     }
     @ViewBuilder private var side: some View {
         let today = feed.today(now)
-        if feed.session.map({ $0.left > 0 }) == true || feed.recent.isEmpty {
+        if feed.unfinishedSession != nil || feed.recent.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: orbitText("Bugün", "Today")).widgetText(.label).frame(height: 16)
                 WidgetFigure(OrbitFormat.current.duration(minutes: Int(today.study) / 60), role: .figure).frame(height: 44)
@@ -395,8 +395,8 @@ struct NovaWidgetFace: View {
         .contentShape(Rectangle())
     }
     private var end: String {
-        if let ends = feed.session?.ends, ends > now { return OrbitFormat.current.until(ends) }
-        if feed.session?.ends == nil, feed.session != nil { return orbitText("Duraklatıldı", "Paused") }
+        if let ends = feed.unfinishedSession?.ends, ends > now { return OrbitFormat.current.until(ends) }
+        if let session = feed.unfinishedSession, session.ends == nil { return orbitText("Duraklatıldı", "Paused") }
         return orbitText("Konu yazarsan son konuların burada görünür.", "Topics you name appear here.")
     }
 }
