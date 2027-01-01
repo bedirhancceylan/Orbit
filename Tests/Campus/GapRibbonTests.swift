@@ -32,28 +32,23 @@ final class GapRibbonTests:XCTestCase {
             for hour in [11,14,23] {
                 let origin=try XCTUnwrap(calendar.date(from:DateComponents(year:2026,month:12,day:30,hour:hour,minute:48)))
                 let row=GapHourRow(origin:origin,colors:GapPalette(dark:true),twelveHour:true).position(x:160,y:84)
-                let ink=try CardInk.bounds(row),name="\(english ? "en":"tr") \(hour)"
-                XCTAssertEqual(ink.minX,CardLook.inset,accuracy:1.5,name+" left")
-                XCTAssertEqual(WidgetSize.width-ink.maxX,CardLook.inset,accuracy:1.5,name+" right")
+                let name="\(english ? "en":"tr") \(hour)",ink=try Self.columns(row)
+                let first=try XCTUnwrap(ink.firstIndex(of:true)),last=try XCTUnwrap(ink.lastIndex(of:true))
+                XCTAssertEqual(Double(first)/2,CardLook.inset,accuracy:1.5,name+" left")
+                XCTAssertEqual(WidgetSize.width-Double(last+1)/2,CardLook.inset,accuracy:1.5,name+" right")
                 // The first label ends before the second one begins, which stands around 90.
-                let gap=try Self.gap(row,between:50,and:80)
-                XCTAssertGreaterThanOrEqual(gap,3,name+" first two labels")
+                let widest=ink[100..<160].split(separator:true).map(\.count).max() ?? 0
+                XCTAssertGreaterThanOrEqual(Double(widest)/2,3,name+" first two labels")
             }
         }
     }
-    /// The widest empty strip between two places of the card, in points.
-    @MainActor private static func gap<V:View>(_ view:V,between left:Int,and right:Int) throws->Double {
-        let picture=try CardSheetTests.image(view.background(InkColor.hex(CardLook.ground)),WidgetSize.wide.size,scale:2,settle:0.3)
-        var widest=0,run=0
-        for x in left*2..<right*2 {
-            let empty=(0..<picture.pixelsHigh).allSatisfy { y in
-                guard let pixel=picture.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB) else {return true}
-                return max(pixel.redComponent,pixel.greenComponent,pixel.blueComponent)<=0.22
-            }
-            run=empty ? run+1:0
-            widest=max(widest,run)
+    /// Which columns of a card hold ink, two for every point.
+    @MainActor private static func columns<V:View>(_ view:V) throws->[Bool] {
+        let picture=try CardSheetTests.image(view.background(InkColor.hex(CardLook.ground)),WidgetSize.wide.size,scale:2)
+        let data=try XCTUnwrap(picture.bitmapData),row=picture.bytesPerRow,step=picture.bitsPerPixel/8
+        return (0..<picture.pixelsWide).map {x in
+            (0..<picture.pixelsHigh).contains {y in (0..<3).contains {data[y*row+x*step+$0]>56}}
         }
-        return Double(widest)/2
     }
 
     func testB17FloorBeforeSelectionLimitWithoutMovingTheEndpoint() throws {
