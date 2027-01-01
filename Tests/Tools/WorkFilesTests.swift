@@ -94,6 +94,40 @@ final class WorkFilesTests: XCTestCase {
         list.remove("/Ders/8.pdf")
         XCTAssertEqual(tile.options["workItems"], stored)
     }
+    @MainActor func testSubmissionRulesLiveWithTheCardAndCanComeBack() throws {
+        OrbitLanguage.english = false
+        let tile = Tile(Record(kind: .dropZone))
+        tile.workItems = ["/Ders/1.pdf", "/Ders/2.pdf"]
+        let before = tile.options, rules = ShelfRules(formats: ["pdf"], count: 2, limit: 10_000_000)
+        let list = FileList(tile, room: ShelfBoards.perPage)
+        // A card from before has no rules and stores nothing about them.
+        XCTAssertNil(tile.shelfRules)
+        list.setRules(nil)
+        XCTAssertEqual(tile.options, before)
+        XCTAssertNil(list.notice)
+        list.setRules(rules)
+        XCTAssertEqual(Tile(tile.record).shelfRules, rules)
+        XCTAssertEqual(tile.workItems, ["/Ders/1.pdf", "/Ders/2.pdf"])
+        XCTAssertNil(list.notice)
+        list.setRules(nil)
+        XCTAssertEqual(tile.options, before)
+        let notice = try XCTUnwrap(list.notice)
+        XCTAssertEqual(notice.button, "Geri al")
+        notice.action()
+        XCTAssertEqual(tile.shelfRules, rules)
+        // The way back never replaces rules that were set after it.
+        list.setRules(nil)
+        let late = try XCTUnwrap(list.notice), other = ShelfRules(count: 1)
+        list.setRules(other)
+        late.action()
+        XCTAssertEqual(tile.shelfRules, other)
+        // A damaged value is a card without rules.
+        tile.options[ShelfRules.key] = "{"
+        XCTAssertNil(tile.shelfRules)
+        let example = Tile(Record(kind: .dropZone), preview: true, example: true)
+        FileList(example, room: ShelfBoards.perPage).setRules(rules)
+        XCTAssertNil(example.shelfRules)
+    }
     @MainActor func testADropTurnsToItsPageAndAKnownFileIsOnlyShown() {
         let tile = Tile(Record(kind: .dropZone))
         tile.workItems = (1...6).map { "/Ders/\($0).pdf" }
