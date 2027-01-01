@@ -61,7 +61,8 @@ final class SystemWidgetLookTests: XCTestCase {
         }
     }
     @MainActor private func faces(_ feed: WidgetFeed, _ now: Date, _ space: WidgetSpace) -> [(String, AnyView)] {
-        var all = [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space)))]
+        var all = [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space))),
+                   ("day", AnyView(DayWidgetFace(now: now, zone: TimeZone(identifier: "Europe/Istanbul") ?? .current, space: space)))]
         guard space != .large else { return all }
         var paused = feed
         paused.session = .init(topic: feed.recent[0], ends: nil, left: 960, total: 1500)
