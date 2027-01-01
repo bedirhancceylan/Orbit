@@ -359,11 +359,15 @@ private struct WaterGlass:View {
     let state:ClockWater
     let still:Bool
     let run:Double
+    @State private var over=false
     var body:some View {
         let done:CGFloat=state.completed ? 1:0
         ZStack {
             WaterLevel(fraction:state.level,swing:Double(state.count),run:run)
                 .animation(CardLook.travel(reduced:still),value:state.label)
+            // The glass is the button, so its rim answers the pointer.
+            RoundedRectangle(cornerRadius:16,style:.continuous).strokeBorder(ClockInk.gray,lineWidth:1.5).opacity(over ? 1:0)
+                .animation(CardLook.motion(.press,reduced:still),value:over)
             ZStack {
                 Image(systemName:"plus").font(.system(size:16,weight:.semibold)).foregroundStyle(ClockInk.white).opacity(state.completed ? 0:1)
                 CheckMark().trim(from:0,to:done)
@@ -372,7 +376,7 @@ private struct WaterGlass:View {
                     .rotationEffect(.degrees(-90)).padding(1)
             }.frame(width:36,height:36).background(ClockInk.black.opacity(0.86),in:Circle())
                 .animation(CardLook.motion(.arrive,reduced:still)?.delay(0.16),value:state.completed)
-        }
+        }.onHover {over=$0}
     }
 }
 
