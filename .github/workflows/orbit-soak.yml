@@ -1,0 +1,40 @@
+# Compares a build of this branch with a release on disposable Macs: processor time and memory. Changes nothing.
+name: Orbit soak
+on:
+  push:
+    branches: ['check/**']
+    paths: ['.github/measure/**']
+permissions:
+  contents: read
+concurrency:
+  group: orbit-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  soak:
+    if: github.repository == 'bedirhancceylan/Orbit'
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [release, branch]
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build this branch
+        if: matrix.what == 'branch'
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: bash Scripts/build.sh --stage
+      - name: Measure
+        env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: python3 -I .github/measure/soak.py "${{ matrix.what == 'branch' && format('{0}/.build/Staged/Orbit.app', github.workspace) || 'orbit-mac-130' }}" 24
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: orbit-soak-${{ matrix.what }}
+          path: ${{ runner.temp }}/measure
+          if-no-files-found: warn
+          retention-days: 1
