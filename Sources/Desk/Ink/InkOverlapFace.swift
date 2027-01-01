@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// A shared, elapsed-time axis. Each city has its track, including gaps and both occurrences
-/// of a repeated local hour. Both tracks are bright where both cities work, pale where one does.
-private struct OverlapRibbon: View {
-    static let size = CGSize(width: 288, height: 50)
+/// of a repeated local hour. A track is pale where its city works. Where both do, they grow together into one bright block.
+struct OverlapRibbon: View, Animatable {
+    static let size = CGSize(width: WidgetSize.width - 2 * CardLook.inset, height: 50)
     let day: OverlapDay
     let date: Date
     let selection: DateInterval?
@@ -12,20 +12,44 @@ private struct OverlapRibbon: View {
     let emphasis: Bool
     /// Stands in the place of the hours.
     var note: String?
+    /// Both edges of the mark, in points. Without a chosen time they are one.
+    var left: Double
+    var right: Double
+    /// Where the arrival of the card stands.
+    var run = 1.0
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
+        get { .init(.init(left, right), run) }
+        set { (left, right, run) = (newValue.first.first, newValue.first.second, newValue.second) }
+    }
 
-    private var shown: Range<Int> {
+    init(day: OverlapDay, date: Date, selection: DateInterval?, sample: Bool, pulse: CGFloat, emphasis: Bool, note: String?, run: Double) {
+        (self.day, self.date, self.selection, self.sample) = (day, date, selection, sample)
+        (self.pulse, self.emphasis, self.note, self.run) = (pulse, emphasis, note, run)
+        let shown = Self.shown(day, date, sample: sample)
+        func place(_ minute: Int) -> Double { Double(minute - shown.lowerBound) / Double(shown.count) * Double(Self.size.width) }
+        if let selection {
+            let first = day.index(selection.start)
+            left = place(first)
+            right = place(first + Int(selection.duration / 60))
+        } else {
+            left = min(Double(Self.size.width) - 1, max(1, place(day.index(date))))
+            right = left
+        }
+    }
+    private static func shown(_ day: OverlapDay, _ date: Date, sample: Bool) -> Range<Int> {
         let count = day.minutes.count
         guard sample else { return 0..<count }
         let start = max(0, min(count - 120, day.index(date) - 45))
         return start..<min(count, start + 120)
     }
+    private var shown: Range<Int> { Self.shown(day, date, sample: sample) }
     private func x(_ minute: Int) -> CGFloat { CGFloat(minute - shown.lowerBound) / CGFloat(shown.count) * Self.size.width }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             drawing
             if let note {
-                Text(verbatim: note).font(.system(size: 13, weight: .semibold)).position(x: Self.size.width / 2, y: 43)
+                Text(verbatim: note).cardText(.label, InkColor.white).position(x: Self.size.width / 2, y: 43)
             } else {
                 let marks = day.marks(shown, every: sample ? 30 : 360)
                 ForEach(marks, id: \.self) { minute in
@@ -39,15 +63,15 @@ private struct OverlapRibbon: View {
     /// The first and the last hour stay inside the card.
     private func label(_ text: String, at x: CGFloat) -> some View {
         let edge: Alignment = x < 20 ? .leading : x > Self.size.width - 20 ? .trailing : .center
-        return Text(verbatim: text).font(.system(size: 11, weight: .medium)).foregroundStyle(InkColor.gray).monospacedDigit().fixedSize()
+        return Text(verbatim: text).cardText(.note).fixedSize()
             .frame(width: 0, alignment: edge).position(x: x, y: 43)
     }
 
     private var drawing: some View {
         Canvas { canvas, size in
-            let range = shown, mint = InkColor.mint
-            func bar(_ from: Int, _ to: Int, _ y: CGFloat, _ color: Color) {
-                let rect = CGRect(x: x(from), y: y, width: max(1, x(to) - x(from) - (to < range.upperBound ? 1 : 0)), height: 11)
+            let range = shown, mint = InkColor.mint, grown = CGFloat(CardArrival.share(run, 1, of: 2))
+            func bar(_ from: Int, _ to: Int, _ y: CGFloat, _ color: Color, _ height: CGFloat = 11) {
+                let rect = CGRect(x: x(from), y: y, width: max(1, x(to) - x(from) - (to < range.upperBound ? 1 : 0)), height: height)
                 canvas.fill(Path(roundedRect: rect, cornerRadius: min(4, rect.width / 2)), with: .color(color))
             }
             for upper in [true, false] {
@@ -59,22 +83,21 @@ private struct OverlapRibbon: View {
                     let first = day.minutes[from], open = upper ? first.left : first.right
                     var to = from + 1
                     while to < range.upperBound, (upper ? day.minutes[to].left : day.minutes[to].right) == open, day.minutes[to].shared == first.shared { to += 1 }
-                    if open { bar(from, to, y, tint.opacity(first.shared ? 0.95 : 0.34)) }
+                    if open { bar(from, to, y, tint.opacity(0.34)) }
+                    // The block grows out of the gap between both tracks until it covers them.
+                    if open, first.shared, upper { bar(from, to, 17.5 - 12.5 * grown, mint.opacity(Double(grown)), 25 * grown) }
                     from = to
                 }
             }
-            if let selection {
-                let left = x(day.index(selection.start))
-                let right = x(day.index(selection.start) + Int(selection.duration / 60))
+            if selection != nil {
                 let box = CGRect(x: left, y: 1, width: max(3, right - left), height: 33)
                 let shape = Path(roundedRect: box, cornerRadius: min(5, box.width / 2))
                 canvas.fill(shape, with: .color(.white.opacity(0.2 + 0.2 * Double(pulse))))
                 canvas.stroke(shape, with: .color(.white), lineWidth: 1.6 + pulse)
             } else {
-                let cursor = min(size.width - 1, max(1, x(day.index(date))))
-                let drawing = InkDrawing(ctx: canvas, time: 0)
+                let cursor = left, drawing = InkDrawing(ctx: canvas, time: 0)
                 drawing.line(cursor, 0, cursor, 35, .black.opacity(0.4), 3.5)
-                drawing.line(cursor, 0, cursor, 35, emphasis ? mint : .white, 1.8)
+                drawing.line(cursor, 0, cursor, 35, .white, 1.8)
                 drawing.dot(cursor, 17.5, emphasis ? 5.5 : 4.5, .white)
             }
         }
@@ -116,6 +139,8 @@ struct InkOverlapFace: View {
     var noSlot = false
     var action: (Action) -> Void = { _ in }
     @Environment(\.catalogPulse) private var pulse
+    @Environment(\.campusRun) private var run
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var dragging = false
 
     private static let example = Date(timeIntervalSince1970: 1_798_554_600)
@@ -140,20 +165,21 @@ struct InkOverlapFace: View {
                 HStack(spacing: 4) {
                     Text(item.title).foregroundStyle(tint).truncationMode(.tail)
                     if let note { Text("· " + note).foregroundStyle(InkColor.gray).fixedSize() }
-                }.font(.system(size: 13, weight: .semibold)).frame(height: 17)
+                }.font(CardLook.Role.label.font).frame(height: 17)
                 Group {
                     if let selected, item.needsOffsets(selected) {
                         VStack(alignment: first ? .leading : .trailing, spacing: 0) {
                             ForEach([selected.start, selected.end], id: \.self) { instant in
-                                Text(item.time(instant) + " " + item.offset(instant)).font(.system(size: 12, weight: .semibold))
+                                Text(item.time(instant) + " " + item.offset(instant)).font(.system(size: 12, weight: .medium))
                             }
                         }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 5) {
                             Text(selected.map { item.timeRange($0) } ?? item.time(date))
-                                .font(.system(size: selected == nil ? 25 : 19, weight: .semibold, design: .rounded))
+                                .font(.system(size: selected == nil ? 26 : 19, weight: .medium)).contentTransition(.number)
+                                .animation(dragging ? nil : CardLook.motion(.change, reduced: reduced), value: date)
                             if selected == nil, let offset = now.offset {
-                                Text(offset).font(.system(size: 12, weight: .semibold)).foregroundStyle(InkColor.gray).fixedSize()
+                                Text(offset).font(.system(size: 12, weight: .medium)).foregroundStyle(InkColor.gray).fixedSize()
                             }
                         }
                     }
@@ -168,7 +194,7 @@ struct InkOverlapFace: View {
     private var copyButton: some View {
         let title = copied ? orbitText("Kopyalandı", "Copied") : orbitText("İki şehirdeki saati kopyala", "Copy both local times")
         return Button { action(.copy) } label: {
-            Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 13, weight: .semibold))
+            Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 13, weight: .medium))
                 .foregroundStyle(copied ? InkColor.mint : InkColor.white).frame(width: 30, height: 30)
                 .background(Color.white.opacity(0.08), in: Circle()).contentShape(Circle())
         }.help(title).accessibilityLabel(title).opacity(noSlot ? 0 : 1).disabled(noSlot).accessibilityHidden(noSlot)
@@ -177,12 +203,14 @@ struct InkOverlapFace: View {
     private var track: some View {
         OverlapRibbon(day: day, date: date, selection: selected, sample: !interactive,
                       pulse: interactive ? 0 : pulse, emphasis: dragging || active,
-                      note: noSlot ? orbitText("Bugün sığmıyor", "No slot today") : nil)
+                      note: noSlot ? orbitText("Bugün sığmıyor", "No slot today") : nil, run: run)
+            // The mark travels to a time that was found. Under the pointer it is where the pointer is.
+            .animation(dragging ? nil : CardLook.travel(reduced: reduced), value: selected?.start ?? date)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { event in
                 guard interactive else { return }
                 dragging = true
-                action(.select(day.selected(event.location.x / 288)))
+                action(.select(day.selected(event.location.x / OverlapRibbon.size.width)))
             }.onEnded { _ in dragging = false })
             .background { if interactive { Color.clear.widgetInput() } }
             .accessibilityElement()
@@ -195,7 +223,7 @@ struct InkOverlapFace: View {
 
     private func arrow(_ symbol: String, _ title: String, _ event: Action) -> some View {
         Button { action(event) } label: {
-            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).frame(width: 25, height: 30).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 25, height: 30).contentShape(Rectangle())
         }.help(title).accessibilityLabel(title)
     }
 
@@ -210,10 +238,9 @@ struct InkOverlapFace: View {
             if !live {
                 Button { action(.now) } label: {
                     HStack(spacing: 3) {
-                        Image(systemName: "arrow.uturn.backward").font(.system(size: 9.5, weight: .bold))
-                        Text(orbitText("Şimdi", "Now")).font(.system(size: 11.5, weight: .semibold))
-                    }.padding(.horizontal, 8).frame(height: 20).foregroundStyle(InkColor.mint)
-                        .background(InkColor.mint.opacity(0.14), in: Capsule()).frame(height: 30).contentShape(Rectangle())
+                        Image(systemName: "arrow.uturn.backward").font(.system(size: 10, weight: .medium))
+                        Text(orbitText("Şimdi", "Now")).font(.system(size: 12, weight: .medium))
+                    }.foregroundStyle(InkColor.mint).frame(height: 30).contentShape(Rectangle())
                 }.help(orbitText("Şimdiki saate dön", "Return to now")).fixedSize().padding(.leading, 8)
             }
             Spacer(minLength: 4)
@@ -231,24 +258,25 @@ struct InkOverlapFace: View {
                 WorkCommand(orbitText("\(day.pair.right.title) ve çalışma saatleri…", "\(day.pair.right.title) and its working hours…"), "clock") { action(.right) },
                 WorkCommand(orbitText("Şehirlerin yerini değiştir", "Swap cities"), "arrow.left.arrow.right", separated: true) { action(.swap) }
             ]).padding(.leading, 6).padding(.trailing, -2)
-        }.font(.system(size: 13, weight: .semibold)).frame(width: 288, height: 30)
+        }.font(CardLook.Role.label.font).frame(width: OverlapRibbon.size.width, height: 30)
     }
     private func find(_ title: String, _ event: Action, help: String) -> some View {
         Button { action(event) } label: {
-            Text(title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(InkColor.mint)
-                .padding(.horizontal, 11).frame(height: 28).background(InkColor.mint.opacity(0.16), in: Capsule()).contentShape(Capsule())
+            Text(title).font(CardLook.Role.label.font).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(InkColor.mint)
+                .padding(.horizontal, 11).frame(height: 28)
+                .background(InkColor.mint.opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous)).contentShape(Rectangle())
         }.help(help.isEmpty ? title : help)
     }
 
     var body: some View {
         ZStack {
             InkColor.black
-            city(day.pair.left, first: true).position(x: 78, y: 39)
-            city(day.pair.right, first: false).position(x: 242, y: 39)
+            city(day.pair.left, first: true).position(x: 82, y: 40)
+            city(day.pair.right, first: false).position(x: 238, y: 40)
             copyButton.position(x: 160, y: 41)
-            track.position(x: 160, y: 92)
-            controls.position(x: 160, y: 141)
-        }.frame(width: 320, height: 168).foregroundStyle(InkColor.white).buttonStyle(.plain)
+            track.position(x: 160, y: 90)
+            controls.position(x: 160, y: 134)
+        }.frame(width: 320, height: 168).foregroundStyle(InkColor.white).buttonStyle(CardPress())
             .clipShape(RoundedRectangle(cornerRadius: 36, style: .continuous))
             .allowsHitTesting(interactive)
     }

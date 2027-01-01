@@ -76,6 +76,39 @@ extension CampusPlan.Window {
     }
 }
 
+extension CampusPlan.Window {
+    /// The largest words of the card. In the last hour the minutes count, before that the time to leave does.
+    enum Lead:Equatable { case minutes(Int), time(Date,day:String?), words(String) }
+    var lead:Lead {
+        guard [.waiting,.tomorrow,.otherDay].contains(state),let minutes,let leave else { return .words(headline) }
+        if minutes < 60 { return .minutes(minutes) }
+        switch state {
+        case .tomorrow: return .time(leave,day:orbitText("Yarın","Tomorrow"))
+        case .otherDay: return .time(leave,day:CampusClock.format(leave,"d MMM"))
+        default: return .time(leave,day:nil)
+        }
+    }
+    /// Beside the minutes the time, and beside the time how long it still takes.
+    var beside:String? {
+        guard let leave else { return nil }
+        if case .time = lead,let minutes {
+            let wait = CampusPlan.wait(minutes)
+            return orbitText("\(wait) sonra çık","Leave in \(wait)")
+        }
+        return orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")
+    }
+    /// What a card without a departure can say below its headline.
+    func hint(_ route:CampusRoute?) -> String? {
+        switch state {
+        case .choose: return orbitText("Ne zaman çıkman gerektiğini gösterir","Shows when you have to leave")
+        case .later: return route.map { orbitText("İlk gün: ","First day: ")+CampusClock.format($0.first,"d MMMM yyyy") }
+        default: return notes(route).first
+        }
+    }
+    /// Without these times the card cannot do its work, so the way to them is its main action.
+    var needsTimes:Bool { [.choose,.invalid,.expired].contains(state) }
+}
+
 struct ShuttleFace:View {
     @ObservedObject var tile:Tile
     var body:some View {
@@ -83,85 +116,198 @@ struct ShuttleFace:View {
             if tile.isPreview { face(.example,at:CampusPlan.exampleMoment) }
             else { TimelineView(.everyMinute) { tick in face(tile.campusPlan,at:tick.date) } }
         }
-        .frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height)
         .task { if !tile.isPreview { tile.campus.validateAlert(tile) } }
     }
-    private func departureMarker(_ progress: Double, urgent: Bool) -> some View {
-        let color = urgent ? Metrics.amber : Metrics.cyan
-        return GeometryReader { proxy in
-            let width = max(0, proxy.size.width - 8)
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.24)).frame(height: 2)
-                Capsule().fill(color).frame(width: width * progress + 4, height: 2)
-                Circle().fill(color).frame(width: 8, height: 8).offset(x: width * progress)
-            }.readingChange(progress)
-        }.frame(height: 8).padding(.top, 3).accessibilityHidden(true)
+    func face(_ model:CampusPlan,at now:Date) -> some View {
+        ShuttleCard(model:model,now:now) { tile.desktop?.show(tile) }
+    }
+}
+
+/// The last hour before the time to leave. The dot is now and the right end is that time, never the place of a bus.
+struct DepartureLine:View,Animatable {
+    /// False before the last hour. Then only the line is there.
+    let counts:Bool
+    var progress:Double
+    /// Where the arrival of the card stands.
+    var run = 1.0
+    /// One ring that leaves the dot when the time has come, from 0 to 1.
+    var ring = 0.0
+    let color:Color
+    var animatableData:AnimatablePair<Double,AnimatablePair<Double,Double>> {
+        get { .init(progress,.init(run,ring)) }
+        set { (progress,run,ring) = (newValue.first,newValue.second.first,newValue.second.second) }
+    }
+    /// The middle of the dot. It never leaves the line, also when a spring goes a little too far.
+    nonisolated static func place(_ progress:Double,run:Double,width:CGFloat) -> CGFloat {
+        4+max(0,width-8)*CGFloat(min(1,max(0,progress))*CardArrival.share(run,1,of:3))
     }
 
-    func face(_ model:CampusPlan,at now:Date) -> some View {
-        let trip = model.window(at:now)
-        let route = model.current
-        let urgent = trip.state == .reduced
-        let calendar = CampusClock.istanbul
-        let available = trip.leave != nil
-        let notes = trip.notes(route)
-        return Button { tile.desktop?.show(tile) } label: {
-            VStack(alignment:.leading,spacing:0) {
-                HStack(spacing:6) {
-                    Image(systemName:"bus.fill").font(.system(size:13,weight:.semibold))
-                        .foregroundStyle(Metrics.cyan)
-                    if let route {
-                        ViewThatFits(in:.horizontal) {
-                            Text(route.direction).font(.system(size:13,weight:.semibold)).fixedSize()
-                            Text(route.direction).font(.system(size:11.5,weight:.semibold)).fixedSize()
-                            Text((route.outbound ? "→ " : "← ")+route.name)
-                                .font(.system(size:11.5,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.9)
-                        }.accessibilityLabel(route.direction)
-                    } else {
-                        Text(orbitText("Kampüsten Çıkış","Campus Shuttle"))
-                            .font(.system(size:13,weight:.semibold)).lineLimit(1)
-                    }
-                    Spacer(minLength:2)
-                    if let leave=trip.leave {
-                        Text(orbitText("Çıkış ","Leave ")+CampusClock.format(leave,"HH:mm")).font(.system(size:11.5,weight:.semibold))
-                            .monospacedDigit().opacity(0.8).fixedSize()
-                    }
+    var body:some View {
+        GeometryReader { room in
+            let x = Self.place(progress,run:run,width:room.size.width)
+            ZStack(alignment:.leading) {
+                Capsule().fill(WorkInk.track).frame(height:4)
+                if counts {
+                    Capsule().fill(color).frame(width:x,height:4)
+                    Circle().stroke(color,lineWidth:1.5).frame(width:8,height:8).scaleEffect(1+2*ring)
+                        .opacity(ring > 0 && ring < 1 ? 1-ring:0).offset(x:x-4)
+                    Circle().fill(color).frame(width:8,height:8).offset(x:x-4)
                 }
-                Spacer()
-                Text(trip.headline)
-                    .font(.system(size:trip.headline.count>16 ? 23.5:27,weight:.semibold,design:.rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
-                    .foregroundStyle(urgent ? Metrics.amber:Color.white)
-                if let progress = trip.departureProgress(at: now) {
-                    departureMarker(progress, urgent: urgent)
-                        .id(trip.leave)
+            }.frame(height:8)
+        }.frame(height:8).accessibilityHidden(true)
+    }
+}
+
+/// Where to, when to leave and which departures follow. The whole card opens the timetable.
+private struct ShuttleCard:View {
+    let model:CampusPlan
+    let now:Date
+    let open:()->Void
+    @State private var over = false
+    @State private var ring = 0.0
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body:some View {
+        let trip = model.window(at:now), route = model.current
+        let armed = (model.alarm ?? .distantPast) > now
+        Button(action:open) {
+            Arriving(ready:true) { run in
+                VStack(alignment:.leading,spacing:0) {
+                    heading(route,armed:armed)
+                    Group {
+                        if trip.leave == nil { idle(trip,route:route,there:run > 0) }
+                        else { ride(trip,route:route,run:run) }
+                    }.padding(.top,16).transition(.opacity)
                 }
-                ForEach(notes,id:\.self) { note in
-                    Text(note).font(.system(size:12,weight:.medium)).monospacedDigit().opacity(0.8)
-                        .lineLimit(1).minimumScaleFactor(0.78).padding(.top,3)
-                }
-                Spacer()
-                if available {
-                    HStack(spacing:10) {
-                        Image(systemName:"clock").font(.system(size:11)).opacity(0.73)
-                        ForEach(Array(trip.departures.enumerated()),id:\.element) { i,time in
-                            let today = calendar.isDate(time,inSameDayAs:now)
-                            Text(CampusClock.format(time,today ? "HH:mm":"EEE HH:mm"))
-                                .monospacedDigit().font(.system(size:12.5,weight:i==0 ? .semibold:.medium))
-                                .opacity(i==0 ? 0.94:0.68).lineLimit(1).minimumScaleFactor(0.78)
-                        }
-                        Spacer(minLength:0)
-                        if let alarm = model.alarm,alarm > now {
-                            Image(systemName:"bell.fill").font(.system(size:11)).foregroundStyle(Metrics.cyan)
-                        }
-                    }
-                } else {
-                    Label(trip.remedy,systemImage:"arrow.up.right")
-                        .font(.system(size:12,weight:.medium)).opacity(0.75).lineLimit(1)
-                }
-            }.padding(.horizontal,14).padding(.vertical,14).frame(width:WidgetSize.wide.sheet.width,height:WidgetSize.wide.sheet.height).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityElement(children:.combine)
+                .cardInset(textBelow:trip.leave != nil)
+                .frame(width:WidgetSize.wide.size.width,height:WidgetSize.wide.size.height,alignment:.topLeading)
+                .contentShape(Rectangle())
+                .animation(CardLook.motion(.change,reduced:reduced),value:trip.leave == nil)
+            }
+        }
+        .buttonStyle(CardPress()).onHover { over = $0 }
+        .onChange(of:trip.state == .go) { _,due in
+            // Once, at the minute in which it is time.
+            guard due,live,!reduced else { ring = 0; return }
+            withAnimation(.timingCurve(0.23,1,0.32,1,duration:0.6)) { ring = 1 }
+        }
+        .accessibilityLabel(spoken(trip,route:route,armed:armed))
         .accessibilityHint(orbitText("Tarifeyi ve çıkış ayarlarını aç","Open timetable and departure settings"))
+    }
+
+    private func heading(_ route:CampusRoute?,armed:Bool) -> some View {
+        HStack(spacing:6) {
+            Image(systemName:"bus.fill").font(.system(size:13,weight:.medium)).foregroundStyle(WorkInk.gray)
+            if let route {
+                ViewThatFits(in:.horizontal) {
+                    Text(route.direction).cardText(.title,WorkInk.white).fixedSize()
+                    Text(route.direction).cardText(.label,WorkInk.white).fixedSize()
+                    Text((route.outbound ? "→ ":"← ")+route.name).cardText(.label,WorkInk.white,minimum:0.9)
+                }
+            } else {
+                Text(orbitText("Kampüsten Çıkış","Campus Shuttle")).cardText(.title,WorkInk.white)
+            }
+            // The whole card can be pressed. The pointer says so.
+            Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(WorkInk.gray)
+                .opacity(over ? 1:0).animation(CardLook.motion(.press,reduced:reduced),value:over)
+            Spacer(minLength:0)
+            if armed {
+                Image(systemName:"bell.fill").font(.system(size:12,weight:.medium)).foregroundStyle(WorkInk.ice)
+                    .transition(.scale(scale:0.96).combined(with:.opacity))
+            }
+        }.frame(height:18).animation(CardLook.motion(.change,reduced:reduced),value:armed)
+    }
+
+    // MARK: A departure
+
+    private func tint(_ trip:CampusPlan.Window) -> Color { trip.state == .reduced ? WorkInk.gold:WorkInk.ice }
+
+    private func ride(_ trip:CampusPlan.Window,route:CampusRoute?,run:Double) -> some View {
+        let notes = trip.notes(route), progress = trip.departureProgress(at:now)
+        return VStack(alignment:.leading,spacing:0) {
+            HStack(alignment:.firstTextBaseline,spacing:6) {
+                lead(trip,role:notes.isEmpty ? .hero:.figure,run:run)
+                Spacer(minLength:0)
+                if let beside = trip.beside { Text(beside).cardText(.label,WorkInk.gray).fixedSize() }
+            }
+            // The words may become another kind of words. Nothing below them moves.
+            .frame(height:notes.isEmpty ? 44:28).animation(CardLook.motion(.change,reduced:reduced),value:progress == nil)
+            ForEach(notes,id:\.self) { note in Text(note).cardText(.note,WorkInk.faint).padding(.top,2) }
+            Spacer(minLength:4)
+            DepartureLine(counts:progress != nil,progress:progress ?? 0,run:run,ring:ring,color:tint(trip))
+                .animation(CardLook.travel(reduced:reduced),value:progress)
+                .animation(CardLook.motion(.change,reduced:reduced),value:trip.state)
+            departures(trip).padding(.top,10)
+        }
+    }
+
+    @ViewBuilder private func lead(_ trip:CampusPlan.Window,role:CardLook.Role,run:Double) -> some View {
+        switch trip.lead {
+        case .minutes(let left):
+            if OrbitFormat.current.english { aside("Leave in") }
+            CardNumber(run:run,value:Double(left),unit:orbitText("dk","min"),role:role,color:WorkInk.white,quiet:WorkInk.gray) {
+                OrbitFormat.current.number($0)
+            }
+            if !OrbitFormat.current.english { aside("sonra çık") }
+        case .time(let time,let day):
+            if let day { aside(day) }
+            Text(CampusClock.format(time,"HH:mm")).cardText(role,WorkInk.white)
+        case .words(let words):
+            Text(words).cardText(.figure,tint(trip))
+        }
+    }
+    private func aside(_ words:String) -> some View {
+        Text(words).font(.system(size:17,weight:.medium)).lineLimit(1).fixedSize().foregroundStyle(WorkInk.gray)
+    }
+
+    /// When one has left, the next one moves to its place and another one follows from the right.
+    private func departures(_ trip:CampusPlan.Window) -> some View {
+        HStack(spacing:12) {
+            Text(orbitText("Sefer","Departs")).foregroundStyle(WorkInk.gray)
+            ForEach(trip.departures,id:\.self) { time in
+                Text(stamp(time)).foregroundStyle(time == trip.departures.first ? WorkInk.white:WorkInk.gray)
+                    .transition(.asymmetric(insertion:.offset(x:14).combined(with:.opacity),removal:.offset(x:-14).combined(with:.opacity)))
+            }
+            Spacer(minLength:0)
+        }
+        .font(CardLook.Role.label.font).monospacedDigit().lineLimit(1).frame(height:16)
+        .animation(CardLook.travel(reduced:reduced),value:trip.departures)
+    }
+    private func stamp(_ time:Date) -> String {
+        CampusClock.format(time,CampusClock.istanbul.isDate(time,inSameDayAs:now) ? "HH:mm":"EEE HH:mm")
+    }
+
+    // MARK: No departure
+
+    private func idle(_ trip:CampusPlan.Window,route:CampusRoute?,there:Bool) -> some View {
+        VStack(alignment:.leading,spacing:0) {
+            Text(trip.headline).cardText(.figure,WorkInk.white).workWave(there,0,of:3)
+            if let hint = trip.hint(route) { Text(hint).cardText(.label,WorkInk.gray).padding(.top,2).workWave(there,1,of:3) }
+            Spacer(minLength:4)
+            remedy(trip).workWave(there,2,of:3)
+        }
+    }
+    private func remedy(_ trip:CampusPlan.Window) -> some View {
+        let main = trip.needsTimes, plate = CardLook.corner(36)
+        return Text(trip.remedy).font(CardLook.Role.label.font).lineLimit(1).foregroundStyle(main ? WorkInk.black:WorkInk.white)
+            .padding(.horizontal,16).frame(height:36)
+            .background(.white.opacity(over ? (main ? 0.18:0.06):0),in:plate).background(main ? WorkInk.ice:WorkInk.plate,in:plate)
+            .animation(CardLook.motion(.press,reduced:reduced),value:over)
+    }
+
+    private func spoken(_ trip:CampusPlan.Window,route:CampusRoute?,armed:Bool) -> String {
+        var parts = [route?.direction ?? orbitText("Kampüsten Çıkış","Campus Shuttle"),trip.headline]
+        if trip.leave == nil {
+            if let hint = trip.hint(route) { parts.append(hint) }
+            parts.append(trip.remedy)
+        } else {
+            parts += trip.notes(route)
+            if let beside = trip.beside { parts.append(beside) }
+            parts.append(orbitText("Sefer ","Departs ")+trip.departures.map { stamp($0) }.joined(separator:", "))
+            if armed { parts.append(orbitText("Uyarı açık","Alert on")) }
+        }
+        return parts.joined(separator:". ")
     }
 }
 

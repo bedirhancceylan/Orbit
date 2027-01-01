@@ -32,7 +32,8 @@ struct InkMotion:View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var start=Date.now
     var body:some View {
-        let active=state.animate(visible:visible,reduced:reduced)
+        // The drops of the rain card rest when the person stops its motion.
+        let active=state.animate(visible:visible && forecastTile?.motionPaused != true,reduced:reduced)
         if preview,case .network(let frame)=state {
             NetworkTrafficFace(frame:frame,style:.ink).allowsHitTesting(false)
         } else if preview,case .cpu=state {
@@ -218,7 +219,7 @@ private struct InkMeter:View {
             } else {
                 VStack(alignment:.leading,spacing:6) {
                     Text(design == .battery ? orbitText("Pil","Battery"):orbitText("İşlemci","CPU")).cardText(.label)
-                    Text(SystemText.wait).cardText(.title).frame(height:44)
+                    Text(SystemText.wait).cardText(.title).frame(height:44).lateSign()
                 }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).background(InkColor.hex(CardLook.ground))
             }
         }.onChange(of:visible,initial:true){_,enabled in
@@ -270,6 +271,7 @@ private struct InkWeather: View {
         .onChange(of:visible,initial:true){_,shown in
             if shown && !listening {listening=true;feed.appear(.weather,place:tile.forecastPlace)}
             if !shown && listening {listening=false;feed.disappear()}
+        }.onChange(of:state.moves,initial:true){_,moves in tile.motionAvailable=moves
         }.onChange(of:hours){old,new in index=RainWindow.follow(index,from:old,to:new)
         }.onChange(of:tile.forecastPlace?.coordinates){_,_ in
             index=0
@@ -294,6 +296,7 @@ private struct InkMusic:View {
     @ObservedObject var player:PersonalMusicSession
     let visible:Bool
     @State private var client=UUID()
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var track:PersonalMusicTrack? {
         guard let track=player.track,player.issue==nil,tile.musicSource==track.identity.source else{return nil}
         return track
@@ -326,7 +329,9 @@ private struct InkMusic:View {
                 InkSurface(state:.empty(.music,none ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Bağlanıyor…","Connecting…"),
                                         action:none ? orbitText("Oynatıcı seç","Choose a player"):nil)){_ in tile.desktop?.show(tile)}
             }
-        }.onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
+        // Both sides paint their own ground. Without one behind them the desktop shines through half way.
+        }.background(InkColor.black).animation(CardLook.motion(.change,reduced:reduced),value:track == nil)
+        .onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
         .onChange(of:tile.musicSource){_,_ in player.display(client,visible:visible)}
         .onDisappear {player.display(client,visible:false)}
     }
@@ -373,7 +378,7 @@ extension LimitReading {
         let rows=presentation(at:date),start=min(max(0,page),ringPages-1)*Self.ringsPerPage
         return .limits(rows.dropFirst(start).prefix(Self.ringsPerPage).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
-                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
+                     countdown:LimitClock.span(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
                      cycleEnd:$0.reset,provider:provider,busy:busy)
         })
     }
@@ -489,9 +494,12 @@ private struct InkLimits:View {
     }
     var body:some View {
         let ticking=linked.contains{let s=session($0);return s.connected && (s.reading != nil || s.retryAt != nil)}
+        // The limits say their time in minutes. Only the wait for another try counts seconds.
+        let seconds=linked.contains{session($0).retryAt != nil}
         return Group {
             if ticking {
-                InkReadings(minimumInterval:1,paused:!visible) {date in face(at:date)}
+                // A new reading comes between two ticks, so the time is the one of this moment.
+                InkReadings(minimumInterval:seconds ? 1:15,paused:!visible) {_ in face(at:.now)}
             } else {face(at:.now)}
         }.overlay(alignment:.topTrailing) {
             if inspecting != nil {

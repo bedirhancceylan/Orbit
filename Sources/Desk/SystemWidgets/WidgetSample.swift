@@ -29,8 +29,8 @@ extension WidgetFeed {
 struct WidgetCover: View {
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: "eye.slash").font(.system(size: 20, weight: .medium)).foregroundStyle(WidgetInk.quiet)
-            Text(verbatim: orbitText("Örtülü", "Covered")).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Image(systemName: "eye.slash").font(.system(size: 20, weight: .medium)).foregroundStyle(WidgetTone.quiet)
+            Text(verbatim: orbitText("Örtülü", "Covered")).widgetText(.label)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore).accessibilityLabel(orbitText("Örtülü", "Covered"))
@@ -40,10 +40,10 @@ struct WidgetCover: View {
 /// Before Orbit has been opened for the first time.
 struct WidgetWelcome: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: "Orbit").font(.system(size: 15, weight: .bold))
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "Orbit").widgetText(.title)
             Text(verbatim: orbitText("Orbit’i bir kez aç, bu widget verilerini göstersin.", "Open Orbit once and this widget shows your data."))
-                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(5)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .widgetText(.label, lines: 5)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).widgetInset(textBelow: true)
     }
 }

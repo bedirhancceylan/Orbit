@@ -54,6 +54,7 @@ struct ConnectionCenter:View {
     @State private var place: ForecastPlace?
     @State private var confirmation:ForecastScope?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var style:ShellStyle {ShellStyle(scheme)}
     private var cards:[Tile] {desk.profileCards}
     private var addresses:[Tile] {desk.profileForecasts}
@@ -67,7 +68,7 @@ struct ConnectionCenter:View {
             }
             ScrollView {
                 VStack(alignment:.leading,spacing:20) {
-                    HStack(spacing:10) {
+                    HStack(spacing:12) {
                         Label(desk.current.title,systemImage:"macwindow").font(ShellStyle.action)
                         Spacer()
                         Text(orbitText("\(cards.count) kart",cards.count==1 ? "1 card":"\(cards.count) cards"))
@@ -84,7 +85,9 @@ struct ConnectionCenter:View {
                              list:[.music,.audio,.clipboard,.files,.limits,.three,.calendar,.shuttle,.caffeine])
                     category(orbitText("Bu Mac","This Mac"),
                              list:[.system,.devices,.batteries,.storage,.network,.cpu,.activity])
-                }.font(ShellStyle.body).padding(.horizontal,22).padding(.bottom,20)
+                }.font(ShellStyle.body).padding(.horizontal,CardLook.inset).padding(.bottom,CardLook.inset)
+                    // A place that was connected or given up moves what stands below it.
+                    .animation(CardLook.motion(.change,reduced:reduced),value:desk.current.savedPlace)
             }
         }
         .frame(width:512,height:height)
@@ -125,12 +128,12 @@ struct ConnectionCenter:View {
         ShellGroup(title:orbitText("Hava ve radar","Weather and radar")) {
             if let saved=desk.current.savedPlace {
                 Label(saved.displayName,systemImage:"location.fill")
-                    .font(ShellStyle.action).foregroundStyle(style.accent)
+                    .font(ShellStyle.action).foregroundStyle(style.accent).transition(.opacity)
             }
             Text(orbitText("Bu profildeki Hava Durumu, Hava Kalitesi ve Yağış Radarı kartlarına tek konum uygula. Yeni eklenenler de bu konumu kullanır.",
                            "Use one location for Weather, Air Quality and Rain Radar in this profile, including future additions."))
                 .foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
-            HStack(spacing:10) {
+            HStack(spacing:12) {
                 PlaceChooser(current:place){place=$0.place}
                 Button(orbitText("Konumu bağla","Connect location")) {
                     guard let place,place.isValid,desk.writable else{return}
@@ -139,7 +142,7 @@ struct ConnectionCenter:View {
             }
             Text(orbitText("Bağlayınca seçili koordinatlar görünür kartlar için Open-Meteo, RainViewer ve Apple Haritalar’a gönderilir. GPS kullanılmaz.",
                            "Visible cards send selected coordinates to Open-Meteo, RainViewer and Apple Maps after you connect. GPS is not used."))
-                .font(.system(size:12)).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
+                .font(ShellStyle.note).foregroundStyle(style.muted).fixedSize(horizontal:false,vertical:true)
             if !sharedNotice.isEmpty {Text(sharedNotice).foregroundStyle(style.warning)}
             if !addresses.isEmpty {rows(addresses)}
             if desk.current.savedPlace != nil || addresses.contains(where:{$0.forecastPlace != nil}) {
@@ -160,30 +163,31 @@ struct ConnectionCenter:View {
             }
         }
     }
+    /// The plate under the pointer is wider than the words, which stay in line with the rest of the group.
     private func rows(_ values:[Tile])->some View {
         VStack(spacing:0) {
             ForEach(values){tile in
-                if tile.id != values.first?.id {Divider()}
+                if tile.id != values.first?.id {Divider().padding(.horizontal,8)}
                 Button {
                     guard desk.current.contains(tile.id),desk.item(tile.id)===tile else{return}
                     desk.connectionsVisible=false
                     DispatchQueue.main.async {desk.openStoredCard(tile)}
                 } label:{
-                    HStack(spacing:10) {
-                        Image(systemName:tile.kind.icon).foregroundStyle(style.accent).frame(width:22)
-                        VStack(alignment:.leading,spacing:3) {
+                    HStack(spacing:12) {
+                        Image(systemName:tile.kind.icon).foregroundStyle(style.muted).frame(width:20)
+                        VStack(alignment:.leading,spacing:4) {
                             Text(tile.shownTitle).font(ShellStyle.action)
                             if let detail=tile.marketInstrument {Text(detail).foregroundStyle(style.muted)}
                         }
                         Spacer(minLength:6)
                         SourceStatus(tile:tile).foregroundStyle(style.muted).multilineTextAlignment(.trailing)
-                        Image(systemName:"chevron.right").font(.caption.weight(.medium)).foregroundStyle(style.muted)
-                    }.padding(.vertical,9).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                        Image(systemName:"chevron.right").font(.system(size:11,weight:.medium)).foregroundStyle(style.muted)
+                    }.padding(8)
+                }.buttonStyle(ShellPlate(radius:8,bare:true)).padding(.vertical,2)
                     .accessibilityHint(orbitText("Karta git","Show card"))
                     .help(orbitText("Karta git","Show card"))
             }
-        }
+        }.padding(.horizontal,-8)
     }
 }
 

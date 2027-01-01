@@ -55,8 +55,9 @@ final class ReleaseMenu {
         this.layout=layout;
         if(layout==null)return;
         setting.addActionListener(e->choose());
-        badge.setBackground(new Color(0x224339));
-        badge.setForeground(new Color(0xaff5d9));
+        // The same mark of an action as everywhere, on a plate that stays calm beside the title.
+        badge.setBackground(CardLook.ACTIVE);
+        badge.setForeground(CardLook.ACCENT);
         badge.setBorder(BorderFactory.createEmptyBorder(3,14,3,14));
         badge.setFont(CardStyle.font(Font.BOLD,12));
         Ui.on(setting,this::refresh);

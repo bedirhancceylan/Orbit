@@ -115,7 +115,7 @@ struct MacCard: View {
         ZStack(alignment: .topLeading) {
             picture.frame(width: 288, height: 178).padding(.top, 26)
             VStack(alignment: .leading, spacing: 0) {
-                SceneHeader(title: tile.title, over: over, knobs: knobs)
+                SceneHeader(title: tile.title, over: over, knobs: knobs).padding(.horizontal, CardLook.inset - WidgetSize.inset)
                 Spacer(minLength: 0)
                 MacCharge(power: power).frame(height: 76, alignment: .top)
             }
@@ -168,53 +168,54 @@ struct MacCard: View {
     }
 }
 
-/// The charge as a number, a state with the time that is left, and a bar.
+/// The charge as a number, a state with the time that is left, and a bar. The number counts up and the bar grows once.
 struct MacCharge: View {
     let power: MacPower
-    private var ink: Color {
-        switch power.tone {
-        case .good: return WorkInk.mint
-        case .plain: return WorkInk.white
-        case .low: return WorkInk.ember
-        case .quiet: return WorkInk.gray
-        }
-    }
-    /// A plain charge is a neutral measure.
-    private var fill: Color { power.tone == .plain ? WorkInk.ice : ink }
+    @Environment(\.workStill) private var still
+    /// The words stay quiet until the battery needs something.
+    private var ink: Color { power.tone == .low ? WorkInk.gold : WorkInk.gray }
 
     var body: some View {
-        Group {
-            if power.battery { charge } else { sentence }
+        Arriving(ready: power.level != nil || !power.battery) { run in
+            if power.battery { charge(run) } else { sentence }
         }
+        // The card already leaves 16 points around its content.
+        .padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.bottom, CardLook.inset - WidgetSize.inset)
         .accessibilityElement(children: .ignore).accessibilityLabel(power.spoken)
     }
 
-    private var charge: some View {
+    @ViewBuilder private func number(_ run: Double) -> some View {
+        if let level = power.level {
+            CardNumber(run: run, value: (level * 100).rounded(), unit: "%", unitFirst: !OrbitFormat.current.english,
+                       color: WorkInk.white, quiet: WorkInk.gray) { OrbitFormat.current.number($0) }
+        } else { Text(verbatim: power.value).cardText(.hero, WorkInk.gray).frame(height: 44) }
+    }
+    private var state: some View {
+        HStack(spacing: 5) {
+            if let symbol = power.symbol { Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(ink) }
+            Text(verbatim: power.state).cardText(.label, ink)
+        }
+    }
+    private func charge(_ run: Double) -> some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
-                Text(verbatim: power.value).clockType(40, WorkInk.white, .semibold, minimum: 0.7).workReading(power.value)
-                    .frame(width: 136, height: 46, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 2) {
-                    HStack(spacing: 5) {
-                        if let symbol = power.symbol { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)) }
-                        Text(verbatim: power.state).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    }.foregroundStyle(ink).frame(height: 20)
-                    Text(verbatim: power.detail).workType(13, WorkInk.gray, minimum: 0.85).monospacedDigit().workReading(power.detail).frame(height: 18)
-                }.padding(.top, 2).frame(width: 152, alignment: .trailing).workChange(power.tone)
+            HStack(alignment: .top, spacing: 12) {
+                number(run)
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 4) {
+                    state
+                    Text(verbatim: power.detail).cardText(.note, WorkInk.gray)
+                }.padding(.top, 5).animation(CardLook.motion(.change, reduced: still), value: power.tone)
             }
             Spacer(minLength: 0)
-            Capsule().fill(WorkInk.track)
-                .overlay(alignment: .leading) {
-                    if let level = power.level, level > 0 { Capsule().fill(fill).frame(width: CGFloat(max(8, 288 * level))) }
-                }
-                .frame(height: 8).clipShape(Capsule()).padding(.bottom, 8).workChange(power.level)
+            SystemBar(value: power.level, color: power.tone == .low ? WorkInk.gold : WorkInk.mint, height: 8, run: run)
         }
     }
 
     private var sentence: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: power.value).clockType(28, WorkInk.white, .semibold, minimum: 1).frame(height: 34)
-            Text(verbatim: power.detail).workType(13, WorkInk.gray)
+            Spacer(minLength: 0)
+            Text(verbatim: power.value).cardText(.figure, WorkInk.white, minimum: 1)
+            Text(verbatim: power.detail).cardText(.label, WorkInk.gray)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

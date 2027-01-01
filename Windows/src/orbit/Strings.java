@@ -9,7 +9,6 @@ final class Strings {
     static final Map<String,String> EN;
     static {
         Map<String,String> labels=new HashMap<>();
-        labels.put("%.1f GiB boş","%.1f GiB free");
         labels.put("%d konu","%d topics");
         labels.put("%d gün %02d:%02d:%02d","%d days %02d:%02d:%02d");
         labels.put("+ Bardak","+ Glass");
@@ -306,7 +305,6 @@ final class Strings {
         labels.put("Koyu","Dark");
         labels.put("Koşullar","Terms");
         labels.put("Kronometre","Stopwatch");
-        labels.put("Kullanılan / Toplam","Used / Total");
         labels.put("Kullanım","Usage");
         labels.put("Kullanımı aç","View usage");
         labels.put("Kurları getir","Get rates");
@@ -462,7 +460,7 @@ final class Strings {
         labels.put("Tek sürücü ölçüldü","One drive measured");
         labels.put("Tekrar dene","Retry");
         labels.put("Toplam","Total");
-        labels.put("Toplam %.1f GiB","Total %.1f GiB");
+        labels.put("boş","free");
         labels.put("Toplu seç","Multi-select");
         labels.put("Kart işlemleri","Card actions");
         labels.put("Tur","Lap");

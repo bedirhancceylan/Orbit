@@ -175,6 +175,14 @@ struct FootballFace<Panel: View>: View {
     /// Nil follows the large match.
     @State private var page: Int?
     @State private var notice: WorkNotice?
+    /// Where the next page of the table comes from.
+    @State private var way = PageWay()
+    @Namespace private var plates
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var quiet: Bool { still || reduced }
+    /// What a key did is there at once.
+    private var keys: Bool { NSApp?.currentEvent?.type == .keyDown }
 
     init(matches: [LeagueMatch], code: String, league: String, now: Date, read: Date?, clock: MatchClock, age: @escaping (TimeInterval?) -> WorkAge,
          busy: Bool = false, automatic: Bool = false, choosing: Binding<Bool>, chosen: MatchKey? = nil, page: Int? = nil, refresh: @escaping () -> Void,
@@ -196,22 +204,28 @@ struct FootballFace<Panel: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            if let index = FootballTable.main(matches, chosen: chosen, now: now, read: read) {
-                let match = matches[index], alone = matches.count == 1
-                ZStack(alignment: .topLeading) {
-                    FootballScore(match: match, phase: match.phase(now: now, read: read), now: now, clock: clock)
-                        .id(match.key).transition(.opacity)
-                }.workChange(match.key).padding(.top, alone ? 68 : 24)
-                if !alone { table(index) }
+        Arriving(ready: !matches.isEmpty) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                if let index = FootballTable.main(matches, chosen: chosen, now: now, read: read) {
+                    let match = matches[index], alone = matches.count == 1
+                    ZStack(alignment: .topLeading) {
+                        FootballScore(match: match, phase: match.phase(now: now, read: read), now: now, clock: clock)
+                            .id(match.key).transition(.opacity)
+                    }
+                    .animation(keys ? nil : CardLook.motion(.change, reduced: quiet), value: match.key)
+                    .sourceArrival(run, 0, of: FootballTable.rows + 1).padding(.top, alone ? 60 : 16)
+                    if !alone { table(index, run) }
+                }
+                Spacer(minLength: 0)
+                // The licence asks for the source next to the data. An example has none.
+                if !age(nil).example {
+                    SourceAttribution(credit: .football, hasResult: false, close: {}, open: follow).frame(height: 22)
+                }
             }
-            Spacer(minLength: 0)
-            // The licence asks for the source next to the data. An example has none.
-            if !age(nil).example {
-                SourceAttribution(credit: .football, hasResult: false, close: {}, open: follow).frame(height: 22)
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The card already leaves 16 points around its content, and the header two above its button.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var header: some View {
@@ -226,26 +240,31 @@ struct FootballFace<Panel: View>: View {
         }.popover(isPresented: $choosing, arrowEdge: .bottom, content: panel)
     }
 
-    private func table(_ index: Int) -> some View {
+    private func table(_ index: Int, _ run: Double) -> some View {
         let pages = FootballTable.pages(matches.count)
         let shown = min(page ?? FootballTable.page(of: index), pages - 1)
         return VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(WorkInk.track).frame(height: 1)
             HStack {
-                Text(orbitText("Tüm maçlar", "All matches")).workType(12, WorkInk.gray, .semibold).accessibilityAddTraits(.isHeader)
+                Text(orbitText("Tüm maçlar", "All matches")).cardText(.label, WorkInk.gray).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                WorkPager(page: Binding(get: { shown }, set: { page = $0 }), count: pages)
+                WorkPager(page: Binding(get: { shown }, set: { next in
+                    way.side = PageWay.side(from: shown, to: next, of: pages)
+                    page = next
+                }), count: pages)
             }.frame(height: 20).padding(.top, 4).padding(.bottom, 2)
             ZStack(alignment: .top) {
                 VStack(spacing: 1) {
                     ForEach(FootballTable.range(shown, of: matches.count), id: \.self) { i in
-                        FootballRow(match: matches[i], phase: matches[i].phase(now: now, read: read), clock: clock, selected: i == index) {
+                        FootballRow(match: matches[i], phase: matches[i].phase(now: now, read: read), clock: clock, selected: i == index, plates: plates) {
                             page = shown
                             chosen = matches[i].key
-                        }
+                        }.sourceArrival(run, i % FootballTable.rows + 1, of: FootballTable.rows + 1)
                     }
-                }.id(shown).transition(.opacity)
-            }.frame(height: 86, alignment: .top).workChange(shown)
+                }.id(shown).transition(PagePassage(way: way))
+            }.frame(height: 86, alignment: .top)
+                // The plate of the chosen match slides, and a page follows the way of the pointer.
+                .animation(keys ? nil : CardLook.travel(reduced: quiet), value: index).animation(keys ? nil : CardLook.travel(reduced: quiet), value: shown)
         }.padding(.top, 7)
     }
 
@@ -282,17 +301,17 @@ private struct FootballScore: View {
         let goals = kickoff == nil ? match.goals : nil, scored = [.live, .last, .final].contains(phase) ? goals : nil
         let home = color(scored?.home, scored?.away), away = color(scored?.away, scored?.home), room: CGFloat = kickoff == nil ? 236 : 140
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: FootballWords.state(match, phase, now: now, clock: clock)).workType(12, tone, .semibold, minimum: 0.92).frame(height: 16)
+            Text(verbatim: FootballWords.state(match, phase, now: now, clock: clock)).cardText(.label, tone, minimum: 0.9).frame(height: 16)
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    FootballName(name: match.home, short: match.homeShort, size: 17, weight: .semibold, color: home).frame(width: room, height: 30, alignment: .leading)
-                    FootballName(name: match.away, short: match.awayShort, size: 17, weight: .semibold, color: away).frame(width: room, height: 30, alignment: .leading)
+                    FootballName(name: match.home, short: match.homeShort, size: 15, weight: .semibold, color: home).frame(width: room, height: 30, alignment: .leading)
+                    FootballName(name: match.away, short: match.awayShort, size: 15, weight: .semibold, color: away).frame(width: room, height: 30, alignment: .leading)
                 }
                 Spacer(minLength: 0)
                 if let kickoff { start(kickoff) } else {
                     VStack(alignment: .trailing, spacing: 2) {
-                        goal(scored?.home, home)
-                        goal(scored?.away, away)
+                        FootballGoals(count: scored?.home, color: home)
+                        FootballGoals(count: scored?.away, color: away)
                     }
                 }
             }.frame(height: 62)
@@ -302,19 +321,44 @@ private struct FootballScore: View {
         .help(FootballWords.help(match, clock: clock))
     }
 
-    private func goal(_ count: Int?, _ color: Color) -> some View {
-        Text(verbatim: count.map(String.init) ?? "–").clockType(28, count == nil ? WorkInk.gray : color, minimum: 1).workReading(count).frame(height: 30)
-    }
     private func start(_ time: Date) -> some View {
         let parts = clock.parts(time)
         return VStack(alignment: .trailing, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if parts.first, let half = parts.half { Text(verbatim: half).workType(17, WorkInk.gray) }
-                Text(verbatim: parts.number).clockType(34, minimum: 1)
-                if !parts.first, let half = parts.half { Text(verbatim: half).workType(17, WorkInk.gray) }
+                if parts.first, let half = parts.half { Text(verbatim: half).cardText(.label, WorkInk.gray) }
+                Text(verbatim: parts.number).cardText(.figure, WorkInk.white)
+                if !parts.first, let half = parts.half { Text(verbatim: half).cardText(.label, WorkInk.gray) }
             }.fixedSize().frame(height: 40)
-            Text(orbitText("Başlama · yerel saat", "Kick-off, your time")).workType(12, WorkInk.gray).frame(height: 16)
+            Text(orbitText("Başlama · yerel saat", "Kick-off, your time")).cardText(.note, WorkInk.gray).frame(height: 16)
         }.offset(y: -2)
+    }
+}
+
+/// The goals of one side. Another one rolls in, and for a moment the number stands out.
+private struct FootballGoals: View {
+    let count: Int?
+    let color: Color
+    @State private var scored = 0
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            if let count {
+                CardNumber(value: Double(count), role: .figure, color: color) { OrbitFormat.current.number($0) }.transition(.opacity)
+            } else {
+                Text(verbatim: "–").cardText(.figure, WorkInk.gray).transition(.opacity)
+            }
+        }
+        .animation(CardLook.motion(.change, reduced: still || reduced), value: count == nil)
+        .phaseAnimator([1.0, 1.16], trigger: scored) { number, scale in
+            number.scaleEffect(scale, anchor: .trailing)
+        } animation: { _ in CardLook.motion(.change, reduced: false) }
+        .frame(height: 30)
+        // The first score of a match is no goal that somebody could have seen.
+        .onChange(of: count) { old, new in
+            if let old, let new, new > old, !still, !reduced { scored += 1 }
+        }
     }
 }
 
@@ -340,6 +384,7 @@ private struct FootballRow: View {
     let phase: MatchPhase
     let clock: MatchClock
     let selected: Bool
+    let plates: Namespace.ID
     let choose: () -> Void
     @State private var over = false
     @FocusState private var focused: Bool
@@ -348,21 +393,23 @@ private struct FootballRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(spacing: 0) {
-                FootballName(name: match.home, short: match.homeShort, size: 13).frame(width: 90, alignment: .leading)
+                FootballName(name: match.home, short: match.homeShort, size: 13).frame(width: 86, alignment: .leading)
                 HStack(spacing: 5) {
                     // Without it a running match looks like a finished one.
                     if phase == .live { Circle().fill(WorkInk.mint).frame(width: 5, height: 5) }
                     Text(verbatim: FootballWords.middle(match, phase, clock: clock))
-                        .workType(13, phase == .postponed ? WorkInk.gold : WorkInk.white, .semibold, minimum: 0.88).monospacedDigit()
+                        .cardText(.label, phase == .postponed ? WorkInk.gold : WorkInk.white, minimum: 0.88)
                 }.frame(width: 92)
-                FootballName(name: match.away, short: match.awayShort, size: 13).frame(width: 90, alignment: .trailing)
+                FootballName(name: match.away, short: match.awayShort, size: 13).frame(width: 86, alignment: .trailing)
             }.padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
         }
         .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
         .accessibilityLabel(FootballWords.spoken(match, phase, clock: clock)).accessibilityAddTraits(selected ? .isSelected : [])
-        .background { if selected { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(WorkInk.ice.opacity(0.12)) } }
-        .workHover($over, inset: 0)
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0).allowsHitTesting(false) }
+        .background {
+            if selected { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(WorkInk.plate).matchedGeometryEffect(id: "plate", in: plates) }
+        }
+        .workHover($over, inset: 0, radius: 9)
+        .overlay { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0).allowsHitTesting(false) }
         .help(FootballWords.help(match, clock: clock))
     }
 }

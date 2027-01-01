@@ -8,9 +8,12 @@ struct SkyScene: Hashable {
     static let sun = 0xFFC857, moon = 0xFFE2A0, cloud = 0xE6E8EC, shade = 0x8F939B, rain = 0x8CCCFC
     let kind: Kind
     let night: Bool
+    /// A white cloud would be lost on the light finish.
+    var light = false
 
     /// The codes of the World Meteorological Organization, like in the words beside the picture.
-    init(_ code: Int, night: Bool) {
+    init(_ code: Int, night: Bool, light: Bool = false) {
+        self.light = light
         switch code {
         case 0: kind = .clear
         case 1, 2: kind = .few
@@ -72,8 +75,12 @@ struct SkyScene: Hashable {
         var way = Way.still
     }
 
+    private static let onLight = [sun: 0xF2A71B, moon: 0xD9A531, cloud: 0xAEB8C6, shade: 0x8792A3, rain: 0x3F8FD2, 0xFFFFFF: 0x8FA2BA]
     /// From the back to the front.
     var parts: [Part] {
+        light ? shapes.map { Part(path: $0.path, tint: Self.onLight[$0.tint] ?? $0.tint, way: $0.way) } : shapes
+    }
+    private var shapes: [Part] {
         switch kind {
         case .clear where night:
             return [.init(path: Self.crescent(CGPoint(x: 30, y: 27), 16), tint: Self.moon),

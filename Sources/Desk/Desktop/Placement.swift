@@ -100,6 +100,8 @@ final class PlacementPanel:NSPanel {
     private var pendingDrag:CGPoint?
     private(set) var isCatalogDrag=false
     private var started=false
+    /// How clear the picture is or is about to be. A place without room makes it pale.
+    private var clearness:CGFloat=1
 
     init(source:Tile,obstacles:@escaping()->[CGRect]={[]},cards:@escaping()->[CGRect]={[]},blocked:@escaping()->Void={},finish:@escaping(CGPoint?)->Void) {
         self.obstacles=obstacles;self.blocked=blocked;self.cards=cards
@@ -148,6 +150,10 @@ final class PlacementPanel:NSPanel {
         ignoresMouseEvents=isCatalogDrag
         follow(point ?? NSEvent.mouseLocation)
         if isCatalogDrag {orderFrontRegardless()} else {makeKeyAndOrderFront(nil)}
+        if CardHand.moves(),let layer=contentView?.layer {
+            CardHand.play(CardHand.change("opacity",.press),on:layer,from:0,to:1)
+            if !CardHand.reduced() {CardHand.scale(CardHand.change("transform",.arrive),layer,from:CardHand.small)}
+        }
         // NSWindow tracks its current display automatically, including mixed refresh rates.
         let display=displayLink(target:self,selector:#selector(paint))
         if ProcessInfo.processInfo.isLowPowerModeEnabled {
@@ -205,7 +211,15 @@ final class PlacementPanel:NSPanel {
             let origin=next ?? CGPoint(x:point.x-grab.x,y:point.y-grab.y)
             if frame.origin != origin {setFrameOrigin(origin)}
             let opacity:CGFloat=next==nil ? 0.38:1
-            if alphaValue != opacity {alphaValue=opacity}
+            if clearness != opacity {
+                clearness=opacity
+                if CardHand.moves() {
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration=CardLook.Pace.press.rawValue
+                        animator().alphaValue=opacity
+                    }
+                } else {alphaValue=opacity}
+            }
         }
         routeClicks(at:point)
     }
@@ -358,7 +372,7 @@ extension Desktop {
         if tile.isPreview {
             var row=tile.record
             row.id=UUID();row.origin=point;row.spot=nil
-            install(Tile(row))
+            install(Tile(row),dropped:true)
             tick()
         } else if item(tile.id)===tile {
             if let i=current.stacks.firstIndex(where:{$0.members.contains(tile.id)}),
@@ -369,9 +383,10 @@ extension Desktop {
             if let panel=panels[tile.id] {
                 guard panel.manualMove(point) else{return}
                 syncGroup(tile)
+                panel.settle()
             } else {
                 tile.origin=point;tile.spot=nil
-                install(tile)
+                install(tile,dropped:true)
             }
         }
         didPlaceWidgets()

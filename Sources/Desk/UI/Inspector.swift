@@ -3,7 +3,7 @@ import SwiftUI
 /// Fit inside the scroll viewport, never inside the whole window. The header,
 /// footer and native title bar may consume much of a short display.
 struct InspectorFit {
-    static let insetX:CGFloat=18, insetY:CGFloat=15
+    static let insetX:CGFloat=CardLook.inset, insetY:CGFloat=16
     let scale:CGFloat
     let size:CGSize
 
@@ -40,21 +40,20 @@ struct Inspector:View {
                 header
                 Divider()
                 ScrollView {
-                    VStack(alignment:.leading,spacing:14) {
+                    VStack(alignment:.leading,spacing:16) {
                         if tile.inkDesign != .gap,let (key,title)=tile.availableMode {
-                            Picker(orbitText("Mod","Mode"),selection:Binding(get:{tile.mode},set:{tile.setMode($0)})){
-                                Text(tile.panel?.name ?? "").tag("")
-                                Text(title).tag(key)
-                            }.labelsHidden().pickerStyle(.segmented).disabled(busy)
+                            CardSegments(options:["",key],selection:tile.mode,title:{$0.isEmpty ? tile.panel?.name ?? "":title}) {tile.setMode($0)}
+                                .disabled(busy).opacity(busy ? 0.5:1)
+                                .accessibilityElement(children:.contain).accessibilityLabel(orbitText("Mod","Mode"))
                             if busy {
                                 Text(orbitText("Modu değiştirmek için sayacı sıfırla.","Reset the timer to change mode."))
-                                    .font(.callout).foregroundStyle(style.muted)
+                                    .font(ShellStyle.note).foregroundStyle(style.muted)
                             }
                         }
                         if tile.panel != nil || tile.kind == .hourglass || tile.kind == .pomodoro {
-                            VStack(alignment:.leading,spacing:10){content}.frame(maxWidth:.infinity,alignment:.leading)
+                            VStack(alignment:.leading,spacing:12){content}.frame(maxWidth:.infinity,alignment:.leading)
                         } else {
-                            display
+                            appearance
                         }
                         if let note=connection {
                             ShellGroup(title:note.0) {
@@ -73,14 +72,14 @@ struct Inspector:View {
                 Divider()
                 HStack {
                     if let problem=desk.saveIssue {
-                        Text(problem.saveMessage).font(.caption).foregroundStyle(style.warning).lineLimit(2)
+                        Text(problem.saveMessage).font(ShellStyle.note).foregroundStyle(style.warning).lineLimit(2)
                         if problem.canRetry {
                             Button(orbitText("Tekrar dene","Retry")){desk.retrySave()}.disabled(desk.retryingSave)
                         }
                     }
                     Spacer(minLength:0)
                     Button(orbitText("Bitti","Done")){dismiss()}.buttonStyle(ShellButton(.primary))
-                }.padding(.horizontal,18).frame(height:55)
+                }.padding(.horizontal,InspectorFit.insetX).frame(height:55)
             }.onExitCommand {dismiss()}.background(style.window)
                 .foregroundStyle(style.text).tint(style.accent)
         }
@@ -95,11 +94,11 @@ struct Inspector:View {
         return HStack(spacing:4) {
             Button {dismiss()} label:{Image(systemName:"xmark")}.help(close).accessibilityLabel(close)
             VStack(alignment:.leading,spacing:2) {
-                Text(orbitText("Kart ayarları","Card settings")).font(.system(size:11,weight:.medium)).foregroundStyle(style.muted)
-                Text(tile.modeTitle).font(.system(size:15,weight:.semibold)).lineLimit(2).minimumScaleFactor(0.82)
+                Text(orbitText("Kart ayarları","Card settings")).font(ShellStyle.note).foregroundStyle(style.muted)
+                Text(tile.modeTitle).font(ShellStyle.section).lineLimit(2).minimumScaleFactor(0.82)
             }.frame(maxWidth:.infinity,alignment:.leading)
             Button {entry.toggleFavorite(in:desk)} label:{
-                Image(systemName:star ? "star.fill":"star").foregroundStyle(star ? style.gold:style.muted)
+                Image(systemName:star ? "star.fill":"star").foregroundStyle(star ? style.accent:style.muted)
             }.accessibilityLabel(starLabel).help(starLabel).disabled(!desk.writable)
             Button {desk.togglePin(tile)} label:{Image(systemName:pinned ? "pin.fill":"pin")}
                 .help(quick).accessibilityLabel(quick).disabled(!desk.writable)
@@ -108,7 +107,7 @@ struct Inspector:View {
             } label:{Image(systemName:"ellipsis.circle").font(.system(size:18))}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel(orbitText("Diğer işlemler","More actions")).disabled(!desk.writable)
-        }.padding(.horizontal,13).frame(height:61).buttonStyle(ShellButton(.icon))
+        }.padding(.horizontal,12).frame(height:61).buttonStyle(ShellButton(.icon))
     }
 
     @ViewBuilder private var operations:some View {
@@ -126,6 +125,26 @@ struct Inspector:View {
         Button(orbitText("Her yerden sil…","Delete from all profiles…"),role:.destructive){desk.remove(tile)}
     }
 
+    /// A tool has no settings but these, so they stand in the panel. Other cards keep them in the menu.
+    private var appearance:some View {
+        ShellGroup(title:orbitText("Görünüm","Appearance")) {
+            if tile.inkDesign == nil {
+                ShellFinishPicker(selection:Binding(get:{tile.finish.surface},set:{tile.followsStyle=false;tile.finish=$0}))
+                Divider()
+            }
+            ShellScalePicker(selection:tile.scale) {value in tile.followsScale=false;tile.scale=value}
+                .disabled(locked || stacked)
+            if tile.panel == nil {
+                Divider()
+                let accent=orbitText("Vurgu","Accent")
+                ShellRow(title:accent) {
+                    Picker(accent,selection:$tile.accent) {
+                        ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
+                    }.labelsHidden()
+                }
+            }
+        }
+    }
     @ViewBuilder private var display:some View {
         if tile.supportsInk && tile.inkDesign != .gap && tile.inkDesign != .lens {
             Picker(orbitText("Kart yüzü","Face"),selection:Binding(get:{tile.inkDesign != nil},set:{active in
@@ -149,7 +168,7 @@ struct Inspector:View {
         }.disabled(locked || stacked)
         if tile.panel == nil {
             Picker(orbitText("Vurgu","Accent"),selection:$tile.accent) {
-                ForEach(Accent.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                ForEach(Accent.allCases,id:\.self){Text($0.title).tag($0)}
             }
         }
     }
@@ -194,5 +213,18 @@ struct Inspector:View {
         } else if tile.kind == .hourglass {TimerEditor(tile:tile)}
         else if tile.kind == .pomodoro {PhaseEditor(tile:tile)}
 
+    }
+}
+
+/// The raw value is what the record keeps. It is Turkish and never shown as it is.
+extension Accent {
+    var title:String {
+        switch self {
+        case .blue:return orbitText("Gökyüzü","Sky")
+        case .violet:return orbitText("Leylak","Lilac")
+        case .sea:return orbitText("Deniz","Sea")
+        case .rose:return orbitText("Mercan","Coral")
+        case .gold:return orbitText("Bal","Honey")
+        }
     }
 }

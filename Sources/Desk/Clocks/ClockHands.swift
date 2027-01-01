@@ -24,14 +24,14 @@ struct ClockHand: Equatable {
 
 /// The three hands while they move. Core Animation turns the second hand at one even pace, and
 /// Orbit paints nothing. The other two are so slow that a new place with every second is enough.
-/// `PrecisionDial` paints the hands that stand still.
+/// `DialArms` paints the hands that stand still.
 struct ClockHands: NSViewRepresentable {
     /// Changes with every second of the card. The stage then looks whether the clock was set.
     let now: Date
 
     func makeNSView(context: Context) -> ClockHandStage { ClockHandStage(frame: .zero) }
     func updateNSView(_ view: ClockHandStage, context: Context) {
-        view.show(ClockInk.white.resolve(in: context.environment), ClockInk.ember.resolve(in: context.environment))
+        view.show(ClockInk.white.resolve(in: context.environment), ClockInk.mint.resolve(in: context.environment))
     }
 }
 

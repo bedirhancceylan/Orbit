@@ -89,8 +89,9 @@ private struct ActiveLimitsFace:View {
                 if sample {
                     gauges(reading,at:reading.date)
                 } else {
-                    InkReadings(minimumInterval:1,paused:!visible) { date in
-                        gauges(reading,at:date)
+                    // The limits say their time in minutes. Only the wait for another try counts seconds.
+                    InkReadings(minimumInterval:session.retryAt == nil ? 15:1,paused:!visible) { _ in
+                        gauges(reading,at:.now)
                     }
                 }
             } else {
@@ -100,7 +101,7 @@ private struct ActiveLimitsFace:View {
                     }
                 } else {intro(retry:nil)}
             }
-        }.padding(.horizontal,WidgetSize.inset).padding(.vertical,WidgetSize.inset)
+        }.padding(CardLook.inset)
           .frame(width:WidgetSize.width,height:WidgetSize.width)
           .buttonStyle(.plain)
           // A new reading needs no other try. The menu has the same command.
@@ -140,7 +141,7 @@ private struct ActiveLimitsFace:View {
 
     private func gauges(_ reading:LimitReading,at now:Date)->some View {
         VStack(spacing:0) {
-            LimitBars(windows:reading.featured(at:now),provider:provider,fresh:warning == nil && !reading.isStale(at:now),now:now)
+            LimitBars(windows:reading.featured(at:now),fresh:warning == nil && !reading.isStale(at:now),now:now)
                 .help(reading.presentation(at:now).map{$0.label+" · "+(LimitWindowDisplay.left($0.remaining) ?? $0.percentage)}.joined(separator:"\n"))
             state(reading,at:now)
         }
@@ -223,27 +224,25 @@ private struct ActiveLimitsFace:View {
     }
 }
 
-/// The first period large, the longer ones below it. Nothing stands in a frame of its own.
+/// The first period with the one large number of the card, the longer ones below it. Nothing stands in a frame of its own.
 struct LimitBars:View {
     let windows:[LimitWindowDisplay]
-    let provider:LimitProvider
     let fresh:Bool
     let now:Date
     var body:some View {
         VStack(alignment:.leading,spacing:windows.count>2 ? 8:24) {
             ForEach(windows) {window in
-                LimitGauge(window:window,tint:provider.tint,current:fresh,warm:provider == .claude,lead:window.id == windows.first?.id,now:now)
+                LimitGauge(window:window,current:fresh,lead:window.id == windows.first?.id,now:now)
             }
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.top)
     }
 }
 
 struct LimitGauge: View {
+    /// What is left is neither good nor bad while it is enough.
+    static let plain = 0xC9CCD2
     let window: LimitWindowDisplay
-    let tint: Color
     let current: Bool
-    /// The provider's own hue is close to amber, so little left turns red instead.
-    var warm = false
     /// The first period of a card, drawn large.
     var lead = false
     var now:Date = .now
@@ -254,44 +253,45 @@ struct LimitGauge: View {
               number.isFinite, (0...100).contains(number) else { return nil }
         return number / 100
     }
-    /// The color follows the value alone. Neither the place of a window nor its name changes it.
-    static func color(_ fraction: Double?, tint: Color, low: Color) -> Color {
-        (fraction ?? 1) < 0.15 ? low : tint
-    }
+    /// The color follows the value alone. Neither the provider nor the place of a window changes it.
+    static func color(_ fraction: Double?) -> Color { InkColor.hex(QuotaPalette.alarm(fraction) ?? plain) }
 
     var body: some View {
         let fraction = Self.fraction(window)
         VStack(alignment: .leading, spacing: 0) {
             if lead {
-                Text(window.label).workType(15, WorkInk.white, .semibold).frame(height: 18)
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    Text(fraction == nil ? "—" : window.percentage).font(.system(size: 46, weight: .bold, design: .rounded))
-                        .lineLimit(1).minimumScaleFactor(0.5).workReading(window.percentage)
-                    if fraction != nil { Text(LimitWindowDisplay.leftWord).workType(17, WorkInk.gray) }
+                Text(window.label).cardText(.label).frame(height: 18)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    number(fraction, .hero)
+                    if fraction != nil { Text(LimitWindowDisplay.leftWord).cardText(.label) }
                 }.frame(height: 46)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(window.label).workType(14, WorkInk.white, .semibold)
+                    Text(window.label).cardText(.label)
                     Spacer(minLength: 0)
-                    Text(fraction == nil ? "—" : LimitWindowDisplay.left(window.remaining) ?? window.percentage)
-                        .workType(15, WorkInk.white, .semibold).layoutPriority(1).workReading(window.percentage)
+                    Text(fraction == nil ? "—" : window.percentage).cardText(.title, QuotaPalette.alarm(fraction).map(InkColor.hex))
+                        .layoutPriority(1).contentTransition(.number).animation(reduced ? nil : .brief(0.18), value: window.percentage)
                 }.frame(height: 20)
             }
-            bar(fraction).frame(height: lead ? 10 : 6).padding(.top, lead ? 3 : 2).accessibilityHidden(true)
-            Text(LimitClock.renewal(window, at: now)).workType(lead ? 13 : 12, WorkInk.gray).padding(.top, lead ? 6 : 4)
+            bar(fraction).frame(height: 8).padding(.top, lead ? 4 : 2).accessibilityHidden(true)
+            Text(LimitClock.renewal(window, at: now)).cardText(.note).padding(.top, lead ? 8 : 4)
                 .help(window.renewal ?? "").accessibilityLabel(window.renewal ?? LimitClock.renewal(window, at: now))
-        }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
     }
-    @ViewBuilder private func bar(_ fraction: Double?) -> some View {
-        GeometryReader { geo in
-            if let fraction {
-                Capsule().fill(WorkInk.white.opacity(0.16)).overlay(alignment: .leading) {
-                    Capsule().fill(Self.color(fraction, tint: tint, low: warm ? Color.rgb(0xff6b57) : Metrics.amber))
-                        .frame(width: geo.size.width * fraction)
-                        .animation(reduced || !current ? nil : .easeOut(duration: 0.18), value: fraction)
+    @ViewBuilder private func number(_ fraction: Double?, _ role: CardLook.Role) -> some View {
+        if fraction != nil, let remaining = window.remaining { LimitNumber(remaining: remaining, role: role) } else { Text("—").cardText(role) }
+    }
+    private func bar(_ fraction: Double?) -> some View {
+        Arriving(ready: fraction != nil) { run in
+            GeometryReader { geo in
+                let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+                shape.fill(InkColor.hex(CardLook.track)).overlay(alignment: .leading) {
+                    if let fraction {
+                        // Drawn from the left with the number. Later its end travels to every new value.
+                        shape.fill(Self.color(fraction)).frame(width: geo.size.width * fraction * CardArrival.share(run))
+                            .animation(current ? CardLook.travel(reduced: reduced) : nil, value: fraction)
+                    }
                 }
-            } else {
-                Capsule().strokeBorder(WorkInk.white.opacity(0.5), style: .init(lineWidth: 1, dash: [3, 3]))
             }
         }
     }

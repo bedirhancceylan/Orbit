@@ -37,15 +37,7 @@ struct DeskPowerFace:View {
                     ForecastDesk(external:plugged,clock:tick.date,battery:battery?.level,staticSteam:!animated)
                         .overlay { if animated { DeskSteamInteraction() } }
                     if tile.options["deskStrip"] == "1" {
-                        HStack(spacing:6){
-                            Text(time)
-                            if let power=battery?.level {
-                                Image(systemName:battery?.charging == true ? "bolt.fill":plugged ? "powerplug.fill":MacPower.symbol(power))
-                                    .foregroundStyle(battery?.charging == true ? Metrics.green:.white)
-                                Text(SystemText.percent(power))
-                            } else if plugged {Image(systemName:"powerplug.fill")}
-                        }.font(.system(size:12,weight:.semibold,design:.rounded)).monospacedDigit()
-                        .padding(.horizontal,12).frame(height:22).background(.black.opacity(0.76),in:Capsule()).padding(.bottom,9)
+                        strip(time,level:battery?.level,charging:battery?.charging == true,plugged:plugged).padding(.bottom,9)
                     }
                 }
             }
@@ -66,6 +58,23 @@ struct DeskPowerFace:View {
             }
             .onDisappear {session.request(client,kind:.batteries,enabled:false,preview:false)}
         }
+    }
+
+    /// The time and the charge below the desk. Only the digits that differ roll on.
+    private func strip(_ time:String,level:Double?,charging:Bool,plugged:Bool)->some View {
+        HStack(spacing:6) {
+            RollingDigits(text:time,height:14,down:false,still:reduce)
+            if let level {
+                Image(systemName:charging ? "bolt.fill":plugged ? "powerplug.fill":MacPower.symbol(level))
+                    .foregroundStyle(InkColor.hex(charging ? CardLook.accent:CardLook.quiet))
+                RollingDigits(text:SystemText.percent(level),height:14,down:!charging,still:reduce)
+            } else if plugged {
+                Image(systemName:"powerplug.fill").foregroundStyle(InkColor.hex(CardLook.quiet))
+            }
+        }
+        .font(.system(size:11,weight:.medium)).monospacedDigit().foregroundStyle(InkColor.hex(CardLook.text))
+        .padding(.horizontal,10).frame(height:22)
+        .background(.black.opacity(0.76),in:RoundedRectangle(cornerRadius:7,style:.continuous))
     }
 }
 

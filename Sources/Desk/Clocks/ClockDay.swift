@@ -64,79 +64,99 @@ struct ClockDayReading {
 }
 
 struct ClockDayFace:View {
+    typealias C=ClockInk
     @ObservedObject var tile:Tile
     let reading:ClockDayReading
     @State private var showZone=false
-    @Environment(\.colorScheme) private var scheme
+    /// Somebody can see the card. It arrives then, and nothing of it moves before.
+    @State private var seen=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body:some View {
-        let dark=scheme == .dark
-        let ink=Color.rgb(dark ? 0xf7f9fc:0x151920)
-        let muted=Color.rgb(dark ? 0xbbc2cf:0x505969)
-        let color=Color.rgb(dark ? 0x65e7e1:0x006d72)
-        let endColor=Color.rgb(dark ? 0xc0a8ff:0x6b42b9)
-        return VStack(alignment:.leading,spacing:11) {
-            HStack(spacing:8) {
-                Button {showZone=true} label:{
-                    HStack(spacing:4) {
-                        ViewThatFits(in:.horizontal) {
-                            Text(reading.dateLabel).fixedSize()
-                            Text(OrbitFormat.current.date(reading.date,zone:reading.calendar.timeZone,template:"EEE d MMM"))
-                                .lineLimit(1).minimumScaleFactor(0.78)
-                        }
-                        Image(systemName:"chevron.down").font(.system(size:9,weight:.bold))
-                    }.frame(height:26).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(orbitText("Saat dilimi","Time zone"))
-                .accessibilityHint(orbitText("Saat dilimini değiştir","Change time zone"))
-                .popover(isPresented:$showZone) {
-                    ClockDayChooser(tile:tile,date:reading.date)
-                }
+        Arriving(ready:seen) {run in
+            VStack(spacing:0) {
+                header.frame(height:16)
                 Spacer(minLength:0)
-                if let city=reading.zoneName {
-                    Text(city).font(.system(size:12,weight:.semibold)).foregroundStyle(color)
-                        .lineLimit(1).minimumScaleFactor(0.74).frame(maxWidth:85,alignment:.trailing)
+                if reading.hours>0 {
+                    HStack(alignment:.bottom,spacing:8) {
+                        amount(run).frame(maxWidth:.infinity,alignment:.leading)
+                        ClockDayArc(fraction:reading.fraction,run:run)
+                            .animation(CardLook.travel(reduced:reduced || !seen),value:reading.fraction)
+                    }
                 }
-                Text(reading.time).monospacedDigit().fixedSize()
-            }.font(.system(size:15,weight:.medium)).foregroundStyle(muted)
-            if reading.hours>0 {
-            HStack(spacing:10) {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(reading.percent).font(.system(size:49,weight:.semibold)).tracking(-1.6)
-                        .monospacedDigit().foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.74)
-                        .accessibilityLabel(reading.summary)
-                    Text(reading.timeLeft).font(.system(size:15,weight:.medium)).monospacedDigit()
-                        .foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.79)
-                }.frame(maxWidth:.infinity,alignment:.leading)
-                Canvas {ctx,size in
-                    let origin=CGPoint(x:size.width/2,y:size.height-7)
-                    let radius=min(size.width/2-7,size.height-14)
-                    func point(_ amount:Double)->CGPoint {
-                        CGPoint(x:origin.x-radius*cos(amount * .pi),y:origin.y-radius*sin(amount * .pi))
-                    }
-                    func arc(_ fraction:Double)->Path {
-                        var path=Path()
-                        path.addArc(center:origin,radius:radius,startAngle:.degrees(180),
-                                    endAngle:.degrees(180+180*fraction),clockwise:false)
-                        return path
-                    }
-                    let stroke=StrokeStyle(lineWidth:5,lineCap:.round)
-                    ctx.stroke(arc(1),with:.color(muted.opacity(0.27)),style:stroke)
-                    if reading.fraction>0 {
-                        let gradient=Gradient(colors:[color,endColor])
-                        ctx.stroke(arc(reading.fraction),with:.linearGradient(gradient,startPoint:point(0),endPoint:point(1)),style:stroke)
-                    }
-                    let cursor=point(reading.fraction)
-                    let disc=Path(ellipseIn:CGRect(x:cursor.x-5.3,y:cursor.y-5.3,width:10.6,height:10.6))
-                    ctx.fill(disc,with:.color(ink))
-                    ctx.stroke(disc,with:.color(Color.rgb(dark ? CardLook.ground:0xffffff)),lineWidth:1.5)
-                }.frame(width:142,height:82).accessibilityHidden(true)
-            }
-            }
-        }.padding(.horizontal,4)
+            }.padding(.top,-3).frame(height:128).padding(.horizontal,4)
+        }
+        .background {if !tile.isPreview {MeterVisibility(visible:$seen).accessibilityHidden(true)}}
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in showZone=false}
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.sessionDidResignActiveNotification)) {_ in showZone=false}
             .onReceive(DistributedNotificationCenter.default().publisher(for:.init("com.apple.screenIsLocked"))) {_ in showZone=false}
+    }
+    private var header:some View {
+        HStack(spacing:8) {
+            Button {showZone=true} label:{
+                HStack(spacing:4) {
+                    ViewThatFits(in:.horizontal) {
+                        Text(reading.dateLabel).fixedSize()
+                        Text(OrbitFormat.current.date(reading.date,zone:reading.calendar.timeZone,template:"EEE d MMM"))
+                            .lineLimit(1).minimumScaleFactor(0.78)
+                    }
+                    Image(systemName:"chevron.down").font(.system(size:9,weight:.medium))
+                }.cardText(.label,C.gray).frame(height:26).contentShape(Rectangle())
+            }
+            .buttonStyle(CardPress())
+            .help(orbitText("Saat dilimi","Time zone"))
+            .accessibilityHint(orbitText("Saat dilimini değiştir","Change time zone"))
+            .popover(isPresented:$showZone) {
+                ClockDayChooser(tile:tile,date:reading.date)
+            }
+            Spacer(minLength:0)
+            if let city=reading.zoneName {
+                Text(city).cardText(.label,C.gray,minimum:0.74).frame(maxWidth:85,alignment:.trailing)
+            }
+            Text(reading.time).cardText(.label,C.white).fixedSize()
+        }
+    }
+    private func amount(_ run:Double)->some View {
+        VStack(alignment:.leading,spacing:8) {
+            CardNumber(run:run,value:Double(reading.roundedPercent),unit:"%",unitFirst:!OrbitFormat.current.english,
+                       color:C.white,quiet:C.gray) {OrbitFormat.current.number($0)}
+                .accessibilityElement(children:.ignore).accessibilityLabel(reading.summary)
+            // The last line of text ends where the arc beside it ends.
+            Text(reading.timeLeft).cardText(.label,C.gray).padding(.bottom,-4)
+        }
+    }
+}
+
+/// The day as half a circle, from midnight on the left to midnight on the right, with the mark of now.
+struct ClockDayArc:View,Animatable {
+    var fraction:Double
+    /// The number leads and the day follows it.
+    var run=1.0
+    static let size=CGSize(width:136,height:72)
+    var animatableData:AnimatablePair<Double,Double> {
+        get {.init(fraction,run)}
+        set {(fraction,run)=(newValue.first,newValue.second)}
+    }
+    /// How much of the arc is filled. Another time zone lets the mark travel, and it never leaves the day.
+    nonisolated static func share(_ fraction:Double,run:Double)->Double {
+        min(1,max(0,fraction))*CardArrival.share(run,1,of:3)
+    }
+    var body:some View {
+        let share=Self.share(fraction,run:run),line=StrokeStyle(lineWidth:4,lineCap:.round)
+        ZStack {
+            HalfCircle().stroke(ClockInk.track,style:line)
+            HalfCircle().trim(from:0,to:share).stroke(ClockInk.gray,style:line)
+            // The line of the mark crosses the arc towards the middle, its dot lies on it.
+            NowMark(value:2,color:ClockInk.mint).frame(height:16).offset(y:-60)
+                .rotationEffect(.degrees(180*share-90)).position(x:68,y:68)
+        }.frame(width:Self.size.width,height:Self.size.height).accessibilityHidden(true)
+    }
+    private struct HalfCircle:Shape {
+        func path(in rect:CGRect)->Path {
+            var path=Path()
+            path.addArc(center:CGPoint(x:rect.midX,y:rect.maxY-4),radius:rect.width/2-2,
+                        startAngle:.degrees(180),endAngle:.degrees(360),clockwise:false)
+            return path
+        }
     }
 }
 

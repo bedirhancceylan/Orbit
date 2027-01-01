@@ -260,7 +260,7 @@ public final class StudyTopicsTest {
     }
     private static void row(){
         for(String key:List.of("pomodoro","ink.pomodoro")){
-            boolean ink=Ink.pick(key);int x=ink?60:150,y=ink?24:20,dotX=ink?32:124;
+            boolean ink=Ink.pick(key);int x=ink?60:150,y=ink?26:25,dotX=ink?24:120;
             var empty=card(key,new Properties());
             same("Ne için çalıştığını yaz",tip(empty,x,y),"invitation "+key);
             check(CardGestures.blocksMove(new MouseEvent(empty,MouseEvent.MOUSE_PRESSED,1,0,x,y,1,false,MouseEvent.BUTTON1)),"a press on the row does not move the card "+key);
@@ -437,7 +437,7 @@ public final class StudyTopicsTest {
         log(TimeCards.history(),now-61*DAY,20,"Eski");log(TimeCards.history(),now-DAY,20,"Fizik");
         for(String key:List.of("pomodoro","ink.pomodoro")){
             var data=new Properties();data.setProperty("time.label","Yeni");var view=card(key,data);boolean ink=Ink.pick(key);
-            near(HUES[0],draw(view,2).getRGB((ink?32:124)*2,(ink?24:20)*2),12,"colour of a new topic on the card "+key);
+            near(HUES[0],draw(view,2).getRGB((ink?24:120)*2,(ink?26:25)*2),12,"colour of a new topic on the card "+key);
             view.getActionForKeyStroke(KeyStroke.getKeyStroke("F2")).actionPerformed(null);Cards.layout(view);Cards.layout(view);
             var field=editor(view).topic;
             for(var typed:Map.of("Yeni",HUES[0],"Fizik",HUES[1],"Nova",0x43b5ff).entrySet()){

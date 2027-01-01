@@ -17,7 +17,8 @@ final class GapWindowTests:XCTestCase {
                     let ticks=GapHourRow.labels(from:date,format:format,twelveHour:twelve)
                     XCTAssertEqual(ticks.count,5)
                     XCTAssertEqual(ticks[0],format.time(date,twelveHour:twelve))
-                    XCTAssertEqual(ticks[2],format.time(date+7200,twelveHour:twelve))
+                    // Past noon or midnight the half of the day is written once, on its first hour.
+                    XCTAssertEqual(ticks[1],format.time(date+3600,twelveHour:twelve))
                     XCTAssertTrue(ticks.allSatisfy{!$0.isEmpty})
                 }
             }
@@ -158,17 +159,22 @@ final class GapWindowTests:XCTestCase {
                                     refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming,picking:state.picking)
                 // The row ends the axis, and it has its own place under the line of another counter.
                 let middle=mirrored == nil ? GapLead.axis+20:GapCounterStrip.hours
-                let hours=ZStack {
-                    colors.card
-                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:middle)
+                func hours(_ chosen:Date?=nil) throws->NSBitmapImageRep {
+                    try CardSheetTests.image(ZStack {
+                        colors.card
+                        GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil),chosen:chosen).position(x:160,y:middle)
+                    },size,scale:2)
                 }
-                let card=try CardSheetTests.image(face,size,scale:2),alone=try CardSheetTests.image(hours,size,scale:2)
-                let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData)
+                let card=try CardSheetTests.image(face,size,scale:2),alone=try hours()
+                // The hour under the needle is brighter than the others, and the needle can stand on any of them.
+                let lit=try GapHourRow.dates(from:origin).map {try hours($0)}
+                let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData),c=try lit.map {try XCTUnwrap($0.bitmapData)}
                 var ink=0,visible=0
                 for y in Int((middle-8)*2)..<Int((middle+8)*2) {
                     for x in 0..<card.pixelsWide where b[y*alone.bytesPerRow+x*4]>110 {
                         ink+=1
-                        if abs(Int(a[y*card.bytesPerRow+x*4])-Int(b[y*alone.bytesPerRow+x*4]))<48 {visible+=1}
+                        let seen=Int(a[y*card.bytesPerRow+x*4]),quiet=Int(b[y*alone.bytesPerRow+x*4]),bright=c.map {Int($0[y*alone.bytesPerRow+x*4])}.max() ?? quiet
+                        if abs(seen-quiet)<48 || abs(seen-bright)<48 {visible+=1}
                     }
                 }
                 let name=state.name+(english ? " en":" tr")

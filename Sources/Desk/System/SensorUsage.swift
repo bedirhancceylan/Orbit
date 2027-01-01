@@ -174,6 +174,8 @@ struct SensorUsageFace: View {
     var start: () -> Void = {}
     var stop: () -> Void = {}
     var clear: () -> Void = {}
+    /// Where the arrival of the card stands. The card that hides this face keeps it.
+    var run = 1.0
     @Environment(\.colorScheme) private var scheme
     @State private var confirm = false
 
@@ -191,65 +193,82 @@ struct SensorUsageFace: View {
         let paused = orbitText("Takip kapalı", "Tracking off")
         Group {
             if !tracking && day.values.isEmpty {
-                HStack(spacing: 20) {
-                    Image(systemName: "clock").font(.system(size: 67, weight: .light)).foregroundStyle(p.lilac)
-                        .frame(width: 85, height: 85).background(p.plate, in: Circle())
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text(stopped ? paused : title).font(.system(size: 18, weight: .bold))
-                        Text(orbitText("Öndeki uygulamanın adı ve süresi bu Mac’te tutulur.",
-                                       "The active app’s name and time stay on this Mac."))
-                            .font(.system(size: 12)).foregroundStyle(p.sub).lineLimit(3)
-                        SystemAction(label: go, prominent: true, action: start)
-                    }
-                }.padding(.horizontal, 5)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).cardText(.label, p.sub)
+                    Text(stopped ? paused : orbitText("Henüz başlamadı", "Not started yet")).cardText(.title, p.text).padding(.top, 6)
+                    Text(orbitText("Öndeki uygulamanın adı ve süresi bu Mac’te tutulur", "The active app’s name and time stay on this Mac"))
+                        .cardText(.note, p.faint).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                    Spacer(minLength: 8)
+                    Button(action: start) {
+                        Text(go).cardText(.title, p.onMint).frame(maxWidth: .infinity).frame(height: 36)
+                            .background(p.mint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+                    }.buttonStyle(CardPress()).padding(.bottom, CardLook.inset - WidgetSize.inset)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 8) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            let parts = StudyTime.figures(day.total)
-                            ForEach(parts.indices, id: \.self) { index in
-                                Text(verbatim: parts[index].figure).font(.system(size: 30, weight: .bold, design: .rounded))
-                                Text(verbatim: parts[index].unit).font(.system(size: 17, weight: .semibold, design: .rounded)).opacity(0.75).padding(.trailing, 4)
-                            }
-                            Text(Self.state(tracking: tracking, idle: idle)).font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                        }.foregroundStyle(tracking && !idle ? p.mint : p.sub).monospacedDigit().readingChange(Int(day.total) / 60, numbers: true)
-                            .accessibilityElement(children: .combine)
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(title + " · " + Self.state(tracking: tracking, idle: idle)).cardText(.label, p.sub)
+                            UsageTotal(seconds: day.total, run: run, color: tracking && !idle ? p.text : p.sub, quiet: p.sub)
+                        }.accessibilityElement(children: .combine)
                         Spacer(minLength: 0)
                         if !tracking {
                             Button(action: start) {
-                                Image(systemName: "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.onMint)
-                                    .frame(width: 32, height: 32).background(p.mint, in: Circle()).contentShape(Circle())
-                            }.buttonStyle(.plain).accessibilityLabel(go).help(go)
+                                Image(systemName: "play.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.onMint)
+                                    .frame(width: 28, height: 28).background(p.mint, in: RoundedRectangle(cornerRadius: 9, style: .continuous)).contentShape(Rectangle())
+                            }.buttonStyle(CardPress()).padding(.top, 3).accessibilityLabel(go).help(go)
                         }
-                        WorkMenu(orbitText("Seçenekler", "Options"), [
+                        WorkMenu(orbitText("Seçenekler", "Options"), size: .small, [
                             WorkCommand(tracking ? orbitText("Takibi durdur", "Stop tracking") : go, tracking ? "stop.fill" : "play.fill", action: tracking ? stop : start),
                             WorkCommand(clearText + "…", "trash", destructive: true, enabled: !day.values.isEmpty, separated: true) { confirm = true }
-                        ])
-                    }.frame(height: 36)
-                        .confirmationDialog(clearText, isPresented: $confirm) {
-                            Button(clearText, role: .destructive, action: clear)
-                            Button(SystemText.cancel, role: .cancel) {}
-                        }
-                    let rows = day.top, colors = [p.aqua, p.lilac, p.warm]
-                    if rows.isEmpty { Text(SystemText.wait).font(.system(size: 13)).foregroundStyle(p.sub).padding(.top, 14) }
-                    ForEach(rows.indices, id: \.self) { index in
-                        let row = rows[index]
-                        HStack(spacing: 10) {
-                            SystemProgramIcon(name: row.key, side: 24)
-                            VStack(spacing: 3) {
-                                HStack(spacing: 10) {
-                                    Text(row.key).font(.system(size: 14, weight: .semibold)).truncationMode(.middle)
-                                    Spacer(minLength: 0)
-                                    Text(SystemText.duration(row.value)).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(p.sub).layoutPriority(1)
-                                }.frame(height: 18)
-                                SystemBar(value: row.value / max(1, rows.first?.value ?? 1), color: colors[index], height: 4).id(row.key)
-                            }
-                        }.frame(height: 26).padding(.top, 7).help(row.key).accessibilityElement(children: .combine)
+                        ]).padding(.top, 3)
+                    }
+                    .confirmationDialog(clearText, isPresented: $confirm) {
+                        Button(clearText, role: .destructive, action: clear)
+                        Button(SystemText.cancel, role: .cancel) {}
                     }
                     Spacer(minLength: 0)
+                    let rows = day.top
+                    if rows.isEmpty { Text(SystemText.wait).cardText(.note, p.faint) }
+                    VStack(spacing: 5) {
+                        ForEach(rows.indices, id: \.self) { index in
+                            let row = rows[index]
+                            HStack(spacing: 8) {
+                                SystemProgramIcon(name: row.key, side: 20)
+                                Text(row.key).cardText(.label, p.text, minimum: 1).truncationMode(.middle)
+                                Spacer(minLength: 0)
+                                SystemBar(value: row.value / max(1, rows.first?.value ?? 1), color: p.lilac, height: 6, run: run).frame(width: 64).id(row.key)
+                                Text(SystemText.duration(row.value)).cardText(.note, p.sub).frame(width: 64, alignment: .trailing)
+                            }.frame(height: 20).help(row.key).accessibilityElement(children: .combine)
+                        }
+                    }.padding(.bottom, CardLook.inset - WidgetSize.inset)
                 }
             }
-        }.lineLimit(1).minimumScaleFactor(0.78).foregroundStyle(p.text)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1).foregroundStyle(p.text)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Hours and minutes of the day. They count up while the card arrives, later only the digits that differ roll on.
+private struct UsageTotal: View, Animatable {
+    let seconds: Double
+    var run: Double
+    let color: Color, quiet: Color
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    var body: some View {
+        let parts = StudyTime.figures(run < 1 ? (seconds * CardArrival.share(run) / 60).rounded(.down) * 60 : seconds)
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            ForEach(parts.indices, id: \.self) { index in
+                RollingDigits(text: parts[index].figure, height: 28, down: false, still: reduced || run < 1)
+                Text(verbatim: parts[index].unit).font(.system(size: 14, weight: .medium)).tracking(0).foregroundStyle(quiet).padding(.trailing, 5)
+            }
+        }.font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).monospacedDigit().lineLimit(1).fixedSize()
+            .foregroundStyle(color).frame(height: 28)
     }
 }
 
@@ -260,11 +279,15 @@ struct SystemAppTime: View {
     @State private var visible = false
     init(tile: Tile) { usage = .session(for: tile) }
     var body: some View {
-        ZStack {
-            Color.clear
-            if visible && !gate.suspended {
-                SensorUsageFace(day: usage.day, tracking: usage.tracking, idle: usage.idle, stopped: usage.stopped,
-                                start: usage.start, stop: usage.stop, clear: usage.clear)
+        let shown = visible && !gate.suspended
+        // Outside of the face, which goes away while the card is covered. So it arrives only once.
+        Arriving(ready: shown) { run in
+            ZStack {
+                Color.clear
+                if shown {
+                    SensorUsageFace(day: usage.day, tracking: usage.tracking, idle: usage.idle, stopped: usage.stopped,
+                                    start: usage.start, stop: usage.stop, clear: usage.clear, run: run)
+                }
             }
         }.background(MeterVisibility(visible: $visible))
             .onChange(of: visible, initial: true) { _, on in usage.observe(client, visible: on) }

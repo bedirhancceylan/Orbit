@@ -243,7 +243,7 @@ struct WorkGit:View {
                 WorkGitSummary(status:status,commits:commits)
             } else {
                 HStack {
-                    Text(name).workType(18,WorkInk.white,.bold).truncationMode(.middle)
+                    Text(name).cardText(.title,WorkInk.white).truncationMode(.middle)
                     Spacer(minLength:2)
                     if !path.isEmpty {
                         WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
@@ -257,12 +257,12 @@ struct WorkGit:View {
                 }
                 Spacer()
                 // A look that only finds out whether it is back does not take the message away.
-                if let trouble {Text(trouble.message).workType(17,WorkInk.ember)}
+                if let trouble {Text(trouble.message).cardText(.title,WorkInk.ember)}
                 else if busy {ProgressView().controlSize(.small)}
                 else {
                     WorkInputDrawing(kind:.git).frame(maxWidth:.infinity,alignment:.center)
-                    Text(orbitText("Güvendiğin yerel bir Git klasörü seç.","Choose a trusted local Git folder."))
-                        .workType(16,WorkInk.white).frame(maxWidth:.infinity,alignment:.center)
+                    Text(orbitText("Güvendiğin yerel bir Git klasörü seç","Choose a trusted local Git folder"))
+                        .cardText(.label,WorkInk.white).frame(maxWidth:.infinity,alignment:.center)
                 }
                 Spacer()
             }
@@ -308,11 +308,22 @@ struct WorkGit:View {
 struct WorkGitSummary:View {
     let status:WorkStatus
     let commits:[String]
+    /// The first look at a folder arrives as a wave. Later looks only change what differs.
     var body:some View {
+        Arriving(ready:true) {run in
+            VStack(alignment:.leading,spacing:0) {
+                branch.workPart(run,0,of:3)
+                counts(run).workPart(run,1,of:3)
+                history.workPart(run,2,of:3)
+                Spacer(minLength:0)
+            }
+        }
+    }
+    private var branch:some View {
         VStack(alignment:.leading,spacing:0) {
             HStack(spacing:8) {
-                Image(systemName:"arrow.triangle.branch").font(.system(size:17,weight:.semibold)).foregroundStyle(WorkInk.mint).accessibilityHidden(true)
-                Text(status.branch).workType(24,WorkInk.white,.bold,minimum:0.8).truncationMode(.middle).help(status.branch)
+                Image(systemName:"arrow.triangle.branch").font(.system(size:17,weight:.semibold)).foregroundStyle(WorkInk.gray).accessibilityHidden(true)
+                Text(status.branch).cardText(.figure,WorkInk.white,minimum:0.7).truncationMode(.middle).help(status.branch)
             }.frame(height:34).padding(.top,4)
             HStack(spacing:12) {
                 Text(status.upstream.isEmpty ? orbitText("Uzak dal yok","No upstream branch"):status.upstream)
@@ -327,20 +338,27 @@ struct WorkGitSummary:View {
                     Text(trouble)
                 }.workType(15,WorkInk.ember,.semibold).frame(height:22).padding(.top,10)
             }
-            Group {
-                if status.clean {
-                    HStack(spacing:10) {
-                        Image(systemName:"checkmark.circle.fill").font(.system(size:22)).foregroundStyle(WorkInk.mint)
-                        Text(orbitText("Temiz, bekleyen değişiklik yok","Clean, nothing to commit")).workType(15,WorkInk.white,.semibold)
-                    }.frame(maxWidth:.infinity,alignment:.leading)
-                } else {
-                    HStack(spacing:0) {
-                        stat("Staged",status.staged,WorkInk.mint)
-                        stat("Unstaged",status.unstaged,WorkInk.gold)
-                        stat("Untracked",status.untracked,WorkInk.ice)
-                    }
+        }
+    }
+    /// A folder that has become clean says so with a check that draws itself.
+    private func counts(_ run:Double)->some View {
+        Group {
+            if status.clean {
+                HStack(spacing:10) {
+                    WorkCheck(side:22)
+                    Text(orbitText("Temiz, bekleyen değişiklik yok","Clean, nothing to commit")).cardText(.title,WorkInk.white)
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            } else {
+                HStack(spacing:0) {
+                    stat("Staged",status.staged,run)
+                    stat("Unstaged",status.unstaged,run)
+                    stat("Untracked",status.untracked,run)
                 }
-            }.frame(height:52).padding(.top,status.trouble == nil ? 12:6)
+            }
+        }.frame(height:52).padding(.top,status.trouble == nil ? 12:6)
+    }
+    private var history:some View {
+        VStack(alignment:.leading,spacing:0) {
             if status.initial {
                 Text(orbitText("Commit yok","No commits")).workType(13,WorkInk.gray).padding(.top,18)
             } else if !commits.isEmpty {
@@ -354,14 +372,16 @@ struct WorkGitSummary:View {
                     }.frame(height:23).help(line).accessibilityElement(children:.combine)
                 }
             }
-            Spacer(minLength:0)
         }
     }
-    private func stat(_ label:String,_ value:Int,_ color:Color)->some View {
+    /// None of the three is good or bad. One that is zero steps back.
+    private func stat(_ label:String,_ value:Int,_ run:Double)->some View {
         VStack(alignment:.leading,spacing:1) {
-            Text(status.partial ? "—":String(value)).clockType(30,value>0 && !status.partial ? color:WorkInk.gray,.semibold,minimum:0.6)
-                .workReading(status.partial ? nil:value).frame(height:34)
-            Text(label).workType(12,WorkInk.gray)
+            Group {
+                if status.partial {Text("—").cardText(.figure,WorkInk.gray)}
+                else {CardNumber(run:run,value:Double(value),role:.figure,color:value>0 ? WorkInk.white:WorkInk.gray) {String(Int($0.rounded()))}}
+            }.frame(height:34)
+            Text(label).cardText(.note,WorkInk.gray)
         }.frame(maxWidth:.infinity,alignment:.leading).accessibilityElement(children:.combine)
     }
 }

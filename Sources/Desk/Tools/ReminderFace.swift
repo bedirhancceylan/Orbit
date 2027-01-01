@@ -16,11 +16,16 @@ struct ReminderFace: View {
     var example = false
     var loading = false
     var question: ReminderQuestion?
+    /// Knows whether the text that leaves the stage is a reminder that was just finished.
+    var leave = ReminderLeave()
     @Binding var chosen: String?
     @Binding var byPriority: Bool
     @Binding var notice: WorkNotice?
     let act: (Command) -> Void
     @AccessibilityFocusState private var spoken: Bool
+    @Environment(\.workStill) private var still
+    /// The eye follows a click. What a key did is there at once.
+    private var calm: Bool { still || NSApp?.currentEvent?.type == .keyDown }
 
     var body: some View {
         switch phase {
@@ -33,19 +38,26 @@ struct ReminderFace: View {
 
     // MARK: The list
 
+    /// The reminders come with a click on the card, the next one first and then the others as a wave.
     private func list(_ stage: ReminderStage) -> some View {
-        let layout = ReminderLayout(count: items.count)
-        return VStack(alignment: .leading, spacing: 0) {
-            header
-            stageText(stage).frame(height: layout.stage).padding(.vertical, ReminderLayout.gap)
-            // A second click on the same place must not meet the next question.
-            buttons(stage.item).frame(height: ReminderLayout.button).allowsHitTesting(!loading)
-            if layout.rows > 0 {
-                Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 6).padding(.bottom, 7).accessibilityHidden(true)
-                WorkRows(items: stage.rows, height: ReminderLayout.row, visible: layout.rows) { row($0) }.disabled(question != nil)
+        let layout = ReminderLayout(count: items.count), places = stage.rows.map(\.id)
+        return Arriving(ready: true) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                stageText(stage).frame(height: layout.stage).workPart(run, 0, of: 5).padding(.vertical, ReminderLayout.gap)
+                // A second click on the same place must not meet the next question.
+                buttons(stage.item).frame(height: ReminderLayout.button).workPart(run, 1, of: 5).allowsHitTesting(!loading)
+                if layout.rows > 0 {
+                    Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 6).padding(.bottom, 7).accessibilityHidden(true)
+                    WorkRows(items: stage.rows, height: ReminderLayout.row, visible: layout.rows) { item in
+                        row(item).workPart(run, 2 + (places.firstIndex(of: item.id) ?? 0), of: 5)
+                    }.disabled(question != nil)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // The rows make room for one that comes back and close up behind one that goes to the stage.
+            .animation(CardLook.travel(reduced: calm), value: places)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onChange(of: chosen) { _, _ in spoken = true }
         .onChange(of: question?.id) { _, _ in spoken = true }
     }
@@ -81,11 +93,12 @@ struct ReminderFace: View {
     private func stageText(_ stage: ReminderStage) -> some View {
         let words = question.map { ReminderWords($0, now: now) } ?? ReminderWords(stage, byPriority: byPriority, now: now)
         let key = question?.id.uuidString ?? stage.item.id
+        let change: Animation? = leave.recent && !calm ? .linear(duration: ReminderPassage.length) : CardLook.motion(.change, reduced: calm)
         return ZStack(alignment: .leading) {
-            ReminderText(words: words).id(key).transition(.opacity)
+            ReminderText(words: words).frame(maxWidth: .infinity, alignment: .leading).id(key).transition(ReminderPassage(leave: leave, key: key))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(Rectangle()).workChange(key).help(help(stage.item))
+        .contentShape(Rectangle()).animation(change, value: key).help(help(stage.item))
         .accessibilityElement(children: .ignore).accessibilityLabel(words.spoken).accessibilityFocused($spoken)
     }
 
@@ -134,8 +147,10 @@ struct ReminderFace: View {
     // MARK: Without a list
 
     private var empty: some View {
-        WorkIntro(art: .symbol("checkmark.circle", WorkInk.mint), title: orbitText("Açık anımsatıcı yok", "No open reminders"), text: "", style: .answer,
-                  menu: [WorkCommand(orbitText("Yenile", "Refresh"), "arrow.clockwise", enabled: !loading) { act(.refresh) }, hide])
+        Arriving(ready: true) { run in
+            WorkIntro(art: .symbol("checkmark.circle", WorkInk.mint), title: orbitText("Açık anımsatıcı yok", "No open reminders"), text: "", style: .answer,
+                      menu: [WorkCommand(orbitText("Yenile", "Refresh"), "arrow.clockwise", enabled: !loading) { act(.refresh) }, hide]).workPart(run, 0, of: 1)
+        }
     }
     private var unreadable: some View {
         WorkIntro(art: .symbol("exclamationmark.triangle", WorkInk.ember), title: orbitText("Liste okunamadı", "Couldn’t read the list"),
@@ -163,6 +178,59 @@ struct ReminderFace: View {
     }
 }
 
+/// Remembers which question was saved as finished. The list is read again right after it, so the card cannot tell it from
+/// its own values any more while the text still leaves.
+final class ReminderLeave {
+    private(set) var key: String?
+    /// A clock that nobody can set.
+    private var moment = -Double.infinity
+    func finish(_ question: ReminderQuestion) {
+        key = question.id.uuidString
+        moment = ProcessInfo.processInfo.systemUptime
+    }
+    /// The next text waits for the one that leaves with its check.
+    var recent: Bool { ProcessInfo.processInfo.systemUptime - moment < ReminderPassage.length }
+}
+
+/// One text of the stage follows another. A reminder that was just finished draws its check, leaves with it and then lets
+/// the next one in.
+struct ReminderPassage: Transition {
+    /// For a finished one. The others take the time of every change.
+    nonisolated static let length = 0.6
+    let leave: ReminderLeave
+    /// Of the text that this one moves. Only the question that was saved draws a check.
+    let key: String
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(ReminderMove(value: phase.value, finished: phase == .didDisappear ? leave.key == key : leave.recent))
+    }
+}
+
+/// `value` is below zero before a text comes and above it after the text has left.
+struct ReminderMove: ViewModifier, Animatable {
+    var value: Double
+    let finished: Bool
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+    /// How much of the text and of the check is there. The check is complete before the text begins to go.
+    nonisolated static func parts(_ value: Double, finished: Bool) -> (text: Double, check: Double) {
+        func share(_ part: Double) -> Double { min(1, max(0, part)) }
+        guard finished else { return (share(1 - abs(value)), 0) }
+        return value < 0 ? (share(1 + value * 2.5), 0) : (share((0.8 - value) / 0.3), share(value / 0.4))
+    }
+    func body(content: Content) -> some View {
+        let parts = Self.parts(value, finished: finished), way: CGFloat = value < 0 ? 8 : -8
+        content.offset(y: way * CGFloat(1 - parts.text)).opacity(parts.text)
+            .overlay(alignment: .topTrailing) {
+                if parts.check > 0 {
+                    CheckMark().trim(from: 0, to: parts.check).stroke(WorkInk.mint, style: .init(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                        .frame(width: 30, height: 23).padding(.top, 20).padding(.trailing, 8).opacity(parts.text).accessibilityHidden(true)
+                }
+            }
+    }
+}
+
 /// The texts of the stage: what it is, when it is due, and its title. Without a
 /// date the title is the large line.
 private struct ReminderText: View {
@@ -176,12 +244,12 @@ private struct ReminderText: View {
             if let value = words.value {
                 HStack(spacing: 8) {
                     if words.arrow { Image(systemName: "arrow.right").font(.system(size: 20, weight: .semibold)).foregroundStyle(WorkInk.gray) }
-                    Text(verbatim: value).clockType(28, WorkInk.white, .semibold, minimum: 1)
+                    Text(verbatim: value).cardText(.figure, WorkInk.white, minimum: 1)
                 }.frame(height: 34)
                 Text(verbatim: words.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(WorkInk.white)
                     .lineLimit(2).multilineTextAlignment(.leading).padding(.top, 2)
             } else {
-                Text(verbatim: words.title).font(.system(size: 28, weight: .semibold)).tracking(-1).foregroundStyle(WorkInk.white)
+                Text(verbatim: words.title).font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).foregroundStyle(WorkInk.white)
                     .lineLimit(2).multilineTextAlignment(.leading).padding(.top, 2)
             }
         }
@@ -236,6 +304,6 @@ private struct ReminderButton: View {
             .background(main ? WorkInk.ice : over ? WorkInk.track : WorkInk.plate, in: Capsule()).contentShape(Capsule())
             .animation(still || reduced ? nil : .easeOut(duration: 0.12), value: over)
         }
-        .buttonStyle(ClockPressure()).accessibilityLabel(title).help(title).onHover { over = $0 }
+        .buttonStyle(CardPress()).accessibilityLabel(title).help(title).onHover { over = $0 }
     }
 }

@@ -111,7 +111,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
         /// From the top of the plot to its floor.
         func fade(_ curve: NetworkTraceShape.Curve) -> [CGColor] {
             let color = color(curve)
-            return NetworkForm.fill(mirrored: mirrored).map { color.withAlphaComponent(CGFloat($0) * color.alphaComponent).cgColor }
+            return NetworkForm.fill.map { color.withAlphaComponent(CGFloat($0) * color.alphaComponent).cgColor }
         }
     }
     let frame: NetworkTrafficFrame
@@ -170,9 +170,7 @@ struct NetworkTraceLayers: NSViewRepresentable {
             line.path = rule.path.cgPath
             line.fillColor = nil
             line.strokeColor = look.ink.withAlphaComponent(rule.opacity).cgColor
-            line.lineWidth = rule.width
-            line.lineCap = rule.round ? .round : .butt
-            line.lineDashPattern = rule.dash.isEmpty ? nil : rule.dash.map { NSNumber(value: Double($0)) }
+            line.lineWidth = 1
             return line
         }
         // The line may be as wide as it is at both ends, nothing else leaves the plot.

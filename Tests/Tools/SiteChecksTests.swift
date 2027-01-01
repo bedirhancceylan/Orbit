@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -96,6 +97,61 @@ final class SiteChecksTests: XCTestCase {
         XCTAssertEqual(list.step(from: 20, by: 1), 23)
         XCTAssertEqual(SiteChecks.slot(at: -4), 0)
         XCTAssertEqual(SiteChecks.slot(at: 287), 23)
+    }
+
+    /// Every bar keeps its name while the chart moves on, so it travels and the newest one grows.
+    func testAnotherCheckMovesEveryBarOnePlace() {
+        var history = DevSiteHistory()
+        for minute in [0.0, 1, 4] { history.record(sample(200, 90, minute: minute), period: 1) }
+        let old = SiteChecks(history).places
+        history.record(sample(200, 110, minute: 5), period: 1)
+        let new = SiteChecks(history).places
+        XCTAssertEqual(old.count, SiteChecks.slots)
+        XCTAssertEqual(Set(new.map(\.id)).count, SiteChecks.slots)
+        XCTAssertEqual(new.map(\.slot), Array(0..<SiteChecks.slots))
+        XCTAssertEqual(new.dropLast().map(\.id), old.dropFirst().map(\.id))
+        XCTAssertEqual(new.last?.id, .check(stamp + 300))
+        XCTAssertEqual(SiteChecks(DevSiteHistory()).places.first?.id, .before(SiteChecks.slots))
+    }
+
+    func testOnlyASiteThatFailedBeforeComesBack() {
+        let bad = sample(503), good = sample(200, 90, minute: 1), offline = sample(nil, nil, .offline, minute: 1)
+        XCTAssertTrue(checks([bad, good]).recovered)
+        XCTAssertTrue(checks([bad, offline, sample(200, 90, minute: 2)]).recovered, "A check that this Mac could not send says nothing")
+        XCTAssertFalse(checks([bad, good, sample(200, 90, minute: 2)]).recovered)
+        XCTAssertFalse(checks([bad, offline]).recovered)
+        XCTAssertFalse(checks([good]).recovered)
+        XCTAssertFalse(checks([]).recovered)
+    }
+
+    func testTheLargestTextIsTheTimeWithItsUnit() {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        OrbitLanguage.english = true
+        for (time, value, digits, unit) in [(120, 120.0, 0, "ms"), (999, 999, 0, "ms"), (1000, 1, 0, "s"), (1240, 1.2, 1, "s")] {
+            let figure = SiteAnswer.figure(time)
+            XCTAssertEqual(figure.value, value)
+            XCTAssertEqual(figure.digits, digits)
+            XCTAssertEqual(figure.unit, unit)
+        }
+    }
+
+    @MainActor func testTheCardKeepsItsDistanceToTheEdge() throws {
+        let saved = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = saved }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let face = SiteFace(address: "https://example.org/", history: CardSamples.source(.uptime, now: stamp).history, period: 5, example: true, now: stamp, refresh: {}, stop: {})
+            let size = WidgetSize.square.size
+            let card = face.frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height).padding(WidgetSize.inset)
+                .background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
+            let ink = try CardMotionTests.ink(card, size), inset = CardLook.inset
+            XCTAssertEqual(ink.minX, inset, accuracy: 2, "left \(english)")
+            XCTAssertEqual(size.width - ink.maxX, inset, accuracy: 2, "right \(english)")
+            XCTAssertEqual(size.height - ink.maxY, inset, accuracy: 3, "bottom \(english)")
+            // The plates of the buttons are the highest part. They are nearly as dark as the ground.
+            XCTAssertGreaterThanOrEqual(ink.minY, inset - 1, "top \(english)")
+        }
     }
 
     func testTheExampleShowsWhatItsSpeechSays() throws {

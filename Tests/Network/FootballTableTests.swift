@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Desk
 
@@ -48,6 +49,32 @@ final class FootballTableTests: XCTestCase {
         XCTAssertEqual(FootballTable.matchday([match("a", 1), match("b", 2)]), 15)
         XCTAssertNil(FootballTable.matchday([match("a", 1), match("b", 2, day: 16)]))
         XCTAssertNil(FootballTable.matchday([match("a", 1, day: nil)]))
+    }
+
+    func testAnotherPageComesFromTheSideOfItsWay() {
+        XCTAssertEqual([PageWay.side(from: 0, to: 1, of: 3), PageWay.side(from: 1, to: 2, of: 3), PageWay.side(from: 2, to: 0, of: 3)], [1, 1, 1])
+        XCTAssertEqual([PageWay.side(from: 2, to: 1, of: 3), PageWay.side(from: 1, to: 0, of: 3), PageWay.side(from: 0, to: 2, of: 3)], [-1, -1, -1])
+        // With two pages the arrow always goes on.
+        XCTAssertEqual([PageWay.side(from: 0, to: 1, of: 2), PageWay.side(from: 1, to: 0, of: 2)], [1, 1])
+    }
+
+    @MainActor func testTheCardKeepsItsDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let size = WidgetSize.square.size, room = WidgetSize.square.content, inset = CardLook.inset, now = MatchExamples.now
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            let face = FootballFace(matches: MatchExamples.matches, code: "bl1", league: "Bundesliga", now: now, read: now, clock: MatchExamples.clock(),
+                                    age: { WorkAge(limit: $0, example: true) }, choosing: .constant(false), refresh: {}) { EmptyView() }
+            let card = face.frame(width: room.width, height: room.height).padding(WidgetSize.inset).background(InkColor.hex(CardLook.ground))
+                .environment(\.colorScheme, .dark)
+            let ink = try CardMotionTests.ink(card, size)
+            XCTAssertEqual(ink.minX, inset, accuracy: 2, "left \(english)")
+            XCTAssertEqual(size.width - ink.maxX, inset, accuracy: 2, "right \(english)")
+            // The plate of the button is the highest part. It is nearly as dark as the ground.
+            XCTAssertGreaterThanOrEqual(ink.minY, inset - 1, "top \(english)")
+            XCTAssertLessThanOrEqual(ink.maxY, size.height - inset + 2, "bottom \(english)")
+        }
     }
 
     func testStoredLeagueAndItsName() {

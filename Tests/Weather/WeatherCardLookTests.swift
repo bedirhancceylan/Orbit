@@ -30,6 +30,54 @@ import XCTest
         }
     }
 
+    func testTheAirCardKeepsTheSameDistance() throws {
+        for page in AirPage.allCases {
+            let card = ForecastSheet(place: "Ankara", age: WorkAge(date: .now), sources: PlaceSource.links(.weather)) {
+                ForecastAtmosphere(model: ForecastExamples.air, live: true, page: .constant(page))
+            }
+            let box = try CardInk.bounds(card, WidgetSize.square.size)
+            XCTAssertEqual(box.minX, CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertEqual(box.minY, CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertEqual(box.maxX, WidgetSize.width - CardLook.inset, accuracy: 1.5, page.rawValue)
+            XCTAssertTrue((298.5...304).contains(box.maxY), "\(page) \(box.maxY)")
+        }
+    }
+
+    /// On the light finish every part of the picture still stands out from the white card.
+    func testTheSkyIsSeenOnALightCard() {
+        func light(_ hex: Int) -> Double {
+            func part(_ shift: Int) -> Double {
+                let value = Double(hex >> shift & 255) / 255
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let red = part(16) * 0.2126, green = part(8) * 0.7152, blue = part(0) * 0.0722
+            return red + green + blue
+        }
+        for code in Self.codes {
+            for night in [false, true] {
+                let parts = SkyScene(code, night: night, light: true).parts
+                XCTAssertEqual(parts.count, SkyScene(code, night: night).parts.count)
+                for part in parts { XCTAssertGreaterThan(1.05 / (light(part.tint) + 0.05), 1.8, String(part.tint, radix: 16)) }
+            }
+        }
+    }
+
+    func testTheRainCardKeepsTheSameDistance() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let hours = (10...20).map { "\($0):00" }, wet: [Double?] = [1.2, 2.1, 3.2, 1.8, 1.1, 0.5, 0, 0, 0.4, 1.4, 62]
+        for choice in [OrbitLanguageChoice.turkish, .english] {
+            OrbitLanguage.snapshot = OrbitFormat(choice: choice)
+            for values in [wet, Array(repeating: 0, count: 11)] {
+                let box = try CardInk.bounds(InkSurface(state: .rain(hours, values, selected: 0, calm: RainCalm.hour(values))))
+                XCTAssertEqual(box.minX, CardLook.inset, accuracy: 1.5)
+                XCTAssertEqual(box.minY, CardLook.inset, accuracy: 1.5)
+                XCTAssertEqual(box.maxX, WidgetSize.width - CardLook.inset, accuracy: 1.5)
+                XCTAssertTrue((146.5...152).contains(box.maxY), "\(box.maxY)")
+            }
+        }
+    }
+
     func testTheSkyFollowsTheCodesOfTheForecast() {
         let kinds: [(ClosedRange<Int>, SkyScene.Kind)] = [(0...0, .clear), (1...2, .few), (3...3, .cloudy), (45...45, .fog), (51...67, .rain), (71...77, .snow),
                                                           (80...82, .rain), (85...86, .snow), (95...99, .storm)]
@@ -109,6 +157,20 @@ import XCTest
             XCTAssertEqual(sheet.timeOffset, 0)
             XCTAssertTrue(try XCTUnwrap(sheet.sublayers?.first) === plates[0], "An uncovered card builds nothing anew")
         }
+    }
+
+    /// The menu offers to stop a card only while something on it goes on moving, and then also the way back.
+    func testTheMotionOfACardCanBePaused() {
+        let tile = Tile(PanelID.weather.record())
+        XCTAssertFalse(tile.canPauseMotion, "Nothing moves before there is a forecast")
+        tile.motionAvailable = true
+        XCTAssertTrue(tile.canPauseMotion)
+        tile.motionPaused = true
+        tile.motionAvailable = false
+        XCTAssertTrue(tile.canPauseMotion)
+        XCTAssertTrue(Tile(Record(kind: .speedTest)).canPauseMotion)
+        XCTAssertFalse(Tile(Record(kind: .calculator)).canPauseMotion)
+        XCTAssertFalse(Tile(Record(kind: .speedTest), preview: true).canPauseMotion)
     }
 
     /// A line that overshoots would show a temperature that nobody forecast.

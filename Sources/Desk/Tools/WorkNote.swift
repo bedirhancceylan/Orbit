@@ -10,6 +10,7 @@ struct WorkNote: View {
     @State private var keys = WorkPadKeys()
     @State private var over = false
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.workStill) private var still
 
     private var notes: [String] {
         let list = tile.workItems
@@ -41,7 +42,7 @@ struct WorkNote: View {
                 if editing {
                     let count = values[index].count
                     Text(OrbitFormat.current.number(Double(count), grouping: true) + orbitText(" karakter", count == 1 ? " character" : " characters"))
-                        .workType(12, WorkInk.gray).monospacedDigit()
+                        .cardText(.note, WorkInk.gray)
                 } else if values.count > 1 {
                     next(values, index)
                 }
@@ -68,10 +69,17 @@ struct WorkNote: View {
         return Button { show(target) } label: {
             HStack(spacing: 4) {
                 Text(verbatim: "\(index + 1) / \(values.count)").monospacedDigit().fixedSize().padding(.trailing, 4)
-                Text(verbatim: title).lineLimit(1).truncationMode(.tail)
+                ZStack(alignment: .leading) {
+                    // The name of the next note comes in from its side. The last one leaves no picture of a private line.
+                    Text(verbatim: title).lineLimit(1).truncationMode(.tail).id(target)
+                        .transition(.asymmetric(insertion: .offset(x: 12).combined(with: .opacity), removal: .identity))
+                }
                 Image(systemName: "arrow.right")
-            }.font(.system(size: 12, weight: .semibold)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
+            }.font(.system(size: 12, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
                 .frame(height: 32).contentShape(Rectangle())
+                // A key answers at once.
+                .animation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: still), value: index)
+                .animation(CardLook.motion(.press, reduced: still), value: over)
         }
         .buttonStyle(ClockPressure()).onHover { over = $0 }.help(title)
         .accessibilityLabel(orbitText("Sonraki not, ", "Next note, ") + title)

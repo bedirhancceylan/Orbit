@@ -17,6 +17,7 @@ struct ShortcutTile: View {
     @State private var confirmed = [String: UUID]()
     @State private var overSpare = false
     @FocusState private var focus: String?
+    @Environment(\.workStill) private var still
 
     /// The states are given only for the pictures of them.
     init(tile: Tile, run: WorkShortcutRun = .init(), typing: Bool = false, draft: String = "", refused: String? = nil, notice: WorkNotice? = nil) {
@@ -92,21 +93,26 @@ struct ShortcutTile: View {
 
     private func grid(_ names: [String]) -> some View {
         let plan = WorkSceneGrid(names.count), idle = run.running == nil
-        return ZStack(alignment: .topLeading) {
-            ForEach(Array(names.prefix(plan.count).enumerated()), id: \.element) { index, name in
-                let place = plan.frame(index)
-                scene(name, plan)
-                    .disabled(!idle && run.running != name)
-                    .opacity(run.asked != nil && run.asked != name ? 0.42 : 1)
-                    .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
-            }
-            if let place = plan.spare {
-                spare(plan).disabled(!idle).opacity(run.asked != nil ? 0.42 : 1)
-                    .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+        // The tiles arrive once, one after the other. Later a new one comes and the others make room for it.
+        return Arriving(ready: true) { part in
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(names.prefix(plan.count).enumerated()), id: \.element) { index, name in
+                    let place = plan.frame(index)
+                    scene(name, plan)
+                        .disabled(!idle && run.running != name)
+                        .opacity(run.asked != nil && run.asked != name ? 0.42 : 1)
+                        .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+                        .workPart(part, index, of: plan.count).transition(.opacity)
+                }
+                if let place = plan.spare {
+                    spare(plan).disabled(!idle).opacity(run.asked != nil ? 0.42 : 1)
+                        .frame(width: place.width, height: place.height).offset(x: place.minX, y: place.minY)
+                        .workPart(part, plan.count, of: plan.count).transition(.opacity)
+                }
             }
         }
         .frame(width: WorkSceneGrid.room.width, height: WorkSceneGrid.room.height, alignment: .topLeading)
-        .disabled(typing).workChange(names).workChange(run)
+        .disabled(typing).animation(CardLook.travel(reduced: still), value: names).workChange(run)
         .onMoveCommand { way in
             guard let name = focus, let index = names.firstIndex(of: name) else { return }
             let step: WorkSceneGrid.Way = way == .left ? .left : way == .right ? .right : way == .up ? .up : .down
@@ -242,7 +248,7 @@ private struct WorkScene: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: plan.radius, style: .continuous)
         Button(action: action) {
-            content.background(glyph.tint.color.opacity(over ? 0.20 : 0.14), in: shape)
+            content.background(over ? WorkInk.track : WorkInk.plate, in: shape)
                 .overlay { shape.strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ringed ? 1 : 0) }
                 .contentShape(shape).animation(still ? nil : .easeOut(duration: 0.12), value: over)
         }
@@ -278,13 +284,15 @@ private struct WorkScene: View {
         ZStack {
             if running {
                 ProgressView().controlSize(.small).transition(.opacity)
+            } else if answer == true {
+                WorkCheck(side: size).transition(.opacity)
             } else {
                 Image(systemName: symbol).font(.system(size: size, weight: size > 20 ? .medium : .semibold)).foregroundStyle(ink).id(symbol).transition(.opacity)
             }
         }
     }
-    private var symbol: String { answer == true ? "checkmark.circle.fill" : answer == false ? "exclamationmark.circle.fill" : glyph.symbol }
-    private var ink: Color { answer == true ? WorkInk.mint : answer == false ? WorkInk.ember : glyph.tint.color }
+    private var symbol: String { answer == false ? "exclamationmark.circle.fill" : glyph.symbol }
+    private var ink: Color { answer == false ? WorkInk.ember : glyph.tint.color }
     private var state: String {
         if running { return orbitText("Çalışıyor", "Running") }
         guard let answer else { return "" }

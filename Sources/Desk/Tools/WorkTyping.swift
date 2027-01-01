@@ -14,7 +14,7 @@ struct WorkTypingField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(WorkInk.white)
+            TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(WorkInk.white)
                 .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onAppear {
                     DeskPanel.askForKeys()
                     focused = true
@@ -26,8 +26,8 @@ struct WorkTypingField: View {
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)
-        .background(WorkInk.plate, in: Capsule())
-        .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
+        .workPlate()
+        .overlay { CardLook.corner(WidgetSize.buttonHeight).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         .widgetInput().textEntry()
     }
 }
@@ -56,7 +56,7 @@ struct WorkTypingHint: View {
     var body: some View {
         Text(verbatim: text).font(.system(size: 13, weight: .medium)).foregroundStyle(failed ? WorkInk.ember : WorkInk.gray)
             .lineLimit(2).multilineTextAlignment(.leading).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .background(WorkInk.plate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .workPlate(height: 36)
     }
 }
 
@@ -77,6 +77,9 @@ struct WorkTypingIntro: View {
     @Binding var notice: WorkNotice?
     let submit: () -> Void
     let cancel: () -> Void
+    /// The picture has drawn itself. It does not do so again on the way to the field and back.
+    @State private var met = false
+    @Environment(\.cardIsLive) private var live
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -92,10 +95,11 @@ struct WorkTypingIntro: View {
                     WorkNoticeLine(notice: notice) { self.notice = nil }.frame(height: 32).id(notice.id).transition(.opacity)
                 }
             }
-        }.workChange(typing).workChange(notice?.id)
+        }.environment(\.cardIsLive, live && !met).workChange(typing).workChange(notice?.id)
     }
     private func open() {
         notice = nil
+        met = true
         typing = true
     }
 }

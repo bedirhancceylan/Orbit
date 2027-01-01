@@ -168,10 +168,12 @@ enum ClockInk {
         })
     }
     // One accent for every card. What is good and what can be pressed do not compete in two greens.
-    static let black=ink(CardLook.ground,0xffffff),white=ink(CardLook.text,0x151920),gray=ink(CardLook.quiet,0x505969)
-    static let plate=ink(CardLook.raised,0xebedf1),track=ink(CardLook.active,0xc6cad2),mint=ink(CardLook.accent,0x096b58)
-    static let ember=ink(CardLook.critical,0xbd431f),gold=ink(CardLook.caution,0x996010),ice=ink(CardLook.accent,0x096b58)
+    static let black=ink(CardLook.ground,CardLook.Light.onAccent),white=ink(CardLook.text,CardLook.Light.text),gray=ink(CardLook.quiet,CardLook.Light.quiet)
+    static let plate=ink(CardLook.raised,CardLook.Light.raised),track=ink(CardLook.active,CardLook.Light.active),mint=ink(CardLook.accent,CardLook.Light.accent)
+    static let ember=ink(CardLook.critical,CardLook.Light.critical),gold=ink(CardLook.caution,CardLook.Light.caution),ice=ink(CardLook.accent,CardLook.Light.accent)
     static let violet=ink(0xc0a8ff,0x6b42b9),lime=ink(0xc3ef78,0x486d09),pink=ink(0xff96be,0xb23a70)
+    /// Details and footers, one step behind the gray of a label.
+    static let faint=ink(CardLook.faint,CardLook.Light.faint)
     static func percent(_ value:Double)->String {
         let tenths=min(999,Int((min(1,max(0,value))*1000).rounded()))
         return OrbitFormat.current.percent(Double(tenths)/10,digits:1)
@@ -200,20 +202,21 @@ enum ClockSpot:Hashable {
     }
 }
 
+/// The press of every clock and tool card, the same as `CardPress`. What cannot be pressed now is dim.
 struct ClockPressure:ButtonStyle {
     @Environment(\.accessibilityReduceMotion) var reduced
     @Environment(\.isEnabled) var enabled
     func makeBody(configuration:Configuration)->some View {
-        configuration.label.opacity(!enabled ? 0.42:configuration.isPressed ? 0.74:1)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.94:1)
-            .animation(reduced ? nil:.easeOut(duration:0.09),value:configuration.isPressed)
+        configuration.label.opacity(!enabled ? 0.42:configuration.isPressed && reduced ? 0.74:1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97:1)
+            .animation(CardLook.motion(.press,reduced:reduced),value:configuration.isPressed)
     }
 }
 
 extension View {
     func clockType(_ size:CGFloat,_ color:Color=ClockInk.white,_ weight:Font.Weight = .semibold,
                    minimum:CGFloat=0.73)->some View {
-        font(.system(size:size,weight:weight)).tracking(size>26 ? -size*0.036:0)
+        font(.system(size:size,weight:CardLook.weight(weight,at:size))).tracking(size>26 ? -size*0.02:0)
             .monospacedDigit().lineLimit(1).minimumScaleFactor(minimum).foregroundStyle(color)
     }
     func clockPanel(width:CGFloat=272)->some View {

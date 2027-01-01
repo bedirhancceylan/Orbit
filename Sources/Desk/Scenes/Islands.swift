@@ -15,6 +15,96 @@ struct IslandPose: Equatable {
     var gliding = false
     var sky = CottageSky.clear
     var night = false
+    var lean = SceneLean()
+}
+
+/// How far a scene leans towards the pointer, from -1 to 1 on both axes.
+struct SceneLean: Equatable {
+    /// The turn and the tip at the edge of the card, in radians. A larger tip would leave the picture at the bottom.
+    static let turn = 0.16, tip = 0.03
+    var x = 0.0, y = 0.0
+
+    init() {}
+    /// From the middle of the card, in twenty steps to each side. A hand that almost rests draws nothing.
+    init(_ point: CGPoint, in room: CGSize) {
+        func share(_ place: CGFloat, _ length: CGFloat) -> Double {
+            guard length > 0, place.isFinite else { return 0 }
+            return (min(1, max(-1, Double(place / length) * 2 - 1)) * 20).rounded() / 20
+        }
+        x = share(point.x, room.width)
+        y = share(point.y, room.height)
+    }
+}
+
+/// The order in which the parts of a scene come: what lies at the bottom first, then from the back to the front.
+enum SceneBuild {
+    /// From below to the place, in units of the scene.
+    static let rise = 0.35
+    static func order(_ places: [(y: Double, z: Double)]) -> [Int] {
+        func depth(_ place: (y: Double, z: Double)) -> Double { place.y < 0.05 ? -100 + place.y : place.z }
+        return places.indices.sorted { a, b in
+            let first = depth(places[a]), second = depth(places[b])
+            return first == second ? a < b : first < second
+        }
+    }
+
+    /// Lets every part rise into its place once. The model itself stands at the end already, so nothing is missing on a
+    /// Mac that plays nothing.
+    static func play(_ parts: [SCNNode]) {
+        for (index, number) in order(parts.map { (y: Double($0.position.y), z: Double($0.position.z)) }).enumerated() {
+            let part = parts[number], place = part.position
+            let fade = CABasicAnimation(keyPath: "opacity"), way = CABasicAnimation(keyPath: "position")
+            fade.fromValue = 0
+            fade.toValue = part.opacity
+            way.fromValue = NSValue(scnVector3: SCNVector3(place.x, place.y - CGFloat(rise), place.z))
+            way.toValue = NSValue(scnVector3: place)
+            for motion in [fade, way] {
+                motion.duration = CardLook.Pace.arrive.rawValue
+                motion.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+                let play = SCNAnimation(caAnimation: motion)
+                play.startDelay = CardLook.wave(index, of: parts.count)
+                play.fillsBackward = true
+                part.addAnimation(play, forKey: "arrive." + (motion.keyPath ?? ""))
+            }
+        }
+    }
+}
+
+/// Holds a new scene back until its first picture is drawn. Building that one takes a moment, and the parts would have
+/// arrived before anybody sees them.
+@MainActor final class SceneCurtain: NSObject, SCNSceneRendererDelegate {
+    private let scene: SCNScene
+    private let open: @MainActor () -> Void
+    private weak var view: SCNView?
+    private var closed = true
+
+    init(_ scene: SCNScene, in view: SCNView, open: @escaping @MainActor () -> Void) {
+        self.scene = scene
+        self.view = view
+        self.open = open
+        super.init()
+        scene.rootNode.opacity = 0
+        view.delegate = self
+        // A scene never stays away, even where no picture is reported.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.lift()
+        }
+    }
+    nonisolated func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        Task { @MainActor [weak self] in self?.lift() }
+    }
+    private func lift() {
+        guard closed else { return }
+        closed = false
+        view?.delegate = nil
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        scene.rootNode.opacity = 1
+        open()
+        SCNTransaction.commit()
+        view?.needsDisplay = true
+    }
 }
 
 /// Where a scene is seen from. The scale is half the height of the view in
@@ -47,12 +137,16 @@ final class IslandModel {
     private let night = NSColor(srgbRed: 0.09, green: 0.12, blue: 0.23, alpha: 1)
     private let pine = NSColor(srgbRed: 0.10, green: 0.48, blue: 0.38, alpha: 1)
     private var upper: SCNNode?, lower: SCNNode?, stream: SCNNode?, lid: SCNNode?, window: SCNNode?
+    /// What is turned over stands on its base: the side that it shows, its tilt and the glass itself.
+    private let side = SCNNode(), tilt = SCNNode(), glass = SCNNode()
+    private var edges: [SCNNode] = []
     /// The sun or the moon. Only the cottage has one.
     private(set) var ball: SCNNode?
     private(set) var cloud: SCNNode?
     private let vapor = SCNMaterial()
     private let sunlight = SCNLight()
     private let ambient = SCNLight()
+    private var curtain: SceneCurtain?
 
     init(kind: Kind, tint: NSColor, light: Bool = false) {
         self.kind = kind
@@ -125,14 +219,19 @@ final class IslandModel {
     private func hourglass() {
         put(SCNCylinder(radius: 1.40, height: 0.28), night, 0, -0.14, 0)
         put(SCNTorus(ringRadius: 1.34, pipeRadius: 0.028), bronze, 0, 0, 0)
+        base.addChildNode(side)
+        side.addChildNode(tilt)
+        tilt.addChildNode(glass)
+        side.position.y = CGFloat(GlassTurn.middle)
+        glass.pivot = SCNMatrix4MakeTranslation(0, CGFloat(GlassTurn.middle), 0)
         for s: CGFloat in [-1, 1] {
-            put(SCNCylinder(radius: 1.25, height: 0.21), bronze, 0, 1.9 + s * 1.73, 0)
-            put(SCNTorus(ringRadius: 1.08, pipeRadius: 0.046), sand, 0, 1.9 + s * 1.59, 0)
-            let glass = put(SCNCone(topRadius: 1, bottomRadius: 0.07, height: 1.63), glassInk, 0, 1.9 + s * 0.81, 0, shine: 0.55)
-            glass.eulerAngles.z = s > 0 ? 0 : .pi
-            glass.castsShadow = false
-            glass.renderingOrder = 2
-            let material = glass.geometry?.firstMaterial
+            put(SCNCylinder(radius: 1.25, height: 0.21), bronze, 0, 1.9 + s * 1.73, 0, parent: glass)
+            put(SCNTorus(ringRadius: 1.08, pipeRadius: 0.046), sand, 0, 1.9 + s * 1.59, 0, parent: glass)
+            let bulb = put(SCNCone(topRadius: 1, bottomRadius: 0.07, height: 1.63), glassInk, 0, 1.9 + s * 0.81, 0, shine: 0.55, parent: glass)
+            bulb.eulerAngles.z = s > 0 ? 0 : .pi
+            bulb.castsShadow = false
+            bulb.renderingOrder = 2
+            let material = bulb.geometry?.firstMaterial
             material?.lightingModel = .phong
             material?.transparency = 0.07
             material?.writesToDepthBuffer = false
@@ -140,11 +239,11 @@ final class IslandModel {
         }
         for n in 0..<3 {
             let a = CGFloat(n) * 2 * .pi / 3
-            put(SCNCylinder(radius: 0.062, height: 3.5), bronze, 1.13 * sin(a), 1.9, -1.13 * cos(a))
+            put(SCNCylinder(radius: 0.062, height: 3.5), bronze, 1.13 * sin(a), 1.9, -1.13 * cos(a), parent: glass)
         }
-        upper = put(SCNCone(topRadius: 0.95, bottomRadius: 0.03, height: 1.58), sand, 0, 2.69, 0)
-        lower = put(SCNCone(topRadius: 0, bottomRadius: 0.95, height: 1.58), sand, 0, 1.11, 0)
-        stream = put(SCNCylinder(radius: 0.023, height: 1.58), sand, 0, 1.11, 0)
+        upper = put(SCNCone(topRadius: 0.95, bottomRadius: 0.03, height: 1.58), sand, 0, 2.69, 0, parent: glass)
+        lower = put(SCNCone(topRadius: 0, bottomRadius: 0.95, height: 1.58), sand, 0, 1.11, 0, parent: glass)
+        stream = put(SCNCylinder(radius: 0.023, height: 1.58), sand, 0, 1.11, 0, parent: glass)
         stream?.opacity = 0
     }
 
@@ -161,6 +260,7 @@ final class IslandModel {
             let turn = SCNNode()
             turn.eulerAngles.y = side
             scene.rootNode.addChildNode(turn)
+            edges.append(turn)
             let length = 1.63 * sqrt(1 + slope * slope)
             let line = put(SCNCylinder(radius: 0.011, height: length), glassInk, 0, 1.9 + s * 0.81, 0.535, parent: turn)
             line.eulerAngles.x = s * atan(slope)
@@ -279,27 +379,55 @@ final class IslandModel {
         let old = shown
         shown = pose
         let calm = still || old == nil
-        ease(0) { base.eulerAngles.y = CGFloat(pose.angle) }
+        // The outline of the glass does not turn, so the hourglass never tips.
+        let tip = kind == .hourglass ? 0 : pose.lean.y * SceneLean.tip
+        ease(0) { base.eulerAngles = SCNVector3(CGFloat(tip), CGFloat(pose.angle + pose.lean.x * SceneLean.turn), 0) }
+        // The pointer leans the scene in many small steps. They must not cut short what still moves by itself.
         switch kind {
-        case .hourglass: pour(pose, after: old, calm: calm)
-        case .mac: ease(calm || !pose.gliding || old?.lid == pose.lid ? 0 : 0.30, .easeInEaseOut) { lid?.eulerAngles.x = CGFloat(pose.lid) }
-        default: shine(pose, after: old, calm: calm)
+        case .hourglass: if old?.sand != pose.sand || old?.pouring != pose.pouring { pour(pose, after: old, calm: calm) }
+        case .mac:
+            if old?.lid != pose.lid { ease(calm || !pose.gliding ? 0 : 0.30, .easeInEaseOut) { lid?.eulerAngles.x = CGFloat(pose.lid) } }
+        default: if old?.night != pose.night || old?.sky != pose.sky { shine(pose, after: old, calm: calm) }
         }
         return true
+    }
+
+    /// What can arrive: everything but the camera and the lights.
+    var parts: [SCNNode] {
+        let around = scene.rootNode.childNodes.filter { $0 !== base && $0.camera == nil && $0.light == nil }
+        return around + base.childNodes
+    }
+
+    /// Lets the scene build itself once in this view.
+    @MainActor func arrive(in view: SCNView) {
+        curtain = SceneCurtain(scene, in: view) { [weak self] in
+            if let self { SceneBuild.play(self.parts) }
+        }
     }
 
     private func pour(_ pose: IslandPose, after old: IslandPose?, calm: Bool) {
         // The sand only rises after a reset. Then it returns once. Every other
         // change follows the clock and needs no movement of its own.
-        let returns = pose.sand > (old?.sand ?? pose.sand) + 0.02
-        ease(calm || !returns ? 0 : 0.35) {
+        let returns = pose.sand > (old?.sand ?? pose.sand) + 0.02, turns = !calm && GlassTurn.begins(old?.sand ?? 1, pose.sand)
+        ease(calm || turns || !returns ? 0 : 0.35) {
+            // The sand still lies below while the glass turns over.
+            if turns { turnOver() }
             let a = max(0.001, cbrt(pose.sand)), b = max(0.001, cbrt(1 - pose.sand))
             upper?.scale = SCNVector3(a, a, a)
             lower?.scale = SCNVector3(b, b, b)
             upper?.position.y = CGFloat(1.9 + a * 0.79)
             lower?.position.y = CGFloat(0.32 + b * 0.79)
         }
-        ease(calm ? 0 : 0.15) { stream?.opacity = pose.pouring ? 1 : 0 }
+        ease(calm || turns ? 0 : 0.15) { stream?.opacity = pose.pouring ? 1 : 0 }
+    }
+    private func turnOver() {
+        GlassTurn.play(side: side, tilt: tilt, glass: glass, edges: edges, angle: Double(base.eulerAngles.y))
+        for part in [upper, lower].compactMap({ $0 }) {
+            GlassTurn.keep(part, "scale", NSValue(scnVector3: part.scale))
+            GlassTurn.keep(part, "position", NSValue(scnVector3: part.position))
+        }
+        // Nothing falls on the way.
+        if let stream { GlassTurn.keep(stream, "opacity", 0) }
     }
 
     private func shine(_ pose: IslandPose, after old: IslandPose?, calm: Bool) {
@@ -337,6 +465,8 @@ struct IslandView: NSViewRepresentable {
     /// Nothing may move. Every change is drawn at once.
     let still: Bool
     var light = false
+    /// The scene comes to the desktop and builds itself. Only a new view asks for it.
+    var arrives = false
 
     func makeCoordinator() -> IslandModel { IslandModel(kind: kind, tint: NSColor(tint), light: light) }
     func makeNSView(context: Context) -> SCNView {
@@ -345,9 +475,11 @@ struct IslandView: NSViewRepresentable {
         view.pointOfView = context.coordinator.cam
         view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
-        view.preferredFramesPerSecond = 24
+        // Only for what a person starts and for the moment of a change. Between them nothing is drawn.
+        view.preferredFramesPerSecond = 60
         view.isPlaying = false
         view.rendersContinuously = false
+        if arrives { context.coordinator.arrive(in: view) }
         return view
     }
     func updateNSView(_ view: SCNView, context: Context) {
@@ -357,6 +489,21 @@ struct IslandView: NSViewRepresentable {
         view.isPlaying = false
         view.scene = nil
     }
+}
+
+/// Hands the lean to the model picture by picture, so the spring can get a new goal on its way.
+struct LeaningIsland: View, Animatable {
+    let kind: Kind
+    let tint: Color
+    var pose: IslandPose
+    let still: Bool
+    let light: Bool
+    let arrives: Bool
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(pose.lean.x, pose.lean.y) }
+        set { (pose.lean.x, pose.lean.y) = (newValue.first, newValue.second) }
+    }
+    var body: some View { IslandView(kind: kind, tint: tint, pose: pose, still: still, light: light, arrives: arrives) }
 }
 
 // Only schedule redraws. The countdown owns its deadline independently of visibility.
