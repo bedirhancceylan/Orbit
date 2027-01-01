@@ -211,9 +211,10 @@ private struct ActiveLimitsFace:View {
                 }.disabled(retry != nil)
                 if !isWeb && !waiting {
                     Button {dashboard()} label:{
-                        Label(orbitText("Tarayıcıda aç","Open in browser"),systemImage:"safari").font(.system(size:12,weight:.medium))
+                        // The button beside it holds a long name, so this one has a single word.
+                        Label(orbitText("Tarayıcı","Browser"),systemImage:"safari").font(.system(size:12,weight:.medium))
                             .padding(.horizontal,14).frame(height:35).background(.white.opacity(0.10),in:Capsule())
-                    }
+                    }.help(orbitText("Tarayıcıda aç","Open in browser")).accessibilityLabel(orbitText("Tarayıcıda aç","Open in browser"))
                 }
                 if needsTool {
                     Button(orbitText("Tekrar dene","Retry")){session.perform(session.connected ? .refresh:.connect)}.font(.caption)
