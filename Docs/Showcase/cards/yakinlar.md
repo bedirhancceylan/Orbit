@@ -6,7 +6,7 @@ Bir arkadaşınla çalışmaya başladığını paylaşmak için her seferinde m
 
 | macOS · Çalışıyorum | Windows · Yakınlar |
 | :---: | :---: |
-| <img src="../assets/next/yakinlar-mac.webp" width="365" alt="Çalışıyorum kartında izin verilen kişi sayısı ve iki arkadaşın durumu"> | <img src="../assets/next/yakinlar-windows.webp" width="365" alt="Üç temsili arkadaş durumu"> |
+| <img src="../assets/next/yakinlar-mac.webp" width="365" alt="Çalışıyorum kartında izin verilen kişi sayısı ve iki arkadaşın durumu"> | <img src="../assets/next/yakinlar-windows.webp" width="365" alt="Deniz çalışıyor, Ada molada, Mert için güncel durum yok. Paylaşım kapalı."> |
 
 *Temsili durumlar · macOS ve Windows kartları örnek verilerle çizildi.*
 
@@ -50,7 +50,7 @@ Eşleştiğinizde paylaşım ikinizde de kapalıdır. Durumunu göstermek istedi
 | Sayaç (Windows’ta Timer), Ders Odak veya Kronometre çalışıyor | **Çalışıyor** |
 | Yalnızca bir odak molası sürüyor | **Molada** |
 | Son sayaç duraklatıldı veya bitti | Güncelleme ulaştığında durum kalkar |
-| Güncel bilgi alınamıyor | Mac’te **Durum yok**, Windows’ta **Durum bilinmiyor** |
+| Güncel bilgi alınamıyor | Mac’te **Durum yok**, Windows’ta **Güncel durum yok** |
 
 Örneğin sayacı mutfakta kullanırken de **Çalışıyor** görünebilirsin. Böyle bir durumda başlamadan önce ilgili kişinin yanındaki paylaşımı kapatabilirsin. Saatler ve belirli bir tarihe kalan günleri gösteren geri sayım paylaşımı başlatmaz.
 
