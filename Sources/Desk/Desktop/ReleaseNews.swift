@@ -5,6 +5,10 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te pil, sıcaklık, işlemci, ağ, hava, müzik, çalışma, Nova ve AI limitleri kartları yeni, sade bir görünüm ve canlı geçişler kazandı | On the Mac, the battery, temperature, processor, network, weather, music, study, Nova and AI limits cards have a new calm look and lively transitions
+    Nova’da artık 2 saat 30 dakikaya kadar süre seçebiliyorsun, zaman şeridi 4 saati gösteriyor | In Nova you can now choose up to 2 hours 30 minutes, and its band shows 4 hours
+    Mac’te bir karttaki düğmeye tıkladıktan sonra yazdıkların öndeki uygulamaya gitmeye devam ediyor | On the Mac, what you type keeps going to the app in front after you click a button on a card
+    Windows’ta bütün kartlar aynı sade renkleri, yazı boylarını ve geçişleri kullanıyor | On Windows, all cards now share the same calm colours, type sizes and transitions
     Mac’te Günün akışı kartı daha sakin hareket ediyor ve işlemciyi yarı yarıya daha az yoruyor | On the Mac, the Day Progress card moves more calmly and asks about half as much of the processor
     Windows’ta güncelleme bildirimi büyürken artık zıplamıyor ve alçak ekranlarda başlığı da görünür kalıyor | On Windows, the update notice no longer jumps while it grows, and its heading stays in sight on low screens
     Mac’te klavyeyle kullanırken Geri al veya Devam et gibi bir düğme kaybolunca odak kartta kalıyor | On the Mac, the keyboard focus stays on the card when a button like Undo or Resume goes away

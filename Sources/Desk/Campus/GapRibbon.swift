@@ -51,7 +51,7 @@ struct GapRibbon:View {
     private var uptime:Double {ProcessInfo.processInfo.systemUptime}
     /// Time only runs in a session. A band that waits for its start stands still.
     private var breathes:Bool {mode == .playing && !ready}
-    /// The place where the needle stands, as a share of the two hours.
+    /// The place where the needle stands, as a share of the band.
     private var goal:Double {ready || (finished && !early) ? edge:plan.fraction(position)}
 
     var body:some View {

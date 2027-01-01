@@ -23,8 +23,10 @@ final class InkGapTests:XCTestCase {
         XCTAssertEqual(plan.slot?.end,now+90*60)
         XCTAssertEqual(plan.minutes(90),41)
         XCTAssertFalse(plan.canStart(25))
-        XCTAssertNil(GapPlan(at:now,events:[event(-1,119)]).slot)
-        XCTAssertNil(GapPlan(at:now,events:[event(1,116),event(121,150)]).slot)
+        XCTAssertEqual(GapPlan(at:now,events:[event(-1,119)]).slot?.start,now+119*60)
+        let edge=GapPlan.horizon/60
+        XCTAssertNil(GapPlan(at:now,events:[event(-1,edge-1)]).slot)
+        XCTAssertNil(GapPlan(at:now,events:[event(1,edge-4),event(edge+1,edge+30)]).slot)
     }
 
     func testDeadlineLeadBoundaryAndInactiveSources() {
@@ -36,9 +38,10 @@ final class InkGapTests:XCTestCase {
         XCTAssertEqual(missed.slot?.start,now+8*60)
         XCTAssertFalse(missed.canStart(5))
         let free=GapPlan(at:now,events:[],source:.free)
-        XCTAssertEqual(free.minutes(999),90)
+        XCTAssertEqual(free.minutes(999),150)
+        XCTAssertTrue(free.canStart(150))
         XCTAssertFalse(free.canStart(-1))
-        XCTAssertFalse(free.canStart(91))
+        XCTAssertFalse(free.canStart(151))
         for source in [GapPlan.Source.unavailable,.loading] {
             let plan=GapPlan(at:now,events:[],source:source)
             XCTAssertNil(plan.slot)
@@ -56,7 +59,7 @@ final class InkGapTests:XCTestCase {
             if let slot=plan.slot {
                 XCTAssertGreaterThanOrEqual(slot.start,now)
                 XCTAssertGreaterThanOrEqual(slot.duration,300)
-                XCTAssertLessThanOrEqual(slot.end,now+7200)
+                XCTAssertLessThanOrEqual(slot.end,now+GapPlan.horizon)
                 XCTAssertTrue(events.allSatisfy{max($0.end,$0.start+60)<=slot.start || $0.start>=slot.end+120})
             } else {XCTAssertEqual(plan.capacity,0)}
         }

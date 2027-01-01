@@ -5,7 +5,7 @@ import SwiftUI
 struct OrbitGapRibbon: View {
     enum State: Sendable { case ready, playing, paused, complete }
 
-    static let offsets: [TimeInterval] = [0, 1800, 3600, 5400, 7200]
+    static let offsets: [TimeInterval] = (0...4).map { Double($0) * GapPlan.mark }
     nonisolated static let period: TimeInterval = 3.44
     static let size = CGSize(width: 292, height: 44)
     /// The middle of the button that starts a session, on the scale of the band.
@@ -40,7 +40,7 @@ struct OrbitGapRibbon: View {
     /// Drawing x excluding the six-point margin on each side.
     nonisolated static func x(_ seconds: TimeInterval) -> CGFloat {
         guard seconds.isFinite else { return 0 }
-        return 280 * CGFloat(max(0, min(1, seconds / 7200)))
+        return 280 * CGFloat(max(0, min(1, seconds / GapPlan.horizon)))
     }
 
     nonisolated static func halfHeight(at unit: Double, phase: Double, ready: Bool) -> CGFloat {
@@ -91,7 +91,7 @@ struct OrbitGapRibbon: View {
         )
         Canvas(opaque: false, rendersAsynchronously: false) { graphics, _ in
             #if ORBIT_INK_QA
-            GapDrawProbe.render?((phase-0.07)*Self.period,(selection?.upperBound ?? 0)/7200,state != .ready)
+            GapDrawProbe.render?((phase-0.07)*Self.period,(selection?.upperBound ?? 0)/GapPlan.horizon,state != .ready)
             #endif
             graphics.translateBy(x: 6, y: 0)
             snapshot.draw(in: &graphics)
@@ -162,7 +162,7 @@ private struct OrbitGapSnapshot: Sendable {
                 }
             }
         }
-        if let departure, (0...7200).contains(departure) {
+        if let departure, (0...GapPlan.horizon).contains(departure) {
             // The way out is a plan like others. It only warns when the chosen time goes beyond it.
             let mark = x(departure), late = (selection?.upperBound ?? 0) > departure + 1
             let paint = color(late ? CardLook.caution : CardLook.quiet)
@@ -214,7 +214,7 @@ private struct OrbitGapSnapshot: Sendable {
             guard b>a else { continue }
             let count = max(1,Int(((b-a)/4.5).rounded()))
             let pitch = (b-a)/CGFloat(count)
-            // No minimum width. A four-second interval is exactly 280*4/7200 pt.
+            // No minimum width. A few seconds are exactly their share of the band.
             let width = min(3.26,count == 1 ? pitch : pitch*0.79)
             for i in 0..<count {
                 let center = a+(CGFloat(i)+0.5)*pitch
@@ -227,7 +227,7 @@ private struct OrbitGapSnapshot: Sendable {
     private func drawBusy(_ interval: Range<TimeInterval>, in c: inout GraphicsContext) {
         let l = x(interval.lowerBound), r = x(interval.upperBound)
         let limit = x(interval.lowerBound-buffer)
-        guard r > 0, interval.lowerBound <= 7200+buffer else { return }
+        guard r > 0, interval.lowerBound <= GapPlan.horizon+buffer else { return }
         if l > limit {
             var hatch = c
             hatch.clip(to:shape(limit,13,l-limit,18))

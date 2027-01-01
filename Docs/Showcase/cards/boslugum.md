@@ -10,12 +10,12 @@
 
 **Ders aranda ne kadar zaman var?** Nova’da uygun süreyi seç. Çalışma boyunca aynı şeritte geçen süreyi ve yaklaşan planını gör. Duraklatıp kaldığın yerden devam et.
 
-**Saatler hep görünür.** Şeridin altında yarım saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de iki saatlik takvim aynı yerde kalır. Başka bir sayaç çalışıyorsa şerit ve saatler o sayacın başladığı andan itibaren aynı iki saati gösterir. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
+**Saatler hep görünür.** Şerit önündeki dört saati gösterir ve altında bir saat arayla beş yerel saat görebilirsin. Hızlı süre seçimi, aralık ayrıntıları ve başka bir sayaç açıkken de bu saatler aynı yerde kalır. Başka bir sayaç çalışıyorsa şerit ve saatler o sayacın başladığı andan itibaren aynı dört saati gösterir. Bir molanın üstünde hangi saat yazıyorsa mola o saattedir.
 
 ## İki ders arasında 25 dakika
 
 1. **Kart ekle → Ders** bölümünde **Nova** kartının yanındaki **+** düğmesine bas. Masaüstündeki takvim simgesinden bir plan ekle.
-2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
+2. Şeridin ucunu sürükleyerek veya **−** ve **+** ile **25 dk** seç. Bir tur en az 5 dakika, en çok 2 saat 30 dakika sürer. Uzun bir süre için rakama tıklayıp yazabilirsin. **Başlat**’a bas. Saat 14.19’da başlayan turun bitişi 14.44 olarak görünür.
 3. On dakika sonra **Duraklat**’a bas. İki dakika ara verdiğinde sayaçta hâlâ 15 dakika kalır. **Sürdür**’e bastığında tur 14.46’da bitecek şekilde devam eder.
 
 <img src="../assets/cards/boslugum-odak.png" width="320" alt="On dakika çalışıldı. Sayaçta 15 dakika kaldı, bitiş 14.44."> <img src="../assets/cards/boslugum-duraklat.png" width="320" alt="İki dakika ara verildi. Sayaç 15 dakikada duruyor, bitiş 14.46.">
@@ -55,7 +55,7 @@ Her konunun kendi rengi var. [Bugünkü çalışma](04-bugunku-calisma.md) kart�
 - Önce bugünün işleri gelir, sonra diğerleri. Her bölümde tamamı sığan işler öndedir. En çok 12 iş gösterilir.
 - İşin **Ders** alanı doluysa konu odur, boşsa işin adıdır. Bugünün Üçü’nden başlattığın turla aynı konuya ve aynı renge yazılır.
 - Raporun ilk bölümünü bitirdiğinde tahmini süre 40 dakika kalır. Kalan işi sen bilirsin, süreyi kartın menüsünden değiştir. Nova işi tamamlandı olarak da işaretlemez.
-- Boş süre beş dakikadan kısaysa, takvim okunamıyorsa veya başka bir sayaç çalışıyorsa öneri çıkmaz. Tek seferde en çok 90 dakika önerilir.
+- Boş süre beş dakikadan kısaysa, takvim okunamıyorsa veya başka bir sayaç çalışıyorsa öneri çıkmaz. Tek seferde en çok 150 dakika önerilir.
 - Listeyi klavyeyle açtıysan sol ve sağ okla gez, Return ile seç. Esc şeride döner.
 
 ## Hangi sayaç çalışıyor?
@@ -87,14 +87,14 @@ Bir saniyeden kısa bir çalışma **&lt;1 sn** olarak görünür. Hiç süre ge
 
 ## Süre nasıl belirlenir?
 
-Kart önündeki iki saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
+Kart önündeki dört saatte en az beş dakikalık ilk uygun aralığı bulur. Örneğin bir sonraki plan 15.14’teyse iki dakika pay bırakır. Saat 14.19’u birkaç saniye geçtiğinde 15.12’ye kadar **52 tam dakika** kalır.
 
 Takvime erişim isteğe bağlıdır. Saatlerini elle ekleyebilir veya bir ICS dosyasını içe aktarabilirsin. Dosyadaki planlar sonradan kendiliğinden güncellenmez. Dosya yedi günden uzun süre önce okunduysa takvim simgesinde küçük bir uyarı işareti çıkar. Süre yine kullanılabilir. Şeride basınca **Eski veri · 12 Ara** yazısını görürsün. Takvim simgesine basıp **Dosyayı yenile** ile [yeni dosyayı seç](03-siradaki-ve-teslimler.md#eski-kopya). Uygun aralık ilerideyse turu o zaman sen başlatırsın.
 
 <details>
 <summary>Nova · English</summary>
 
-**How much time do you have?** Choose a session that fits before your next event. Pause and resume on the same timeline.
+**How much time do you have?** Choose a session that fits before your next event. Pause and resume on the same timeline. The ribbon shows the next four hours with a label for every hour. A session lasts from 5 minutes to 2 hours 30 minutes. Drag the end of the ribbon, use **−** and **+**, or click the number and type.
 
 <img src="../assets/cards/boslugum-en.png" width="320" alt="Nova on macOS with 52 minutes free and a 25-minute session selected.">
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Places the running counter on Nova's two hours. The bars, the marker and
+/// Places the running counter on the hours of Nova. The bars, the marker and
 /// the clock labels below them share one scale, so a bar above 14:30 really
 /// is what happens at 14:30.
 struct CounterTimeline: Equatable {
@@ -11,7 +11,7 @@ struct CounterTimeline: Equatable {
         let current: Bool
     }
     static let horizon = GapPlan.horizon
-    private static let page: TimeInterval = 1800
+    private static let page = GapPlan.mark
 
     let origin: Date
     let now: Date
@@ -21,7 +21,7 @@ struct CounterTimeline: Equatable {
     init(_ counter: GapConflict, now: Date) {
         self.now = now
         // The labels start with the phase and stand still while the marker
-        // moves. A long session turns the page by half an hour.
+        // moves. A long session turns the page by one of their steps.
         let begin = now - counter.elapsed
         let turned = max(0, ((counter.elapsed - 3 * Self.page) / Self.page).rounded(.up)) * Self.page
         origin = begin + turned
@@ -36,7 +36,7 @@ struct CounterTimeline: Equatable {
         // Only a Pomodoro continues by itself. Other counters end.
         if counter.source == .pomodoro, counter.segments.count > 1 {
             var next = counter.segment
-            while let edge = list.last?.end, edge < last, list.count < 64 {
+            while let edge = list.last?.end, edge < last, list.count < 128 {
                 next = (next + 1) % counter.segments.count
                 list.append(Part(start: edge, end: edge + max(1, counter.segments[next]), rest: next % 2 == 1, current: false))
             }
@@ -44,7 +44,7 @@ struct CounterTimeline: Equatable {
         parts = list
     }
 
-    /// The plan goes on outside of the two hours, on this side.
+    /// The plan goes on outside of these hours, on this side.
     var continuesLeft: Bool { parts.contains { $0.start < origin } }
     var continuesRight: Bool { parts.contains { $0.end > origin + Self.horizon } }
 
@@ -186,7 +186,7 @@ struct GapCounterStrip: View {
                     bar(Self.place(i), 2, 1.6, colors.bar)
                 }
             }
-            // Two hours stay two hours. An arrow says that more follows.
+            // The hours stay the same. An arrow says that more follows.
             func arrow(_ tip: CGFloat, _ back: CGFloat) {
                 var path = Path()
                 path.move(to: CGPoint(x: back, y: mid - 3.5))
