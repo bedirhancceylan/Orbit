@@ -2,6 +2,8 @@
 
 **Saatlik hava.** Üstte şu anki sıcaklık, altında ilk yağış tahmini durur. **Saatler**, **7 gün** ve **Güneş** düğmeleri hemen altlarındaki grafiği değiştirir. Kart son seçtiğin görünümü hatırlar. Saatler görünümünde eğri sıcaklığı, mavi sütunlar yağışı gösterir. Bir saate tıkladığında üstteki değerler o saate geçer, aynı saate yeniden tıkladığında şimdiye döner. Sol ve sağ ok tuşları da saat seçer.
 
+**Hava kalitesi.** Üstteki sayı Avrupa hava kalitesi endeksidir, yanındaki sözcük havanın ne kadar iyi olduğunu söyler. Bu bölüm yerinde kalır. Altındaki **Saatler** ince tozun (PM₂.₅) 24 saatlik tahminini, **Kirleticiler** dört maddenin ölçümünü, **UV ve polen** güneş ve üç polen türünü gösterir. Bir sütuna tıkladığında o saatin değeri grafiğin üstünde yazar.
+
 **Gece yarısından sonra.** Şehirde saat 23.00 iken ertesi günün 01.00 saatini seç. Sıcaklık aralığı ertesi güne, yağış değeri seçtiğin saate aittir. O günün aralığı gelmediyse kart önceki günün değerlerini taşımaz. Verinin güncellenme saatini ve kaynağı kartın altında görebilirsin.
 
 ## Konum seçimi ve veri bağlantısı
