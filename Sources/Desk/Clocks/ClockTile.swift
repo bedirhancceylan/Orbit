@@ -16,6 +16,7 @@ struct ClockTile: View {
     @State var breathStart:Date?
     /// Stands in the place of the header while something can come back.
     @State var notice:WorkNotice?
+    @FocusState var spot:ClockSpot?
     @State private var onScreen=false
     @State private var shield=Set<String>()
     var visible:Bool {onScreen && shield.isEmpty}
@@ -176,6 +177,25 @@ enum ClockInk {
     }
     static func duration(_ minutes:Int)->String {
         OrbitFormat.current.duration(minutes:minutes)
+    }
+}
+
+/// Where the keyboard is on a clock card, as far as that control can go away by its own press.
+enum ClockSpot:Hashable {
+    case start,reset,undo,add,city(String)
+    func stopwatch(canReset:Bool,_ notice:WorkNotice?)->Self? {
+        switch self {
+        case .reset where !canReset:notice?.button==nil ? .start:.undo
+        case .undo where notice==nil:.start
+        default:nil
+        }
+    }
+    func world(_ cities:[String],_ notice:WorkNotice?)->Self? {
+        switch self {
+        case .city(let code) where !cities.contains(code):notice?.button==nil ? .add:.undo
+        case .undo where notice==nil:.add
+        default:nil
+        }
     }
 }
 

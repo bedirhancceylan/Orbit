@@ -64,6 +64,8 @@ private struct ActiveLimitsFace:View {
     @State private var confirmLogout=false
     @State private var refreshID=UUID()
     @State private var visible=false
+    private enum Control:Hashable {case retry,menu}
+    @FocusState private var focused:Control?
     @Environment(\.catalogSampleTime) private var sampleTime
     private var sample:Bool { tile.isPreview && provider == .codex }
     private var reading:LimitReading? {
@@ -74,13 +76,14 @@ private struct ActiveLimitsFace:View {
     private var provider:LimitProvider {tile.limitProvider}
     private var native:Bool {provider.live && !tile.isPreview}
     private var warning:LimitFailure? {browserFailed ? .browser : native ? session.failure : nil}
+    private var answered:Bool {warning==nil && !session.busy}
 
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:8) {
                 WorkTitleMenu(title:provider.name,label:orbitText("Sağlayıcı","Provider"),detail:orbitText("AI kullanım sınırları","AI usage limits"),
                               enabled:!(native && session.busy),commands:providers)
-                WorkMenu(orbitText("Seçenekler","Options"),options)
+                WorkMenu(orbitText("Seçenekler","Options"),options).focused($focused,equals:.menu)
             }.frame(height:36)
             if let reading {
                 if sample {
@@ -100,6 +103,8 @@ private struct ActiveLimitsFace:View {
         }.padding(.horizontal,WidgetSize.inset).padding(.vertical,WidgetSize.inset)
           .frame(width:WidgetSize.width,height:WidgetSize.width)
           .buttonStyle(.plain)
+          // A new reading needs no other try. The menu has the same command.
+          .keyboardPass($focused,when:answered) {$0 == .retry && answered ? .menu:nil}
           .onChange(of:provider) { _,_ in browserFailed=false }
           .background {if native {MeterVisibility(visible:$visible).accessibilityHidden(true)}}
           .onChange(of:native && visible,initial:true) { _,active in
@@ -147,16 +152,17 @@ private struct ActiveLimitsFace:View {
             if let warning {
                 Text(LimitClock.retry(session.retryAt,at:now) ?? warning.message(for:provider)).font(.system(size:12,weight:.medium))
                     .foregroundStyle(WorkInk.gold).monospacedDigit().lineLimit(2).minimumScaleFactor(0.92).help(warning.message(for:provider)+"\n"+orbitText("Son ölçüm ","Last reading ")+stamp)
-                Spacer(minLength:0)
-                if native,!session.busy,!session.retryBlocked {
-                    Button {session.perform(.refresh)} label:{
-                        Text(orbitText("Tekrar dene","Try again")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
-                    }
-                }
             } else {
                 Text((stale ? orbitText("Son ölçüm ","Last reading "):orbitText("Güncellendi ","Updated "))+stamp)
                     .workType(11,stale ? WorkInk.gold:WorkInk.gray).monospacedDigit()
-                Spacer(minLength:0)
+            }
+            Spacer(minLength:0)
+            let rest=session.busy || session.retryBlocked
+            // It goes at once. Under the keyboard it waits for the answer, while the warning may already be gone.
+            if native,rest ? focused == .retry && !answered:warning != nil {
+                Button {if !rest {session.perform(.refresh)}} label:{
+                    Text(orbitText("Tekrar dene","Try again")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
+                }.focused($focused,equals:.retry).opacity(rest ? 0.42:1)
             }
             if session.busy {ProgressView().controlSize(.mini)}
         }.frame(height:warning == nil ? 16:30,alignment:.bottom)

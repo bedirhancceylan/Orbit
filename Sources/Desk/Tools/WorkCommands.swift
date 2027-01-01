@@ -247,9 +247,10 @@ struct WorkGit:View {
                     Spacer(minLength:2)
                     if !path.isEmpty {
                         WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
+                            guard !busy else {return}
                             trouble=nil
                             revision=UUID()
-                        }.disabled(busy)
+                        }.keyboardRest(busy)
                     }
                     WorkButton(path.isEmpty ? orbitText("Klasör seç","Choose folder"):orbitText("Yeniden seç","Choose again"),
                                symbol:"folder",iconOnly:!path.isEmpty && trouble==nil,action:choose)

@@ -149,7 +149,8 @@ struct HourglassCard: View {
                 .animation(still ? nil : .easeOut(duration: 0.12), value: overReset)
         }
         .focused($focused, equals: .reset)
-        .disabled(timer.phase == .ready)
+        // Off at once, it would drop the keyboard that has just pressed it.
+        .disabled(timer.phase == .ready && focused != .reset).opacity(timer.phase == .ready && focused == .reset ? 0.42 : 1)
         .onHover { overReset = $0 }
         .accessibilityLabel(tile.resetDestination).help(tile.resetDestination)
     }

@@ -45,16 +45,25 @@ extension CampusAgenda {
 
 /// The entry that somebody has turned the card to. It stays in sight while the ones before it end.
 struct CampusPage:Equatable {
+    /// How long a deadline that has passed stays in sight, so nobody overlooks it.
+    static let grace:TimeInterval=15*60
     let id:String
     let start:Date
-    init(_ event:CampusEvent) {
+    let turned:Date
+    init(_ event:CampusEvent,at now:Date) {
         id=event.id
         start=event.start
+        turned=now
     }
     /// Its place among the entries of now. When it is over or gone, the next one in time stands there. Nothing is
     /// forgotten meanwhile, so an entry whose calendar could not be read for a moment comes back to its page.
     func index(in items:[CampusEvent],at now:Date) -> Int {
-        items.firstIndex{$0.id==id} ?? items.firstIndex{$0.start>=start && $0.active(at:now)} ?? 0
+        guard let place=items.firstIndex(where:{$0.id==id}) else {
+            return items.firstIndex{$0.start>=start && $0.active(at:now)} ?? 0
+        }
+        // Homework never leaves the list. Somebody can turn to an old deadline too, and it stays as long.
+        let item=items[place],deadline=item.allDay ? item.end:item.start
+        return item.kind == .homework && now>=max(deadline,turned)+Self.grace ? 0:place
     }
 }
 

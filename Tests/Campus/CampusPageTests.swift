@@ -16,7 +16,7 @@ final class CampusPageTests:XCTestCase {
 
     func testTheChosenEntryStaysWhenTheOnesBeforeItEnd() {
         let physics=event("Fizik",-30),math=event("Matematik",60),exam=event("Sınav",180)
-        let agenda=CampusAgenda(saved:[exam,physics,math]),page=CampusPage(math)
+        let agenda=CampusAgenda(saved:[exam,physics,math]),page=CampusPage(math,at:now)
         XCTAssertEqual(shown(agenda,page,after:0),"Matematik 2/3")
         XCTAssertEqual(shown(agenda,page,after:31),"Matematik 1/2","Physics is over. Number two would be the exam")
         // It is over itself. The next one in time follows, and so on.
@@ -27,7 +27,7 @@ final class CampusPageTests:XCTestCase {
     }
     func testANewEntryBeforeItDoesNotPushItAway() {
         var agenda=CampusAgenda(saved:[event("Matematik",60),event("Sınav",180)])
-        let page=CampusPage(agenda.saved[1])
+        let page=CampusPage(agenda.saved[1],at:now)
         agenda.saved.append(event("Toplantı",90,kind:.meeting))
         XCTAssertEqual(shown(agenda,page,after:0),"Sınav 3/3")
     }
@@ -35,17 +35,37 @@ final class CampusPageTests:XCTestCase {
         // The workshop began first and lasts all day, the report was due yesterday.
         let workshop=event("Atölye",-60,lasts:600),talk=event("Görüşme",10,lasts:20),report=event("Rapor",-1440,lasts:0,kind:.homework),exam=event("Sınav",120)
         let agenda=CampusAgenda(saved:[workshop,talk,report,exam])
-        XCTAssertEqual(shown(agenda,CampusPage(talk),after:31),"Sınav 2/3")
-        XCTAssertEqual(shown(CampusAgenda(saved:[workshop,talk,report]),CampusPage(talk),after:31),"Atölye 1/2","Nothing later is left")
+        XCTAssertEqual(shown(agenda,CampusPage(talk,at:now),after:31),"Sınav 2/3")
+        XCTAssertEqual(shown(CampusAgenda(saved:[workshop,talk,report]),CampusPage(talk,at:now),after:31),"Atölye 1/2","Nothing later is left")
     }
-    func testADeadlineThatPassesStaysInSight() {
+    func testADeadlineThatPassesStaysInSightForAQuarterOfAnHour() {
         let report=event("Rapor",10,lasts:0,kind:.homework),agenda=CampusAgenda(saved:[event("Fizik",-30),report,event("Sınav",120)])
-        XCTAssertEqual(shown(agenda,CampusPage(report),after:0),"Rapor 2/3")
-        XCTAssertEqual(shown(agenda,CampusPage(report),after:11),"Rapor 3/3")
+        let page=CampusPage(report,at:now)
+        XCTAssertEqual([0,11,24.9].map{shown(agenda,page,after:$0)},["Rapor 2/3","Rapor 3/3","Rapor 3/3"])
+        // Then the card goes with the time again. The report keeps its place in the list.
+        XCTAssertEqual([25,31,181].map{shown(agenda,page,after:$0)},["Fizik 1/3","Sınav 1/2","Rapor 1/1"])
+    }
+    func testADeadlineWithoutATimePassesAtTheEndOfItsDay() {
+        var essay=event("Ödev",-840,lasts:1440,kind:.homework)
+        essay.allDay=true
+        let agenda=CampusAgenda(saved:[event("Gezi",-900,lasts:3000),essay,event("Sınav",900)]),page=CampusPage(essay,at:now)
+        XCTAssertEqual([0,599,614].map{shown(agenda,page,after:$0)},["Ödev 2/3","Ödev 2/3","Ödev 3/3"])
+        XCTAssertEqual(shown(agenda,page,after:615),"Gezi 1/3")
+    }
+    func testSomebodyCanStillTurnToAnOldDeadline() {
+        let report=event("Rapor",-1440,lasts:0,kind:.homework),agenda=CampusAgenda(saved:[event("Fizik",60),report])
+        let page=CampusPage(report,at:now)
+        XCTAssertEqual([0,14].map{shown(agenda,page,after:$0)},["Rapor 2/2","Rapor 2/2"])
+        XCTAssertEqual(shown(agenda,page,after:15),"Fizik 1/2")
+    }
+    func testOnlyHomeworkHasADeadline() {
+        // A lesson that lasts three hours stays until it ends.
+        let lab=event("Lab",10,lasts:180),agenda=CampusAgenda(saved:[event("Gezi",-60,lasts:600),lab])
+        XCTAssertEqual(shown(agenda,CampusPage(lab,at:now),after:189),"Lab 2/2")
     }
     func testAnEntryOfACalendarThatIsReadAgainComesBack() {
         let agenda=CampusAgenda(saved:[event("Elle",60),event("Sınav",300)],calendarID:"okul"),club=event("Kulüp",120,source:"ek")
-        let page=CampusPage(club)
+        let page=CampusPage(club,at:now)
         XCTAssertEqual(shown(agenda,page,after:0,live:[club]),"Kulüp 2/3")
         XCTAssertEqual(shown(agenda,page,after:0),"Sınav 2/2")
         XCTAssertEqual(shown(agenda,page,after:0,live:[club]),"Kulüp 2/3")

@@ -192,6 +192,8 @@ struct SensorCPU: View {
     private var p: SystemPalette { .init(scheme) }
 
     @State private var processes = false
+    private enum Control: Hashable { case resume, load }
+    @FocusState private var focused: Control?
     private var action: String { held == nil ? orbitText("Ölçümü incele", "Inspect sample") : SystemText.resume }
     private func toggle() { held = held == nil ? data : nil }
     private func headline(_ value: MeterReadings, size: CGFloat) -> some View {
@@ -221,7 +223,7 @@ struct SensorCPU: View {
             if ink {
                 VStack(spacing: held == nil ? 13 : 8) {
                     if let stamp = held?.measuredAt {
-                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }
+                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }.focused($focused, equals: .resume)
                     }
                     HStack(spacing: 16) {
                         Button(action: toggle) {
@@ -230,7 +232,7 @@ struct SensorCPU: View {
                                     .foregroundStyle(p.lilac)
                                 headline(value, size: held == nil ? 42 : 27)
                             }.frame(width: 114, alignment: .leading).contentShape(Rectangle())
-                        }.accessibilityHint(action).disabled(value.cpu == nil)
+                        }.accessibilityHint(action).disabled(value.cpu == nil).focused($focused, equals: .load)
                         if value.cpu == nil {
                             Text(value.unavailable ? SystemText.unavailable : SystemText.wait)
                                 .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
@@ -278,6 +280,8 @@ struct SensorCPU: View {
                 }.accessibilityHint(action)
             } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
         }.foregroundStyle(p.text).buttonStyle(.plain)
+            // The line that goes on with the reading goes away. The load below it holds the next one.
+            .keyboardPass($focused, when: held == nil) { $0 == .resume && held == nil ? .load : nil }
             .frame(width: ink ? WidgetSize.width : WidgetSize.sheetWidth,
                    height: ink ? WidgetSize.wide.height : WidgetSize.wide.sheet.height)
             .background(ink ? p.background : Color.clear)

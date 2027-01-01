@@ -3,6 +3,8 @@ import QuartzCore
 
 extension EnvironmentValues {
     @Entry var inkLiveTransitions = false
+    /// An order is on its way, so its buttons have nothing to do.
+    @Entry var inkResting = false
 }
 
 /// Freeze the existing animation rather than building a second, unrotated

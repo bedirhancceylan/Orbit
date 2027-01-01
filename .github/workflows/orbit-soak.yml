@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p "$ORBIT_MEASURE"
           swiftc -swift-version 5 -O .github/measure/desk.swift -o /tmp/desk && /tmp/desk mode
-          bash .github/measure/river.sh ${{ matrix.hour }}
+          bash .github/measure/river.sh ${{ matrix.hour }} 451010880eee796f7efe59817630ea50d4456eec 4cd34cb5591127685a6dcde499109f33c7239eac 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

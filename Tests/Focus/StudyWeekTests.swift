@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import Desk
 
@@ -181,6 +182,40 @@ final class StudyWeekTests:XCTestCase {
     }
 
     /// English in the United States showed "21 – Dec 27".
+    @MainActor func testAnArrowThatComesToRestHandsTheKeyboardToTheOther() {
+        func next(_ spot:StudyWeekCard.Spot?,_ earliest:Bool,_ latest:Bool)->StudyWeekCard.Spot? {
+            StudyWeekCard.spot(after:spot,today:false,earliest:earliest,latest:latest)
+        }
+        // Back to the first week, and forward to this one.
+        XCTAssertEqual(next(.back,true,false),.forth)
+        XCTAssertEqual(next(.forth,false,true),.back)
+        // In between, on the other arrow or elsewhere on the card nothing moves.
+        for rest in [(false,false),(true,false),(false,true),(true,true)] {
+            XCTAssertNil(next(nil,rest.0,rest.1))
+            XCTAssertEqual(next(.goal,rest.0,rest.1),.goal)
+            XCTAssertEqual(next(.today,rest.0,rest.1),.today)
+            XCTAssertEqual(next(.back,false,rest.1),.back)
+            XCTAssertEqual(next(.forth,rest.0,false),.forth)
+        }
+        // With a single week there is nowhere to go.
+        XCTAssertEqual(next(.back,true,true),.back)
+        XCTAssertEqual(next(.forth,true,true),.forth)
+    }
+    @MainActor func testTheWayBackToTodayLeavesTheKeyboardToAControlThatIsAwake() {
+        XCTAssertEqual(StudyWeekCard.spot(after:.today,today:true,earliest:false,latest:true),.back)
+        // All records lie in this week, so both arrows rest.
+        XCTAssertEqual(StudyWeekCard.spot(after:.today,today:true,earliest:true,latest:true),.goal)
+        // Somebody went there with the pointer.
+        XCTAssertNil(StudyWeekCard.spot(after:nil,today:true,earliest:false,latest:true))
+    }
+    @MainActor func testOnlyTheKeyboardMarksAnArrow() {
+        XCTAssertTrue(StudyWeekCard.marks(.back,already:false,after:.keyDown))
+        // The mark goes along, whether the key is still down or not.
+        XCTAssertTrue(StudyWeekCard.marks(.forth,already:true,after:.keyUp))
+        XCTAssertFalse(StudyWeekCard.marks(.forth,already:false,after:.leftMouseUp))
+        XCTAssertFalse(StudyWeekCard.marks(.forth,already:false,after:nil))
+        XCTAssertFalse(StudyWeekCard.marks(nil,already:true,after:.keyDown))
+    }
     func testAWeekNamesASharedMonthOnceAndOnItsOuterSide() throws {
         var calendar=Calendar(identifier:.gregorian)
         calendar.timeZone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))

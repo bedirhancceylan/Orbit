@@ -61,16 +61,19 @@ struct CatalogQuery {
         }
     }
 
-    /// Stable buckets retain the gallery's order for ties.
+    /// Stable buckets retain the gallery's order for ties. A name that begins with the text
+    /// or has a word that does comes before a card that is only related to it.
     func ranked(_ items:[CatalogEntry])->[CatalogEntry] {
-        var exact=[CatalogEntry](),family=[CatalogEntry](),other=[CatalogEntry]()
+        var exact=[CatalogEntry](),family=[CatalogEntry](),opening=[CatalogEntry](),inside=[CatalogEntry](),other=[CatalogEntry]()
         for item in items {
             let words=Self.index[item]
             if words?.titles.contains(text)==true {exact.append(item)}
             else if words?.previous.contains(text)==true {family.append(item)}
+            else if words?.titles.contains(where:{$0.hasPrefix(text)})==true {opening.append(item)}
+            else if words?.titles.contains(where:{$0.contains(" "+text)})==true {inside.append(item)}
             else {other.append(item)}
         }
-        return exact+family+other
+        return exact+family+opening+inside+other
     }
 }
 

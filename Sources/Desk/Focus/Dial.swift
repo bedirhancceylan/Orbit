@@ -196,7 +196,8 @@ private struct DialReadout: View {
             }
             .focused($focused, equals: .reset)
             .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
-            .disabled(timer.phase == .ready)
+            // Off at once, it would drop the keyboard that has just pressed it.
+            .disabled(timer.phase == .ready && focused != .reset)
             .opacity(timer.phase == .ready ? 0.42 : 1)
             .onHover { hovering = $0 }
             .animation(reduce ? nil : .easeOut(duration: 0.14), value: hovering)
