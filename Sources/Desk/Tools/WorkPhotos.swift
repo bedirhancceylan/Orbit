@@ -118,7 +118,7 @@ struct WorkPhotos:View {
             let volume=(note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL)?.path
             if load.live,state == .failed || state == .unreachable,FileReach.disk(source)==volume {revision=UUID()}
         }
-        .onReceive(NotificationCenter.default.orbitVisits){_ in
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
             if load.live,!source.isEmpty {revision=UUID()}
         }
         .task(id:load) {

@@ -188,7 +188,7 @@ final class StudySession:ObservableObject {
             self.connected = true
             let notifications = NotificationCenter.default
             notifications.publisher(for:.EKEventStoreChanged,object:service)
-                .merge(with:notifications.orbitVisits)
+                .merge(with:notifications.publisher(for:NSApplication.didBecomeActiveNotification))
                 .receive(on:DispatchQueue.main)
                 .sink { [weak self] _ in self?.refresh() }
                 .store(in:&self.observers)

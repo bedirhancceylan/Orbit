@@ -53,21 +53,6 @@ enum WorkMath {
         return value
     }
 
-    /// The key of the card that a typed character stands for.
-    static func key(for typed:Character,decimal:String)->String? {
-        switch typed {
-        case "0"..."9","+","%","±","÷","×","−","=":return String(typed)
-        case "-":return "−"
-        case "*","x","X":return "×"
-        case "/",":":return "÷"
-        case ".",",":return decimal
-        // Return, Enter on the number pad, and the two codes of Delete.
-        case "\r","\n","\u{3}":return "="
-        case "\u{7F}","\u{8}":return "⌫"
-        default:return nil
-        }
-    }
-
     /// Keep the syntactic role of a trailing percentage. Multiplication or
     /// division consumes that role; a bare percentage scales the subtotal.
     private struct Term {

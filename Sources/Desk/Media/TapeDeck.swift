@@ -78,7 +78,7 @@ final class TapeKnob: DeskSlider {
         switch event.keyCode {
         case 123,125:_=skip(-5)
         case 124,126:_=skip(5)
-        case 53 where pressed != nil:cancelPress()
+        case 53:cancelPress()
         default:super.keyDown(with:event)
         }
     }

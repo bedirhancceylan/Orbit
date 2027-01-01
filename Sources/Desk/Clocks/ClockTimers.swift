@@ -97,7 +97,6 @@ extension ClockTile {
         let panel=NSSavePanel()
         panel.nameFieldStringValue=orbitText("Turlar.csv","Laps.csv")
         panel.allowedContentTypes=[.commaSeparatedText]
-        DeskPanel.askForKeys()
         guard panel.runModal() == .OK,let url=panel.url else{return}
         do {try laps.csv.write(to:url,atomically:true,encoding:.utf8)}
         catch {exportError=orbitText("Turlar kaydedilemedi. Başka bir klasör seç.","Couldn’t save laps. Choose another folder.")}

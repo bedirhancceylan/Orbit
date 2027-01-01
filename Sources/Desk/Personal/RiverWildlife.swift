@@ -29,9 +29,9 @@ extension RiverBrush {
         body.shape("-45 5 m -24 -11 -3 -16 9 -7 c 28 5 -1 14 -14 8 c -23 4 -35 4 -45 5 c h",plumage)
         body.shape("-40 5 m -17 -7 -10 -5 1 -1 c -9 9 -32 11 -40 5 c h",pink ? fur : deep)
         body.shape("-32 4 m -17 -8 -11 -10 6 -5 c -2 1 -17 3 -32 4 c h",plumage)
-        let neck = body.at(11,-4,turn:7*pose.tail*(1-pose.dip) + 120*pose.dip)
+        let neck = body.at(11,-4,turn:7*pose.sway*(1-pose.dip) + 120*pose.dip)
         neck.shape("-5 6 m 18 2 30 -15 14 -21 c -3 -28 11 -45 22 -43 c",plumage,width:5.4)
-        let head = neck.at(23,-43,turn:6 + pose.tail*5*(1-pose.dip) - 36*pose.dip)
+        let head = neck.at(23,-43,turn:6 + pose.sway*5*(1-pose.dip) - 36*pose.dip)
         head.oval(0,0,7.3,5.7,plumage)
         if pink {
             head.shape("4 -3 m 11 -3 18 7 12 13 c 10 6 6 6 3 3 c h",black)

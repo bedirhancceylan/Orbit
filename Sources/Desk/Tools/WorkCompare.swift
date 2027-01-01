@@ -193,7 +193,7 @@ private struct WorkLineRow: View {
                 else { Text(words).font(.system(size: 14, design: .monospaced)) }
             }.foregroundStyle(same || blank ? WorkInk.gray : WorkInk.white)
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled).widgetInput().takesKeys().frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled).widgetInput().frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 8).padding(.vertical, 5).frame(minHeight: 27)
         .background(same ? Color.clear : tone.opacity(current ? 0.24 : 0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -235,7 +235,7 @@ private struct WorkPhraseRow: View {
 
     var body: some View {
         sentence.font(.system(size: 15)).foregroundStyle(changed ? WorkInk.white : WorkInk.gray).lineSpacing(2)
-            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).widgetInput().takesKeys()
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).widgetInput()
             .frame(maxWidth: .infinity, alignment: .leading).padding(8)
             .background(!changed ? Color.clear : current ? WorkInk.track : WorkInk.plate, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityElement(children: .ignore).accessibilityLabel(spoken)

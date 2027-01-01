@@ -62,7 +62,7 @@ struct InkOverlap: View {
                 do { try await Task.sleep(for: .seconds(remaining + 0.03)) } catch { return }
             }
         }
-        .onReceive(NotificationCenter.default.orbitVisits) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if visible { cursor?.refresh(.now) }
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in

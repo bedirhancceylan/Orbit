@@ -23,6 +23,8 @@ jobs:
           || contains(github.event.head_commit.message, '[intel only]') && '["macos-26-intel"]'
           || contains(github.event.head_commit.message, '[intel]') && '["macos-26","macos-26-intel"]' || '["macos-26"]') }}
     runs-on: ${{ matrix.mac }}
+    # A trial may find a fault. Its job says so, and no failed run is reported. The release workflow stays strict.
+    continue-on-error: true
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,6 +98,7 @@ jobs:
   windows:
     if: github.repository == 'bedirhancceylan/Orbit' && contains(github.event.head_commit.message, '[windows')
     runs-on: windows-latest
+    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

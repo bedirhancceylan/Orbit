@@ -199,7 +199,7 @@ struct RiverLayers: NSViewRepresentable {
                 node.layer.removeAllAnimations()
                 for track in part.tracks {
                     EndlessMotion.play(node.layer, track.key, every: reel.period, began: began,
-                                       frames: delivery.look.part == .sky ? Cadence.sky : Cadence.scene, values: track.values, at: track.times)
+                                       frames: Cadence.sky, values: track.values, at: track.times)
                 }
                 (node.tracks, node.saving, node.began) = (part.tracks, saving, began)
             }

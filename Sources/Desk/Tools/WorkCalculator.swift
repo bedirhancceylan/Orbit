@@ -15,9 +15,6 @@ struct WorkCalculator:View {
     @State private var showTape=false
     @State private var column:WorkColumnDraft?
     @State private var editing:OrbitFormat?
-    /// Somebody clicked the card. Digits of the keyboard work like its own keys until the keys go elsewhere.
-    @State private var listening=false
-    @FocusState private var keys:Bool
     @Environment(\.cardExample) private var example
     init(example:Bool=false) {
         _input=State(initialValue:example ? "200+10%":"")
@@ -25,7 +22,7 @@ struct WorkCalculator:View {
     }
     private var active:OrbitFormat {editing ?? .current}
     private var decimalKey:String {active.numberLocale.decimalSeparator ?? "."}
-    private var pads:[String] {
+    private var keys:[String] {
         ["AC","⌫","%","÷","7","8","9","×","4","5","6","−","1","2","3","+","±","0",decimalKey,"="]
     }
 
@@ -41,7 +38,7 @@ struct WorkCalculator:View {
             } else {
                 VStack(spacing:6) {
                     HStack(spacing:6) {
-                        Text(orbitText("Hesap","Calculate")).workType(18,WorkInk.white,.semibold).allowsHitTesting(false)
+                        Text(orbitText("Hesap","Calculate")).workType(18,WorkInk.white,.semibold)
                         Spacer(minLength:2)
                         if !showTape {
                             WorkButton(orbitText("Sütun topla","Sum column"),action:readColumn)
@@ -51,10 +48,10 @@ struct WorkCalculator:View {
                         }
                     }.frame(height:30)
                     if showTape {history}
-                    else {display;pad.background {listener}}
-                }.background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
+                    else {display;pad}
+                }
             }
-        }.buttonStyle(ClockPressure()).takesKeys(!example)
+        }.buttonStyle(ClockPressure())
             .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
     }
@@ -72,11 +69,11 @@ struct WorkCalculator:View {
                         .font(.system(size:18,weight:.medium)).monospacedDigit()
                         .foregroundStyle(WorkInk.gray).widgetInput().onSubmit {calculate()}
                 }
-                if let error {Text(error.title).workType(16,WorkInk.ember,.medium).onTapGesture(perform:listen)}
+                if let error {Text(error.title).workType(16,WorkInk.ember,.medium)}
                 else if let confirmed {
                     Text(WorkMath.render(confirmed)).workType(28,WorkInk.mint,.semibold)
-                        .monospacedDigit().workArrival().help(WorkMath.render(confirmed)).onTapGesture(perform:listen)
-                } else {Text("—").workType(25,WorkInk.gray).allowsHitTesting(false)}
+                        .monospacedDigit().workArrival().help(WorkMath.render(confirmed))
+                } else {Text("—").workType(25,WorkInk.gray)}
             }
             if let confirmed {
                 WorkButton(orbitText("Kopyala","Copy"),symbol:"doc.on.doc",iconOnly:true) {
@@ -88,8 +85,8 @@ struct WorkCalculator:View {
 
     private var pad:some View {
         LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:5),count:4),spacing:5) {
-            ForEach(pads,id:\.self) {key in
-                Button {press(key);listen()} label:{
+            ForEach(keys,id:\.self) {key in
+                Button {press(key)} label:{
                     let operation="÷×−+".contains(key)
                     let fill=key=="=" ? WorkInk.mint:operation ? WorkInk.ice.opacity(0.17):WorkInk.plate
                     let ink=key=="=" ? WorkInk.black:operation ? WorkInk.ice:WorkInk.white
@@ -100,26 +97,6 @@ struct WorkCalculator:View {
                 }.accessibilityLabel(key=="⌫" ? orbitText("Son basamağı sil","Delete last character"):key=="AC" ? orbitText("Temizle","Clear"):key)
             }
         }
-    }
-
-    /// The field would mark its whole text when it gets the focus, and the next digit would replace it.
-    @ViewBuilder private var listener:some View {
-        if listening {
-            Color.clear.focusable(true,interactions:.edit).focusEffectDisabled().focused($keys)
-                .onKeyPress(phases:[.down,.repeat]) {stroke in
-                    guard stroke.modifiers.isDisjoint(with:[.command,.control,.option]),let typed=stroke.characters.first,
-                          let key=WorkMath.key(for:typed,decimal:decimalKey) else {return .ignored}
-                    press(key)
-                    return .handled
-                }
-                .onAppear {keys=true}.onChange(of:keys) {_,now in if !now {listening=false}}
-                .allowsHitTesting(false).accessibilityHidden(true)
-        }
-    }
-    private func listen() {
-        // A key that was pressed from the keyboard keeps the focus.
-        guard !example,NSApp?.currentEvent?.type != .keyDown else {return}
-        if listening {keys=true} else {listening=true}
     }
 
     private var history:some View {

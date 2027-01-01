@@ -201,10 +201,8 @@ final class WorkPadView: NSTextView {
 
     // MARK: Keyboard
 
-    /// Escape ends the writing and leaves the card open. The card knows where the keys go then.
-    override func cancelOperation(_ sender: Any?) {
-        if let card = window as? DeskPanel { card.cancelOperation(sender) } else { window?.makeFirstResponder(nil) }
-    }
+    /// Escape ends the writing and leaves the card open.
+    override func cancelOperation(_ sender: Any?) { window?.makeFirstResponder(nil) }
     override func becomeFirstResponder() -> Bool {
         let taken = super.becomeFirstResponder()
         if taken { focus(window?.isKeyWindow == true) }

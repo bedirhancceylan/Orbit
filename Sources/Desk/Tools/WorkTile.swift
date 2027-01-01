@@ -63,7 +63,6 @@ func workChoose(_ types: [UTType], folders: Bool = false, multiple: Bool = false
     if !types.isEmpty { panel.allowedContentTypes = types }
     panel.allowsMultipleSelection = multiple
     panel.canCreateDirectories = false
-    DeskPanel.askForKeys()
     return panel.runModal() == .OK ? panel.urls : []
 }
 

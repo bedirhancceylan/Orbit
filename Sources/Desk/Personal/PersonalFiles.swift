@@ -22,7 +22,6 @@ extension Tile {
         panel.canChooseDirectories = false
         panel.canCreateDirectories = false
         panel.allowsMultipleSelection = true
-        DeskPanel.askForKeys()
         if panel.runModal() == .OK { parkPersonal(panel.urls) }
     }
 }

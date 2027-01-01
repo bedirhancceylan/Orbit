@@ -296,7 +296,7 @@ struct InkUpcoming:View {
             }
         }.onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged)){_ in
             if visible {session.refresh(tile,force:true)}
-        }.onReceive(NotificationCenter.default.orbitVisits){_ in
+        }.onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in
             if visible {session.refresh(tile)}
         }
     }
