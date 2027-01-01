@@ -270,6 +270,31 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertEqual(returned,1)
         }
     }
+    @MainActor func testAFieldThatAPressOpenedKeepsTheCursorWhileTheCardChanges() throws {
+        for navigation in [false,true] {
+            try card(navigation:navigation) {first,_ in
+                try click(first)
+                DeskPanel.askForKeys()
+                guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                let host=try XCTUnwrap(first.contentView),field=NSTextField(string:""),opener=FieldOpener(frame:CGRect(x:10,y:20,width:80,height:20))
+                field.frame=opener.frame
+                host.addSubview(opener)
+                host.addSubview(field)
+                XCTAssertTrue(FieldOpener.field(in:host,at:field.convert(CGPoint(x:40,y:10),to:nil))===field)
+                XCTAssertNil(FieldOpener.field(in:host,at:field.convert(CGPoint(x:400,y:10),to:nil)))
+                RunLoop.main.run(until:Date()+0.1)
+                XCTAssertTrue(FieldOpener.writes(first.firstResponder,in:field))
+                // Something else on the card takes the focus away while it changes.
+                first.makeFirstResponder(nil)
+                RunLoop.main.run(until:Date()+0.15)
+                XCTAssertTrue(FieldOpener.writes(first.firstResponder,in:field))
+                RunLoop.main.run(until:Date()+0.7)
+                first.makeFirstResponder(nil)
+                RunLoop.main.run(until:Date()+0.15)
+                XCTAssertFalse(FieldOpener.writes(first.firstResponder,in:field),"Later somebody has left the field on purpose")
+            }
+        }
+    }
     @MainActor func testEscClosesAPopoverWithoutKeyboardNavigation() throws {
         for field in [nil,NSTextField(string:"")] {
             try card(navigation:false) {first,_ in
