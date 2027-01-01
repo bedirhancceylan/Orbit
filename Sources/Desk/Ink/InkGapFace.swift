@@ -562,7 +562,7 @@ struct InkGapFace:View {
                 .onExitCommand {typing=false}
                 .onChange(of:numberFocus) {_,focus in if !focus {typing=false}}
                 .accessibilityLabel(orbitText("Süre","Duration"))
-                .cardText(.figure,typed==nil ? colors.warning:colors.text).frame(width:52)
+                .cardText(.figure,typed==nil ? colors.warning:colors.text).frame(width:62)
             Text(orbitText("dk","min")).cardText(.label,colors.sub)
         }
     }

@@ -193,7 +193,7 @@ final class ToolVisual {
                     label(g,value,w/2,64,size,white);
                     if(share>=0)label(g,index==2?String.format(Ui.format(),Ui.t("Toplam %.1f GiB"),data[6]):Ui.t("Kullanılan / Toplam"),w/2,97,13,faint);
                     double before=index==2?diskShare(previous[0][5],previous[0][6],false):previous[0][1];
-                    bar(g,h-21,w,ResultMotion.between(before,share,step),tones[index]);
+                    bar(g,h-12,w,ResultMotion.between(before,share,step),tones[index]);
                 }
             }
         });

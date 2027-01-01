@@ -147,9 +147,10 @@ final class CampusSession: ObservableObject {
         return result
     }
 
-    // Stale results from the previous source must never authorize a focus session.
+    // Stale results from the previous source must never authorize a focus session. While the same source is read
+    // again its last result still counts, or Nova would empty and arrive anew with every reading.
     func hasGapReading(_ key:String,at date:Date)->Bool {
-        guard !partialCalendar,selected==key,calendars[key] != nil,let updated,!reading,accessError==nil else{return false}
+        guard !partialCalendar,selected==key,calendars[key] != nil,let updated,accessError==nil else{return false}
         return (-1...180).contains(date.timeIntervalSince(updated))
     }
 

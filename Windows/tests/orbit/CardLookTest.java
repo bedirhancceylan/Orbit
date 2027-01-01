@@ -119,8 +119,23 @@ public final class CardLookTest {
         button.getModel().setRollover(false);button.getModel().setPressed(false);button.getModel().setArmed(false);
         check((at.applyAsInt(0)>>>24)>250&&(at.applyAsInt(8)&0xffffff)==(CardLook.RAISED.getRGB()&0xffffff),"back at once");
     }
+    /** A line of text keeps its distance to the bar below it, also with letters that reach under their line. */
+    private static void clearance(){
+        var clock=Tools.time;Tools.time=java.time.Clock.fixed(java.time.Instant.parse("2027-08-10T09:00:00Z"),java.time.ZoneOffset.UTC);
+        try{
+            for(String key:List.of("progress","ram","disks")){
+                var data=new Properties();data.setProperty("period","2");
+                // The buttons below the bar take room from the placed card only.
+                var card=Cards.create(key,data,()->{},!key.equals("progress"));card.setSize(WidgetSize.WIDTH,168);Cards.layout(card);
+                var image=new BufferedImage(WidgetSize.WIDTH,168,BufferedImage.TYPE_INT_ARGB);var g=image.createGraphics();card.printAll(g);g.dispose();Cards.dispose(key,card);
+                int top=CardLook.INSET+56;while(top<168&&(image.getRGB(30,top)>>>24<250||image.getRGB(150,top)>>>24<250))top++;
+                check(top<168,"no bar on "+key);
+                for(int y=top-4;y<top-1;y++)for(int x=CardLook.INSET;x<WidgetSize.WIDTH-CardLook.INSET;x++)check(image.getRGB(x,y)>>>24<40,key+" writes into its bar at "+x+" "+y);
+            }
+        }finally{Tools.time=clock;}
+    }
     public static void main(String[] args) throws Exception {
-        SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);colors();pace();travel();digits();choice();touch();});once();
+        SwingUtilities.invokeAndWait(()->{Ui.activate(Ui.Mode.TR);colors();pace();travel();digits();choice();touch();clearance();});once();
         System.out.println("Look · contrast, roles, curve, wave, travel with a second goal, rolling digits, one arrival, a choice and a press passed");
     }
 }
