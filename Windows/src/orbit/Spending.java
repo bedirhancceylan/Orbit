@@ -19,7 +19,7 @@ final class Spending {
     final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private final JButton before=arrow("Önceki","Önceki ay",-1),after=arrow("Sonraki","Sonraki ay",1);
-    private final JButton back=today("Bu ay","Bu aya dön",()->{amount.requestFocusInWindow();choose(present());});
+    private final JButton back=today("Bu ay","Bu aya dön",()->{amount.requestFocusInWindow();choose(null);});
     /** The month of the calendar and the one on the card. They differ only while an earlier one is chosen. */
     private YearMonth present,selected;
     /** The last change of a month: the token of a new purchase, or one that was taken away with its token and its place. */
@@ -57,12 +57,12 @@ final class Spending {
     private JButton arrow(String glyph,String tip,int months){
         var b=small(glyph,tip,()->choose(selected.plusMonths(months)));b.setForeground(white);b.setPreferredSize(new Dimension(28,28));return b;
     }
-    private YearMonth present(){return present;}
     private boolean earlier(){return !selected.equals(present);}
-    /** Another month is only looked at. What is written there from now on belongs to it, no month to come is ever shown. */
+    /** Another month is only looked at. What is written there from now on belongs to it, no month to come is ever shown.
+     * Null is the present one, which can have begun a moment ago. */
     private void choose(YearMonth wanted){
         if(card.preview||card.closed())return;
-        roll();selected=wanted.isAfter(present)?present:wanted;confirmMonth=false;
+        roll();selected=wanted==null||wanted.isAfter(present)?present:wanted;confirmMonth=false;
         // An arrow that comes to rest hands the keyboard to the other one.
         if(!earlier()&&after.isFocusOwner())before.requestFocusInWindow();
         rows.show(0);refresh();
