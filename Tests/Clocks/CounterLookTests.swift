@@ -88,4 +88,22 @@ final class CounterLookTests: XCTestCase {
         XCTAssertEqual((DialLayout.transport.midX - DialLayout.ring / 2) * zoom, CardLook.inset, accuracy: 0.01)
         XCTAssertEqual(DialLayout.reset.midY, DialLayout.transport.midY, accuracy: 0.01)
     }
+
+    // MARK: Countdown
+
+    /// Days to seconds, seconds alone, a wait of many years, the end, and no date at all.
+    @MainActor func testTheCountdownKeepsItsDistanceToTheEdge() throws {
+        let stamp = Self.now.timeIntervalSince1970
+        func options(_ left: Double) -> [String: String] { ["target": String(stamp + left), "since": String(stamp - 86400), "title": "Kanıt"] }
+        try inBothLanguages { language in
+            for (name, left) in [("days", 312_000.0), ("seconds", 9), ("years", 400_000_000), ("end", 0)] {
+                let ink = try CardMotionTests.ink(clock(.countdown, options(left)))
+                for (side, distance) in [("left", ink.minX), ("right", WidgetSize.width - ink.maxX), ("top", ink.minY)] {
+                    XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "countdown \(name) \(side) \(language)")
+                }
+                // The name of a month may reach below its line.
+                XCTAssertTrue((16...22).contains(WidgetSize.wide.height - ink.maxY), "countdown \(name) bottom \(language)")
+            }
+        }
+    }
 }
