@@ -84,11 +84,14 @@ final class ToolWork {
     }
     /** Says "Kopyalandı" only when the clipboard has taken the text. */
     private static JButton copyButton(Card c,String title,Supplier<String> value,Runnable after){
-        var button=button(title,()->{});var back=new javax.swing.Timer(1400,e->{button.setText(Ui.t(title));button.setForeground(white);});back.setRepeats(false);
+        var button=button(title,()->{});Runnable again=()->{button.setIcon(null);button.setText(Ui.t(title));button.setForeground(white);};
+        var back=new javax.swing.Timer(1400,e->again.run());back.setRepeats(false);
+        // Another text is not the one that was copied.
+        button.addPropertyChangeListener("enabled",e->{if(back.isRunning()){back.stop();again.run();}});
         button.addActionListener(e->{
             if(!copy(c,value.get()))return;
             button.setPreferredSize(null);int width=button.getPreferredSize().width;
-            button.setText(Ui.t("Kopyalandı"));button.setForeground(green);
+            button.setText(Ui.t("Kopyalandı"));button.setIcon(new Tick(button));button.setForeground(green);ResultMotion.of(button).start();
             // The button never becomes narrower, so nothing beside it jumps.
             if(button.getPreferredSize().width<width)button.setPreferredSize(new Dimension(width,button.getPreferredSize().height));
             back.restart();after.run();
