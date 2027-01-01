@@ -87,7 +87,7 @@ struct StarCard: View {
         let shown = over || ring
         return Image(systemName: tile.motionPaused ? "play.fill" : "pause.fill").font(.system(size: 12, weight: .semibold))
             .offset(x: tile.motionPaused ? 1 : 0).foregroundStyle(Color.white)
-            .frame(width: 30, height: 30).background(Color.rgb(0x090B10).opacity(0.55), in: Circle())
+            .frame(width: 30, height: 30).background(Color.rgb(CardLook.ground).opacity(0.55), in: Circle())
             .overlay { Circle().strokeBorder(Color.rgb(0x65E7E1), lineWidth: 2).opacity(ring ? 1 : 0) }
             .padding(WidgetSize.inset)
             .opacity(shown ? 1 : 0).animation(.easeOut(duration: 0.12), value: shown)

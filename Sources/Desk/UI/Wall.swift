@@ -42,12 +42,12 @@ struct GlassFinish: View {
     var body: some View {
         switch style {
         case .pearl: Color(white: 0.965)
-        case .clear: opaque ? Color.rgb(0x090B10) : Color.black.opacity(0.001)
-        case .dusk: Color.rgb(0x090B10)
+        case .clear: opaque ? Color.rgb(CardLook.ground) : Color.black.opacity(0.001)
+        case .dusk: Color.rgb(CardLook.ground)
         case .liquid, .glass, .frost:
             ZStack {
                 if opaque {
-                    Color.rgb(0x090B10)
+                    Color.rgb(CardLook.ground)
                 } else {
                     if !demo { Frost().opacity(style == .frost ? 0.94 : 0.48) }
                     DesktopTint(frosted: style == .frost)
