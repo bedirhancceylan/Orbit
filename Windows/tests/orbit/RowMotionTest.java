@@ -52,7 +52,7 @@ public final class RowMotionTest {
     }
     /** The result of the calculator rolls when a button is pressed and stands at once for whoever types. */
     private static void result()throws Exception{
-        var number=new ToolWork.Rolling(28,CardLook.TEXT);
+        var number=new ToolWork.Rolling(28,CardLook.TEXT,true);
         on(()->{number.setPreferredSize(new Dimension(200,40));number.setText("= 12");desk=new Desk(number);picture(desk);number.setText("= 15");picture(desk);check(number.moving(),"rolls");});
         Thread.sleep(350);
         on(()->check(!number.moving(),"and comes to rest"));
