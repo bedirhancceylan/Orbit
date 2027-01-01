@@ -195,7 +195,7 @@ struct SensorUsageFace: View {
             if !tracking && day.values.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).cardText(.label, p.sub)
-                    Text(paused).cardText(.title, p.text).padding(.top, 6)
+                    Text(stopped ? paused : orbitText("Henüz başlamadı", "Not started yet")).cardText(.title, p.text).padding(.top, 6)
                     Text(orbitText("Öndeki uygulamanın adı ve süresi bu Mac’te tutulur", "The active app’s name and time stay on this Mac"))
                         .cardText(.note, p.faint).lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
                     Spacer(minLength: 8)

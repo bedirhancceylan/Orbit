@@ -26,15 +26,14 @@ struct BackupCard: View {
                 } else if running {
                     Text(orbitText("Yedekleniyor", "Backing up")).cardText(.title, p.text).frame(height: 44)
                 } else if let last = backup.last {
-                    Text(SystemText.stamp(last)).cardText(.figure, p.text).frame(height: 44)
+                    Text(SystemText.stamp(last)).cardText(.figure, p.text).frame(height: 32)
+                    Text(orbitText("Son yedek", "Last backup")).cardText(.note, p.faint).padding(.top, 4)
                 } else {
                     Text(SensorBackup.missing(backup)).cardText(.title, p.text).frame(height: 44)
                 }
                 Spacer(minLength: 0)
                 if running, let last = backup.last {
                     Text(orbitText("Son yedek ", "Last backup ") + SystemText.stamp(last)).cardText(.note, p.faint)
-                } else if !running, backup.last != nil {
-                    Text(orbitText("Son yedek", "Last backup")).cardText(.note, p.faint)
                 }
                 if let percent {
                     SystemBar(value: percent, color: p.mint, height: 8, run: run).padding(.top, 8).padding(.bottom, CardLook.inset - WidgetSize.inset)
