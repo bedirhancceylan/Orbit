@@ -162,7 +162,7 @@ private struct HourTrack: View {
             .onContinuousHover { phase in
                 if case .active(let point) = phase { over = plot.nearest(point.x) } else { over = nil }
             }
-            .focusable(true, interactions: .edit).focusEffectDisabled().focused($focused)
+            .focusable(true, interactions: .edit).focusEffectDisabled().focused($focused).takesKeys()
             .keyboardMark($ring, focused: focused)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { press in
                 switch press.key {

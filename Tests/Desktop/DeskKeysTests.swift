@@ -4,12 +4,14 @@ import XCTest
 
 /// A card takes the keys with a click. They never come to it by themselves.
 final class DeskKeysTests:XCTestCase {
-    func testOnlyAClickWithKeyboardNavigationBringsTheKeys() {
-        XCTAssertTrue(DeskKeys.take(navigation:true,key:false,covered:false,arranging:false))
-        XCTAssertFalse(DeskKeys.take(navigation:false,key:false,covered:false,arranging:false),"Somebody with the mouse types on in the other app")
-        XCTAssertFalse(DeskKeys.take(navigation:true,key:true,covered:false,arranging:false),"A second click keeps the marked control")
-        XCTAssertFalse(DeskKeys.take(navigation:true,key:false,covered:true,arranging:false))
-        XCTAssertFalse(DeskKeys.take(navigation:true,key:false,covered:false,arranging:true))
+    func testAClickBringsTheKeysWithNavigationOrWhereAPlaceAsks() {
+        for (navigation,asked) in [(true,false),(false,true),(true,true)] {
+            XCTAssertTrue(DeskKeys.take(navigation:navigation,asked:asked,key:false,covered:false,arranging:false))
+            XCTAssertFalse(DeskKeys.take(navigation:navigation,asked:asked,key:true,covered:false,arranging:false),"A second click keeps the marked control")
+            XCTAssertFalse(DeskKeys.take(navigation:navigation,asked:asked,key:false,covered:true,arranging:false))
+            XCTAssertFalse(DeskKeys.take(navigation:navigation,asked:asked,key:false,covered:false,arranging:true))
+        }
+        XCTAssertFalse(DeskKeys.take(navigation:false,asked:false,key:false,covered:false,arranging:false),"Somebody with the mouse types on in the other app")
     }
 
     func testAHeldKeyPressesOneButtonOnce() {
@@ -36,11 +38,11 @@ final class DeskKeysTests:XCTestCase {
         var keys=[UInt16]()
         override func keyDown(with event:NSEvent) {keys.append(event.keyCode)}
     }
-    @MainActor private func card(_ run:(DeskPanel,DeskPanel)throws->Void) throws {
+    @MainActor private func card(navigation:Bool=true,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
         let before=DeskPanel.navigation
         defer {DeskPanel.navigation=before}
-        DeskPanel.navigation={true}
+        DeskPanel.navigation={navigation}
         guard let area=NSScreen.main?.visibleFrame,area.width>=700,area.height>=400 else{throw XCTSkip("A screen is needed")}
         let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let desk=Desktop(file:LayoutFile(url:file))
@@ -97,6 +99,34 @@ final class DeskKeysTests:XCTestCase {
             try click(second)
             XCTAssertTrue(second.isKeyWindow)
             XCTAssertTrue(second.firstResponder === second)
+        }
+    }
+    @MainActor func testWhatAPressOpensGetsTheKeys() throws {
+        try card(navigation:false) {first,second in
+            try click(first)
+            DeskPanel.askForKeys()
+            guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+            let popover=NSPopover(),page=NSViewController()
+            page.view=NSView(frame:CGRect(x:0,y:0,width:80,height:40))
+            popover.contentViewController=page
+            popover.animates=false
+            popover.show(relativeTo:CGRect(x:0,y:0,width:20,height:20),of:try XCTUnwrap(second.contentView),preferredEdge:.maxY)
+            defer {popover.close()}
+            RunLoop.main.run(until:Date()+0.3)
+            XCTAssertTrue(second.isKeyWindow || page.view.window?.isKeyWindow==true,"Esc closes the popover")
+        }
+    }
+    @MainActor func testAPlaceWithKeysOfItsOwnAsksForThem() throws {
+        try card(navigation:false) {first,second in
+            for panel in [first,second] {
+                let host=try XCTUnwrap(panel.contentView),area=WidgetKeyArea(frame:host.bounds)
+                host.addSubview(area)
+                try click(panel)
+                guard panel.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
+                XCTAssertTrue(panel.keyAreas.contains(area))
+                area.removeFromSuperview()
+                XCTAssertFalse(panel.keyAreas.contains(area))
+            }
         }
     }
     @MainActor func testAControlIsMarkedOnlyWhereTheKeysAre() throws {
