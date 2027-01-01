@@ -5,25 +5,18 @@ import java.awt.geom.*;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
+import static orbit.CardLook.Role.*;
 import static orbit.Tools.*;
 
-/** The number stands in the middle and the line below shows the last five
- * minutes. Each colour is a temperature, the same scale as on the Mac. */
+/** One large number, where it was measured, and a line of the last five minutes that ends in the mark of now.
+ * The number only takes a colour when it means something: amber is hot, red is the warning of the driver. */
 final class HeatCard {
-    private static final int[] TONES={0x93D2FF,0x5FE6DA,0x86EFAE,0xFFD666,0xFF9450};
-    private static final double[] STOPS={32,46,60,78,95};
-    static final Color CRITICAL=new Color(0xFF5F57);
+    /** Where a graphics chip or a PC begins to be hot. Until then a temperature is neither good nor bad. */
+    static final double HOT=80;
     private HeatCard(){}
 
-    static Color tone(double celsius){
-        if(celsius<=STOPS[0])return new Color(TONES[0]);
-        for(int i=1;i<STOPS.length;i++)if(celsius<STOPS[i]){
-            double t=(celsius-STOPS[i-1])/(STOPS[i]-STOPS[i-1]);
-            Color a=new Color(TONES[i-1]),b=new Color(TONES[i]);
-            return new Color((int)Math.round(a.getRed()+(b.getRed()-a.getRed())*t),
-                (int)Math.round(a.getGreen()+(b.getGreen()-a.getGreen())*t),(int)Math.round(a.getBlue()+(b.getBlue()-a.getBlue())*t));
-        }
-        return new Color(TONES[4]);
+    static Color tone(HeatHub.Reading r,boolean graphics){
+        return critical(r,graphics)?CardLook.CRITICAL:r.value(graphics)>=HOT?CardLook.CAUTION:CardLook.TEXT;
     }
     /** The driver names its own warning temperature. Only that turns the number red. */
     static boolean critical(HeatHub.Reading r,boolean graphics){return graphics&&!Double.isNaN(r.limit())&&r.gpu()>=r.limit();}
@@ -63,42 +56,45 @@ final class HeatCard {
         }
         return path;
     }
-    static void trace(Graphics2D g,double x,double y,double w,double h,List<HeatHub.Sample> samples,boolean graphics,boolean critical){
-        double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY;
+    /** The line of the last five minutes. The newest reading comes in from the right and pushes the others on, and the
+     * dot on the mark of now travels to it. */
+    static void trace(Graphics2D g,double x,double y,double w,double h,CardMotion motion,List<HeatHub.Sample> samples,boolean graphics,Color tone,double drawn){
+        double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY,last=Double.NaN;
         for(var s:samples){double v=s.reading().value(graphics);if(!Double.isNaN(v)){low=Math.min(low,v);high=Math.max(high,v);}}
         if(low>high)return;
-        double[] band=band(low,high);long now=samples.get(samples.size()-1).time();
-        float[] at=new float[7];Color[] line=new Color[7],fill=new Color[7];
-        for(int i=0;i<7;i++){
-            at[i]=i/6f;line[i]=tone(band[1]-(band[1]-band[0])*at[i]);
-            fill[i]=new Color(line[i].getRed(),line[i].getGreen(),line[i].getBlue(),Math.round(82*(1-at[i])));
-        }
-        var paint=new LinearGradientPaint(0,(float)y,0,(float)(y+h),at,line);
-        var shade=new LinearGradientPaint(0,(float)y,0,(float)(y+h),at,fill);
+        double[] band=band(low,high);long end=samples.get(samples.size()-1).time();last=samples.get(samples.size()-1).reading().value(graphics);
+        double from=motion.travel("low",band[0]),to=motion.travel("high",band[1]),now=motion.fade("time",end/1000.)*1000;
         var runs=new ArrayList<List<Point2D>>();long before=Long.MIN_VALUE/2;boolean open=false;
         for(var s:samples){
             double v=s.reading().value(graphics);
             if(Double.isNaN(v)){open=false;continue;}
             if(!open||s.time()-before>HeatHub.INTERVAL*3L)runs.add(new ArrayList<>());
-            runs.get(runs.size()-1).add(new Point2D.Double(x+w-w*(now-s.time())/HeatHub.WINDOW,y+h-h*(v-band[0])/(band[1]-band[0])));
+            runs.get(runs.size()-1).add(new Point2D.Double(x+w-w*(now-s.time())/HeatHub.WINDOW,y+h-h*(v-from)/(to-from)));
             open=true;before=s.time();
         }
-        g.setStroke(new BasicStroke(2.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        var line=(Graphics2D)g.create();line.clip(new Rectangle2D.Double(x-2,y-10,(w+2)*drawn,h+20));
+        line.setColor(CardLook.TRACE);line.setStroke(new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         for(var run:runs){
-            Point2D end=run.get(run.size()-1);
-            if(run.size()>1){
-                Path2D path=curve(run),area=new Path2D.Double(path);
-                area.lineTo(end.getX(),y+h);area.lineTo(run.get(0).getX(),y+h);area.closePath();
-                g.setPaint(shade);g.fill(area);g.setPaint(paint);g.draw(path);
-            }
-            if(end.getX()>=x+w-.5){g.setPaint(critical?CRITICAL:paint);g.fill(new Ellipse2D.Double(end.getX()-3.6,end.getY()-3.6,7.2,7.2));}
+            if(run.size()>1)line.draw(curve(run));
+            else line.fill(new Ellipse2D.Double(run.get(0).getX()-1,run.get(0).getY()-1,2,2));
+        }
+        line.dispose();
+        if(drawn<1)return;
+        double place=Double.isNaN(last)?Double.NaN:motion.travel("dot",y+h-h*(last-band[0])/(band[1]-band[0]));
+        CardLook.now(g,x+w,y-8,y+h+8,place,motion.tint("dot",tone.equals(CardLook.TEXT)?CardLook.ACCENT:tone));
+        // It has become hot: one ring around the dot.
+        double hot=motion.moment("hot",tone.equals(CardLook.CAUTION)||tone.equals(CardLook.CRITICAL));
+        if(hot<1&&!Double.isNaN(place)){
+            double radius=5+14*CardLook.ease(hot);g.setColor(CardLook.alpha(tone,1-hot));g.setStroke(new BasicStroke(1.5f));
+            g.draw(new Ellipse2D.Double(x+w-radius,place-radius,2*radius,2*radius));
         }
     }
     static String number(double value){
         double rounded=Math.round(value*10)/10.;
         return String.format(Ui.format(),rounded==Math.rint(rounded)?"%.0f":"%.1f",rounded);
     }
-    static String caption(List<HeatHub.Sample> samples,boolean graphics){
+    /** The two notes under the line: how long it is and between which temperatures, or one sentence about the sensor. */
+    static String[] notes(List<HeatHub.Sample> samples,boolean graphics){
         double low=Double.POSITIVE_INFINITY,high=Double.NEGATIVE_INFINITY;int count=0;long first=0,last=0;
         for(var s:samples){
             double v=s.reading().value(graphics);if(Double.isNaN(v))continue;
@@ -107,45 +103,43 @@ final class HeatCard {
         }
         long seconds=(last-first)/1000;
         // Some firmware answers with one fixed number forever.
-        if(!graphics&&seconds>=120&&high-low<.05)return Ui.t("Sensör değeri değişmiyor");
-        if(count<2||high-low<.1)return Ui.t(graphics?"Ekran kartı sürücüsünden":"Bilgisayarın ısıl bölgesinden");
+        if(!graphics&&seconds>=120&&high-low<.05)return new String[]{Ui.t("Sensör değeri değişmiyor"),""};
+        if(count<2||high-low<.1)return new String[]{Ui.t(graphics?"Ekran kartı sürücüsünden":"Bilgisayarın ısıl bölgesinden"),""};
         String time=seconds<60?seconds+(Ui.en()?" s":" sn"):Math.round(seconds/60.)+(Ui.en()?" min":" dk");
-        return Ui.t("Son")+" "+time+"   "+number(low)+"–"+number(high)+"°";
+        return new String[]{Ui.t("Son")+" "+time,number(low)+" – "+number(high)+"°"};
     }
 
     static void build(Card c){
-        JLabel title=text("",15,white);
-        JButton other=button("",()->{});
-        JPanel top=row(title,other);
-        List<HeatHub.Sample>[] state=samples(c);
-        double[] shown={Double.NaN,Double.NaN};String[] old={null};
-        var motion=ResultMotion.of(c);
-        JComponent face=art((g,w,h)->paint(g,w,h,state[0],c.get("heat",""),HeatHub.shared.failed()&&!c.preview,old[0],shown,motion.fraction()));
-        Runnable update=()->{
+        List<HeatHub.Sample>[] state=samples(c);String[] old={null};Runnable[] update={()->{}};
+        var motion=CardMotion.of(c);
+        var which=new Segments(n->{
+            if(c.preview)return;
+            // First the choice, then the words and the number that belong to it.
+            c.put("heat",n==0?"gpu":"zone");motion.turn(n==0?-1:1);update[0].run();
+        },"Grafik","Sistem");
+        which.setVisible(false);
+        JComponent face=face(c,(g,w,h)->paint(g,w,h,motion,state[0],c.get("heat",""),HeatHub.shared.failed()&&!c.preview,old[0]));
+        face.setLayout(new FlowLayout(FlowLayout.RIGHT,0,0));face.setBorder(BorderFactory.createEmptyBorder(CardLook.INSET,0,0,CardLook.INSET));face.add(which);
+        update[0]=()->{
             if(!c.preview){state[0]=HeatHub.shared.samples();old[0]=old(state[0],HeatHub.shared.failed(),System.currentTimeMillis());}
             var r=state[0].isEmpty()?null:state[0].get(state[0].size()-1).reading();
             boolean graphics=r!=null&&graphics(r,c.get("heat",""));
-            boolean both=r!=null&&!Double.isNaN(r.gpu())&&!Double.isNaN(r.zone());
-            title.setText(Ui.t(r==null||!r.any()?"Sıcaklık":graphics?"Grafik işlemci":"Sistem sensörü"));
-            other.setText(Ui.t(graphics?"Sistem":"Grafik"));other.setVisible(both);
-            other.getAccessibleContext().setAccessibleName(Ui.t(graphics?"Sistem sensörünü göster":"Grafik işlemciyi göster"));
-            double value=r==null?Double.NaN:r.value(graphics);
-            shown[0]=shown[1];shown[1]=value;
-            if(!Double.isNaN(shown[0])&&!Double.isNaN(value)&&shown[0]!=value)motion.start();
+            which.setVisible(r!=null&&!Double.isNaN(r.gpu())&&!Double.isNaN(r.zone()));
+            if(which.chosen()!=(graphics?0:1))which.choose(graphics?0:1);
+            which.part(0).setToolTipText(Ui.t("Grafik işlemciyi göster"));which.part(1).setToolTipText(Ui.t("Sistem sensörünü göster"));
             // A drawing has no accessible name of its own. The card does.
-            c.getAccessibleContext().setAccessibleName(r!=null&&r.any()?title.getText()+" "+number(value)+" °C"+(old[0]==null?"":" · "+old[0]):Ui.t("Sıcaklık paylaşılmıyor"));
+            c.getAccessibleContext().setAccessibleName(r!=null&&r.any()?title(r,graphics)+" "+number(r.value(graphics))+" °C"+(old[0]==null?"":" · "+old[0]):Ui.t("Sıcaklık paylaşılmıyor"));
             c.repaint();
         };
-        // First the choice, then the words and the number that belong to it.
-        other.addActionListener(e->{c.put("heat",c.get("heat","").equals("zone")?"gpu":"zone");shown[1]=Double.NaN;update.run();});
         face.addMouseListener(new java.awt.event.MouseAdapter(){
             @Override public void mouseClicked(java.awt.event.MouseEvent e){
-                if(SwingUtilities.isLeftMouseButton(e)&&!c.preview){HeatHub.shared.retry();update.run();}
+                if(SwingUtilities.isLeftMouseButton(e)&&!c.preview){HeatHub.shared.retry();update[0].run();}
             }
         });
-        c.top(top);c.add(face);Ui.on(c,update);update.run();
-        HeatHub.shared.watch(c,update);
+        Ui.on(c,()->update[0].run());update[0].run();
+        HeatHub.shared.watch(c,()->update[0].run());
     }
+    private static String title(HeatHub.Reading r,boolean graphics){return Ui.t(r==null||!r.any()?"Sıcaklık":graphics?"Grafik işlemci":"Sistem sensörü");}
     @SuppressWarnings("unchecked") private static List<HeatHub.Sample>[] samples(Card c){
         return new List[]{c.preview?example():List.<HeatHub.Sample>of()};
     }
@@ -158,29 +152,35 @@ final class HeatCard {
         String at=Ui.t("Son ölçüm")+" "+Ui.clock(java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()));
         return failed?at+"   ·   "+Ui.t("Yeniden denemek için tıkla"):at;
     }
-    static void paint(Graphics2D g,int w,int h,List<HeatHub.Sample> samples,String choice,boolean failed,String old,double[] shown,double step){
-        var r=samples.isEmpty()?null:samples.get(samples.size()-1).reading();
+    static void paint(Graphics2D g,int w,int h,CardMotion motion,List<HeatHub.Sample> samples,String choice,boolean failed,String old){
+        var r=samples.isEmpty()?null:samples.get(samples.size()-1).reading();motion.frame(r!=null);
+        boolean graphics=r!=null&&graphics(r,choice);
+        CardLook.text(g,LABEL,title(r,graphics),0,10);
         if(r==null){
-            label(g,Ui.t(failed?"Sıcaklık okunamadı":"Ölçülüyor…"),w/2,h/2-(failed?16:6),15,failed?white:faint);
-            if(failed)label(g,Ui.t("Yeniden denemek için tıkla"),w/2,h/2+10,12,green);
+            CardLook.text(g,TITLE,failed?CardLook.TEXT:CardLook.QUIET,Ui.t(failed?"Sıcaklık okunamadı":"Ölçülüyor…"),0,48);
+            if(failed)CardLook.text(g,LABEL,CardLook.ACCENT,Ui.t("Yeniden denemek için tıkla"),0,70);
             return;
         }
+        // An old number is quiet, and the line below says from when it is.
+        var lead=(Graphics2D)g.create();motion.appear(lead,motion.arrive(0,3),0,58);
         if(!r.any()){
             // Not a temperature, and it says so.
-            label(g,r.load()>=0?Ui.percent(Math.round(r.load()*100)):"—",w/2,h/2-24,44,old==null?blue:faint);
-            label(g,Ui.t("İşlemci yükü"),w/2,h/2+14,13,white);
-            label(g,old==null?Ui.t("Bu bilgisayar sıcaklık paylaşmıyor"):old,w/2,h-12,12,old==null?faint:white);return;
+            if(r.load()<0)CardLook.text(lead,HERO,CardLook.FAINT,"—",0,58);
+            else motion.number(lead,"load",HERO,old==null?CardLook.TEXT:CardLook.QUIET,""+Math.round(r.load()*100),"%",0,58);
+            lead.dispose();CardLook.text(g,LABEL,Ui.t("İşlemci yükü"),0,82);
+            CardLook.text(g,NOTE,old==null?CardLook.FAINT:CardLook.QUIET,old==null?Ui.t("Bu bilgisayar sıcaklık paylaşmıyor"):old,0,h);return;
         }
-        boolean graphics=graphics(r,choice);
-        double value=r.value(graphics),drawn=Double.isNaN(shown[0])||Double.isNaN(shown[1])?value:shown[0]+(value-shown[0])*step;
-        String text=number(drawn);g.setFont(font(46));var m=g.getFontMetrics();
-        int left=(w-m.stringWidth(text))/2,base=m.getAscent()-7;
-        g.setColor(old!=null?faint:critical(r,graphics)?CRITICAL:tone(drawn));g.drawString(text,left,base);
-        g.setFont(font(17));g.setColor(faint);g.drawString("°C",left+m.stringWidth(text)+4,base-m.getAscent()+27);
-        String caption=old!=null?old:caption(samples,graphics);
-        if(old==null&&graphics&&r.fan()>0)caption+="   ·   "+Ui.t("Fan")+" "+String.format(Ui.format(),"%,d",r.fan())+(Ui.en()?" rpm":" dev/dk");
-        int size=12;while(size>10&&g.getFontMetrics(font(size)).stringWidth(caption)>w)size--;
-        label(g,caption,w/2,base+18,size,old==null?faint:white);
-        double y=base+32;trace(g,0,y,w-5,h-y-1,samples,graphics,critical(r,graphics));
+        var tone=tone(r,graphics);
+        motion.number(lead,"hero",HERO,motion.tint("hero",old!=null?CardLook.QUIET:tone),number(r.value(graphics)),"°C",0,58);lead.dispose();
+        var rest=(Graphics2D)g.create();motion.turn(rest);
+        if(old==null&&graphics&&r.fan()>0)
+            CardLook.right(rest,NOTE,CardLook.FAINT,Ui.t("Fan")+" "+String.format(Ui.format(),"%,d",r.fan())+(Ui.en()?" rpm":" dev/dk"),w,46);
+        trace(rest,0,78,w-4,22,motion,samples,graphics,old==null?tone:CardLook.QUIET,motion.arrive(1,3));
+        if(old!=null)CardLook.text(rest,NOTE,CardLook.QUIET,old,0,h);
+        else{
+            String[] notes=notes(samples,graphics);double seen=motion.arrive(2,3);
+            CardLook.text(rest,NOTE,CardLook.alpha(CardLook.FAINT,seen),notes[0],0,h);CardLook.right(rest,NOTE,CardLook.alpha(CardLook.FAINT,seen),notes[1],w,h);
+        }
+        rest.dispose();
     }
 }
