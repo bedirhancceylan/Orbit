@@ -9,8 +9,7 @@ done < <(find Sources/Desk -type f -name '*.swift' | LC_ALL=C sort)
 widget_sources=(
     Sources/Desk/Desktop/OrbitFormat.swift Sources/Desk/UI/ColorValue.swift Sources/Desk/System/BatteryCharge.swift
     Sources/Desk/Ink/StudyTopicInk.swift Sources/Desk/Clocks/ClockSolarDisplay.swift
-    Sources/Desk/Personal/River{Scene,Sky,Animals,Predators,Visit,Wildlife,Description,Shade,Tape,Layers}.swift
-    Sources/Desk/UI/EndlessMotion.swift Sources/Desk/UI/Cadence.swift
+    Sources/Desk/Personal/River{Scene,Sky,Animals,Predators,Visit,Wildlife,Description}.swift Sources/Desk/Personal/RiverShade.swift
     Sources/Desk/SystemWidgets/*.swift Sources/Widgets/*.swift
 )
 for source in "${widget_sources[@]}"; do [[ -f "$source" ]] || { echo "Missing $source" >&2; exit 1; }; done

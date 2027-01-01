@@ -223,11 +223,12 @@ public final class TimeCards {
         }
         void refresh() {
             if (!disposed && (m.running() || alarm.active())) {
-                int interval=(!isShowing()||editor!=null||shielded)?250:Ink.reduced?100:(m.watch||Ink.active(this)&&!m.focus)?16:50;
+                int interval=(!isShowing()&&!onPage()||editor!=null||shielded)?250:Ink.reduced?100:(m.watch||Ink.active(this)&&!m.focus)?16:50;
                 if(ticker.getDelay()!=interval){ticker.setDelay(interval);ticker.setInitialDelay(interval);}
                 if (!ticker.isRunning()) ticker.start();
             } else ticker.stop();
             if(editor==null&&isShowing()&&!shielded)repaint();
+            if(onPage()&&!shielded)total.repaint();
         }
         void highlight(int hit) {
             if (hover==hit) return;
@@ -517,6 +518,7 @@ public final class TimeCards {
         }
         /** The newest lap first, the quickest and the slowest one in colour. */
         void showLaps() {
+            if(CardSheet.open(CardSheet.surface(this)))return;
             List<Long> times=m.laps();var list=new RowList(24,3);
             long[] single=new long[times.size()];for(int i=0;i<single.length;i++)single[i]=times.get(i)-(i==0?0:times.get(i-1));
             long best=Arrays.stream(single).min().orElse(0),worst=Arrays.stream(single).max().orElse(0);
@@ -528,7 +530,29 @@ public final class TimeCards {
                 row.getAccessibleContext().setAccessibleName(Ui.t("Tur ")+(i+1)+", "+lap.getText()+", "+Ui.t("Toplam")+" "+whole.getText());list.append(row);
             }
             if(times.isEmpty())list.empty("Saat ve sayaç","Henüz tur yok","Kronometre çalışırken Tur’a bas.");
-            CardSheet.show(CardSheet.surface(this),"Tur süreleri",list);
+            total=new Total();CardSheet.show(CardSheet.surface(this),"Tur süreleri",total,list);refresh();
+        }
+        private Total total;
+        private boolean onPage(){return total!=null&&total.isShowing();}
+        /** The page with the laps covers the time. It goes on in the head of the page, from the same clock
+         * and in the same digits. It ends at a fixed edge and every digit has the same room, so it stands still. */
+        private final class Total extends JComponent {
+            Total(){Ui.tip(this,"Toplam");}
+            private String time(){return TimeModel.clock(m.value(System.currentTimeMillis()),true);}
+            @Override public javax.accessibility.AccessibleContext getAccessibleContext(){
+                if(accessibleContext==null)accessibleContext=new AccessibleJComponent(){
+                    @Override public String getAccessibleName(){return Ui.t("Toplam")+" "+time();}
+                    @Override public javax.accessibility.AccessibleRole getAccessibleRole(){return javax.accessibility.AccessibleRole.LABEL;}
+                };
+                return accessibleContext;
+            }
+            @Override protected void paintComponent(Graphics original){
+                var g=(Graphics2D)original.create();Cards.quality(g);String time=time();
+                int size=22;double wide;
+                do{g.setFont(CardStyle.font(Font.BOLD,size));wide=ToolTime.steady(g,time,0,0,false);}while(wide>getWidth()&&--size>=12);
+                var metrics=g.getFontMetrics();g.setColor(WHITE);
+                ToolTime.steady(g,time,getWidth()-wide,(getHeight()+metrics.getAscent()-metrics.getDescent())/2.,true);g.dispose();
+            }
         }
         void showHistory() {
             m.history.flush();

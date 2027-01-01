@@ -5,6 +5,12 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Çalışma kartında geri gidiş artık ilk kaydının haftasında bitiyor, boş haftalarda kaybolmuyorsun | In the study card, going back now ends at the week of your first record instead of endless empty weeks
+    Windows’ta kronometrenin tur listesi açıkken toplam süre listenin üstünde akmaya devam ediyor | On Windows, the stopwatch keeps its total running above the list while you look at your laps
+    Windows’ta aylık harcamada oklarla önceki aylara geçebilir, unuttuğun gideri o aya ekleyebilirsin | On Windows, use the arrows in monthly spending to open earlier months and add what you forgot there
+    Mac’te Sıradaki ve teslimler, seçtiğin kaydı o bitene kadar gösteriyor ve nereden geldiğini ipucunda söylüyor | On the Mac, Upcoming & Deadlines stays on the entry you chose until it ends, and its tooltip names the source
+    Mac’te mola hatırlatıcısında Molayı aldım dediğin anda o molanın yeni süresi başlıyor | On the Mac, Break taken in Break Reminder starts that break’s next interval right away
+    Mac’te Time Machine kartı, yedek diski hiç seçilmemişse bunu açıkça yazıyor | On the Mac, the Time Machine card says so when no backup disk was ever chosen
     Mac’te Yerel Git durumu kartı, klasöre ulaşamadığında bunu yazıyor ve erişim dönünce kendiliğinden sürüyor | On the Mac, the Local Git status card says when its folder can’t be reached and goes on by itself once it can
     Mac’te Fotoğraflar kartı, kopan ağ diski geri gelince fotoğrafı kendiliğinden yeniden gösteriyor | On the Mac, the Photos card shows your photo again by itself when a lost network disk comes back
     Mac’te dosyan yanıt vermeyen bir ağ diskindeyse masaüstü donmuyor, kart dosyaya ulaşılamadığını söylüyor | On the Mac, the desktop no longer freezes when a file lies on a network disk that does not answer, and the card says so

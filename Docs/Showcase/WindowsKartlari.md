@@ -18,13 +18,13 @@ Ders kartında **Odak** ve **Focus** aynı çalışma aşamasını gösterir. İ
 
 **Ders odağı** kartında konunu seç. 25 dakika çalışma ve 5 dakika mola için **25/5**’i kullan. Ara vermen gerekirse turu duraklat. Molayı ayrıca başlat. Duraklama ve mola çalışma sürene eklenmez. Etkin kartı kaldırırken kayıt onayını kontrol et.
 
-Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **Kronometre**’yi kullan. Normal zamanlayıcı tek başına ders geçmişi oluşturmaz.
+Kısa bir iş için **Zamanlayıcı**’yı, bölümleri ayrı ölçmek için **Kronometre**’yi kullan. **Turlar** listesini açtığında toplam süre listenin üstünde akmaya devam eder. Normal zamanlayıcı tek başına ders geçmişi oluşturmaz.
 
 ## Çalışma ritmi
 
 <img src="assets/windows-kartlari/calisma-ritmi.png" width="320" alt="27 Aralık Pazar için 1 saat 35 dakika ve tamamlanan hedef. Altında 21–27 Aralık haftasının çubukları, haftanın toplamı ve günün iki konusu var.">
 
-Haftanın bir gününü seç. Büyük sayı o günün net süresini, halka hedefinin ne kadarının tamamlandığını gösterir. Oklarla önceki haftalara geç, **Saatler** ile o günün hangi saatlerinde çalıştığına bak. Bir konuya tıklarsan haftada yalnızca o konu parlak kalır. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
+Haftanın bir gününü seç. Büyük sayı o günün net süresini, halka hedefinin ne kadarının tamamlandığını gösterir. Oklarla ilk kaydının haftasına kadar geri git, **Saatler** ile o günün hangi saatlerinde çalıştığına bak. Bir konuya tıklarsan haftada yalnızca o konu parlak kalır. Bugünün toplamına devam eden çalışmanın geçen kısmı da girer. Örneğin 25 ve 20 dakikalık iki çalışmanın 10 dakikası çakışırsa toplam **35 dakika** olur.
 
 **0 dk** o gün çalışmadığını, **—** o güne ait kayıt bulunmadığını gösterir. Grafiğin yüksekliği haftanın en uzun gününe ve hedefine göre belirlenir. Çizgilerin yanında değerleri, kesikli çizginin yanında **Hedef** yazar. Bir dakikadan kısa bir çalışma **<1 dk** olarak görünür.
 
@@ -49,6 +49,8 @@ Erken bitirmek için **Bitir**’i seç. Tur sonunda **Bitti** ile listeye dön.
 <img src="assets/windows-kartlari/aylik-harcama.png" width="320" alt="Aralık ayının ulaşım, kahve ve kitap giderleri toplam 445 TL.">
 
 TL tutarını ve açıklamayı gir. Örneğin 120 TL ulaşım ve 85 TL kahvenin üzerine 240 TL kitap eklediğinde bu ayki toplam **445 TL** olur. Bir kaydı yanlışlıkla kaldırdıysan **Geri al**’ı seç.
+
+Sağ üstteki oklarla önceki aylara geç. Yazdığın harcama, adı ve toplamı görünen aya eklenir. Unuttuğun bir gideri böyle sonradan girebilirsin. **Bu ay** seni içinde bulunduğun aya döndürür. Gelecek aylar açılmaz.
 
 ## Dosya rafı
 

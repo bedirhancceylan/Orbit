@@ -14,13 +14,11 @@ struct PersonalDayFace: View {
     let reduced: Bool
     var phase: Double? = nil
     var interactive = false
-    /// Somebody saw this card on the desktop. Before that, and in the catalog, its river is painted.
-    var seen = false, paused = false
 
     var body: some View {
         let light = date.riverLight
         ZStack {
-            RiverScene(light: light, still: !seen, phase: phase, frozen: reduced, paused: paused)
+            RiverScene(light: light, still: reduced, phase: phase)
                 .id(light.visitor)
                 .transition(.opacity)
                 .animation(reduced ? nil : .easeInOut(duration: 0.72), value: light.visitor)

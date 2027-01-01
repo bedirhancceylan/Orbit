@@ -39,7 +39,7 @@ struct ClockRun {
             return true
         }
     }
-    private static let keys = ["elapsed", "anchor", "laps"] + ClockSnooze.keys
+    private static let keys = ["elapsed", "anchor", "laps"] + ClockSnooze.keys + ClockBreakStart.keys
 
     static func reset(_ options: inout [String: String]) {
         for key in keys { options.removeValue(forKey: key) }

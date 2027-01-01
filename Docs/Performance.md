@@ -48,6 +48,6 @@ Scripts/bench.sh
 
 ## Seçki hareketi · 29 Aralık 2026
 
-Sayılar veri değiştiğinde güncellenir. Çiçek, ibre, ağ, plak, pil, servis, yağış ve kota çizimleri Core Animation üzerinde ilerler. Çiçek ve ibre saniyede en fazla 30 kareyle döner. Hareketi azaltma tercihi veya kartın görünmemesi animasyonu durdurur.
+Sayılar veri değiştiğinde güncellenir. Çiçek ve ibre ekranın yenileme zamanını izler. Ağ, plak, pil, servis, yağış ve kota çizimleri Core Animation üzerinde ilerler. Hareketi azaltma tercihi veya kartın görünmemesi animasyonu durdurur.
 
 `bash Scripts/qa.sh ink-energy` görünür ve gizli sayacın güncellemelerini ölçer. `bash Scripts/qa.sh ink-motion .build/Review/Motion` sekiz örnek kartın aynı anda çalıştığı pencereyi kaydeder. Boş bir çıktı klasörü seç. Görüntüde değişen karelerin aralığı ile ekran saati geri çağrılarının sayısı farklı ölçümlerdir.

@@ -48,16 +48,6 @@ struct NetworkTraceShape {
         }
     }
 
-    /// Points in a second, at most, of the whole trace and of the marks at its end.
-    func speed(over duration: TimeInterval) -> Double {
-        // A new scale moves every height by a fifth or more.
-        if rescaled { return .infinity }
-        let rises = curves.filter(\.marked).flatMap { curve in
-            zip(curve.ends, curve.ends.dropFirst()).map { abs($1 - $0) * CGFloat(curve.ends.count - 1) }
-        }
-        return Double(max(shift, rises.max() ?? 0)) / duration
-    }
-
     /// Where the newest piece of the curve crosses the right edge, in even steps of time.
     private static func ends(_ now: [CGPoint], _ then: [CGPoint]) -> [CGFloat] {
         guard now.count > 1 else { return [] }
@@ -95,20 +85,11 @@ struct NetworkTraceView: View {
 }
 
 /// Between two readings the trace only moves to the left. It is drawn once for each of
-/// them, and Core Animation moves that picture.
+/// them and Core Animation moves it, at the pace of any display and without Orbit.
 struct NetworkTraceLayers: NSViewRepresentable {
     struct Look: Equatable {
         let down: NSColor, up: NSColor, idle: NSColor, grid: NSColor, core: NSColor, ink: NSColor
         let compact: Bool, apart: Bool
-
-        func color(_ curve: NetworkTraceShape.Curve) -> NSColor { curve.idle ? idle : curve.incoming ? down : up }
-        func width(_ curve: NetworkTraceShape.Curve) -> CGFloat { NetworkForm.width(incoming: curve.incoming, idle: curve.idle, compact: compact) }
-        func dashed(_ curve: NetworkTraceShape.Curve) -> Bool { !curve.incoming && apart }
-        /// From the top of the plot to its floor.
-        func fade(_ curve: NetworkTraceShape.Curve) -> [CGColor] {
-            let color = color(curve)
-            return [NetworkForm.fill, 0.01].map { color.withAlphaComponent(CGFloat($0) * color.alphaComponent).cgColor }
-        }
     }
     let frame: NetworkTrafficFrame
     let look: Look
@@ -118,15 +99,16 @@ struct NetworkTraceLayers: NSViewRepresentable {
     func updateNSView(_ view: NetworkTraceHost, context: Context) { view.show(frame, look, duration) }
 }
 
-@MainActor final class NetworkTraceHost: LayerStage {
+@MainActor final class NetworkTraceHost: NSView {
     private let grid = CAShapeLayer(), knee = CAShapeLayer(), cut = CAShapeLayer(), window30 = CALayer(), belt = CALayer(), marks = CALayer()
-    /// The lines with their fill, as one picture.
-    private let trace = CALayer()
     private var shown: (frame: NetworkTrafficFrame, look: NetworkTraceLayers.Look, size: CGSize)?
     private var pending: TimeInterval?
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        wantsLayer = true
         window30.masksToBounds = true
         window30.addSublayer(belt)
         for part in [grid, knee, cut, window30, marks] { layer?.addSublayer(part) }
@@ -138,22 +120,24 @@ struct NetworkTraceLayers: NSViewRepresentable {
         // The same reading in another look or size does not arrive twice.
         pending = shown?.frame == frame ? nil : duration
         shown = (frame, look, bounds.size)
-        rebuild()
+        build()
     }
     override func layout() {
         super.layout()
         guard let shown, shown.size != bounds.size else { return }
         self.shown = (shown.frame, shown.look, bounds.size)
-        rebuild()
+        build()
     }
-    /// The next reading moves in the new pace.
-    override func changePace() {}
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); build() }
 
-    override func compose() {
+    private func build() {
         guard let (frame, look, size) = shown, size.width > 6, size.height > 6 else { return }
         let plot = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3), shape = NetworkTraceShape(frame, plot: plot)
-        let duration = pending
+        let scale = window?.backingScaleFactor ?? 2, duration = pending
         pending = nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         grid.isHidden = !frame.hasActivity
         let lines = CGMutablePath()
         for i in 1...3 {
@@ -165,16 +149,19 @@ struct NetworkTraceLayers: NSViewRepresentable {
         grid.strokeColor = look.grid.cgColor
         grid.lineWidth = 1
         grid.lineDashPattern = [1, 4]
+        grid.contentsScale = scale
         let compressed = NetworkForm.knee(frame.scale, plot: plot)
         knee.path = compressed?.line.cgPath
         knee.strokeColor = look.ink.withAlphaComponent(0.3).cgColor
         knee.lineWidth = 1
         knee.lineDashPattern = [3, 3]
+        knee.contentsScale = scale
         cut.path = compressed?.cut.cgPath
         cut.strokeColor = look.ink.withAlphaComponent(0.75).cgColor
         cut.fillColor = nil
         cut.lineWidth = NetworkForm.rim
         cut.lineCap = .round
+        cut.contentsScale = scale
         // The line may be as wide as it is at both ends, nothing else leaves the plot.
         let rim = NetworkForm.width(incoming: true, idle: false, compact: look.compact) / 2
         window30.frame = CGRect(x: plot.minX - rim, y: 0, width: plot.width + 2 * rim, height: size.height)
@@ -184,7 +171,6 @@ struct NetworkTraceLayers: NSViewRepresentable {
         marks.frame = CGRect(origin: .zero, size: size)
         marks.sublayers = nil
 
-        let pace = Cadence.pace(duration.map { shape.speed(over: $0) * Double(zoom) } ?? 0), frames = Float(1 / Cadence.interval(pace))
         func move(_ layer: CALayer, _ key: String, from: Any?, to: Any?, steps: [Any]? = nil) {
             guard let duration else { return }
             let animation: CAPropertyAnimation
@@ -200,94 +186,54 @@ struct NetworkTraceLayers: NSViewRepresentable {
             }
             animation.duration = duration
             animation.timingFunction = CAMediaTimingFunction(name: .linear)
-            animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, frames), maximum: frames, preferred: frames)
             layer.add(animation, forKey: key)
         }
-        // An outline that changes needs layers of its own. They cost a second pass for every
-        // frame, so a curve that only moves on is one picture.
-        if shape.rescaled, duration != nil {
-            trace.contents = nil
-            for curve in shape.curves { reshape(curve, look, in: plot, move) }
-        } else {
-            // It starts `shift` further right and shows an older piece on the left.
-            let left = (plot.minX - rim - shape.shift).rounded(.down), area = CGRect(x: left, y: 0, width: (plot.maxX + rim).rounded(.up) - left, height: size.height)
-            trace.frame = area
-            trace.contents = Self.picture(area.size, fineness) { context in
-                context.translateBy(x: -area.minX, y: 0)
-                for curve in shape.curves { Self.draw(curve, look, in: plot, context) }
+        for curve in shape.curves {
+            let color = curve.idle ? look.idle : curve.incoming ? look.down : look.up
+            let width = NetworkForm.width(incoming: curve.incoming, idle: curve.idle, compact: look.compact)
+            func dot(_ radius: CGFloat, in parent: CALayer) -> CALayer {
+                let dot = CALayer()
+                dot.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
+                dot.cornerRadius = radius
+                dot.backgroundColor = color.cgColor
+                dot.position = curve.last
+                dot.contentsScale = scale
+                parent.addSublayer(dot)
+                return dot
             }
-            belt.addSublayer(trace)
-        }
-        for curve in shape.curves where curve.marked && !curve.single {
-            let end = dot(NetworkForm.radius, curve, look, in: marks), color = look.color(curve)
-            if !curve.incoming {
-                end.backgroundColor = look.core.cgColor
-                end.borderColor = color.cgColor
-                end.borderWidth = NetworkForm.rim
+            if curve.single { _ = dot(width / 2, in: belt); continue }
+            if let fill = curve.fill {
+                let fade = CAGradientLayer(), mask = CAShapeLayer()
+                // The newest piece starts to the right of the plot.
+                fade.frame = CGRect(x: 0, y: 0, width: plot.maxX, height: plot.maxY)
+                fade.colors = [color.withAlphaComponent(CGFloat(NetworkForm.fill) * color.alphaComponent).cgColor, color.withAlphaComponent(0.01 * color.alphaComponent).cgColor]
+                mask.path = fill
+                mask.contentsScale = scale
+                fade.mask = mask
+                belt.addSublayer(fade)
+                if shape.rescaled, let before = curve.fillBefore { move(mask, "path", from: before, to: fill) }
             }
-            if !curve.ends.isEmpty { move(end, "position.y", from: nil, to: nil, steps: curve.ends) }
+            let line = CAShapeLayer()
+            line.path = curve.path
+            line.fillColor = nil
+            line.strokeColor = color.cgColor
+            line.lineWidth = width
+            line.lineCap = .round
+            line.lineJoin = .round
+            line.contentsScale = scale
+            if !curve.incoming, look.apart { line.lineDashPattern = [5, 4] }
+            belt.addSublayer(line)
+            if shape.rescaled { move(line, "path", from: curve.before, to: curve.path) }
+            if curve.marked {
+                let end = dot(NetworkForm.radius, in: marks)
+                if !curve.incoming {
+                    end.backgroundColor = look.core.cgColor
+                    end.borderColor = color.cgColor
+                    end.borderWidth = NetworkForm.rim
+                }
+                if !curve.ends.isEmpty { move(end, "position.y", from: nil, to: nil, steps: curve.ends) }
+            }
         }
         if shape.shift > 0 { move(belt, "position.x", from: belt.position.x + shape.shift, to: belt.position.x) }
-    }
-
-    private func dot(_ radius: CGFloat, _ curve: NetworkTraceShape.Curve, _ look: NetworkTraceLayers.Look, in parent: CALayer) -> CALayer {
-        let dot = CALayer()
-        dot.bounds = CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius)
-        dot.cornerRadius = radius
-        dot.backgroundColor = look.color(curve).cgColor
-        dot.position = curve.last
-        parent.addSublayer(dot)
-        return dot
-    }
-
-    /// The same marks as `reshape` in a picture.
-    private static func draw(_ curve: NetworkTraceShape.Curve, _ look: NetworkTraceLayers.Look, in plot: CGRect, _ context: CGContext) {
-        let color = look.color(curve), width = look.width(curve)
-        if curve.single {
-            context.setFillColor(color.cgColor)
-            context.fillEllipse(in: CGRect(x: curve.last.x - width / 2, y: curve.last.y - width / 2, width: width, height: width))
-            return
-        }
-        if let fill = curve.fill, let fade = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: look.fade(curve) as CFArray, locations: nil) {
-            context.saveGState()
-            context.addPath(fill)
-            context.clip()
-            context.drawLinearGradient(fade, start: .zero, end: CGPoint(x: 0, y: plot.maxY), options: [])
-            context.restoreGState()
-        }
-        context.addPath(curve.path)
-        context.setStrokeColor(color.cgColor)
-        context.setLineWidth(width)
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
-        context.setLineDash(phase: 0, lengths: look.dashed(curve) ? [5, 4] : [])
-        context.strokePath()
-    }
-
-    /// A curve whose heights follow a new scale while it moves on.
-    private func reshape(_ curve: NetworkTraceShape.Curve, _ look: NetworkTraceLayers.Look, in plot: CGRect,
-                         _ move: (CALayer, String, Any?, Any?, [Any]?) -> Void) {
-        let color = look.color(curve), width = look.width(curve)
-        if curve.single { _ = dot(width / 2, curve, look, in: belt); return }
-        if let fill = curve.fill {
-            let fade = CAGradientLayer(), mask = CAShapeLayer()
-            // The newest piece starts to the right of the plot.
-            fade.frame = CGRect(x: 0, y: 0, width: plot.maxX, height: plot.maxY)
-            fade.colors = look.fade(curve)
-            mask.path = fill
-            fade.mask = mask
-            belt.addSublayer(fade)
-            if let before = curve.fillBefore { move(mask, "path", before, fill, nil) }
-        }
-        let line = CAShapeLayer()
-        line.path = curve.path
-        line.fillColor = nil
-        line.strokeColor = color.cgColor
-        line.lineWidth = width
-        line.lineCap = .round
-        line.lineJoin = .round
-        if look.dashed(curve) { line.lineDashPattern = [5, 4] }
-        belt.addSublayer(line)
-        move(line, "path", curve.before, curve.path, nil)
     }
 }

@@ -115,6 +115,8 @@ struct StudyPage {
     let today:Date
     let goal:Int?
     private let first:Date?
+    /// Whether a week before this one has anything to show. Nothing lies before the one with the first record.
+    let earlier:Bool
     var maximum:Double {max(60,days.map{$0.total ?? $0.study}.max() ?? 0)}
 
     static func monday(_ instant:Date,in cal:Calendar)->Date {
@@ -148,6 +150,8 @@ struct StudyPage {
         let first=Self.monday(selected,in:cal)
         let stop=cal.date(byAdding:.day,value:7,to:first) ?? now
         self.first=archive.sessions.values.lazy.flatMap(\.spans).map(\.start).min().map{cal.startOfDay(for:$0)}
+        let others=(archive.ledger?.other ?? [:]).lazy.filter{!$0.value.isEmpty}.map(\.key).min()
+        earlier=[self.first,others].compactMap{$0}.contains{$0<first}
         let topics=Self.topics(archive,from:first,to:stop),study=topics.map(\.span)
         days=(0..<7).map { offset in
             let day=cal.date(byAdding:.day,value:offset,to:first)!

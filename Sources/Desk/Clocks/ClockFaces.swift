@@ -148,7 +148,7 @@ struct WordReading {
     }
 }
 
-struct PrecisionDial:View {
+private struct PrecisionDial:View {
     typealias C=ClockInk
     let now:Date
     let seconds:Bool
@@ -170,22 +170,24 @@ struct PrecisionDial:View {
                     ctx.rotate(by:.degrees(6))
                 }
             }
-            if moving {
-                ClockHands(now:now)
-            } else {
-                // Without the seconds the minute hand waits for the next minute.
-                let time=ClockHand.time(now,fraction:false),shown=seconds ? time:floor(time/60)*60
-                arm(.hour,shown,C.white)
-                arm(.minute,shown,C.white)
-                if seconds {arm(.second,shown,C.ember)}
+            TimelineView(.animation(minimumInterval:1/60,paused:!moving)) {frame in
+                let instant=moving ? frame.date:now
+                let parts=Calendar.current.dateComponents([.hour,.minute,.second,.nanosecond],from:instant)
+                let second=Double(parts.second ?? 0)+(moving ? Double(parts.nanosecond ?? 0)*1e-9:0)
+                let minute=Double(parts.minute ?? 0)+(seconds ? second/60:0)
+                let hour=Double(parts.hour ?? 0)+minute/60
+                ZStack {
+                    arm(6,34,hour*30,C.white)
+                    arm(3.5,47,minute*6,C.white)
+                    if seconds {arm(1.4,54,second*6,C.ember)}
+                    Circle().fill(C.ember).frame(width:10,height:10)
+                    Circle().fill(C.black).frame(width:4,height:4)
+                }
             }
-            Circle().fill(C.ember).frame(width:10,height:10)
-            Circle().fill(C.black).frame(width:4,height:4)
         }
     }
-    private func arm(_ hand:ClockHand,_ time:Double,_ color:Color)->some View {
-        Capsule().fill(color).frame(width:hand.width,height:hand.length+ClockHand.tail).offset(y:(ClockHand.tail-hand.length)/2)
-            .rotationEffect(.degrees(time/hand.period*360))
+    private func arm(_ width:CGFloat,_ length:CGFloat,_ angle:Double,_ color:Color)->some View {
+        Capsule().fill(color).frame(width:width,height:length+8).offset(y:(8-length)/2).rotationEffect(.degrees(angle))
     }
 }
 

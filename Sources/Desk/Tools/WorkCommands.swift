@@ -40,7 +40,14 @@ struct WorkOutput: Sendable {
         let limit = 262_144
         var data = Data()
         var truncated = false
+        // A child of the tool can outlive it and keep the pipe open. So the reading ends with the tool.
+        var ready = pollfd(fd:pipe.fileHandleForReading.fileDescriptor,events:Int16(POLLIN),revents:0)
         while true {
+            let running = process.isRunning, found = poll(&ready,1,1000)
+            guard found > 0 else {
+                if found == 0 ? running : errno == EINTR { continue }
+                break
+            }
             let chunk = pipe.fileHandleForReading.availableData
             if chunk.isEmpty { break }
             let free = limit - data.count

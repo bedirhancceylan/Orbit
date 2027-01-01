@@ -73,11 +73,15 @@ final class RiverSceneTests: XCTestCase {
         XCTAssertEqual(model.riverLight, RiverLight(hour: 9, minute: 20))
     }
 
-    func testACoveredDayCardGetsNoMinutes() {
-        let start = Date(timeIntervalSince1970: 1_798_609_177)
-        XCTAssertEqual(Array(DayMinutes(running: false).entries(from: start, mode: .normal)), [start])
-        let minutes = Array(DayMinutes(running: true).entries(from: start, mode: .normal).prefix(3)).map(\.timeIntervalSince1970)
-        XCTAssertEqual(minutes, [1_798_609_140, 1_798_609_200, 1_798_609_260])
+    func testOnlyVisibleDesktopUsesAFrameClock() {
+        for visible in [true, false] {
+            for preview in [true, false] {
+                for reduced in [true, false] {
+                    let enabled = RiverScene.animates(visible: visible, preview: preview, reduced: reduced)
+                    XCTAssertEqual(enabled, visible && !preview && !reduced)
+                }
+            }
+        }
     }
 
     func testHourAndSolarChangesAcrossMidnight() throws {
@@ -198,6 +202,11 @@ final class RiverSceneTests: XCTestCase {
         XCTAssertEqual(pose.lift(.pi), 0)
         XCTAssertEqual(RiverPose(time: 9).swing(1), 0)
         XCTAssertEqual(RiverPose(time: 0, calm: 0).sip, 0)
+    }
+
+    func testLowPowerModeHalvesTheFrames() {
+        XCTAssertEqual(RiverScene.frames(30, saving: false), 30)
+        XCTAssertEqual(RiverScene.frames(30, saving: true), 15)
     }
 
     func testMistBelongsToTheMorning() {

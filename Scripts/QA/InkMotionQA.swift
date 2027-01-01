@@ -126,9 +126,6 @@ private final class Frames:NSObject,SCStreamOutput {
             switch card {
             case .network, .battery:
                 precondition(times.isEmpty, "\(card) changed without a new reading")
-            case .study, .timer:
-                // Slow motions keep their own pace on every display.
-                precondition(Double(times.count)/(last-first)>min(20,Double(hz)/3), "\(card) animation stalled")
             default:
                 precondition(times.count>frames.timestamps.count/2, "\(card) animation stalled")
             }

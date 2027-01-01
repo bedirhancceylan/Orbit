@@ -11,10 +11,10 @@ struct InkLayers:NSViewRepresentable {
     static func dismantleNSView(_ view:InkLayerHost,coordinator:()){view.clear()}
 }
 
-@MainActor final class InkLayerHost:LayerStage {
+@MainActor final class InkLayerHost:NSView {
     private let scene=CALayer()
-    /// The run that the hand or the flower shows. `lead` is the distance of the two clocks.
-    private var timer:(end:Date,lead:Double,progress:Double,frames:Double)?
+    private var link:CADisplayLink?
+    private var timer:(end:Date,total:Double,study:Bool)?
     private var signature=""
     private var moving=[CALayer]()
     private var arm:CALayer?
@@ -24,9 +24,12 @@ struct InkLayers:NSViewRepresentable {
         cache.totalCostLimit=32*1024*1024
         return cache
     }()
+    override var isFlipped:Bool {true}
     override var isOpaque:Bool {false}
+    override func hitTest(_ point:NSPoint)->NSView? {nil}
     override init(frame:NSRect) {
         super.init(frame:frame)
+        wantsLayer=true
         layer?.isOpaque=false
         scene.bounds=CGRect(x:0,y:0,width:320,height:168)
         scene.anchorPoint = .zero
@@ -41,15 +44,31 @@ struct InkLayers:NSViewRepresentable {
         scene.setAffineTransform(CGAffineTransform(scaleX:bounds.width/320,y:bounds.height/168))
         CATransaction.commit()
     }
-    /// The next second of the counter starts its motion in the new pace.
-    override func changePace() {timer=nil}
+    override func viewDidMoveToWindow(){
+        super.viewDidMoveToWindow()
+        stopLink()
+        if window != nil {startLink()}
+    }
+    private func stopLink(){
+        link?.invalidate()
+        link=nil
+    }
     func clear(){
+        stopLink()
         timer=nil
         signature=""
         moving.removeAll()
         arm=nil
         record=nil
         scene.sublayers=nil
+    }
+    private func startLink(){
+        guard timer != nil,link==nil,window != nil else{return}
+        let display=displayLink(target:self,selector:#selector(frameTick))
+        let hz=Float(window?.screen?.maximumFramesPerSecond ?? 60)
+        display.preferredFrameRateRange=CAFrameRateRange(minimum:min(30,hz),maximum:max(30,hz),preferred:max(30,hz))
+        link=display
+        display.add(to:.main,forMode:.common)
     }
     // Source data changes may update the deadline. Never restart a running
     // ornament or rebuild its shape because a text label changed.
@@ -65,9 +84,7 @@ struct InkLayers:NSViewRepresentable {
         if key==signature {
             switch state {
             case .timer(let left,let total,_,_,let study,_,_):
-                CATransaction.begin();CATransaction.setDisableActions(true)
-                run(until:date+left,total,study)
-                CATransaction.commit()
+                timer=(date+left,total,study)
             case .music(_,_,let playing,let position,_):
                 CATransaction.begin();CATransaction.setDisableActions(true)
                 if let record {InkRecordTransport.setPlaying(playing,on:record)}
@@ -83,6 +100,7 @@ struct InkLayers:NSViewRepresentable {
         signature=key
         switch state {
         case let .timer(left,total,_,_,study,_,_):
+            timer=(date+left,total,study)
             if study {
                 for ring in 0...7 {
                     let image=Self.image("flower-\(ring)",size:CGSize(width:160,height:160)) { g in
@@ -101,7 +119,8 @@ struct InkLayers:NSViewRepresentable {
                 scene.addSublayer(hand)
                 moving=[hand]
             }
-            run(until:date+left,total,study)
+            frameTick()
+            startLink()
         case let .music(_,_,playing,position,_):
             let image=Self.image("vinyl",size:CGSize(width:130,height:130)) { g in
                 InkArtwork.vinyl(&g,in:CGRect(x:1,y:-4,width:136,height:136),time:0,progress:0,playing:true,arm:false)
@@ -159,44 +178,32 @@ struct InkLayers:NSViewRepresentable {
         motion.duration=duration;motion.repeatCount = .infinity
         motion.beginTime=layer.convertTime(CACurrentMediaTime(),from:nil)-delay
         motion.timingFunction=CAMediaTimingFunction(name:.linear)
-        let pace=Float(1/Cadence.interval(Cadence.scene))
-        motion.preferredFrameRateRange=CAFrameRateRange(minimum:min(15,pace),maximum:pace,preferred:pace)
         layer.add(motion,forKey:key)
     }
-    /// Called with every second of the counter. The hand goes round once in a minute and the
-    /// petals breathe in six seconds, both by themselves. They start again only when the
-    /// deadline moved, the Mac slept or the flower opened a little further.
-    private func run(until end:Date,_ total:Double,_ study:Bool) {
-        let moment=EndlessMotion.moment
-        let left=max(0,end.timeIntervalSinceReferenceDate-moment.date),elapsed=max(0,total-left)
-        let lead=moment.media-moment.date,progress=min(1,elapsed/max(1,total))
-        let size=bounds.width>0 ? Double(bounds.width/320*zoom):1,frames=Cadence.pace((study ? Self.sway:Self.sweep)*size)
-        if let timer,abs(timer.end.timeIntervalSince(end))<0.05,abs(timer.lead-lead)<0.05,timer.frames==frames,
-           !study || abs(timer.progress-progress)<0.002 {return}
-        timer=(end,lead,progress,frames)
-        if study {
+    @objc private func frameTick() {
+        guard let timer else{return}
+        let left=max(0,timer.end.timeIntervalSinceNow)
+        let elapsed=max(0,timer.total-left)
+        CATransaction.begin();CATransaction.setDisableActions(true)
+        if timer.study {
+            func smooth(_ x:Double)->Double {let t=min(1,max(0,x));return t*t*(3-2*t)}
+            let p=min(1,elapsed/max(1,timer.total)),wave=elapsed * .pi/3
+            let outer=0.70+0.30*smooth((p-0.345)/0.324)
             for (i,ring) in moving.enumerated() {
-                EndlessMotion.play(ring,"transform",every:Self.breath,began:moment.media-elapsed,frames:frames,steps:24) {
-                    NSValue(caTransform3D:CATransform3DMakeAffineTransform(Self.petal(i,progress:progress,wave:$0*2 * .pi)))
-                }
+                let j=Double(i),open=smooth((p-(5-j)*0.069)/0.324)
+                let scale=(0.78+0.22*p)*(0.70+0.30*open)/outer
+                let angle=(1-open)*0.71+0.092*cos(wave+j*0.37)-0.073
+                let pulse=0.038*sin(wave-j*0.47)
+                ring.setAffineTransform(CGAffineTransform(rotationAngle:angle).scaledBy(x:scale*(1+pulse),y:scale*(1-pulse)))
             }
-        } else if let hand=moving.first {
-            // It counts down and points up whenever whole minutes are left.
-            EndlessMotion.play(hand,"transform.rotation.z",every:60,began:moment.media+left.truncatingRemainder(dividingBy:60)-60,
-                               frames:frames,steps:1) { ($0*2-0.5) * .pi }
+        } else {
+            moving.first?.setAffineTransform(.init(rotationAngle: -.pi/2-left.truncatingRemainder(dividingBy:60) * .pi/30))
         }
-    }
-    static let breath=6.0
-    /// Points in a second, at most, for the end of the hand and for the edge of the open flower.
-    static let sweep=2 * Double.pi*55/60,sway=7.4
-    /// Place of one ring of petals. The flower opens with the progress of the session.
-    static func petal(_ ring:Int,progress p:Double,wave:Double)->CGAffineTransform {
-        func smooth(_ x:Double)->Double {let t=min(1,max(0,x));return t*t*(3-2*t)}
-        let outer=0.70+0.30*smooth((p-0.345)/0.324),j=Double(ring),open=smooth((p-(5-j)*0.069)/0.324)
-        let scale=(0.78+0.22*p)*(0.70+0.30*open)/outer
-        let angle=(1-open)*0.71+0.092*cos(wave+j*0.37)-0.073
-        let pulse=0.038*sin(wave-j*0.47)
-        return CGAffineTransform(rotationAngle:angle).scaledBy(x:scale*(1+pulse),y:scale*(1-pulse))
+        CATransaction.commit()
+        #if ORBIT_INK_QA
+        InkSurface.painted?(left,elapsed)
+        #endif
+        if left<=0 {stopLink()}
     }
 }
 

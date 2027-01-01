@@ -146,10 +146,7 @@ extension ClockTile {
             }.frame(height:40).padding(.top,12)
             ZStack(alignment:.bottom) {
                 if empty {
-                    running {elapsed in
-                        let seconds=elapsed.truncatingRemainder(dividingBy:60)
-                        StopwatchTicks(reached:Int(seconds)).equatable().overlay {stopwatchHand(seconds)}
-                    }
+                    running {elapsed in stopwatchTicks(elapsed.truncatingRemainder(dividingBy:60))}
                         .frame(height:60).padding(.bottom,10).transition(.opacity)
                 } else {
                     lapHistory(laps).transition(.opacity)
@@ -164,13 +161,21 @@ extension ClockTile {
 
     /// Redrawn for the hundredths only while it runs and can be seen.
     private func running<Face:View>(@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
-        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
+        TimelineView(.animation(minimumInterval:reduceMotion ? 1:1/60,paused:!visible || !run.running || tile.isPreview)) {frame in
             face(run.elapsed(instant ?? frame.date))
         }
     }
 
-    private func stopwatchHand(_ seconds:Double)->some View {
+    private func stopwatchTicks(_ seconds:Double)->some View {
         Canvas {ctx,size in
+            for i in 0...60 {
+                let x=1+Double(i)*(size.width-2)/60
+                let h:CGFloat=i%5==0 ? 37:20
+                var tick=Path()
+                tick.move(to:CGPoint(x:x,y:size.height-h))
+                tick.addLine(to:CGPoint(x:x,y:size.height-1))
+                ctx.stroke(tick,with:.color(Double(i)<=seconds ? C.ice:i%5==0 ? C.gray:C.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
+            }
             let x=1+(size.width-2)*seconds/60
             var hand=Path()
             hand.move(to:CGPoint(x:x,y:1))
@@ -526,24 +531,6 @@ struct ClockArc:View {
             }
             ctx.stroke(disc,with:.color(ClockInk.black),lineWidth:3)
             ctx.fill(disc,with:.color(solar ? ClockInk.gold:ClockInk.white))
-        }.accessibilityHidden(true)
-    }
-}
-
-/// The marks of a minute. Another one lights up with every second, so it is painted once in
-/// a second. Only the hand over it moves in between.
-private struct StopwatchTicks:View,Equatable {
-    let reached:Int
-    var body:some View {
-        Canvas {ctx,size in
-            for i in 0...60 {
-                let x=1+Double(i)*(size.width-2)/60
-                let h:CGFloat=i%5==0 ? 37:20
-                var tick=Path()
-                tick.move(to:CGPoint(x:x,y:size.height-h))
-                tick.addLine(to:CGPoint(x:x,y:size.height-1))
-                ctx.stroke(tick,with:.color(i<=reached ? ClockInk.ice:i%5==0 ? ClockInk.gray:ClockInk.track),style:StrokeStyle(lineWidth:1.5,lineCap:.round))
-            }
         }.accessibilityHidden(true)
     }
 }

@@ -72,12 +72,9 @@ struct StarCard: View {
     private var sky: some View {
         NightSky(accent: tile.tint).equatable()
             .overlay {
-                if running { StarLayers(motion: motion) } else { SkyLights(time: motion.time(.now)) }
-                // Only the short way of a shooting star asks for frames.
-                if running, flying {
-                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
-                        ShootingStar(way: flight.progress(at: motion.time(frame.date)))
-                    }
+                TimelineView(.animation(minimumInterval: flying ? 1.0 / 60 : 1.0 / 12, paused: !running)) { frame in
+                    let time = motion.time(frame.date)
+                    SkyLights(time: time, flight: running ? flight.progress(at: time) : nil)
                 }
             }
             .frame(width: StarField.size.width, height: StarField.size.height).contentShape(Rectangle())
@@ -124,9 +121,10 @@ private struct NightSky: View, Equatable {
     }
 }
 
-/// The bright stars at one moment.
-struct SkyLights: View {
+/// The bright stars and a shooting star.
+private struct SkyLights: View {
     let time: Double
+    let flight: Double?
 
     var body: some View {
         Canvas { context, _ in
@@ -137,20 +135,9 @@ struct SkyLights: View {
                 context.fill(Path(ellipseIn: CGRect(x: star.x - star.radius, y: star.y - star.radius, width: 2 * star.radius, height: 2 * star.radius)),
                              with: .color(.white.opacity(light)))
             }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-private struct ShootingStar: View {
-    /// 0 to 1 on its way, otherwise nothing.
-    let way: Double?
-
-    var body: some View {
-        Canvas { context, _ in
-            guard let way else { return }
-            let light = sin(Double.pi * way), length = 54 * light
-            let x = 286 - 190 * way, y = 22 + 82 * way
+            guard let flight else { return }
+            let light = sin(Double.pi * flight), length = 54 * light
+            let x = 286 - 190 * flight, y = 22 + 82 * flight
             let head = CGPoint(x: x, y: y), tail = CGPoint(x: x + 0.918 * length, y: y - 0.396 * length)
             var streak = Path()
             streak.move(to: tail)

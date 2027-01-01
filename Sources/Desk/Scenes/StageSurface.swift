@@ -184,21 +184,16 @@ private struct StageTrackTitle: View {
     }
 }
 
-struct StageLight: View {
+private struct StageLight: View {
     let active: Bool
     let pearl: Bool
-    /// Paints one moment of the breath, for a picture of it.
-    var moment: Double? = nil
-    private var rest: Double { pearl ? 0.19 : 0.31 }
     var body: some View {
-        HStack(spacing:-60) {
-            ForEach([0x15D8C2,0x9061FF],id:\.self) { color in
-                if active && moment == nil {
-                    StageGlow(color:.stage(color),rest:rest)
-                } else {
-                    let strength = moment.map { StageGlow.strength($0,rest:rest) } ?? rest
-                    RadialGradient(colors:[Color.stage(color).opacity(strength),.clear],
-                                   center:.center,startRadius:2,endRadius:StageGlow.radius)
+        TimelineView(.animation(minimumInterval:1/30,paused:!active)) { _ in
+            let breathing = active ? 0.13 + 0.085 * sin(ProcessInfo.processInfo.systemUptime * 1.8) : 0
+            HStack(spacing:-60) {
+                ForEach([0x15D8C2,0x9061FF],id:\.self) { color in
+                    RadialGradient(colors:[Color.stage(color).opacity((pearl ? 0.19 : 0.31)+breathing),.clear],
+                                   center:.center,startRadius:2,endRadius:110)
                 }
             }
         }.allowsHitTesting(false)

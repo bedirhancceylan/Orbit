@@ -92,53 +92,47 @@ struct BatteryCells: View, Animatable {
     var level: Double
     /// 0 on battery, 1 on the adapter. The colour follows it.
     var power: Double = 1
-    /// Paints the light that runs through the charged cells at one moment, from 0 to 1. On a
-    /// card `BatterySweep` moves it.
+    /// One light runs through the charged cells while this goes from 0 to 1.
     var sweep: Double = 0
     /// Brightens the charged cells when the charge is almost gone.
     var breath: Double = 0
     let empty: Color
-    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, Double> {
-        get { .init(.init(level, power), breath) }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
+        get { .init(.init(level, power), .init(sweep, breath)) }
         set {
             level = newValue.first.first
             power = newValue.first.second
-            breath = newValue.second
+            sweep = newValue.second.first
+            breath = newValue.second.second
         }
     }
 
     static func fraction(at index: Int, level: Double) -> Double {
         min(1, max(0, level * 20 - Double(index)))
     }
-    static func box(_ index: Int, in size: CGSize) -> CGRect {
-        let gap = 2.8, width = (size.width - 19 * gap) / 20
-        return CGRect(x: Double(index) * (width + gap), y: 0, width: width, height: size.height)
-    }
-    static func corner(_ width: Double) -> Double { min(3, width / 3) }
-    /// The light starts before the first cell and leaves after the last charged one.
-    static func light(_ index: Int, level: Double, sweep: Double) -> Double {
-        guard sweep > 0, sweep < 1 else { return 0 }
-        let distance = Double(index) - (-4 + sweep * (level * 20 + 8)), light = 0.8 * exp(-distance * distance / 5)
-        return light > 0.01 ? light : 0
-    }
 
     var body: some View {
         Canvas { context, size in
+            let gap = 2.8, width = (size.width - 19 * gap) / 20
             let tint = ChargeTint(level: level, power: power)
             let shine = Gradient(colors: [tint.top.color, tint.bottom.color])
             for index in 0..<20 {
-                let box = Self.box(index, in: size)
-                let cell = Path(roundedRect: box, cornerRadius: Self.corner(box.width))
+                let box = CGRect(x: Double(index) * (width + gap), y: 0, width: width, height: size.height)
+                let cell = Path(roundedRect: box, cornerRadius: min(3, width / 3))
                 context.fill(cell, with: .color(empty))
                 let fraction = Self.fraction(at: index, level: level)
                 guard fraction > 0 else { continue }
                 var inner = context
                 inner.clip(to: cell)
-                let charged = Path(CGRect(x: box.minX, y: 0, width: box.width * fraction, height: size.height))
+                let charged = Path(CGRect(x: box.minX, y: 0, width: width * fraction, height: size.height))
                 inner.fill(charged, with: .linearGradient(shine, startPoint: .zero, endPoint: .init(x: 0, y: size.height)))
                 if breath > 0.01 { inner.fill(charged, with: .color(.white.opacity(0.42 * breath))) }
-                let light = Self.light(index, level: level, sweep: sweep)
-                if light > 0 { inner.fill(charged, with: .color(.white.opacity(light))) }
+                if sweep > 0, sweep < 1 {
+                    // The light starts before the first cell and leaves after the last charged one.
+                    let distance = Double(index) - (-4 + sweep * (level * 20 + 8))
+                    let light = 0.8 * exp(-distance * distance / 5)
+                    if light > 0.01 { inner.fill(charged, with: .color(.white.opacity(light))) }
+                }
             }
         }.accessibilityHidden(true)
     }
@@ -150,6 +144,7 @@ struct SensorBattery: View {
     /// False for examples and hidden cards. They never move by themselves.
     var live = false
     @State private var detail = false
+    @State private var sweep = 0.0
     @State private var breath = 0.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -165,19 +160,25 @@ struct SensorBattery: View {
     }
 
     private struct Rhythm: Equatable { let live, charging: Bool, mood: BatteryMood }
-    private var charges: Bool { source.charging && (source.level ?? 1) < 1 }
     /// Short movements with long pauses. A battery that is almost empty must
-    /// not pay for a drawing that never rests. While it charges a light runs instead.
+    /// not pay for a drawing that never rests.
     private func keep(_ rhythm: Rhythm) async {
+        sweep = 0
         withAnimation(.easeOut(duration: 0.2)) { breath = 0 }
-        guard rhythm.live, !reduced, !rhythm.charging, rhythm.mood >= .urgent else { return }
+        guard rhythm.live, !reduced, rhythm.charging || rhythm.mood >= .urgent else { return }
         let slow = ProcessInfo.processInfo.isLowPowerModeEnabled ? 2.0 : 1
         while !Task.isCancelled {
-            let beat = rhythm.mood == .closing ? 0.55 : 0.75
-            withAnimation(.easeInOut(duration: beat)) { breath = 1 }
-            try? await Task.sleep(for: .seconds(beat))
-            withAnimation(.easeInOut(duration: beat)) { breath = 0 }
-            try? await Task.sleep(for: .seconds(beat + (rhythm.mood == .closing ? 0.9 : 3.5) * slow))
+            if rhythm.charging {
+                sweep = 0
+                withAnimation(.easeInOut(duration: 1.7)) { sweep = 1 }
+                try? await Task.sleep(for: .seconds(5 * slow))
+            } else {
+                let beat = rhythm.mood == .closing ? 0.55 : 0.75
+                withAnimation(.easeInOut(duration: beat)) { breath = 1 }
+                try? await Task.sleep(for: .seconds(beat))
+                withAnimation(.easeInOut(duration: beat)) { breath = 0 }
+                try? await Task.sleep(for: .seconds(beat + (rhythm.mood == .closing ? 0.9 : 3.5) * slow))
+            }
         }
     }
     var body: some View {
@@ -204,17 +205,16 @@ struct SensorBattery: View {
                 }.padding(17).frame(width: 252)
             }
             .disabled(source.level == nil && source.cycles == nil)
-            .task(id: Rhythm(live: live, charging: charges, mood: mood)) {
-                await keep(.init(live: live, charging: charges, mood: mood))
+            .task(id: Rhythm(live: live, charging: source.charging && (source.level ?? 1) < 1, mood: mood)) {
+                await keep(.init(live: live, charging: source.charging && (source.level ?? 1) < 1, mood: mood))
             }
             .onChange(of: mood) { old, new in
                 guard live, new > old, let call = new.call else { return }
                 AccessibilityNotification.Announcement(call).post()
             }
     }
-    private var cells: some View {
-        BatteryCells(level: source.level ?? 0, power: source.powered ? 1 : 0, breath: breath, empty: p.plate)
-            .overlay { if live, !reduced, charges { BatterySweep(level: source.level ?? 0) } }
+    private var cells: BatteryCells {
+        .init(level: source.level ?? 0, power: source.powered ? 1 : 0, sweep: sweep, breath: breath, empty: p.plate)
     }
     private func percent(_ level: Double, _ size: CGFloat) -> some View {
         Text(SystemText.percent(level)).font(.system(size: size, weight: .bold)).monospacedDigit()

@@ -22,15 +22,6 @@ import QuartzCore
         let passed = (moment.media - began) / period
         layer.setValue(value(passed - passed.rounded(.down)), forKeyPath: key)
     }
-    /// Plays a round of uneven steps. `times` are shares of it, and between two of them every
-    /// value moves evenly. Who calls gives the layer its state.
-    static func play(_ layer: CALayer, _ key: String, every period: TimeInterval, began: TimeInterval, frames: Double = Cadence.scene,
-                     values: [Any], at times: [Double]) {
-        let motion = CAKeyframeAnimation(keyPath: key)
-        motion.values = values
-        motion.keyTimes = times.map { NSNumber(value: $0) }
-        run(motion, on: layer, key, period, began, frames)
-    }
     /// A straight way, for a wave that is one period longer than what is seen.
     static func slide(_ layer: CALayer, from start: CGFloat, to end: CGFloat, every period: TimeInterval, began: TimeInterval,
                       frames: Double = Cadence.scene) {
@@ -44,10 +35,7 @@ import QuartzCore
     private static func run(_ motion: CAAnimation, on layer: CALayer, _ key: String, _ period: TimeInterval, _ began: TimeInterval, _ frames: Double) {
         motion.duration = period
         motion.repeatCount = .infinity
-        // A long round can be older than the Mac is awake. Zero would mean now, so it starts
-        // right after it and skips what has passed before.
-        motion.beginTime = max(0.001, began)
-        motion.timeOffset = max(0, 0.001 - began)
+        motion.beginTime = began
         motion.isRemovedOnCompletion = false
         let pace = Float(1 / Cadence.interval(frames))
         motion.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, pace), maximum: pace, preferred: pace)
@@ -62,45 +50,15 @@ class LayerStage: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        // The Mac may tell it on any thread.
-        NotificationCenter.default.addObserver(self, selector: #selector(powerChanged), name: .NSProcessInfoPowerStateDidChange, object: nil)
     }
     required init?(coder: NSCoder) { fatalError() }
-    @objc nonisolated private func powerChanged() { DispatchQueue.main.async { [weak self] in self?.changePace() } }
     func compose() {}
-    /// Low Power Mode began or ended. A motion keeps the frames that it was started with, so
-    /// it has to be played again.
-    func changePace() { rebuild() }
-    /// Pixels for one point of a layer.
-    var density: CGFloat { window?.backingScaleFactor ?? 2 }
-    /// Points on the display for one point of this stage. A card is shown in the size that its owner chose.
-    final var zoom: CGFloat {
-        guard let layer, let whole = window?.contentView?.layer else { return 1 }
-        // The scale can lie in the views or only in their layers. The one without it says one.
-        let point = CGRect(x: 0, y: 0, width: 1, height: 1), sides = [layer.convert(point, to: whole).width, convert(point, to: nil).width]
-        return sides.filter { $0.isFinite && $0 > 0 }.max { abs(log($0)) < abs(log($1)) } ?? 1
-    }
-    /// Pixels for one point of a picture that is not painted again when the card is shown larger.
-    /// Two of them at least keep a thin line even while it moves between the pixels of a display.
-    final var fineness: CGFloat { max(2, density * max(1, zoom)) }
-    /// A picture for a layer of this size, drawn from the top.
-    static func picture(_ size: CGSize, _ density: CGFloat, _ draw: (CGContext) -> Void) -> CGImage? {
-        let width = (size.width * density).rounded(.up), height = (size.height * density).rounded(.up)
-        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
-              // The order of a display. Core Animation would have to turn another one around.
-              let context = CGContext(data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-        context.translateBy(x: 0, y: height)
-        context.scaleBy(x: width / size.width, y: -height / size.height)
-        draw(context)
-        return context.makeImage()
-    }
     /// Rebuilds without the implicit fades of new layers.
     final func rebuild() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         compose()
-        let scale = density
+        let scale = window?.backingScaleFactor ?? 2
         func sharpen(_ layer: CALayer) {
             layer.contentsScale = scale
             layer.sublayers?.forEach(sharpen)
