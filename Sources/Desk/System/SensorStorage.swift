@@ -367,7 +367,7 @@ struct SensorDevices: View {
             }
             if let refresh {
                 Button {
-                    withAnimation(CardLook.travel(reduced: reduced)) { turns += 1 }
+                    withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: reduced)) { turns += 1 }
                     refresh()
                 } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)

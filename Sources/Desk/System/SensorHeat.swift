@@ -290,7 +290,9 @@ struct SensorTemperature: View {
     private func segments(_ sources: [HeatSource], _ selected: HeatSource) -> some View {
         CardSegments(options: sources, selection: selected, title: { Self.name($0) }, spoken: { title($0) }) { choice = $0.rawValue }
     }
-    private func toggle() { withAnimation(CardLook.motion(.change, reduced: reduced)) { expanded.toggle() } }
+    private func toggle() {
+        withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.motion(.change, reduced: reduced)) { expanded.toggle() }
+    }
     private var close: some View {
         Button(action: toggle) {
             Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub).frame(width: 28, height: 28).contentShape(Rectangle())
