@@ -51,9 +51,7 @@ struct WidgetFigure: View {
         return steady ? whole.monospacedDigit() : whole
     }
     var body: some View {
-        line.foregroundStyle(tone).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.opacity)
-            // The line of a large number is higher than its digits.
-            .frame(height: role == .hero ? 44 : 28)
+        line.foregroundStyle(tone).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.opacity).widgetLine(role == .hero ? 44 : 28)
     }
 }
 
@@ -203,7 +201,7 @@ private struct WeekBars: View {
                 StudyStack(parts: day.parts).frame(height: height).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .animation(WidgetInk.motion(WidgetInk.wave(index, of: 7), reduced: reduced), value: height)
             }.frame(height: tall)
-            Text(verbatim: name).widgetText(.note, today ? .accent : .faint).widgetAccentable(today).frame(height: 14)
+            Text(verbatim: name).widgetText(.note, today ? .accent : .faint).widgetAccentable(today).widgetLine(14)
         }
     }
     private var words: String {
@@ -363,7 +361,7 @@ struct NovaWidgetFace: View {
     }
     /// The time that is left. It looks pale from a click until Orbit has answered.
     private func clock(_ text: Text) -> some View {
-        text.widgetText(.hero, minimum: 0.55).frame(height: 44).invalidatableContent()
+        text.widgetText(.hero, minimum: 0.55).widgetLine(44).invalidatableContent()
     }
     @ViewBuilder private var side: some View {
         let today = feed.today(now)
@@ -596,7 +594,7 @@ struct CountdownWidgetFace: View {
                 WidgetFigure([.init(words: number(days(target)), number: true), .init(words: unit(days(target)), number: false)], steady: false)
                 if let rest = hours(target) { Text(verbatim: rest).widgetText(.label).contentTransition(.opacity).padding(.top, 2) }
             } else if target.date > now {
-                Text(timerInterval: now...target.date, countsDown: true).widgetText(.hero, minimum: 0.55).frame(height: 44)
+                Text(timerInterval: now...target.date, countsDown: true).widgetText(.hero, minimum: 0.55).widgetLine(44)
             } else {
                 // Comes once, when the time is up.
                 Text(verbatim: orbitText("Süre doldu", "Time’s up")).widgetText(.figure, minimum: 0.7)

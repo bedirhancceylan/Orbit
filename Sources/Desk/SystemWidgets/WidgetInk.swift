@@ -89,6 +89,9 @@ extension View {
     func widgetText(_ role: WidgetInk.Role, _ tone: WidgetTone? = nil, lines: Int = 1, minimum: CGFloat = 0.8) -> some View {
         font(role.font).tracking(role.tracking).monospacedDigit().lineLimit(lines).minimumScaleFactor(minimum).foregroundStyle(tone ?? role.tone)
     }
+    /// The line of a large number is higher than its digits. A lower frame alone would make the number smaller, so only
+    /// its width may do that.
+    func widgetLine(_ height: CGFloat) -> some View { fixedSize(horizontal: false, vertical: true).frame(height: height) }
     /// The distance to the edge, measured to what is seen. A line of text begins three points below its box and ends
     /// four points above it, a shape fills its own.
     func widgetInset(textBelow: Bool = false) -> some View {
