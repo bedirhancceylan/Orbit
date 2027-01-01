@@ -59,9 +59,37 @@ public final class DesktopSmoke {
             throw new AssertionError("no entry");
         });
     }
+    private static boolean moving(Component part){
+        if(part instanceof JComponent c&&c.getClientProperty(ResultMotion.KEY) instanceof ResultMotion m&&m.running())return true;
+        if(part instanceof Container box)for(var child:box.getComponents())if(moving(child))return true;
+        return false;
+    }
+    /** The chart of the study card is one stop of the keyboard, and only a change moves it. */
+    private static void study() throws Exception {
+        var card=tile("rhythm");var chart=RhythmTest.find(card.surface(),"plot");var today=java.time.LocalDate.now();
+        java.util.function.IntFunction<java.util.function.Predicate<Component>> day=back->
+            at->at.getName()!=null&&at.getName().startsWith("day")&&named(at).startsWith(Ui.date(today.minusDays(back)))&&named(at).endsWith(Ui.t(", seçili"));
+        step(()->all(chart,JButton.class).stream().filter(Component::isFocusable).findFirst().orElseThrow().requestFocusInWindow());
+        keyboard(card,day.apply(0),"Today in the chart");
+        for(int back=1;back<=8;back++){
+            step(()->{
+                if(keyboard(card) instanceof JComponent part)SwingUtilities.processKeyBindings(new KeyEvent(part,KeyEvent.KEY_PRESSED,System.currentTimeMillis(),0,KeyEvent.VK_LEFT,KeyEvent.CHAR_UNDEFINED));
+            });
+            keyboard(card,day.apply(back),"Day "+back+" before today");
+        }
+        step(()->check(all(chart,JButton.class).stream().filter(Component::isFocusable).count()==1,"More than one stop in the chart"));
+        press(card,"Önceki hafta",0);keyboard(card,at->"Önceki hafta".equals(named(at)),"The arrow after a press");
+        Thread.sleep(400);step(()->check(!moving(card.surface()),"A resting card moves"));
+        step(()->{button(card,"Saatler").doClick(0);check(moving(card.surface()),"Another view comes without a motion");});
+        step(()->{
+            Ink.reduced=true;
+            try{button(card,"Hafta").doClick(0);button(card,"Bugüne dön").doClick(0);check(!moving(card.surface()),"Motion although it is reduced");}
+            finally{Ink.reduced=false;}
+        });
+    }
     /** What only a real window can show: the keyboard, long lists and pages that lie above a card. */
     private static void pages() throws Exception {
-        step(()->app.language(Ui.Mode.TR));
+        step(()->app.language(Ui.Mode.TR));study();
         var count=tile("countdown");step(()->button(count,"Düzenle").doClick(0));
         step(()->check(!app.updateIdle(),"An update would lose a form on a card"));
         step(()->{var date=all(count.view(),JTextField.class).get(1);date.setText("31.04.2027 10:00");date.postActionEvent();});
