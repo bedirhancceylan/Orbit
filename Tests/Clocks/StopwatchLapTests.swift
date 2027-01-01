@@ -61,4 +61,14 @@ final class StopwatchLapTests:XCTestCase {
         XCTAssertNil(ClockLaps.adding(4,to:"12.5"))
         XCTAssertEqual(ClockLaps.adding(13.1,to:"12.5"),"12.5,13.1")
     }
+
+    /// Before the start and right after a reset the button for it is not there.
+    @MainActor func testResetIsOfferedOnlyWhenThereIsSomethingToTakeBack() {
+        func offered(_ options:[String:String])->Bool {ClockTile.canReset(ClockRun(options),ClockLaps(options["laps"] ?? ""))}
+        XCTAssertFalse(offered([:]))
+        XCTAssertFalse(offered(["elapsed":"0"]))
+        XCTAssertTrue(offered(["elapsed":"12.5"]))
+        XCTAssertTrue(offered(["anchor":String(Date().timeIntervalSince1970)]))
+        XCTAssertTrue(offered(["laps":"12.5"]))
+    }
 }
