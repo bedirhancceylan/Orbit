@@ -29,15 +29,13 @@ extension ClockTile {
                     guard live else{return}
                     ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
                     self.reminder=nil
-                },focus:$spot) {breakControls}
+                }) {breakControls}
             } else {
                 BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
                           stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
                           every:(eyes/60,stand/60),elapsed:elapsed,running:run.running) {breakControls}
             }
         }
-        // Both answers close the reminder. The start button stands on either face.
-        .keyboardPass($spot,when:reminder) {$0 == .answer && reminder==nil ? .start:nil}
         .onChange(of:visible){_,_ in lastStep=nil}
         .onChange(of:run.running){_,_ in lastStep=nil}
         .onChange(of:elapsed,initial:true) {_,current in
@@ -367,12 +365,7 @@ struct BreakPrompt<Controls:View>:View {
     let title:String
     let take:()->Void
     let postpone:()->Void
-    /// Missing in a picture of the card.
-    var focus:FocusState<ClockSpot?>.Binding?
     @ViewBuilder let controls:()->Controls
-    @ViewBuilder private func answer(_ button:some View)->some View {
-        if let focus {button.focused(focus,equals:.answer)} else {button}
-    }
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             HStack {
@@ -382,14 +375,14 @@ struct BreakPrompt<Controls:View>:View {
             Text(title).clockType(24,C.mint,.bold,minimum:0.8).frame(height:34)
             Spacer(minLength:0)
             HStack(spacing:8) {
-                answer(Button(action:take) {
+                Button(action:take) {
                     Label(orbitText("Molayı aldım","Break taken"),systemImage:"checkmark").clockType(14,C.black)
                         .frame(maxWidth:.infinity).frame(height:34).background(C.mint,in:Capsule()).contentShape(Capsule())
-                }).help(orbitText("Sıradaki süre şimdi başlar","The next interval starts now"))
-                answer(Button(action:postpone) {
+                }.help(orbitText("Sıradaki süre şimdi başlar","The next interval starts now"))
+                Button(action:postpone) {
                     Text(orbitText("5 dk sonra","In 5 min")).clockType(14)
                         .frame(maxWidth:.infinity).frame(height:34).background(C.plate,in:Capsule()).contentShape(Capsule())
-                }).help(orbitText("Aynı uyarı beş dakika sonra yeniden gelir","The same reminder comes again in five minutes"))
+                }.help(orbitText("Aynı uyarı beş dakika sonra yeniden gelir","The same reminder comes again in five minutes"))
             }.padding(.bottom,10)
         }
     }

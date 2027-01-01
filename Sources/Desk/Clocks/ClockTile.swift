@@ -182,7 +182,7 @@ enum ClockInk {
 
 /// Where the keyboard is on a clock card, as far as that control can go away by its own press.
 enum ClockSpot:Hashable {
-    case start,reset,undo,add,answer,city(String)
+    case start,reset,undo,add,city(String)
     func stopwatch(canReset:Bool,_ notice:WorkNotice?)->Self? {
         switch self {
         case .reset where !canReset:notice?.button==nil ? .start:.undo
