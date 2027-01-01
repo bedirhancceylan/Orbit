@@ -66,7 +66,13 @@ public final class DesktopSmoke {
     }
     /** The chart of the study card is one stop of the keyboard, and only a change moves it. */
     private static void study() throws Exception {
-        var card=tile("rhythm");var chart=RhythmTest.find(card.surface(),"plot");var today=java.time.LocalDate.now();
+        // With one week before this one both arrows come to rest in turn. Each hands the keyboard to the other one.
+        long now=System.currentTimeMillis(),week=7*86_400_000L;TimeCards.history().save(new TimeHistory.Entry("recent",now-week-600_000,now-week,""));
+        var card=tile("rhythm");String[][] ends={{"Önceki hafta","Sonraki hafta"},{"Sonraki hafta","Önceki hafta"}};
+        for(var way:ends){press(card,way[0],0);keyboard(card,at->way[1].equals(named(at)),"The other arrow after "+way[0]);}
+        // The first record lies four weeks back, there is no way beyond it.
+        TimeCards.history().save(new TimeHistory.Entry("first",now-4*week-600_000,now-4*week,""));
+        var chart=RhythmTest.find(card.surface(),"plot");var today=java.time.LocalDate.now();
         java.util.function.IntFunction<java.util.function.Predicate<Component>> day=back->
             at->at.getName()!=null&&at.getName().startsWith("day")&&named(at).startsWith(Ui.date(today.minusDays(back)))&&named(at).endsWith(Ui.t(", seçili"));
         step(()->all(chart,JButton.class).stream().filter(Component::isFocusable).findFirst().orElseThrow().requestFocusInWindow());
@@ -79,6 +85,11 @@ public final class DesktopSmoke {
         }
         step(()->check(all(chart,JButton.class).stream().filter(Component::isFocusable).count()==1,"More than one stop in the chart"));
         press(card,"Önceki hafta",0);keyboard(card,at->"Önceki hafta".equals(named(at)),"The arrow after a press");
+        for(var way:ends){
+            while(button(card,way[0]).isEnabled())press(card,way[0],0);
+            keyboard(card,at->way[1].equals(named(at)),"The end of "+way[0]);
+        }
+        press(card,"Önceki hafta",0);
         Thread.sleep(400);step(()->check(!moving(card.surface()),"A resting card moves"));
         step(()->{button(card,"Saatler").doClick(0);check(moving(card.surface()),"Another view comes without a motion");});
         step(()->{
