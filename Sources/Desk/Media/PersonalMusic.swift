@@ -109,7 +109,7 @@ extension PersonalMusicIssue {
         case .inactive: return orbitText(source == .spotify ? "Spotify’ı aç" : "Music’i aç", "Open \(source.rawValue)")
         case .needsPermission: return orbitText("İzin ver", "Allow access")
         case .denied: return orbitText("Ayarları aç", "Open Settings")
-        case .unavailable, .stale, .seekRejected: return orbitText("Yeniden dene", "Retry")
+        case .unavailable, .stale, .seekRejected: return orbitText("Tekrar dene", "Retry")
         }
     }
 }

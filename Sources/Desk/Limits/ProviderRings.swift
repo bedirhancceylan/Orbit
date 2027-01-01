@@ -125,7 +125,7 @@ struct PairedLimits: View {
     }
 
     private func action(_ provider: LimitProvider) -> String? {
-        if browserFailure == provider { return orbitText("Tekrar dene", "Try again") }
+        if browserFailure == provider { return orbitText("Tekrar dene", "Retry") }
         if provider.live { return data[provider]?.actionTitle }
         return orbitText("Web’de aç", "Open in browser")
     }

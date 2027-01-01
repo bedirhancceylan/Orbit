@@ -222,7 +222,7 @@ struct StudyWeekCard:View {
         if let failed {
             HStack(spacing:6) {
                 Text(orbitText("Kaydedilemedi","Couldn’t save")).foregroundStyle(InkColor.hex(CardLook.caution))
-                link(orbitText("Tekrar dene","Try again")) {if failed == .undo {apply(item,undo:true)} else {request=item}}
+                link(orbitText("Tekrar dene","Retry")) {if failed == .undo {apply(item,undo:true)} else {request=item}}
             }
         } else if day.future {
             Text(orbitText("Henüz başlamadı","Upcoming"))

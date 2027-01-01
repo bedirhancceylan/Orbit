@@ -160,7 +160,7 @@ struct ReadingTile: View {
     private func open(_ entry: Entry) {
         guard !tile.isPreview else { return }
         guard let url = entry.url, NSWorkspace.shared.open(url) else {
-            notice = .failed(orbitText("Açılamadı. Yeniden dene.", "Couldn’t open. Try again."))
+            notice = .failed(orbitText("Açılamadı. Tekrar dene.", "Couldn’t open. Try again."))
             return
         }
         // The way back to a link that was just read stays open.

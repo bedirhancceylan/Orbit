@@ -443,7 +443,7 @@ struct PersonalClipboard: View {
                 }
                 Spacer(minLength: 0)
                 Button { confirm = true } label: {
-                    Text(session.denied ? orbitText("Yeniden dene", "Retry") : orbitText("Takibi başlat", "Start tracking"))
+                    Text(session.denied ? orbitText("Tekrar dene", "Retry") : orbitText("Takibi başlat", "Start tracking"))
                         .cardText(.title, InkColor.hex(CardLook.onAccent)).frame(maxWidth: .infinity).frame(height: 36)
                         .background(accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                 }.fileArrival(run, 2, of: 3)

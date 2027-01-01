@@ -140,7 +140,7 @@ struct CommunitySheet:View {
         VStack(alignment:.leading,spacing:16) {
             if let failure=model.methodsFailure {
                 Label(failure,systemImage:"exclamationmark.triangle")
-                Button(orbitText("Yeniden dene","Retry")){attempt+=1}.buttonStyle(.borderedProminent)
+                Button(orbitText("Tekrar dene","Retry")){attempt+=1}.buttonStyle(.borderedProminent)
             } else {
                 ProgressView(orbitText("Giriş seçenekleri kontrol ediliyor…","Checking sign-in options…"))
             }

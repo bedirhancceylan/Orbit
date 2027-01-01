@@ -24,7 +24,7 @@ Parça duraklatılmışken de bir an seçebilirsin. Hazır olduğunda **Oynat**�
 
 İnternetten çalan bir parçaya geçerken oynatıcı yeni parçayı hemen bildirmeyebilir. Kart eski kapağı ve süreyi kaldırır, **Sıradaki parça…** yazar ve bekler. Bu sırada **Sonraki**’ne yeniden basabilirsin. Orbit bir komutu kendiliğinden ikinci kez göndermez.
 
-Hata ekranı yalnızca gerçek bir sorunda çıkar ve çözümü tek düğmede sunar. Oynatıcı kapalıysa **Müzik uygulamasını aç**, izin eksikse **İzin ver** veya **Ayarları aç**, 45 saniye boyunca yanıt yoksa **Yeniden dene** görünür. Hiç parça okunmadan yapılan ilk bağlantıda bu düğme beşinci boş okumadan sonra, yaklaşık altı saniyede gelir. Orbit her iki durumda da altı saniyede bir kendiliğinden denemeyi sürdürür.
+Hata ekranı yalnızca gerçek bir sorunda çıkar ve çözümü tek düğmede sunar. Oynatıcı kapalıysa **Müzik uygulamasını aç**, izin eksikse **İzin ver** veya **Ayarları aç**, 45 saniye boyunca yanıt yoksa **Tekrar dene** görünür. Hiç parça okunmadan yapılan ilk bağlantıda bu düğme beşinci boş okumadan sonra, yaklaşık altı saniyede gelir. Orbit her iki durumda da altı saniyede bir kendiliğinden denemeyi sürdürür.
 
 
 ## English

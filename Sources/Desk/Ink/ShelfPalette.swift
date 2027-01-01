@@ -189,7 +189,7 @@ struct ShelfPaletteLoader:View {
                         .font(.system(size:16,weight:.medium))
                     HStack {
                         Button(orbitText("İskeleye dön","Back to dock"),action:close)
-                        Button(orbitText("Tekrar dene","Try again")){attempt+=1}
+                        Button(orbitText("Tekrar dene","Retry")){attempt+=1}
                     }
                 }.foregroundStyle(.white).environment(\.colorScheme,.dark)
             } else {ProgressView().controlSize(.small)}

@@ -58,7 +58,7 @@ extension CardStateTests {
                 ("Asked", home(four, { $0.ask(rooms[1]) })), ("Asked, long name", home([long, rooms[0]], { $0.ask(long) })),
                 ("Running", home(four, { $0.ask(rooms[1]); $0.confirm() })),
                 ("Ran", home(four, after(true), notice: .done(orbitText("Kestirme çalıştırıldı.", "Shortcut ran.")))),
-                ("Failed", home(four, after(false), notice: .failed(orbitText("Kestirme çalışmadı. Yeniden dene.", "Shortcut didn’t run. Try again.")))),
+                ("Failed", home(four, after(false), notice: .failed(orbitText("Kestirme çalışmadı. Tekrar dene.", "Shortcut didn’t run. Try again.")))),
                 ("Removed", home(Array(rooms.prefix(3)), notice: .undo(orbitText("“\(long)” kaldırıldı", "“\(long)” removed")) {}))
             ])
         }

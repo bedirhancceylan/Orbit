@@ -161,7 +161,7 @@ private struct ActiveLimitsFace:View {
             // It goes at once. Under the keyboard it waits for the answer, while the warning may already be gone.
             if native,rest ? focused == .retry && !answered:warning != nil {
                 Button {if !rest {session.perform(.refresh)}} label:{
-                    Text(orbitText("Tekrar dene","Try again")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
+                    Text(orbitText("Tekrar dene","Retry")).workType(12,WorkInk.ice,.semibold).fixedSize().contentShape(Rectangle())
                 }.focused($focused,equals:.retry).opacity(rest ? 0.42:1)
             }
             if session.busy {ProgressView().controlSize(.mini)}
@@ -181,7 +181,7 @@ private struct ActiveLimitsFace:View {
         let label = waiting ? (session.authorizing ? orbitText("Tarayıcıda giriş yap","Sign in in your browser"):orbitText("Bağlanıyor…","Connecting…")) : heading
         let detail = waiting ? orbitText("Giriş tamamlanınca bu kart kendiliğinden güncellenir.","This card will update when sign-in is complete.") : warning?.message(for:provider) ?? provider.details
         let title = waiting ? orbitText("İptal","Cancel") : needsTool ? provider.helpAction : isWeb ? LimitProvider.usageAction :
-            (keychain || (native && session.connected) ? orbitText("Tekrar dene","Try again"):provider.signIn)
+            (keychain || (native && session.connected) ? orbitText("Tekrar dene","Retry"):provider.signIn)
         return VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
                 ZStack {

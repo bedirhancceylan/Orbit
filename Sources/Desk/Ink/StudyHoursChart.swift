@@ -252,7 +252,7 @@ struct StudyGoalEditor: View {
             Stepper(value: $minutes, in: 15...FocusArchive.goals.upperBound, step: 15) {
                 Text(OrbitFormat.current.duration(minutes: minutes)).font(.title3.weight(.semibold)).monospacedDigit()
             }
-            Text(failed ? orbitText("Kaydedilemedi. Yeniden dene.", "Could not save. Try again.")
+            Text(failed ? orbitText("Kaydedilemedi. Tekrar dene.", "Could not save. Try again.")
                         : orbitText("Net ders süresi bu hedefle karşılaştırılır.", "Your net study time is compared with this goal."))
                 .font(.caption).foregroundStyle(failed ? Color.orange : .secondary)
             HStack {

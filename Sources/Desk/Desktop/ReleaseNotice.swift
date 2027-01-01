@@ -218,7 +218,7 @@ struct ReleaseNoticeView: View {
             case .updated:
                 Button(orbitText("Tamam", "OK")) { desk.dismissReleaseNotice() }.buttonStyle(ShellButton(.primary))
             case .waiting, .failed:
-                Button(orbitText("Yeniden dene", "Try Again")) {
+                Button(orbitText("Tekrar dene", "Retry")) {
                     desk.dismissReleaseNotice()
                     if desk.catalogOffer == nil { desk.checkRelease(manual: true) } else { desk.chooseRelease() }
                 }.buttonStyle(ShellButton(.primary))

@@ -88,7 +88,7 @@ struct LayoutNotice:View {
                 Button(orbitText("Düzeni seç…","Choose a desk…")) {choosing=true}.buttonStyle(ShellButton())
             }
             if desk.isReadOnly || desk.saveIssue?.canRetry==true {
-                Button(orbitText("Yeniden dene","Retry")) {
+                Button(orbitText("Tekrar dene","Retry")) {
                     if desk.isReadOnly {refused=nil;desk.openAgain()} else {desk.retrySave()}
                 }.buttonStyle(ShellButton()).disabled(desk.retryingSave)
             }

@@ -396,7 +396,7 @@ private struct InkLimits:View {
 
     private func state(_ provider:LimitProvider,at date:Date)->InkState {
         if browserFailure == provider {
-            return .empty(.limits,orbitText("Tarayıcı açılamadı","Couldn’t open browser"),action:orbitText("Tekrar dene","Try again"))
+            return .empty(.limits,orbitText("Tarayıcı açılamadı","Couldn’t open browser"),action:orbitText("Tekrar dene","Retry"))
         }
         guard provider.live else {return .empty(.limits,provider.name,action:LimitProvider.usageAction)}
         let session=session(provider)

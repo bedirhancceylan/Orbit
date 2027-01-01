@@ -439,8 +439,8 @@ struct HeatStateFace: View {
                     Button(action: refresh) {
                         Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
                             .frame(width: 28, height: 24).contentShape(Rectangle())
-                    }.buttonStyle(CardPress()).foregroundStyle(p.sub).accessibilityLabel(orbitText("Yeniden dene", "Retry"))
-                        .help(orbitText("Yeniden dene", "Retry"))
+                    }.buttonStyle(CardPress()).foregroundStyle(p.sub).accessibilityLabel(orbitText("Tekrar dene", "Retry"))
+                        .help(orbitText("Tekrar dene", "Retry"))
                 }
             }.frame(height: 16)
             Text(label ?? orbitText("Okunamadı", "Unavailable")).cardText(.figure, level.map { $0 < 2 ? p.text : color($0, p) } ?? p.sub)

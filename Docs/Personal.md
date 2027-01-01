@@ -55,7 +55,7 @@ Pano takibi açıldığında önceki içerik okunmaz. 64 KiB üzerindeki metinle
 
 1. Mac’inde Müzik veya Spotify’ı aç ve bir parça seç. Orbit’in Now Playing kartını masaüstüne yerleştir. Katalogdaki tanıtım kartı oynatıcıya bağlanmaz.
 2. **Bağlan** menüsünden oynatıcını seç. Her oynatıcının **çevrimiçi kapaklar** ve **yalnızca yerel** seçeneği var. Apple Music’te kapak önce Müzik uygulamasından alınır. İnternetten çalan parçalarda Müzik çoğu zaman görsel vermez, çevrimiçi seçenek bu boşluğu doldurur. Canlı yayınların kapağı olmayabilir.
-3. macOS Otomasyon izni isterse seçimini yap. İzin reddedildiyse Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünden Orbit’in oynatıcı erişimini kontrol et. Karttaki düğme her sorunda tek adımı gösterir: **Müzik uygulamasını aç**, **İzin ver**, **Ayarları aç** veya **Yeniden dene**.
+3. macOS Otomasyon izni isterse seçimini yap. İzin reddedildiyse Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünden Orbit’in oynatıcı erişimini kontrol et. Karttaki düğme her sorunda tek adımı gösterir: **Müzik uygulamasını aç**, **İzin ver**, **Ayarları aç** veya **Tekrar dene**.
 4. Parçanın istediğin saniyesine gitmek için çubuğa tıkla veya sürükleyip bırak. Sürüklerken süre önizlemesi güncellenir. Bıraktığında tek bir konum komutu gönderilir. Çubuk odaktayken sağ ve sol oklar beş saniye ilerletir veya geri alır. Kartın konumu kilitliyken de kullanabilirsin. Kilit açıkken çubuk üzerinden kartı taşımak için ⌥ basılı tut.
 5. Kapak üzerindeki oynatıcı menüsünden kaynağı, kapak tercihini ve bağlantını yönet. **Bağlantıyı kes** çalan parçayı durdurmaz.
 

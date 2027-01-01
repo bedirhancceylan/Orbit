@@ -31,7 +31,7 @@ enum ReleaseMenuState {
         case .ready: return orbitText("Güncellemeleri denetle…","Check for Updates…")
         case .checking: return orbitText("Güncellemeler denetleniyor…","Checking for updates…")
         case .current: return orbitText("Orbit güncel · Tekrar denetle","Orbit is up to date · Check again")
-        case .offline: return orbitText("Güncelleme alınamadı · Yeniden dene","Update unavailable · Retry")
+        case .offline: return orbitText("Güncelleme alınamadı · Tekrar dene","Update unavailable · Retry")
         case .unavailable: return orbitText("Bu pakette güncelleme kapalı","Updates disabled for this build")
         case .invalid: return orbitText("Güncelleme doğrulanamadı · Tekrar denetle","Update not verified · Check again")
         case .notPublished: return orbitText("Henüz yayın yok · Tekrar denetle","No release yet · Check again")

@@ -181,7 +181,7 @@ struct ShortcutTile: View {
         guard !Task.isCancelled, run.running == name else { return }
         run.finish(name, good: good)
         notice = good ? .done(orbitText("Kestirme çalıştırıldı.", "Shortcut ran."))
-            : .failed(orbitText("Kestirme çalışmadı. Yeniden dene.", "Shortcut didn’t run. Try again."))
+            : .failed(orbitText("Kestirme çalışmadı. Tekrar dene.", "Shortcut didn’t run. Try again."))
     }
 
     private func startTyping() {

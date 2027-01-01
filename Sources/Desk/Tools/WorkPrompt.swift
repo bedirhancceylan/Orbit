@@ -271,7 +271,7 @@ struct WorkPrompt: View {
                 WorkButton(orbitText("Durdur", "Stop"), symbol: "stop.fill", size: .regular) { request = nil }
                     .fixedSize().keyboardShortcut(".", modifiers: .command).focused($focused, equals: .stop)
             case .retry:
-                WorkButton(orbitText("Tekrar dene", "Try again"), WorkInk.ice, symbol: "arrow.clockwise", size: .regular, action: run).fixedSize()
+                WorkButton(orbitText("Tekrar dene", "Retry"), WorkInk.ice, symbol: "arrow.clockwise", size: .regular, action: run).fixedSize()
                     .focused($focused, equals: .retry)
             case .run:
                 WorkButton(orbitText("Çalıştır", "Run"), WorkInk.ice, symbol: "play.fill", size: .regular, action: run).fixedSize()

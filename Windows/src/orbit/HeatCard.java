@@ -150,7 +150,7 @@ final class HeatCard {
         long last=samples.get(samples.size()-1).time();
         if(!failed&&now>=last&&now-last<=HeatHub.INTERVAL*6L)return null;
         String at=Ui.t("Son ölçüm")+" "+Ui.clock(java.time.Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()));
-        return failed?at+"   ·   "+Ui.t("Yeniden denemek için tıkla"):at;
+        return failed?at+"   ·   "+Ui.t("Tekrar denemek için tıkla"):at;
     }
     static void paint(Graphics2D g,int w,int h,CardMotion motion,List<HeatHub.Sample> samples,String choice,boolean failed,String old){
         var r=samples.isEmpty()?null:samples.get(samples.size()-1).reading();motion.frame(r!=null);
@@ -158,7 +158,7 @@ final class HeatCard {
         CardLook.text(g,LABEL,title(r,graphics),0,10);
         if(r==null){
             CardLook.text(g,TITLE,failed?CardLook.TEXT:CardLook.QUIET,Ui.t(failed?"Sıcaklık okunamadı":"Ölçülüyor…"),0,48);
-            if(failed)CardLook.text(g,LABEL,CardLook.ACCENT,Ui.t("Yeniden denemek için tıkla"),0,70);
+            if(failed)CardLook.text(g,LABEL,CardLook.ACCENT,Ui.t("Tekrar denemek için tıkla"),0,70);
             return;
         }
         // An old number is quiet, and the line below says from when it is.
