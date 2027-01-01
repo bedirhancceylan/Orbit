@@ -5,6 +5,11 @@ import Foundation
 /// for the lines it does not know yet. Each line holds Turkish | English.
 enum ReleaseNews {
     static let text = """
+    Mac’te Birim çevirici, Pano geçmişi, Parola, Uyku, Uygulama süresi ve AI halkaları sadeleşti, seyrek işler menüde | On the Mac, the unit converter, clipboard, password, sleep, app usage and AI ring cards are simpler, rare actions wait in a menu
+    Mac’te Güneş kartı gün batımına ya da doğumuna kalan süreyi büyük yazıyor, Ay ve Dünya haritası daha kolay okunuyor | On the Mac, the Sun card shows the time left to sunset or sunrise, and the Moon and world map are easier to read
+    Mac’te kronometrede ilk turu kaydedince süre ve düğmeler yerinden oynamıyor, parolanın uzunluğu değişince yenisi üretiliyor | On the Mac, the first lap no longer moves the stopwatch, and a new password length makes a new password at once
+    Mac’te Dosya rafı, sen karta gelmeden dosyalarını açmıyor, yanıt vermeyen ağ diskini söylüyor | On the Mac, the file shelf opens no file before you reach the card and says when a network disk does not answer
+    Mac’te AI limitleri eski ölçümün gününü de yazıyor, dünkü saat bugünkü gibi görünmüyor | On the Mac, AI limits also name the day of an old reading, so yesterday’s time no longer looks like today’s
     Mac’te Hava, Hava kalitesi, İşlemci, AI limitleri, Ortak Saat, Git, Mola ve Dosya araçları kartları tek bakışta okunuyor | On the Mac, the weather, air, processor, AI limits, shared hours, Git, break and file tool cards read at a glance
     Mac’te Dosya rafı teslimden önce biçimi, dosya sayısını ve boyutu kontrol ediyor, dosyalarını değiştirmiyor | On the Mac, the file shelf checks format, number and size before you hand something in, and never changes your files
     Mac’te yağış kartı, yağmur yağarken sonraki saatlerin en sakinini söylüyor | On the Mac, the rain card names the calmest coming hour while it rains
