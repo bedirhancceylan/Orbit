@@ -566,6 +566,8 @@ final class GapWindowTests:XCTestCase {
         XCTAssertEqual(line.parts.prefix(4).map(\.rest),[false,true,false,true])
         XCTAssertEqual(line.parts.filter(\.current).count,1)
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(line.parts.last).end,line.origin+CounterTimeline.horizon)
+        XCTAssertTrue(line.continuesRight,"The fourth round lies behind the two hours")
+        XCTAssertFalse(line.continuesLeft)
         XCTAssertEqual(GapHourRow.dates(from:line.origin)[1],begin+1800)
         // The labels stand still while the marker moves.
         s.advance(60)
@@ -588,6 +590,8 @@ final class GapWindowTests:XCTestCase {
             let counter=try XCTUnwrap(s.desk.gapBlocker(s.tile)),line=CounterTimeline(counter,now:s.now)
             XCTAssertTrue((0...0.76).contains(line.position(s.now)),"\(minute)")
             XCTAssertEqual(line.parts.count,1)
+            XCTAssertEqual(line.continuesLeft,line.origin>s.now-counter.elapsed,"\(minute)")
+            XCTAssertEqual(line.continuesRight,try XCTUnwrap(counter.end(from:s.now))>line.origin+CounterTimeline.horizon,"\(minute)")
             s.advance(7*60)
         }
         dial.reset()
@@ -600,6 +604,8 @@ final class GapWindowTests:XCTestCase {
         XCTAssertNil(counter.end(from:s.now))
         XCTAssertTrue((0...0.76).contains(line.position(s.now)))
         XCTAssertEqual(line.parts.last?.end,s.now,"Nothing is announced for the future")
+        XCTAssertTrue(line.continuesLeft)
+        XCTAssertFalse(line.continuesRight)
         XCTAssertEqual(line.laps.count,1,"A lap before the visible window is left out")
     }
 

@@ -44,6 +44,10 @@ struct CounterTimeline: Equatable {
         parts = list
     }
 
+    /// The plan goes on outside of the two hours, on this side.
+    var continuesLeft: Bool { parts.contains { $0.start < origin } }
+    var continuesRight: Bool { parts.contains { $0.end > origin + Self.horizon } }
+
     func position(_ date: Date) -> Double { date.timeIntervalSince(origin) / Self.horizon }
 }
 
@@ -168,6 +172,16 @@ struct GapCounterStrip: View {
                 let glow = 0.80 + 0.20 * cos((Double(x / width) * 2.4 - phase) * 2 * .pi)
                 bar(x, 3.35, half, (part.rest ? colors.warning : colors.ink).opacity(done ? glow : part.current ? 0.36 : 0.22))
             }
+            // Two hours stay two hours. An arrow says that more follows.
+            func arrow(_ tip: CGFloat, _ back: CGFloat) {
+                var path = Path()
+                path.move(to: CGPoint(x: back, y: mid - 3.5))
+                path.addLine(to: CGPoint(x: tip, y: mid))
+                path.addLine(to: CGPoint(x: back, y: mid + 3.5))
+                context.stroke(path, with: .color(colors.sub), style: .init(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            }
+            if line.continuesLeft { arrow(-4.8, -2) }
+            if line.continuesRight { arrow(width + 4.8, width + 2) }
             for lap in line.laps { bar(CGFloat(line.position(lap)) * width, 2, 13, colors.warning) }
             let marker = min(width, max(0, at))
             bar(marker, 2, 17, colors.text)
