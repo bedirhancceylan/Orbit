@@ -66,35 +66,58 @@ struct RiverLight: Equatable {
     }
 }
 
-/// Explicit phase allows the two catalog layouts and Reduce Motion to render
-/// a deliberate still. Only the visible desktop moves, and there Core Animation
-/// plays the scene. Orbit paints nothing between two minutes.
+/// Explicit phase allows the two catalog layouts to render a deliberate still. A card
+/// that was seen once on the desktop shows layers. Core Animation plays them, and their
+/// pictures are painted on a queue of their own, so Orbit never waits for the river.
 struct RiverScene: View {
     let light: RiverLight
     let still: Bool
-    var phase: Double? = nil
+    let phase: Double?
+    /// Reduce Motion. The layers show one moment.
+    let frozen: Bool
+    /// The card is covered or the Mac is locked or asleep. The layers stay and stop.
+    let paused: Bool
+    /// The parts whose layers show their first picture. Until then something painted is under them.
+    @State private var ready: Set<RiverLayers.Part> = []
+    /// A card that nobody has seen yet paints the whole scene, and it stays until the layers are
+    /// there. In a card in use the next visitor begins with the plain sky and water.
+    @State private var whole: Bool
 
-    nonisolated static func animates(visible: Bool, preview: Bool, reduced: Bool) -> Bool {
-        visible && !preview && !reduced
+    init(light: RiverLight, still: Bool, phase: Double? = nil, frozen: Bool = false, paused: Bool = false) {
+        (self.light, self.still, self.phase, self.frozen, self.paused) = (light, still, phase, frozen, paused)
+        _whole = State(initialValue: still || phase != nil)
     }
 
     var body: some View {
+        let live = !still && phase == nil
+        let look = RiverLayers.Look(light: light, part: .sky, saving: ProcessInfo.processInfo.isLowPowerModeEnabled, frozen: frozen, paused: paused)
         ZStack {
-            Canvas { context, size in RiverBrush(context, size, light).heavens() }
-            moving(.sky)
-            Canvas { context, size in RiverBrush(context, size, light).landscape() }
-            moving(.life)
+            if !live || ready.count < 2 {
+                RiverPainting(light: light, phase: phase ?? 0, whole: whole || !live, leaves: live).equatable()
+            }
+            if live {
+                RiverLayers(look: look) { ready.insert(.sky) }
+                RiverLayers(look: look.showing(.life)) { ready.insert(.life) }
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
 
-    /// The land between both moving layers is only drawn when the light changes.
-    @ViewBuilder private func moving(_ part: RiverLayers.Part) -> some View {
-        if still || phase != nil {
-            Canvas { context, size in RiverBrush(context, size, light, at: phase ?? 0).play(part) }
-        } else {
-            RiverLayers(light: light, part: part, saving: ProcessInfo.processInfo.isLowPowerModeEnabled)
+/// The painted scene. It takes its time, so it is never painted again when the layers are on
+/// their way to replace it.
+private struct RiverPainting: View, Equatable {
+    let light: RiverLight
+    let phase: Double
+    let whole: Bool, leaves: Bool
+
+    static func == (a: Self, b: Self) -> Bool { b.leaves || a.light == b.light && a.phase == b.phase && a.whole == b.whole }
+
+    var body: some View {
+        Canvas { context, size in
+            let brush = RiverBrush(context, size, light, at: phase)
+            if whole { brush.play(.sky); brush.play(.life) } else { brush.ground() }
         }
     }
 }
@@ -144,8 +167,8 @@ struct RiverBrush {
 
     func play(_ part: RiverLayers.Part) {
         switch part {
-        case .sky: drift()
-        case .life: riverLife()
+        case .sky: heavens(); drift()
+        case .life: landscape(); riverLife()
         }
     }
 
@@ -170,7 +193,7 @@ struct RiverBrush {
     /// two of the `steps` it moves evenly. A `name` marks a long motion that the light
     /// does not change, and lets a reflection share it.
     func loop(_ period: Double, from: Double = 0, steps: Int = 24, name: String? = nil, _ draw: (RiverBrush) -> Void) {
-        guard let shelf else { draw(self); return }
+        guard let shelf, !shelf.frozen else { draw(self); return }
         guard let tape else { assertionFailure("Only a reel can hold a loop"); return }
         guard tape.writing else { tape.note(place); return }
         tape.note(place, .reel(shelf.reel(name) { old in
@@ -211,7 +234,11 @@ struct RiverBrush {
     }
 
     /// Everything that `part` paints, as one still reel full of loops.
-    func record(_ part: RiverLayers.Part) -> RiverReel { RiverReel(self) { $0.play(part) } }
+    func record(_ part: RiverLayers.Part, in room: CGSize) -> RiverReel {
+        // The water hides what the sky paints below the horizon.
+        let end = part == .sky ? min(room.height, CGPoint(x: 0, y: 112).applying(place.matrix).y) : room.height
+        return RiverReel(self, room: CGRect(x: 0, y: 0, width: room.width, height: end)) { $0.play(part) }
+    }
 
     /// The sheet of a loop has its own origin. Its layer carries the place of the sheet.
     private func page() -> Self {
@@ -268,9 +295,7 @@ struct RiverBrush {
     }
 
     private func band(_ top: Double, _ bottom: Double, _ colors: [RiverTint]) {
-        let range = CGRect(x: -120, y: top, width: 492, height: bottom-top)
-        g?.fill(Path(range), with: .linearGradient(Gradient(colors: colors.map(\.color)),
-            startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom)))
+        paint(Path(CGRect(x: -120, y: top, width: 492, height: bottom-top)), .band(colors, top, bottom))
     }
 
     func halo(_ x: Double, _ y: Double, _ r: Double, _ color: RiverTint) {
@@ -289,12 +314,25 @@ struct RiverBrush {
     var deep: RiverTint { tone(0x050e28, 0x241934, 0x072637) }
     var edge: RiverTint { tone(0x4d9fc6, 0xff9950, 0xe8b56c) }
 
-    func heavens() {
-        let x = sky.lightX, y = sky.lightY
+    /// Only sky and water, for the moment before the pictures of a new visitor are ready.
+    func ground() {
+        air()
+        water()
+    }
+    private func air() {
         let dawn = sky.afterNoon ? 0xfe7052 : 0xffac72
         let blue = sky.afterNoon ? 0x2b90b6 : 0x268bac
         band(0, 112, [tone(0x070929, 0x271e51, 0x133c68), tone(0x132150, sky.afterNoon ? 0xaa3558 : 0xb96f8f, blue),
                       tone(0x235d86, dawn, 0x73c8d0), tone(0x47b3b9, 0xffcf82, 0xffecbb)])
+    }
+    private func water() {
+        band(110, 253, [tone(0x54bed2, 0xffca7a, 0xffecb2), tone(0x22688a, 0xc45f66, 0x3c939b),
+                        tone(0x12375f, 0x663350, 0x145372), tone(0x061027, 0x211630, 0x0e2845)])
+    }
+
+    func heavens() {
+        let x = sky.lightX, y = sky.lightY
+        air()
         halo(x, y, 97, light.opacity(0.48 * sky.lightStrength))
         if sky.daylight < 1 {
             for i in 0..<64 {
@@ -326,8 +364,7 @@ struct RiverBrush {
             oval(x, y+3, 13, h/2, far)
             if i % 3 == 0 { at(x, y, h/70, h/70).acacia(far, far) }
         }
-        band(110, 253, [tone(0x54bed2, 0xffca7a, 0xffecb2), tone(0x22688a, 0xc45f66, 0x3c939b),
-                        tone(0x12375f, 0x663350, 0x145372), tone(0x061027, 0x211630, 0x0e2845)])
+        water()
         at(x, 110, 0.32 + 0.30 * sky.daylight, 1.85).halo(0, 20, 44, light.opacity(0.55 * strength))
         for i in 0..<2 {
             let bank = mirror(i == 1)
