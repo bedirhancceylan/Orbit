@@ -107,7 +107,7 @@ struct WorkHeader<Trailing: View>: View {
             }
         }
         .frame(height: height)
-        .animation(CardLook.motion(.change, reduced: still || reduced), value: notice?.id)
+        .animation(CardLook.motion(.change, reduced: still || reduced || WorkKeys.pressed), value: notice?.id)
         .keyboardPass($spot, when: notice?.id) { $0.next(notice) }
     }
     private var name: some View {

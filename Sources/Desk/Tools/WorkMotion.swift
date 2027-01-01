@@ -35,7 +35,7 @@ private struct WorkChange<Value: Equatable>: ViewModifier {
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
     func body(content: Content) -> some View {
-        content.animation(CardLook.motion(.change, reduced: still || reduced), value: value)
+        content.animation(CardLook.motion(.change, reduced: still || reduced || WorkKeys.pressed), value: value)
     }
 }
 
@@ -78,7 +78,7 @@ private struct WorkEdgeFade: ViewModifier {
 extension View {
     /// Once around the face of a card. Everything inside asks `workStill`.
     func workMotion(_ tile: Tile) -> some View { modifier(WorkMotion(tile: tile)) }
-    /// A change of content: 0.22 s, or at once.
+    /// A change of content: 0.22 s, or at once after a key.
     func workChange<Value: Equatable>(_ value: Value) -> some View { modifier(WorkChange(value: value)) }
     func workHover(_ over: Binding<Bool>, inset: CGFloat = 6, radius: CGFloat = 10) -> some View {
         modifier(WorkHover(inset: inset, radius: radius, over: over))
