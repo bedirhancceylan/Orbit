@@ -92,4 +92,23 @@ extension CardStateTests {
                     ("One process, memory", face(full, memory: true, selected: chosen(full, memory: true))), ("Nothing measured", face(MeterReadings()))]
         }
     }
+
+    @MainActor func testSharedHoursStates() throws {
+        try sheet("shared-hours", .wide) { _ in
+            func moment(_ stamp: String) -> Date { ISO8601DateFormatter().date(from: stamp + "Z") ?? .distantPast }
+            func face(_ left: String, _ right: String, _ stamp: String, live: Bool = false, find: Bool = false, none: Bool = false, copied: Bool = false) -> AnyView {
+                let pair = OverlapPair(["overlap.a": left, "overlap.b": right]), date = moment(stamp), day = OverlapDay(pair: pair, at: date)
+                let slot = find ? day.firstSlot(length: 30, now: date) : nil
+                return AnyView(InkOverlapFace(day: day, date: slot?.start ?? date, interactive: true, live: live, copied: copied, selected: slot, noSlot: none))
+            }
+            var cells = [(String, AnyView)]()
+            cells.append(("Now", face("Europe/Istanbul", "Europe/London", "2026-12-29T11:05:00", live: true)))
+            cells.append(("A time found", face("Europe/Istanbul", "Europe/London", "2026-12-29T11:05:00", find: true)))
+            cells.append(("Other day, long names", face("America/Los_Angeles", "Asia/Kamchatka", "2026-12-30T03:30:00")))
+            cells.append(("No room today", face("Europe/Istanbul", "Europe/London", "2026-12-29T14:50:00", none: true)))
+            cells.append(("Never together", face("Europe/Istanbul", "Pacific/Honolulu", "2026-12-29T11:05:00", live: true)))
+            cells.append(("An hour comes twice, copied", face("Europe/Berlin", "America/New_York", "2026-10-25T00:30:00", copied: true)))
+            return cells
+        }
+    }
 }
