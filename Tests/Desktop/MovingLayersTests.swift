@@ -139,6 +139,19 @@ import XCTest
         XCTAssertEqual(stages(false), 2)
     }
 
+    func testTheStarsGlimmerLikeThePaintedStars() throws {
+        let sky = CGSize(width: StarField.size.width, height: StarField.size.height)
+        for second in [0.0, 3.7, 61.2] {
+            let now = Date(timeIntervalSinceReferenceDate: 820_497_600)
+            var motion = ClockStarMotion()
+            motion.setRunning(true, at: now - second)
+            EndlessMotion.held = .init(media: CACurrentMediaTime(), date: now.timeIntervalSinceReferenceDate)
+            let result = distance(try picture(StarLayers(motion: motion), sky), try picture(SkyLights(time: motion.time(now)), sky))
+            XCTAssertLessThan(result.worst, 0.2, "\(second)")
+            XCTAssertLessThan(result.mean, 0.002, "\(second)")
+        }
+    }
+
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
         // 08:17:42 and, for the long way of the hour hand, 23:59:00.
         for time in [29_862.0, 86_340] {
