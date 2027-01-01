@@ -41,3 +41,17 @@ struct WorkTurn: ViewModifier, Animatable {
 extension View {
     func workPart(_ run: Double, _ index: Int, of count: Int) -> some View { modifier(WorkPart(run: run, index: index, count: count)) }
 }
+
+/// Something went well: the ring closes and the check draws itself, once for each time that it appears.
+struct WorkCheck: View {
+    let side: CGFloat
+    var body: some View {
+        let pen = StrokeStyle(lineWidth: max(1.5, side * 0.09), lineCap: .round, lineJoin: .round)
+        Arriving(ready: true) { run in
+            ZStack {
+                Circle().trim(from: 0, to: run).stroke(WorkInk.mint, style: pen).rotationEffect(.degrees(-90)).padding(pen.lineWidth / 2)
+                CheckMark().trim(from: 0, to: run).stroke(WorkInk.mint, style: pen).frame(width: side * 0.4, height: side * 0.32)
+            }.frame(width: side, height: side)
+        }.accessibilityHidden(true)
+    }
+}
