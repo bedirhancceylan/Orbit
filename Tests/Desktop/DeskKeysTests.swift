@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import XCTest
 @testable import Desk
 
@@ -99,6 +100,18 @@ final class DeskKeysTests:XCTestCase {
             try click(second)
             XCTAssertTrue(second.isKeyWindow)
             XCTAssertTrue(second.firstResponder === second)
+        }
+    }
+    @MainActor func testWithoutNavigationAQuietPlaceLeavesTheKeysAlone() throws {
+        try card(navigation:false) {first,second in
+            for panel in [first,second] {
+                try click(panel)
+                XCTAssertFalse(panel.isKeyWindow,"The letters go on into the app in front")
+            }
+            // Somebody turns the navigation of macOS on.
+            DeskPanel.navigation={true}
+            try click(first)
+            XCTAssertFalse(first.becomesKeyOnlyIfNeeded)
         }
     }
     @MainActor func testWhatAPressOpensGetsTheKeys() throws {
