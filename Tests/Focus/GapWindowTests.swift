@@ -1166,7 +1166,7 @@ extension GapWindowTests {
     }
 
     @MainActor func testB25KeyboardRingIsOnlyForTheReadyHandle() {
-        var view=OrbitGapRibbon(state:.ready,selection:0..<1500,now:0,phase:0.07,active:false)
+        var view=OrbitGapRibbon(state:.ready,selection:0..<1500,now:0,phase:0.07)
         XCTAssertFalse(view.showsKeyboardFocus)
         view.focused=true
         XCTAssertTrue(view.showsKeyboardFocus)
