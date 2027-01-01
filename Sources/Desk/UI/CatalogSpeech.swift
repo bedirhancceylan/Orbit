@@ -333,8 +333,8 @@ enum CatalogSpeech {
             return orbitText("Mac’in pili yüzde 87 ve şarj oluyor. Dolmasına 18 dakika kaldı.",
                              "Mac battery at 87 percent and charging. 18 minutes until full.")
         case "tool.disks":
-            return orbitText("Yerel diskte 309 gigabayt, Arşiv’de 1,34 terabayt boş alan.",
-                             "309 gigabytes free on the local drive and 1.34 terabytes free on Archive.")
+            return orbitText("1 terabaytlık yerel diskte 309 gigabayt, 4 terabaytlık Arşiv’de 1,34 terabayt boş alan.",
+                             "The local drive has 309 gigabytes free out of 1 terabyte. Archive has 1.34 terabytes free out of 4 terabytes.")
         case "tool.appTime":
             return orbitText("Bugün toplam 2 saat 15 dakika. Draft 1 saat 12 dakika, Sketch 45 dakika, Read 18 dakika.",
                              "2 hours and 15 minutes today. Draft, 1 hour and 12 minutes. Sketch, 45 minutes. Read, 18 minutes.")

@@ -28,6 +28,24 @@ final class DeviceCardTests: XCTestCase {
         XCTAssertFalse(SensorStorage.scarce(0.1) || SensorStorage.scarce(1) || SensorStorage.scarce(nil))
     }
 
+    @MainActor func testStorageAndVolumesHaveDistinctLayoutsForTheSameDrives() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        let size = WidgetSize.wide.size
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for count in [1, 2] {
+                var data = SystemPreview.sample
+                data.disks = Array(data.disks.prefix(count))
+                let storage = try CardSheetTests.image(panel(SensorPanel(id: .storage, data: data), .wide), size)
+                let volumes = try CardSheetTests.image(tool(.disks, data), size)
+                let difference = PictureDifference(try XCTUnwrap(storage.bitmapData), try XCTUnwrap(volumes.bitmapData),
+                    wide: storage.pixelsWide, high: storage.pixelsHigh, firstRow: storage.bytesPerRow, secondRow: volumes.bytesPerRow)
+                XCTAssertFalse(difference.same, "Storage and Volumes, \(count) drives, english \(english)")
+            }
+        }
+    }
+
     @MainActor func testDrivesKeepTheirDistanceToTheEdge() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }
