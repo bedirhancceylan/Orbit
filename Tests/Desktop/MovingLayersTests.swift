@@ -71,20 +71,20 @@ private struct CountedPatch: View, Animatable {
         // With Reduce Motion the painted ribbon stands at the start of its round. A card
         // then shows only that one, the hosted Macs have the setting on.
         let shares: [Double] = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? [0] : [0, 0.5, 0.98]
-        for (ready, worked) in [(true, [Range<Double>]()), (false, [0.0..<900])] {
+        for (tint, worked) in [(CardLook.accent, [Range<Double>]()), (0xE95CB6, [0.0..<900])] {
             for share in shares {
-                var painted = OrbitGapRibbon(state: ready ? .ready : .playing, selection: 0..<5400, now: ready ? 0 : 900, busy: [6300..<6900],
-                                             spans: worked, phase: 0.07 + share, active: true)
+                var painted = OrbitGapRibbon(state: .playing, selection: 0..<5400, now: 900, busy: [6300..<6900],
+                                             spans: worked, phase: 0.07 + share, tint: tint)
                 let whole = try picture(painted, OrbitGapRibbon.size), moment = hold(0)
                 var under = painted
                 under.part = .under
                 painted.part = .over
-                let bars = OrbitGapBars(shape: .init(start: 0, end: 210, ready: ready), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
+                let bars = OrbitGapBars(shape: .init(start: 0, end: 210, tint: tint), passed: worked.map { OrbitGapRibbon.x($0.lowerBound)..<OrbitGapRibbon.x($0.upperBound) },
                                         elapsed: share * OrbitGapRibbon.period, uptime: moment.media)
                 let layered = try picture(ZStack(alignment: .topLeading) { under; bars.frame(width: 280, height: 44).offset(x: 6); painted }, OrbitGapRibbon.size)
                 let result = distance(layered, whole)
-                XCTAssertLessThan(result.worst, 0.08, "ready \(ready) at \(share)")
-                XCTAssertLessThan(result.mean, 0.006, "ready \(ready) at \(share)")
+                XCTAssertLessThan(result.worst, 0.08, "\(tint) at \(share)")
+                XCTAssertLessThan(result.mean, 0.006, "\(tint) at \(share)")
             }
         }
     }

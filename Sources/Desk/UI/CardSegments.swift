@@ -37,5 +37,7 @@ struct CardSegments<Value: Hashable>: View {
         // A key answers at once, only a click lets the plate travel.
         .animation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: reduced), value: selection)
         .animation(CardLook.motion(.press, reduced: reduced), value: over)
+        // The press goes straight to the switch. It does not wait for a drag of the card.
+        .widgetInput()
     }
 }

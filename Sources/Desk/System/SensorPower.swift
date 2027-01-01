@@ -33,50 +33,57 @@ struct SensorBatteries: View {
     let data: MeterReadings
     @State private var page = 0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     var body: some View {
-        let rows = MeterSource.rows(data)
-        let count = (rows.count + 2) / 3
-        if rows.isEmpty {
-            Text(data.powerSource?.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable)
-                .font(.system(size: 13, weight: .medium))
-        } else {
-            Button {
-                if count > 1 { page = (page + 1) % count }
-            } label: {
-                HStack(spacing: 4) {
-                    let offset = max(0, min(page, count - 1)) * 3
-                    ForEach(offset..<min(offset + 3, rows.count), id: \.self) { i in
-                        let battery = rows[i]
-                        let name = battery.name == "This Mac" && battery.symbol == "laptopcomputer" ?
-                            orbitText("Bu Mac", "This Mac") : battery.name
-                        VStack(spacing: 4) {
-                            ZStack {
-                                let tint = ChargeTint(level: battery.level ?? 1, power: battery.charging ? 1 : 0, light: scheme == .light)
-                                SystemDial(value: battery.level, color: tint.line.color, stroke: 4)
-                                    .id(battery.symbol + ":" + battery.name)
-                                Image(systemName: battery.symbol).font(.system(size: 19, weight: .medium))
-                            }.frame(width: 54, height: 54)
-                                .overlay(alignment: .bottomTrailing) {
-                                    if battery.charging {
-                                        Image(systemName: "bolt.fill").font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(p.onMint).frame(width: 17, height: 17)
-                                            .background(p.mint, in: Circle())
-                                            .accessibilityLabel(orbitText("Şarj oluyor", "Charging"))
-                                    }
-                                }
-                            Text(SystemText.percent(battery.level)).font(.system(size: 16, weight: .semibold)).monospacedDigit()
-                            Text(name).foregroundStyle(p.sub).font(.system(size: 12, weight: .medium))
-                                .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
-                        }.frame(maxWidth: .infinity)
-                            .accessibilityElement(children: .combine)
-                            .help(name + " · " + SystemText.percent(battery.level))
+        let rows = MeterSource.rows(data), count = (rows.count + 2) / 3, shown = max(0, min(page, count - 1))
+        Button {
+            guard count > 1 else { return }
+            withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.motion(.change, reduced: reduced)) { page = (shown + 1) % count }
+        } label: {
+            Arriving(ready: !rows.isEmpty) { run in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(orbitText("Piller", "Batteries")).cardText(.label, p.sub)
+                        Spacer(minLength: 8)
+                        if count > 1 { Text("\(shown + 1) / \(count)").cardText(.note, p.faint).accessibilityHidden(true) }
                     }
-                }.padding(.horizontal, 8).contentShape(Rectangle()).foregroundStyle(p.text)
-            }.buttonStyle(.plain)
-                .accessibilityHint(count > 1 ? orbitText("Sonraki aygıtlar", "Next devices") : "")
-                .onChange(of: count) { _, n in page = min(page, max(0, n-1)) }
-        }
+                    if rows.isEmpty {
+                        Text(data.powerSource?.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable)
+                            .cardText(.title, p.text).padding(.top, 6)
+                    }
+                    Spacer(minLength: 0)
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(shown * 3..<shown * 3 + 3, id: \.self) { index in
+                            Group {
+                                if rows.indices.contains(index) { battery(rows[index], index % 3, run) } else { Color.clear.accessibilityHidden(true) }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }.fixedSize(horizontal: false, vertical: true).id(shown).transition(.opacity)
+                }.cardInset(textBelow: true).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+            }
+        }.buttonStyle(CardPress())
+            .accessibilityHint(count > 1 ? orbitText("Sonraki aygıtlar", "Next devices") : "")
+            .onChange(of: count) { _, n in page = min(page, max(0, n-1)) }
+    }
+
+    private func battery(_ battery: MeterReadings.Battery, _ index: Int, _ run: Double) -> some View {
+        let name = battery.name == "This Mac" && battery.symbol == "laptopcomputer" ? orbitText("Bu Mac", "This Mac") : battery.name
+        return VStack(alignment: .leading, spacing: 2) {
+            ZStack {
+                SystemDial(value: battery.level, color: p.charge(.of(battery.level, powered: battery.charging)), run: run, index: index, count: 3)
+                    .id(battery.symbol + ":" + battery.name)
+                Image(systemName: battery.symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(p.text)
+            }.frame(width: 56, height: 56).padding(.bottom, 6)
+            HStack(spacing: 4) {
+                Text(SystemText.percent(battery.level)).cardText(.title, p.text).readingChange(battery.level, numbers: true)
+                if battery.charging {
+                    Image(systemName: "bolt.fill").font(.system(size: 10, weight: .medium)).foregroundStyle(p.mint)
+                        .accessibilityLabel(orbitText("Şarj oluyor", "Charging"))
+                }
+            }.frame(height: 18)
+            Text(name).cardText(.note, p.sub).truncationMode(.middle).frame(height: 15)
+        }.accessibilityElement(children: .combine).help(name + " · " + SystemText.percent(battery.level))
     }
 }
 
@@ -96,11 +103,6 @@ struct SensorBattery: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     private var p: SystemPalette { .init(scheme) }
     private var mood: BatteryMood { source.mood }
-    private var tint: ChargeTint { .init(level: source.level ?? 1, power: source.powered ? 1 : 0, light: scheme == .light) }
-    private var status: some View {
-        Text(mood.call ?? source.statusLabel).font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(tint.line.color).lineLimit(1).minimumScaleFactor(0.72)
-    }
 
     var body: some View {
         Button { detail.toggle() } label: {
@@ -131,65 +133,62 @@ struct SensorBattery: View {
                 AccessibilityNotification.Announcement(call).post()
             }
     }
-    private func percent(_ level: Double, _ size: CGFloat) -> some View {
-        Text(SystemText.percent(level)).font(.system(size: size, weight: .bold)).monospacedDigit()
-            .foregroundStyle(mood >= .urgent ? AnyShapeStyle(tint.line.color) : AnyShapeStyle(p.text))
-            .contentTransition(reduced ? .identity : .number)
-    }
     @ViewBuilder private var face: some View {
         if ink {
             BatteryFace(source: source, live: live).frame(width: WidgetSize.width, height: WidgetSize.wide.height).background(p.background)
         } else { classic }
     }
     private var classic: some View {
-        Group {
-            if let level = source.level {
-                HStack(spacing: 22) {
-                    battery(level).frame(width: 96, height: 124)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(orbitText("Bu Mac", "This Mac")).font(.system(size: 12, weight: .semibold)).foregroundStyle(p.sub)
-                        percent(level, 45)
-                        status
-                        if let time = source.remainingLabel {
-                            Text(time)
-                                .font(.system(size: 12)).foregroundStyle(p.sub)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.padding(.horizontal, 5)
-            } else {
-                Text(source.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable)
-                    .font(.system(size: 15, weight: .medium))
+        Arriving(ready: source.level != nil) { run in
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(orbitText("Bu Mac", "This Mac")).cardText(.label, p.sub).padding(.bottom, 6)
+                    if let level = source.level {
+                        CardNumber(run: run, value: level * 100, unit: "%", unitFirst: !OrbitFormat.current.english,
+                                   color: mood >= .urgent ? p.charge(mood) : p.text, quiet: p.sub) { OrbitFormat.current.number($0) }
+                            .accessibilityElement(children: .ignore).accessibilityLabel(SystemText.percent(level))
+                    } else {
+                        Text(source.hasBattery == false ? orbitText("Pil bulunamadı", "No battery found") : SystemText.unavailable).cardText(.title, p.text).frame(height: 44)
+                    }
+                    Spacer(minLength: 0)
+                    if source.level != nil {
+                        Text(mood.call ?? source.statusLabel).cardText(.label, mood >= .urgent ? p.charge(mood) : p.text)
+                        if let time = source.remainingLabel { Text(time).cardText(.note, p.faint).padding(.top, 2) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                column(source.level ?? 0, run).padding(.top, 3).padding(.bottom, CardLook.inset - WidgetSize.inset)
             }
-        }.foregroundStyle(p.text).lineLimit(1).minimumScaleFactor(0.72)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
             .frame(width: WidgetSize.wide.content.width, height: WidgetSize.wide.content.height)
     }
 
-    private func battery(_ level: Double) -> some View {
-        let cap = RoundedRectangle(cornerRadius: 4)
-        let core = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        let body = RoundedRectangle(cornerRadius: 17, style: .continuous)
-        return ZStack {
-            cap.fill(InkColor.hex(0xA5BDD3)).frame(width: 31, height: 10).offset(y: -55)
-            body.fill(LinearGradient(colors: [InkColor.hex(0x647088), InkColor.hex(0x192741)],
-                                     startPoint: .leading, endPoint: .trailing)).frame(width: 69, height: 113)
-            body.fill(InkColor.hex(0x13253A)).frame(width: 63, height: 107)
-            ZStack(alignment: .bottom) {
-                Color.clear
-                LinearGradient(colors: [tint.top.color, tint.bottom.color],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 98 * level)
-                    .overlay(alignment: .top) { Color.white.opacity(0.47).frame(height: min(4, 98 * level)) }
-                    .clipShape(core)
-            }.frame(width: 54, height: 98).clipShape(core)
-                .readingChange(level)
-            if source.charging {
-                Image(systemName: "bolt.fill").font(.system(size: 31, weight: .medium)).foregroundStyle(.white)
-            } else if level == 1 {
-                Image(systemName: "checkmark").font(.system(size: 26, weight: .semibold)).foregroundStyle(InkColor.hex(0x135546))
+    /// A standing battery. Its charge rises from the foot and has the colour of the words beside it.
+    private func column(_ level: Double, _ run: Double) -> some View {
+        VStack(spacing: 3) {
+            Capsule().fill(p.plate).frame(width: 22, height: 5)
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(p.plate)
+                ChargeColumn(level: level, run: run).fill(p.charge(mood)).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).padding(5)
+                    .animation(CardLook.travel(reduced: reduced), value: level)
+                    .animation(CardLook.motion(.change, reduced: reduced), value: mood)
+                if source.charging || BatteryFace.full(source.level) {
+                    Image(systemName: source.charging ? "bolt.fill" : "checkmark").font(.system(size: 20, weight: .medium))
+                        .foregroundStyle(level > 0.5 ? p.onMint : p.text)
+                }
             }
-            Capsule().fill(.white.opacity(0.12)).frame(width: 6, height: 89).offset(x: -23)
-            Capsule().fill(.white.opacity(0.24)).frame(width: 2, height: 87).offset(x: 25)
-        }.rotationEffect(.degrees(-8)).accessibilityHidden(true)
+        }.frame(width: 60).accessibilityHidden(true)
+    }
+    private struct ChargeColumn: Shape {
+        var level: Double, run: Double
+        var animatableData: AnimatablePair<Double, Double> {
+            get { .init(level, run) }
+            set { (level, run) = (newValue.first, newValue.second) }
+        }
+        func path(in rect: CGRect) -> Path {
+            let height = rect.height * min(1, max(0, level)) * CardArrival.share(run)
+            return Path(CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height))
+        }
     }
 }
 

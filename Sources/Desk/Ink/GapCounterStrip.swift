@@ -61,7 +61,8 @@ struct GapCounterStrip: View {
     let reduced: Bool
     var twelveHour: Bool?
 
-    private var accent: Color { counter.state == .onBreak ? colors.warning : colors.ink }
+    /// A break is the other half of the work. It is quieter, and nothing warns.
+    private var accent: Color { counter.state == .onBreak ? colors.sub : colors.text }
     private var timeline: CounterTimeline { .init(counter, now: now) }
 
     static func clock(_ seconds: TimeInterval) -> String {
@@ -113,26 +114,27 @@ struct GapCounterStrip: View {
         }
     }
 
+    /// Middles of this strip and of the hours under it on the card.
+    static let middle: CGFloat = 55, hours: CGFloat = 101
+
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 0) {
+            VStack(spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(counter.source.title).font(.system(size: 19, weight: .bold)).tracking(-0.45).minimumScaleFactor(0.8)
+                    Text(counter.source.title).cardText(.title).layoutPriority(1)
+                    Text(Self.round(counter)).cardText(.note)
                     Spacer(minLength: 0)
-                    Text(time).font(.system(size: 25, weight: .semibold)).tracking(-0.9).monospacedDigit()
-                        .foregroundStyle(accent).layoutPriority(1)
-                }.frame(height: 25)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(time).cardText(.figure, accent)
+                        Text(progress).cardText(.label)
+                    }.fixedSize().layoutPriority(2)
+                }.frame(height: 28)
                 HStack(spacing: 8) {
-                    Text(verbatim: subtitle).truncationMode(.middle)
+                    Text(verbatim: subtitle).cardText(.note).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text(progress).layoutPriority(1)
-                }.font(.system(size: 12, weight: .medium)).foregroundStyle(colors.sub).monospacedDigit().frame(height: 15)
-                HStack(spacing: 8) {
-                    Text(Self.upcoming(counter, now: now, twelveHour: twelveHour)).foregroundStyle(accent).minimumScaleFactor(0.8)
-                    Spacer(minLength: 0)
-                    Text(Self.round(counter)).foregroundStyle(colors.text).layoutPriority(1)
-                }.font(.system(size: 12.5, weight: .semibold)).monospacedDigit().frame(height: 16)
-            }.frame(width: 274)
+                    Text(Self.upcoming(counter, now: now, twelveHour: twelveHour)).cardText(.label).layoutPriority(1)
+                }.frame(height: 16)
+            }.frame(width: 280).padding(.bottom, 4)
             Group {
                 if visible && !reduced {
                     let plan = timeline
@@ -142,7 +144,7 @@ struct GapCounterStrip: View {
                     }
                 } else { ribbon(timeline, painted: true) }
             }.frame(width: 292, height: 28)
-        }.lineLimit(1).frame(width: 292, height: 84)
+        }.lineLimit(1).frame(width: 292, height: 78)
             .accessibilityElement(children: .combine).accessibilityHint(counter.hint)
     }
 
@@ -158,7 +160,7 @@ struct GapCounterStrip: View {
                     (counter.duration == nil && x <= at ? line.parts.first : nil) else { return nil }
             let length = max(1, part.end.timeIntervalSince(part.start))
             let unit = min(1, max(0, date.timeIntervalSince(part.start) / length))
-            return GapCounterBar(x: x, unit: counter.duration == nil ? Double(x / max(1, at)) : unit, tint: part.rest ? colors.warning : colors.ink,
+            return GapCounterBar(x: x, unit: counter.duration == nil ? Double(x / max(1, at)) : unit, tint: part.rest ? colors.sub : colors.ink,
                                  opacity: x <= at ? nil : part.current ? 0.36 : 0.22)
         }
     }
@@ -194,7 +196,7 @@ struct GapCounterStrip: View {
             }
             if line.continuesLeft { arrow(-4.8, -2) }
             if line.continuesRight { arrow(width + 4.8, width + 2) }
-            for lap in line.laps { bar(CGFloat(line.position(lap)) * width, 2, 13, colors.warning) }
+            for lap in line.laps { bar(CGFloat(line.position(lap)) * width, 2, 13, colors.sub) }
             let marker = min(width, max(0, at))
             bar(marker, 2, 17, colors.text)
             let disc = Path(ellipseIn: CGRect(x: marker - 4, y: mid - 4, width: 8, height: 8))

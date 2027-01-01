@@ -144,7 +144,7 @@ struct StudyWeekCard:View {
             }.frame(height:16)
         }.padding(.top,17).frame(width:StudyWeekChart.size.width).frame(width:WidgetSize.width,height:WidgetSize.square.height,alignment:.top)
             .background(InkColor.hex(CardLook.ground))
-            .foregroundStyle(InkColor.hex(CardLook.text)).buttonStyle(PagePress()).lineLimit(1)
+            .foregroundStyle(InkColor.hex(CardLook.text)).buttonStyle(CardPress()).lineLimit(1)
             .allowsHitTesting(desk != nil)
             .onChange(of:seen,initial:true) {_,seen in if seen {arrived=true}}
             .onKeyPress(.leftArrow) {move(-1);return .handled}
