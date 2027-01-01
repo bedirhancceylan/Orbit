@@ -90,6 +90,26 @@ extension CardStateTests {
             ])
         }
     }
+
+    @MainActor func testBusyProgramStates() throws {
+        try Self.each { english in
+            let usual = SystemPreview.sample
+            var full = usual, bare = usual
+            full.cores = (0..<24).map { Double(4 + $0 * 37 % 7) / 10 }
+            full.top = [.init(name: "com.apple.WebKit.WebContent", load: 1240, bytes: 13_314_000_000), .init(name: "Adobe Photoshop 2027", load: 318, bytes: 3_328_000_000),
+                        .init(name: "Read", load: 19, bytes: 410_000_000)]
+            full.topMemory = full.top
+            (bare.top, bare.topMemory, bare.cores) = ([], [], [])
+            @MainActor func face(_ data: MeterReadings, memory: Bool = false, selected: ProcessSample? = nil) -> AnyView {
+                Self.card(SensorActivity(data: data, compact: false, memory: memory, selected: selected).frame(width: 288, height: 136).padding(WidgetSize.inset))
+            }
+            let one = ProcessSample(program: usual.top[0], memory: false, time: usual.measuredAt ?? .distantPast)
+            try export("busy-programs-" + (english ? "en" : "tr"), columns: 3, cell: WidgetSize.wide.size, [
+                ("Usual", face(usual)), ("Memory", face(usual, memory: true)), ("All cores, long names", face(full)), ("One program", face(usual, selected: one)),
+                ("Nothing measured", face(bare)), ("Light", Self.tool(.activity, usual, light: true))
+            ])
+        }
+    }
 }
 
 final class SystemCardInsetTests: XCTestCase {
@@ -149,6 +169,16 @@ final class SystemCardInsetTests: XCTestCase {
                 XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "\(side) \(english)")
             }
             XCTAssertEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset, accuracy: 3, "bottom \(english)")
+        }
+    }
+
+    @MainActor func testTheProgramsKeepTheirDistanceToTheEdge() throws {
+        try CardStateTests.each { english in
+            let ink = try CardMotionTests.ink(CardStateTests.tool(.activity, SystemPreview.sample))
+            for (side, distance) in [("left", ink.minX), ("right", WidgetSize.width - ink.maxX), ("top", ink.minY)] {
+                XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "\(side) \(english)")
+            }
+            XCTAssertGreaterThanOrEqual(WidgetSize.wide.height - ink.maxY, CardLook.inset - 2)
         }
     }
 

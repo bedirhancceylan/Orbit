@@ -263,25 +263,28 @@ struct SensorActivity: View {
             if compact { square }
             else if let selected { detail(selected) }
             else {
-                VStack(spacing: 4) {
-                    HStack {
-                        Text(SystemText.processes).font(.system(size: 16, weight: .bold))
-                        Spacer()
-                        SystemSegments(left: "CPU", right: "RAM", second: $memory).frame(width: 121)
+                VStack(spacing: 0) {
+                    HStack(alignment: .top) {
+                        Text(SystemText.processes).cardText(.label, p.sub)
+                        Spacer(minLength: 8)
+                        order.padding(.top, 3)
                     }
                     if !data.cores.isEmpty {
-                        HStack(spacing: 10) {
-                            Text(CoreWords.caption(held: false)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                                .fixedSize().accessibilityHidden(true)
-                            SensorCores(cores: data.cores)
-                        }.frame(height: 25)
+                        Arriving(ready: true) { run in
+                            HStack(alignment: .bottom, spacing: 12) {
+                                Text(CoreWords.caption(held: false)).cardText(.note, p.faint).fixedSize().accessibilityHidden(true)
+                                SensorCores(cores: data.cores, run: run)
+                            }.frame(height: 20)
+                        }.padding(.top, 8)
                     }
+                    Spacer(minLength: 0)
                     processRows
                     Spacer(minLength: 0)
-                }
+                // The card already leaves 16 points around its content.
+                }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
             }
         }.buttonStyle(CardPress()).lineLimit(1).minimumScaleFactor(0.82)
-            .padding(compact ? WidgetSize.inset : 2).foregroundStyle(p.text)
+            .padding(compact ? WidgetSize.inset : 0).foregroundStyle(p.text)
     }
 
     /// The load leads, memory has one line, and the switch stands beside the list that it sorts.
@@ -393,27 +396,21 @@ struct SensorActivity: View {
         .onDisappear { anchored = nil; pointed = false }
     }
 
+    /// One process in the place of the list. Its number is the one of the click and does not change.
     private func detail(_ sample: ProcessSample) -> some View {
-        VStack(spacing: 14) {
-            HStack {
-                Text(SystemText.processes).font(.system(size: 16, weight: .bold))
-                Spacer()
-                close
-            }
-            Spacer(minLength: 0)
-            HStack(spacing: 16) {
-                SystemProgramIcon(name: sample.program.name, side: 58)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(sample.program.name).font(.system(size: 20, weight: .bold)).help(sample.program.name)
-                    Text(stamp(sample)).font(.system(size: 13)).foregroundStyle(p.sub)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                SystemProgramIcon(name: sample.program.name, side: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(sample.program.name).cardText(.title, p.text).truncationMode(.middle).help(sample.program.name)
+                    Text(stamp(sample)).cardText(.note, p.faint)
                 }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 7) {
-                    Text(sample.value).font(.system(size: 24, weight: .semibold)).foregroundStyle(p.aqua)
-                    Text(sample.memory ? "RAM" : "CPU").font(.system(size: 13)).foregroundStyle(p.sub)
-                }.layoutPriority(1)
-            }
-            Spacer(minLength: 0)
-        }
+                Spacer(minLength: 8)
+                close
+            }.padding(.top, 3)
+            Spacer(minLength: 8)
+            Text(sample.value).cardText(.hero, p.text).frame(height: 44)
+            Text(sample.memory ? SystemText.memory : orbitText("İşlemci", "CPU") + " · " + ProcessSample.scale).cardText(.note, p.faint).padding(.top, 2)
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
     }
 }
