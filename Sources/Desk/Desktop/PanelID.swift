@@ -113,6 +113,8 @@ struct Preferences: Codable, Equatable {
     var coverPrivate:Bool?
     // Index of a system-wide shortcut for it. Absent means none.
     var coverShortcut:Int?
+    // The tools of older layouts follow the general scale and style since this was true.
+    var toolsJoined:Bool?
 }
 
 extension NSScreen {
