@@ -79,6 +79,15 @@ final class CounterLookTests: XCTestCase {
             CardMotionTests.check(try CardMotionTests.ink(timer(5400, label: "Algoritma analizi ve dinamik programlama")), "timer with a name \(language)")
         }
     }
+    @MainActor func testTheStudyModeStandsOnTheEdgesOfTheTimer() throws {
+        let tile = Tile(PanelID.timer.record(), preview: true)
+        tile.setMode("focus")
+        try inBothLanguages { language in
+            let face = FocusFace(tile: tile).scaleEffect(WidgetSize.sheetZoom).frame(width: WidgetSize.width, height: WidgetSize.wide.height)
+                .foregroundStyle(Metrics.white).background(InkColor.hex(CardLook.ground))
+            CardMotionTests.check(try CardMotionTests.ink(face), "study mode \(language)")
+        }
+    }
     /// The large size belongs to the times that people set most. A longer one stays on its card.
     func testALongTimeGetsSmallerDigits() {
         XCTAssertEqual(["5:00", "25:00", "120:00", "1440:00"].map { CounterFigure.size($0) }, [44, 44, 35, 29])

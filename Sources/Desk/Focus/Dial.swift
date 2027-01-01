@@ -81,6 +81,11 @@ enum DialLayout {
         let middle = WidgetSize.wide.sheet.height - inset - control / 2
         return CGRect(x: inset + CGFloat(index) * (width + gap), y: middle - height / 2, width: width, height: height)
     }
+    /// What a key did is there at once. Only a click lets things travel.
+    @MainActor static func glide(still: Bool) -> Animation? {
+        let event = NSApp?.currentEvent?.type
+        return event == .keyDown || event == .keyUp ? nil : CardLook.travel(reduced: still)
+    }
 }
 
 private struct DialReadout: View {
@@ -91,9 +96,9 @@ private struct DialReadout: View {
     @State private var editing = false
     @State private var request: UUID?
     @State private var returnedByKeyboard = false
-    @State private var over: Control?
+    @State private var over = false
     @Namespace private var plates
-    private enum Control: Hashable { case duration, play, reset }
+    private enum Control: Hashable { case duration, reset }
     private var timer: Countdown { tile.timer }
     private var accent: Color {
         if timer.ringing { return InkColor.hex(CardLook.caution) }
@@ -101,16 +106,8 @@ private struct DialReadout: View {
         return tile.tint.mix(with: .white, by: 0.24)
     }
     private var quiet: Color { InkColor.hex(CardLook.quiet) }
-    /// What a key did is there at once. Only a click lets things travel.
-    private var glide: Animation? {
-        let event = NSApp?.currentEvent?.type
-        return event == .keyDown || event == .keyUp ? nil : CardLook.travel(reduced: reduce || tile.isPreview)
-    }
+    private var glide: Animation? { DialLayout.glide(still: reduce || tile.isPreview) }
 
-    /// The pointer may be on the next control before the last one hears that it has left.
-    private func hover(_ control: Control, _ inside: Bool) {
-        if inside { over = control } else if over == control { over = nil }
-    }
     private func edit() {
         guard !tile.isPreview else { return }
         if timer.ringing { tile.acknowledge(); return }
@@ -128,7 +125,7 @@ private struct DialReadout: View {
                 CounterFigure(run: run, seconds: timer.remaining(at: now), running: timer.running, still: reduce || tile.isPreview, zoom: WidgetSize.sheetZoom)
                 ZStack {
                     Image(systemName: "pencil").font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(over == .duration || focused == .duration ? InkColor.hex(CardLook.text) : quiet)
+                        .foregroundStyle(over || focused == .duration ? InkColor.hex(CardLook.text) : quiet)
                         .opacity(timer.ringing ? 0 : 1)
                     // The place of the pencil is free as long as the alarm rings.
                     if timer.ringing { DoneCheck(tint: accent, still: reduce || tile.isPreview).frame(width: 11, height: 9) }
@@ -137,7 +134,7 @@ private struct DialReadout: View {
             .frame(width: area.width, height: area.height, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .onHover { hover(.duration, $0) }
+        .onHover { over = $0 }
         .accessibilityLabel(label)
         .accessibilityValue(tile.durationValue(at: now))
         .accessibilityHint(tile.durationHintText)
@@ -160,53 +157,30 @@ private struct DialReadout: View {
     }
 
     private var play: some View {
-        let area = DialLayout.transport
-        return Button { tile.toggleInstalledTimer() } label: {
-            ZStack {
-                if timer.ringing {
-                    Image(systemName: "stop.fill").font(.system(size: 17, weight: .medium)).transition(.opacity)
-                } else {
-                    // One shape that opens and closes. The triangle stands a little to the right of its middle.
-                    PlayMark(bars: timer.running ? 1 : 0).frame(width: 15, height: 17).offset(x: timer.running ? 0 : 1).transition(.opacity)
-                }
-            }
-            .animation(glide, value: timer.running).animation(CardLook.motion(.change, reduced: reduce), value: timer.ringing)
-            .foregroundStyle(accent)
-            .frame(width: area.width, height: area.height)
-            .background(InkColor.hex(over == .play ? CardLook.active : CardLook.raised), in: Circle().inset(by: 4))
-            .contentShape(Circle())
-        }
-        .onHover { hover(.play, $0) }
-        .accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
-        .position(x: area.midX, y: area.midY)
+        DialPlay(running: timer.running, ringing: timer.ringing, tint: accent, still: reduce || tile.isPreview) { tile.toggleInstalledTimer() }
+            .accessibilityLabel(tile.timerActionLabel).help(tile.timerActionLabel)
+            .position(x: DialLayout.transport.midX, y: DialLayout.transport.midY)
     }
 
     private var reset: some View {
-        Button { if !tile.isPreview { tile.reset() } } label: {
-            Image(systemName: "arrow.counterclockwise")
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(InkColor.hex(CardLook.text))
-                .frame(width: DialLayout.control, height: DialLayout.control)
-                .background(InkColor.hex(over == .reset || focused == .reset ? CardLook.active : CardLook.raised),
-                            in: RoundedRectangle(cornerRadius: DialLayout.corner, style: .continuous))
-                .frame(width: DialLayout.reset.width, height: DialLayout.reset.height)
-                .contentShape(Rectangle())
-        }
-        .focused($focused, equals: .reset)
-        .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
-        // Off at once, it would drop the keyboard that has just pressed it.
-        .disabled(timer.phase == .ready && focused != .reset)
-        .opacity(timer.phase == .ready ? 0.42 : 1)
-        .onHover { hover(.reset, $0) }
-        .animation(CardLook.motion(.change, reduced: reduce), value: timer.phase == .ready)
-        .position(x: DialLayout.reset.midX, y: DialLayout.reset.midY)
+        DialReset(marked: focused == .reset) { if !tile.isPreview { tile.reset() } }
+            .focused($focused, equals: .reset)
+            .help(tile.resetDestination).accessibilityLabel(tile.resetDestination)
+            // Off at once, it would drop the keyboard that has just pressed it.
+            .disabled(timer.phase == .ready && focused != .reset)
+            .opacity(timer.phase == .ready ? 0.42 : 1)
+            .animation(CardLook.motion(.change, reduced: reduce), value: timer.phase == .ready)
+            .position(x: DialLayout.reset.midX, y: DialLayout.reset.midY)
     }
 
     private var presets: some View {
         ForEach(Array(Countdown.presets.enumerated()), id: \.offset) { index, value in
             let area = DialLayout.preset(index)
-            PresetChip(value: value, selected: value * 60 == timer.activeDuration, plates: plates) {
+            DialChip(title: String(value), selected: value * 60 == timer.activeDuration, width: area.width, plates: plates) {
                 tile.choosePreset(value)
             }
+            .accessibilityLabel(orbitText("\(value) dakika","\(value) minutes"))
+            .help(orbitText("\(value) dakika seç","Choose \(value) minutes"))
             .disabled(tile.timerPresetsLocked)
             .position(x: area.midX, y: area.midY)
         }
@@ -284,7 +258,7 @@ struct CounterFigure: View, Animatable {
 }
 
 /// The ring draws itself while the card arrives. Then its layers take over, until the time is up and it closes once.
-private struct DialRun: View, Animatable {
+struct DialRun: View, Animatable {
     var run: Double
     let timer: Countdown
     let now: Date
@@ -361,35 +335,82 @@ struct DialTrace: View, Animatable {
     }
 }
 
-private struct PresetChip: View {
-    let value: Int
+/// The round button inside the ring. Play and pause are one shape that opens and closes.
+struct DialPlay: View {
+    let running: Bool
+    let ringing: Bool
+    let tint: Color
+    let still: Bool
+    let action: () -> Void
+    @State private var over = false
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if ringing {
+                    Image(systemName: "stop.fill").font(.system(size: 17, weight: .medium)).transition(.opacity)
+                } else {
+                    // The triangle stands a little to the right of its middle.
+                    PlayMark(bars: running ? 1 : 0).frame(width: 15, height: 17).offset(x: running ? 0 : 1).transition(.opacity)
+                }
+            }
+            .animation(DialLayout.glide(still: still), value: running).animation(CardLook.motion(.change, reduced: still), value: ringing)
+            .foregroundStyle(tint)
+            .frame(width: DialLayout.transport.width, height: DialLayout.transport.height)
+            .background(InkColor.hex(over ? CardLook.active : CardLook.raised), in: Circle().inset(by: 4))
+            .contentShape(Circle())
+        }
+        .buttonStyle(CardPress()).onHover { over = $0 }.animation(CardLook.motion(.press, reduced: still), value: over)
+    }
+}
+
+struct DialReset: View {
+    /// The keyboard is on it.
+    let marked: Bool
+    let action: () -> Void
+    @State private var over = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(InkColor.hex(CardLook.text))
+                .frame(width: DialLayout.control, height: DialLayout.control)
+                .background(InkColor.hex(over || marked ? CardLook.active : CardLook.raised),
+                            in: RoundedRectangle(cornerRadius: DialLayout.corner, style: .continuous))
+                .frame(width: DialLayout.reset.width, height: DialLayout.reset.height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPress()).onHover { over = $0 }.animation(CardLook.motion(.press, reduced: reduce), value: over)
+    }
+}
+
+/// One choice in the row at the bottom of the card. There is one plate, and it slides from the old choice to the new one.
+struct DialChip: View {
+    let title: String
     let selected: Bool
+    let width: CGFloat
     let plates: Namespace.ID
-    var action: () -> Void
+    let action: () -> Void
     @State private var hover = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.isEnabled) private var enabled
     @FocusState private var focus: Bool
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: DialLayout.corner, style: .continuous) }
     var body: some View {
-        let area = DialLayout.preset(0)
+        let reached = (hover || focus) && enabled
         Button(action: action) {
-            Text(String(value)).font(.system(size: DialLayout.sheet(15), weight: .medium)).monospacedDigit()
-                .foregroundStyle(InkColor.hex(selected || (hover || focus) && enabled ? CardLook.text : CardLook.quiet))
-                .frame(width: area.width, height: DialLayout.control)
+            Text(title).font(.system(size: DialLayout.sheet(15), weight: .medium)).monospacedDigit().lineLimit(1)
+                .foregroundStyle(InkColor.hex(selected || reached ? CardLook.text : CardLook.quiet))
+                .frame(width: width, height: DialLayout.control)
                 .background {
                     shape.fill(InkColor.hex(focus && enabled ? CardLook.active : CardLook.raised))
-                    // There is one plate. It slides from the old choice to the new one.
                     if selected { shape.fill(InkColor.hex(CardLook.active)).matchedGeometryEffect(id: "plate", in: plates) }
                 }
-                .frame(height: area.height).contentShape(Rectangle())
+                .frame(height: DialLayout.preset(0).height).contentShape(Rectangle())
         }
-        .onHover { hover = $0 }.focused($focus).opacity(enabled || selected ? 1 : 0.6)
+        .buttonStyle(CardPress()).onHover { hover = $0 }.focused($focus).opacity(enabled || selected ? 1 : 0.6)
         .animation(CardLook.motion(.press, reduced: reduce), value: hover)
         .animation(CardLook.motion(.change, reduced: reduce), value: enabled)
-        .accessibilityLabel(orbitText("\(value) dakika","\(value) minutes"))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .help(orbitText("\(value) dakika seç","Choose \(value) minutes"))
     }
 }
 
