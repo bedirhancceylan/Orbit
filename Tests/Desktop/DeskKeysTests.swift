@@ -29,6 +29,22 @@ final class DeskKeysTests:XCTestCase {
         XCTAssertFalse(DeskKeys.returns(front:8,own:8),"The catalog of Orbit is in front")
         XCTAssertFalse(DeskKeys.returns(front:nil,own:8))
     }
+    func testWhatOpensLateLeavesTheKeysToSomebodyWhoTypes() {
+        XCTAssertFalse(DeskKeys.late(press:0.1,key:4),"The press on the card came last")
+        XCTAssertTrue(DeskKeys.late(press:8,key:0.5),"Somebody types in another app by now")
+        XCTAssertTrue(DeskKeys.late(press:.infinity,key:4),"Nobody has pressed this card")
+    }
+    func testTheKeysAreSpareOnceWhatOpenedHasClosed() {
+        func spare(navigation:Bool=false,key:Bool=true,open:Bool=false,focused:Bool=false,dragging:Bool=false)->Bool {
+            DeskKeys.spare(navigation:navigation,key:key,open:open,focused:focused,dragging:dragging)
+        }
+        XCTAssertTrue(spare())
+        XCTAssertFalse(spare(navigation:true),"Tab goes on from there")
+        XCTAssertFalse(spare(key:false),"Somebody has gone elsewhere")
+        XCTAssertFalse(spare(open:true),"One question follows another")
+        XCTAssertFalse(spare(focused:true),"Somebody types or uses the arrows")
+        XCTAssertFalse(spare(dragging:true),"Esc ends the move")
+    }
     func testEscapeTakesOneStepAtATime() {
         for navigation in [false,true] {
             for typing in [false,true] {
@@ -58,8 +74,9 @@ final class DeskKeysTests:XCTestCase {
     private var returned=0
     @MainActor private func card(navigation:Bool=true,front other:Int32 = -1,_ run:(DeskPanel,DeskPanel)throws->Void) throws {
         _=NSApplication.shared
-        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)
-        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release)=before}
+        let before=(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)
+        defer {(DeskPanel.navigation,DeskPanel.front,DeskPanel.release,DeskPanel.sinceKey)=before}
+        DeskPanel.sinceKey={.infinity}
         DeskPanel.navigation={navigation}
         returned=0
         DeskPanel.front={other}
@@ -195,6 +212,62 @@ final class DeskKeysTests:XCTestCase {
             defer {popover.close()}
             RunLoop.main.run(until:Date()+0.3)
             XCTAssertTrue(second.isKeyWindow || page.view.window?.isKeyWindow==true,"Esc closes the popover")
+        }
+    }
+    @MainActor func testTheQuickMenuGivesTheKeysBack() throws {
+        try card(navigation:false) {first,_ in
+            let desk=try XCTUnwrap(first.desk)
+            desk.toggleHub()
+            guard desk.hub?.isKeyWindow==true else{desk.closeHub();throw XCTSkip("No window of this process gets the keys here")}
+            desk.closeHub(restore:true)
+            XCTAssertEqual(returned,1,"The app in front")
+            try click(first)
+            DeskPanel.askForKeys()
+            desk.toggleHub()
+            desk.closeHub(restore:true)
+            XCTAssertTrue(first.isKeyWindow,"Somebody was typing on the card")
+            XCTAssertEqual(returned,1)
+        }
+    }
+    @MainActor func testEscOnTheSettingsOfACardGivesTheKeysBack() throws {
+        try card(navigation:false) {first,_ in
+            let desk=try XCTUnwrap(first.desk)
+            desk.showCardPanel(first.tile)
+            let panel=try XCTUnwrap(desk.cardPanel)
+            guard panel.isKeyWindow else{desk.closeCardPanel();throw XCTSkip("No window of this process gets the keys here")}
+            panel.cancelOperation(nil)
+            RunLoop.main.run(until:Date()+0.1)
+            XCTAssertNil(desk.cardPanel)
+            XCTAssertEqual(returned,1)
+        }
+    }
+    @MainActor func testAPopoverGivesTheKeysBackWhenItCloses() throws {
+        try card(navigation:false) {first,_ in
+            try click(first)
+            let popover=NSPopover(),page=NSViewController()
+            page.view=NSView(frame:CGRect(x:0,y:0,width:80,height:40))
+            popover.contentViewController=page
+            popover.animates=false
+            popover.show(relativeTo:CGRect(x:0,y:0,width:20,height:20),of:try XCTUnwrap(first.contentView),preferredEdge:.maxY)
+            RunLoop.main.run(until:Date()+0.4)
+            guard first.isKeyWindow || page.view.window?.isKeyWindow==true else{popover.close();throw XCTSkip("No window of this process gets the keys here")}
+            XCTAssertEqual(returned,0,"It is still open")
+            popover.close()
+            RunLoop.main.run(until:Date()+0.4)
+            XCTAssertEqual(returned,1)
+        }
+    }
+    @MainActor func testAQuestionThatComesLateTakesNoKeys() throws {
+        try card(navigation:false) {first,_ in
+            try click(first)
+            DeskPanel.sinceKey={0}
+            RunLoop.main.run(until:Date()+0.05)
+            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
+            DeskPanel.askForKeys()
+            XCTAssertFalse(first.isKeyWindow,"The letters go on into the app in front")
+            DeskPanel.sinceKey={.infinity}
+            NotificationCenter.default.post(name:NSWindow.willBeginSheetNotification,object:first)
+            guard first.isKeyWindow else{throw XCTSkip("No window of this process gets the keys here")}
         }
     }
     @MainActor func testTheFirstClickAfterAnotherAppReadsTheCardsAgain() {

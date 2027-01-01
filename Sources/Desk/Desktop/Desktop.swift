@@ -99,16 +99,23 @@ final class DeskPanel: NSPanel {
     /// so the other app gets them as soon as Orbit is not active any more. A test sets its own.
     static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
     static var release:@MainActor ()->Void = {NSApp.deactivate()}
-    static func returnKeys() {
-        if DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) {release()}
+    @discardableResult static func returnKeys()->Bool {
+        guard DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) else{return false}
+        release()
+        return true
     }
     /// A drag takes the keys, so Esc can end it. Afterwards they go back to where they were.
     private var borrowed=false
     private weak var lender:NSWindow?
+    /// The keys came only for what opened on this card. They go back when that closes.
+    private var lent=false
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
     /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
-    private static weak var pressed:DeskPanel?
+    private static weak var pressed:DeskPanel? {didSet {pressedAt=ProcessInfo.processInfo.systemUptime}}
+    private static var pressedAt=0.0
+    /// Seconds since a key of this Mac was pressed, in any app. A test sets its own.
+    static var sinceKey:@MainActor ()->Double = {CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:.keyDown)}
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -133,6 +140,7 @@ final class DeskPanel: NSPanel {
         let center=NotificationCenter.default
         center.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
         center.addObserver(self,selector:#selector(questionOpens),name:NSWindow.willBeginSheetNotification,object:self)
+        center.addObserver(self,selector:#selector(openedClosed),name:NSWindow.didEndSheetNotification,object:self)
         center.addObserver(self,selector:#selector(popoverOpened),name:NSPopover.didShowNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
@@ -358,6 +366,8 @@ final class DeskPanel: NSPanel {
     private func takeKeys(at point:CGPoint) {
         visited=true
         let asked=slider(at:point) != nil || keyAreas.allObjects.contains{$0.window === self && $0.contains(point)}
+        // A press on a chart or a text wants to keep them.
+        if asked {lent=false}
         let came=bringKeys(asked:asked)
         desk?.arrive(active:isKeyWindow)
         if came,Self.navigation(),!(firstResponder is NSText) {makeFirstResponder(nil)}
@@ -371,19 +381,44 @@ final class DeskPanel: NSPanel {
     /// the app in front. The catalog and a popover have keys of their own.
     static func askForKeys() {
         guard NSApp.keyWindow==nil || NSApp.keyWindow is DeskPanel else{return}
-        pressed?.bringKeys(asked:true)
+        pressed?.opens()
+    }
+    /// Something opens on this card. VoiceOver presses without a click, and its own keys are keys of the Mac too.
+    @discardableResult private func opens()->Bool {
+        if NSWorkspace.shared.isVoiceOverEnabled {return bringKeys(asked:true)}
+        let press=Self.pressed===self ? ProcessInfo.processInfo.systemUptime-Self.pressedAt:.infinity
+        if !isKeyWindow {lent=false}
+        guard !DeskKeys.late(press:press,key:Self.sinceKey()),bringKeys(asked:true) else{return false}
+        lent=true
+        return true
+    }
+    /// The card is the key window again once what lay above it has closed. What a choice there opened next, like a text,
+    /// has its turn first.
+    @objc private func openedClosed() {
+        guard lent else{return}
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {[weak self] in
+            guard let self,lent else{return}
+            let focused=firstResponder !== self && firstResponder !== contentView
+            guard DeskKeys.spare(navigation:Self.navigation(),key:isKeyWindow,open:holdsOpen || NSApp.modalWindow != nil,
+                                 focused:focused,dragging:hasDrag) else{return}
+            lent=false
+            Self.returnKeys()
+        }
+    }
+    private var holdsOpen:Bool {
+        attachedSheet != nil || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
     }
 
     /// A popover and a question open only after a press. There is something to type or to choose in them, and Esc closes
     /// them, so the card has the keys before they come.
     override func addChildWindow(_ child:NSWindow,ordered place:NSWindow.OrderingMode) {
-        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {bringKeys(asked:true)}
+        if child !== shade,child.canBecomeKey,!child.ignoresMouseEvents {opens()}
         super.addChildWindow(child,ordered:place)
     }
-    @objc private func questionOpens() {bringKeys(asked:true)}
+    @objc private func questionOpens() {opens()}
     @objc private func popoverOpened(_ note:Notification) {
         guard let child=(note.object as? NSPopover)?.contentViewController?.view.window,child.parent===self,
-              !child.isKeyWindow,bringKeys(asked:true) else{return}
+              !child.isKeyWindow,opens() else{return}
         child.makeKey()
     }
 
@@ -391,6 +426,7 @@ final class DeskPanel: NSPanel {
         visited=true
         Self.pressed=self
         super.becomeKey()
+        openedClosed()
     }
     /// AppKit offers the first control of a new window the focus. On a desk of cards that marked one on every card,
     /// although Space would not have pressed any of them.
@@ -557,8 +593,7 @@ final class DeskPanel: NSPanel {
 
     /// What is open on the card has had the key by now. A card never closes with it.
     override func cancelOperation(_ sender:Any?) {
-        let open=attachedSheet != nil || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
-        let way=DeskKeys.escape(open:open,typing:firstResponder is NSText,navigation:Self.navigation())
+        let way=DeskKeys.escape(open:holdsOpen,typing:firstResponder is NSText,navigation:Self.navigation())
         guard way != .stays else{return}
         if firstResponder is NSText {makeFirstResponder(nil)}
         if way == .goesBack {Self.returnKeys()}
@@ -1589,8 +1624,13 @@ extension Desktop:NSWindowDelegate {
     }
     func windowWillClose(_ notification:Notification){
         guard let closing=notification.object as? NSWindow else{return}
-        if closing===settingsPanel {settingsPanel=nil;closing.contentView=nil;return}
-        if closing===cardPanel {cardPanel=nil;closing.contentView=nil;return}
+        if closing===settingsPanel || closing===cardPanel {
+            if closing===settingsPanel {settingsPanel=nil} else {cardPanel=nil}
+            closing.contentView=nil
+            // Esc and Command W come here. The panel still has the keys until it is gone.
+            DispatchQueue.main.async {(closing as? CardPanel)?.restoreCaller()}
+            return
+        }
         if closing===historyWindow {historyWindow=nil;closing.contentView=nil;return}
         guard closing===window else{return}
         if placement != nil {interruptPlacement()}
