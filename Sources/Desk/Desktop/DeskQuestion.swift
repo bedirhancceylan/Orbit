@@ -40,7 +40,7 @@ import AppKit
         DispatchQueue.main.async {self.giveBack()}
     }
     /// The answer has opened the catalog. Orbit stays in front with it.
-    static func stays() {due=nil}
+    nonisolated static func stays() {MainActor.assumeIsolated {due=nil}}
     private func giveBack() {
         guard Self.due===self else{return}
         Self.due=nil
