@@ -77,7 +77,10 @@ final class MusicRecoveryTests: XCTestCase {
                                   _ ready: @MainActor () -> Bool) async throws {
         let stop = ContinuousClock.now + .seconds(4)
         while !ready() && ContinuousClock.now < stop { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(ready(), file: file, line: line)
+        guard !ready() else { return }
+        XCTFail("This did not happen within four seconds", file: file, line: line)
+        // What follows would read values that are not there and end the whole run.
+        throw CancellationError()
     }
 
     @MainActor func testSingleMissKeepsLastConfirmedTrackControlsAndCover() async throws {
@@ -250,8 +253,10 @@ final class MusicRecoveryTests: XCTestCase {
 
     /// Eight and forty-five seconds after the last answer, and nothing earlier.
     @MainActor func testBothLimitsOfASilentPlayerAreKeptExactly() async throws {
+        // The session holds its card weakly, so the test has to keep it.
+        let tile = Tile(PanelID.music.record())
         let script = MusicScript { _, _ in MusicScript.track() }, alarm = HeldAlarm()
-        let player = script.session(Tile(PanelID.music.record()), alarm: alarm.wait)
+        let player = script.session(tile, alarm: alarm.wait)
         func apart(_ a: ContinuousClock.Instant, _ b: ContinuousClock.Instant) -> Double {
             let gap = a.duration(to: b).components
             return Double(gap.seconds) + Double(gap.attoseconds) / 1e18
@@ -279,7 +284,7 @@ final class MusicRecoveryTests: XCTestCase {
         XCTAssertEqual(player.link, .lost)
         XCTAssertNil(player.track)
         XCTAssertEqual(script.calls.map(\.command), [.info, .info], "A limit never asks the player again")
-        player.disconnect()
+        withExtendedLifetime(tile) { player.disconnect() }
     }
 
     @MainActor func testLateFinalIdentityCheckDoesNotResetTheEntireFreshnessBudget() async throws {

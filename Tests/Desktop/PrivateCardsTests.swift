@@ -14,6 +14,8 @@ final class PrivateCardsTests:XCTestCase {
         addTeardownBlock {try? FileManager.default.removeItem(at:folder)}
         let desk=Desktop(file:LayoutFile(url:folder.appendingPathComponent("layout.json")))
         desk.restore()
+        // A new desk takes the language of this Mac. The words below are Turkish.
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
         for row in rows {desk.track(Tile(row),restoring:true)}
         return desk
     }
