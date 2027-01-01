@@ -58,3 +58,26 @@ struct ClockSolarDisplay {
         return (difference<0 ? "−":"+")+OrbitFormat.current.minutes(abs(difference))
     }
 }
+
+/// What comes next in the sky: the sunset while the Sun is up, otherwise the sunrise, also that of tomorrow.
+struct ClockNextSun:Equatable {
+    let rises:Bool
+    let date:Date
+    /// Near the poles the Sun of yesterday can set after midnight.
+    init?(_ now:Date,yesterday:DateInterval?,today:DateInterval,tomorrow:DateInterval?) {
+        if let yesterday,yesterday.start<=now,now<yesterday.end {rises=false;date=yesterday.end}
+        else if now<today.start {rises=true;date=today.start}
+        else if now<today.end {rises=false;date=today.end}
+        else if let tomorrow,now<tomorrow.start {rises=true;date=tomorrow.start}
+        else {return nil}
+    }
+    /// The minutes between the two times that stand on the card, so nobody finds another number.
+    func minutes(from now:Date)->Int {
+        let shown=floor(now.timeIntervalSinceReferenceDate/60)*60
+        return max(1,Int((ClockSolarDisplay.rounded(date).timeIntervalSinceReferenceDate-shown)/60))
+    }
+    func words(from now:Date)->String {
+        let wait=OrbitFormat.current.duration(minutes:minutes(from:now))
+        return rises ? orbitText("Gün doğumuna ","Sunrise in ")+wait:orbitText("Gün batımına ","Sunset in ")+wait
+    }
+}

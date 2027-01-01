@@ -478,6 +478,8 @@ private struct PhaseRing:View {
 struct ClockArc:View {
     let fraction:Double
     let solar:Bool
+    /// The Sun stands on the arc only while it is up.
+    var marked=true
     var body:some View {
         Canvas {ctx,size in
             let amount=min(1,max(0,fraction))
@@ -500,21 +502,13 @@ struct ClockArc:View {
                 shade.closeSubpath()
                 let light=Gradient(colors:[ClockInk.gold.opacity(0.17),ClockInk.gold.opacity(0)])
                 ctx.fill(shade,with:.linearGradient(light,startPoint:point(0.5),endPoint:CGPoint(x:size.width/2,y:base)))
-                for i in 0...24 {
-                    let x=inset+Double(i)*w/24
-                    let tall=i%6==0
-                    var tick=Path()
-                    tick.move(to:CGPoint(x:x,y:base+5))
-                    tick.addLine(to:CGPoint(x:x,y:base+(tall ? 12:8)))
-                    ctx.stroke(tick,with:.color(ClockInk.gray.opacity(tall ? 0.8:0.5)),
-                               style:.init(lineWidth:1.25,lineCap:.round))
-                }
             }
             let stroke=StrokeStyle(lineWidth:solar ? 3.5:4.5,lineCap:.round)
             ctx.stroke(path(1),with:.color(ClockInk.track),style:stroke)
             if amount>0 {
                 ctx.stroke(path(amount),with:.linearGradient(gradient,startPoint:point(0),endPoint:point(1)),style:stroke)
             }
+            guard marked else {return}
             let cursor=point(amount)
             let r:CGFloat=solar ? 7.5:5.5
             let disc=Path(ellipseIn:CGRect(x:cursor.x-r,y:cursor.y-r,width:r*2,height:r*2))
