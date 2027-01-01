@@ -103,7 +103,7 @@ enum AirWords {
     }
 }
 
-/// The colours of the index are its own scale. Words need a darker tone on a light card.
+/// The colours of the index are its own scale. A step and its word have a darker tone on a light card.
 enum AirTone {
     private static func ink(_ dark: Int, _ light: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -111,9 +111,8 @@ enum AirTone {
             return NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
         })
     }
-    static let steps: [Color] = [.rgb(0x56D2CC), .rgb(0x79D978), .rgb(0xF4CE54), .orange, .red]
-    private static let words = [ink(0x56D2CC, 0x006D72), ink(0x79D978, 0x2C6E2B), ink(0xF4CE54, 0x7D5C00), ink(0xFF9F0A, 0x9A4B00), ink(0xFF453A, 0xB3261E)]
-    static func word(_ index: Double) -> Color { words[AirScale.level(index)] }
+    static let steps = [ink(0x56D2CC, 0x006D72), ink(0x79D978, 0x2C6E2B), ink(0xF4CE54, 0x7D5C00), ink(0xFF9F0A, 0x9A4B00), ink(0xFF453A, 0xB3261E)]
+    static func word(_ index: Double) -> Color { steps[AirScale.level(index)] }
 }
 
 /// The scale of the index. The mark travels to its value once, and from there to every new one.
