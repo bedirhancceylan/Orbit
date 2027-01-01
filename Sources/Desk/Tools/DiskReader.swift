@@ -20,11 +20,14 @@ import Foundation
     private let queue = DispatchQueue(label: "Orbit.reader", qos: .utility, attributes: .concurrent)
     private let reader: @Sendable (_ place: String) -> Value
     private let patience: TimeInterval
+    private let gate: (_ place: String) -> String
     private var rounds = [String: Round]()
 
     /// A disk that sleeps needs some seconds to wake up. After that it counts as out of reach.
-    init(patience: TimeInterval = 10, _ reader: @escaping @Sendable (_ place: String) -> Value) {
+    /// Places with the same `gate` are read one after another, which is the disk if nothing else is said.
+    init(patience: TimeInterval = 10, gate: @escaping (_ place: String) -> String = FileReach.disk, _ reader: @escaping @Sendable (_ place: String) -> Value) {
         self.patience = patience
+        self.gate = gate
         self.reader = reader
     }
 
@@ -40,7 +43,7 @@ import Foundation
         return nil
     }
     private func look(_ place: String, late: @escaping @MainActor () -> Void) async -> Round? {
-        let disk = FileReach.disk(place)
+        let disk = gate(place)
         while !Task.isCancelled {
             let round = rounds[disk] ?? start(place, on: disk), rest = patience - round.age
             let alarm = Task {
