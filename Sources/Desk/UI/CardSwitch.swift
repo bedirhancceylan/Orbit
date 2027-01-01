@@ -7,6 +7,7 @@ struct CardSwitch: View {
     let names: [String]
     @Binding var chosen: Int
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.workStill) private var still
 
     /// Every side has the same width, so no name moves when another one is chosen.
     static func side(_ width: CGFloat, of count: Int) -> CGFloat { max(0, width - 4) / CGFloat(max(1, count)) }
@@ -24,7 +25,7 @@ struct CardSwitch: View {
             .background(WorkInk.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8.5, style: .continuous))
     }
     private func part(_ index: Int) -> some View {
-        Button { withAnimation(reduced ? nil : .spring(duration: 0.26, bounce: 0.1)) { chosen = index } } label: {
+        Button { withAnimation(still || reduced ? nil : .spring(duration: 0.26, bounce: 0.1)) { chosen = index } } label: {
             Text(verbatim: names[index]).font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(chosen == index ? WorkInk.white : WorkInk.gray)
                 .lineLimit(1).minimumScaleFactor(0.85).padding(.horizontal, 3)
