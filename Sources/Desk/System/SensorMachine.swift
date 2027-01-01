@@ -330,6 +330,7 @@ struct SystemProgramIcon: View {
     }
 }
 
+/// The programs that work hardest. The square card also says how hard the Mac itself works.
 struct SensorActivity: View {
     let data: MeterReadings
     let compact: Bool
@@ -341,63 +342,95 @@ struct SensorActivity: View {
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
     var body: some View {
-        VStack(spacing: compact ? 6 : 4) {
-            if let selected { detail(selected) }
+        Group {
+            if compact { square }
+            else if let selected { detail(selected) }
             else {
-                if compact {
+                VStack(spacing: 4) {
                     HStack {
-                        Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
+                        Text(SystemText.processes).font(.system(size: 16, weight: .bold))
                         Spacer()
-                        Text(SystemText.percent(data.cpu)).foregroundStyle(p.aqua)
-                            .font(.system(size: 18, weight: .bold)).monospacedDigit()
-                        Button {
-                            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
-                                NSWorkspace.shared.open(app)
-                            }
-                        } label: {
-                            Image(systemName: "arrow.up.right.square").font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(p.sub).frame(width: 24, height: 24).contentShape(Rectangle())
-                        }.accessibilityLabel(orbitText("Etkinlik Monitörü", "Activity Monitor"))
-                            .help(orbitText("Etkinlik Monitörü", "Activity Monitor"))
+                        SystemSegments(left: "CPU", right: "RAM", second: $memory).frame(width: 121)
                     }
-                    cores.frame(height: 41)
-                    HStack {
-                        Text(SystemText.memory).foregroundStyle(p.sub)
-                        Spacer()
-                        Text(SystemText.memory(data))
-                    }.font(.system(size: 12, weight: .semibold))
-                    SystemBar(value: data.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 6)
+                    if !data.cores.isEmpty {
+                        HStack(spacing: 10) {
+                            Text(CoreWords.caption(held: false)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
+                                .fixedSize().accessibilityHidden(true)
+                            SensorCores(cores: data.cores)
+                        }.frame(height: 25)
+                    }
+                    processRows
+                    Spacer(minLength: 0)
                 }
-                HStack {
-                    Text(SystemText.processes).font(.system(size: compact ? 12 : 16, weight: .bold))
-                        .foregroundStyle(compact ? p.sub : p.text)
-                    Spacer()
-                    SystemSegments(left: "CPU", right: "RAM", second: $memory).frame(width: compact ? 98 : 121)
-                }
-                if !compact, !data.cores.isEmpty {
-                    cores.frame(height: 25)
-                }
-                processRows
-                Spacer(minLength: 0)
             }
         }.buttonStyle(.plain).lineLimit(1).minimumScaleFactor(0.82)
-            .padding(compact ? 15 : 2).foregroundStyle(p.text)
+            .padding(compact ? WidgetSize.inset : 2).foregroundStyle(p.text)
     }
 
-    /// The name stands before the bars, where a time line would begin.
-    private var cores: some View {
-        HStack(spacing: 10) {
-            if !data.cores.isEmpty {
-                Group {
-                    if compact {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(CoreWords.cores)
-                            Text(CoreWords.now)
-                        }
-                    } else { Text(CoreWords.caption(held: false)) }
-                }.font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub).fixedSize().accessibilityHidden(true)
+    /// The load leads, memory has one line, and the switch stands beside the list that it sorts.
+    /// A process that is looked at takes the place of the list. Nothing above it moves.
+    private var square: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.sub).frame(height: 18)
+                    Text(SystemText.percent(data.cpu)).clockType(46, p.aqua, .bold, minimum: 0.6).workReading(data.cpu).frame(height: 50)
+                }.frame(width: 128, alignment: .leading).accessibilityElement(children: .combine)
+                if !data.cores.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        SensorCores(cores: data.cores).frame(height: 48)
+                        Text(CoreWords.caption(held: false)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
+                    }.padding(.top, 2).accessibilityHidden(true)
+                }
+            }.frame(height: 72, alignment: .top)
+            HStack(alignment: .firstTextBaseline) {
+                Text(SystemText.memory).font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Text(SystemText.memory(data)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(p.sub)
+            }.frame(height: 20).padding(.top, 14).accessibilityElement(children: .combine)
+            SystemBar(value: data.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 6).padding(.top, 4)
+            HStack(spacing: 8) {
+                Button {
+                    if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
+                        NSWorkspace.shared.open(app)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(SystemText.processes).font(.system(size: 15, weight: .semibold))
+                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(p.sub)
+                    }.frame(height: 24).contentShape(Rectangle())
+                }.accessibilityHint(orbitText("Etkinlik Monitörü’nü açar", "Opens Activity Monitor")).help(orbitText("Etkinlik Monitörü", "Activity Monitor"))
+                Spacer(minLength: 0)
+                if selected == nil {
+                    CardSwitch(names: ["CPU", "RAM"], chosen: Binding(get: { memory ? 1 : 0 }, set: { memory = $0 == 1 })).frame(width: 120)
+                } else { close }
+            }.frame(height: 26).padding(.top, 24)
+            Group {
+                if let selected { sample(selected) } else { processRows }
+            }.padding(.top, 12)
+            Spacer(minLength: 0)
+        }.frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height)
+    }
+    private var close: some View {
+        Button { selected = nil } label: {
+            Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                .frame(width: 26, height: 26).background(p.plate, in: Circle())
+        }.accessibilityLabel(orbitText("Kapat", "Close")).help(orbitText("Kapat", "Close"))
+    }
+    private func stamp(_ sample: ProcessSample) -> String {
+        let date = OrbitFormat.current.time(sample.time)
+        return orbitText("Son ölçüm \(date)", "Sample at \(date)")
+    }
+    private func sample(_ sample: ProcessSample) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            SystemProgramIcon(name: sample.program.name, side: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(sample.program.name).font(.system(size: 16, weight: .bold)).truncationMode(.middle).help(sample.program.name)
+                Text(stamp(sample)).font(.system(size: 12)).foregroundStyle(p.sub)
+                if !sample.memory { Text(ProcessSample.scale).font(.system(size: 12)).foregroundStyle(p.sub) }
             }
-            SensorCores(cores: data.cores)
+            Spacer(minLength: 0)
+            Text(sample.value).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(p.aqua).layoutPriority(1)
         }
     }
 
@@ -408,7 +441,7 @@ struct SensorActivity: View {
             ProcessSample(program: $0, memory: memory, time: data.measuredAt ?? .distantPast)
         }
         let rows = (!current.isEmpty && anchored?.first?.memory == memory) ? anchored ?? current : current
-        return VStack(spacing: compact ? 4 : 2) {
+        return VStack(spacing: compact ? 11 : 2) {
             if rows.isEmpty {
                 Text(orbitText("İşlemler gösterilemiyor", "Processes unavailable"))
                     .font(.system(size: 13)).foregroundStyle(p.sub)
@@ -419,11 +452,11 @@ struct SensorActivity: View {
                     if sample.time != .distantPast { selected = sample }
                 } label: {
                     HStack(spacing: 9) {
-                        SystemProgramIcon(name: sample.program.name, side: 22)
+                        SystemProgramIcon(name: sample.program.name, side: compact ? 24 : 22)
                         Text(sample.program.name).truncationMode(.tail)
                         Spacer(minLength: 5)
                         Text(sample.value).monospacedDigit().layoutPriority(1)
-                    }.font(.system(size: 14, weight: .medium)).frame(height: 24)
+                    }.font(.system(size: compact ? 15 : 14, weight: .medium)).frame(height: 24)
                         .contentShape(Rectangle())
                 }.focused($focused, equals: i).help(sample.program.name + " · " + sample.value + (memory ? "" : " · " + ProcessSample.scale))
             }
@@ -442,33 +475,20 @@ struct SensorActivity: View {
             HStack {
                 Text(SystemText.processes).font(.system(size: 16, weight: .bold))
                 Spacer()
-                Button { selected = nil } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
-                        .frame(width: 26, height: 26).background(p.plate, in: Circle())
-                }.accessibilityLabel(orbitText("Kapat", "Close"))
+                close
             }
             Spacer(minLength: 0)
-            let date = OrbitFormat.current.time(sample.time)
-            let stamp = orbitText("Son ölçüm \(date)", "Sample at \(date)")
-            if compact {
-                SystemProgramIcon(name: sample.program.name, side: 46)
-                Text(sample.program.name).font(.system(size: 18, weight: .bold)).help(sample.program.name)
-                Text(sample.value + (sample.memory ? " RAM" : " CPU")).font(.system(size: 21, weight: .bold)).foregroundStyle(p.aqua)
-                Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
-                if !sample.memory { Text(ProcessSample.scale).font(.system(size: 12)).foregroundStyle(p.sub) }
-            } else {
-                HStack(spacing: 16) {
-                    SystemProgramIcon(name: sample.program.name, side: 58)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(sample.program.name).font(.system(size: 20, weight: .bold)).help(sample.program.name)
-                        Text(stamp).font(.system(size: 13)).foregroundStyle(p.sub)
-                    }
-                    Spacer(minLength: 0)
-                    VStack(alignment: .trailing, spacing: 7) {
-                        Text(sample.value).font(.system(size: 24, weight: .semibold)).foregroundStyle(p.aqua)
-                        Text(sample.memory ? "RAM" : "CPU").font(.system(size: 13)).foregroundStyle(p.sub)
-                    }.layoutPriority(1)
+            HStack(spacing: 16) {
+                SystemProgramIcon(name: sample.program.name, side: 58)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(sample.program.name).font(.system(size: 20, weight: .bold)).help(sample.program.name)
+                    Text(stamp(sample)).font(.system(size: 13)).foregroundStyle(p.sub)
                 }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 7) {
+                    Text(sample.value).font(.system(size: 24, weight: .semibold)).foregroundStyle(p.aqua)
+                    Text(sample.memory ? "RAM" : "CPU").font(.system(size: 13)).foregroundStyle(p.sub)
+                }.layoutPriority(1)
             }
             Spacer(minLength: 0)
         }

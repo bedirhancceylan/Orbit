@@ -35,6 +35,7 @@ extension CardStateTests {
                     ("7 days apart", face("İzmir", cold, fresh, .week)), ("Night", face("İzmir", cold, fresh, .sun))]
         }
     }
+
     @MainActor func testAirHoursStates() throws {
         try sheet("weather-air-hours", .square) { english in
             let model = ForecastExamples.air, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 86400, limit: 7200)
@@ -52,6 +53,7 @@ extension CardStateTests {
                     ("Season, unknown sun", face("İzmir", worst, old, .season)), ("No hours", face("İzmir", empty, fresh))]
         }
     }
+
     @MainActor func testLimitBarsStates() throws {
         try sheet("limits-bars", .square) { _ in
             let now = Date(timeIntervalSince1970: 1_798_609_140)
@@ -67,6 +69,27 @@ extension CardStateTests {
                     ("Three, little left", face(.claude, [period(300, 4, 2_350, .session), period(10_080, 94.5, 604_799), period(10_080, 12, 172_800, .named("Sonnet"))])),
                     ("Refreshing, full, no time", face(.codex, [period(300, 68, -5), period(10_080, 100, nil)])),
                     ("Only the week", face(.codex, [period(10_080, 0.0004, 604_799)]))]
+        }
+    }
+
+    @MainActor func testProcessorStates() throws {
+        try sheet("processor", .square) { _ in
+            func face(_ data: MeterReadings, memory: Bool = false, selected: ProcessSample? = nil) -> AnyView {
+                AnyView(SensorActivity(data: data, compact: true, memory: memory, selected: selected))
+            }
+            let usual = SystemPreview.sample
+            var full = usual
+            full.cpu = 1
+            full.cores = (0..<24).map { (core: Int) -> Double in Double(4 + core * 37 % 7) / 10 }
+            full.memoryUsed = 108_770_000_000
+            full.memoryTotal = 137_438_953_472
+            full.top = [.init(name: "com.apple.WebKit.WebContent", load: 1240, bytes: 13_314_000_000),
+                        .init(name: "Adobe Photoshop 2027", load: 318, bytes: 3_328_000_000), .init(name: "Read", load: 19, bytes: 410_000_000)]
+            full.topMemory = full.top
+            func chosen(_ data: MeterReadings, memory: Bool = false) -> ProcessSample { ProcessSample(program: data.top[0], memory: memory, time: data.measuredAt ?? .distantPast) }
+            return [("Usual", face(usual)), ("Memory", face(usual, memory: true)), ("One process", face(usual, selected: chosen(usual))),
+                    ("All cores, long names", face(full)), ("One process, long", face(full, selected: chosen(full))),
+                    ("One process, memory", face(full, memory: true, selected: chosen(full, memory: true))), ("Nothing measured", face(MeterReadings()))]
         }
     }
 }
