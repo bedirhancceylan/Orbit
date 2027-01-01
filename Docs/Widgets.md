@@ -30,6 +30,12 @@ Orbit bir sonraki açılışta yerel parolanı soracaksa kapanırken özeti sile
 
 [Kişisel kartlar örtülüyken](Showcase/Sunum.md) özet, örtülen widget’ların adlarını `covered` alanında taşır ve verilerini içermez. O widget’ların düğmeleri ve komutları kapalıdır. Özet bu durumda kaydın bitmesini beklemeden yazılır.
 
+## Görünüm ve hareket
+
+Her widget dört kenarda 20 noktalık boşluğu kendisi bırakır, macOS’un kendi kenar payı kapalıdır. Metinler kartların beş rolünü, çubuklar ve halkalar aynı renkleri kullanır. Şeffaf ve renklendirilmiş görünümde macOS bir rengin yalnızca yoğunluğunu kullanır, bu yüzden tonlar orada beyazın farklı yoğunluklarına döner.
+
+Bir widget görüntülerden oluşur, hareket yalnızca iki görüntü arasında olur. Haftanın çubukları ve limitler yeni değere uzar, günün işareti ilerler, sıradaki iş biteni yukarı iter. Düğmeye basılınca süre ve sayı, Orbit yanıt verene kadar soluklaşır. Hareketi Azalt açıkken yalnızca kısa bir geçiş kalır.
+
 ## Ücretsiz dağıtım
 
 Orbit Apple Developer üyeliği olmadan, ad-hoc imzayla dağıtılıyor. Aşağıdaki koşulların hepsi sağlanınca galeri eklentiyi kabul etti. Gerekli oldukları Apple’ın belgelerinden ve aynı yolu kullanan açık kaynak uygulamalardan geliyor.

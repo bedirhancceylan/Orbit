@@ -399,7 +399,7 @@ struct TasksWidgetFace: View {
     private var single: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 4) {
-                WidgetFigure([.init(words: "\(done)", number: true), .init(words: " / \(feed.tasks.count)", number: false)]).invalidatableContent()
+                WidgetFigure([.init(words: "\(done)", number: true), .init(words: " / \(feed.tasks.count)", number: false)])
                 Spacer(minLength: 4)
                 RingShare(share: Double(done) / Double(feed.tasks.count)).frame(width: 28, height: 28).accessibilityHidden(true).padding(.top, 3)
             }
