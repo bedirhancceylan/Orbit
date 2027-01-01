@@ -56,6 +56,8 @@ struct WorkMenu: View {
     let commands: [WorkCommand]
     @State private var over = false
     @FocusState private var focused: Bool
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     init(_ label: String, size: WorkButton.Size = .regular, shown: Bool = true, _ commands: [WorkCommand]) {
         self.label = label
@@ -68,9 +70,10 @@ struct WorkMenu: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: size.side, height: size.side)
             .focused($focused)
             .overlay {
-                Image(systemName: "ellipsis").font(.system(size: size.symbol, weight: .semibold)).foregroundStyle(WorkInk.white)
-                    .frame(width: size.drawn, height: size.drawn).background(over ? WorkInk.track : WorkInk.plate, in: Circle())
+                Image(systemName: "ellipsis").font(.system(size: size.symbol, weight: .medium)).foregroundStyle(WorkInk.white)
+                    .frame(width: size.drawn, height: size.drawn).background(over ? WorkInk.track : WorkInk.plate, in: CardLook.corner(size.drawn))
                     .opacity(shown || over || focused ? 1 : 0)
+                    .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             .widgetInput().onHover { over = $0 }
@@ -88,14 +91,17 @@ struct WorkTitleMenu: View {
     var enabled = true
     let commands: [WorkCommand]
     @State private var over = false
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(verbatim: title).workType(17, WorkInk.white, .bold, minimum: 0.85)
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
+                Text(verbatim: title).workType(15, WorkInk.white, .semibold, minimum: 0.85)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray)
+                    .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
             }
-            if let detail { Text(verbatim: detail).workType(12, WorkInk.gray) }
+            if let detail { Text(verbatim: detail).workType(12, WorkInk.faint) }
         }
         .frame(height: detail == nil ? 32 : 36).accessibilityHidden(true)
         .overlay {

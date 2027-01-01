@@ -90,9 +90,11 @@ struct WorkHeader<Trailing: View>: View {
     private var height: CGFloat { detail != nil ? 36 : Trailing.self == EmptyView.self && wide ? 28 : 32 }
 
     var body: some View {
+        // A message pushes the name up, and the name comes back the same way.
         ZStack {
             if let notice {
-                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).focused($spot, equals: .notice).transition(.opacity)
+                WorkNoticeLine(notice: notice) { self.notice = nil }.id(notice.id).focused($spot, equals: .notice)
+                    .transition(AnyTransition.offset(y: WorkWave.rise).combined(with: .opacity))
             } else {
                 HStack(spacing: 8) {
                     if let open {
@@ -101,22 +103,25 @@ struct WorkHeader<Trailing: View>: View {
                         name.help(hint ?? title).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     }
                     trailing()
-                }.focused($spot, equals: .controls).transition(.opacity)
+                }.focused($spot, equals: .controls).transition(AnyTransition.offset(y: -WorkWave.rise).combined(with: .opacity))
             }
         }
         .frame(height: height)
-        .animation(still || reduced ? nil : .easeOut(duration: 0.18), value: notice?.id)
+        .animation(CardLook.motion(.change, reduced: still || reduced), value: notice?.id)
         .keyboardPass($spot, when: notice?.id) { $0.next(notice) }
     }
     private var name: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint) }
-                Text(verbatim: title).workType(role == .label ? 15 : wide ? 16 : 17, ink ?? (role == .label && symbol == nil ? WorkInk.gray : WorkInk.white), role == .label ? .semibold : .bold, minimum: ink == nil ? 0.9 : 0.78)
+                if let symbol { Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(tint) }
+                Text(verbatim: title).workType(role == .label ? 13 : 15, ink ?? (role == .label && symbol == nil ? WorkInk.gray : WorkInk.white), role == .label ? .medium : .semibold, minimum: ink == nil ? 0.9 : 0.78)
                     .truncationMode(middle ? .middle : .tail)
-                if open != nil { Image(systemName: opened ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
+                if open != nil {
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium)).foregroundStyle(WorkInk.gray).rotationEffect(.degrees(opened ? 180 : 0))
+                        .animation(CardLook.motion(.change, reduced: still || reduced), value: opened)
+                }
             }
-            if let detail { detail.workType(12, WorkInk.gray, minimum: 0.92).monospacedDigit() }
+            if let detail { detail.workType(12, WorkInk.faint, minimum: 0.92).monospacedDigit() }
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }
@@ -163,7 +168,8 @@ struct WorkNoticeLine: View {
     }
     private var line: some View {
         HStack(spacing: 10) {
-            Text(verbatim: notice.text).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
+            if notice.tone == .good { WorkCheck() }
+            Text(verbatim: notice.text).font(.system(size: 13, weight: .medium)).foregroundStyle(color)
                 .lineLimit(2).minimumScaleFactor(0.9).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(notice.text)
             if let button = notice.button {
                 WorkButton(button, size: .regular) { notice.action(); end() }.focused($focused)
@@ -171,6 +177,21 @@ struct WorkNoticeLine: View {
         }
     }
     private var color: Color { notice.tone == .good ? WorkInk.mint : notice.tone == .bad ? WorkInk.ember : WorkInk.white }
+}
+
+/// Something worked. The check draws itself once.
+struct WorkCheck: View {
+    var color = WorkInk.mint
+    @State private var drawn = false
+    @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        let quiet = still || reduced || !live
+        CheckMark().trim(from: 0, to: drawn || quiet ? 1 : 0).stroke(color, style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 11, height: 9).accessibilityHidden(true)
+            .onAppear { withAnimation(CardLook.motion(.arrive, reduced: quiet)?.delay(0.08)) { drawn = true } }
+    }
 }
 
 /// Asks once before something runs. It stands in the place of the header too.
@@ -181,7 +202,7 @@ struct WorkQuestion: View {
     let cancel: () -> Void
     var body: some View {
         HStack(spacing: 8) {
-            Text(verbatim: text).font(.system(size: 14, weight: .semibold)).foregroundStyle(WorkInk.white)
+            Text(verbatim: text).font(.system(size: 13, weight: .medium)).foregroundStyle(WorkInk.white)
                 .lineLimit(2).minimumScaleFactor(0.86).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(text)
             WorkButton(orbitText("Vazgeç", "Cancel"), size: .regular, action: cancel).keyboardShortcut(.cancelAction)
             WorkButton(action, WorkInk.ice, size: .regular, action: confirm)
@@ -189,7 +210,7 @@ struct WorkQuestion: View {
     }
 }
 
-/// One line to type in: a capsule of 32 points, with a ring when a key and not a click led there.
+/// One line to type in: a plate of 32 points, with a ring when a key and not a click led there.
 struct WorkField: View {
     let prompt: String
     @Binding var text: String
@@ -201,7 +222,7 @@ struct WorkField: View {
     @State private var ring = false
     var body: some View {
         HStack(spacing: 6) {
-            TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(WorkInk.white)
+            TextField(prompt, text: $text).textFieldStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(WorkInk.white)
                 .disableAutocorrection(true).focused($focused).keyboardMark($ring, focused: focused).onSubmit(submit).accessibilityLabel(label ?? prompt)
             if let clear {
                 Button(action: clear.action) { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(WorkInk.gray).frame(width: 24, height: 24) }
@@ -209,8 +230,8 @@ struct WorkField: View {
             }
         }
         .padding(.leading, 12).padding(.trailing, clear == nil ? 12 : 4).frame(height: WidgetSize.buttonHeight)
-        .background(WorkInk.plate, in: Capsule())
-        .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
+        .background(WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight))
+        .overlay { CardLook.corner(WidgetSize.buttonHeight).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         .widgetInput().textEntry()
     }
 }
