@@ -102,7 +102,7 @@ extension ClockTile {
                         WayBar(share:passed/Double(duration),run:1).fill(C.ice).background(C.track,in:Capsule()).frame(height:6)
                             .padding(.top,4).accessibilityHidden(true)
                     } else {
-                        Text(rhythm.label).cardText(.title,C.white)
+                        Text(rhythm.label).cardText(.title,C.white).padding(.top,4)
                         Text(orbitText("Son 7 gün · ","Last 7 days · ")+ClockBreath.span(ClockMath.week(now).reduce(0){$0+logged($1,now)})).cardText(.note,C.gray)
                         Spacer(minLength:0)
                         weekBars(now,minimum:60,run:arrival).padding(.bottom,-4)
