@@ -280,6 +280,43 @@ private struct CountedPatch: View, Animatable {
         XCTAssertNil(trail.contents)
     }
 
+    /// Bars of the system cards that live in layers, against the painted ones.
+    func testTheBarsLookLikeThePaintedBars() throws {
+        let palette = SystemPalette(.dark), wide = CGSize(width: 200, height: 10), tall = CGSize(width: 148, height: 48)
+        for value in [nil, 0.0, 0.012, 0.4, 1] as [Double?] {
+            let bar = ReadingBars(shares: [value], colors: [palette.lilac], plate: palette.plate, duration: 0.16)
+            let result = distance(try picture(bar, wide), try picture(SystemBar(value: value, color: palette.lilac, height: 10), wide))
+            XCTAssertLessThan(result.worst, 0.5, "\(String(describing: value))")
+            XCTAssertLessThan(result.mean, 0.008, "\(String(describing: value))")
+        }
+        for cores in [[0.2, 0.9, 0.55], (0..<12).map { Double($0) / 11 }] {
+            let bars = ReadingBars(shares: cores, colors: [palette.aqua, palette.lilac], plate: palette.plate, upright: true, duration: 0.20)
+            let layers = try picture(bars, tall), result = distance(layers, try picture(SensorCores(cores: cores), tall))
+            // A painted bar may stand on the next whole pixel.
+            XCTAssertLessThan(result.worst, 0.6, "\(cores.count)")
+            XCTAssertLessThan(result.mean, 0.02, "\(cores.count)")
+            let other = distance(layers, try picture(SensorCores(cores: cores.map { $0 > 0.5 ? $0 - 0.2 : $0 + 0.2 }), tall))
+            XCTAssertGreaterThan(other.mean, 2 * result.mean, "\(cores.count)")
+        }
+    }
+
+    func testABarMovesOnlyWhereItCanBeSeen() throws {
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        let stage = ReadingBarStage(frame: CGRect(x: 0, y: 0, width: 100, height: 48)), white = Color.white.resolve(in: EnvironmentValues())
+        func show(_ shares: [Double?]) throws -> [[String]] {
+            stage.show(.init(shares: shares, colors: [white], plate: white, upright: true), over: 0.2)
+            return try XCTUnwrap(stage.layer?.sublayers).map { $0.sublayers?.first?.animationKeys() ?? [] }
+        }
+        XCTAssertEqual(try show([0.5, 0.5, 0.5, nil]), [[], [], [], []])
+        // One hundredth is less than half a point here, and a first reading has no way behind it.
+        XCTAssertEqual(try show([0.5, 0.51, 0.8, 0.4]), [[], [], ["bounds.size.height"], []])
+        let fill = try XCTUnwrap(stage.layer?.sublayers?[2].sublayers?.first), motion = try XCTUnwrap(fill.animation(forKey: "bounds.size.height"))
+        XCTAssertEqual(fill.bounds.height, 38.4, accuracy: 1e-6)
+        XCTAssertEqual(motion.duration, 0.2)
+        XCTAssertEqual(motion.preferredFrameRateRange.maximum, 30)
+    }
+
     /// SwiftUI asks a short change for its value with every frame of the display. Where the value
     /// stayed the same, nothing may be painted. The line in the log says how often it was.
     func testAStepThatStaysIsNotPaintedAgain() throws {
