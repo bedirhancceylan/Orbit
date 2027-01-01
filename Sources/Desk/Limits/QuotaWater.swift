@@ -36,31 +36,33 @@ struct QuotaRing: Equatable {
     }
 }
 
-/// One liquid for both providers. Only its hue tells them apart.
+/// One liquid for both providers. Only its hue tells them apart. It is dark enough for the number in front of it.
+/// Almost empty it warns, whoever the provider is: amber first, and red at the very end.
 struct QuotaPalette {
     let edge: Color
     let crest: Color
     let body: Color
     let foot: Color
     let rear: Color
-    let well: Color
 
-    init(_ provider: LimitProvider) {
-        if provider == .claude {
-            edge = InkColor.hex(0xF6A47D)
-            crest = InkColor.hex(0xDE7848)
-            body = InkColor.hex(0x9A4420)
-            foot = InkColor.hex(0x552310)
-            rear = InkColor.hex(0xB85B30)
-            well = InkColor.hex(0x29170F)
-        } else {
-            edge = InkColor.hex(0xE47793)
-            crest = InkColor.hex(0xCE4169)
-            body = InkColor.hex(0x8B1E3F)
-            foot = InkColor.hex(0x501226)
-            rear = InkColor.hex(0xA83458)
-            well = InkColor.hex(0x29101B)
+    /// The colour of a level that runs out. Nothing while enough is left.
+    static func alarm(_ level: Double?) -> Int? {
+        guard let level, level < 0.15 else { return nil }
+        return level < 0.05 ? CardLook.critical : CardLook.caution
+    }
+
+    init(_ provider: LimitProvider, level: Double? = nil) {
+        let tones: [Int]
+        switch Self.alarm(level) {
+        case CardLook.critical: tones = [CardLook.critical, 0x94463C, 0x66302A, 0x3C201D, 0x70362F]
+        case CardLook.caution: tones = [CardLook.caution, 0x8F6538, 0x60452A, 0x3A2B1D, 0x6E4F2E]
+        default: tones = provider == .claude ? [0xE39A74, 0x94593C, 0x653C28, 0x3C261B, 0x70452F] : [0xD9748F, 0x8A4259, 0x5F2C3E, 0x3A1D28, 0x6B3548]
         }
+        edge = InkColor.hex(tones[0])
+        crest = InkColor.hex(tones[1])
+        body = InkColor.hex(tones[2])
+        foot = InkColor.hex(tones[3])
+        rear = InkColor.hex(tones[4])
     }
 }
 
@@ -71,6 +73,8 @@ enum QuotaWave {
     static let rest = 2.4
     /// Every layer completes whole periods here, so nothing ever jumps.
     static let loop = 45.6
+    /// The water down to here has one colour. No wave is deeper.
+    static let skin = 5.0
 
     /// One surface. A negative period flows to the left.
     struct Layer: Equatable {
@@ -125,6 +129,10 @@ struct QuotaWater: View, Equatable {
     let y: CGFloat
     let time: Double
     let live: Bool
+    /// The water is made for a well of 104 points. A card can show it smaller.
+    var zoom: CGFloat = 1
+    /// The first reading of a card on the desktop fills its wells from the bottom.
+    var fills = false
 
     static func flows(_ level: Double, live: Bool) -> Bool {
         live && level > 0 && level < 1
@@ -135,18 +143,11 @@ struct QuotaWater: View, Equatable {
     var body: some View {
         ZStack {
             ForEach(rings.indices, id: \.self) { i in
-                QuotaBezel(provider: rings[i].provider)
-                    .frame(width: 112, height: 112)
+                QuotaBezel(provider: rings[i].provider, level: rings[i].level)
+                    .frame(width: 112, height: 112).scaleEffect(zoom)
                     .position(x: QuotaRing.center(i, count: rings.count), y: y)
             }
             QuotaFlow(water: self)
-            ForEach(rings.indices, id: \.self) { i in
-                if rings[i].provider.live {
-                    QuotaGlass(edge: QuotaPalette(rings[i].provider).edge)
-                        .frame(width: 104, height: 104)
-                        .position(x: QuotaRing.center(i, count: rings.count), y: y)
-                }
-            }
         }
         .frame(width: 320, height: 168)
         .allowsHitTesting(false)
@@ -159,6 +160,13 @@ struct QuotaWater: View, Equatable {
 struct QuotaLevelChange {
     let start: Double
     private let origins: [Double?]
+
+    /// The first reading fills the wells from the bottom.
+    init?(filling rings: [QuotaRing], at time: Double) {
+        guard rings.contains(where: { $0.level ?? 0 > 0 }) else { return nil }
+        start = time
+        origins = rings.map { $0.level == nil ? nil : 0 }
+    }
 
     init?(from old: [QuotaRing], to new: [QuotaRing], previous: Self?, at time: Double) {
         guard old.count == new.count else { return nil }
@@ -194,6 +202,8 @@ struct QuotaLevelChange {
 private struct QuotaFlow: View {
     let water: QuotaWater
     @State private var change: QuotaLevelChange?
+    /// The wells were filled once. A window that goes away does not fill them again.
+    @State private var filled = false
 
     var body: some View {
         // Only a new level and a request paint frames. The water at rest moves by itself.
@@ -207,22 +217,22 @@ private struct QuotaFlow: View {
                     if let target = ring.level, change == nil, QuotaWater.flows(target, live: water.live) {
                         QuotaLiquidLayers(provider: ring.provider, level: target, right: i == 1)
                             .equatable()
-                            .frame(width: 104, height: 104)
+                            .frame(width: 104, height: 104).scaleEffect(water.zoom)
                             .position(x: QuotaRing.center(i, count: water.rings.count), y: water.y)
                             .id(ring.period)
                     } else if let target = ring.level {
                         let level = running ? change?.value(i, target: target, at: now) ?? target : target
                         let tilt = running ? change?.tilt(i, target: target, at: now) ?? 0 : 0
                         QuotaLiquid(provider: ring.provider, level: level, time: QuotaWater.flows(level, live: running) ? now : water.time,
-                                    right: i == 1, tilt: tilt)
+                                    right: i == 1, tilt: tilt, goal: target)
                             .equatable()
-                            .frame(width: 104, height: 104)
+                            .frame(width: 104, height: 104).scaleEffect(water.zoom)
                             .position(x: QuotaRing.center(i, count: water.rings.count), y: water.y)
                             .id(ring.period)
                     }
                     if ring.busy {
-                        QuotaSweep(edge: QuotaPalette(ring.provider).edge, turn: running ? now / 1.6 : 0.05)
-                            .frame(width: 112, height: 112)
+                        QuotaSweep(edge: QuotaPalette(ring.provider, level: ring.level).edge, turn: running ? now / 1.6 : 0.05)
+                            .frame(width: 112, height: 112).scaleEffect(water.zoom)
                             .position(x: QuotaRing.center(i, count: water.rings.count), y: water.y)
                     }
                 }
@@ -235,29 +245,30 @@ private struct QuotaFlow: View {
         .onChange(of: water.rings) { old, new in
             change = water.live ? QuotaLevelChange(from: old, to: new, previous: change,
                                                    at: Date.timeIntervalSinceReferenceDate) : nil
+            fill()
         }
-        .onChange(of: water.live) { _, _ in change = nil }
+        .onChange(of: water.live, initial: true) { _, _ in
+            change = nil
+            fill()
+        }
+    }
+
+    private func fill() {
+        guard water.fills, water.live, !filled, let first = QuotaLevelChange(filling: water.rings, at: Date.timeIntervalSinceReferenceDate) else { return }
+        filled = true
+        // A reading that changed the level just now is a better beginning.
+        if change == nil { change = first }
     }
 }
 
 private struct QuotaBezel: View {
     let provider: LimitProvider
+    let level: Double?
 
     var body: some View {
-        let tint = provider.ringTint
-        let palette = QuotaPalette(provider)
-        let edge = provider.live ? palette.edge : tint
-        let base = provider.live ? palette.well : tint.opacity(0.08)
-        Circle()
-            .fill(LinearGradient(colors: [base, InkColor.hex(0x100E13)],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay {
-                Circle().strokeBorder(
-                    AngularGradient(colors: [edge.opacity(0.48), edge.opacity(0.96), edge.opacity(0.48),
-                                             edge.opacity(0.38), edge.opacity(0.92), edge.opacity(0.48)],
-                                    center: .center, angle: .degrees(-16)), lineWidth: 1.65)
-                Circle().inset(by: 3.5).strokeBorder(edge.opacity(0.16), lineWidth: 0.75)
-            }
+        let edge = provider.live ? QuotaPalette(provider, level: level).edge : provider.ringTint
+        Circle().fill(InkColor.hex(0x131417))
+            .overlay { Circle().strokeBorder(edge.opacity(0.6), lineWidth: 2) }
     }
 }
 
@@ -274,38 +285,23 @@ private struct QuotaSweep: View {
     }
 }
 
-/// The glass in front of the liquid. It stays still and costs one drawing.
-private struct QuotaGlass: View {
-    let edge: Color
-    var body: some View {
-        ZStack {
-            Circle().fill(RadialGradient(colors: [.clear, .black.opacity(0.34)], center: .center, startRadius: 34, endRadius: 53))
-            Circle().inset(by: 5.5).trim(from: 0.565, to: 0.70)
-                .stroke(LinearGradient(colors: [.white.opacity(0.04), .white.opacity(0.42), .white.opacity(0.05)],
-                                       startPoint: .bottomLeading, endPoint: .topTrailing), style: .init(lineWidth: 3, lineCap: .round))
-                .blur(radius: 0.7)
-            Circle().inset(by: 4).trim(from: 0.08, to: 0.20)
-                .stroke(edge.opacity(0.42), style: .init(lineWidth: 1.4, lineCap: .round)).blur(radius: 0.5)
-        }
-    }
-}
-
 private struct QuotaLiquid: View, Equatable {
     let provider: LimitProvider
     let level: Double
     let time: Double
     let right: Bool
     var tilt = 0.0
+    /// Where a level on its way is going. The colour belongs to that one, or a well that fills would warn first.
+    var goal: Double?
 
     var body: some View {
         Canvas { context, size in
             guard level > 0 else { return }
-            let palette = QuotaPalette(provider), bounds = CGRect(origin: .zero, size: size)
+            let palette = QuotaPalette(provider, level: goal ?? level), bounds = CGRect(origin: .zero, size: size)
             context.clip(to: Path(ellipseIn: bounds))
             if level >= 1 {
                 context.fill(Path(bounds), with: .linearGradient(Gradient(colors: [palette.body, palette.foot]),
                              startPoint: .zero, endPoint: .init(x: 0, y: size.height)))
-                bubbles(&context, size: size, surface: 0, tint: palette.edge)
                 return
             }
             let surface = QuotaWave.baseline(level), slope = QuotaWave.tilt(tilt, level: level)
@@ -328,38 +324,19 @@ private struct QuotaLiquid: View, Equatable {
                     context.stroke(line, with: .color(palette.edge.opacity(index == 0 ? 0.34 : 0.55)), lineWidth: 0.9)
                     continue
                 }
-                let body = Gradient(stops: [.init(color: palette.crest, location: 0), .init(color: palette.body, location: 0.42),
-                                            .init(color: palette.foot, location: 1)])
-                context.fill(shape, with: .linearGradient(body, startPoint: .init(x: 0, y: surface - 5), endPoint: .init(x: 0, y: size.height)))
-                // Light that falls through the surface and wanders slowly.
-                let drift = sin(2 * .pi * time.truncatingRemainder(dividingBy: QuotaWave.loop) / (QuotaWave.loop / 2) + (right ? 1.9 : 0))
-                let spot = CGPoint(x: size.width * (0.5 + 0.24 * drift), y: surface + 13)
-                context.drawLayer { light in
-                    light.clip(to: shape)
-                    light.scaleBy(x: 1, y: 0.62)
-                    light.fill(Path(ellipseIn: CGRect(x: spot.x - 40, y: spot.y / 0.62 - 40, width: 80, height: 80)),
-                               with: .radialGradient(Gradient(colors: [palette.edge.opacity(0.34), .clear]),
-                                                     center: .init(x: spot.x, y: spot.y / 0.62), startRadius: 0, endRadius: 40))
+                context.fill(shape, with: .color(palette.crest))
+                let depth = Gradient(stops: [.init(color: palette.body.opacity(0), location: 0), .init(color: palette.body, location: 0.42),
+                                             .init(color: palette.foot, location: 1)])
+                let top = surface + QuotaWave.skin
+                if top < size.height {
+                    context.drawLayer { under in
+                        under.clip(to: shape)
+                        under.fill(Path(CGRect(x: 0, y: top, width: size.width, height: size.height - top)),
+                                   with: .linearGradient(depth, startPoint: .init(x: 0, y: top), endPoint: .init(x: 0, y: size.height)))
+                    }
                 }
-                bubbles(&context, size: size, surface: surface + 6, tint: palette.edge)
-                context.stroke(line, with: .color(palette.edge), lineWidth: 1.5)
-                context.stroke(line, with: .linearGradient(Gradient(colors: [.clear, .white.opacity(0.55), .clear]),
-                               startPoint: .init(x: spot.x - 34, y: 0), endPoint: .init(x: spot.x + 34, y: 0)), lineWidth: 0.7)
+                context.stroke(line, with: .color(palette.edge.opacity(0.8)), lineWidth: 1.5)
             }
-        }
-    }
-
-    /// Four small bubbles. Each one rises in a whole share of the loop.
-    private func bubbles(_ context: inout GraphicsContext, size: CGSize, surface: Double, tint: Color) {
-        let depth = size.height - surface
-        guard depth > 16 else { return }
-        for (index, count) in [7.0, 5, 8, 6].enumerated() {
-            let share = (time / (QuotaWave.loop / count) + Double(index) * 0.29 + (right ? 0.13 : 0)).truncatingRemainder(dividingBy: 1)
-            let start = size.width * [0.36, 0.62, 0.50, 0.70][index]
-            let x = start + 2.4 * sin(2 * .pi * (2 * share + Double(index) * 0.3)), y = size.height - 5 - share * (depth - 8)
-            let radius = [1.5, 1.0, 1.9, 1.2][index] * (0.75 + 0.25 * share)
-            context.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius)),
-                         with: .color(tint.opacity(0.34 * sin(.pi * share))))
         }
     }
 }

@@ -102,8 +102,8 @@ struct PairedLimits: View {
         return Self.brief(entry.session)
     }
     static func brief(_ window: LimitWindowDisplay?) -> String? {
-        guard let window, !window.refreshing, let left = LimitWindowDisplay.left(window.remaining) else { return nil }
-        return window.label + " " + left
+        guard let window, !window.refreshing, LimitWindowDisplay.left(window.remaining) != nil else { return nil }
+        return window.label + " " + window.percentage
     }
     /// The rings stand 150 points apart.
     static let captionWidth: CGFloat = 148
@@ -118,7 +118,7 @@ struct PairedLimits: View {
 
     private func period(_ provider: LimitProvider) -> String {
         switch provider {
-        case .codex, .claude: return orbitText("Haftalık", "Weekly")
+        case .codex, .claude: return orbitText("Hafta", "Week")
         case .cursor: return orbitText("Harcama", "Spending")
         case .copilot: return orbitText("Kredi", "Credits")
         }
@@ -156,55 +156,59 @@ struct PairedLimits: View {
         return action == LimitProvider.installAction ? "arrow.down.circle" : "person.crop.circle"
     }
 
-    @ViewBuilder private func content(_ provider: LimitProvider) -> some View {
-        let tint = provider.ringTint
+    /// Middle and side of a vessel. It begins at the inset of the card, and the last line under it ends there.
+    static let middle: CGFloat = 60, side: CGFloat = 80
+
+    /// Under the name: which period it is and how long it lasts, or what there is to do. The pointer brings the moment of
+    /// the reset and the share that is gone to the same two places, so nothing ever lies over the number.
+    private func lines(_ provider: LimitProvider, over: Bool) -> [(text: String, color: Color?)] {
         let value = weekly(provider), entry = data[provider]
-        let caption = period(provider), brief = session(provider)
-        let soft = provider == .codex ? InkColor.hex(0xFFADC3) : provider == .claude ? InkColor.hex(0xFFCBB2) : tint
+        if let action = action(provider) { return [(action, InkColor.mint)] }
+        if over { return [value?.renewal.map { orbitText("Yenilenir ", "Resets ") + $0.replacingOccurrences(of: " · ", with: " ") }, QuotaDetail.used(value?.remaining)]
+            .compactMap { $0 }.map { ($0, nil) } }
+        let first: (String, Color?)
+        if let retry = entry?.retry { first = (retry, InkColor.hex(CardLook.caution)) }
+        else if value?.refreshing == true { first = (orbitText("Yenileniyor", "Refreshing"), nil) }
+        else { first = ([period(provider), LimitClock.span(until: value?.reset, at: date)].compactMap { $0 }.joined(separator: " · "), nil) }
+        return [first] + (session(provider).map { [($0, nil)] } ?? [])
+    }
+
+    /// Only the number stands in the vessel. It counts up with the first reading and rolls to every later one.
+    @ViewBuilder private func number(_ provider: LimitProvider) -> some View {
+        if let action = action(provider) {
+            Image(systemName: symbol(provider, action)).font(.system(size: 20, weight: .medium)).foregroundStyle(provider.ringTint)
+        } else if let value = weekly(provider), let left = value.remaining, let level = LimitGauge.fraction(value) {
+            Arriving(ready: true) { run in
+                CardNumber(run: run, value: left, unit: "%", unitFirst: !OrbitFormat.current.english, role: .figure,
+                           color: QuotaPalette.alarm(level).map(InkColor.hex), quiet: InkColor.hex(CardLook.text).opacity(0.8)) { shown in
+                    LimitWindowDisplay.percentage(shown == left ? left : shown.rounded()).filter { $0 != "%" && !$0.isWhitespace }
+                }
+            }
+        } else {
+            Text("—").cardText(.figure, InkColor.hex(CardLook.faint))
+        }
+    }
+
+    @ViewBuilder private func content(_ provider: LimitProvider) -> some View {
+        let value = weekly(provider), entry = data[provider]
+        let over = hovered == provider && value?.remaining != nil && value?.refreshing != true && action(provider) == nil
+        let rows = lines(provider, over: over)
         let help = [label(provider), reading(provider), entry?.measured.map { LimitClock.age($0, at: date) }]
             .compactMap { $0 }.joined(separator: " · ")
-        QuotaButton { select(provider) } label: {
+        QuotaButton(ring: Self.side + 6, top: Self.middle - Self.side / 2 - 3) { select(provider) } label: {
             ZStack {
-                if provider.live { QuotaLegibility().position(x: 66, y: 66) }
-                if let action = action(provider) {
-                    Image(systemName: symbol(provider, action)).font(.system(size: 23, weight: .semibold))
-                        .foregroundStyle(tint).position(x: 66, y: 63)
-                    Text(action).font(.system(size: 12, weight: .semibold))
-                        .frame(width: 88).position(x: 66, y: 86)
-                } else if hovered == provider, let value, value.remaining != nil, !value.refreshing {
-                    QuotaDetail(remaining: value.remaining, renewal: value.renewal)
-                        .background { QuotaLegibility(detail: true) }
-                        .position(x: 66, y: 66).transition(.opacity)
-                } else if value?.refreshing == true {
-                    Text(orbitText("Yenileniyor", "Refreshing")).font(.system(size: 14, weight: .semibold))
-                        .frame(width: 94).position(x: 66, y: 68)
-                } else {
-                    let clock = LimitClock.remaining(until: value?.reset, at: date)
-                    Text(value?.percentage ?? "—").font(.system(size: 29, weight: .bold, design: .rounded))
-                        .readingChange(value?.percentage, numbers: true)
-                        .minimumScaleFactor(0.42).frame(width: 94).position(x: 66, y: value?.remaining == nil ? 59 : 52)
-                    if value?.remaining != nil {
-                        Text(LimitWindowDisplay.leftWord).font(.system(size: 12, weight: .semibold)).position(x: 66, y: 73)
-                    }
-                    if let text = entry?.retry ?? clock {
-                        Text(text).font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(entry?.retry == nil ? InkColor.white : InkColor.hex(0xFFEDD8))
-                            .frame(width: value?.remaining == nil ? 88 : 84).position(x: 66, y: 88)
-                    }
+                number(provider).frame(width: Self.side - 8).position(x: 66, y: Self.middle)
+                Text(provider.ringName).cardText(.title).frame(width: Self.captionWidth).position(x: 66, y: 111)
+                ForEach(rows.indices, id: \.self) { i in
+                    Text(rows[i].text).cardText(.note, rows[i].color, minimum: 0.73).contentTransition(.number)
+                        .frame(width: Self.captionWidth).position(x: 66, y: 127.5 + 16 * CGFloat(i))
                 }
-                // Under the ring whose number it is and for which period. The shorter period has a line of its own.
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(provider.ringName).font(.system(size: 15, weight: .bold))
-                    Text(caption).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(soft)
-                }.frame(width: Self.captionWidth).position(x: 66, y: 134)
-                if let brief { Text(brief).font(.system(size: 12, weight: .medium)).foregroundStyle(InkColor.gray).frame(width: Self.captionWidth).position(x: 66, y: 151) }
             }
-            .frame(width: 132, height: 160)
-            .monospacedDigit().contentShape(Rectangle())
+            .frame(width: 132, height: 160).contentShape(Rectangle())
         }
         .onHover { inside in
             guard live else { return }
-            withAnimation(reduced ? nil : .easeOut(duration: 0.16)) {
+            withAnimation(CardLook.motion(.press, reduced: reduced)) {
                 if inside { hovered = provider } else if hovered == provider { hovered = nil }
             }
         }
@@ -219,56 +223,47 @@ struct PairedLimits: View {
         let gauges = rings
         ZStack {
             InkColor.black
-            QuotaWater(rings: gauges, y: 66, time: time, live: live && !reduced).equatable()
+            QuotaWater(rings: gauges, y: Self.middle, time: time, live: live && !reduced, zoom: Self.side / 112, fills: true).equatable()
             ForEach(Array(gauges.enumerated()), id: \.element.provider) { index, gauge in
                 content(gauge.provider)
                     .position(x: QuotaRing.center(index, count: providers.count), y: 80)
             }
         }
         .frame(width: 320, height: 168)
-        .lineLimit(1).minimumScaleFactor(0.73).foregroundStyle(InkColor.white)
+        .lineLimit(1).foregroundStyle(InkColor.white)
     }
 }
 
 /// Include both rings in the normal Tab loop, including on Macs where
 /// Full Keyboard Access is off. Focus follows the circular hit target.
 struct QuotaButton<Label: View>: View {
+    /// The mark of the keyboard around the circle.
+    var ring: CGFloat = 118, top: CGFloat = 7
     let action: () -> Void
     @ViewBuilder let label: () -> Label
     @FocusState private var focused: Bool
     /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
-    @State private var ring = false
+    @State private var marked = false
 
     var body: some View {
         Button(action: action, label: label)
-            .buttonStyle(RingPressStyle())
+            .buttonStyle(CardPress())
             .focusable(true, interactions: .edit)
             .focusEffectDisabled()
             .focused($focused)
-            .keyboardMark($ring, focused: focused)
+            .keyboardMark($marked, focused: focused)
             .overlay(alignment: .top) {
-                if ring {
+                if marked {
                     Circle().stroke(InkColor.white, lineWidth: 1.5)
-                        .frame(width: 118, height: 118).padding(.top, 7)
+                        .frame(width: ring, height: ring).padding(.top, top)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
             .onKeyPress(keys: [.return, .space]) { _ in
-                ring = true
+                marked = true
                 action()
                 return .handled
             }
-    }
-}
-
-private struct RingPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
-            .animation(reduced ? nil : .easeOut(duration: 0.13), value: configuration.isPressed)
     }
 }
 
