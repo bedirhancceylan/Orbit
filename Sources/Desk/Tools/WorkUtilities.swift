@@ -323,6 +323,7 @@ struct WorkAwake: View {
     @StateObject private var assertion: WorkAssertion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.workStill) private var still
     private var colors: SleepControlColors { SleepControlColors(scheme) }
     static let screen = NSImage(data:Data(#"""
 <svg xmlns="http://www.w3.org/2000/svg" width="91" height="80" viewBox="0 0 182 160" fill="none" role="img" aria-label="Display">
@@ -372,11 +373,11 @@ struct WorkAwake: View {
                 else { Image(systemName:"display").resizable().scaledToFit() }
             }.frame(width:91,height:80)
                 .overlay {
+                    // The edge of the display closes when it starts and opens again when it ends.
                     RoundedRectangle(cornerRadius:7,style:.continuous)
-                        .stroke(colors.accent,lineWidth:2)
+                        .trim(from:0,to:assertion.active ? 1:0).stroke(colors.accent,style:.init(lineWidth:2,lineCap:.round))
                         .frame(width:84,height:54).offset(y:-5)
-                        .opacity(assertion.active ? 1:0)
-                        .workReading(assertion.active,numeric:false)
+                        .animation(CardLook.motion(.arrive,reduced:still),value:assertion.active)
                         .allowsHitTesting(false)
                 }.accessibilityHidden(true)
             VStack(alignment:.leading,spacing:0) {
@@ -385,9 +386,9 @@ struct WorkAwake: View {
                     .foregroundStyle(assertion.failed ? colors.error : colors.detail).frame(height:17)
                 Group {
                     if !assertion.active { duration }
-                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().foregroundStyle(colors.accent) }
-                    else { Text(Self.label(0)).foregroundStyle(colors.accent) }
-                }.font(.system(size:28,weight:.bold)).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
+                    else if let end = assertion.end { Text(end,style:.timer).monospacedDigit().transition(.opacity) }
+                    else { Text(Self.label(0)).transition(.opacity) }
+                }.font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).lineLimit(1).minimumScaleFactor(0.6).frame(height:38,alignment:.leading)
                 Group {
                     if assertion.active {
                         Text(assertion.display ? orbitText("Ekran da açık kalıyor","Display stays on") : orbitText("Ekran uyuyabilir","Display may sleep"))
@@ -403,8 +404,11 @@ struct WorkAwake: View {
                     guard enabled else { return }
                     if assertion.active { assertion.stop() } else { assertion.start() }
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:130)
-        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            }.frame(maxWidth:.infinity,alignment:.leading).frame(height:131)
+                .animation(CardLook.motion(.change,reduced:still),value:assertion.active)
+            // The picture has its own edge on the left, and the first line begins three points below its box.
+        }.padding(.top,1).padding([.bottom,.trailing],CardLook.inset-WidgetSize.inset)
+            .frame(maxWidth:.infinity,maxHeight:.infinity)
             .foregroundStyle(colors.ink)
             .onDisappear { assertion.stop() }
     }
@@ -412,6 +416,7 @@ struct WorkAwake: View {
     private struct ScreenSwitch: ToggleStyle {
         let colors: SleepControlColors
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.workStill) private var still
 
         func makeBody(configuration: Configuration) -> some View {
             let label = HStack(spacing:3) {
@@ -424,6 +429,7 @@ struct WorkAwake: View {
                         Circle().fill(configuration.isOn ? colors.selected : .white)
                             .frame(width:15,height:15).padding(2)
                     }
+                    .animation(CardLook.travel(reduced:still || NSApp?.currentEvent?.type == .keyDown),value:configuration.isOn)
             }.contentShape(Rectangle())
             Group {
                 if enabled {
@@ -442,8 +448,8 @@ struct WorkAwake: View {
     @ViewBuilder private var duration: some View {
         let title = orbitText("Uyanık tut","Keep awake")
         let choice = HStack(spacing:8) {
-            Text(Self.label(assertion.minutes)).font(.system(size:28,weight:.bold)).monospacedDigit()
-            Image(systemName:"chevron.down").font(.system(size:12,weight:.bold)).foregroundStyle(colors.detail).accessibilityHidden(true)
+            Text(Self.label(assertion.minutes)).font(CardLook.Role.figure.font).monospacedDigit()
+            Image(systemName:"chevron.down").font(.system(size:12,weight:.semibold)).foregroundStyle(colors.detail).accessibilityHidden(true)
         }.foregroundStyle(colors.ink).contentShape(Rectangle())
         if !enabled {
             choice.accessibilityElement(children:.combine).accessibilityLabel(title)
