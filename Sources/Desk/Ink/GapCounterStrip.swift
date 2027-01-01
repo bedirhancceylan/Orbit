@@ -135,42 +135,54 @@ struct GapCounterStrip: View {
             }.frame(width: 274)
             Group {
                 if visible && !reduced {
-                    TimelineView(.animation(minimumInterval: Cadence.interval(Cadence.drift))) { tick in
-                        let delta = tick.date.timeIntervalSince(now)
-                        ribbon(delta: delta >= 0 && delta < 2 ? delta : 0)
+                    let plan = timeline
+                    ZStack {
+                        GapCounterBars(bars: bars(plan), elapsed: counter.elapsed, now: now)
+                        ribbon(plan, painted: false)
                     }
-                } else { ribbon(delta: 0) }
+                } else { ribbon(timeline, painted: true) }
             }.frame(width: 292, height: 28)
         }.lineLimit(1).frame(width: 292, height: 84)
             .accessibilityElement(children: .combine).accessibilityHint(counter.hint)
     }
 
-    private func ribbon(delta: TimeInterval) -> some View {
-        let line = timeline
+    private static let count = 61
+    private static func place(_ i: Int) -> CGFloat { (CGFloat(i) + 0.5) * GapCounterBar.length / CGFloat(count) }
+
+    /// What is planned at each place. Nothing is planned where a bar is missing.
+    private func planned(_ line: CounterTimeline) -> [GapCounterBar?] {
+        let width = GapCounterBar.length, at = CGFloat(line.position(now)) * width
+        return (0..<Self.count).map { i in
+            let x = Self.place(i), date = line.origin + Double(x / width) * CounterTimeline.horizon
+            guard let part = line.parts.first(where: { $0.start <= date && date < $0.end }) ??
+                    (counter.duration == nil && x <= at ? line.parts.first : nil) else { return nil }
+            let length = max(1, part.end.timeIntervalSince(part.start))
+            let unit = min(1, max(0, date.timeIntervalSince(part.start) / length))
+            return GapCounterBar(x: x, unit: counter.duration == nil ? Double(x / max(1, at)) : unit, tint: part.rest ? colors.warning : colors.ink,
+                                 opacity: x <= at ? nil : part.current ? 0.36 : 0.22)
+        }
+    }
+    private func bars(_ line: CounterTimeline) -> [GapCounterBar] { planned(line).compactMap { $0 } }
+
+    /// The planned bars are only painted where nothing may move.
+    private func ribbon(_ line: CounterTimeline, painted: Bool) -> some View {
+        let plan = planned(line)
         return Canvas { context, size in
             context.translateBy(x: 6, y: 0)
-            let width: CGFloat = 280, mid = size.height / 2, count = 61
-            let at = CGFloat(line.position(now + delta)) * width
-            let phase = reduced ? 0.07 : (counter.elapsed + delta).truncatingRemainder(dividingBy: OrbitGapRibbon.period) / OrbitGapRibbon.period
+            let width = GapCounterBar.length, mid = size.height / 2
+            let at = CGFloat(line.position(now)) * width
+            let phase = reduced ? 0.07 : counter.elapsed.truncatingRemainder(dividingBy: OrbitGapRibbon.period) / OrbitGapRibbon.period
             func bar(_ x: CGFloat, _ wide: CGFloat, _ half: CGFloat, _ tint: Color) {
                 context.fill(Path(roundedRect: CGRect(x: x - wide / 2, y: mid - half * 0.74, width: wide, height: 1.48 * half),
                                   cornerRadius: wide / 2), with: .color(tint))
             }
-            for i in 0..<count {
-                let x = (CGFloat(i) + 0.5) * width / CGFloat(count)
-                let date = line.origin + Double(x / width) * CounterTimeline.horizon
-                guard let part = line.parts.first(where: { $0.start <= date && date < $0.end }) ??
-                        (counter.duration == nil && x <= at ? line.parts.first : nil) else {
+            for (i, one) in plan.enumerated() {
+                if let one {
+                    if painted { bar(one.x, GapCounterBar.width, one.height(phase) / 1.48, one.tint.opacity(one.light(phase))) }
+                } else {
                     // Nothing is planned here. The axis itself stays visible.
-                    bar(x, 2, 1.6, colors.bar)
-                    continue
+                    bar(Self.place(i), 2, 1.6, colors.bar)
                 }
-                let length = max(1, part.end.timeIntervalSince(part.start))
-                let unit = min(1, max(0, date.timeIntervalSince(part.start) / length))
-                let half = OrbitGapRibbon.halfHeight(at: counter.duration == nil ? Double(x / max(1, at)) : unit, phase: phase, ready: false)
-                let done = x <= at
-                let glow = 0.80 + 0.20 * cos((Double(x / width) * 2.4 - phase) * 2 * .pi)
-                bar(x, 3.35, half, (part.rest ? colors.warning : colors.ink).opacity(done ? glow : part.current ? 0.36 : 0.22))
             }
             // Two hours stay two hours. An arrow says that more follows.
             func arrow(_ tip: CGFloat, _ back: CGFloat) {
