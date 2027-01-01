@@ -441,10 +441,11 @@ final class CardStateTests: XCTestCase {
                 ("Critical", face("cpu") { $0.powerSource?.thermal = .critical; $0.heat?.cpu = .init(value: 103.4, warmest: 108, count: 12) }),
                 ("GPU asleep", face("gpu") { $0.heat?.gpu = nil }),
                 ("Battery only", face { $0.heat = nil }),
-                ("No sensor, nominal", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
-                ("No sensor, fair", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
-                ("No sensor, serious", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
-                ("No sensor, critical", face { $0.heat = nil; $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
+                ("Sensors silent", face { $0.heat = nil; $0.powerSource?.celsius = nil }),
+                ("No sensor, nominal", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil }),
+                ("No sensor, fair", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .fair }),
+                ("No sensor, serious", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .serious }),
+                ("No sensor, critical", face { $0.heat = nil; $0.observations = .init(); $0.powerSource?.celsius = nil; $0.powerSource?.thermal = .critical })
             ])
         }
         // What the Mac that runs this test really has. A virtual Mac has no controller.
