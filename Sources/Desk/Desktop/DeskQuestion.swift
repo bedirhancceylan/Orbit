@@ -13,8 +13,15 @@ import AppKit
     static var active:@MainActor ()->Bool = {NSApp.isActive}
     static var forward:@MainActor ()->Void = {NSApp.activate(ignoringOtherApps:true)}
     static var back:@MainActor (NSRunningApplication)->Void = {_=$0.activate(options:[])}
+    /// The catalog or another ordinary window of Orbit, no card and no panel.
+    static var windowsOpen:Bool {NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}}
     /// It has closed and gives everything back with the next turn. What the answer opens comes first.
     private static var due:DeskQuestion?
+    /// It has given everything back and looks for a moment whether that has arrived.
+    private static weak var watched:DeskQuestion?
+    private var ended=0.0
+    /// Seconds since somebody pressed the mouse, in any app. A test sets its own.
+    static var sinceClick:@MainActor ()->Double = {CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:.leftMouseDown)}
 
     init(_ window:NSWindow) {
         let front=Self.front(),away=DeskKeys.returns(front:front?.processIdentifier,own:Self.own)
@@ -22,7 +29,8 @@ import AppKit
         former=away ? front:Self.due?.former
         holder=Self.due?.holder ?? NSApp.keyWindow
         Self.due=nil
-        switch DeskKeys.question(away:away,keys:holder != nil,windows:NSApp.windows.contains{$0.isVisible && $0.level == .normal && $0.canBecomeMain}) {
+        Self.watched=nil
+        switch DeskKeys.question(away:away,keys:holder != nil,windows:Self.windowsOpen) {
         case .stays:break
         case .comesForward:Self.forward()
         case .quiet:
@@ -35,17 +43,44 @@ import AppKit
             }
         }
     }
+    /// SwiftUI opens the question of a card itself. Its window can bring Orbit forward all the same, and the card knows
+    /// which app was there before.
+    static func giveBack(to app:Int32) {
+        if let former=NSRunningApplication(processIdentifier:app) {DeskQuestion(former:former).end()}
+    }
+    private init(former:NSRunningApplication) {self.former=former}
     func end() {
         Self.due=self
+        ended=ProcessInfo.processInfo.systemUptime
         DispatchQueue.main.async {self.giveBack()}
     }
     /// The answer has opened the catalog. Orbit stays in front with it.
-    nonisolated static func stays() {MainActor.assumeIsolated {due=nil}}
+    nonisolated static func stays() {MainActor.assumeIsolated {due=nil;watched=nil}}
+    /// Something opens on a card next and has the keys by right.
+    static func lookAway() {watched=nil}
     private func giveBack() {
         guard Self.due===self else{return}
         Self.due=nil
-        let front=Self.front()?.processIdentifier
         let held=holder.flatMap{$0.isVisible ? $0:nil}
+        handOver(held)
+        guard former != nil,held==nil else{return}
+        Self.watched=self
+        look(5)
+    }
+    /// Once is not always enough. The window of a question leaves with an animation, and a card can become the key window
+    /// after it although the other app is in front by then. So this looks again for half a second. It takes nothing from
+    /// somebody who has clicked meanwhile, and nothing from another window of Orbit.
+    private func look(_ times:Int) {
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.1) {
+            guard Self.watched===self else{return}
+            let key=NSApp.keyWindow
+            guard times>0,key==nil || key is DeskPanel,Self.sinceClick()>=ProcessInfo.processInfo.systemUptime-self.ended else{Self.watched=nil;return}
+            if Self.active() {self.handOver(nil)}
+            self.look(times-1)
+        }
+    }
+    private func handOver(_ held:NSWindow?) {
+        let front=Self.front()?.processIdentifier
         switch DeskKeys.answered(front:front,own:Self.own,former:former?.processIdentifier,keys:held != nil) {
         case .nothing:break
         case .formerApp:if let former {Self.back(former)}

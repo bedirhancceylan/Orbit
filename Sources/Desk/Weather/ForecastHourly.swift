@@ -21,30 +21,7 @@ extension Tile {
     }
 }
 
-/// The place above, the age of the data below. What stands between them belongs to the card.
-struct ForecastFrame<Content:View>:View {
-    static var room:CGFloat {WidgetSize.square.content.height-WidgetSize.buttonHeight-20}
-    let place:String
-    let age:WorkAge
-    var credit:(title:String,url:URL)?
-    var busy=false
-    var open:()->Void={}
-    var refresh:()->Void={}
-    @ViewBuilder let content:()->Content
-    var body:some View {
-        VStack(spacing:0) {
-            WorkHeader(place,role:.label,symbol:"location.fill",tint:WorkInk.ice,
-                       hint:place+" · "+orbitText("Konum ve kaynak","Location and source"),open:open) {
-                WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true,size:.regular,busy:busy,action:refresh)
-            }
-            content().frame(width:WidgetSize.square.content.width,height:Self.room,alignment:.top)
-            WorkFooter(age:age,credit:credit)
-        }.frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.height)
-            .padding(WidgetSize.inset)
-    }
-}
-
-/// The hourly weather card from edge to edge. The letters and shapes at its edge stand 20 points from it, so the lines of
+/// The cards of the hours and of the air from edge to edge: the place above, the age of the data below. The letters and shapes at its edge stand 20 points from it, so the lines of
 /// text begin a little earlier.
 struct ForecastSheet<Content:View>:View {
     let place:String
@@ -105,7 +82,7 @@ private struct ForecastHead:View {
 }
 
 /// When the values came and whose they are. Old ones say so in amber.
-private struct ForecastFoot:View {
+struct ForecastFoot:View {
     let age:WorkAge
     let sources:[PlaceSource.Page]
     var body:some View {
@@ -150,6 +127,8 @@ struct ForecastWeather:View {
     var stale=false
     /// Somebody can see the card. Otherwise its picture rests, and its first values wait to arrive.
     var seen=true
+    /// The person stopped the motion of this card. Values still change as usual.
+    var paused=false
     @Binding var page:ForecastPage
     @State var selection=0
     @State private var way=PageWay()
@@ -207,7 +186,7 @@ struct ForecastWeather:View {
         let title=index == 0 ? ForecastLabels.condition(model.condition):model.hourLabel(at:index),range=model.range(at:index)
         return HStack(spacing:0) {
             ForecastHero(degrees:active.degrees,settled:settled,still:still).padding(.leading,-3).frame(width:102,alignment:.leading)
-            SkyPicture(scene:SkyScene(active.icon,night:active.night),paused:!seen)
+            SkyPicture(scene:SkyScene(active.icon,night:active.night),paused:!seen || paused)
             VStack(alignment:.leading,spacing:0) {
                 Text(title).cardText(.title,minimum:0.7).frame(height:20)
                 if let perceived {Text(perceived).cardText(.label).frame(height:17)}

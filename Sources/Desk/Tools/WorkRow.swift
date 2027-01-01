@@ -22,6 +22,8 @@ struct WorkRow<Lead: View>: View {
     @ViewBuilder var lead: () -> Lead
     @State private var over = false
     @FocusState private var focused: Bool
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         HStack(spacing: 10) {
@@ -36,6 +38,7 @@ struct WorkRow<Lead: View>: View {
                     if case .trailing(let room) = place, detail != nil || fresh {
                         note.frame(maxWidth: room, alignment: .trailing).fixedSize(horizontal: true, vertical: false)
                             .opacity(commands.isEmpty || !(over || focused) ? 1 : 0)
+                            .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
                     }
                 }.frame(height: height).contentShape(Rectangle())
             }
@@ -56,7 +59,7 @@ struct WorkRow<Lead: View>: View {
     }
     private var note: some View {
         HStack(spacing: 4) {
-            if let detail { Text(verbatim: detail).workType(12, WorkInk.gray, minimum: 0.9).monospacedDigit() }
+            if let detail { Text(verbatim: detail).workType(12, WorkInk.faint, minimum: 0.9).monospacedDigit() }
             if fresh { Text(verbatim: (detail == nil ? "" : "· ") + orbitText("Yeni", "New")).workType(12, WorkInk.mint, .semibold).fixedSize() }
         }
     }
@@ -70,7 +73,8 @@ extension WorkRow where Lead == EmptyView {
     }
 }
 
-/// A list that always ends with a whole row. The header says how many there are.
+/// A list that always ends with a whole row. The header says how many there are. Its rows arrive once as a wave. Later a
+/// new one pushes the others aside, and they close the gap of one that leaves.
 struct WorkRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     let height: CGFloat
@@ -80,21 +84,29 @@ struct WorkRows<Item: Identifiable, Row: View>: View {
     /// A line of one point between rows that have neither a mark nor an icon.
     var lined = false
     @ViewBuilder let row: (Item) -> Row
+    @State private var there = false
+    @Environment(\.workStill) private var still
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     static func room(_ count: Int, height: CGFloat, gap: CGFloat) -> CGFloat { max(0, CGFloat(count) * (height + gap) - gap) }
 
     var body: some View {
-        let more = items.count > visible
+        let more = items.count > visible, quiet = still || reduced || !live || WorkKeys.pressed
         ScrollView {
             LazyVStack(spacing: gap) {
-                ForEach(items) { item in
+                ForEach(Array(items.enumerated()), id: \.element.id) { place, item in
                     row(item).frame(height: height)
                         .overlay(alignment: .bottom) { if lined, item.id != items.last?.id { Rectangle().fill(WorkInk.track).frame(height: 1).offset(y: gap / 2) } }
+                        .workWave(there, place, of: visible).transition(.opacity)
                 }
             }.scrollTargetLayout().padding(.horizontal, 6)
         }
+        .onAppear { there = true }
         .scrollTargetBehavior(.viewAligned).scrollDisabled(!more).scrollIndicators(more ? .automatic : .never)
         .frame(height: Self.room(min(visible, items.count), height: height, gap: gap)).padding(.horizontal, -6)
+        // The list becomes lower together with its rows.
+        .animation(CardLook.motion(.change, reduced: quiet), value: items.map(\.id))
         .widgetInput(scrollOnly: true)
     }
 }
@@ -106,6 +118,8 @@ struct WorkPager: View {
     /// What is turned here, like a page or a quote.
     var word = ("sayfa", "page")
     @State private var over = false
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     static func turned(_ page: Int, by step: Int, of count: Int) -> Int { count > 0 ? ((page + step) % count + count) % count : 0 }
 
@@ -114,9 +128,14 @@ struct WorkPager: View {
             let shown = min(max(0, page), count - 1)
             Button { page = Self.turned(shown, by: 1, of: count) } label: {
                 HStack(spacing: 4) {
-                    Text(verbatim: "\(shown + 1) / \(count)").monospacedDigit()
+                    HStack(spacing: 0) {
+                        // A click goes on, so the next number comes from below.
+                        RollingDigits(text: "\(shown + 1)", height: 12, down: false, still: still || reduced || WorkKeys.pressed)
+                        Text(verbatim: " / \(count)")
+                    }.monospacedDigit()
                     Image(systemName: "arrow.right")
-                }.font(.system(size: 12, weight: .semibold)).foregroundStyle(over ? WorkInk.white : WorkInk.gray).fixedSize().frame(height: 28).contentShape(Rectangle())
+                }.font(.system(size: 12, weight: .medium)).foregroundStyle(over ? WorkInk.white : WorkInk.gray).fixedSize().frame(height: 28).contentShape(Rectangle())
+                    .animation(CardLook.motion(.press, reduced: still || reduced), value: over)
             }
             .buttonStyle(ClockPressure()).onHover { over = $0 }
             .onMoveCommand { way in

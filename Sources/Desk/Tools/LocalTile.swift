@@ -32,9 +32,9 @@ private final class LocalCamera:ObservableObject,@unchecked Sendable {
         case permission,unavailable,start
         var label:String {
             switch self {
-            case .permission:return orbitText("Kamera erişimi kapalı.","Camera access off.")
-            case .unavailable:return orbitText("Kamera bulunamadı.","No camera available.")
-            case .start:return orbitText("Kamera başlatılamadı.","Couldn’t start the camera.")
+            case .permission:return orbitText("Kamera erişimi kapalı","Camera access off")
+            case .unavailable:return orbitText("Kamera bulunamadı","No camera available")
+            case .start:return orbitText("Kamera başlatılamadı","Couldn’t start the camera")
             }
         }
     }
@@ -149,7 +149,13 @@ private struct LocalPreview:NSViewRepresentable {
     static func dismantleNSView(_ view:LocalCaptureView,coordinator:()) {view.preview.session=nil}
 }
 
+/// The mirror without a picture. One line says why, so the glass keeps its size in every state.
 private struct LocalMirrorIdle:View {
+    var issue:String?
+    var waits=false
+    private var line:String {
+        issue ?? (waits ? orbitText("Kamera bekleniyor…","Waiting for camera…"):orbitText("Kamera kapalı","Camera off"))
+    }
     var body:some View {
         VStack(spacing:13) {
             ZStack {
@@ -163,8 +169,9 @@ private struct LocalMirrorIdle:View {
             .frame(width:94,height:121).clipShape(Ellipse())
             .overlay(Ellipse().stroke(LinearGradient(colors:[WorkInk.gray,WorkInk.white,WorkInk.track],
                                                 startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:4))
+            .overlay {if waits {ProgressView().controlSize(.small).environment(\.colorScheme,.dark).transition(.opacity)}}
             .accessibilityHidden(true)
-            Text(orbitText("Kamera kapalı","Camera off")).workType(17,WorkInk.white,.semibold)
+            Text(line).workType(15,issue == nil ? WorkInk.white:WorkInk.ember,.semibold)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
 }
@@ -173,6 +180,7 @@ private struct LocalMirror:View {
     @StateObject private var camera=LocalCamera()
     @State private var onScreen=false
     @State private var round=true
+    @State private var slow=false
     var body:some View {
         VStack(spacing:10) {
             HStack {
@@ -182,17 +190,19 @@ private struct LocalMirror:View {
                     Label(orbitText("Açık","On"),systemImage:"video.fill").workType(14,WorkInk.mint)
                     Toggle(orbitText("Yuvarlak","Round"),isOn:$round).widgetInput()
                 }
-            }
-            if camera.running {
-                LocalPreview(camera:camera)
-                    .frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .aspectRatio(round ? 1:4/3,contentMode:.fit)
-                    .clipShape(RoundedRectangle(cornerRadius:round ? 160:14))
-            } else if camera.wanted {
-                ProgressView().frame(maxWidth:.infinity,maxHeight:.infinity)
-                    .accessibilityLabel(orbitText("Kamera bekleniyor","Waiting for camera"))
-            } else {LocalMirrorIdle()}
-            if let issue=camera.issue {Text(issue.label).workType(14,WorkInk.ember)}
+            }.frame(height:24)
+            ZStack {
+                if camera.running {
+                    LocalPreview(camera:camera)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+                        .aspectRatio(round ? 1:4/3,contentMode:.fit)
+                        .clipShape(RoundedRectangle(cornerRadius:round ? 160:14))
+                        // It fades in, but it is gone at once when it has to hide.
+                        .transition(.asymmetric(insertion:.opacity,removal:.identity))
+                } else {
+                    LocalMirrorIdle(issue:camera.issue?.label,waits:camera.wanted && slow).transition(.opacity)
+                }
+            }.frame(maxHeight:.infinity)
             HStack {
                 if camera.issue == .permission {
                     WorkButton(orbitText("Ayarlar","Settings"),symbol:"gearshape"){
@@ -202,11 +212,13 @@ private struct LocalMirror:View {
                     }
                 }
                 WorkButton(camera.wanted ? orbitText("Kapat","Close"):orbitText("Kamerayı aç","Open camera"),
-                           camera.wanted ? WorkInk.ember:WorkInk.ice,symbol:camera.wanted ? "video.slash":"video"){
+                           camera.wanted ? nil:WorkInk.ice,symbol:camera.wanted ? "video.slash":"video"){
                     if camera.wanted {camera.stop()} else if onScreen {camera.start()}
                 }.disabled(!onScreen && !camera.wanted)
             }
         }
+        .workSlow(camera.wanted && !camera.running,$slow)
+        .workChange(camera.running).workChange(slow).workChange(camera.issue)
         .background{MeterVisibility(visible:$onScreen)}
         .onChange(of:onScreen){_,visible in if !visible {camera.stop()}}
         .workHideSensitive{camera.stop()}

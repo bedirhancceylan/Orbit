@@ -52,7 +52,11 @@ extension Desktop {
         group=box
         offset=CGPoint(x:source.frame.minX-box.minX+grab.x,y:source.frame.minY-box.minY+grab.y)
         refresh()
-        for p in panels {p.partOfDrag=true;p.dragLevel(.popUpMenu)}
+        // The card under the hand is the first one. The others follow as a wave.
+        for (index,p) in panels.enumerated() {
+            p.partOfDrag=true;p.dragLevel(.popUpMenu)
+            p.rise(after:CardLook.wave(index,of:panels.count))
+        }
     }
     func refresh(reproject:Bool=false) {
         var boxes=[CGRect]()
@@ -85,7 +89,10 @@ extension Desktop {
     func finish(commit:Bool) {
         overlay.close()
         let desk=source.desk
-        for member in members {member.panel.partOfDrag=false;member.panel.dragLevel(member.level)}
+        for (index,member) in members.enumerated() {
+            member.panel.partOfDrag=false;member.panel.dragLevel(member.level)
+            member.panel.putDown(settling:commit,after:CardLook.wave(index,of:members.count))
+        }
         let owned=desk?.panels[source.tile.id]===source
         let valid=members.allSatisfy {
             (!owned || desk?.panels[$0.panel.tile.id] === $0.panel) &&

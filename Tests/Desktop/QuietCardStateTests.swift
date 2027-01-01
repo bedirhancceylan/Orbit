@@ -40,7 +40,7 @@ extension CardStateTests {
         try sheet("weather-air-hours", .square) { english in
             let model = ForecastExamples.air, fresh = WorkAge(date: .now), old = WorkAge(date: .now - 86400, limit: 7200)
             func face(_ place: String, _ model: AtmosphereReading, _ age: WorkAge, _ page: AirPage = .hours, _ hour: Int? = nil) -> AnyView {
-                AnyView(ForecastFrame(place: place, age: age, credit: PlaceSource.credit(.air, short: age.caution(.now))) {
+                AnyView(ForecastSheet(place: place, age: age, sources: PlaceSource.links(.weather)) {
                     ForecastAtmosphere(model: model, live: true, page: .constant(page), selected: hour)
                 })
             }
@@ -57,18 +57,18 @@ extension CardStateTests {
     @MainActor func testLimitBarsStates() throws {
         try sheet("limits-bars", .square) { _ in
             let now = Date(timeIntervalSince1970: 1_798_609_140)
-            func face(_ provider: LimitProvider, _ windows: [LimitWindow]) -> AnyView {
+            func face(_ windows: [LimitWindow]) -> AnyView {
                 let reading = LimitReading(windows: windows, date: now - 20)
-                return AnyView(LimitBars(windows: reading.featured(at: now), provider: provider, fresh: true, now: now).padding(.top, 48).padding(WidgetSize.inset))
+                return AnyView(LimitBars(windows: reading.featured(at: now), fresh: true, now: now).padding(.top, 48).padding(WidgetSize.inset))
             }
             func period(_ minutes: Int, _ left: Double, _ reset: Double?, _ scope: LimitWindow.Scope? = nil) -> LimitWindow {
                 LimitWindow(minutes: minutes, remaining: left, reset: reset.map { now + $0 }, scope: scope)
             }
-            return [("Two periods", face(.codex, [period(300, 68, 10_800), period(10_080, 42, 172_800)])),
-                    ("First one over", face(.codex, [period(300, 0, 10_800), period(10_080, 42, 172_800)])),
-                    ("Three, little left", face(.claude, [period(300, 4, 2_350, .session), period(10_080, 94.5, 604_799), period(10_080, 12, 172_800, .named("Sonnet"))])),
-                    ("Refreshing, full, no time", face(.codex, [period(300, 68, -5), period(10_080, 100, nil)])),
-                    ("Only the week", face(.codex, [period(10_080, 0.0004, 604_799)]))]
+            return [("Two periods", face([period(300, 68, 10_800), period(10_080, 42, 172_800)])),
+                    ("First one over", face([period(300, 0, 10_800), period(10_080, 42, 172_800)])),
+                    ("Three, little left", face([period(300, 4, 2_350, .session), period(10_080, 94.5, 604_799), period(10_080, 12, 172_800, .named("Sonnet"))])),
+                    ("Refreshing, full, no time", face([period(300, 68, -5), period(10_080, 100, nil)])),
+                    ("Only the week", face([period(10_080, 0.0004, 604_799)]))]
         }
     }
 

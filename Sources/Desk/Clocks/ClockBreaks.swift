@@ -58,6 +58,8 @@ struct ClockBreakStart:Equatable {
             options[ClockSnooze.keys[index]]=nil
         }
     }
+    /// A break was taken between the two. A reset goes back to the first second and is none.
+    static func taken(_ old:Self,_ new:Self)->Bool {new.eye>old.eye || new.stand>old.stand}
     /// Seconds since then. The card can still show the second before the break, and a clock is set right by a few of them:
     /// the interval has just begun then. One that was set back further would hold it for hours, so it counts from the start.
     static func passed(_ elapsed:Int,since from:Int)->Int {from-elapsed>60 ? elapsed:max(0,elapsed-from)}
@@ -79,6 +81,8 @@ struct ClockBreakWait:Equatable {
         snoozed=back != nil
     }
     var fraction:Double {min(1,max(0,1-Double(left)/Double(length)))}
+    /// A wait that began counts its first minute too, so nobody waits longer than the card said.
+    static func minutes(_ left:Int)->String {OrbitFormat.current.duration(minutes:(max(0,left)+59)/60)}
     /// The break that comes first leads the card. The eyes lead when both come together.
     static func eyeLeads(_ eye:Self,_ stand:Self)->Bool {eye.left<=stand.left}
     static func every(_ minutes:Int)->String {

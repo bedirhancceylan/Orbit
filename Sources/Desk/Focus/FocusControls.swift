@@ -8,30 +8,27 @@ struct FocusSettingsPanel:View {
     }
 }
 
+/// The main action stands on the accent, the other one on a quiet plate.
 private struct StudyActionStyle:ButtonStyle {
     var primary=false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration:Configuration)->some View {
         configuration.label
-            .font(.system(size:13,weight:.semibold,design:.rounded))
-            .foregroundStyle(primary ? Color.white:Color.primary)
-            .frame(maxWidth:.infinity,minHeight:37)
-            .background {
-                if primary {
-                    LinearGradient(colors:[Color.rgb(0x525be9),Color.rgb(0x7751dc)],startPoint:.leading,endPoint:.trailing)
-                } else { Color.primary.opacity(0.075) }
-            }
-            .clipShape(RoundedRectangle(cornerRadius:11))
-            .overlay(RoundedRectangle(cornerRadius:11).strokeBorder(.primary.opacity(0.075)))
+            .font(.system(size:13,weight:.semibold))
+            .foregroundStyle(primary ? ClockInk.black:Color.primary)
+            .frame(maxWidth:.infinity,minHeight:36)
+            .background(primary ? ClockInk.mint:Color.primary.opacity(0.075),in:RoundedRectangle(cornerRadius:12,style:.continuous))
             .contentShape(Rectangle())
-            .opacity(enabled ? (configuration.isPressed ? 0.72:1):0.5)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97:1)
+            .opacity(!enabled ? 0.5:configuration.isPressed && reduced ? 0.74:1)
+            .animation(CardLook.motion(.press,reduced:reduced),value:configuration.isPressed)
     }
 }
 
 struct FocusSettings:View {
     @ObservedObject var tile:Tile
     var owner:Desktop? = nil
-    @Environment(\.colorScheme) private var scheme
     @FocusState private var editingTopic:Bool
     @State private var draftTopic:String?
     @State private var invalidWork=false
@@ -39,7 +36,7 @@ struct FocusSettings:View {
     private var desktop:Desktop? {tile.isPreview ? nil : tile.desktop ?? owner}
     private var busy:Bool {tile.timer.running || tile.timer.paused || tile.timer.ringing}
     private var editingTurn:Bool {!tile.studyBreak && (tile.timer.running || tile.timer.paused)}
-    private var accent:Color {Color.rgb(scheme == .dark ? 0xaaa4ff:0x5650c8)}
+    private var accent:Color {ClockInk.mint}
     private var topic:Binding<String> {
         Binding(get:{
             if let draftTopic {return draftTopic}
@@ -109,14 +106,14 @@ struct FocusSettings:View {
             TimerFrames(tile:tile) { date in
                 ZStack {
                     GaugeRing(value:tile.timer.ringing ? 1:tile.timer.fraction(at:date),
-                              color:tile.studyBreak ? .mint:Color.rgb(0x86d7ff),width:3.2,track:.white.opacity(0.20))
+                              color:InkColor.hex(tile.studyBreak ? CardLook.quiet:CardLook.accent),width:3.2,track:.white.opacity(0.20))
                     Image(systemName:tile.studyBreak ? "cup.and.saucer.fill":"book.fill")
                         .font(.system(size:20,weight:.medium))
                 }.frame(width:53,height:53)
                 VStack(alignment:.leading,spacing:1) {
-                    Text(tile.timer.display(at:date)).font(.system(size:29,weight:.bold,design:.rounded))
+                    Text(tile.timer.display(at:date)).font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking)
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                    Text(status).font(.system(size:12,weight:.medium,design:.rounded))
+                    Text(status).font(CardLook.Role.note.font)
                         .opacity(0.86).lineLimit(1).minimumScaleFactor(0.75)
                 }
             }
@@ -183,7 +180,7 @@ struct FocusSettings:View {
                 FocusDurationBox(title:orbitText("Odak","Focus"),symbol:"scope",color:accent,seconds:current?.work ?? tile.studyWork,
                                  locked:busy,invalid:$invalidWork) {tile.configureStudy(work:$0,rest:tile.studyRest)}
                 FocusDurationBox(title:orbitText("Mola","Break"),symbol:"cup.and.saucer.fill",
-                                 color:scheme == .dark ? .mint:Color.rgb(0x007464),seconds:current?.rest ?? tile.studyRest,
+                                 color:ClockInk.gray,seconds:current?.rest ?? tile.studyRest,
                                  locked:busy,invalid:$invalidRest) {tile.configureStudy(work:tile.studyWork,rest:$0)}
             }
             if busy {
@@ -198,8 +195,8 @@ struct FocusSettings:View {
                             invalidWork=false;invalidRest=false
                             tile.configureStudy(work:minutes*60,rest:rest*60)
                         } label:{
-                            Text("\(minutes) / \(rest)").font(.system(size:12,weight:.semibold,design:.rounded))
-                                .foregroundStyle(selected ? accent:Color.secondary)
+                            Text("\(minutes) / \(rest)").font(.system(size:12,weight:.medium)).monospacedDigit()
+                                .foregroundStyle(selected ? Color.primary:Color.secondary)
                                 .frame(maxWidth:.infinity,minHeight:27)
                                 .background(accent.opacity(selected ? 0.15:0.055),in:Capsule())
                                 .overlay(Capsule().strokeBorder(accent.opacity(selected ? 0.7:0)))
@@ -302,13 +299,13 @@ private struct FocusDurationBox:View {
                             draft=DurationText.display(next)
                             change(next)
                         } label:{
-                            Image(systemName:step==1 ? "plus":"minus").font(.system(size:10,weight:.bold))
+                            Image(systemName:step==1 ? "plus":"minus").font(.system(size:10,weight:.semibold))
                                 .frame(width:22,height:22).background(.primary.opacity(0.08),in:Circle())
                         }.buttonStyle(.plain)
                             .accessibilityLabel(title + (step==1 ? orbitText(" artır"," increase"):orbitText(" azalt"," decrease")))
                     }
                 }
-            }.font(.system(size:18,weight:.semibold,design:.rounded)).monospacedDigit().frame(height:24)
+            }.font(.system(size:17,weight:.medium)).monospacedDigit().frame(height:24)
         }.padding(.horizontal,12).padding(.vertical,10).frame(maxWidth:.infinity,alignment:.leading)
             .background(color.opacity(0.085),in:RoundedRectangle(cornerRadius:13))
             .overlay(RoundedRectangle(cornerRadius:13).strokeBorder(invalid ? .orange:color.opacity(focused ? 0.8:0.16)).allowsHitTesting(false))
@@ -326,8 +323,7 @@ private struct FocusDurationBox:View {
 
 struct FocusAlarmBox:View {
     @ObservedObject var tile:Tile
-    @Environment(\.colorScheme) private var scheme
-    private var accent:Color {Color.rgb(scheme == .dark ? 0xb2abff:0x554dc8)}
+    private var accent:Color {ClockInk.mint}
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             HStack(spacing:8) {

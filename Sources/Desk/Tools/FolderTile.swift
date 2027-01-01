@@ -92,6 +92,7 @@ struct FolderTile: View {
     @State private var visible = false
     @State private var revision = UUID()
     @FocusState private var row: String?
+    @Environment(\.workStill) private var still
 
     init(tile: Tile, reading: FolderReading? = nil, slow: Bool = false, notice: WorkNotice? = nil) {
         self.tile = tile
@@ -113,7 +114,8 @@ struct FolderTile: View {
             } else {
                 VStack(spacing: 16) {
                     header
-                    content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // The first reading brings the rows. A later one only moves what has changed.
+                    Arriving(ready: reading.entries(source) != nil) { content($0).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
                 }
             }
         }
@@ -170,13 +172,13 @@ struct FolderTile: View {
     private var absence: String { orbitText("Taşınmış ya da diski çıkarılmış olabilir.", "It may have moved, or its disk was removed.") }
     private var refusal: String { orbitText("Orbit’in bu klasörü okuma izni yok.", "Orbit isn’t allowed to read this folder.") }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private func content(_ run: Double) -> some View {
         if let entries = reading.entries(source) {
             if entries.isEmpty {
                 WorkIntro(art: .drawing(.folder, active: false), title: orbitText("Bu klasör boş", "This folder is empty"),
                           text: orbitText("Yeni dosyalar burada görünür.", "New files show up here."))
             } else {
-                files(entries, lost: reading.trouble(in: source) != nil)
+                files(entries, lost: reading.trouble(in: source) != nil, run)
             }
         } else if let loss = reading.trouble(in: source) {
             WorkIntro(art: .symbol("exclamationmark.triangle", WorkInk.ember), title: orbitText("Klasöre ulaşılamıyor", "Can’t reach the folder"),
@@ -191,11 +193,12 @@ struct FolderTile: View {
         if loss.denied { return (orbitText("İzni aç", "Open Settings"), nil, { allow() }) }
         return (orbitText("Tekrar dene", "Retry"), "arrow.clockwise", { revision = UUID() })
     }
-    private func files(_ entries: [WorkFileIndex.Entry], lost: Bool) -> some View {
-        let room = FolderRoom(entries.count)
+    private func files(_ entries: [WorkFileIndex.Entry], lost: Bool, _ run: Double) -> some View {
+        let room = FolderRoom(entries.count), first = entries.prefix(room.visible).map(\.path)
         return ScrollViewReader { reader in
             WorkRows(items: entries, height: room.row, gap: FolderRoom.gap, visible: room.visible) { entry in
                 item(entry, room).disabled(lost).focused($row, equals: entry.path)
+                    .fileArrival(run, first.firstIndex(of: entry.path) ?? first.count, of: first.count).transition(.fileLanding)
             }
             .onMoveCommand { way in
                 let step = way == .up ? -1 : way == .down ? 1 : 0
@@ -205,7 +208,7 @@ struct FolderTile: View {
                 DispatchQueue.main.async { row = next }
             }
         }
-        .workChange(entries).workChange(lost)
+        .animation(CardLook.travel(reduced: still), value: entries).workChange(lost)
     }
     private func item(_ entry: WorkFileIndex.Entry, _ room: FolderRoom) -> some View {
         let name = (entry.path as NSString).lastPathComponent

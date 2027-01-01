@@ -14,8 +14,10 @@ struct ClockAgenda: View {
             guard !preview else { return }
             show.toggle()
         } label: {
-            Image(systemName: "calendar.badge.clock").font(.title3).frame(width: 28,height: 28)
+            Image(systemName: "calendar.badge.clock").font(.system(size: 15, weight: .medium)).foregroundStyle(ClockInk.gray)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
         }
+        .buttonStyle(CardPress())
         .help(orbitText("Günün etkinlikleri","Day’s events"))
         .accessibilityLabel(orbitText("Günün etkinlikleri","Day’s events"))
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.willSleepNotification)) {_ in show=false}

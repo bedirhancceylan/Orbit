@@ -330,6 +330,29 @@ extension View {
     }
 }
 
+// MARK: Motion
+
+/// One of several things that come to a card as a wave. The first leads, each next one starts a little later.
+private struct FileArrival: ViewModifier, Animatable {
+    var run: Double
+    let index: Int
+    let count: Int
+    var animatableData: Double { get { run } set { run = newValue } }
+    func body(content: Content) -> some View {
+        let share = CardArrival.share(run, index, of: count)
+        content.opacity(share).scaleEffect(0.96 + 0.04 * share).offset(y: (1 - share) * 8)
+    }
+}
+extension View {
+    func fileArrival(_ run: Double, _ index: Int, of count: Int) -> some View { modifier(FileArrival(run: run, index: index, count: count)) }
+}
+extension AnyTransition {
+    /// A file that was just put here comes down to its place. One that is taken off only fades.
+    static var fileLanding: AnyTransition {
+        .asymmetric(insertion: .offset(y: -12).combined(with: .scale(scale: 0.96)).combined(with: .opacity), removal: .scale(scale: 0.96).combined(with: .opacity))
+    }
+}
+
 // MARK: Dropping
 
 /// The files of one drop. Each is read by itself, all are handed on together and

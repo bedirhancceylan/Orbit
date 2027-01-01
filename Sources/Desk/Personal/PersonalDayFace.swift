@@ -25,36 +25,39 @@ struct PersonalDayFace: View {
                 .transition(.opacity)
                 .animation(reduced ? nil : .easeInOut(duration: 0.72), value: light.visitor)
             RiverShade()
-            VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(date.weekDay).font(.system(size: 16, weight: .semibold))
-                    Spacer()
-                    Text(date.shortDate).font(.system(size: 14, weight: .medium))
-                    if interactive {
-                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
-                    }
-                }.frame(height: 42)
-                Spacer()
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    if !date.english { Text("Günün").padding(.trailing, 6) }
-                    Text(date.percentage)
-                        .font(.system(size: 37, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text(date.daySuffix).padding(.leading, date.english ? 6 : 0)
-                }.font(.system(size: 13, weight: .semibold))
-                Text(date.remainingText)
-                    .font(.system(size: 14, weight: .medium)).monospacedDigit()
-                Capsule().fill(.white.opacity(0.25))
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(.white).frame(width: 216 * date.progress)
-                    }.frame(width: 216, height: 2.5).padding(.top, 8)
-            }
-            .frame(width: 216).padding(.bottom, 14)
-            .lineLimit(1).minimumScaleFactor(0.75)
-            .foregroundStyle(.white)
+            Arriving(ready: seen) { run in words(run) }
         }
         .frame(width: 252, height: 252)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((date.english ? "Day Progress. " : "Günün akışı. ") + date.fullDate)
         .accessibilityValue("\(date.elapsedDay), \(date.remainingText). \(light.description(english: date.english))")
+    }
+
+    /// The text over the river, laid out in the points of the card and shown on its sheet.
+    private func words(_ run: Double) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(date.weekDay).cardText(.title, .white)
+                Spacer(minLength: 0)
+                Text(date.shortDate).cardText(.label, .white)
+                if interactive { Image(systemName: "chevron.down").font(.system(size: 11, weight: .medium)) }
+            }.frame(height: 18)
+            Spacer(minLength: 0)
+            sentence(run)
+            Text(date.remainingText).cardText(.label, .white.opacity(0.85)).padding(.top, 6)
+            ClockDayLine(fraction: date.progress, run: run, ground: .white.opacity(0.25), passed: .white)
+                .animation(CardLook.travel(reduced: reduced || paused), value: date.progress).padding(.top, 8)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, CardLook.inset).padding(.top, CardLook.inset - 3).padding(.bottom, CardLook.inset)
+        .frame(width: WidgetSize.width, height: WidgetSize.width).scaleEffect(1 / WidgetSize.sheetZoom).frame(width: 252, height: 252)
+    }
+    /// The number is large, the rest of the sentence stands beside it on the same line.
+    private func sentence(_ run: Double) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if !date.english { Text("Günün").cardText(.label, .white).padding(.trailing, 6) }
+            CardNumber(run: run, value: Double(date.percent), unit: "%", unitFirst: !date.english, color: .white, quiet: .white.opacity(0.85)) { date.format.number($0) }
+            Text(date.daySuffix).cardText(.label, .white).padding(.leading, date.english ? 6 : 1)
+        }
     }
 }

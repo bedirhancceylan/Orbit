@@ -120,7 +120,7 @@ private struct SiteInterval: View {
     }
 }
 
-/// Does the site answer? The word comes first, the time of each answer below it.
+/// Does the site answer, and how fast? Below it stand the checks of the last intervals.
 struct SiteFace: View {
     let address: String
     let history: DevSiteHistory
@@ -135,37 +135,63 @@ struct SiteFace: View {
 
     static func host(_ address: String) -> String { (try? DevService.endpoint(address))?.host ?? address }
 
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
     var body: some View {
         let checks = SiteChecks(history), answer = history.latest.map(SiteAnswer.init)
-        VStack(alignment: .leading, spacing: 0) {
-            WorkHeader(Self.host(address), middle: true, hint: address) {
-                WorkButton(orbitText("Şimdi kontrol et", "Check now"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: busy, action: refresh)
-                WorkButton(orbitText("İzlemeyi durdur", "Stop monitoring"), symbol: "stop.fill", iconOnly: true, size: .regular, action: stop)
+        Arriving(ready: answer != nil) { run in
+            VStack(alignment: .leading, spacing: 0) {
+                WorkHeader(Self.host(address), middle: true, hint: address) {
+                    WorkButton(orbitText("Şimdi kontrol et", "Check now"), symbol: "arrow.clockwise", iconOnly: true, size: .regular, busy: busy, action: refresh)
+                    WorkButton(orbitText("İzlemeyi durdur", "Stop monitoring"), symbol: "stop.fill", iconOnly: true, size: .regular, action: stop)
+                }
+                lead(answer, checks, run).padding(.top, 8)
+                HStack(spacing: 8) {
+                    Text(orbitText("Yanıt süresi", "Response time")).cardText(.label, WorkInk.gray)
+                    Spacer(minLength: 0)
+                    if let usual = checks.usual.map({ SiteAnswer.duration($0) }) { Text(orbitText("Genelde \(usual)", "Usually \(usual)")).cardText(.note, WorkInk.gray) }
+                }.frame(height: 16).padding(.top, 12).accessibilityHidden(true)
+                SiteChart(checks: checks, run: run, pointed: $pointed).frame(height: SiteChecks.room).padding(.top, 4)
+                axis(checks).frame(height: 16).padding(.top, 4).accessibilityHidden(true)
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Text(verbatim: checks.summary).cardText(.label, WorkInk.white)
+                    Spacer(minLength: 0)
+                    Text(verbatim: SiteChecks.every(period)).cardText(.note, WorkInk.gray)
+                }.frame(height: 20)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                let word = answer?.word ?? orbitText("Kontrol ediliyor…", "Checking…")
-                Text(verbatim: word).clockType(28, color(answer), minimum: 1).workReading(word, numeric: false).frame(height: 38)
-                Text(verbatim: answer?.detail(good: checks.lastGood, now: now) ?? "").workType(13, WorkInk.gray, minimum: 0.9).monospacedDigit().frame(height: 18)
-            }.accessibilityElement(children: .combine).padding(.top, 10)
-            HStack {
-                Text(orbitText("Yanıt süresi", "Response time")).workType(12, WorkInk.white, .semibold)
-                Spacer(minLength: 8)
-                if let usual = checks.usual.map(SiteAnswer.duration) { Text(orbitText("Genelde \(usual)", "Usually \(usual)")).workType(12, WorkInk.gray).monospacedDigit() }
-            }.frame(height: 16).padding(.top, 14).accessibilityHidden(true)
-            SiteChart(checks: checks, grows: !example, pointed: $pointed).frame(height: 98).padding(.top, 4)
-            axis(checks).frame(height: 16).padding(.top, 6).accessibilityHidden(true)
-            Spacer(minLength: 0)
-            HStack {
-                Text(verbatim: checks.summary).workType(13, WorkInk.white, .semibold).monospacedDigit()
-                Spacer(minLength: 8)
-                Text(verbatim: SiteChecks.every(period)).workType(12, WorkInk.gray).monospacedDigit()
-            }.frame(height: 20)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset)
+    }
+
+    /// The time of a good answer is the number of the card. Anything else is a word in its place.
+    private func lead(_ answer: SiteAnswer?, _ checks: SiteChecks, _ run: Double) -> some View {
+        let word = answer?.word ?? orbitText("Kontrol ediliyor…", "Checking…"), detail = answer?.detail(good: checks.lastGood, now: now) ?? ""
+        let time = answer?.tone == .good ? answer?.sample.latency.map { SiteAnswer.figure($0) } : nil
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(verbatim: time == nil ? detail : word).cardText(.label, WorkInk.gray)
+                // Draws itself when the site answers again, and leaves with the check after it.
+                CheckMark().trim(from: 0, to: checks.recovered ? 1 : 0).stroke(WorkInk.mint, style: .init(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 11, height: 9).animation(CardLook.motion(.arrive, reduced: reduced || still)?.delay(0.16), value: checks.recovered)
+            }.frame(height: 16)
+            ZStack(alignment: .leading) {
+                if let time {
+                    CardNumber(run: run, value: time.value, unit: time.unit, color: WorkInk.white, quiet: WorkInk.gray) { OrbitFormat.current.number($0, digits: time.digits) }
+                        .transition(.opacity)
+                } else {
+                    Text(verbatim: word).cardText(.figure, color(answer)).id(word).transition(.opacity)
+                }
+            }.frame(height: 44)
         }
+        .animation(CardLook.motion(.change, reduced: reduced || still), value: word)
+        .accessibilityElement(children: .ignore).accessibilityLabel([word, detail].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     private func color(_ answer: SiteAnswer?) -> Color {
         switch answer?.tone {
-        case .good: return WorkInk.mint
+        case .good: return WorkInk.white
         case .caution: return WorkInk.gold
         case .bad: return WorkInk.ember
         case .unchecked, nil: return WorkInk.gray
@@ -176,36 +202,47 @@ struct SiteFace: View {
     @ViewBuilder private func axis(_ checks: SiteChecks) -> some View {
         if let pointed, checks.samples.indices.contains(pointed) {
             Text(verbatim: checks.samples[pointed].map { SiteAnswer($0).brief() } ?? orbitText("Bu aralıkta kontrol yok", "Not checked in this interval"))
-                .workType(12, WorkInk.white, .semibold).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+                .cardText(.note, WorkInk.white).frame(maxWidth: .infinity, alignment: .leading)
         } else {
             HStack {
                 Text(verbatim: SiteChecks.start(period))
                 Spacer(minLength: 8)
                 Text(verbatim: WorkAge(kind: .checked, date: history.latest?.date, example: example).text(now))
-            }.workType(11, WorkInk.gray).monospacedDigit()
+            }.cardText(.note, WorkInk.gray)
         }
     }
 }
 
-/// 24 intervals from left to right. The height of a bar is the time the site took.
+/// 24 intervals from left to right. The height of a bar is the time the site took. With a new check every bar moves one
+/// place to the left and the new one grows at the right.
 private struct SiteChart: View {
     let checks: SiteChecks
-    /// False for an example, which never moves by itself.
-    let grows: Bool
+    /// Where the arrival of the card stands.
+    let run: Double
     @Binding var pointed: Int?
     @State private var keyboard = false
     @FocusState private var focused: Bool
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
+        let places = checks.places, newest = places.last?.sample, good = newest.map { SiteAnswer($0).tone == .good } ?? false
         HStack(alignment: .bottom, spacing: SiteChecks.gap) {
-            ForEach(checks.samples.indices, id: \.self) { slot in
-                let sample = checks.samples[slot], newest = slot == checks.samples.count - 1
-                SiteBar(answer: sample.map(SiteAnswer.init), height: checks.height(sample?.latency ?? 0), bright: newest || slot == pointed, grows: newest && grows)
-                    // A bar only moves to its next place. The newest one is a new view and grows.
-                    .id(newest ? sample?.date : nil)
+            ForEach(places) { place in
+                SiteBar(run: run, slot: place.slot, answer: place.sample.map { SiteAnswer($0) }, height: checks.height(place.sample?.latency ?? 0),
+                        bright: place.slot == places.count - 1 || place.slot == pointed)
+                    .transition(SiteGrowth())
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .overlay(alignment: .trailing) {
+            if good {
+                NowMark(value: SiteChecks.room - checks.height(newest?.latency ?? 0), color: WorkInk.mint).opacity(run).transition(.opacity)
+            }
+        }
+        // Another check may come while the bars are still on their way.
+        .animation(CardLook.travel(reduced: still || reduced), value: newest?.date)
+        .contentShape(Rectangle())
         .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-6).opacity(keyboard ? 1 : 0).allowsHitTesting(false) }
         .onContinuousHover { phase in
             switch phase {
@@ -244,39 +281,40 @@ private struct SiteChart: View {
     }
 }
 
-private struct SiteBar: View {
+/// A new check grows from the ground. One that leaves the chart fades.
+private struct SiteGrowth: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.scaleEffect(x: 1, y: phase == .willAppear ? 0.04 : 1, anchor: .bottom).opacity(phase == .didDisappear ? 0 : 1)
+    }
+}
+
+private struct SiteBar: View, Animatable {
+    var run: Double
+    let slot: Int
     let answer: SiteAnswer?
     let height: CGFloat
+    /// The newest check, or the chosen one.
     let bright: Bool
-    @State private var grown: Bool
-    @Environment(\.workStill) private var still
-    private let width = SiteChecks.barWidth
-
-    init(answer: SiteAnswer?, height: CGFloat, bright: Bool, grows: Bool) {
-        self.answer = answer
-        self.height = height
-        self.bright = bright
-        _grown = State(initialValue: !grows)
+    @Environment(\.colorScheme) private var scheme
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
     }
 
     var body: some View {
-        mark.onAppear {
-            guard !grown else { return }
-            withAnimation(still ? nil : .easeOut(duration: 0.18)) { grown = true }
-        }
-    }
-    @ViewBuilder private var mark: some View {
+        let width = SiteChecks.barWidth, share = CardArrival.share(run, slot, of: SiteChecks.slots)
         switch answer?.tone {
         case nil: Capsule().fill(WorkInk.track).frame(width: width, height: 3)
         case .good:
-            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(WorkInk.mint.opacity(bright ? 1 : 0.62)).frame(width: width, height: grown ? height : 0)
+            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(bright ? WorkInk.white : SystemPalette(scheme).lilac.opacity(0.5))
+                .frame(width: width, height: max(3, height * share))
         // Nothing was asked, so there is no mark of a failure either.
-        case .unchecked: Capsule().strokeBorder(WorkInk.gray, lineWidth: 1.5).frame(width: width, height: 27)
+        case .unchecked: Capsule().strokeBorder(WorkInk.gray, lineWidth: 1.5).frame(width: width, height: 27).opacity(share)
         case .caution, .bad:
             VStack(spacing: 4) {
                 Capsule().frame(width: width, height: 27)
                 Circle().frame(width: width, height: width)
-            }.foregroundStyle(answer?.tone == .bad ? WorkInk.ember : WorkInk.gold).opacity(grown ? 1 : 0)
+            }.foregroundStyle(answer?.tone == .bad ? WorkInk.ember : WorkInk.gold).opacity(share)
         }
     }
 }

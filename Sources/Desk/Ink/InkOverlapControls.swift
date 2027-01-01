@@ -16,35 +16,7 @@ struct InkOverlap: View {
     var body: some View {
         let pair = OverlapPair(tile.options)
         let position = cursor ?? OverlapCursor(pair: pair, date: .now)
-        InkOverlapFace(day: position.day, date: position.date, active: visible && hovering,
-                       interactive: true, live: position.live, copied: copied,
-                       selected: position.selectedSlot, noSlot: position.noSlot) { event in
-            var next = cursor ?? position
-            copied = false
-            switch event {
-            case .left: editing = .left; return
-            case .right: editing = .right; return
-            case .calendar: editing = .date; return
-            case .previous: next.advance(-1)
-            case .next: next.advance(1)
-            case .select(let date): next.select(date)
-            case .suggest: next.find(length: next.length, now: .now, next: next.selectedSlot != nil)
-            case .tomorrow: next.tomorrow(now: .now)
-            case .now: next.select(.now, live: true)
-            case .swap:
-                var swapped = pair
-                swapped.left = pair.right
-                swapped.right = pair.left
-                tile.options = swapped.updating(tile.options)
-                next.update(swapped)
-            case .copy:
-                guard next.day.pair == pair, let text = next.copyText else { return }
-                let board = NSPasteboard.general
-                board.clearContents()
-                copied = board.setString(text, forType: .string)
-            }
-            cursor = next
-        }
+        Arriving(ready: visible) { run in face(pair, position).environment(\.campusRun, run) }
         .onHover { hovering = $0 }
         .onChange(of: pair) { _, pair in copied = false; cursor?.update(pair) }
         .task(id: copied) {
@@ -83,6 +55,37 @@ struct InkOverlap: View {
             } else {
                 OverlapCityEditor(tile: tile, first: editor == .left, instant: position.date) { editing = nil }
             }
+        }
+    }
+    private func face(_ pair: OverlapPair, _ position: OverlapCursor) -> some View {
+        InkOverlapFace(day: position.day, date: position.date, active: visible && hovering,
+                       interactive: true, live: position.live, copied: copied,
+                       selected: position.selectedSlot, noSlot: position.noSlot) { event in
+            var next = cursor ?? position
+            copied = false
+            switch event {
+            case .left: editing = .left; return
+            case .right: editing = .right; return
+            case .calendar: editing = .date; return
+            case .previous: next.advance(-1)
+            case .next: next.advance(1)
+            case .select(let date): next.select(date)
+            case .suggest: next.find(length: next.length, now: .now, next: next.selectedSlot != nil)
+            case .tomorrow: next.tomorrow(now: .now)
+            case .now: next.select(.now, live: true)
+            case .swap:
+                var swapped = pair
+                swapped.left = pair.right
+                swapped.right = pair.left
+                tile.options = swapped.updating(tile.options)
+                next.update(swapped)
+            case .copy:
+                guard next.day.pair == pair, let text = next.copyText else { return }
+                let board = NSPasteboard.general
+                board.clearContents()
+                copied = board.setString(text, forType: .string)
+            }
+            cursor = next
         }
     }
 }

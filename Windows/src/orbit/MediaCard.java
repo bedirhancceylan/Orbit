@@ -13,11 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
+import static orbit.CardLook.Role.*;
 
 /** Explicitly connected Windows 10 1809+ System Media Transport Controls.
  * Only a numeric command travels to the fixed worker, never media metadata.
  * One local process per connected card. No executable, URL or file supplied by a track. */
-public final class MediaCard extends JComponent implements CardGestures.DragRegion, CardGestures.PressRegion {
+public class MediaCard extends JComponent implements CardGestures.DragRegion, CardGestures.PressRegion {
     private static final long serialVersionUID=1L;
     private static final String WORKER="""
         $ErrorActionPreference='Stop'
@@ -223,7 +224,13 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         }
     }
 
+    /** The pauses between two pictures while a song plays, for the record that turns and for a cover that does not. */
+    static final int RECORD=33,COVER=250;
     private final Timer ticker;
+    private long drawn;
+    /** The cover of the song before, until the next one has turned over. */
+    private BufferedImage before;
+    private int hovered;
     private Snapshot current;
     private Channel worker;
     private boolean busy,disposed,failed;
@@ -238,7 +245,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         else if(!busy&&current!=null&&cmd>0&&cmd<4&&current.enabled(cmd))request(Integer.toString(cmd));
     }
     private int command(int x,int y){
-        if(worker==null)return x>=138&&x<=310&&y>=85&&y<=139?5:0;
+        if(worker==null)return x>=LEFT-12&&x<=310&&y>=CONNECT-12&&y<=CONNECT+40?5:0;
         if(x>=278&&y<=42)return 6;
         return current==null?0:action(x,y);
     }
@@ -277,7 +284,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
     static void privacy(boolean locked){
         protectedSession=locked;
         for(MediaCard card:java.util.List.copyOf(live)){
-            card.resetThumb();card.current=null;card.pendingRefresh=card.busy;
+            card.resetThumb();card.current=null;card.before=null;card.pendingRefresh=card.busy;
             card.getAccessibleContext().setAccessibleName(Ui.t("Müzik"));
             card.nextPoll=0;card.ticker.stop();
             if(!locked&&card.worker!=null&&card.isShowing()){card.request("0");card.ticker.start();}
@@ -298,9 +305,12 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             if (!busy && !scrubbing && System.nanoTime()>=nextPoll) request("0");
             boolean rolling=current!=null && current.playing();
             // Display cadence is independent of the media service poll deadline.
-            int interval=rolling&&!Ink.reduced?(Ink.active(this)?16:50):500;
+            int interval=rolling&&!Ink.reduced?(Ink.active(this)?RECORD:COVER):500;
             if(((Timer)e.getSource()).getDelay()!=interval)((Timer)e.getSource()).setDelay(interval);
-            if(rolling)repaint();
+            // The record turns all the time. The line beside it moves less than a point in a second.
+            long now=System.nanoTime();
+            if(rolling&&interval==RECORD&&now-drawn<COVER*1_000_000L)repaint(0,0,LEFT-4,getHeight());
+            else if(rolling){drawn=now;repaint();}
         });
         if (preview) return;
         setFocusable(true);
@@ -348,9 +358,11 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             }
             @Override public void mouseMoved(MouseEvent e) {
                 int k=command(e.getX(),e.getY());
+                if(hovered!=k){hovered=k;repaint();}
                 boolean available=k>=5||current!=null&&current.enabled(k);
                 setCursor(Cursor.getPredefinedCursor(available?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
             }
+            @Override public void mouseExited(MouseEvent e){if(hovered!=0){hovered=0;repaint();}}
             @Override public void mouseClicked(MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount()!=1 || e.isConsumed() || disposed
                         || e.isControlDown() || e.isShiftDown() || barPress) return;
@@ -378,18 +390,20 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         thumb=-1;
     }
     private static boolean sameTimeline(Snapshot earlier, Snapshot updated) {
-        return earlier!=null && updated!=null && updated.enabled(4) && earlier.length()==updated.length()
-                && earlier.generation()==updated.generation() && earlier.title().equals(updated.title()) && earlier.artist().equals(updated.artist());
+        return earlier!=null && updated!=null && updated.enabled(4) && earlier.length()==updated.length() && sameSong(earlier,updated);
+    }
+    private static boolean sameSong(Snapshot earlier, Snapshot updated) {
+        return earlier.generation()==updated.generation() && earlier.title().equals(updated.title()) && earlier.artist().equals(updated.artist());
     }
     static int action(int x,int y) {
         if (x<LEFT-5 || x>LEFT+SPAN+7) return 0;
-        if (y>=70 && y<=99) return 4;
-        if (y<104 || y>149) return 0;
+        if (y>=LINE-12 && y<=LINE+17) return 4;
+        if (y<KEYS-24 || y>KEYS+22) return 0;
         int middle=LEFT+SPAN/2;
         return x<middle-26 ? 1:x<=middle+26 ? 2:3;
     }
-    /** The column of the title, the timeline and the buttons. */
-    static final int LEFT=150,SPAN=152;
+    /** The column of the title, the timeline and the buttons, and how high the line, the keys and the first button are. */
+    static final int LEFT=152,SPAN=148,LINE=78,KEYS=137,CONNECT=112;
     static int fraction(int x) {return (int)Math.round(Math.max(0,Math.min(1,(x-LEFT)/(double)SPAN))*1_000_000);}
     @Override public String getToolTipText(MouseEvent e) {
         if (worker==null) return Ui.t("Windows medya oturumuna bağlan");
@@ -404,7 +418,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         resetThumb();
         setCursor(Cursor.getDefaultCursor());
         if (worker!=null) worker.close();
-        worker=null;busy=false;pendingRefresh=false;current=null;getAccessibleContext().setAccessibleName(Ui.t("Müzik"));repaint();
+        worker=null;busy=false;pendingRefresh=false;current=null;before=null;getAccessibleContext().setAccessibleName(Ui.t("Müzik"));repaint();
     }
     static Snapshot checked(Channel channel,String command,Snapshot expected)throws IOException{
         if(command.equals("0"))return channel.query(command,expected);
@@ -434,6 +448,10 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 try {
                     current=get();
                     updated=System.nanoTime();
+                    if(prior!=null&&current!=null&&!sameSong(prior,current)){
+                        // The next song comes from the right, the one before from the left, and the cover turns over.
+                        before=prior.art;var motion=CardMotion.of(MediaCard.this);motion.happens("song");motion.turn(command.equals("1")?-1:1);
+                    }
                     nextPoll=updated+TimeUnit.MILLISECONDS.toNanos(!command.equals("0")?450:current==null?5500:3000);
                     busy=false;
                     getAccessibleContext().setAccessibleName(current==null?Ui.t("Parça yok"):current.title+" · "+current.artist);
@@ -448,112 +466,107 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         }.execute();
     }
 
-    private static final Color WHITE=CardLook.TEXT,SOFT=CardLook.QUIET;
-    static void label(Graphics2D g,String text,int x,int y,int width,int size,Color color) {
-        g.setColor(color);g.setFont(CardStyle.font(size<15?Font.PLAIN:Font.BOLD,size));
-        FontMetrics metrics=g.getFontMetrics();
-        g.drawString(CardStyle.fit(metrics,text,width),x,y);
+    private static void label(Graphics2D g,CardLook.Role role,Color color,String words,double x,double baseline,int width) {
+        CardLook.text(g,role,color,CardStyle.fit(g.getFontMetrics(role.font),words,width),x,baseline);
     }
     /** What is left in whole seconds, so that it makes the whole song with the time that has been played. */
     static long remaining(long position,long length) {return Math.max(0,length/1000-position/1000)*1000;}
     static String mmss(long ms) {long s=ms/1000;return s/60+":"+(s%60<10?"0":"")+s%60;}
+    private static final Shape SQUARE=new RoundRectangle2D.Double(-56,-56,112,112,28,28);
+    /** A cover that stands still. It is filled and not clipped, so that its corners are smooth. */
+    private void cover(Graphics2D g,BufferedImage art,double open) {
+        var c=(Graphics2D)g.create();c.translate(76,84);c.scale(Math.max(.02,open),1);
+        if (art!=null) {
+            double size=112./Math.min(art.getWidth(),art.getHeight());
+            c.setPaint(new TexturePaint(art,new Rectangle2D.Double(-art.getWidth()*size/2,-art.getHeight()*size/2,art.getWidth()*size,art.getHeight()*size)));
+            c.fill(SQUARE);
+        } else if (catalogPreview) {
+            c.clip(SQUARE);c.translate(-56,-56);ToolWork.landscape(c,112,112);
+        } else {
+            c.setColor(CardLook.RAISED);c.fill(SQUARE);c.setColor(CardLook.DATA);
+            for(int i=0;i<7;i++) {
+                int h=new int[]{20,47,33,62,48,28,14}[i];
+                c.fill(new RoundRectangle2D.Double(-38+12*i,-h/2.,5,h,5,5));
+            }
+        }
+        c.dispose();
+    }
+    /** One of the three keys. A press answers at once, the plate under the pointer comes and goes. */
+    private void key(Graphics2D g,CardMotion motion,Snapshot s,int a) {
+        boolean on=s.enabled(a)&&!busy,down=pressed==a&&on;
+        var k=(Graphics2D)g.create();k.translate(LEFT+SPAN/2.+(a-2)*52,KEYS);
+        double over=down?1:motion.fade("over"+a,hovered==a&&on?1:0);
+        if(over>0){k.setColor(CardLook.alpha(down?CardLook.ACTIVE:CardLook.RAISED,over));k.fill(new Ellipse2D.Double(-20,-20,40,40));}
+        if(down)k.scale(.94,.94);
+        if (a==2) {
+            double playing=motion.fade("playing",s.playing?1:0);
+            k.setColor(CardLook.alpha(CardLook.TEXT,(on?1:.36)*playing));
+            k.fill(new RoundRectangle2D.Double(-8,-10,6,20,3,3));k.fill(new RoundRectangle2D.Double(2,-10,6,20,3,3));
+            k.setColor(CardLook.alpha(CardLook.TEXT,(on?1:.36)*(1-playing)));
+            var sign=new Path2D.Double();sign.moveTo(-7,-11);sign.lineTo(11,0);sign.lineTo(-7,11);sign.closePath();k.fill(sign);
+        } else {
+            if(a==1)k.scale(-1,1);
+            k.setColor(CardLook.alpha(CardLook.TEXT,on?1:.36));
+            var sign=new Path2D.Double();sign.moveTo(-8,-8);sign.lineTo(5,0);sign.lineTo(-8,8);sign.closePath();k.fill(sign);
+            k.fill(new RoundRectangle2D.Double(6,-8,3,16,2,2));
+        }
+        k.dispose();
+    }
     @Override protected void paintComponent(Graphics graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
         try {
-            Cards.quality(g);
+            Cards.quality(g);var motion=CardMotion.of(this).frame(true);
             if(isFocusOwner()){
-                g.setColor(CardStyle.CYAN);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,309,157,60,60);
+                g.setColor(CardLook.ACCENT);g.setStroke(new BasicStroke(2));g.drawRoundRect(5,5,309,157,60,60);
             }
-            Shape old=g.getClip();
-            boolean ink=Ink.active(this);
-            Snapshot shown=current;
-            if(catalogPreview)shown=new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,false,true,null,1);
-            if(ink) {
-                double position=shown==null?0:shown.position;
-                if(!catalogPreview&&shown!=null&&shown.playing){
-                    position+=Math.max(0,(System.nanoTime()-updated)/1_000_000);
-                    if(shown.length>0)position=Math.min(shown.length,position);
-                }
-                var record=(Graphics2D)g.create();record.translate(0,-4);
-                Ink.vinyl(record,shown==null?null:shown.art,Ink.reduced&&!catalogPreview?0:(position+(catalogPreview&&!Ink.reduced?Ink.demoTime(this):0))*Math.PI/7200);record.dispose();
-            } else {
-            g.clip(new RoundRectangle2D.Double(15,23,122,122,26,26));
-            if (current!=null && current.art!=null) {
-                int w=current.art.getWidth(),h=current.art.getHeight(),n=Math.min(w,h);
-                g.drawImage(current.art,15,23,137,145,(w-n)/2,(h-n)/2,(w+n)/2,(h+n)/2,null);
-            } else if(catalogPreview){
-                var cover=(Graphics2D)g.create(15,23,122,122);
-                ToolWork.landscape(cover,122,122);cover.dispose();
-            } else {
-                g.setPaint(new GradientPaint(16,24,new Color(62,66,156),115,146,new Color(159,76,174)));
-                g.fillRect(15,23,122,122);
-                g.setColor(new Color(255,255,255,206));
-                for(int i=0;i<7;i++) {
-                    int h=new int[]{20,47,33,70,48,28,14}[i];
-                    g.fillRoundRect(37+12*i,84-h/2,6,h,6,6);
-                }
-            }
-            g.setClip(old);
-            }
+            Snapshot s=catalogPreview?new Snapshot("Sunlit","Mira West",61000,180000,true,true,true,true,true,true,null,1):current;
+            long passed=s==null||!s.playing||catalogPreview?0:Math.max(0,(System.nanoTime()-updated)/1_000_000);
+            double position=s==null?0:s.length>0?Math.min(s.length,s.position+passed):s.position+passed,share=s==null||s.length<=0?0:position/s.length;
+            // A new cover turns over, and half way it is the next one.
+            double turned=Math.min(1,motion.happened("song")/.7),side=turned*turned*(3-2*turned);
+            var art=side<.5?before:s==null?null:s.art;double open=Math.abs(Math.cos(Math.PI*side));
+            var lead=(Graphics2D)g.create();motion.appear(lead,motion.arrive(0,4),76,84);
+            if(Ink.active(this)){
+                Ink.vinyl(lead,art,Ink.reduced&&!catalogPreview?0:(position+(catalogPreview&&!Ink.reduced?Ink.demoTime(this):0))*Math.PI/7200,open);
+                Ink.arm(lead,motion.travel("arm",Ink.arm(s!=null&&s.playing,share)));
+            }else cover(lead,art,open);
+            lead.dispose();
             if (worker!=null) {
-                g.setColor(SOFT);g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.draw(new Line2D.Double(292,21,300,29));g.draw(new Line2D.Double(292,29,300,21));
+                g.setColor(hovered==6?CardLook.TEXT:CardLook.FAINT);g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Double(291,21,299,29));g.draw(new Line2D.Double(291,29,299,21));
             }
-            if (shown==null) {
-                label(g,Ui.t("Müzik"),LEFT,46,130,20,WHITE);
-                label(g,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),LEFT,71,SPAN+10,14,SOFT);
+            var words=(Graphics2D)g.create();motion.appear(words,motion.arrive(1,4),LEFT,40);motion.turn(words);
+            if (s==null) {
+                label(words,TITLE,CardLook.TEXT,Ui.t("Müzik"),LEFT,31,SPAN-20);
+                label(words,LABEL,CardLook.QUIET,failed?Ui.t("Medya erişimi yok"):worker==null?Ui.t("Windows oynatıcısı"):busy?Ui.t("Bağlanıyor…"):Ui.t("Oynatıcı bekleniyor"),LEFT,51,SPAN);
+                words.dispose();
                 if (worker==null) {
-                    g.setColor(pressed==5?CardStyle.MINT.darker():CardStyle.MINT);g.fillRoundRect(LEFT-2,91,SPAN,37,28,28);
+                    boolean down=pressed==5;var b=(Graphics2D)g.create();b.translate(LEFT+SPAN/2.,CONNECT+18);if(down)b.scale(.97,.97);
+                    b.setColor(CardLook.mix(CardLook.ACCENT,Color.WHITE,down?0:.25*motion.fade("over",hovered==5?1:0)));
+                    b.fill(new RoundRectangle2D.Double(-SPAN/2.,-18,SPAN,36,24,24));
                     String action=Ui.t(failed?"Tekrar dene":"Bağlan");
-                    int free=SPAN-g.getFontMetrics(CardStyle.font(Font.BOLD,15)).stringWidth(action);
-                    label(g,action,LEFT-2+free/2,115,SPAN,15,CardStyle.ON);
-                } else label(g,Ui.t("Oynatıcıda medya başlat."),LEFT,114,SPAN+10,12,SOFT);
+                    CardLook.text(b,LABEL,CardLook.ON_ACCENT,action,-CardLook.width(b,LABEL,action)/2,5);b.dispose();
+                } else label(g,NOTE,CardLook.FAINT,Ui.t("Oynatıcıda medya başlat."),LEFT,148,SPAN);
                 return;
             }
-            Snapshot s=shown;
-            if(catalogPreview)g.translate(0,17);
-            label(g,s.title.isBlank()?Ui.t("Windows medya"):s.title,LEFT,40,130,17,WHITE);
-            label(g,s.artist,LEFT,62,SPAN,13,SOFT);
-            long elapsed=s.playing&&!catalogPreview?Math.max(0,(System.nanoTime()-updated)/1_000_000):0;
-            long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):Math.min(s.length,s.position+elapsed);
-            double progress=s.length==0?0:(double)SPAN*pos/s.length;
-            int height=scrubbing?7:5,top=scrubbing?78:79;
+            label(words,TITLE,CardLook.TEXT,s.title.isBlank()?Ui.t("Windows medya"):s.title,LEFT,31,SPAN-20);
+            if(s.accepted)label(words,LABEL,CardLook.QUIET,s.artist,LEFT,51,SPAN);
+            else label(words,LABEL,CardLook.CAUTION,Ui.t("Komut uygulanamadı"),LEFT,51,SPAN);
+            words.dispose();
             if(s.length>0){
-            if(ink){
-                for(int j=0;j<SPAN/4;j++){
-                    int a=(int)(3+13*Math.abs(Math.sin(1.53*j)*Math.cos(.17*j)));
-                    g.setColor(j*4<progress?new Color(0xff715d):new Color(0x55565a));
-                    g.fillRoundRect(LEFT+4*j,81-a/2,3,a,3,3);
-                }
-            }else{
-            g.setColor(new Color(255,255,255,66));g.fillRoundRect(LEFT,top,SPAN,height,height,height);
-            g.setColor(scrubbing?CardLook.ACCENT:WHITE);g.fill(new RoundRectangle2D.Double(LEFT,top,progress,height,height,height));
+                long pos=thumb>=0?Math.round(s.length*(thumb/1000000.0)):(long)position;
+                // A finger is followed at once. Everything else that moves the mark lets it travel.
+                double goal=SPAN*(double)pos/s.length,way=motion.travel("line",goal),seen=motion.arrive(2,4);
+                double at=Math.max(1,Math.min(SPAN-1,(thumb>=0?goal:way)*seen)),grip=motion.fade("grip",scrubbing||hovered==4&&s.enabled(4)?1:0);
+                g.setColor(CardLook.TRACK);g.fill(new RoundRectangle2D.Double(LEFT,LINE-1.5,SPAN*seen,3,3,3));
+                g.setColor(scrubbing?CardLook.ACCENT:Ink.active(this)?Ink.RED:CardLook.DATA);g.fill(new RoundRectangle2D.Double(LEFT,LINE-1.5,at,3,3,3));
+                double high=7+3*grip;g.setColor(CardLook.TEXT);g.fill(new RoundRectangle2D.Double(LEFT+at-1,LINE-high,2,2*high,2,2));
+                var note=CardLook.alpha(CardLook.FAINT,seen);
+                CardLook.text(g,NOTE,note,mmss(pos),LEFT,LINE+21);CardLook.right(g,NOTE,note,"−"+mmss(remaining(pos,s.length)),LEFT+SPAN,LINE+21);
             }
-            int radius=scrubbing?6:4;
-            g.setColor(scrubbing?CardLook.ACCENT:WHITE);
-            if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(LEFT+progress-radius,81-radius,radius*2+1,radius*2+1));
-                label(g,mmss(pos),LEFT,101,70,12,SOFT);
-                String remaining="−"+mmss(remaining(pos,s.length));
-                int start=LEFT+SPAN-g.getFontMetrics(CardStyle.font(Font.PLAIN,12)).stringWidth(remaining);
-                label(g,remaining,start,101,80,12,SOFT);
-            }
-            if(catalogPreview)return;
-            for (int a=1;a<=3;a++) {
-                int x=LEFT+SPAN/2+(a-2)*52;
-                if(pressed==a&&s.enabled(a)){g.setColor(CardLook.ACTIVE);g.fillOval(x-23,103,46,46);}
-                g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
-                if(a==2 && s.enabled(a) && !busy){
-                    g.setColor(ink?new Color(0xff715d):CardStyle.FG);g.fillOval(x-20,106,40,40);g.setColor(Ink.black);
-                }
-                if (a==2 && s.playing) {
-                    g.fillRoundRect(x-9,115,6,22,4,4);g.fillRoundRect(x+3,115,6,22,4,4);
-                } else {
-                    int d=a==1?-1:1;
-                    g.fillPolygon(new int[]{x-7*d,x-7*d,x+9*d},new int[]{116,136,126},3);
-                    if (a!=2) g.fillRoundRect(x+10*d-2,116,4,20,3,3);
-                }
-            }
-            if (!s.accepted) label(g,Ui.t("Komut uygulanamadı"),LEFT,159,SPAN,12,CardLook.CAUTION);
+            var keys=(Graphics2D)g.create();motion.appear(keys,motion.arrive(3,4),LEFT+SPAN/2.,KEYS);
+            for (int a=1;a<=3;a++) key(keys,motion,s,a);
+            keys.dispose();
         } finally {g.dispose();}
     }
 }

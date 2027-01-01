@@ -138,10 +138,15 @@ public final class DesktopSmoke {
                 @Override public void setBounds(int x,int y,int width,int height){asked.add(new Rectangle(x,y,width,height));super.setBounds(x,y,width,height);}
             };
             made[0].setVisible(true);
+            var face=(JComponent)made[0].getContentPane();face.paint(new java.awt.image.BufferedImage(1,1,java.awt.image.BufferedImage.TYPE_INT_ARGB).createGraphics());
+            check(CardMotion.of(face).running()||Ink.reduced,"The notice is simply there");
         });
         var small=arrived(made[0],asked);
+        // It comes once. The news below do not bring it a second time.
+        until(()->!CardMotion.of((JComponent)made[0].getContentPane()).running(),()->"The notice never comes to rest");
         step(()->{asked.clear();made[0].list(ReleaseNews.included());check(app.updateIdle(),"The notice holds back an update");});
         var large=arrived(made[0],asked);
+        step(()->check(!CardMotion.of((JComponent)made[0].getContentPane()).running(),"The news bring the notice a second time"));
         for(var place:asked)check(screen.contains(place),"Update notice off the screen at "+place);
         check(screen.contains(small)&&large.height>small.height&&large.y+large.height==small.y+small.height&&large.x==small.x,"Update notice from "+small+" to "+large);
         step(made[0]::close);

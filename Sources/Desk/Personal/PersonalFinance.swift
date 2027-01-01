@@ -157,8 +157,6 @@ struct FinanceDates {
 /// as a picture. The detailed chart is a card of its own.
 struct PersonalPrice: View {
     @ObservedObject var tile: Tile
-    @State private var phase = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         MarketCard(tile: tile) {
@@ -167,15 +165,6 @@ struct PersonalPrice: View {
             } else if let quote = tile.personalData(PersonalStock.self, "pQuote") {
                 face(quote)
             }
-        }
-        .onChange(of: tile.options["pQuote"]) { old, new in
-            // Fetching the same quote again must not look like a trade.
-            guard let old, let new,
-                  let a = try? JSONDecoder().decode(PersonalStock.self, from: Data(old.utf8)),
-                  let b = try? JSONDecoder().decode(PersonalStock.self, from: Data(new.utf8)),
-                  a.code == b.code, a.unit == b.unit, a.price != b.price || a.samples != b.samples else { return }
-            guard !tile.isPreview, !tile.motionPaused, !reduced, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
-            withAnimation(.easeInOut(duration: 0.2)) { phase = phase == 0 ? 1 : 0 }
         }
     }
 
@@ -186,30 +175,46 @@ struct PersonalPrice: View {
     }
 
     private func face(_ model: PersonalStock) -> some View {
-        let known = model.changeUnavailable != true, percent = MoneyText.shown(model.percent), tone = FinanceTone(percent: known ? percent : 0)
-        let steps = Self.steps(model.price, unit: model.unit), exact = MoneyText.exact(model.price) + " " + model.unit
-        let reference = known ? orbitText("önceki kapanışa göre", "vs. previous close") : orbitText("önceki kapanış yok", "no previous close")
-        return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: model.code).workType(15, WorkInk.white, .semibold, minimum: 1).truncationMode(.middle).frame(height: 20).help(model.code)
-                HStack(alignment: .top, spacing: 8) {
-                    MoneyFigure(steps: steps, size: 34).frame(maxWidth: .infinity, alignment: .leading).frame(height: 42).help(exact)
-                    VStack(alignment: .trailing, spacing: 1) {
-                        HStack(spacing: 4) {
-                            if known {
-                                Image(systemName: tone.symbol).font(.system(size: 13, weight: .bold))
-                                Text(verbatim: MoneyText.change(percent)).font(.system(size: 17, weight: .semibold)).monospacedDigit().lineLimit(1).workReading(percent)
-                            }
-                        }.foregroundStyle(tone.ink).frame(height: 22)
-                        Text(verbatim: reference).workType(11, WorkInk.gray, minimum: 1)
-                    }.fixedSize(horizontal: true, vertical: false)
-                }
+        let known = model.changeUnavailable != true, tone = FinanceTone(percent: known ? MoneyText.shown(model.percent) : 0)
+        return Arriving(ready: true) { run in
+            VStack(spacing: 4) {
+                words(model, known, tone, run)
+                GeometryReader { area in
+                    MarketTrace(plot: MarketPlot(line(model, area.size), size: area.size), color: tone.ink, run: run)
+                }.padding(.bottom, 12).allowsHitTesting(false).accessibilityHidden(true)
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel(model.code)
-            .accessibilityValue(exact + ", " + (known ? MoneyText.spoken(model.percent, day: false) : reference))
-            FinanceTrace(samples: model.samples, tone: tone, phase: phase, continuous: tile.isPreview && model.timeline == nil, timeline: model.timeline)
-                .frame(height: 44).padding(.top, 4).allowsHitTesting(false)
         }
+    }
+    private func words(_ model: PersonalStock, _ known: Bool, _ tone: FinanceTone, _ run: Double) -> some View {
+        let exact = MoneyText.exact(model.price) + " " + model.unit
+        let reference = known ? orbitText("önceki kapanışa göre", "vs. previous close") : orbitText("önceki kapanış yok", "no previous close")
+        return VStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Text(verbatim: model.code).cardText(.label, WorkInk.gray, minimum: 1).truncationMode(.middle).help(model.code)
+                Spacer(minLength: 0)
+                Text(verbatim: reference).cardText(.note, WorkInk.gray, minimum: 1).fixedSize()
+            }.frame(height: 16)
+            HStack(alignment: .bottom, spacing: 12) {
+                MoneyNumber(value: model.price, steps: Self.steps(model.price, unit: model.unit), run: run)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44, alignment: .bottom).help(exact)
+                if known { change(model.percent, tone) }
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(model.code)
+        .accessibilityValue(exact + ", " + (known ? MoneyText.spoken(model.percent, day: false) : reference))
+    }
+    /// Stands on the line of the price.
+    private func change(_ percent: Double, _ tone: FinanceTone) -> some View {
+        let text = MoneyText.change(percent)
+        return HStack(spacing: 4) {
+            Image(systemName: tone.symbol).font(.system(size: 12, weight: .semibold))
+            Text(verbatim: text).cardText(.title, tone.ink, minimum: 1).workReading(text)
+        }.foregroundStyle(tone.ink).fixedSize().frame(height: 20).padding(.bottom, 2)
+    }
+    /// The line begins at the edge of the text and the dot of now ends at the other one.
+    private func line(_ model: PersonalStock, _ size: CGSize) -> [[CGPoint]] {
+        FinanceTrace.runs(model.samples, in: CGRect(x: 1, y: 4, width: max(0, size.width - 5), height: max(0, size.height - 8)),
+                          timeline: model.timeline, continuous: tile.isPreview && model.timeline == nil)
     }
 }
 
@@ -238,27 +243,44 @@ struct PersonalCurrency:View {
     /// The first currency is the answer, the other two stand below it.
     private func display(_ rates: [String:Double]) -> some View {
         let quotes = Self.conversions(rates, base: base)
-        return HStack(alignment: .top, spacing: 16) {
-            MoneyBase(code: base, fixed: tile.isPreview) { tile.options["pBase"] = $0 }
-            VStack(spacing: 0) {
-                ForEach(quotes.indices, id: \.self) { index in
-                    let quote = quotes[index]
-                    row(quote.0, quote.1, first: index == 0)
-                    if index == 0 { Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 5).padding(.bottom, 6).accessibilityHidden(true) }
+        return Arriving(ready: true) { run in
+            HStack(alignment: .top, spacing: 16) {
+                MoneyBase(code: base, fixed: tile.isPreview) { tile.options["pBase"] = $0 }
+                VStack(spacing: 0) {
+                    ForEach(quotes.indices, id: \.self) { index in
+                        let quote = quotes[index]
+                        row(quote.0, quote.1, first: index == 0, run).modifier(RateArrival(here: run > 0, wait: CardLook.wave(index, of: quotes.count)))
+                        if index == 0 { Rectangle().fill(WorkInk.track).frame(height: 1).padding(.vertical, 8).accessibilityHidden(true) }
+                    }
                 }
             }
         }
     }
-    private func row(_ code: String, _ rate: Double, first: Bool) -> some View {
+    /// Another base currency keeps the rows, so the digits roll on to the new rate.
+    private func row(_ code: String, _ rate: Double, first: Bool, _ run: Double) -> some View {
         let value = MoneyText.rate(rate)
-        return HStack(spacing: 6) {
+        return HStack(spacing: 8) {
             PersonalFlag(code: code)
-            Text(verbatim: code).workType(first ? 15 : 14, first ? WorkInk.white : WorkInk.gray, first ? .semibold : .medium, minimum: 1).fixedSize()
-            Text(verbatim: value).clockType(first ? 34 : 18, WorkInk.white, first ? .semibold : .medium, minimum: 0.83)
-                .workReading(value).id(base + ":" + code).frame(maxWidth: .infinity, alignment: .trailing)
+            Text(verbatim: code).cardText(first ? .title : .label, first ? WorkInk.white : WorkInk.gray, minimum: 1).fixedSize()
+            Spacer(minLength: 0)
+            if first {
+                CardNumber(run: run, value: rate, role: .figure, color: WorkInk.white) { MoneyText.counted(value, $0 / rate) }
+            } else {
+                Text(verbatim: value).cardText(.title, WorkInk.white, minimum: 1).workReading(value)
+            }
         }
-        .frame(height: first ? 44 : 26).help(MoneyPair.name(code))
+        .frame(height: first ? 32 : 26).help(MoneyPair.name(code))
         .accessibilityElement(children: .ignore).accessibilityLabel(code).accessibilityValue(value)
+    }
+}
+
+/// The rates come one after the other, once.
+private struct RateArrival: ViewModifier {
+    let here: Bool
+    let wait: Double
+    @Environment(\.workStill) private var still
+    func body(content: Content) -> some View {
+        content.opacity(here ? 1 : 0).offset(y: here ? 0 : 6).animation(CardLook.motion(.arrive, reduced: still)?.delay(wait), value: here)
     }
 }
 
@@ -272,6 +294,10 @@ private struct MoneyBase: View {
     @State private var over = false
     @FocusState private var focused: Bool
     @State private var ring = false
+    /// The currency on the other side of the coin, and how often the coin turned over.
+    @State private var former: String?
+    @State private var turns = 0
+    @Environment(\.workStill) private var still
 
     var body: some View {
         if fixed { picture.accessibilityElement(children: .ignore).accessibilityLabel("1 " + code) } else {
@@ -279,8 +305,8 @@ private struct MoneyBase: View {
                 WorkCommandList(commands: PersonalCurrency.currencies.map { item in
                     WorkCommand(MoneyPair.entry(item), checked: item == code) { choose(item) }
                 })
-            } label: { Color.clear.frame(width: 72, height: 104).contentShape(Rectangle()) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 72, height: 104)
+            } label: { Color.clear.frame(width: 64, height: 104).contentShape(Rectangle()) }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 64, height: 104)
                 .focused($focused).keyboardMark($ring, focused: focused)
                 .overlay { picture.allowsHitTesting(false).accessibilityHidden(true) }
                 .widgetInput().onHover { over = $0 }
@@ -289,15 +315,36 @@ private struct MoneyBase: View {
         }
     }
     private var picture: some View {
-        VStack(spacing: 6) {
-            FinanceCoin(code: code).frame(width: 64, height: 64)
+        VStack(spacing: 8) {
+            TurningCoin(code: code, former: former ?? code, turn: Double(turns), goal: Double(turns)).frame(width: 64, height: 64)
             HStack(spacing: 4) {
-                Text(verbatim: "1 " + code).workType(15, WorkInk.white, .semibold, minimum: 1)
+                Text(verbatim: "1 " + code).cardText(.label, WorkInk.white, minimum: 1).workReading(code, numeric: false)
                 if !fixed { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
             }
-            .frame(width: 72, height: 24).background(over ? WorkInk.track : .clear, in: Capsule())
+            .frame(width: 64, height: 24).background(over ? WorkInk.track : .clear, in: Capsule())
             .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
-        }.padding(.top, 4).frame(width: 72, height: 104, alignment: .top)
+            .animation(CardLook.motion(.press, reduced: still), value: over)
+        }.padding(.top, 2).frame(width: 64, height: 104, alignment: .top)
+            .onChange(of: code) { old, _ in
+                former = old
+                withAnimation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: still)) { turns += 1 }
+            }
+    }
+}
+
+/// Another base currency stands on the back of the coin, so the coin turns over.
+private struct TurningCoin: View, Animatable {
+    let code: String, former: String
+    /// Grows by one with every turn. `goal` is where it ends.
+    var turn: Double
+    let goal: Double
+    var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+    var body: some View {
+        let left = goal - turn
+        FinanceCoin(code: left > 0.5 ? former : code).scaleEffect(x: CGFloat(max(0.04, abs(cos(left * .pi)))), y: 1)
     }
 }
 

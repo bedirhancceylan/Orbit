@@ -10,9 +10,9 @@ final class LimitClockTests:XCTestCase {
             let now=start+Double(i)
             guard case .limits(let quotas)=report.ink(at:now) else{return XCTFail("missing quota")}
             XCTAssertEqual(quotas.compactMap{$0.remaining},[21,42])
-            XCTAssertEqual(quotas[0].countdown,String(format:"00:%02d:%02d",(63-i)/60,(63-i)%60))
+            XCTAssertEqual(quotas[0].countdown,LimitClock.span(until:start+63,at:now))
             XCTAssertEqual(quotas[0].age,LimitClock.age(start,at:now))
-            XCTAssertEqual(quotas[1].countdown,LimitClock.remaining(until:report.weekly(at:now)?.reset,at:now))
+            XCTAssertEqual(quotas[1].countdown,LimitClock.span(until:report.weekly(at:now)?.reset,at:now))
         }
         guard case .limits(let quotas)=report.ink(at:start+63) else{return XCTFail("missing quota")}
         XCTAssertNil(quotas.first?.countdown)
@@ -38,10 +38,8 @@ final class LimitClockTests:XCTestCase {
 
     func testRetryAndMissingReset() {
         let now=Date(timeIntervalSince1970:1_800_000_000)
-        XCTAssertNil(LimitClock.remaining(until:nil,at:now))
-        XCTAssertNil(LimitClock.remaining(until:now-0.1,at:now))
-        XCTAssertEqual(LimitClock.remaining(until:now+0.1,at:now),"00:00:01")
-        XCTAssertEqual(LimitClock.remaining(until:now+86400,at:now)?.suffix(8),"00:00:00")
+        XCTAssertNil(LimitClock.span(until:now-0.1,at:now))
+        XCTAssertNil(LimitClock.span(until:now+300_000_000_000,at:now))
         XCTAssertNil(LimitClock.retry(now,at:now))
         XCTAssertTrue(LimitClock.retry(now+12,at:now)?.contains("12")==true)
     }

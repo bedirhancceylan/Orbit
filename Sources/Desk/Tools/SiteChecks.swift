@@ -77,11 +77,15 @@ struct SiteAnswer: Equatable {
         return time + " · " + word + (sample.code.map { orbitText(" · kod \($0)", " · code \($0)") } ?? "")
     }
 
-    /// 120 ms, from one second on 1,2 sn.
-    static func duration(_ milliseconds: Int) -> String {
-        if milliseconds < 1000 { return "\(milliseconds) ms" }
+    /// 120 ms, from one second on 1,2 sn. The number and its unit apart, for the largest text of the card.
+    static func figure(_ milliseconds: Int) -> (value: Double, digits: Int, unit: String) {
+        if milliseconds < 1000 { return (Double(milliseconds), 0, "ms") }
         let seconds = (Double(milliseconds) / 100).rounded() / 10
-        return OrbitFormat.current.number(seconds, digits: seconds == seconds.rounded() ? 0 : 1) + orbitText(" sn", " s")
+        return (seconds, seconds == seconds.rounded() ? 0 : 1, orbitText("sn", "s"))
+    }
+    static func duration(_ milliseconds: Int) -> String {
+        let parts = figure(milliseconds)
+        return OrbitFormat.current.number(parts.value, digits: parts.digits) + " " + parts.unit
     }
 }
 
@@ -91,7 +95,29 @@ struct SiteChecks {
     static let periods = [1, 5, 15]
     static let barWidth: CGFloat = 9
     /// The first bar starts at the left edge, the last one ends at the right edge.
-    static let gap = (288 - barWidth * CGFloat(slots)) / CGFloat(slots - 1)
+    static let gap = (WidgetSize.width - 2 * CardLook.inset - barWidth * CGFloat(slots)) / CGFloat(slots - 1)
+    /// The height of the chart.
+    static let room: CGFloat = 98
+
+    /// One interval of the chart. A check keeps its name on its way to the left, and so does a gap beside it.
+    struct Place: Identifiable {
+        enum Name: Hashable { case check(Date), after(Date, Int), before(Int) }
+        let id: Name
+        let slot: Int
+        let sample: DevSiteHistory.Sample?
+    }
+    var places: [Place] {
+        let first = samples.firstIndex { $0 != nil } ?? samples.count
+        var last: (date: Date, slot: Int)?
+        return samples.indices.map { (slot: Int) -> Place in
+            if let sample = samples[slot] {
+                last = (sample.date, slot)
+                return Place(id: .check(sample.date), slot: slot, sample: sample)
+            }
+            guard let check = last else { return Place(id: .before(first - slot), slot: slot, sample: nil) }
+            return Place(id: .after(check.date, slot - check.slot), slot: slot, sample: nil)
+        }
+    }
 
     let samples: [DevSiteHistory.Sample?]
     private let good: [Int]
@@ -107,6 +133,11 @@ struct SiteChecks {
     private var answers: [SiteAnswer] { samples.compactMap { $0.map(SiteAnswer.init) }.filter { $0.tone != .unchecked } }
     var count: Int { answers.count }
     var failed: Int { answers.filter { $0.tone == .bad }.count }
+    /// The site answers again after a check that failed.
+    var recovered: Bool {
+        guard let newest = samples.last ?? nil, SiteAnswer(newest).tone == .good else { return false }
+        return answers.dropLast().last?.tone == .bad
+    }
 
     /// The usual time, from three answers on.
     var usual: Int? { good.count < 3 ? nil : Self.median(good) }
@@ -122,7 +153,7 @@ struct SiteChecks {
         guard let largest = values.max(), let middle = median(values) else { return 50 }
         return max(50, 1.1 * min(Double(largest), 4 * Double(middle)))
     }
-    func height(_ milliseconds: Int) -> CGFloat { CGFloat(8 + 90 * min(1, Double(milliseconds) / ceiling)) }
+    func height(_ milliseconds: Int) -> CGFloat { 8 + (Self.room - 8) * CGFloat(min(1, Double(milliseconds) / ceiling)) }
 
     /// The bar under the pointer.
     static func slot(at x: CGFloat) -> Int { min(slots - 1, max(0, Int(x / (barWidth + gap)))) }

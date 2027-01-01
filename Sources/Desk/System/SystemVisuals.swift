@@ -4,21 +4,21 @@ struct SystemPalette {
     let light: Bool
     init(_ scheme: ColorScheme) { light = scheme == .light }
     private func color(_ dark: Int, _ lightMode: Int) -> Color { InkColor.hex(light ? lightMode : dark) }
-    var text: Color { color(CardLook.text, 0x151920) }
-    var sub: Color { color(CardLook.quiet, 0x505969) }
-    var plate: Color { color(CardLook.track, 0xE4E9F1) }
-    var line: Color { color(CardLook.active, 0xCDD5DF) }
-    var mint: Color { color(CardLook.accent, 0x096B58) }
+    var text: Color { color(CardLook.text, CardLook.Light.text) }
+    var sub: Color { color(CardLook.quiet, CardLook.Light.quiet) }
+    var plate: Color { color(CardLook.track, CardLook.Light.track) }
+    var line: Color { color(CardLook.active, CardLook.Light.active) }
+    var mint: Color { color(CardLook.accent, CardLook.Light.accent) }
     var aqua: Color { mint }
     /// A measure that is neither good nor bad.
-    var lilac: Color { color(0xC9CCD2, 0x505969) }
-    var warm: Color { color(CardLook.caution, 0x974800) }
-    var critical: Color { color(CardLook.critical, 0xBE1E1E) }
-    var faint: Color { color(CardLook.faint, 0x5F6878) }
+    var lilac: Color { color(0xC9CCD2, CardLook.Light.quiet) }
+    var warm: Color { color(CardLook.caution, CardLook.Light.caution) }
+    var critical: Color { color(CardLook.critical, CardLook.Light.critical) }
+    var faint: Color { color(CardLook.faint, CardLook.Light.faint) }
     /// A line that only shows its shape.
     var trace: Color { color(0x8F939B, 0x6B7484) }
-    var onMint: Color { color(CardLook.onAccent, 0xFFFFFF) }
-    var background: Color { color(CardLook.ground, 0xF8F9FC) }
+    var onMint: Color { color(CardLook.onAccent, CardLook.Light.onAccent) }
+    var background: Color { color(CardLook.ground, CardLook.Light.ground) }
     /// A battery follows the words that its card shows.
     func charge(_ mood: BatteryMood) -> Color { mood == .calm ? mint : mood == .low ? warm : critical }
     /// A part of the Mac that is nearly full is amber, everything else is neutral.
@@ -201,9 +201,6 @@ struct SystemSegments: View {
     @Binding private var selection: Int
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
-    init(left: String, right: String, second: Binding<Bool>) {
-        self.init([left, right], selection: Binding(get: { second.wrappedValue ? 1 : 0 }, set: { second.wrappedValue = $0 == 1 }))
-    }
     init(_ labels: [String], selection: Binding<Int>) {
         self.labels = labels
         _selection = selection
@@ -265,95 +262,5 @@ struct SystemPages: View {
                 }
             }
         }
-    }
-}
-
-struct SystemHistory: View {
-    let timeline: SensorTimeline
-    let key: String
-    let tint: Color
-    var scale = 1.0
-    var centered = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    var body: some View {
-        let edge = timeline.edge(for: key)
-        SystemTrace(timeline: timeline, key: key, tint: tint, scale: scale, centered: centered,
-                    edge: edge, time: edge.now)
-            .animation(reduced || edge.previous == nil ? nil : .brief(0.18), value: edge.now)
-    }
-}
-
-private struct SystemTrace: View, Animatable {
-    private struct Sample {
-        let time: TimeInterval
-        let ratio: Double
-    }
-    private let runs: [[Sample]]?
-    private let window: TimeInterval
-    let tint: Color
-    let centered: Bool
-    let edge: ReadingEdge
-    var time: TimeInterval
-
-    init(timeline: SensorTimeline, key: String, tint: Color, scale: Double, centered: Bool,
-         edge: ReadingEdge, time: TimeInterval) {
-        window = timeline.window
-        self.tint = tint
-        self.centered = centered
-        self.edge = edge
-        self.time = time
-        // Resolve the sensor key and normalize once per observation. An absent
-        // key still draws the baseline, unlike an empty or invalid timeline.
-        guard !timeline.points.isEmpty, window > 0, scale > 0 else { runs = nil; return }
-        runs = timeline.runs(key).map { run in
-            run.compactMap { point in
-                guard let value = point.values[key] else { return nil }
-                return Sample(time: point.time, ratio: min(1, max(centered ? -1 : 0, value / scale)))
-            }
-        }
-    }
-
-    @Environment(\.colorScheme) private var scheme
-    var animatableData: Double {
-        get { time }
-        set { time = newValue }
-    }
-    var body: some View {
-        Canvas { ctx, size in
-            guard let runs else { return }
-            let now = edge.time(at: time)
-            let rect = CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 3)
-            let zero = centered ? rect.midY : rect.maxY
-            var baseline = Path()
-            baseline.move(to: .init(x: rect.minX, y: zero))
-            baseline.addLine(to: .init(x: rect.maxX, y: zero))
-            ctx.stroke(baseline, with: .color(SystemPalette(scheme).line), lineWidth: 1)
-            for run in runs {
-                var points = run.map { point in
-                    let x = rect.maxX - rect.width * max(0, now - point.time) / window
-                    return CGPoint(x: x, y: zero - rect.height * point.ratio / (centered ? 2 : 1))
-                }
-                if now < edge.now, run.last?.time == edge.now, points.count > 1 {
-                    let i = points.count - 1
-                    points[i].y = edge.reveal(points[i].y, from: points[i - 1].y, at: now)
-                }
-                guard let first = points.first, let end = points.last else { continue }
-                var path = Path()
-                path.move(to: first)
-                for point in points.dropFirst() { path.addLine(to: point) }
-                var fill = path
-                fill.addLine(to: .init(x: end.x, y: zero))
-                fill.addLine(to: .init(x: first.x, y: zero))
-                fill.closeSubpath()
-                ctx.fill(fill, with: .linearGradient(.init(colors: [tint.opacity(0.24), tint.opacity(0.01)]),
-                                                     startPoint: .zero, endPoint: .init(x: 0, y: rect.maxY)))
-                ctx.stroke(path, with: .color(tint), style: .init(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
-                if end.x == rect.maxX || points.count == 1 {
-                    ctx.fill(Path(ellipseIn: .init(x: end.x - 2.7, y: end.y - 2.7, width: 5.4, height: 5.4)),
-                             with: .color(tint))
-                }
-            }
-        }.accessibilityHidden(true)
     }
 }

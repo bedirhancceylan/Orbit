@@ -172,26 +172,27 @@ extension SourceIssue {
 
 // MARK: Shared pieces
 
-/// A main value. A long one first becomes 28 points high, then it gives up its
-/// decimals and at last it is written short. The exact one is in the help.
-struct MoneyFigure: View {
+/// The number of a money card with its quiet unit. It counts up once while the card arrives, later only the digits that
+/// differ roll on. A long one first becomes smaller, then it gives up its decimals and at last it is written short. The
+/// exact one is in the help.
+struct MoneyNumber: View {
+    let value: Double
     let steps: MoneyText.Steps
-    var size: CGFloat = 40
+    var unit = ""
+    /// Where the arrival of the card stands.
+    var run = 1.0
     var color = WorkInk.white
-    var unit: String?
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            line(steps.full, size)
-            line(steps.full, 34)
-            line(steps.full, 28)
-            line(steps.whole, 28)
-            line(steps.short, 28, minimum: 0.7)
+            number(steps.full, .hero)
+            number(steps.full, .figure)
+            number(steps.whole, .figure)
+            number(steps.short, .figure)
         }
     }
-    private func line(_ text: String, _ size: CGFloat, minimum: CGFloat = 1) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(verbatim: text).clockType(size, color, .semibold, minimum: minimum).workReading(text)
-            if let unit { Text(verbatim: unit).workType(17, WorkInk.gray, .medium, minimum: 1) }
+    private func number(_ text: String, _ role: CardLook.Role) -> CardNumber {
+        CardNumber(run: run, value: value, unit: unit, role: role, color: color, quiet: WorkInk.gray) { shown in
+            MoneyText.counted(text, value == 0 ? 1 : shown / value)
         }
     }
 }
@@ -208,6 +209,7 @@ struct MoneyChoice: View {
     @FocusState private var focused: Bool
     /// The mark for the keyboard. A click takes the focus too, but needs no mark.
     @State private var ring = false
+    @Environment(\.workStill) private var still
 
     init(_ title: String, code: String, name: String = "", width: CGFloat = 84, _ commands: [WorkCommand]) {
         self.title = title
@@ -228,6 +230,7 @@ struct MoneyChoice: View {
                 }
                 .frame(width: width, height: WidgetSize.buttonHeight).background(over ? WorkInk.track : WorkInk.plate, in: Capsule())
                 .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
+                .animation(CardLook.motion(.press, reduced: still), value: over)
                 .allowsHitTesting(false).accessibilityHidden(true)
             }
             .widgetInput().onHover { over = $0 }
@@ -256,7 +259,7 @@ struct MoneyFooter: View {
         }.help(note.help).accessibilityElement(children: .combine)
     }
     private func text(_ text: String, _ caution: Bool) -> some View {
-        Text(verbatim: text).workType(11, caution ? WorkInk.gold : WorkInk.gray, minimum: 1).monospacedDigit()
+        Text(verbatim: text).cardText(.note, caution ? WorkInk.gold : WorkInk.gray, minimum: 1)
     }
 }
 

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Now, the next twelve hours and the next days, in three bands.
 struct WeatherFace: View {
+    nonisolated static let width: CGFloat = 280
     let reading: Reading
     let place: ForecastPlace
     let now: Date
@@ -11,27 +12,36 @@ struct WeatherFace: View {
     var preview = false
     /// Kept for pictures of a chosen hour.
     var chosen: Int?
+    @State private var visible = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.workStill) private var still
 
     private var today: Date? { PlaceDay.today(now, in: reading.zone) }
     private var first: Date? { reading.outlook.first?.day }
     private var fresh: Bool { PlaceDay.fresh(first, today: today) }
 
     var body: some View {
+        Arriving(ready: true) { run in bands(run) }
+            .frame(width: Self.width, alignment: .leading)
+            .background { if live { MeterVisibility(visible: $visible) } }
+    }
+    private func bands(_ run: Double) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            current.frame(height: 60)
+            current(run).frame(height: 56)
             if reading.forecastHours.isEmpty {
                 // Without hours the days take their place, as many as came.
                 VStack(spacing: 0) {
                     ForEach(reading.outlook.indices.prefix(7), id: \.self) { row($0).frame(height: 23) }
                 }.padding(.top, 2)
             } else {
-                HourTrack(hours: hours, start: old ? reading.observedHour : nil, preview: preview, pinned: chosen).padding(.top, 4)
+                HourTrack(hours: hours, start: old ? reading.observedHour : nil, preview: preview, run: run, pinned: chosen).padding(.top, 4)
                 Rectangle().fill(WorkInk.track).frame(height: 1).padding(.top, 8)
-                HStack(alignment: .top, spacing: 9) {
-                    ForEach(reading.outlook.indices.prefix(3), id: \.self) { column($0).frame(width: 90, alignment: .leading) }
-                }.padding(.top, 5)
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(reading.outlook.indices.prefix(3), id: \.self) { column($0).frame(width: 88, alignment: .leading) }
+                }.padding(.top, 7)
             }
-        }.frame(width: 288, alignment: .leading)
+        }
     }
 
     /// The measured temperature and the twelve hours after it.
@@ -40,26 +50,28 @@ struct WeatherFace: View {
     }
     private var night: Bool { !preview && ClockSun(now).elevation(place.latitude, place.longitude) < -0.833 }
 
-    private var current: some View {
-        let degrees = PlaceText.degrees(reading.celsius), sky = ForecastLabels.sky(reading.weatherCode)
-        let feels = PlaceText.degrees(reading.feels)
-        return HStack(spacing: 8) {
-            Text(verbatim: degrees).clockType(56, WorkInk.white, minimum: 0.5).workReading(degrees)
-                .frame(width: 112, alignment: .leading).help(reading.display().headline)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    SkyIcon(code: reading.weatherCode, night: night).frame(width: 26, height: 22)
-                    Text(verbatim: sky).workType(15, WorkInk.white, .semibold, minimum: 0.85)
-                }.frame(height: 22)
-                Text(verbatim: orbitText("Hissedilen ", "Feels like ") + feels).workType(13, WorkInk.gray, minimum: 0.9).monospacedDigit().frame(height: 17)
+    /// The number, the sky as a picture and its words, in the same places as on the hourly card.
+    private func current(_ run: Double) -> some View {
+        let sky = ForecastLabels.sky(reading.weatherCode), known = reading.weatherCode != nil
+        return HStack(spacing: 0) {
+            Group {
+                if let celsius = reading.celsius {
+                    CardNumber(run: run, value: celsius, color: WorkInk.white) { PlaceText.degrees($0) }.padding(.leading, -2)
+                } else {
+                    Text(verbatim: "–").cardText(.hero, WorkInk.gray)
+                }
+            }.frame(width: 102, alignment: .leading).help(reading.display().headline)
+            SkyPicture(scene: SkyScene(reading.weatherCode ?? 3, night: night, light: scheme == .light), paused: !visible || still).opacity(known ? 1 : 0)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: sky).cardText(.title, WorkInk.white, minimum: 0.7).frame(height: 20)
+                if reading.feels != nil {
+                    Text(verbatim: orbitText("Hissedilen ", "Feels like ") + PlaceText.degrees(reading.feels)).cardText(.label, WorkInk.gray).frame(height: 17)
+                }
                 // The range belongs to the first day. After midnight in the city that is yesterday.
                 if fresh, let day = reading.outlook.first {
-                    HStack(spacing: 12) {
-                        extreme("arrow.down", day.low)
-                        extreme("arrow.up", day.high)
-                    }.frame(height: 17)
+                    Text(verbatim: String(PlaceText.degrees(day.low).dropLast()) + " – " + PlaceText.degrees(day.high)).cardText(.label, WorkInk.gray).frame(height: 17)
                 }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.leading, 12).frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reading.display().headline + ", " + sky)
@@ -70,12 +82,6 @@ struct WeatherFace: View {
         guard fresh, let day = reading.outlook.first else { return feels }
         return feels + ", " + Self.range(day)
     }
-    private func extreme(_ symbol: String, _ value: Double) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray)
-            Text(verbatim: PlaceText.degrees(value)).workType(13, WorkInk.gray, .semibold).monospacedDigit()
-        }
-    }
 
     // MARK: Days
 
@@ -84,33 +90,30 @@ struct WeatherFace: View {
     private func column(_ index: Int) -> some View {
         let day = reading.outlook[index]
         return VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: name(index)).workType(12, WorkInk.gray, minimum: 0.92).frame(height: 16)
+            Text(verbatim: name(index)).cardText(.note, WorkInk.gray, minimum: 0.92).frame(height: 16)
             HStack(spacing: 6) {
-                Text(verbatim: PlaceText.degrees(day.high)).foregroundStyle(WorkInk.white).fontWeight(.semibold)
-                Text(verbatim: PlaceText.degrees(day.low)).foregroundStyle(WorkInk.gray).fontWeight(.medium)
-            }.font(.system(size: 15)).monospacedDigit().lineLimit(1).frame(height: 20)
+                Text(verbatim: PlaceText.degrees(day.high)).cardText(.title, WorkInk.white)
+                Text(verbatim: PlaceText.degrees(day.low)).cardText(.label, WorkInk.gray)
+            }.frame(height: 20)
             rain(day.rain).frame(height: 16)
         }.accessibilityElement(children: .ignore).accessibilityLabel(name(index)).accessibilityValue(Self.spoken(day))
     }
     private func row(_ index: Int) -> some View {
         let day = reading.outlook[index]
         return HStack(spacing: 0) {
-            Text(verbatim: name(index)).workType(13, WorkInk.white).frame(width: 102, alignment: .leading)
+            Text(verbatim: name(index)).cardText(.label, WorkInk.white).frame(width: 102, alignment: .leading)
             rain(day.rain).frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
-                Text(verbatim: PlaceText.degrees(day.low)).workType(13, WorkInk.gray)
-                Text(verbatim: PlaceText.degrees(day.high)).workType(13, WorkInk.white, .semibold)
-            }.monospacedDigit()
+                Text(verbatim: PlaceText.degrees(day.low)).cardText(.label, WorkInk.gray)
+                Text(verbatim: PlaceText.degrees(day.high)).cardText(.label, WorkInk.white)
+            }
         }.accessibilityElement(children: .ignore).accessibilityLabel(name(index)).accessibilityValue(Self.spoken(day))
     }
+    /// A chance that nobody gave leaves its place empty.
     @ViewBuilder private func rain(_ chance: Double?) -> some View {
         if let chance {
-            HStack(spacing: 5) {
-                Image(systemName: "drop.fill").font(.system(size: 10)).foregroundStyle(WorkInk.ice)
-                Text(verbatim: Self.rain(chance)).workType(12, WorkInk.white, minimum: 0.92).monospacedDigit()
-            }.help(orbitText("Gün içindeki en yüksek yağış olasılığı", "Highest chance of rain during the day"))
-        } else {
-            Text(verbatim: "–").workType(12, WorkInk.gray)
+            Text(verbatim: Self.rain(chance)).cardText(.note, WorkInk.gray, minimum: 0.92)
+                .help(orbitText("Gün içindeki en yüksek yağış olasılığı", "Highest chance of rain during the day"))
         }
     }
     private static func rain(_ chance: Double) -> String { OrbitFormat.current.percent(chance) + orbitText(" yağış", " rain") }
@@ -132,6 +135,8 @@ private struct HourTrack: View {
     /// The hour of an old reading, which is no longer "now".
     let start: String?
     let preview: Bool
+    /// Where the arrival of the card stands. The line comes from the mark of now.
+    let run: Double
     @State private var over: Int?
     @State private var pinned: Int?
     /// Only the keyboard brings the ring. A panel gives its first control the focus by itself.
@@ -140,13 +145,14 @@ private struct HourTrack: View {
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
 
-    init(hours: [PlaceHour], start: String?, preview: Bool, pinned: Int? = nil) {
+    init(hours: [PlaceHour], start: String?, preview: Bool, run: Double = 1, pinned: Int? = nil) {
         self.hours = hours
         self.start = start
         self.preview = preview
+        self.run = run
         _pinned = State(initialValue: pinned)
     }
-    private var plot: HourPlot { HourPlot(hours.map(\.value), left: 16, step: 256 / 12, top: 32, bottom: 64, floor: 74, span: 4) }
+    private var plot: HourPlot { HourPlot(hours.map(\.value), left: 10, step: (WeatherFace.width - 20) / 12, top: 30, bottom: 62, floor: 72, span: 4) }
     private var picked: Int? { [over, pinned].compactMap(\.self).first { hours.indices.contains($0) } }
 
     var body: some View {
@@ -195,31 +201,35 @@ private struct HourTrack: View {
         let plot = self.plot, picked = self.picked
         return ZStack(alignment: .topLeading) {
             HourCurve(plot: plot, lineWidth: 2, fill: 0, ink: WorkInk.gray).id(hours.map(\.value)).transition(.opacity)
-            if let picked {
-                let top = plot.points[picked]?.y ?? 48
-                Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1, height: plot.floor - top).position(x: plot.x(picked), y: (top + plot.floor) / 2)
-            }
+                .mask(alignment: .leading) { Rectangle().padding(-4).frame(width: WeatherFace.width * CGFloat(run)) }
             ForEach(Array(stride(from: 0, to: hours.count, by: 3)), id: \.self) { hour in
                 let distance = picked.map { abs(plot.x($0) - plot.x(hour)) }
-                mark(hour, plot, strong: false).opacity(distance.map { $0 < 30 ? 0 : 0.35 } ?? 1)
-            }.animation(still || reduced ? nil : .easeOut(duration: 0.12), value: picked == nil)
-            if let picked { mark(picked, plot, strong: true) }
+                words(hour, plot, strong: false).opacity(run > 0 ? distance.map { $0 < 30 ? 0 : 0.4 } ?? 1 : 0)
+            }.animation(CardLook.motion(.change, reduced: still || reduced), value: picked == nil)
+            // Only now and a picked hour have a mark. An old reading has no now.
+            if let point = plot.points.first ?? nil { mark(point, plot, start == nil ? WorkInk.mint : WorkInk.gray) }
+            if let picked {
+                if picked > 0, let point = plot.points[picked] { mark(point, plot, WorkInk.white) }
+                words(picked, plot, strong: true)
+            }
         }
-        .frame(width: 288, height: Self.height).workChange(plot)
+        .frame(width: WeatherFace.width, height: Self.height).workChange(plot)
     }
-    /// The degrees above the line and the hour below it.
-    @ViewBuilder private func mark(_ hour: Int, _ plot: HourPlot, strong: Bool) -> some View {
-        let x = plot.x(hour), point = plot.points[hour], inside = min(260, max(28, x))
-        // Only now and a picked hour have a mark. An old reading has no now.
-        if let point, strong || hour == 0 {
-            if !strong { Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1, height: plot.floor - point.y).position(x: x, y: (point.y + plot.floor) / 2) }
-            Circle().fill(hour == 0 && start == nil ? WorkInk.mint : strong ? WorkInk.white : WorkInk.gray).frame(width: 8, height: 8).position(point)
+    private func mark(_ point: CGPoint, _ plot: HourPlot, _ color: Color) -> some View {
+        ZStack {
+            Rectangle().fill(WorkInk.white.opacity(0.35)).frame(width: 1, height: plot.floor - point.y).position(x: point.x, y: (point.y + plot.floor) / 2)
+            Circle().fill(color).frame(width: 8, height: 8).position(point)
         }
-        Text(verbatim: PlaceText.degrees(hours[hour].value)).workType(13, WorkInk.white, .semibold).monospacedDigit().fixedSize()
-            .position(x: strong ? inside : x, y: (point?.y ?? 62) - 14)
-        // The hour of an old reading is too long to stand in the middle below the first point.
-        Text(verbatim: name(hour)).workType(11, strong ? WorkInk.white : WorkInk.gray).monospacedDigit().fixedSize()
-            .position(x: strong || (hour == 0 && start != nil) ? inside : x, y: 84)
+    }
+    /// The degrees above the line and the hour below it. The first and the last one end with the chart.
+    @ViewBuilder private func words(_ hour: Int, _ plot: HourPlot, strong: Bool) -> some View {
+        stand(Text(verbatim: PlaceText.degrees(hours[hour].value)).cardText(.label, WorkInk.white), hour, plot, (plot.points[hour]?.y ?? 60) - 15)
+        stand(Text(verbatim: name(hour)).cardText(.note, strong || hour == 0 ? WorkInk.white : WorkInk.gray), hour, plot, 84)
+    }
+    private func stand<Word: View>(_ word: Word, _ hour: Int, _ plot: HourPlot, _ y: CGFloat) -> some View {
+        let start = hour == 0, end = hour == hours.count - 1, x = plot.x(hour)
+        return word.fixedSize().frame(width: 80, alignment: start ? .leading : end ? .trailing : .center)
+            .position(x: start ? 40 : end ? WeatherFace.width - 40 : min(WeatherFace.width - 26, max(26, x)), y: y)
     }
     private func name(_ hour: Int) -> String {
         guard hour == 0 else { return PlaceText.hour(hours[hour].hour) }
@@ -229,30 +239,5 @@ private struct HourTrack: View {
         guard hours.indices.contains(hour) else { return "" }
         guard hours[hour].value != nil else { return name(hour) + ", " + orbitText("değer yok", "no value") }
         return name(hour) + ", " + PlaceText.degrees(hours[hour].value).dropLast() + orbitText(" derece", " degrees")
-    }
-}
-
-/// The sky in the colours of the card, so a cloud is also seen on a light one.
-private struct SkyIcon: View {
-    let code: Int?
-    let night: Bool
-
-    private var symbol: String {
-        switch code ?? -1 {
-        case 0: return night ? "moon.stars.fill" : "sun.max.fill"
-        case 1...2: return night ? "cloud.moon.fill" : "cloud.sun.fill"
-        case 3: return "cloud.fill"
-        case 45, 48: return "cloud.fog.fill"
-        case 71...77, 85, 86: return "cloud.snow.fill"
-        case 95...99: return "cloud.bolt.rain.fill"
-        case 51...67, 80...82: return "cloud.rain.fill"
-        default: return "cloud"
-        }
-    }
-    var body: some View {
-        let sun = code == 0, few = code == 1 || code == 2
-        Image(systemName: symbol).resizable().scaledToFit().symbolRenderingMode(.palette)
-            .foregroundStyle(sun ? WorkInk.gold : WorkInk.white, few || sun ? WorkInk.gold : WorkInk.ice, WorkInk.gold)
-            .accessibilityHidden(true)
     }
 }

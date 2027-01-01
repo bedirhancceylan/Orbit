@@ -29,10 +29,10 @@ public final class HeatTest {
         check(HeatHub.SCRIPT.contains("\n'@\n")&&HeatHub.SCRIPT.length()<20_000,"here-string ends at the margin");
     }
     private static void colours(){
-        check(HeatCard.tone(-5).equals(HeatCard.tone(32))&&HeatCard.tone(200).equals(HeatCard.tone(95)),"ends");
-        for(double c=30;c<100;c+=.5){
-            Color a=HeatCard.tone(c),b=HeatCard.tone(c+.5);
-            check(Math.abs(a.getRed()-b.getRed())<12&&Math.abs(a.getGreen()-b.getGreen())<12&&Math.abs(a.getBlue()-b.getBlue())<12,"soft change at "+c);
+        // A colour means something. Until it is hot a temperature has none.
+        for(double c=20;c<120;c+=.5)for(boolean graphics:new boolean[]{true,false}){
+            var tone=HeatCard.tone(new HeatHub.Reading(c,95,0,c,-1),graphics);
+            check(tone.equals(graphics&&c>=95?CardLook.CRITICAL:c>=HeatCard.HOT?CardLook.CAUTION:CardLook.TEXT),"colour of "+c+" "+graphics);
         }
         var hot=new HeatHub.Reading(88,87,0,60,-1);
         check(HeatCard.critical(hot,true)&&!HeatCard.critical(hot,false),"only the driver limit is critical");
@@ -54,8 +54,8 @@ public final class HeatTest {
         for(int i=0;i<200;i++)hub.accept(new HeatHub.Reading(50+i%7,87,0,40,-1),i*5000L);
         var rows=hub.samples();
         check(rows.size()==61&&rows.get(60).time()-rows.get(0).time()==HeatHub.WINDOW,"five minutes "+rows.size());
-        check(HeatCard.caption(rows,true).matches(".*50.56°"),HeatCard.caption(rows,true));
-        check(HeatCard.caption(rows,false).equals(Ui.t("Sensör değeri değişmiyor")),"a frozen firmware value is named");
+        check(HeatCard.notes(rows,true)[1].equals("50 – 56°")&&HeatCard.notes(rows,true)[0].equals("Son 5 dk"),String.join(" ",HeatCard.notes(rows,true)));
+        check(HeatCard.notes(rows,false)[0].equals(Ui.t("Sensör değeri değişmiyor"))&&HeatCard.notes(rows,false)[1].isEmpty(),"a frozen firmware value is named");
         hub.accept(new HeatHub.Reading(50,87,0,40,-1),0);check(hub.samples().size()==1,"clock moved back");
     }
     private static void faces() throws Exception {
@@ -72,12 +72,12 @@ public final class HeatTest {
         var seen=new HashSet<Integer>();
         for(boolean english:new boolean[]{false,true})for(var e:all.entrySet()){
             SwingUtilities.invokeAndWait(()->Ui.activate(english?Ui.Mode.EN:Ui.Mode.TR));
-            var image=new BufferedImage(632,226,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
-            g.scale(2,2);Cards.quality(g);
+            var image=new BufferedImage(600,280,BufferedImage.TYPE_INT_RGB);var g=image.createGraphics();
+            g.scale(2,2);Cards.quality(g);g.translate(10,6);
             @SuppressWarnings("unchecked") var rows=(List<HeatHub.Sample>)e.getValue()[0];
-            HeatCard.paint(g,316,113,rows,(String)e.getValue()[1],(Boolean)e.getValue()[2],null,new double[]{Double.NaN,Double.NaN},1);g.dispose();
+            HeatCard.paint(g,280,128,CardMotion.of(new JPanel()),rows,(String)e.getValue()[1],(Boolean)e.getValue()[2],null);g.dispose();
             int ink=0,hash=1;
-            for(int y=0;y<226;y++)for(int x=0;x<632;x++){int p=image.getRGB(x,y);hash=31*hash+p;if((p&0xffffff)!=0)ink++;}
+            for(int y=0;y<280;y++)for(int x=0;x<600;x++){int p=image.getRGB(x,y);hash=31*hash+p;if((p&0xffffff)!=0)ink++;}
             check(ink>300,e.getKey()+" is blank");check(seen.add(hash),e.getKey()+" repeats another state");
             if(folder!=null)javax.imageio.ImageIO.write(image,"png",new java.io.File(folder,"heat-"+e.getKey()+(english?"-en":"-tr")+".png"));
         }

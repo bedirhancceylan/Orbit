@@ -39,9 +39,9 @@ struct LayoutNotice:View {
             VStack(alignment:.leading,spacing:8) {description(color);actions}
         }
         .frame(maxWidth:.infinity,alignment:.leading)
-        .padding(.horizontal,14).padding(.vertical,10)
-        .background(color.opacity(0.09),in:RoundedRectangle(cornerRadius:13,style:.continuous))
-        .overlay(RoundedRectangle(cornerRadius:13,style:.continuous).strokeBorder(color.opacity(0.25)))
+        .padding(.horizontal,16).padding(.vertical,12)
+        .background(color.opacity(0.09),in:RoundedRectangle(cornerRadius:12,style:.continuous))
+        .overlay(RoundedRectangle(cornerRadius:12,style:.continuous).strokeBorder(color.opacity(0.25)))
         .task(id:needsBackup) {
             verified=nil
             checked=false
@@ -66,10 +66,10 @@ struct LayoutNotice:View {
     }
 
     private func description(_ color:Color)->some View {
-        HStack(alignment:.top,spacing:10) {
+        HStack(alignment:.top,spacing:12) {
             Image(systemName:desk.isReadOnly ? "lock.fill":"exclamationmark.triangle.fill")
                 .foregroundStyle(color).font(.system(size:16))
-            VStack(alignment:.leading,spacing:3) {
+            VStack(alignment:.leading,spacing:4) {
                 Text(heading).font(ShellStyle.action).foregroundStyle(style.text)
                 Text(reason).font(ShellStyle.body).foregroundStyle(style.muted)
                     .fixedSize(horizontal:false,vertical:true)
@@ -77,7 +77,7 @@ struct LayoutNotice:View {
         }.accessibilityElement(children:.combine)
     }
     private var actions:some View {
-        HStack(spacing:7) {
+        HStack(spacing:8) {
             if needsBackup && (verified != nil || desk.isReadOnly) {
                 Button(desk.isReadOnly ? orbitText("Yedeği incele…","Review backup…"):orbitText("Kurtarma seçenekleri","Recovery options")) {
                     guard verified != nil else{return}
@@ -102,7 +102,7 @@ struct LayoutNotice:View {
     /// A failed save can have a live timer and an unsaved draft. Inspect
     /// backup titles without swapping out the active board or mounting cards.
     private func review(_ backup:LayoutFile.Backup)->some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:16) {
             HStack {
                 Text(orbitText("Yedeği incele","Review backup")).font(ShellStyle.section)
                 Spacer()
@@ -127,9 +127,9 @@ struct LayoutNotice:View {
             }
             HStack {
                 Spacer()
-                Button(orbitText("Kapat","Close")){reviewing=false}.keyboardShortcut(.cancelAction)
+                Button(orbitText("Kapat","Close")){reviewing=false}.keyboardShortcut(.cancelAction).buttonStyle(ShellButton())
                 if desk.isReadOnly {
-                    Button(orbitText("Bu yedeği kullan…","Use this backup…")) {replacing=true}.buttonStyle(ShellButton())
+                    Button(orbitText("Bu yedeği kullan…","Use this backup…")) {replacing=true}.buttonStyle(ShellButton(.primary))
                 }
             }
             .confirmationDialog(orbitText("Bu yedekle devam edilsin mi?","Continue with this backup?"),isPresented:$replacing) {
@@ -139,6 +139,6 @@ struct LayoutNotice:View {
                 Text(orbitText("Kartların, ayarların ve çalışma geçmişin yedekteki hâline döner. Şimdiki dosya silinmez. Aynı klasörde, adı layout.json.unread ile başlayan bir kopyada kalır.",
                                "Your cards, settings and study history return to the state in the backup. The present file is not deleted. It stays in the same folder as a copy whose name starts with layout.json.unread."))
             }
-        }.padding(22).frame(width:422,height:358).background(style.window)
+        }.padding(CardLook.inset).frame(width:420,height:360).background(style.window)
     }
 }

@@ -181,6 +181,15 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual([45, 90].map { StudyWeekGuides.text(goal: $0) }, ["45 min", "1.5 h"])
     }
 
+    /// A running counter closes the ring by a hair every second. A spring for each of them would paint it all day,
+    /// so only steps of two points travel.
+    func testARunningCounterRarelyMovesTheRing() {
+        let steps = (0...600).map { StudyGoalProgress(minutes: 90, seconds: 1800 + Double($0)).steps }
+        XCTAssertEqual(zip(steps, steps.dropFirst()).filter { $0 != $1 }.count, 8, "Ten minutes of a session")
+        XCTAssertEqual(StudyGoalProgress(minutes: 90, seconds: 0).steps, 0)
+        XCTAssertGreaterThan(StudyGoalProgress(minutes: 90, seconds: 5400).steps, steps[600], "A day that is chosen still travels")
+    }
+
     func testGuideValuesAreShortInBothLanguages() {
         let old = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = old }

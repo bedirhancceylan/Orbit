@@ -160,47 +160,61 @@ private struct RevenueFace: View {
     private var unit: String? { session.currency == "—" ? nil : session.currency }
 
     var body: some View {
-        VStack(spacing: 0) {
-            WorkHeader(orbitText("Net gelir", "Net revenue")) {
-                if session.currencies.count > 1 {
-                    MoneyChoice(orbitText("Para birimi", "Currency"), code: session.currency, name: MoneyPair.name(session.currency), width: 78, session.currencies.map { code in
-                        WorkCommand(MoneyPair.entry(code), checked: code == session.currency) { session.show(currency: code) }
-                    })
-                }
-                if session.busy {
-                    ProgressView().controlSize(.small).frame(width: WidgetSize.buttonHeight, height: WidgetSize.buttonHeight)
-                        .accessibilityLabel(orbitText("Okunuyor", "Reading"))
+        Arriving(ready: true) { run in
+            VStack(spacing: 0) {
+                header
+                if empty {
+                    Text(orbitText("Bu dönemde işlem yok", "No entries in this period")).cardText(.title, WorkInk.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    WorkMenu(orbitText("Dosya seçenekleri", "File options"), [
-                        WorkCommand(orbitText("Yeniden oku", "Read again"), "arrow.clockwise") { session.load() },
-                        WorkCommand(orbitText("Başka CSV seç…", "Choose another CSV…"), "folder", action: choose),
-                        WorkCommand(orbitText("Dosyayı kapat", "Close file"), "xmark", separated: true) { session.close() }
-                    ])
+                    net(run).padding(.top, 8)
+                    legend.padding(.top, 4)
+                    picture.frame(height: 114).padding(.top, 8)
+                    Spacer(minLength: 0)
                 }
+                CardSegments(options: [0, 1, 2], selection: session.period, title: { periods[$0] }, choose: { session.show(period: $0) })
+                    .widgetInput().help(orbitText("Gün ve ay, dosyanın okunduğu zamana göredir.", "The day and the month in which the file was read."))
+                    .accessibilityElement(children: .contain).accessibilityLabel(orbitText("Dönem", "Period"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                footer.padding(.top, 4)
             }
-            if empty {
-                Text(orbitText("Bu dönemde işlem yok", "No entries in this period")).workType(17, WorkInk.white, .semibold)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                net.padding(.top, 6)
-                legend.padding(.top, 3)
-                Group {
-                    if let columns {
-                        RevenueChart(columns: columns, chosen: $chosen, example: example, name: name, amounts: amounts).id(key).transition(.opacity)
-                    } else {
-                        RevenueBars(summary: summary)
-                    }
-                }.frame(height: 114).padding(.top, 9)
-                Spacer(minLength: 0)
-            }
-            SystemSegments(periods, selection: Binding(get: { session.period }, set: { session.show(period: $0) })).widgetInput()
-                .help(orbitText("Gün ve ay, dosyanın okunduğu zamana göredir.", "The day and the month in which the file was read."))
-                .accessibilityElement(children: .contain).accessibilityLabel(orbitText("Dönem", "Period"))
-            footer.padding(.top, 6)
         }
+        // The card leaves 16 points at its edge. The plate of the button and the letters of the last line end at 20.
+        .padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset).padding(.bottom, -2)
         .workChange(key)
         .onChange(of: key) { _, _ in chosen = nil }
         .onChange(of: session.loaded) { _, _ in chosen = nil }
+    }
+    /// Another period or currency has other columns. They rise from the line, the same ones only find their new height.
+    private var picture: some View {
+        ZStack {
+            if let columns {
+                Arriving(ready: true) { run in
+                    RevenueChart(columns: columns, chosen: $chosen, example: example, grown: run > 0, name: name, amounts: amounts)
+                }.id(key).transition(.opacity)
+            } else {
+                Arriving(ready: true) { run in RevenueBars(summary: summary, grown: run > 0) }.transition(.opacity)
+            }
+        }
+    }
+    private var header: some View {
+        WorkHeader(orbitText("Net gelir", "Net revenue")) {
+            if session.currencies.count > 1 {
+                MoneyChoice(orbitText("Para birimi", "Currency"), code: session.currency, name: MoneyPair.name(session.currency), width: 78, session.currencies.map { code in
+                    WorkCommand(MoneyPair.entry(code), checked: code == session.currency) { session.show(currency: code) }
+                })
+            }
+            if session.busy {
+                ProgressView().controlSize(.small).frame(width: WidgetSize.buttonHeight, height: WidgetSize.buttonHeight)
+                    .accessibilityLabel(orbitText("Okunuyor", "Reading"))
+            } else {
+                WorkMenu(orbitText("Dosya seçenekleri", "File options"), [
+                    WorkCommand(orbitText("Yeniden oku", "Read again"), "arrow.clockwise") { session.load() },
+                    WorkCommand(orbitText("Başka CSV seç…", "Choose another CSV…"), "folder", action: choose),
+                    WorkCommand(orbitText("Dosyayı kapat", "Close file"), "xmark", separated: true) { session.close() }
+                ])
+            }
+        }
     }
     private var key: String { session.currency + "·" + String(session.period) }
     private var periods: [String] {
@@ -210,9 +224,10 @@ private struct RevenueFace: View {
 
     // MARK: Amounts
 
-    private var net: some View {
+    private func net(_ run: Double) -> some View {
         let exact = MoneyText.amount(summary.net) + (unit.map { " " + $0 } ?? "")
-        return MoneyFigure(steps: MoneyText.steps(summary.net), unit: unit).frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
+        return MoneyNumber(value: NSDecimalNumber(decimal: summary.net).doubleValue, steps: MoneyText.steps(summary.net), unit: unit ?? "", run: run)
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
             .help(exact).accessibilityElement(children: .ignore).accessibilityLabel(orbitText("Net gelir", "Net revenue")).accessibilityValue(exact)
     }
     /// A chosen column takes the place of the sums, so nothing below them moves.
@@ -220,8 +235,8 @@ private struct RevenueFace: View {
         Group {
             if let chosen, let columns, columns.slots.indices.contains(chosen) {
                 let slot = columns.slots[chosen]
-                HStack(spacing: 14) {
-                    Text(verbatim: name(slot, columns.unit)).workType(13, WorkInk.white, minimum: 1).fixedSize()
+                HStack(spacing: 16) {
+                    Text(verbatim: name(slot, columns.unit)).cardText(.label, WorkInk.white, minimum: 1).fixedSize()
                     if slot.sales != 0 { cell(nil, slot.sales, WorkInk.mint) }
                     if slot.refunds != 0 { cell(nil, -slot.refunds, WorkInk.pink) }
                 }
@@ -235,10 +250,10 @@ private struct RevenueFace: View {
     }
     private func cell(_ name: String?, _ amount: Decimal, _ color: Color) -> some View {
         let steps = MoneyText.steps(amount)
-        func figure(_ text: String) -> some View { Text(verbatim: text).workType(13, WorkInk.white, .semibold, minimum: 1).monospacedDigit().workReading(text) }
+        func figure(_ text: String) -> some View { Text(verbatim: text).cardText(.label, WorkInk.white, minimum: 1).workReading(text) }
         return HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
-            if let name { Text(verbatim: name).workType(13, WorkInk.gray, minimum: 1).fixedSize() }
+            if let name { Text(verbatim: name).cardText(.label, WorkInk.gray, minimum: 1).fixedSize() }
             ViewThatFits(in: .horizontal) {
                 figure(steps.full)
                 figure(steps.whole)
@@ -262,7 +277,7 @@ private struct RevenueFace: View {
                 if example { line(.now) } else { TimelineView(.everyMinute) { line($0.date) } }
             }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 20).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).help(orbitText("Dosyanın ayrıntıları", "File details"))
+        .buttonStyle(CardPress()).help(orbitText("Dosyanın ayrıntıları", "File details"))
         .popover(isPresented: $details, arrowEdge: .bottom) { RevenueDetails(session: session) }
     }
     private func line(_ now: Date) -> some View {
@@ -270,8 +285,8 @@ private struct RevenueFace: View {
                                undated: session.period == 0 ? 0 : session.undated, example: example, now: now)
         return HStack(spacing: 5) {
             if note.caution { MoneyWarning() }
-            if note.named { Text(verbatim: session.name).workType(11, WorkInk.gray, minimum: 1).truncationMode(.middle) }
-            Text(verbatim: (note.named ? "· " : "") + note.text).workType(11, note.caution ? WorkInk.gold : WorkInk.gray, minimum: 0.92).monospacedDigit().layoutPriority(1)
+            if note.named { Text(verbatim: session.name).cardText(.note, WorkInk.gray, minimum: 1).truncationMode(.middle) }
+            Text(verbatim: (note.named ? "· " : "") + note.text).cardText(.note, note.caution ? WorkInk.gold : WorkInk.gray, minimum: 0.92).layoutPriority(1)
         }.accessibilityElement(children: .combine)
     }
 }
@@ -355,10 +370,13 @@ private struct RevenueChart: View {
     let columns: LocalRevenue.Columns
     @Binding var chosen: Int?
     let example: Bool
+    /// False until the chart arrives. Then the columns rise from the line, one after the other.
+    let grown: Bool
     let name: (LocalRevenue.Columns.Slot, Calendar.Component) -> String
     let amounts: (LocalRevenue.Columns.Slot, Calendar.Component) -> String
     @FocusState private var focused: Bool
     @State private var ring = false
+    @Environment(\.workStill) private var still
     /// Another period can have fewer columns than the one that was chosen in.
     private var current: Int? { chosen.flatMap { columns.slots.indices.contains($0) ? $0 : nil } }
 
@@ -372,21 +390,21 @@ private struct RevenueChart: View {
             }.frame(height: 14).accessibilityHidden(true)
         }
     }
-    private func axis(_ text: String) -> some View { Text(verbatim: text).workType(11, WorkInk.gray, minimum: 1).monospacedDigit().fixedSize() }
+    private func axis(_ text: String) -> some View { Text(verbatim: text).cardText(.note, WorkInk.gray, minimum: 1).fixedSize() }
+    private func column(_ index: Int, _ plot: RevenuePlot) -> RevenueColumn {
+        let slot = columns.slots[index]
+        return RevenueColumn(up: plot.height(slot.sales), down: plot.height(slot.refunds), zero: plot.zero, width: plot.width,
+                             grown: grown, wait: CardLook.wave(index, of: columns.slots.count))
+    }
     private func drawing(_ plot: RevenuePlot) -> some View {
-        Canvas { context, size in
-            for (index, slot) in columns.slots.enumerated() where !slot.isEmpty {
-                let strength = current == nil || current == index ? 1 : 0.45, left = plot.center(index) - plot.width / 2
-                func column(_ y: CGFloat, _ height: CGFloat, _ color: Color) {
-                    let radius = min(4, plot.width / 2, height / 2)
-                    context.fill(Path(roundedRect: CGRect(x: left, y: y, width: plot.width, height: height), cornerRadius: radius), with: .color(color.opacity(strength)))
-                }
-                let up = plot.height(slot.sales), down = plot.height(slot.refunds)
-                if up > 0 { column(plot.zero - up, up, WorkInk.mint) }
-                if down > 0 { column(plot.zero, down, WorkInk.pink) }
+        ZStack(alignment: .topLeading) {
+            ForEach(columns.slots.indices, id: \.self) { index in
+                column(index, plot).opacity(current == nil || current == index ? 1 : 0.45).offset(x: plot.center(index) - plot.width / 2)
             }
-            context.fill(Path(CGRect(x: 0, y: min(size.height - 1, max(0, plot.zero - 0.5)), width: size.width, height: 1)), with: .color(WorkInk.track))
+            Rectangle().fill(WorkInk.track).frame(height: 1).offset(y: min(plot.size.height - 1, max(0, plot.zero - 0.5)))
         }
+        .frame(width: plot.size.width, height: plot.size.height, alignment: .topLeading)
+        .animation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.motion(.press, reduced: still), value: current)
         .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-3).opacity(ring ? 1 : 0).allowsHitTesting(false) }
         .contentShape(Rectangle())
         .onContinuousHover { phase in
@@ -416,10 +434,36 @@ private struct RevenueChart: View {
     }
 }
 
+/// One step of time. Both parts stand on the line and can find another height at any moment.
+private struct RevenueColumn: View {
+    let up: CGFloat, down: CGFloat, zero: CGFloat, width: CGFloat
+    let grown: Bool
+    /// How long this column waits for its part of the wave.
+    let wait: Double
+    @Environment(\.workStill) private var still
+
+    var body: some View {
+        let rise = grown ? up : 0, fall = grown ? down : 0
+        ZStack(alignment: .top) {
+            bar(rise, WorkInk.mint).offset(y: zero - rise)
+            bar(fall, WorkInk.pink).offset(y: zero)
+        }
+        .frame(width: width, alignment: .top)
+        .animation(CardLook.motion(.arrive, reduced: still)?.delay(wait), value: grown)
+        .animation(CardLook.travel(reduced: still), value: [up, down, zero])
+    }
+    private func bar(_ height: CGFloat, _ color: Color) -> some View {
+        RoundedRectangle(cornerRadius: min(4, width / 2)).fill(color).frame(width: width, height: max(0, height))
+    }
+}
+
 /// Without time there is only a share: what came back out of the gross. When
 /// more came back than went in, both stand below each other on one scale.
 private struct RevenueBars: View {
     let summary: LocalRevenue.Group
+    /// False until the card arrives. Then both parts grow from the left.
+    let grown: Bool
+    @Environment(\.workStill) private var still
     var body: some View {
         let sales = CGFloat(NSDecimalNumber(decimal: summary.sales).doubleValue), refunds = CGFloat(NSDecimalNumber(decimal: summary.refunds).doubleValue)
         GeometryReader { area in
@@ -435,9 +479,12 @@ private struct RevenueBars: View {
                     }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        }.accessibilityHidden(true)
+        }
+        .animation(CardLook.motion(.arrive, reduced: still), value: grown)
+        .animation(CardLook.travel(reduced: still), value: [sales, refunds])
+        .accessibilityHidden(true)
     }
     @ViewBuilder private func bar(_ color: Color, _ width: CGFloat) -> some View {
-        if width > 0 { RoundedRectangle(cornerRadius: 4, style: .continuous).fill(color).frame(width: max(2, width), height: 16) }
+        if width > 0 { RoundedRectangle(cornerRadius: 4, style: .continuous).fill(color).frame(width: grown ? max(2, width) : 0, height: 16) }
     }
 }

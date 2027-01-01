@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import static java.awt.event.MouseEvent.*;
 
 /** In-memory fixtures only. Never opens a media session or plays any media. */
@@ -50,7 +51,7 @@ public final class MediaTest {
                 for(int i=160;i<300;i++)card.dispatchEvent(event(card,MOUSE_DRAGGED,i,120));
                 BufferedImage image=new BufferedImage(320,168,BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics();card.paint(g);g.dispose();
-                check(image.getRGB(298,81)==CardLook.ACCENT.getRGB());
+                check(image.getRGB(290,MediaCard.LINE)==CardLook.ACCENT.getRGB());
                 check(commands.isEmpty());
                 check(card.cancelScrub());
                 card.dispatchEvent(event(card,MOUSE_RELEASED,290,85));
@@ -68,6 +69,42 @@ public final class MediaTest {
             check(("4 "+MediaCard.fraction(240)).equals(commands.poll(3,TimeUnit.SECONDS)));
             check(commands.isEmpty());
         } finally { SwingUtilities.invokeAndWait(()->MediaCard.dispose(card)); }
+    }
+    /** The next song turns the cover over once, and a record that plays asks for no more pictures than it needs. */
+    static void songs(MediaCard.Snapshot one) throws Exception {
+        var two=new MediaCard.Snapshot("Two","B",0,one.length(),true,true,true,true,true,true,null,one.generation()+1);
+        var playing=new MediaCard.Snapshot(one.title(),one.artist(),one.position(),one.length(),true,true,true,true,true,true,one.art(),one.generation());
+        int[] painted={0};boolean[] next={false};var card=new MediaCard[1];var motion=new CardMotion[1];
+        SwingUtilities.invokeAndWait(()->{
+            card[0]=new MediaCard(false,()->new MediaCard.Channel(){
+                public MediaCard.Snapshot query(String cmd,MediaCard.Snapshot previous){if(cmd.equals("3"))next[0]=true;return next[0]?two:playing;}
+                public void close(){}
+            }){
+                @Override public boolean isShowing(){return true;}
+                @Override public void repaint(){painted[0]++;}
+                @Override public void repaint(int x,int y,int w,int h){painted[0]++;}
+            };
+            Ink.apply(card[0],true);card[0].setSize(320,168);motion[0]=CardMotion.of(card[0]);card[0].dispatchEvent(event(card[0],MOUSE_CLICKED,220,120));
+        });
+        try {
+            until(()->card[0].getAccessibleContext().getAccessibleName().startsWith(one.title()));
+            SwingUtilities.invokeAndWait(()->{check(motion[0].frame(true).happened("song")==1);painted[0]=0;});
+            Thread.sleep(1000);
+            SwingUtilities.invokeAndWait(()->{
+                if(painted[0]>34)throw new AssertionError("a record asked for "+painted[0]+" pictures in a second");
+                card[0].dispatchEvent(event(card[0],MOUSE_CLICKED,278,137));
+            });
+            until(()->card[0].getAccessibleContext().getAccessibleName().startsWith("Two"));
+            SwingUtilities.invokeAndWait(()->check(motion[0].frame(true).happened("song")<1));
+            Thread.sleep(700);
+            SwingUtilities.invokeAndWait(()->check(motion[0].frame(true).happened("song")==1));
+        } finally { SwingUtilities.invokeAndWait(()->MediaCard.dispose(card[0])); }
+        check(Ink.arm(false,.5)<Ink.arm(true,0) && Ink.arm(true,0)<Ink.arm(true,1) && Ink.arm(true,2)==Ink.arm(true,1));
+    }
+    private static void until(BooleanSupplier ready) throws Exception {
+        var done=new AtomicBoolean();long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        while(!done.get() && System.nanoTime()<deadline){Thread.sleep(10);SwingUtilities.invokeAndWait(()->done.set(ready.getAsBoolean()));}
+        check(done.get());
     }
     public static void main(String[] args) throws Exception {
         byte[] pix;
@@ -125,6 +162,7 @@ public final class MediaTest {
             }
         });
         scrub(first);
+        songs(first);
         System.out.println("MediaTest · "+checks+" checks passed");
     }
 }

@@ -93,11 +93,11 @@ final class CampusCopyAgeTests:XCTestCase {
                 let read=CampusClock.date(2026,month,28,12,0),copy=CampusCopy(source:"f",read:read)
                 // The pill keeps 36 points for its ends and the arrow, the line 13.
                 XCTAssertLessThanOrEqual(width(copy.text(at:read+8*day),12),CampusCopyButton.width-36)
-                XCTAssertLessThanOrEqual(width(copy.text(at:read+8*day),10),150-13)
+                XCTAssertLessThanOrEqual(width(copy.text(at:read+8*day),12),150-13)
                 for age in [8*day,400*day] {
                     let failed=copy.text(at:read+age,failed:true)
                     XCTAssertLessThanOrEqual(width(failed,12)*0.75,CampusCopyButton.width-36,failed)
-                    XCTAssertLessThanOrEqual(width(failed,10)*0.75,150-13,failed)
+                    XCTAssertLessThanOrEqual(width(failed,12)*0.75,150-13,failed)
                 }
             }
         }

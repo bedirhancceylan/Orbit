@@ -16,6 +16,11 @@ extension CampusEvent {
         let day=today ? orbitText("Bugün","Today"):CampusClock.format(start,"d MMM yyyy",zone:zone)
         return day+" · "+timeLabel
     }
+    /// What a card can count down. A day away nobody counts minutes, and what has begun has none left.
+    func minutesLeft(at now:Date) -> Int? {
+        let delta=start.timeIntervalSince(now)
+        return allDay || delta<=0 || delta>=86400 ? nil:Int(ceil(delta/60))
+    }
 }
 
 extension CampusAgenda {
@@ -140,6 +145,8 @@ extension Desktop {
 struct CampusTaskButton:View {
     @ObservedObject var tile:Tile
     let event:CampusEvent
+    /// On a card it is the main action. In a list of settings it stays a link.
+    var plate=false
     @State private var confirmed:CampusEvent?
     @State private var failure=false
 
@@ -152,10 +159,10 @@ struct CampusTaskButton:View {
                 }
                 Button(orbitText("Göreve git","Go to task")) {
                     if desk.taskCard(for:event) === card {desk.show(card)}
-                }.buttonStyle(.link)
+                }.modifier(Look(plate:plate,main:false))
             } else {
                 Button(label) {confirmed=event}
-                    .buttonStyle(.link)
+                    .modifier(Look(plate:plate,main:true))
                     .disabled(!desk.writable || desk.isDesktopIdle)
                     .alert(label,isPresented:Binding(get:{confirmed != nil},set:{if !$0 {confirmed=nil}}),presenting:confirmed) { item in
                         Button(label) {failure=desk.createTask(from:item,source:tile)==nil}
@@ -167,6 +174,14 @@ struct CampusTaskButton:View {
                         Button(orbitText("Tamam","OK"),role:.cancel) {}
                     }
             }
+        }
+    }
+
+    private struct Look:ViewModifier {
+        let plate:Bool
+        let main:Bool
+        func body(content:Content) -> some View {
+            if plate {content.buttonStyle(PlateButton(main:main))} else {content.buttonStyle(.link)}
         }
     }
 }

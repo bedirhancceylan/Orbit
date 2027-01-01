@@ -24,7 +24,7 @@ struct DurationField: View {
     let name: String
     let seconds: Int
     var icon = "timer"
-    var tint = Color.indigo
+    var tint = ClockInk.mint
     let change: (Int) -> Void
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -39,7 +39,7 @@ struct DurationField: View {
             adjustment(-60)
             TextField(orbitText("dk:sn","mm:ss"), text: $draft)
                 .textFieldStyle(.plain).multilineTextAlignment(.center)
-                .font(.system(size:16,weight:.semibold,design:.rounded)).monospacedDigit()
+                .font(.system(size:15,weight:.medium)).monospacedDigit()
                 .focused($focused).frame(width:100,height:32)
                 .onChange(of:request,initial:true) {_,id in
                     if id != nil,icon=="timer" {focused=true}
@@ -154,8 +154,8 @@ private struct TimerHeading: View {
                 .frame(width:38,height:38).background(.white.opacity(0.14),in:Circle())
                 .accessibilityHidden(true)
             VStack(alignment:.leading,spacing:2) {
-                Text(title).font(.system(size:18,weight:.bold,design:.rounded))
-                Text(subtitle).font(.system(size:12,weight:.medium)).foregroundStyle(.white.opacity(0.85))
+                Text(title).font(CardLook.Role.title.font)
+                Text(subtitle).font(CardLook.Role.note.font).foregroundStyle(.white.opacity(0.85))
             }.lineLimit(1)
             Spacer(minLength:0)
             if let reset {
@@ -215,12 +215,12 @@ struct TimerEditor: View {
                 }
                 Divider()
                 HStack(spacing:7) {
-                    Image(systemName:"tag").foregroundStyle(.indigo).frame(width:18).accessibilityHidden(true)
+                    Image(systemName:"tag").foregroundStyle(ClockInk.mint).frame(width:18).accessibilityHidden(true)
                     TextField(orbitText("Etiket","Label"),text:$tile.label)
                         .textFieldStyle(.plain).focused($typingLabel)
                         .padding(.horizontal,10).frame(height:30)
                         .background(.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:9))
-                        .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(typingLabel ? .indigo:.clear,lineWidth:1.5)
+                        .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(typingLabel ? ClockInk.mint:.clear,lineWidth:1.5)
                             .allowsHitTesting(false))
                         .onChange(of:tile.label) { _, v in
                             if v.count > 48 { tile.label = String(v.prefix(48)) }
@@ -246,11 +246,11 @@ struct TimerEditor: View {
         return Button {
             if !tile.timerPresetsLocked { configure(minutes*60) }
         } label: {
-            Text("\(minutes)").font(.system(size:13,weight:.semibold,design:.rounded)).monospacedDigit()
+            Text("\(minutes)").font(.system(size:13,weight:.medium)).monospacedDigit()
                 .frame(maxWidth:.infinity,minHeight:27)
-                .foregroundStyle(selected ? Color.white:.primary)
-                .background(selected ? Color.rgb(0x514adc):.primary.opacity(0.065),in:Capsule())
-                .contentShape(Capsule())
+                .foregroundStyle(selected ? ClockInk.black:Color.primary)
+                .background(selected ? ClockInk.mint:Color.primary.opacity(0.065),in:RoundedRectangle(cornerRadius:9,style:.continuous))
+                .contentShape(Rectangle())
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
             .accessibilityAddTraits(selected ? .isSelected:[])
             .disabled(tile.timerPresetsLocked)
@@ -274,18 +274,18 @@ struct PhaseEditor: View {
                         Text(String(tile.pomodoroRounds)).monospacedDigit()
                     }
                     Divider()
-                    field(orbitText("Odak","Focus"),"focus",25,"scope",.indigo)
+                    field(orbitText("Odak","Focus"),"focus",25,"scope",ClockInk.mint)
                     Divider()
-                    field(orbitText("Mola","Break"),"rest",5,"cup.and.saucer.fill",.teal)
+                    field(orbitText("Mola","Break"),"rest",5,"cup.and.saucer.fill",ClockInk.gray)
                     Divider()
-                    field(orbitText("Uzun mola","Long break"),"long",15,"leaf.fill",.green)
+                    field(orbitText("Uzun mola","Long break"),"long",15,"leaf.fill",ClockInk.gray)
                 }.disabled(busy)
                 Text(busy ? orbitText("Süreleri değiştirmek için sayacı sıfırla.","Reset the timer to change durations.") : durationHint)
                     .font(.caption).foregroundStyle(.secondary)
             }
             TimeCard {
                 HStack(spacing:7) {
-                    Image(systemName:"speaker.wave.2.fill").foregroundStyle(.indigo).frame(width:18).accessibilityHidden(true)
+                    Image(systemName:"speaker.wave.2.fill").foregroundStyle(ClockInk.mint).frame(width:18).accessibilityHidden(true)
                     AlarmPicker(tile:tile,phase:true)
                 }
             }

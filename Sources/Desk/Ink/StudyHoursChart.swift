@@ -187,7 +187,8 @@ struct StudyGoalRing: View {
                 .rotationEffect(.degrees(-90))
                 .opacity(reached > 0 ? 1 : 0)
                 .animation(CardLook.motion(.arrive, reduced: resting), value: settled)
-                .animation(CardLook.travel(reduced: resting), value: progress?.share)
+                // A running counter closes the ring by a hair every second. That needs no motion.
+                .animation(CardLook.travel(reduced: resting), value: progress?.steps)
             if let progress {
                 if progress.reached {
                     StudyTick().trim(from: 0, to: check)
@@ -209,6 +210,11 @@ struct StudyGoalRing: View {
             withAnimation(CardLook.motion(.arrive, reduced: false)?.delay(0.2)) { check = 1 }
         }
     }
+}
+
+extension StudyGoalProgress {
+    /// Steps of two points along the ring. A smaller change is not worth a motion.
+    var steps: Int { Int((share * 72).rounded()) }
 }
 
 /// A check that is drawn from its short end.
