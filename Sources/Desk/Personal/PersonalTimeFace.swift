@@ -128,13 +128,11 @@ struct PersonalCountdownFace: View {
                                    value: counts[i+1])
                 }
                 if finished {
-                    Image(systemName: "checkmark").font(.system(size: 32, weight: .bold)).foregroundStyle(colors[1])
+                    Image(systemName: "checkmark").font(.system(size: 32, weight: .medium)).foregroundStyle(colors[1])
                 } else {
                     VStack(spacing: -2) {
-                        Text(String(counts[0])).monospacedDigit()
-                            .font(.system(size: 36, weight: .bold, design: .rounded))
-                            .minimumScaleFactor(0.39).frame(width: 78)
-                        Text(names[0]).font(.system(size: 13, weight: .medium)).opacity(0.85)
+                        Text(String(counts[0])).cardText(.hero, minimum: 0.39).frame(width: 78)
+                        Text(names[0]).cardText(.label)
                     }
                 }
             }
@@ -142,25 +140,22 @@ struct PersonalCountdownFace: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(finished ? orbitText("Süre doldu","Countdown complete") : "\(counts[0]) \(names[0])")
             VStack(alignment: .leading, spacing: 5) {
-                Text(date.heading)
-                    .font(.system(size: 17, weight: .semibold))
-                    .lineLimit(1).minimumScaleFactor(0.75).help(date.heading)
+                Text(date.heading).cardText(.title, minimum: 0.75).help(date.heading)
                 VStack(spacing: 1) {
                     ForEach(0..<3, id: \.self) { i in
                         HStack(spacing: 6) {
                             Circle().fill(colors[i]).frame(width: 6, height: 6)
-                            Text(names[i+1]).font(.system(size: 13.5, weight: .medium)).opacity(0.85)
+                            Text(names[i+1]).cardText(.label)
                             Spacer(minLength: 0)
                             RollingDigits(text: String(format: "%02d",counts[i+1]), height: 24, still: reduced)
-                                .font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                                .font(.system(size: 20, weight: .medium)).monospacedDigit()
                         }
                         .frame(height: 26)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(counts[i+1]) \(names[i+1])")
                     }
                 }
-                Text(date.targetDay).font(.system(size: 13, weight: .medium))
-                    .lineLimit(1).minimumScaleFactor(0.8).opacity(0.85)
+                Text(date.targetDay).cardText(.label)
             }
         }
         .padding(.horizontal, 20)
