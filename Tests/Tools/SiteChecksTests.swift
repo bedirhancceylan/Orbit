@@ -145,7 +145,12 @@ final class SiteChecksTests: XCTestCase {
             let size = WidgetSize.square.size
             let card = face.frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height).padding(WidgetSize.inset)
                 .background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
-            CardMotionTests.check(try CardMotionTests.ink(card, size), "website \(english)", size)
+            let ink = try CardMotionTests.ink(card, size), inset = CardLook.inset
+            XCTAssertEqual(ink.minX, inset, accuracy: 2, "left \(english)")
+            XCTAssertEqual(size.width - ink.maxX, inset, accuracy: 2, "right \(english)")
+            XCTAssertEqual(size.height - ink.maxY, inset, accuracy: 3, "bottom \(english)")
+            // The plates of the buttons are the highest part. They are nearly as dark as the ground.
+            XCTAssertGreaterThanOrEqual(ink.minY, inset - 1, "top \(english)")
         }
     }
 
