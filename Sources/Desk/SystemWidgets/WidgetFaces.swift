@@ -99,7 +99,6 @@ private struct RingShare: View {
     let share: Double
     var line: CGFloat = 4
     var check = true
-    var color: Color?
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         ZStack {
@@ -113,7 +112,7 @@ private struct RingShare: View {
     }
     private var arc: some View {
         Circle().trim(from: 0, to: share)
-            .stroke(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(WidgetTone.accent), style: .init(lineWidth: line, lineCap: .round))
+            .stroke(WidgetTone.accent, style: .init(lineWidth: line, lineCap: .round))
             .rotationEffect(.degrees(-90))
     }
 }
@@ -469,6 +468,24 @@ struct TasksWidgetFace: View {
 
 // MARK: AI limits
 
+/// A plain bar. Its end travels to the next value.
+private struct PlainBar: View {
+    let share: Double
+    var tone = WidgetTone.data
+    var height: CGFloat = 4
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var part: Double { min(1, max(0, share)) }
+    var body: some View {
+        RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(WidgetTone.track).frame(height: height).overlay(alignment: .leading) {
+            GeometryReader { room in
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(tone)
+                    .frame(width: part > 0 ? max(height, room.size.width * part) : 0)
+                    .widgetAccentable().animation(WidgetInk.motion(reduced: reduced), value: part)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
 struct LimitsWidgetFace: View {
     let feed: WidgetFeed
     let now: Date
@@ -477,14 +494,14 @@ struct LimitsWidgetFace: View {
     var body: some View {
         Group {
             if let first = feed.limits.first {
-                if space == .small { rings(first, 1) }
-                else if feed.limits.count > 1 { HStack(spacing: 20) { ForEach(Array(feed.limits.prefix(2).enumerated()), id: \.offset) { rings($0.element, 1) } } }
-                else { rings(first, 2) }
+                if space == .small { account(first, 1) }
+                else if feed.limits.count > 1 { HStack(spacing: 20) { ForEach(Array(feed.limits.prefix(2).enumerated()), id: \.offset) { account($0.element, 1) } } }
+                else { account(first, 2) }
             } else {
                 Invitation(title: orbitText("AI limitleri", "AI limits"), text: orbitText("Orbit’teki karttan hesabını bağla.", "Connect your account on the card in Orbit."),
                            symbol: "gauge.with.dots.needle.33percent")
             }
-        }.widgetInset()
+        }.widgetInset(textBelow: feed.limits.isEmpty)
     }
     /// What is left, or nothing once the period of the reading is over.
     private func left(_ window: WidgetFeed.Limit.Window) -> Double? { window.ended(now) ? nil : window.left }
@@ -492,51 +509,62 @@ struct LimitsWidgetFace: View {
         let format = OrbitFormat.current
         return WidgetFeed.calendar().isDate(limit.read, inSameDayAs: now) ? format.time(limit.read) : format.date(limit.read, template: "d MMM")
     }
-    private func color(_ left: Double) -> Color { left <= 10 ? Color.rgb(0xFF6B5E) : left <= 30 ? WidgetInk.sand : WidgetInk.rose }
-    /// One large ring for the shorter window and a bar for each further one.
-    private func rings(_ limit: WidgetFeed.Limit, _ large: Int) -> some View {
+    private func percent(_ window: WidgetFeed.Limit.Window) -> String { left(window).map { OrbitFormat.current.percent($0.rounded(.down)) } ?? "—" }
+    /// Amber and red say that little is left. Everything else is a plain reading.
+    private func warning(_ window: WidgetFeed.Limit.Window) -> WidgetTone? {
+        guard let left = left(window) else { return nil }
+        return left <= 10 ? .critical : left <= 30 ? .caution : nil
+    }
+    private func bar(_ window: WidgetFeed.Limit.Window, _ height: CGFloat) -> some View {
+        PlainBar(share: (left(window) ?? 0) / 100, tone: warning(window) ?? .data, height: height)
+    }
+    /// The shorter window leads with a number, each further one has a line of its own.
+    private func account(_ limit: WidgetFeed.Limit, _ large: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Caption(text: limit.name, color: WidgetInk.rose)
+            HStack(spacing: 4) {
+                Text(verbatim: limit.name).widgetText(.label)
                 Spacer(minLength: 4)
                 // An old reading says so instead of pretending to be live.
-                if !limit.windows.isEmpty, now.timeIntervalSince(limit.read) >= WidgetFeed.Limit.fresh { Text(verbatim: read(limit)).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet) }
-            }
-            Spacer(minLength: 6)
+                if !limit.windows.isEmpty, now.timeIntervalSince(limit.read) >= WidgetFeed.Limit.fresh { Text(verbatim: read(limit)).widgetText(.note) }
+            }.frame(height: 16)
             if limit.windows.isEmpty {
                 Text(verbatim: orbitText("Kalan hakkın, Orbit’teki kart görünürken okunur.", "What is left is read while the card in Orbit is visible."))
-                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(5)
+                    .widgetText(.note, .quiet, lines: 5).padding(.top, 8)
             }
-            HStack(spacing: 18) {
-                ForEach(Array(limit.windows.prefix(large).enumerated()), id: \.offset) { _, window in ring(window).frame(maxWidth: .infinity) }
-            }
-            Spacer(minLength: 6)
-            ForEach(Array(limit.windows.dropFirst(large).prefix(1).enumerated()), id: \.offset) { _, window in
-                HStack(spacing: 6) {
-                    Text(verbatim: window.title).foregroundStyle(WidgetInk.quiet)
-                    Spacer(minLength: 2)
-                    Text(verbatim: percent(window)).monospacedDigit()
-                }.font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
-                Capsule().fill(.white.opacity(0.14)).frame(height: 5).overlay(alignment: .leading) {
-                    GeometryReader { room in Capsule().fill(color(left(window) ?? 0)).frame(width: room.size.width * min(1, max(0, (left(window) ?? 0) / 100))) }
-                }.padding(.top, 3)
-            }
+            HStack(alignment: .top, spacing: 20) {
+                ForEach(Array(limit.windows.prefix(large).enumerated()), id: \.offset) { _, window in lead(window).frame(maxWidth: .infinity) }
+            }.padding(.top, 2)
+            Spacer(minLength: 4)
+            ForEach(Array(limit.windows.dropFirst(large).prefix(1).enumerated()), id: \.offset) { _, window in further(window) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    private func percent(_ window: WidgetFeed.Limit.Window) -> String { left(window).map { OrbitFormat.current.percent($0.rounded(.down)) } ?? "—" }
-    private func ring(_ window: WidgetFeed.Limit.Window) -> some View {
-        HStack(spacing: 10) {
-            RingShare(share: min(1, max(0, (left(window) ?? 0) / 100)), line: 6, color: color(left(window) ?? 0)).frame(width: 58, height: 58)
-                .overlay { Figure(percent(window), 15).padding(.horizontal, 8) }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: window.title).font(.system(size: 12, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
-                if let reset = window.reset, reset > now {
-                    Text(reset, style: .relative).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(2).minimumScaleFactor(0.8)
-                } else if window.ended(now) {
-                    Text(verbatim: orbitText("Yeni dönem", "New period")).font(.system(size: 11, weight: .medium)).foregroundStyle(WidgetInk.quiet).lineLimit(2).minimumScaleFactor(0.8)
-                }
+    private func lead(_ window: WidgetFeed.Limit.Window) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if left(window) == nil { WidgetFigure([.init(words: "—", number: true)], tone: .faint) }
+            else { WidgetFigure(percent(window), tone: warning(window) ?? .text) }
+            bar(window, 6)
+            HStack(spacing: 4) {
+                Text(verbatim: window.title).widgetText(.note, .quiet).layoutPriority(1)
+                Spacer(minLength: 2)
+                reset(window)
             }
-            Spacer(minLength: 0)
+        }
+    }
+    @ViewBuilder private func reset(_ window: WidgetFeed.Limit.Window) -> some View {
+        if let reset = window.reset, reset > now {
+            Text(reset, style: .relative).widgetText(.note, minimum: 0.7).multilineTextAlignment(.trailing)
+        } else if window.ended(now) {
+            Text(verbatim: orbitText("Yeni dönem", "New period")).widgetText(.note)
+        }
+    }
+    private func further(_ window: WidgetFeed.Limit.Window) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 6) {
+                Text(verbatim: window.title).widgetText(.note, .quiet)
+                Spacer(minLength: 2)
+                Text(verbatim: percent(window)).widgetText(.note, warning(window) ?? .text).contentTransition(.opacity).layoutPriority(1)
+            }
+            bar(window, 4)
         }
     }
 }
