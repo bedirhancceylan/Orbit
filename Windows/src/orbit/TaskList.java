@@ -65,7 +65,7 @@ final class TaskList {
         if(title.length()>2048){error(Ui.t("Metin çok uzun."));return;}
         if(items.full()){error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
         items.add(java.util.List.of("0"+title));
-        draft.setText("");adding=false;rows();controls();
+        draft.setText("");adding=false;rows();controls();list.reveal(count()-1);
         if(draft.isShowing())draft.requestFocusInWindow();
     }
     private void toggle(int index){
@@ -159,7 +159,7 @@ final class TaskList {
             // The task has the plate. What can be done with it stands beside it without a second one.
             choose.setBackground(new Color(0,0,0,0));choose.setBorder(BorderFactory.createEmptyBorder(5,5,5,3));
             var actions=panel(new BorderLayout(3,0));actions.add(choose);actions.add(remove,BorderLayout.EAST);
-            list.append(row(open,actions));
+            list.append(row(open,actions),index,title);
         }
         summary.setText(count()==0?"":done+" / "+count()+Ui.t(" tamamlandı"));
         if(count()==0)list.empty("Toplu seç","İlk görevini ekle","Bitince işaretle, istersen süre tut.");

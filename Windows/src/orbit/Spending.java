@@ -62,10 +62,10 @@ final class Spending {
      * Null is the present one, which can have begun a moment ago. */
     private void choose(YearMonth wanted){
         if(card.preview||card.closed())return;
-        roll();selected=wanted==null||wanted.isAfter(present)?present:wanted;confirmMonth=false;
+        roll();var shown=selected;selected=wanted==null||wanted.isAfter(present)?present:wanted;confirmMonth=false;
         // An arrow that comes to rest hands the keyboard to the other one.
         if(!earlier()&&after.isFocusOwner())before.requestFocusInWindow();
-        rows.show(0);refresh();
+        rows.show(0);rows.turn(selected.compareTo(shown));refresh();
     }
     private String prefix(){return "m."+selected+".";}
     private int count(){return Math.max(0,Math.min(500,card.number(prefix()+"size",0)));}
@@ -168,7 +168,7 @@ final class Spending {
                 if(!displayed.equals(selected)||!item.equals(card.get(key(i),""))||card.preview||card.closed())return;
                 remove(i,new Change(null,item,card.data.getProperty(token(i)),i));undo.requestFocusInWindow();
             });
-            rows.append(row(row(label,price),remove),i);
+            rows.append(row(row(label,price),remove),i,card.get(token(i),item));
         }
         if(count()==0)rows.empty("Finans",earlier()?"Harcama kaydı yok":"Bu ay henüz harcama yok",earlier()?"Yazdığın harcama gösterilen aya eklenir.":"Tutarı yaz ve ekle.");
         undo.setVisible(last.containsKey(selected));
