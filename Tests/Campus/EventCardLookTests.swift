@@ -52,6 +52,36 @@ import XCTest
         XCTAssertEqual(key([first,second],1),key([second],0))
     }
 
+    func testTheSquareCardKeepsItsDistanceToTheEdge() throws {
+        let size=WidgetSize.square.size
+        let face=UpcomingFace(tile:Tile(PanelID.calendar.record(),preview:true)).scaleEffect(WidgetSize.sheetZoom).frame(width:size.width,height:size.height)
+            .foregroundStyle(Metrics.white).background(InkColor.hex(CardLook.ground))
+        CardMotionTests.check(try CardMotionTests.ink(face,size),"up next",size)
+    }
+
+    /// The line holds every entry of today, also one that is over, and six hours at least.
+    func testTheLineOfTodayHoldsItsEntries() throws {
+        let calendar=CampusClock.istanbul
+        func entry(_ id:String,_ hour:Int,_ length:Double=50,day:Int=28,allDay:Bool=false) -> CampusEvent {
+            let start=CampusClock.date(2026,12,day,hour,40)
+            return CampusEvent(id:id,title:id,start:start,end:start+length*60,allDay:allDay,timeZone:"Europe/Istanbul")
+        }
+        let line=try XCTUnwrap(CampusDayLine([entry("b",14),entry("a",9),entry("b",14),entry("c",9,day:29),entry("d",8,allDay:true)],at:now,calendar:calendar))
+        XCTAssertEqual(line.from,CampusClock.date(2026,12,28,9,0))
+        XCTAssertEqual(line.to,CampusClock.date(2026,12,28,16,0))
+        XCTAssertEqual(line.parts.map(\.id),["a","b"])
+        XCTAssertEqual(line.parts.map(\.over),[true,false])
+        XCTAssertEqual(line.place(now),5.0/7,accuracy:1e-9)
+        XCTAssertEqual(line.parts[0].start,(40.0/60)/7,accuracy:1e-9)
+        XCTAssertEqual(line.parts[0].end,1.5/7,accuracy:1e-9)
+        // One late class still gets six hours, which end with the day.
+        let late=try XCTUnwrap(CampusDayLine([entry("a",22,120)],at:CampusClock.date(2026,12,28,22,0),calendar:calendar))
+        XCTAssertEqual(late.from,CampusClock.date(2026,12,28,18,0))
+        XCTAssertEqual(late.to,CampusClock.date(2026,12,29,0,0))
+        XCTAssertEqual(late.parts[0].end,1)
+        XCTAssertNil(CampusDayLine([entry("c",9,day:29),entry("d",8,allDay:true)],at:now,calendar:calendar))
+    }
+
     func testTheMarkNeverLeavesItsLine() {
         XCTAssertEqual([-0.1,0,0.5,1,1.05].map {InkLastHour.place($0,in:280)},[0,0,140,280,280])
     }
