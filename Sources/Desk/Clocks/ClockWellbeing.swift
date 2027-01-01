@@ -37,7 +37,7 @@ extension ClockTile {
                         guard live else{return}
                         ClockSnooze.postpone(reminder,at:run.seconds(.now),&tile.options)
                         self.reminder=nil
-                    }) {breakControls}.transition(.offset(y:8).combined(with:.opacity))
+                    }) {breakControls}.transition(AnyTransition.offset(y:8).combined(with:.opacity))
                 } else {
                     BreakFace(eye:ClockBreakWait(elapsed:elapsed,period:eyes,from:from.eye,back:snooze.eye),
                               stand:ClockBreakWait(elapsed:elapsed,period:stand,from:from.stand,back:snooze.stand),
