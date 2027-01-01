@@ -367,7 +367,7 @@ struct QuotaDetail: View {
     var body: some View {
         VStack(spacing: 3) {
             if let renewal {
-                Text(orbitText("Yenilenir", "Resets")).font(.system(size: 12, weight: .semibold)).opacity(0.84)
+                Text(orbitText("Yenilenme", "Resets")).font(.system(size: 12, weight: .semibold)).opacity(0.84)
                 Text(renewal.replacingOccurrences(of: " · ", with: " ")).font(.system(size: 15, weight: .bold, design: .rounded))
             }
             if let used = Self.used(remaining) { Text(used).font(.system(size: 12, weight: .semibold)).opacity(0.84) }

@@ -164,7 +164,7 @@ struct PairedLimits: View {
     private func lines(_ provider: LimitProvider, over: Bool) -> [(text: String, color: Color?)] {
         let value = weekly(provider), entry = data[provider]
         if let action = action(provider) { return [(action, InkColor.mint)] }
-        if over { return [value?.renewal.map { orbitText("Yenilenir ", "Resets ") + $0.replacingOccurrences(of: " · ", with: " ") }, QuotaDetail.used(value?.remaining)]
+        if over { return [value?.renewal.map { orbitText("Yenilenme ", "Resets ") + $0.replacingOccurrences(of: " · ", with: " ") }, QuotaDetail.used(value?.remaining)]
             .compactMap { $0 }.map { ($0, nil) } }
         let first: (String, Color?)
         if let retry = entry?.retry { first = (retry, InkColor.hex(CardLook.caution)) }
