@@ -255,7 +255,7 @@ struct InkLens:View {
                 LensArtwork(moving:live && !reduce && (busy || target || sample))
                     .frame(width:112,height:132).scaleEffect(target && !reduce ? 1.035:1)
                     .animation(CardLook.travel(reduced:reduce),value:target)
-                    .fileArrival(run,0,of:3).position(x:73,y:84)
+                    .fileArrival(run,0,of:3).position(x:CardLook.inset + 56,y:84)
                     .accessibilityHidden(true).allowsHitTesting(false)
                 HStack(spacing:8){
                     Text(orbitText("Metin Merceği","Text Lens")).cardText(.label)

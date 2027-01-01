@@ -42,6 +42,17 @@ final class FilesLookTests: XCTestCase {
     @MainActor func testTheLensKeepsItsDistanceToTheEdge() throws {
         try eachLanguage { try check(InkLens(live: false, sample: true), "lens \($0)", exact: ["right", "bottom"]) }
     }
+    @MainActor func testTheLensHasTheSameLeftEdgeOnTheDesktopAndInTheCatalog() throws {
+        try eachLanguage { language in
+            let desktop = try CardInk.bounds(InkLens(live: true), over: 0.09)
+            XCTAssertEqual(desktop.minX, CardLook.inset, accuracy: 2.5, "lens desktop \(language) left")
+            for active in [false, true] {
+                let catalog = InkSurface(state: .lens).environment(\.inkShowcaseActive, active)
+                let preview = try CardInk.bounds(catalog, over: 0.09)
+                XCTAssertEqual(preview.minX, desktop.minX, "lens \(language) left, active \(active)")
+            }
+        }
+    }
     func testTheLastPageHoldsANewFile() {
         for count in 1...9 { XCTAssertTrue(PersonalFilePage(items: count, selected: count).range.contains(count - 1)) }
     }
