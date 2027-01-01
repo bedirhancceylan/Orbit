@@ -39,7 +39,7 @@ struct AirFace: View {
             }.padding(.top, 4)
         }
         .frame(width: AirScale.room, alignment: .leading)
-        .onExitCommand { chosen = nil }
+        .onExitCommand(perform: chosen == nil ? nil : { chosen = nil })
     }
 
     private var verdict: some View {

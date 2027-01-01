@@ -10,6 +10,14 @@ enum DeskKeys {
     }
     /// Nobody has come to the card, so none of its controls may look as if the next Space would press it.
     static func refuse(navigation:Bool,visited:Bool)->Bool {navigation && !visited}
+    /// The app in front gets them back. While Orbit itself is there, its own windows share them.
+    static func returns(front:Int32?,own:Int32)->Bool {front != nil && front != own}
+    enum Escape {case stays, leavesText, goesBack}
+    /// Esc on a card, once nothing on it had a use for it. A popover or a question closes first. With keyboard navigation
+    /// Tab can go on from a text, so Esc only leaves the text. Without it nothing else on the card needs the keys.
+    static func escape(open:Bool,typing:Bool,navigation:Bool)->Escape {
+        open ? .stays:typing && navigation ? .leavesText:.goesBack
+    }
     /// A key that is still held presses nothing again. The button that was pressed may have made room for another one,
     /// and that one would get a press that nobody meant for it. Space is 49, Return 36 and on the number pad 76.
     static func ignores(repeated:Bool,code:UInt16,typing:Bool)->Bool {repeated && !typing && [49,36,76].contains(code)}

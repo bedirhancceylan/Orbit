@@ -95,6 +95,16 @@ final class DeskPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     /// Keyboard navigation of macOS. A test sets its own.
     static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
+    /// The app in front, and the way to hand the keys to it. Orbit counts as active while one of its cards has the keys,
+    /// so the other app gets them as soon as Orbit is not active any more. A test sets its own.
+    static var front:@MainActor ()->Int32? = {NSWorkspace.shared.frontmostApplication?.processIdentifier}
+    static var release:@MainActor ()->Void = {NSApp.deactivate()}
+    static func returnKeys() {
+        if DeskKeys.returns(front:front(),own:ProcessInfo.processInfo.processIdentifier) {release()}
+    }
+    /// A drag takes the keys, so Esc can end it. Afterwards they go back to where they were.
+    private var borrowed=false
+    private weak var lender:NSWindow?
     /// Somebody has clicked this card or brought the keys to it since it came on the screen.
     private var visited=false
     /// The card that was pressed or got the keys last. What opens there asks for the keys through it.
@@ -313,6 +323,9 @@ final class DeskPanel: NSPanel {
         groupMove=nil;press=nil;moving=false
         group?.finish(commit:commit)
         desk?.resumeReflow()
+        guard borrowed else{return}
+        borrowed=false
+        if let lender,lender.isVisible {lender.makeKey()} else if isKeyWindow {Self.returnKeys()}
     }
 
     func cancelDrag() {
@@ -440,7 +453,11 @@ final class DeskPanel: NSPanel {
             moving=true
             desk?.iconProtection.refresh()
             groupMove=GroupMove(source:self,grab:grab)
-            if !isKeyWindow {makeKey()}
+            if !isKeyWindow {
+                lender=NSApp.keyWindow
+                borrowed=true
+                makeKey()
+            }
             moveFrame()
             if !up {
                 let link=displayLink(target:self,selector:#selector(moveFrame))
@@ -538,8 +555,14 @@ final class DeskPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    /// An open field on the card has had the key by now. A card never closes with it.
-    override func cancelOperation(_ sender:Any?) {}
+    /// What is open on the card has had the key by now. A card never closes with it.
+    override func cancelOperation(_ sender:Any?) {
+        let open=attachedSheet != nil || (childWindows ?? []).contains{$0 !== shade && $0.isVisible && $0.canBecomeKey}
+        let way=DeskKeys.escape(open:open,typing:firstResponder is NSText,navigation:Self.navigation())
+        guard way != .stays else{return}
+        if firstResponder is NSText {makeFirstResponder(nil)}
+        if way == .goesBack {Self.returnKeys()}
+    }
 
     /// The menu of the card. What can be done with the item under the pointer stands above it.
     func context(at point:CGPoint? = nil) -> NSMenu {
