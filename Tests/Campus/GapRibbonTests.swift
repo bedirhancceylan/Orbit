@@ -35,8 +35,8 @@ final class GapRibbonTests:XCTestCase {
             XCTAssertFalse(plan.canStart(full+1))
         }
         let plan=GapPlan(at:base,events:[])
-        XCTAssertEqual(plan.fullMinutes,120)
-        XCTAssertEqual(plan.capacity,90)
+        XCTAssertEqual(plan.fullMinutes,240)
+        XCTAssertEqual(plan.capacity,150)
         let blocked=GapPlan(at:limit+120,events:[event],departure:limit)
         XCTAssertEqual(blocked.fullMinutes,0)
         XCTAssertNil(blocked.slot)
@@ -44,7 +44,7 @@ final class GapRibbonTests:XCTestCase {
 
     @MainActor func testB18AxisAndWidthAreAbsoluteAtDisplayScales() async {
         XCTAssertEqual(OrbitGapRibbon.offsets.map(OrbitGapRibbon.x),[0,70,140,210,280])
-        for (seconds,expected) in [(300.0,35.0/3),(1500.0,175.0/3),(5400.0,210.0)] {
+        for (seconds,expected) in [(300.0,35.0/6),(1500.0,175.0/6),(5400.0,105.0),(9000.0,175.0),(14400.0,280.0)] {
             let width=OrbitGapRibbon.x(seconds)
             XCTAssertEqual(width,expected,accuracy:0.000_001)
             for scale in [1.0,2.0] {
@@ -109,6 +109,33 @@ final class GapRibbonTests:XCTestCase {
         XCTAssertEqual(OrbitGapRibbon.bars(from:0,to:280).count,62)
         XCTAssertTrue(OrbitGapRibbon.bars(from:40,to:40).isEmpty)
         XCTAssertNotEqual(OrbitGapRibbon.worked(CardLook.accent),CardLook.accent)
+    }
+
+    /// Above an hour the card and VoiceOver say hours and minutes.
+    @MainActor func testLongTimesAreSaidInHoursAndMinutes() {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        for (minutes,turkish,english) in [(25,"25 dk","25 min"),(60,"60 dk","60 min"),(61,"1 sa 1 dk","1 h 1 min"),(90,"1 sa 30 dk","1 h 30 min"),
+                                          (150,"2 sa 30 dk","2 h 30 min"),(240,"4 saat","4 h")] {
+            OrbitLanguage.english=false
+            XCTAssertEqual(GapLead.length(minutes),turkish)
+            XCTAssertEqual(GapLead.free(minutes),turkish+" boş")
+            OrbitLanguage.english=true
+            XCTAssertEqual(GapLead.length(minutes),english)
+            XCTAssertEqual(GapLead.free(minutes),english+" free")
+        }
+        XCTAssertEqual(GapLead.choices(GapPlan.longest),[15,25,50,90,150])
+        XCTAssertEqual(GapLead.choices(100),[5,15,25,50,90])
+        XCTAssertEqual(GapLead.choices(18),[5,15])
+        XCTAssertEqual(GapLead.choices(0),[])
+    }
+
+    /// The longest time fits into the band and leaves room to see what comes after it.
+    func testTheBandReachesBeyondTheLongestTime() {
+        XCTAssertEqual(OrbitGapRibbon.offsets.last,GapPlan.horizon)
+        XCTAssertEqual(GapPlan.mark*4,GapPlan.horizon)
+        XCTAssertLessThan(Double(GapPlan.longest*60),GapPlan.horizon)
+        XCTAssertEqual(OrbitGapRibbon.bars(from:0,to:OrbitGapRibbon.x(GapPlan.horizon)).count,62,"Bars have a width in points and not in minutes")
     }
 
     func testB19StrokePhaseAndSpeedMeetAcrossCyclesAndFreezeWithoutCatchup() {

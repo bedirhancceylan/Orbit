@@ -351,9 +351,9 @@ final class ToolTime {
             g.setFont(font(13));g.setColor(faint);g.drawString(date,w-g.getFontMetrics().stringWidth(date),70);
             g.setFont(font(44));g.setColor(white);g.drawString(Ui.percent(String.format(Ui.format(),"%.1f",Math.floor(ratio*1000)/10)),0,54);
             g.setFont(font(16));g.setColor(green);String name=Ui.t(names[n]);g.drawString(name,w-g.getFontMetrics().stringWidth(name),49);
-            g.setColor(CardLook.TRACK);g.fillRoundRect(0,h-20,w,8,8,8);
+            g.setColor(CardLook.TRACK);g.fillRoundRect(0,h-12,w,8,8,8);
             g.setColor(green);double width=w*ResultMotion.between(before[0],ratio,span.fraction());
-            g.fill(new java.awt.geom.RoundRectangle2D.Double(0,h-20,width,8,8,8));
+            g.fill(new java.awt.geom.RoundRectangle2D.Double(0,h-12,width,8,8,8));
         }));c.tick(1000,c::repaint);
     }
 }

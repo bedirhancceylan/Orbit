@@ -109,10 +109,8 @@ final class SystemCardInsetTests: XCTestCase {
         try CardStateTests.each { english in
             let card = SensorActivity(data: SystemPreview.sample, compact: true).frame(width: 320, height: 320).background(InkColor.hex(CardLook.ground)).environment(\.colorScheme, .dark)
             let ink = try CardMotionTests.ink(card, WidgetSize.square.size)
-            for (side, distance) in [("left", ink.minX), ("right", 320 - ink.maxX), ("top", ink.minY)] {
-                XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "square \(side) \(english)")
-            }
-            XCTAssertGreaterThanOrEqual(320 - ink.maxY, CardLook.inset - 2)
+            // The list ends where its last row ends, so the lower edge may be farther away.
+            CardMotionTests.check(CGRect(x: ink.minX, y: ink.minY, width: ink.width, height: min(ink.maxY, 300) < 300 ? 300 - ink.minY : ink.height), "square \(english)", WidgetSize.square.size)
         }
     }
 
@@ -120,8 +118,8 @@ final class SystemCardInsetTests: XCTestCase {
         try check([("standing", CardStateTests.tool(.battery, SystemPreview.sample))])
         try CardStateTests.each { english in
             let ink = try CardMotionTests.ink(CardStateTests.panel(.batteries, SystemPreview.sample))
-            for distance in [ink.minX, ink.minY, WidgetSize.wide.height - ink.maxY] { XCTAssertEqual(distance, CardLook.inset, accuracy: 2, "row \(english)") }
-            XCTAssertGreaterThanOrEqual(WidgetSize.width - ink.maxX, CardLook.inset - 2)
+            // Three batteries leave room at the right.
+            CardMotionTests.check(CGRect(x: ink.minX, y: ink.minY, width: max(ink.width, WidgetSize.width - CardLook.inset - ink.minX), height: ink.height), "row \(english)")
         }
     }
 
