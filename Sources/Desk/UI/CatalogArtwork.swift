@@ -48,7 +48,6 @@ struct CardExample:View {
     private var shape:RoundedRectangle {RoundedRectangle(cornerRadius:tile.cardRadius,style:.continuous)}
     var body:some View {
         Card(tile:tile,shadow:false)
-            .foregroundStyle(tile.finish == .pearl ? Color.black:Color.white)
             .frame(width:tile.size.width,height:tile.size.height)
             .background {
                 // Glass and Clear show the desktop through the card.
