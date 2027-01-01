@@ -28,8 +28,7 @@ final class Gallery extends JPanel {
         void hideCatalog();
         void exit();
     }
-    private static final Color text=new Color(0xf4f5f7),mint=new Color(0xa2ead5),tint=new Color(0x223e3c),
-        control=new Color(0x282b32),line=new Color(0x30333c);
+    private static final Color text=CardLook.TEXT,mint=CardLook.ACCENT,control=CardLook.ACTIVE,line=CardLook.ACTIVE;
     final Host host;
     final Board board;
     final JLabel status=new CardStyle.Words(" ");
@@ -64,31 +63,19 @@ final class Gallery extends JPanel {
     private static Font font(int weight,int size){return CardStyle.font(weight,size);}
     private static void pad(JComponent c,int v,int h){c.setBorder(BorderFactory.createEmptyBorder(v,h,v,h));}
     static JButton button(String name,Runnable task){
-        JButton b=new JButton(name){
-            @Override public FontMetrics getFontMetrics(Font font){return CardStyle.metrics(this,font);}
+        // The same button as on the cards, so a pointer and a press feel the same everywhere.
+        JButton b=new CardStyle.Button(name){
             @Override protected void paintComponent(Graphics g0){
+                super.paintComponent(g0);
+                if(!(this.getClientProperty("count") instanceof Integer count))return;
                 Graphics2D g=(Graphics2D)g0.create();Cards.quality(g);
-                Color c=getBackground();
-                g.setColor(getModel().isPressed()?c.darker():getModel().isRollover()?c.brighter():c);
-                int r=Math.min(getWidth()==getHeight()?getWidth():20,getHeight());
-                g.fillRoundRect(0,0,getWidth(),getHeight(),r,r);
-                if(isFocusOwner()){
-                    g.setColor(text);g.setStroke(new BasicStroke(1.5f));
-                    g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,r,r);
-                }
-                super.paintComponent(g);
-                if(this.getClientProperty("count") instanceof Integer count){
-                    g.setColor(getForeground());g.setFont(font(Font.PLAIN,12));
-                    String s=Integer.toString(count);
-                    g.drawString(s,getWidth()-11-g.getFontMetrics().stringWidth(s),(getHeight()+9)/2);
-                }
-                g.dispose();
+                g.setColor(getForeground());g.setFont(font(Font.PLAIN,12));
+                String s=Integer.toString(count);
+                g.drawString(s,getWidth()-11-g.getFontMetrics().stringWidth(s),(getHeight()+9)/2);g.dispose();
             }
         };
-        Ui.bind(b,name);b.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         b.setForeground(text);b.setBackground(control);b.setFont(font(Font.BOLD,12));
-        b.setContentAreaFilled(false);b.setOpaque(false);b.setFocusPainted(false);b.setRolloverEnabled(true);
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));pad(b,8,11);b.addActionListener(e->task.run());return b;
+        pad(b,8,11);b.addActionListener(e->task.run());return b;
     }
     static JButton glyph(String icon,String label,Runnable task){
         JButton b=button("",task);b.setIcon(new Glyph(icon,18));pad(b,0,0);
@@ -200,13 +187,13 @@ final class Gallery extends JPanel {
     private JPanel header(){
         var header=plain(new BorderLayout(0,16));
         var bar=plain(new BorderLayout(12,0));
-        query.setOpaque(false);query.setForeground(text);query.setCaretColor(text);query.setSelectionColor(tint);query.setSelectedTextColor(mint);
+        query.setOpaque(false);query.setForeground(text);query.setCaretColor(text);query.setSelectionColor(CardLook.mix(Cards.bg,mint,.35));query.setSelectedTextColor(text);
         query.setFont(font(Font.PLAIN,14));pad(query,7,0);query.setToolTipText(Ui.t("Widget ara  ·  Ctrl+F"));
         query.getAccessibleContext().setAccessibleName("Widget ara");
         JPanel search=new JPanel(new BorderLayout(9,0)){
             protected void paintComponent(Graphics graphics){
-                var g=(Graphics2D)graphics.create();Cards.quality(g);g.setColor(control);g.fillRoundRect(0,0,getWidth(),getHeight(),22,22);
-                if(query.isFocusOwner()){g.setColor(mint);g.drawRoundRect(0,0,getWidth()-1,getHeight()-1,22,22);}
+                var g=(Graphics2D)graphics.create();Cards.quality(g);g.setColor(control);g.fillRoundRect(0,0,getWidth(),getHeight(),24,24);
+                if(query.isFocusOwner()){g.setColor(mint);g.drawRoundRect(0,0,getWidth()-1,getHeight()-1,24,24);}
                 g.dispose();
             }
         };
@@ -224,10 +211,10 @@ final class Gallery extends JPanel {
         JPanel actions=plain(new FlowLayout(FlowLayout.RIGHT,7,0));
         var undo=glyph("Geri al","Son hareketi geri al  ·  Ctrl+Z",host::undo);undo.setPreferredSize(new Dimension(38,38));actions.add(undo);
         JButton select=button("Toplu seç",host::arrange);select.setIcon(new Glyph("Toplu seç",17));select.setIconTextGap(8);
-        select.setBackground(mint);select.setForeground(Cards.bg);select.setPreferredSize(new Dimension(148,38));actions.add(select);
+        select.setPreferredSize(new Dimension(148,38));actions.add(select);
         bar.add(actions,BorderLayout.EAST);header.add(bar,BorderLayout.NORTH);
         var heading=plain(new BorderLayout(0,4));
-        title.setFont(font(Font.BOLD,25));title.setForeground(text);heading.add(title);
+        title.setFont(font(Font.BOLD,24));title.setForeground(text);heading.add(title);
         hint.setFont(font(Font.PLAIN,12));hint.setForeground(Cards.muted);pad(hint,0,1);heading.add(hint,BorderLayout.SOUTH);
         header.add(heading);return header;
     }
@@ -252,7 +239,7 @@ final class Gallery extends JPanel {
         Point offset=catalog.getViewport().getViewPosition();
         if(detail!=null)back();
         refresh();
-        if(inspected!=null)for(Cover cover:covers)if(cover.entry.equals(inspected)){inspect(cover);break;}
+        if(inspected!=null)for(Cover cover:covers)if(cover.entry.equals(inspected)){inspect(cover,false);break;}
         catalog.getViewport().setViewPosition(offset);
         status.setText(" ");status.setToolTipText(null);
         revalidate();repaint();
@@ -366,11 +353,13 @@ final class Gallery extends JPanel {
     void refresh(){
         if(hasPointer()){cancelPointer();host.cancel();}
         motion.stop();sequence.stop();
+        // A search and a changed favorite move the cards that stay. Another section is another page.
+        var seen=detail==null&&previous.startsWith(active+"\n")&&canAnimate()?grid.seen():null;
         if(detail!=null){detail.release();detail=null;origin=null;catalog.setViewportView(grid);}
         if(!previous.isBlank())positions.put(previous,catalog.getViewport().getViewPosition());
         for(var entry:filters.entrySet()){
             String f=entry.getKey();JButton b=entry.getValue();boolean chosen=active.equals(f);
-            b.setBackground(chosen?tint:Cards.side);b.setForeground(chosen?mint:Cards.muted);
+            b.setBackground(chosen?control:Cards.side);b.setForeground(chosen?text:Cards.muted);
             int count=results(f,"").size();b.putClientProperty("count",count);b.repaint();
             b.getAccessibleContext().setAccessibleName(Ui.t(f)+", "+count+" widget"+(Ui.en()&&count!=1?"s":"")+(chosen?Ui.t(", seçili"):""));
         }
@@ -396,11 +385,12 @@ final class Gallery extends JPanel {
         }
         String position=active+"\n"+key;
         if(!position.equals(previous)){
-            transitionStart=now();transitionLength=key.isEmpty()?180:150;
+            transitionStart=now();transitionLength=180;
             priorSection=previous.isEmpty()?"":previous.split("\n",-1)[0];
             catalog.getViewport().setViewPosition(positions.getOrDefault(position,new Point()));
         }
         if(!position.equals(previous))status.setText(" ");
+        grid.pass(seen);
         previous=position;grid.revalidate();grid.repaint();syncMotion();
     }
 
@@ -409,7 +399,87 @@ final class Gallery extends JPanel {
         boolean grouped;
         int inset;
         final Map<String,Integer> sections=new LinkedHashMap<>();
+        /** How far a card that stays still is from its new place. The others are new. */
+        private final Map<Target,Point> away=new HashMap<>();
+        private record Picture(BufferedImage image,AffineTransform toTile){}
+        private final Map<Component,Picture> pictures=new HashMap<>();
+        private boolean passing;
+        private double passed;
         Shelf(){super(null);setOpaque(false);}
+        boolean passing(){return passing;}
+        /** Where the cards in sight are painted right now, measured from the window and not from the page. */
+        Map<Target,Point> seen(){
+            var found=new HashMap<Target,Point>();if(covers.size()!=getComponentCount())return found;
+            Rectangle view=catalog.getViewport().getViewRect();
+            for(int i=0;i<covers.size();i++){
+                var target=covers.get(i).entry;var place=getComponent(i).getBounds();var from=passing?away.get(target):null;
+                if(from!=null)place.translate((int)Math.round(from.x*(1-passed)),(int)Math.round(from.y*(1-passed)));
+                if(view.intersects(place))found.put(target,new Point(place.x-view.x,place.y-view.y));
+            }
+            return found;
+        }
+        /** The cards have their new places at once and take a press there. Only their pictures are still on the way. */
+        void pass(Map<Target,Point> seen){
+            settle();if(seen==null||covers.isEmpty())return;
+            arrange(true);Point view=catalog.getViewport().getViewPosition();boolean moves=false;
+            for(int i=0;i<covers.size();i++){
+                var target=covers.get(i).entry;var old=seen.get(target);var tile=getComponent(i);
+                if(old==null){moves|=catalog.getViewport().getViewRect().intersects(tile.getBounds());continue;}
+                var from=new Point(old.x+view.x-tile.getX(),old.y+view.y-tile.getY());away.put(target,from);moves|=from.x!=0||from.y!=0;
+            }
+            if(!moves){away.clear();return;}
+            passing=true;passed=0;transitionStart=now();transitionLength=CardLook.CHANGE/1_000_000;
+        }
+        void passed(double share){if(passing){passed=CardLook.ease(share);if(share>=1)settle();repaint();}}
+        void settle(){away.clear();pictures.clear();passing=false;passed=1;}
+        /** Keep the same fractional device-pixel origin as Swing will use when the card arrives. */
+        private Picture picture(Component tile,AffineTransform device){
+            double sx=device.getScaleX(),sy=device.getScaleY();
+            double x=device.getTranslateX()+tile.getX()*sx,y=device.getTranslateY()+tile.getY()*sy;
+            double dx=x-Math.floor(x),dy=y-Math.floor(y);
+            int w=(int)Math.ceil(dx+tile.getWidth()*sx),h=(int)Math.ceil(dy+tile.getHeight()*sy);
+            var toTile=new AffineTransform(1/sx,0,0,1/sy,-dx/sx,-dy/sy);
+            var saved=pictures.get(tile);
+            if(saved!=null&&saved.toTile.equals(toTile)&&saved.image.getWidth()==w&&saved.image.getHeight()==h)return saved;
+            var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();
+            try{Cards.quality(g);g.translate(dx,dy);g.scale(sx,sy);tile.print(g);}
+            finally{g.dispose();}
+            var picture=new Picture(image,toTile);pictures.put(tile,picture);return picture;
+        }
+        @Override protected void paintChildren(Graphics context){
+            if(!passing||covers.size()!=getComponentCount()){super.paintChildren(context);return;}
+            var device=((Graphics2D)context).getTransform();var clip=context.getClipBounds();
+            if(pictures.isEmpty()){
+                var view=catalog.getViewport().getViewRect();
+                for(int i=0;i<covers.size();i++){
+                    var tile=getComponent(i);var place=tile.getBounds();var from=away.get(covers.get(i).entry);
+                    if(from!=null)place.add(new Rectangle(place.x+from.x,place.y+from.y,place.width,place.height));
+                    if(view.intersects(place))picture(tile,device);
+                }
+                // The way begins when the pictures are there, or nobody would see its first half.
+                transitionStart=now();passed=0;
+            }
+            for(boolean stays:new boolean[]{false,true})for(int i=0;i<covers.size();i++){
+                var tile=getComponent(i);var from=away.get(covers.get(i).entry);if(stays!=(from!=null))continue;
+                double dx=stays?from.x*(1-passed):0,dy=stays?from.y*(1-passed):0;
+                double x=tile.getX()+dx,y=tile.getY()+dy;
+                if(clip!=null&&!clip.intersects(x,y,tile.getWidth(),tile.getHeight()))continue;
+                // Use Swing's final rendering below half a device pixel, once the card is fully opaque.
+                if((stays||Math.round(255*passed)==255)&&Math.hypot(dx*device.getScaleX(),dy*device.getScaleY())<.5){
+                    var live=context.create(tile.getX(),tile.getY(),tile.getWidth(),tile.getHeight());
+                    try{tile.paint(live);}finally{live.dispose();}
+                    continue;
+                }
+                var g=(Graphics2D)context.create();
+                // What is new appears in its place, from nothing to its light and from 96 to 100 percent of its size.
+                if(!stays){
+                    double size=.96+.04*passed;g.setComposite(AlphaComposite.SrcOver.derive((float)passed));
+                    g.translate(x+tile.getWidth()/2.,y+tile.getHeight()/2.);g.scale(size,size);g.translate(-tile.getWidth()/2.,-tile.getHeight()/2.);
+                }else g.translate(x,y);
+                var picture=picture(tile,device);g.drawImage(picture.image,picture.toTile,null);g.dispose();
+            }
+        }
         @Override protected void paintComponent(Graphics context){
             if(!grouped)return;
             Graphics2D g=(Graphics2D)context.create();Cards.quality(g);g.setFont(font(Font.BOLD,14));
@@ -469,13 +539,13 @@ final class Gallery extends JPanel {
             &&(!(window instanceof Frame f)||(f.getExtendedState()&Frame.ICONIFIED)==0);
     }
     private void halt(){
-        motion.stop();sequence.stop();flashes.clear();
+        motion.stop();sequence.stop();flashes.clear();if(grid.passing()){grid.settle();grid.repaint();}
         for(Cover c:covers){
             c.reset();
             if(c.acknowledged&&c.plus!=null){c.acknowledged=false;c.plus.setText("");c.plus.setIcon(new Glyph("Ekle",18));}
         }
         if(detail!=null)detail.reset();
-        for(var entry:filters.entrySet())entry.getValue().setBackground(active.equals(entry.getKey())?tint:Cards.side);
+        for(var entry:filters.entrySet())entry.getValue().setBackground(active.equals(entry.getKey())?control:Cards.side);
     }
     void syncMotion(){
         if(!canAnimate()){halt();return;}
@@ -488,11 +558,6 @@ final class Gallery extends JPanel {
     private void schedule(int delay){
         if(delay<=0){motion.stop();return;}
         motion.setInitialDelay(delay);motion.restart();
-    }
-    private static Color mix(Color a,Color b,double amount){
-        return new Color((int)Math.round(a.getRed()+(b.getRed()-a.getRed())*amount),
-            (int)Math.round(a.getGreen()+(b.getGreen()-a.getGreen())*amount),
-            (int)Math.round(a.getBlue()+(b.getBlue()-a.getBlue())*amount));
     }
     int step(long stamp){
         Rectangle area=catalog.getViewport().getViewRect();
@@ -518,8 +583,9 @@ final class Gallery extends JPanel {
             double nav=Math.max(0,Math.min(1,(stamp-transitionStart)/160.));
             for(var e:filters.entrySet()){
                 boolean chosen=e.getKey().equals(active),prior=e.getKey().equals(priorSection);
-                if(chosen||prior)e.getValue().setBackground(mix(Cards.side,tint,chosen?nav:1-nav));
+                if(chosen||prior)e.getValue().setBackground(CardLook.mix(Cards.side,control,chosen?nav:1-nav));
             }
+            grid.passed(fraction);
             if(fraction<1)delay=16;else transitionLength=0;
         }
         flashes.entrySet().removeIf(e->stamp-e.getValue()>=650);
@@ -527,10 +593,12 @@ final class Gallery extends JPanel {
             Cover c=visible.get(i);
             double glow=sequence.value(i,stamp);
             double lift=(c.hover||c.isFocusOwner())?1:0;
-            double fade=.95+.05*fraction;
+            double fade=c.expanded?CardLook.ease(fraction):grid.passing()?1:.95+.05*fraction;
             boolean lifting=c.lift!=lift;
             if(lifting){
-                c.lift=Math.max(0,Math.min(1,c.lift+Math.copySign(Math.min(Math.abs(lift-c.lift),.14),lift-c.lift)));
+                // The keyboard is there at once, a pointer has a little way.
+                double most=c.hover||lift==0?.14:1;
+                c.lift=Math.max(0,Math.min(1,c.lift+Math.copySign(Math.min(Math.abs(lift-c.lift),most),lift-c.lift)));
                 delay=16;
             }
             if(c.glow!=glow||c.fade!=fade||lifting){
@@ -542,26 +610,26 @@ final class Gallery extends JPanel {
                     c.acknowledged=success;c.plus.setIcon(success?null:new Glyph("Ekle",18));c.plus.setText(success?"✓":"");
                 }
                 Long star=flashes.get("star."+c.key);
-                if(star!=null)c.star.setForeground(mix(Cards.muted,new Color(0xffdb88),Math.min(1,(stamp-star)/120.)));
+                if(star!=null)c.star.setForeground(CardLook.mix(Cards.muted,CardLook.CAUTION,Math.min(1,(stamp-star)/120.)));
             }
         }
         if(!flashes.isEmpty())delay=16;
         return delay;
     }
-    private void inspect(Cover cover){
+    private void inspect(Cover cover,boolean moves){
         if(detail!=null||cover.entry.item!=null)return;
         motion.stop();sequence.stop();returning=catalog.getViewport().getViewPosition();origin=cover;
         for(Cover c:covers)c.release();
         detail=new Cover(cover.entry,true);
         var body=plain(new GridBagLayout());var stack=plain(new BorderLayout(0,14));
         var back=button("‹ Geri",this::back);
-        var add=button("+ Masaüstüne ekle",()->host.addCard(cover.key,null));add.setForeground(mint);
+        var add=button("+ Masaüstüne ekle",()->host.addCard(cover.key,null));CardStyle.accent(add,mint);
         var actions=plain(new BorderLayout(18,0));actions.add(back,BorderLayout.WEST);actions.add(add,BorderLayout.EAST);
         var size=Cards.size(cover.key);double scale=Math.min(1.5,Math.max(.5,(catalog.getViewport().getHeight()-82.)/size.height));
         detail.setPreferredSize(new Dimension((int)Math.round(size.width*scale),(int)Math.round(size.height*scale)));
         stack.add(detail);stack.add(actions,BorderLayout.SOUTH);body.add(stack);
         title.setText(Ink.title(cover.key));hint.setText(Ui.t("Önizleme"));
-        transitionStart=now();transitionLength=200;
+        transitionStart=now();transitionLength=moves?CardLook.CHANGE/1_000_000:0;
         catalog.setViewportView(body);catalog.getViewport().setViewPosition(new Point());back.requestFocusInWindow();syncMotion();
     }
     void back(){
@@ -575,7 +643,7 @@ final class Gallery extends JPanel {
         final String key;
         final Target entry;
         final boolean expanded;
-        boolean hover,acknowledged;
+        boolean hover,down,acknowledged;
         double lift,glow,fade=1;
         JButton plus,star;
         Cards.Surface demo;
@@ -594,7 +662,7 @@ final class Gallery extends JPanel {
                 public void mouseEntered(MouseEvent e){hover=true;syncMotion();repaint();}
                 public void mouseExited(MouseEvent e){hover=false;syncMotion();repaint();}
             });
-            registerKeyboardAction(e->activate(),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
+            registerKeyboardAction(e->activate(false),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
         }
         @Override public javax.accessibility.AccessibleContext getAccessibleContext(){
             if(accessibleContext==null)accessibleContext=new AccessibleJComponent(){
@@ -602,7 +670,8 @@ final class Gallery extends JPanel {
             };
             return accessibleContext;
         }
-        void activate(){if(entry.item==null)inspect(this);else host.showCard(entry.item);}
+        void activate(boolean touch){if(entry.item==null)inspect(this,touch);else host.showCard(entry.item);}
+        void press(boolean on){if(down!=on){down=on;repaint();}}
         void reset(){if(glow!=0||lift!=0||fade!=1){glow=lift=0;fade=1;repaint();}}
         void release(){
             if(demo!=null){Cards.dispose(key,(JComponent)demo.getComponent(0));demo=null;}
@@ -615,12 +684,16 @@ final class Gallery extends JPanel {
             Graphics2D g=(Graphics2D)context.create();Cards.quality(g);
             int w=getWidth(),h=getHeight();
             double ratio=Math.min((double)w/demo.getWidth(),(double)h/demo.getHeight());
-            if(expanded&&fade<1)g.translate(0,(1-fade)*65);
+            // At rest a card lies a little lower. Under the pointer it rises by one step and gets a little lighter,
+            // a press gives way at once.
+            double up=Ink.reduced?hover||isFocusOwner()?1:0:lift*lift*(3-2*lift);
+            ratio*=expanded?.96+.04*fade:down?.97:Ink.reduced?1:.985+.015*up;
             if(fade<1)g.setComposite(AlphaComposite.SrcOver.derive((float)fade));
             g.translate((w-ratio*demo.getWidth())/2,(h-ratio*demo.getHeight())/2);
             g.scale(ratio,ratio);demo.printAll(g);
-            if(isFocusOwner()||hover||lift>0){
-                g.setColor(new Color(162,234,213,isFocusOwner()?255:Ink.reduced?130:(int)(153*lift)));
+            if(!expanded&&up>0){g.setColor(CardLook.alpha(text,.07*up));g.fill(demo.outline(0));}
+            if(isFocusOwner()||up>0){
+                g.setColor(isFocusOwner()?mint:CardLook.alpha(text,.3*up));
                 g.setStroke(new BasicStroke(isFocusOwner()?2.5f:1.5f));g.draw(demo.outline(1.6));
             }
             g.dispose();
@@ -632,18 +705,19 @@ final class Gallery extends JPanel {
         Cover cover=new Cover(entry,false);covers.add(cover);
         var drag=new MouseAdapter(){
             Point start;boolean dragging;BufferedImage ghost;
-            public void mousePressed(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)){pointer=this;syncMotion();start=e.getLocationOnScreen();dragging=false;ghost=null;}}
+            public void mousePressed(MouseEvent e){if(SwingUtilities.isLeftMouseButton(e)){pointer=this;syncMotion();start=e.getLocationOnScreen();dragging=false;ghost=null;cover.press(true);}}
             public void mouseDragged(MouseEvent e){
                 if(entry.item==null && pointer==this && start!=null && (dragging || start.distance(e.getLocationOnScreen())>=5)){
-                    dragging=true;if(ghost==null)ghost=Cards.preview(k,2);
+                    dragging=true;cover.press(false);if(ghost==null)ghost=Cards.preview(k,2);
                     host.ghost(k,e.getLocationOnScreen(),ghost);
                 }
             }
             public void mouseReleased(MouseEvent e){
+                cover.press(false);
                 if(pointer!=this || start==null || !SwingUtilities.isLeftMouseButton(e))return;
                 cancelPointer();ghost=null;
                 start=null;if(dragging)host.addCard(k,e.getLocationOnScreen());
-                else if(e.getClickCount()==1)cover.activate();
+                else if(e.getClickCount()==1)cover.activate(true);
                 dragging=false;
             }
         };
@@ -662,10 +736,10 @@ final class Gallery extends JPanel {
         under.add(names);var row=plain(new FlowLayout(FlowLayout.RIGHT,5,0));
         boolean favorite=board.stars.contains(k);
         var star=cover.star=glyph(favorite?"Yıldız":"Favoriler",name+Ui.t(favorite?" · Favorilerden çıkar":" · Favorilere ekle"),()->host.favorite(k));
-        star.setBackground(Cards.bg);star.setForeground(favorite?new Color(0xffdb88):Cards.muted);row.add(star);
+        star.setBackground(Cards.bg);star.setForeground(favorite?CardLook.CAUTION:Cards.muted);row.add(star);
         var plus=cover.plus=entry.item==null?glyph("Ekle",name+Ui.t(" · Masaüstüne ekle"),()->host.addCard(k,null))
             :button("Karta git",()->host.showCard(entry.item));
-        plus.setBackground(tint);plus.setForeground(mint);row.add(plus);
+        plus.setForeground(mint);row.add(plus);
         revealFocus(cover,tile);revealFocus(star,tile);revealFocus(plus,tile);
         under.add(row,BorderLayout.EAST);tile.add(under,BorderLayout.SOUTH);return tile;
     }

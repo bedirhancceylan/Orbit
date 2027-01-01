@@ -43,7 +43,7 @@ public final class LocaleTest {
             check(Ui.date(REFERENCE).equals(en?"Tuesday, December 29":"29 Aralık Salı"),"named day");
             check(Ui.clock(REFERENCE).equals(en?"2:05 PM":"14:05"),"clock");
             check(Ui.percent(75).equals(en?"75%":"%75"),"percent");
-            check(ToolVisual.capacityText(9.8,16).equals(en?"9.8 / 16.0 GiB":"9,8 / 16,0 GiB"),"RAM");
+            check(MeterCard.amount(9.8).equals(en?"9.8":"9,8")&&MeterCard.amount(16).equals("16")&&MeterCard.amount(15.98).equals("16"),"RAM");
             check(ToolOnline.humidity("Nem  %62").equals(en?"Humidity  62%":"Nem  %62"),"stored weather");
             check(Ui.input(false).parse(Ui.input(false).format(REFERENCE),LocalDateTime::from).equals(REFERENCE),"date input");
             for(String key:Ink.catalog){

@@ -14,7 +14,7 @@ final class TaskList {
     private final RowList list=new RowList(50,5);
     private final Items items;
     final JTextField draft=input("","Yeni görev"),subject=input("","Çalışma konusu");
-    private final JLabel duration=center("",17,green),summary=text("",12,green),message=text("",12,faint);
+    private final JLabel duration=center("",17,green),summary=text("",12,faint),message=text("",12,faint);
     private final JPanel inputRow;
     private final JButton undo=button("Geri al",this::restore);
     private final java.util.List<JButton> focusActions=new java.util.ArrayList<>();
@@ -65,7 +65,7 @@ final class TaskList {
         if(title.length()>2048){error(Ui.t("Metin çok uzun."));return;}
         if(items.full()){error(Ui.t("Listede en fazla 500 kayıt olabilir."));return;}
         items.add(java.util.List.of("0"+title));
-        draft.setText("");adding=false;rows();controls();
+        draft.setText("");adding=false;rows();controls();list.reveal(count()-1);
         if(draft.isShowing())draft.requestFocusInWindow();
     }
     private void toggle(int index){
@@ -74,6 +74,8 @@ final class TaskList {
         if(focus.selected(index)){focus.detach();subject.setText("");}
         items.set(index,(value.startsWith("1")?"0":"1")+value.substring(1));
         rows();controls();
+        // The last one of all gets a check of its own beside the count.
+        if(summary.getIcon()!=null)ResultMotion.of(summary).start();
         if(list.row(index) instanceof JPanel line&&line.getComponent(0) instanceof JButton target){
             target.requestFocusInWindow();
             ResultMotion.of(target).start();
@@ -110,14 +112,13 @@ final class TaskList {
                     x+=icon.getIconWidth()+2;
                 }
                 g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                var shift=c.getClientProperty(ResultMotion.KEY);
-                double bounce=shift instanceof ResultMotion m?m.rest():0;
-                double r=7+bounce*2.5;
-                g.setColor(checked?green:faint);g.draw(new java.awt.geom.Ellipse2D.Double(x+7-r,mid-r,r*2,r*2));
-                if(checked)g.drawPolyline(new int[]{x+3,x+6,x+11},new int[]{mid,mid+3,mid-3},3);
+                // The check draws itself in its ring and the words step back. An open task comes forward again.
+                double come=c.getClientProperty(ResultMotion.KEY) instanceof ResultMotion m?m.fraction():1,r=7+(1-come)*2.5;
+                g.setColor(checked?CardLook.mix(faint,green,come):CardLook.mix(green,faint,come));g.draw(new java.awt.geom.Ellipse2D.Double(x+7-r,mid-r,r*2,r*2));
+                if(checked)ToolWork.tick(g,x+3,mid,8,come);
                 x+=21;
                 int width=c.getWidth()-x-7;
-                g.setColor(button.getForeground());g.setFont(button.getFont());
+                g.setColor(CardLook.mix(checked?white:faint,button.getForeground(),come));g.setFont(button.getFont());
                 var metrics=g.getFontMetrics();int dy=(metrics.getAscent()-metrics.getDescent())/2;
                 if(metrics.stringWidth(title)<=width)g.drawString(title,x,mid+dy);
                 else{
@@ -151,7 +152,7 @@ final class TaskList {
             open.setPreferredSize(new Dimension(128,50));
             if(Ink.active(card)){open.setIcon(Ink.notebook(index));open.setBackground(Ink.black);}
             taskTitle(open,title,checked);
-            if(checked)open.setForeground(green);
+            if(checked)open.setForeground(faint);
             JButton remove=small("Kaldır","Listeden kaldır",()->remove(index));
             JButton choose=button("Odaklan",()->choose(index));
             Ui.tip(choose,"Odaklan");choose.setFont(font(12));choose.setVisible(!checked);focusActions.add(choose);
@@ -159,9 +160,10 @@ final class TaskList {
             // The task has the plate. What can be done with it stands beside it without a second one.
             choose.setBackground(new Color(0,0,0,0));choose.setBorder(BorderFactory.createEmptyBorder(5,5,5,3));
             var actions=panel(new BorderLayout(3,0));actions.add(choose);actions.add(remove,BorderLayout.EAST);
-            list.append(row(open,actions));
+            list.append(row(open,actions),index,title);
         }
         summary.setText(count()==0?"":done+" / "+count()+Ui.t(" tamamlandı"));
+        boolean all=done>0&&done==count();summary.setForeground(all?green:faint);summary.setIcon(all?new ToolWork.Tick(summary):null);
         if(count()==0)list.empty("Toplu seç","İlk görevini ekle","Bitince işaretle, istersen süre tut.");
         list.show(scroll);
     }

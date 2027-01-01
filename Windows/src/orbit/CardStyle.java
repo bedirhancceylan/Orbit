@@ -2,6 +2,7 @@ package orbit;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.awt.font.TextAttribute;
 import java.text.BreakIterator;
 import java.util.Locale;
 import java.util.Map;
@@ -21,7 +22,9 @@ final class CardStyle {
     private static final Font[] words={face(WINDOWS?"Segoe UI":Font.DIALOG,Font.PLAIN),strong(WINDOWS?"Segoe UI Semibold":"Inter Medium"),strong(WINDOWS?"Segoe UI Semibold":"Inter SemiBold")};
     private static Font strong(String family){
         var font=face(family,Font.PLAIN);
-        return font.getFamily(Locale.ROOT).startsWith("Dialog")?face(WINDOWS?"Segoe UI":Font.DIALOG,Font.BOLD):font;
+        if(!font.getFamily(Locale.ROOT).startsWith("Dialog"))return font;
+        return face(WINDOWS?"Segoe UI":Font.SANS_SERIF,Font.PLAIN)
+            .deriveFont(Map.of(TextAttribute.WEIGHT,TextAttribute.WEIGHT_SEMIBOLD));
     }
     private static final Font code=face(WINDOWS?"Consolas":Font.MONOSPACED,Font.PLAIN);
     /** A font from a style context knows where to find the letters it does not have
@@ -66,7 +69,7 @@ final class CardStyle {
     private static final java.awt.font.FontRenderContext[] SCALES=java.util.Arrays.stream(new double[]{1,1.25,1.5,2})
         .mapToObj(scale->new java.awt.font.FontRenderContext(java.awt.geom.AffineTransform.getScaleInstance(scale,scale),true,false)).toArray(java.awt.font.FontRenderContext[]::new);
     /** The room that a text needs at every scale of Windows. At 125 percent the same letters can be wider than at 100. */
-    private static int room(FontMetrics metrics,String text){
+    static int room(FontMetrics metrics,String text){
         double widest=metrics.stringWidth(text);
         for(var scale:SCALES)widest=Math.max(widest,metrics.getFont().getStringBounds(text,scale).getWidth());
         return (int)Math.ceil(widest-.01);
