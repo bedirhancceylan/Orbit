@@ -19,7 +19,11 @@ struct WorkIntro<Slot: View>: View {
     var busy = false
     var menu: [WorkCommand] = []
     @ViewBuilder var slot: () -> Slot
+    @State private var slow = false
+    @Environment(\.cardIsLive) private var live
     private var hasSlot: Bool { Slot.self != EmptyView.self }
+    /// Short work changes no word and no button, so nothing flashes. Pictures show the work at once.
+    private var waits: Bool { busy && (slow || !live) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,9 +40,11 @@ struct WorkIntro<Slot: View>: View {
                     if let label { Text(verbatim: label).workType(13, WorkInk.gray).frame(maxWidth: .infinity, alignment: .leading).frame(height: 20) }
                     slot().frame(minHeight: WidgetSize.buttonHeight).padding(.top, label == nil ? 14 : 2)
                 }
-                Text(verbatim: busy && !hasSlot ? orbitText("Veri alınıyor…", "Loading data…") : text)
-                    .font(.system(size: 13, weight: .medium)).lineSpacing(1.5).foregroundStyle(WorkInk.gray).multilineTextAlignment(.center)
-                    .lineLimit(hasSlot ? 3 : 4).minimumScaleFactor(0.9).frame(maxWidth: 272).padding(.top, hasSlot ? 10 : 6)
+                // The word for the wait stands in the room of the text, so the picture and the title keep their places.
+                words(text).opacity(waits && !hasSlot ? 0 : 1).overlay(alignment: .top) {
+                    if waits, !hasSlot { words(orbitText("Veri alınıyor…", "Loading data…")).fixedSize().transition(.opacity) }
+                }
+                .frame(maxWidth: 272).padding(.top, hasSlot ? 10 : 6)
                 Spacer(minLength: 0)
             }.frame(maxHeight: .infinity)
             if let error {
@@ -47,17 +53,24 @@ struct WorkIntro<Slot: View>: View {
             if primary != nil || secondary != nil {
                 HStack(spacing: 8) {
                     if let secondary { button(secondary, nil) }
-                    if let primary { button((primary.title, primary.symbol, { if enabled, !busy { primary.perform() } }), WorkInk.ice).keyboardRest(!enabled || busy) }
+                    if let primary { button((primary.title, primary.symbol, { if enabled, !busy { primary.perform() } }), WorkInk.ice).keyboardRest(!enabled || waits) }
                 }
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .workSlow(busy, $slow).workChange(waits).workChange(error)
     }
+    private func words(_ text: String) -> some View {
+        Text(verbatim: text).font(.system(size: 13, weight: .medium)).lineSpacing(1.5).foregroundStyle(WorkInk.gray).multilineTextAlignment(.center)
+            .lineLimit(hasSlot ? 3 : 4).minimumScaleFactor(0.9)
+    }
+    /// It stands on the symbol or before the words, and the words stay where they are.
+    private var spinner: some View { ProgressView().controlSize(.small).environment(\.colorScheme, .light).transition(.opacity) }
     private func button(_ command: Command, _ color: Color?) -> some View {
-        Button(action: command.perform) {
+        let works = waits && color != nil
+        return Button(action: command.perform) {
             HStack(spacing: 6) {
-                if busy, color != nil { ProgressView().controlSize(.small).environment(\.colorScheme, .light) }
-                else if let symbol = command.symbol { Image(systemName: symbol) }
-                Text(verbatim: command.title)
+                if let symbol = command.symbol { Image(systemName: symbol).opacity(works ? 0 : 1).overlay { if works { spinner } } }
+                Text(verbatim: command.title).overlay(alignment: .leading) { if works, command.symbol == nil { spinner.offset(x: -22) } }
             }.workType(13, color == nil ? WorkInk.white : WorkInk.black)
                 .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
                 .background(color ?? WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight)).contentShape(Rectangle())
