@@ -25,8 +25,9 @@ final class FilesLookTests: XCTestCase {
         try eachLanguage { CardMotionTests.check(try CardMotionTests.ink(panel(.files)), "files \($0)") }
     }
     /// A list ends where its texts end, so only its other three sides are fixed.
-    @MainActor private func checkList(_ ink: CGRect, _ name: String, _ size: CGSize = WidgetSize.wide.size, inset: CGFloat = CardLook.inset) {
-        for (side, distance) in [("left", ink.minX), ("right", size.width - ink.maxX), ("top", ink.minY)] {
+    @MainActor private func checkList(_ ink: CGRect, _ name: String, _ size: CGSize = WidgetSize.wide.size, inset: CGFloat = CardLook.inset,
+                                      sides: [String] = ["left", "right", "top"]) {
+        for (side, distance) in [("left", ink.minX), ("right", size.width - ink.maxX), ("top", ink.minY)] where sides.contains(side) {
             XCTAssertEqual(distance, inset, accuracy: 2, name + " " + side)
         }
         XCTAssertGreaterThanOrEqual(size.height - ink.maxY, inset - 2, name + " bottom")
@@ -63,5 +64,21 @@ final class FilesLookTests: XCTestCase {
         XCTAssertEqual(ReadingStep.look(-1, read: false).opacity, 0)
         XCTAssertEqual(ReadingStep.look(-1, read: false).shift, 14)
         XCTAssertEqual(ReadingStep.look(-1e-12, read: false).shift, 0, accuracy: 1e-6)
+    }
+
+    // MARK: Trash
+
+    func testOnlyAnEmptiedTrashGetsTheCheck() {
+        XCTAssertTrue(TrashCount.emptied(12, 0))
+        XCTAssertFalse(TrashCount.emptied(nil, 0), "A first count did not see anything go")
+        XCTAssertFalse(TrashCount.emptied(0, 0) || TrashCount.emptied(12, 3) || TrashCount.emptied(12, nil) || TrashCount.emptied(nil, nil))
+    }
+    @MainActor func testTheTrashKeepsItsDistanceToTheEdge() throws {
+        try eachLanguage { language in
+            for items in [0, 12, 480] {
+                let card = WorkTrash(count: TrashCount(items: items, date: .now)).padding(WidgetSize.inset).background(InkColor.hex(CardLook.ground))
+                checkList(try CardMotionTests.ink(card), "trash \(items) \(language)", sides: ["top"])
+            }
+        }
     }
 }
