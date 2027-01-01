@@ -173,7 +173,7 @@ enum DevListText {
 /// edge and end whole. What stands above them takes the rest.
 struct DevListLayout: Equatable {
     static let room: CGFloat = 288
-    /// The header and the gap below it.
+    /// The header with the distances above and below it.
     static let above: CGFloat = 44
     let rows: Int
     let row: CGFloat
@@ -204,11 +204,26 @@ struct DevListLayout: Equatable {
     static func branch(_ place: Int, of count: Int) -> (up: Bool, down: Bool) { (place > 0, place < count - 1) }
 }
 
-/// A feed can repeat an entry, so a row is known by its place.
+/// A row keeps its name while others come and go, so it can travel to its new place. A feed can repeat an entry. Then
+/// the number of the copy tells them apart.
 struct DevListRow: Identifiable, Equatable {
-    let id: Int
+    struct Name: Hashable {
+        let entry: String
+        let copy: Int
+    }
+    let id: Name
+    let place: Int
     let entry: DevEntry
-    static func all(_ entries: [DevEntry]) -> [Self] { entries.enumerated().map { Self(id: $0.offset, entry: $0.element) } }
+
+    static func all(_ entries: [DevEntry]) -> [Self] {
+        var seen: [String: Int] = [:]
+        return entries.enumerated().map { (place: Int, entry: DevEntry) -> Self in
+            let key = entry.stableID.map { "#\($0)" } ?? (entry.url?.absoluteString ?? "") + "\n" + entry.title
+            let copy = seen[key] ?? 0
+            seen[key] = copy + 1
+            return Self(id: Name(entry: key, copy: copy), place: place, entry: entry)
+        }
+    }
 }
 
 extension DevFailure {
