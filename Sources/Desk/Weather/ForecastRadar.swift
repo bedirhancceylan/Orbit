@@ -8,6 +8,7 @@ struct ForecastRadar: View {
     /// The pointer rests on the card, and the film that it started still runs.
     @State private var looking=false
     @State private var film=false
+    @State private var visible=false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.workStill) private var still
     private var item:Int { min(max(0,selected ?? model.captions.count-1),max(0,model.captions.count-1)) }
@@ -98,6 +99,8 @@ struct ForecastRadar: View {
             film=false
             selected=nil
         }
+        .background {if live {MeterVisibility(visible:$visible)}}
+        .onChange(of:visible) {_,seen in if !seen {stop()}}
         .onHover {looking=$0}
         .task(id:looking) {await look()}
         .workHideSensitive {stop()}
@@ -120,6 +123,8 @@ struct ForecastRadar: View {
         guard live,!reduced,!still,last>0,selected==nil || selected==last else {return}
         do {
             try await Task.sleep(for:.milliseconds(400))
+            // A quick click may have chosen a picture by now.
+            guard visible,selected==nil || selected==last else {return}
             film=true
             while true {
                 for index in 0...last {

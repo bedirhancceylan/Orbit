@@ -53,11 +53,11 @@ struct RadarFace: View {
             } }
             .frame(width: Self.field.width)
             .background { if !preview { MeterVisibility(visible: $visible) } }
-            .onChange(of: visible) { _, seen in if !seen { playing = false } }
+            .onChange(of: visible) { _, seen in if !seen { stop() } }
             // A new answer starts at its newest picture.
             .onChange(of: track) { _, _ in select(nil) }
-            .workHideSensitive { playing = false }
-            .onDisappear { playing = false }
+            .workHideSensitive { stop() }
+            .onDisappear { stop() }
             .task(id: playing) { await run() }
             .task(id: looking) { await look() }
         }
@@ -73,6 +73,10 @@ struct RadarFace: View {
         playing = false
         watched = false
         chosen = index
+    }
+    /// Nobody looks any more. A film that the pointer started leaves no old picture behind.
+    private func stop() {
+        if watched { select(nil) } else { playing = false }
     }
     private var newest: Bool { chosen == nil || chosen == track.last }
     /// The last hour runs as a film while somebody looks at it. A pointer that only passes by starts nothing, and a
@@ -95,6 +99,8 @@ struct RadarFace: View {
         let track = self.track
         guard let index = track.shown(chosen) else { return }
         let next = track.after(index)
+        // What a press starts or stops is chosen and does not end with the pointer.
+        watched = false
         if steps {
             select(next ?? track.first)
         } else if playing {
