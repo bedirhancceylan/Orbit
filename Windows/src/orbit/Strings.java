@@ -545,7 +545,8 @@ final class Strings {
         labels.put("km/sa","km/h");
         labels.put("km/sa / m/sn","km/h / m/s");
         labels.put("kodla","encode");
-        labels.put("limitlerin","limits");
+        labels.put("Sağlayıcı seç","Choose provider");
+        labels.put("Kullanım sayfası tarayıcıda açılır.","The usage page opens in your browser.");
         labels.put("ortak","overlap");
         labels.put("saat","hours");
         labels.put("satır","lines");
