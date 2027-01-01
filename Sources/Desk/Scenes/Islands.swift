@@ -15,6 +15,96 @@ struct IslandPose: Equatable {
     var gliding = false
     var sky = CottageSky.clear
     var night = false
+    var lean = SceneLean()
+}
+
+/// How far a scene leans towards the pointer, from -1 to 1 on both axes.
+struct SceneLean: Equatable {
+    /// The turn and the tip at the edge of the card, in radians. A larger tip would leave the picture at the bottom.
+    static let turn = 0.16, tip = 0.03
+    var x = 0.0, y = 0.0
+
+    init() {}
+    /// From the middle of the card, in twenty steps to each side. A hand that almost rests draws nothing.
+    init(_ point: CGPoint, in room: CGSize) {
+        func share(_ place: CGFloat, _ length: CGFloat) -> Double {
+            guard length > 0, place.isFinite else { return 0 }
+            return (min(1, max(-1, Double(place / length) * 2 - 1)) * 20).rounded() / 20
+        }
+        x = share(point.x, room.width)
+        y = share(point.y, room.height)
+    }
+}
+
+/// The order in which the parts of a scene come: what lies at the bottom first, then from the back to the front.
+enum SceneBuild {
+    /// From below to the place, in units of the scene.
+    static let rise = 0.35
+    static func order(_ places: [(y: Double, z: Double)]) -> [Int] {
+        func depth(_ place: (y: Double, z: Double)) -> Double { place.y < 0.05 ? -100 + place.y : place.z }
+        return places.indices.sorted { a, b in
+            let first = depth(places[a]), second = depth(places[b])
+            return first == second ? a < b : first < second
+        }
+    }
+
+    /// Lets every part rise into its place once. The model itself stands at the end already, so nothing is missing on a
+    /// Mac that plays nothing.
+    static func play(_ parts: [SCNNode]) {
+        for (index, number) in order(parts.map { (y: Double($0.position.y), z: Double($0.position.z)) }).enumerated() {
+            let part = parts[number], place = part.position
+            let fade = CABasicAnimation(keyPath: "opacity"), way = CABasicAnimation(keyPath: "position")
+            fade.fromValue = 0
+            fade.toValue = part.opacity
+            way.fromValue = NSValue(scnVector3: SCNVector3(place.x, place.y - CGFloat(rise), place.z))
+            way.toValue = NSValue(scnVector3: place)
+            for motion in [fade, way] {
+                motion.duration = CardLook.Pace.arrive.rawValue
+                motion.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+                let play = SCNAnimation(caAnimation: motion)
+                play.startDelay = CardLook.wave(index, of: parts.count)
+                play.fillsBackward = true
+                part.addAnimation(play, forKey: "arrive." + (motion.keyPath ?? ""))
+            }
+        }
+    }
+}
+
+/// Holds a new scene back until its first picture is drawn. Building that one takes a moment, and the parts would have
+/// arrived before anybody sees them.
+@MainActor final class SceneCurtain: NSObject, SCNSceneRendererDelegate {
+    private let scene: SCNScene
+    private let open: @MainActor () -> Void
+    private weak var view: SCNView?
+    private var closed = true
+
+    init(_ scene: SCNScene, in view: SCNView, open: @escaping @MainActor () -> Void) {
+        self.scene = scene
+        self.view = view
+        self.open = open
+        super.init()
+        scene.rootNode.opacity = 0
+        view.delegate = self
+        // A scene never stays away, even where no picture is reported.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.lift()
+        }
+    }
+    nonisolated func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+        Task { @MainActor [weak self] in self?.lift() }
+    }
+    private func lift() {
+        guard closed else { return }
+        closed = false
+        view?.delegate = nil
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        scene.rootNode.opacity = 1
+        open()
+        SCNTransaction.commit()
+        view?.needsDisplay = true
+    }
 }
 
 /// Where a scene is seen from. The scale is half the height of the view in
@@ -53,6 +143,7 @@ final class IslandModel {
     private let vapor = SCNMaterial()
     private let sunlight = SCNLight()
     private let ambient = SCNLight()
+    private var curtain: SceneCurtain?
 
     init(kind: Kind, tint: NSColor, light: Bool = false) {
         self.kind = kind
@@ -279,13 +370,30 @@ final class IslandModel {
         let old = shown
         shown = pose
         let calm = still || old == nil
-        ease(0) { base.eulerAngles.y = CGFloat(pose.angle) }
+        // The outline of the glass does not turn, so the hourglass never tips.
+        let tip = kind == .hourglass ? 0 : pose.lean.y * SceneLean.tip
+        ease(0) { base.eulerAngles = SCNVector3(CGFloat(tip), CGFloat(pose.angle + pose.lean.x * SceneLean.turn), 0) }
+        // The pointer leans the scene in many small steps. They must not cut short what still moves by itself.
         switch kind {
-        case .hourglass: pour(pose, after: old, calm: calm)
-        case .mac: ease(calm || !pose.gliding || old?.lid == pose.lid ? 0 : 0.30, .easeInEaseOut) { lid?.eulerAngles.x = CGFloat(pose.lid) }
-        default: shine(pose, after: old, calm: calm)
+        case .hourglass: if old?.sand != pose.sand || old?.pouring != pose.pouring { pour(pose, after: old, calm: calm) }
+        case .mac:
+            if old?.lid != pose.lid { ease(calm || !pose.gliding ? 0 : 0.30, .easeInEaseOut) { lid?.eulerAngles.x = CGFloat(pose.lid) } }
+        default: if old?.night != pose.night || old?.sky != pose.sky { shine(pose, after: old, calm: calm) }
         }
         return true
+    }
+
+    /// What can arrive: everything but the camera and the lights.
+    var parts: [SCNNode] {
+        let around = scene.rootNode.childNodes.filter { $0 !== base && $0.camera == nil && $0.light == nil }
+        return around + base.childNodes
+    }
+
+    /// Lets the scene build itself once in this view.
+    @MainActor func arrive(in view: SCNView) {
+        curtain = SceneCurtain(scene, in: view) { [weak self] in
+            if let self { SceneBuild.play(self.parts) }
+        }
     }
 
     private func pour(_ pose: IslandPose, after old: IslandPose?, calm: Bool) {
@@ -337,6 +445,8 @@ struct IslandView: NSViewRepresentable {
     /// Nothing may move. Every change is drawn at once.
     let still: Bool
     var light = false
+    /// The scene comes to the desktop and builds itself. Only a new view asks for it.
+    var arrives = false
 
     func makeCoordinator() -> IslandModel { IslandModel(kind: kind, tint: NSColor(tint), light: light) }
     func makeNSView(context: Context) -> SCNView {
@@ -345,9 +455,11 @@ struct IslandView: NSViewRepresentable {
         view.pointOfView = context.coordinator.cam
         view.backgroundColor = .clear
         view.antialiasingMode = .multisampling4X
-        view.preferredFramesPerSecond = 24
+        // Only for what a person starts and for the moment of a change. Between them nothing is drawn.
+        view.preferredFramesPerSecond = 60
         view.isPlaying = false
         view.rendersContinuously = false
+        if arrives { context.coordinator.arrive(in: view) }
         return view
     }
     func updateNSView(_ view: SCNView, context: Context) {
@@ -357,6 +469,21 @@ struct IslandView: NSViewRepresentable {
         view.isPlaying = false
         view.scene = nil
     }
+}
+
+/// Hands the lean to the model picture by picture, so the spring can get a new goal on its way.
+struct LeaningIsland: View, Animatable {
+    let kind: Kind
+    let tint: Color
+    var pose: IslandPose
+    let still: Bool
+    let light: Bool
+    let arrives: Bool
+    var animatableData: AnimatablePair<Double, Double> {
+        get { .init(pose.lean.x, pose.lean.y) }
+        set { (pose.lean.x, pose.lean.y) = (newValue.first, newValue.second) }
+    }
+    var body: some View { IslandView(kind: kind, tint: tint, pose: pose, still: still, light: light, arrives: arrives) }
 }
 
 // Only schedule redraws. The countdown owns its deadline independently of visibility.
