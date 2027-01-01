@@ -76,7 +76,9 @@ enum FileIcons {
         let type=UTType(filenameExtension:URL(fileURLWithPath:path).pathExtension) ?? .data
         return await draw(key(path,byType:byType,pixels:pixels)) {
             // Even naming the first icon waits for the service.
-            let source=byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:path)
+            // Safari is a link in the Applications folder. Its icon would carry the arrow of an alias.
+            let place=path.hasSuffix(".app") ? URL(fileURLWithPath:path).resolvingSymlinksInPath().path:path
+            let source=byType ? NSWorkspace.shared.icon(for:type):NSWorkspace.shared.icon(forFile:place)
             var rect=CGRect(x:0,y:0,width:pixels,height:pixels)
             return source.cgImage(forProposedRect:&rect,context:nil,hints:nil)
         }
