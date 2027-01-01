@@ -175,6 +175,17 @@ final class StudyWeekChartTests: XCTestCase {
         XCTAssertEqual([60.0, 1800, 3600, 57600].map(StudyWeekGuides.text), ["1 min", "30 min", "1 h", "16 h"])
     }
 
+    /// A goal that was missed on a day before today is not something that is left to do.
+    @MainActor func testAMissedGoalOfAPastDayIsNotLeft() {
+        let old = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = old }
+        let progress = StudyGoalProgress(minutes: 120, seconds: 1800)
+        OrbitLanguage.english = false
+        XCTAssertEqual([false, true].map { StudyWeekCard.missing(progress, over: $0) }, ["Hedefe 1 sa 30 dk kaldı", "Hedeften 1 sa 30 dk eksik"])
+        OrbitLanguage.english = true
+        XCTAssertEqual([false, true].map { StudyWeekCard.missing(progress, over: $0) }, ["1 h 30 min to your goal", "1 h 30 min short of your goal"])
+    }
+
     /// The large number of the card. An empty day has minutes too, never "0 sec".
     func testTheLargeFigureKeepsItsUnitsApart() {
         let old = OrbitLanguage.snapshot

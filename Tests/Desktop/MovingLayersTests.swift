@@ -187,7 +187,9 @@ import XCTest
     }
 
     func testTheHandsOfTheClockCardPointLikeThePaintedHands() throws {
-        for stamp: Double in [820_497_601, 820_497_600 + 3 * 3600 + 27 * 60 + 41] {
+        // One second after midnight, and 03:27:41.
+        let stamps: [Double] = [820_497_601, 820_510_061]
+        for stamp in stamps {
             let model = PersonalDateModel(date: Date(timeIntervalSinceReferenceDate: stamp), preview: false, options: ["pZone": "UTC"])
             func dial(_ reduced: Bool) throws -> NSBitmapImageRep { try picture(PersonalTick(date: model, reduced: reduced), CGSize(width: 96, height: 96)) }
             let result = distance(try dial(false), try dial(true))

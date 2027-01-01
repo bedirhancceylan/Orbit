@@ -87,10 +87,19 @@ public final class RhythmCardTest {
             for(int goal:new int[]{0,1,minutes}){
                 if(goal*MIN>scale)continue;
                 var guides=RhythmPlot.Guides.of(scale,goal);
-                check(guides.lines().size()>=1&&guides.lines().size()<=2&&steps.contains(guides.lines().get(0)/MIN),"at most two round lines "+minutes+" "+guides);
-                for(long line:guides.lines())check(goal==0||Math.abs(RhythmPlot.Guides.height(line,scale)-guides.name())>=12.99,"the name of the goal has its own line "+minutes+" "+goal);
+                check(guides.lines().size()<=2&&guides.lines().stream().allMatch(line->steps.contains(line/MIN)||steps.contains(line/2/MIN)),"at most two round lines "+minutes+" "+guides);
+                check(goal>0||!guides.lines().isEmpty(),"a measure without a goal "+minutes);
+                // Two lines of text belong to the goal. A round value beside them would pass for it.
+                for(long line:guides.lines())check(goal==0||Math.abs(RhythmPlot.Guides.height(line,scale)-guides.goal())>=17.99,"the goal stands alone "+minutes+" "+goal);
             }
         }
+    }
+    private static void value(){
+        for(var mode:List.of(Ui.Mode.TR,Ui.Mode.EN)){
+            Ui.activate(mode);boolean en=mode==Ui.Mode.EN;
+            same(en?List.of("45 min","1 h","1.5 h","1.75 h","10 h"):List.of("45 dk","1 sa","1,5 sa","1,75 sa","10 sa"),List.of(45,60,90,105,600).stream().map(RhythmPlot::goal).toList(),"one short unit");
+        }
+        Ui.activate(Ui.Mode.TR);
     }
     /** Whatever day or week is chosen, every control and every line of text stays in its place. */
     private static void still(){
@@ -124,7 +133,7 @@ public final class RhythmCardTest {
         card.press("before");same("27 Ara Paz",card.says("date"),"the same weekday");card.press("after");same("Bugün · 1 Oca Cum",card.says("date"),"a week ahead ends today");
         card.press("day0");card.press("before");same("21 Ara Pzt",card.says("date"),"week before");same("Bu günden kayıt yok",card.says("detail"),"before the first record");
         check(card.part("day0").getAccessibleContext().getAccessibleName().contains("Kayıt yok"),"in words too");
-        card.press("before");same("Hafta 0 dk",card.says("total"),"an empty week");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
+        card.press("before");check(!card.part("total").isVisible(),"an empty week says so once");card.press("today");same("Bugün · 1 Oca Cum",card.says("date"),"one press to today");
         int stops=0;for(int i=0;i<7;i++)if(card.part("day"+i).isFocusable())stops++;same(1,stops,"one Tab for the whole chart");
         check(card.part("day4").getAccessibleContext().getAccessibleName().endsWith("seçili")&&card.part("week").getAccessibleContext().getAccessibleName().equals("Hafta, seçili"),"what is chosen, in words");
         card.press("hours");check(card.part("hours").getAccessibleContext().getAccessibleName().equals("Saatler, seçili")&&!card.part("day0").isShowing(),"hours");
@@ -138,11 +147,23 @@ public final class RhythmCardTest {
         ((JButton)find(host,"day4")).doClick(0);now[0]=at(DAY.plusDays(2),0,1);view.refresh();same("1 Oca Cum",said(host,"date"),"a choice stays");
         ((JButton)find(host,"day6")).doClick(0);now[0]=at(DAY.plusDays(3),0,1);view.refresh();same("Bugün · 4 Oca Pzt",said(host,"date"),"today was no choice");
         host.dispose();
+        // Sunday is still to come. Where the week begins with it, it belongs to a week that stays closed.
+        card=Shown.of(weeks(),0,at(DAY,14,0));card.press("day6");same("3 Oca Paz",card.says("date"),"a day to come");
+        Ui.activate(Ui.Mode.EN);Cards.layout(card.shell);
+        check(card.says("date").startsWith("Today")&&card.says("span").equals("Dec 27 – Jan 2"),"another first weekday "+card.says("date")+" "+card.says("span"));
+        card.host.dispose();Ui.activate(Ui.Mode.TR);
+        // The clock stood a month ahead and was set right.
+        long[] clock={at(DAY.plusDays(30),12,0)};var past=weeks();
+        var wrong=new Tools.Card("rhythm",new Properties(),()->{},false);
+        var late=new RhythmCard(wrong,Rhythm.Goal.sample(0),day->Rhythm.week(past,List.of(),Z,clock[0],false,day,Ui.first()));
+        ((JButton)find(wrong,"day1")).doClick(0);clock[0]=at(DAY,14,0);late.refresh();
+        same("Bugün · 1 Oca Cum",said(wrong,"date"),"a clock that was set back");wrong.dispose();
     }
     private static void goal(){
         var card=Shown.of(weeks(),120,at(DAY,14,0));
         same("Hedef 2 sa · 1 sa 25 dk kaldı",card.says("detail"),"what is left");same("Günlük hedef · 2 sa · %29",card.part("edit").getAccessibleContext().getAccessibleName(),"the ring in words");
         check(!card.part("link").isVisible(),"no invitation with a goal");
+        card.press("day0");same("Hedef 2 sa · 2 sa eksik",card.says("detail"),"nothing is left of a day that is over");check(card.part("total").isVisible(),"the week has time");
         card.press("day1");same("Hedef 2 sa · tamam",card.says("detail"),"reached");
         card.press("edit");check(find(card.shell,"minutes")!=null,"the ring opens the editor");card.key("ESCAPE");same("29 Ara Sal",card.says("date"),"and the day is still chosen");
         card.host.dispose();
@@ -170,6 +191,15 @@ public final class RhythmCardTest {
         card.press("day2");same("Hafta 14 sa 25 dk · günde 2 sa 53 dk",card.says("total"),"nothing stays dim without its name");
         card.press("day1");check(card.says("total").startsWith("CS 310"),"and comes back with it");card.press("topic cs 310");check(card.says("total").startsWith("Hafta"),"a second press shows everything");
         card.press("day3");same(List.of(),card.topics(),"no topics without time");same("",card.says("hint"),"and no advice for a day that is over");
+        card.host.dispose();
+
+        // Time without a topic has a chip too, as soon as the day has a topic beside it.
+        var mixed=history();log(mixed,DAY,8,0,20,"");log(mixed,DAY,9,0,40,"CS 310");log(mixed,DAY.minusDays(1),9,0,10,"");
+        card=Shown.of(mixed,0,at(DAY,14,0));same(List.of("topic ","topic cs 310"),card.topics(),"named and unnamed time");
+        card.press("topic ");
+        check(card.says("total").startsWith("Sınıfland")&&card.says("total").contains("30 dk"),"unnamed time in the sentence "+card.says("total"));
+        check(card.part("topic ").getAccessibleContext().getAccessibleName().endsWith(", seçili"),"and chosen, in words");
+        card.view.refresh();card.press("topic ");same("Hafta 1 sa 10 dk · günde 35 dk",card.says("total"),"a second press shows everything");
         card.host.dispose();
     }
     private static double luminance(int rgb){return .2126*(rgb>>16&255)+.7152*(rgb>>8&255)+.0722*(rgb&255);}
@@ -224,7 +254,7 @@ public final class RhythmCardTest {
             model();guides();var failure=new Throwable[1];
             SwingUtilities.invokeAndWait(()->{
                 Ui.activate(Ui.Mode.TR);
-                try{still();walking();goal();topics();marks();intervals();words();}catch(Throwable t){failure[0]=t;}
+                try{value();still();walking();goal();topics();marks();intervals();words();}catch(Throwable t){failure[0]=t;}
             });
             if(failure[0]!=null)throw new AssertionError(failure[0].getMessage(),failure[0]);
             System.out.println("Study card · weeks, hours, guides, places, keyboard, goal, topics, marks and words in both languages passed");

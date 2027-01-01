@@ -107,9 +107,12 @@ extension ClockTile {
         return text.replacingOccurrences(of:".",with:OrbitFormat.current.numberLocale.decimalSeparator ?? ".")
     }
 
+    /// Nothing to take back means no button for it.
+    static func canReset(_ run:ClockRun,_ laps:ClockLaps)->Bool {run.running || run.offset>0 || !laps.totals.isEmpty}
+    /// The time and the buttons keep their places. The first lap only takes the place of the ruler at the bottom.
     func stopwatch()->some View {
-        let laps=ClockLaps(tile.options["laps"] ?? "")
-        return VStack(spacing:laps.totals.isEmpty ? 10:7) {
+        let laps=ClockLaps(tile.options["laps"] ?? ""),empty=laps.totals.isEmpty
+        return VStack(alignment:.leading,spacing:0) {
             ZStack {
                 if let notice {
                     WorkNoticeLine(notice:notice) {self.notice=nil}.id(notice.id)
@@ -117,43 +120,53 @@ extension ClockTile {
                     HStack {
                         Text(orbitText("Kronometre","Stopwatch")).clockType(16,C.gray,.medium)
                         Spacer()
-                        Button {exportLaps(laps)} label:{
-                            Label("CSV",systemImage:"square.and.arrow.up")
-                                .clockType(13,C.white).padding(.horizontal,10).frame(height:29)
-                                .background(C.plate,in:Capsule())
-                        }.disabled(laps.totals.isEmpty).help(orbitText("Turları kaydet","Save laps"))
+                        if !empty {
+                            button("square.and.arrow.up",orbitText("Turları CSV olarak kaydet","Save laps as CSV")) {exportLaps(laps)}
+                        }
                     }
                 }
-            }.frame(height:29)
-            TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
-                let elapsed=run.elapsed(instant ?? frame.date)
-                VStack(spacing:10) {
-                    Text(durationText(elapsed)).clockType(62,C.white,.medium,minimum:0.4).frame(height:laps.totals.isEmpty ? 69:56)
-                    if laps.totals.isEmpty {
-                        let seconds=elapsed.truncatingRemainder(dividingBy:60)
-                        StopwatchTicks(reached:Int(seconds)).equatable()
-                            .overlay {stopwatchHand(seconds)}.frame(height:60)
-                    }
-                }
-            }
-            HStack {
-                controls(C.ice,size:40)
+            }.frame(height:32)
+            running {elapsed in
+                Text(durationText(elapsed)).clockType(58,C.white,.medium,minimum:0.4).frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(height:64).padding(.top,4)
+            HStack(spacing:9) {
+                startButton(C.ice,size:40)
+                if Self.canReset(run,laps) {button("arrow.counterclockwise",orbitText("Sıfırla","Reset"),size:40,resetRun)}
                 Spacer()
-                Button {
-                    guard live,run.running else{return}
-                    guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
-                    tile.options["laps"]=next
-                } label:{
-                    Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
-                        .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
-                }.disabled(!run.running)
-            }
-            if !laps.totals.isEmpty {lapHistory(laps)}
-        }.padding(.horizontal,8).padding(.vertical,6)
+                if run.running {
+                    Button {
+                        guard live,run.running else{return}
+                        guard let next=ClockLaps.adding(run.elapsed(.now),to:tile.options["laps"] ?? "") else{return}
+                        tile.options["laps"]=next
+                    } label:{
+                        Label(orbitText("Tur","Lap"),systemImage:"flag.fill")
+                            .clockType(15).frame(width:92,height:40).background(C.plate,in:Capsule())
+                    }
+                }
+            }.frame(height:40).padding(.top,12)
+            ZStack(alignment:.bottom) {
+                if empty {
+                    running {elapsed in
+                        let seconds=elapsed.truncatingRemainder(dividingBy:60)
+                        StopwatchTicks(reached:Int(seconds)).equatable().overlay {stopwatchHand(seconds)}
+                    }
+                        .frame(height:60).padding(.bottom,10).transition(.opacity)
+                } else {
+                    lapHistory(laps).transition(.opacity)
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom).workChange(empty)
+        }
         .alert(orbitText("CSV kaydedilemedi","Couldn’t save CSV"),
                isPresented:Binding(get:{exportError != nil},set:{if !$0 {exportError=nil}})) {
             Button(orbitText("Tamam","OK")) {exportError=nil}
         } message:{Text(exportError ?? "")}
+    }
+
+    /// Redrawn for the hundredths only while it runs and can be seen.
+    private func running<Face:View>(@ViewBuilder _ face:@escaping (TimeInterval)->Face)->some View {
+        TimelineView(.animation(minimumInterval:reduceMotion ? 1:Cadence.interval(Cadence.drift),paused:!visible || !run.running || tile.isPreview)) {frame in
+            face(run.elapsed(instant ?? frame.date))
+        }
     }
 
     private func stopwatchHand(_ seconds:Double)->some View {
@@ -174,7 +187,7 @@ extension ClockTile {
                 Spacer()
                 Text(orbitText("Süre","Split"))
                 Text(orbitText("Toplam","Total")).frame(width:98,alignment:.trailing)
-            }.clockType(13,C.gray,.medium).padding(.trailing,8)
+            }.clockType(13,C.gray,.medium)
             ScrollView {
                 LazyVStack(spacing:5) {
                     ForEach(laps.totals.indices.reversed(),id:\.self) {i in
@@ -194,8 +207,8 @@ extension ClockTile {
                                 .frame(width:98,alignment:.trailing)
                         }.frame(height:20)
                     }
-                }.padding(.trailing,8).scrollTargetLayout()
-            }.frame(height:95).scrollTargetBehavior(.viewAligned)
+                }.scrollTargetLayout()
+            }.scrollIndicators(.never).frame(height:95).scrollTargetBehavior(.viewAligned)
         }
     }
 
@@ -472,6 +485,8 @@ private struct PhaseRing:View {
 struct ClockArc:View {
     let fraction:Double
     let solar:Bool
+    /// The Sun stands on the arc only while it is up.
+    var marked=true
     var body:some View {
         Canvas {ctx,size in
             let amount=min(1,max(0,fraction))
@@ -494,21 +509,13 @@ struct ClockArc:View {
                 shade.closeSubpath()
                 let light=Gradient(colors:[ClockInk.gold.opacity(0.17),ClockInk.gold.opacity(0)])
                 ctx.fill(shade,with:.linearGradient(light,startPoint:point(0.5),endPoint:CGPoint(x:size.width/2,y:base)))
-                for i in 0...24 {
-                    let x=inset+Double(i)*w/24
-                    let tall=i%6==0
-                    var tick=Path()
-                    tick.move(to:CGPoint(x:x,y:base+5))
-                    tick.addLine(to:CGPoint(x:x,y:base+(tall ? 12:8)))
-                    ctx.stroke(tick,with:.color(ClockInk.gray.opacity(tall ? 0.8:0.5)),
-                               style:.init(lineWidth:1.25,lineCap:.round))
-                }
             }
             let stroke=StrokeStyle(lineWidth:solar ? 3.5:4.5,lineCap:.round)
             ctx.stroke(path(1),with:.color(ClockInk.track),style:stroke)
             if amount>0 {
                 ctx.stroke(path(amount),with:.linearGradient(gradient,startPoint:point(0),endPoint:point(1)),style:stroke)
             }
+            guard marked else {return}
             let cursor=point(amount)
             let r:CGFloat=solar ? 7.5:5.5
             let disc=Path(ellipseIn:CGRect(x:cursor.x-r,y:cursor.y-r,width:r*2,height:r*2))

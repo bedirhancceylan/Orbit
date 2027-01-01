@@ -493,7 +493,6 @@ final class Strings {
         labels.put("Yakınlar","Study friends");
         labels.put("Yakınlar,","Friends,");
         labels.put("Yakınlarımdan kaldır","Remove friend");
-        labels.put("Yarın ›","Tomorrow ›");
         labels.put("Yazıyla saat","Word clock");
         labels.put("Yağış","Rain");
         labels.put("Yeni ayı kontrol et ve tekrar ekle","Check month and add again");
@@ -545,7 +544,8 @@ final class Strings {
         labels.put("km/sa","km/h");
         labels.put("km/sa / m/sn","km/h / m/s");
         labels.put("kodla","encode");
-        labels.put("limitlerin","limits");
+        labels.put("Sağlayıcı seç","Choose provider");
+        labels.put("Kullanım sayfası tarayıcıda açılır.","The usage page opens in your browser.");
         labels.put("ortak","overlap");
         labels.put("saat","hours");
         labels.put("satır","lines");
@@ -657,7 +657,8 @@ final class Strings {
         labels.put("Günlük hedef koy…","Set a daily goal…");
         labels.put("Günlük hedefi değiştir…","Change the daily goal…");
         labels.put("Haftada öne çıkar","Highlight in the week");
-        labels.put("Hedef %s · %s kaldı","Goal %s · %s left");
+        labels.put("Hedef %s","Goal %s");
+        labels.put("%s eksik","%s short");
         labels.put("Hedef %s · tamam","Goal %s · reached");
         labels.put("tamam","reached");
         labels.put("Henüz başlamadı","Upcoming");
@@ -707,7 +708,6 @@ final class Strings {
         labels.put("Şimdi","Now");
         labels.put("Şimdi başlarsa","If started now");
         labels.put("Şu anda çalan alarm yok.","No alarms ringing.");
-        labels.put("‹ Dün","‹ Yesterday");
         labels.put("‹ Geri","‹ Back");
         labels.put("− Geri al","− Undo");
         labels.put("● Bağlı","● Connected");

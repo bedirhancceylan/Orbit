@@ -108,7 +108,7 @@ Codex için desteklenen imzalı uygulamada bağlantıyı aç. Kalan payı kontro
 
 Claude için önce Claude Code’da giriş yap, sonra **Claude → Bağlan** seç. Oturum, haftalık ve varsa modele özel limitler geri sayımla birlikte görünür.
 
-Diğer hizmetler için sağlayıcıyı seçip **Kullanımı aç**’a tıkla. Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.
+Kartın üstündeki sağlayıcı adına tıklayıp başka bir hizmet seç. En önemli limit büyük yazılır, öbürleri yanında durur. Yenileme, web sayfası ve bağlantıyı kesme **…** menüsündedir. Diğer hizmetlerde **Kullanımı aç**’a tıkla. Cursor harcamaları veya GitHub Copilot ayarları tarayıcıda açılır.
 
 ## Müziği denetleme
 

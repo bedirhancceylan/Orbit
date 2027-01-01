@@ -171,7 +171,7 @@ public final class RhythmTest {
                 shade(image.getRGB((int)(243*scale),(int)(189*scale)),0xffab6c,0,"Fizik below it");
             }
             click(shell,"day0");check(said(host,"net").equals("—")&&said(host,"detail").equals("Bu günden kayıt yok"),"unknown day");
-            click(shell,"day3");check(said(host,"net").equals("0 dk")&&said(host,"detail").equals("Hedef 30 dk · 30 dk kaldı"),"confirmed zero");
+            click(shell,"day3");check(said(host,"net").equals("0 dk")&&said(host,"detail").equals("Hedef 30 dk · 30 dk eksik"),"confirmed zero");
             click(shell,"day6");check(said(host,"detail").equals("Hedef 30 dk · tamam"),"goal of the day");
             view.intervals();Cards.layout(shell);check(find(host,"rows")!=null,"details");
             state.set(recent(h,List.of(),Z,NOW,true));view.refresh();

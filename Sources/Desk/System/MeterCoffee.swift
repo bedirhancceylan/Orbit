@@ -224,6 +224,8 @@ struct SleepControlAction: View {
     @Environment(\.isEnabled) private var enabled
     @State private var hover = false
     @FocusState private var focused: Bool
+    /// The mark for the keyboard. A click takes the focus too, but needs no mark.
+    @State private var ring = false
 
     var body: some View {
         let colors = SleepControlColors(scheme)
@@ -238,13 +240,14 @@ struct SleepControlAction: View {
         }
         .frame(maxWidth:.infinity).frame(height:32)
         .background(active ? colors.plate : colors.accent,in:Capsule())
-        .overlay(Capsule().strokeBorder(focused ? colors.ink : .clear,lineWidth:2))
+        .overlay(Capsule().strokeBorder(ring ? colors.ink : .clear,lineWidth:2))
         .contentShape(Capsule())
         .brightness(hover ? (colors.dark ? 0.07 : -0.05) : 0)
         .animation(reduced ? nil : .easeOut(duration:0.13),value:hover)
         if enabled {
             Button(action: action) { label }
-                .buttonStyle(.plain).focused($focused).onHover { hover = $0 }
+                .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().onHover { hover = $0 }
+                .onChange(of:focused) { _,now in ring = now && NSApp?.currentEvent?.type == .keyDown }
                 .accessibilityLabel(title).help(title)
         } else {
             label

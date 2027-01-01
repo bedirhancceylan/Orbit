@@ -15,8 +15,8 @@ final class Spending {
     private final Card card;
     private final Supplier<YearMonth> clock;
     private final RowList rows=new RowList(35,5);
-    private final JLabel month=text("",14,faint),total=result("",23,CardStyle.GOLD),status=text("",12,faint);
-    final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama (isteğe bağlı)");
+    private final JLabel month=text("",13,faint),total=result("",30,CardStyle.GOLD),status=text("",12,faint);
+    final JTextField amount=input("","Tutar (₺)"),note=input("","Açıklama");
     final JButton undo=button("Geri al",this::undo),save=button("Ekle",this::add);
     private YearMonth selected;
     private String lastId;
@@ -27,12 +27,14 @@ final class Spending {
     private Locale editing=Ui.format();
     Spending(Card card,Supplier<YearMonth> clock){
         this.card=card;this.clock=clock;selected=clock.get();
-        var head=panel(new BorderLayout(0,6));
-        head.add(row(month,total),BorderLayout.NORTH);
-        var inputs=panel(new BorderLayout(0,5));
-        amount.setFont(font(18));
-        inputs.add(row(amount,save),BorderLayout.NORTH);inputs.add(note);
-        head.add(inputs);card.top(head);card.add(rows);card.foot(row(status,undo));
+        // The sum leads. A purchase is one line, like the rows below it.
+        var head=panel(new BorderLayout());
+        head.add(month,BorderLayout.NORTH);head.add(total);
+        var line=panel(new BorderLayout(6,0));line.setBorder(BorderFactory.createEmptyBorder(8,0,0,0));
+        amount.setFont(font(15));amount.setPreferredSize(new Dimension(92,36));
+        line.add(amount,BorderLayout.WEST);line.add(note);line.add(save,BorderLayout.EAST);
+        Ui.accessible(note,"Açıklama (isteğe bağlı)");
+        head.add(line,BorderLayout.SOUTH);card.top(head);card.add(rows);card.foot(row(status,undo));
         save.setBackground(green);save.setForeground(CardStyle.ON);
         amount.addActionListener(e->add());note.addActionListener(e->add());
         if(card.preview){
@@ -147,11 +149,9 @@ final class Spending {
         }
         if(count()==0)rows.empty("Finans","Bu ay henüz harcama yok","Tutarı yaz ve ekle.");
         undo.setVisible(lastId!=null||gone!=null);
-        total.setText(readable?currency(sum):"—");
-        // A long sum takes the room of the month, which then has a short name.
-        String name=selected.format(Ui.pattern("LLLL uuuu"));
-        boolean room=month.getFontMetrics(month.getFont()).stringWidth(name)<=276-total.getPreferredSize().width;
-        month.setText(room?name:selected.format(Ui.pattern("LLL uuuu")));
+        String all=readable?currency(sum):"—";
+        int size=30;while(size>18&&total.getFontMetrics(font(size)).stringWidth(all)>280)size--;
+        total.setFont(font(size));total.setText(all);month.setText(selected.format(Ui.pattern("LLLL uuuu")));
         say();rows.show(scroll);card.revalidate();card.repaint();
     }
     private void say(){

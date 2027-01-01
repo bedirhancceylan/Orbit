@@ -112,7 +112,7 @@ public final class TimeTest {
             Graphics2D g=image.createGraphics();
             card.paint(g);
             if (kind.equals("timer")) {
-                click(card,303,140);
+                click(card,233,140);
                 check("1500000".equals(data.getProperty("time.duration0")),"25 minute preset");
             }
             click(card,60,60);

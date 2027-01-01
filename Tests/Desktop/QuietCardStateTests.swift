@@ -138,7 +138,7 @@ extension CardStateTests {
                                   every: (eyes, stand), elapsed: elapsed, running: running) { buttons }.padding(WidgetSize.inset))
             }
             func prompt(_ reminder: ClockBreakReminder) -> AnyView {
-                AnyView(BreakPrompt(title: reminder.title, take: {}, postpone: {}) { buttons }.padding(WidgetSize.inset))
+                AnyView(BreakPrompt(title: reminder.title, take: {}, postpone: {}) { buttons }.padding(WidgetSize.inset).buttonStyle(ClockPressure()))
             }
             var cells = [(String, AnyView)]()
             cells.append(("Before the start", face(0, running: false)))
@@ -155,6 +155,135 @@ extension CardStateTests {
         try sheet("file-tools", columns: 2, .square) { _ in
             func face(_ view: WorkImages) -> AnyView { AnyView(view.padding(WidgetSize.inset)) }
             return [("A smaller picture", face(WorkImages(example: true))), ("No file yet", face(WorkImages()))]
+        }
+    }
+
+    @MainActor func testUsageStates() throws {
+        try sheet("usage", columns: 3, .wide) { _ in
+            func face(_ values: [String: Double], tracking: Bool = true, idle: Bool = false, stopped: Bool = false) -> AnyView {
+                var day = UsageDay(now: .now)
+                day.values = values
+                return AnyView(SensorUsageFace(day: day, tracking: tracking, idle: idle, stopped: stopped).padding(WidgetSize.inset))
+            }
+            let usual: [String: Double] = ["Draft": 4320, "Sketch": 2700, "Read": 1080]
+            var cells = [(String, AnyView)]()
+            cells.append(("Counting", face(usual)))
+            cells.append(("Idle", face(["Draft": 2700], idle: true)))
+            cells.append(("Stopped, long names", face(["Adobe Photoshop 2027": 38_700, "Visual Studio Code - Insiders": 3720, "Diferansiyel Denklemler": 60], tracking: false, stopped: true)))
+            cells.append(("First seconds", face([:])))
+            cells.append(("Half a minute", face(["Draft": 31])))
+            cells.append(("Before the start", face([:], tracking: false)))
+            return cells
+        }
+    }
+
+    @MainActor func testUnitConverterStates() throws {
+        try sheet("units", .square) { _ in
+            func face(_ options: [String: String], _ text: String) -> AnyView {
+                let tile = Tile(Record(kind: .convert), preview: true)
+                tile.options = options
+                return AnyView(WorkConverter(tile: tile, text: text).padding(WidgetSize.inset))
+            }
+            return [("Length", face([:], "12")), ("Temperature", face(["group": "2"], "-20")), ("Long unit and number", face(["group": "5", "5from": "m³", "5to": "gal (ABD)"], "1234567")),
+                    ("Very small", face(["group": "6", "6to": "hafta"], "1")), ("Not a number", face([:], "12a"))]
+        }
+    }
+
+    /// A card of the clock family at one moment, in one city.
+    @MainActor private func clock(_ kind: Kind, _ stamp: String, _ options: [String: String] = [:]) -> AnyView {
+        let tile = Tile(Record(kind: kind), preview: true)
+        tile.options = options
+        return AnyView(ClockTile(tile: tile, instant: ISO8601DateFormatter().date(from: stamp + "Z") ?? .distantPast).padding(WidgetSize.inset))
+    }
+    @MainActor private func city(_ name: String, _ zone: String, _ place: String) -> [String: String] { ["city": name, "skyZone": zone, "skyCoordinates": place] }
+
+    @MainActor func testSunStates() throws {
+        try sheet("sun", .square) { _ in
+            let berlin = self.city("Petropavlovsk-Kamchatski", "Europe/Berlin", "52.5, 13.4"), north = self.city("Tromsø", "Europe/Oslo", "69.65, 18.96")
+            var cells = [(String, AnyView)]()
+            cells.append(("Afternoon", self.clock(.sun, "2026-12-29T14:05:00")))
+            cells.append(("Evening", self.clock(.sun, "2026-12-29T20:05:00")))
+            cells.append(("Before the sunrise, long name, clocks change", self.clock(.sun, "2026-03-29T01:12:00", berlin)))
+            cells.append(("Midsummer in the north", self.clock(.sun, "2026-06-21T10:00:00", north)))
+            cells.append(("Short day in the north", self.clock(.sun, "2026-11-24T10:00:00", north)))
+            return cells
+        }
+    }
+
+    @MainActor func testClipboardStates() throws {
+        try sheet("clipboard", .square) { _ in
+            func face(_ texts: [String], stopped: Bool = false, copied: String? = nil) -> AnyView {
+                var history = WorkClipboardHistory()
+                history.start(at: 0)
+                for (n, text) in texts.reversed().enumerated() { _ = history.receive(text, at: n + 1, blocked: false) }
+                if stopped { history.stop() }
+                return AnyView(WorkClipboard(example: true, history: history, copied: copied).padding(WidgetSize.inset))
+            }
+            let long = "Öğrenci işleri bahar dönemi ders kayıtlarının başlangıç gününü bir hafta öne aldı, ayrıntılar bölüm sayfasında"
+            return [("Three texts", face(["Tasarım taslağı", "https://example.org", "Yarın saat 10.00, atölye"])),
+                    ("One copied, a long one", face(["Design draft", long, "https://example.org/a/very/long/address/without/any/space/2026/12/29", "One", "Two", "Three", "Four"], copied: long)),
+                    ("Stopped", face(["Tasarım taslağı"], stopped: true)), ("Waiting", face([]))]
+        }
+    }
+
+    @MainActor func testPasswordStates() throws {
+        try sheet("password", columns: 2, .wide) { _ in
+            func face(_ secret: String, _ length: Int = 20, shown: Bool = false) -> AnyView {
+                AnyView(WorkSecret(secret: secret, length: length, shown: shown).padding(WidgetSize.inset))
+            }
+            // A made up row of letters, never one that the card could hand out.
+            return [("Nothing yet", face("")), ("Hidden", face(String(repeating: "x", count: 20))),
+                    ("Longest, hidden", face(String(repeating: "x", count: 32), 32)), ("Longest, shown", face(String(repeating: "example-", count: 4), 32, shown: true))]
+        }
+    }
+
+    /// The lease of these cards answers by itself. No Mac is kept awake.
+    @MainActor func testSleepControlStates() throws {
+        try sheet("sleep", columns: 2, .wide) { _ in
+            func face(_ minutes: Int, display: Bool = false, start: Bool = false, denied: Bool = false) -> AnyView {
+                let driver = IdleSleepDriver(acquire: { _, _ in denied ? nil : 1 }, release: { _ in })
+                let assertion = WorkAssertion(lease: IdleSleepLease(driver: driver, center: NotificationCenter()))
+                assertion.minutes = minutes
+                assertion.display = display
+                if start { assertion.start() }
+                return AnyView(WorkAwake(assertion: assertion).padding(WidgetSize.inset))
+            }
+            return [("Ready", face(30)), ("Until stopped, display on", face(0, display: true)), ("Running", face(300, start: true)),
+                    ("Running until stopped", face(0, display: true, start: true)), ("Refused", face(120, start: true, denied: true))]
+        }
+    }
+
+    @MainActor func testWorldMapStates() throws {
+        try sheet("map", .square) { _ in
+            var cells = [(String, AnyView)]()
+            cells.append(("Day", self.clock(.map, "2026-12-29T14:05:00")))
+            cells.append(("Another day, long name", self.clock(.map, "2026-12-29T22:05:00", self.city("Petropavlovsk-Kamchatski", "Asia/Kamchatka", "53.02, 158.65"))))
+            cells.append(("Yesterday", self.clock(.map, "2026-06-21T02:05:00", self.city("Honolulu", "Pacific/Honolulu", "21.3, -157.86"))))
+            return cells
+        }
+    }
+
+    @MainActor func testMoonStates() throws {
+        try sheet("moon", .square) { _ in
+            var cells = [(String, AnyView)]()
+            cells.append(("Longest name", self.clock(.moon, "2026-12-29T14:05:00")))
+            cells.append(("Full", self.clock(.moon, "2026-12-24T02:00:00")))
+            cells.append(("New, south", self.clock(.moon, "2026-12-09T02:00:00", self.city("Petropavlovsk-Kamchatski", "Australia/Sydney", "-33.87, 151.21"))))
+            return cells
+        }
+    }
+
+    /// The time and the buttons have to stand in the same place in all four.
+    @MainActor func testStopwatchStates() throws {
+        try sheet("stopwatch", .square) { _ in
+            let stamp = "2026-12-29T14:05:00", running = String((ISO8601DateFormatter().date(from: stamp + "Z") ?? .distantPast).timeIntervalSince1970)
+            let laps = "34.24,78.95,117.85,150.87,192.07"
+            var cells = [(String, AnyView)]()
+            cells.append(("Before the start", self.clock(.stopwatch, stamp)))
+            cells.append(("Running", self.clock(.stopwatch, stamp, ["elapsed": "83.46", "anchor": running])))
+            cells.append(("Running with laps", self.clock(.stopwatch, stamp, ["elapsed": "200.51", "anchor": running, "laps": laps])))
+            cells.append(("Stopped after hours", self.clock(.stopwatch, stamp, ["elapsed": "36200.51", "laps": "34.24,78.95"])))
+            return cells
         }
     }
 }

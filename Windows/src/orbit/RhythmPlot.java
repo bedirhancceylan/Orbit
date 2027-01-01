@@ -49,25 +49,25 @@ final class RhythmPlot extends JPanel {
         long step=peak<10*MINUTE?MINUTE:peak<60*MINUTE?5*MINUTE:peak<240*MINUTE?15*MINUTE:60*MINUTE;
         return (long)Math.ceil(peak*1.06/step)*step;
     }
-    /** At most two lines on round values, the goal, and a place for its name beside them. Negative without a goal. */
-    record Guides(List<Long> lines,double goal,double name){
+    /** At most two lines on round values, and the goal. Negative without one. */
+    record Guides(List<Long> lines,double goal){
         /** Room for one line of small text. */
-        private static final int ROOM=13;
+        static final int ROOM=12;
         static double height(long value,long scale){return GROUND-TALLEST*(double)value/scale;}
         static Guides of(long scale,int minutes){
             long step=720*MINUTE;
             for(int each:new int[]{1,2,5,10,15,30,60,120,240,480})if(scale<3*each*MINUTE){step=each*MINUTE;break;}
+            double goal=minutes==0?-1:height(minutes*MINUTE,scale);
             var lines=new ArrayList<Long>();
-            for(long value=step;value<=scale;value+=step)lines.add(value);
-            if(minutes==0)return new Guides(List.copyOf(lines),-1,-1);
-            double goal=height(minutes*MINUTE,scale),name=goal;
-            // The value of a line stays at its line. The name of the goal makes way for it.
-            for(long value:lines){
-                double near=height(value,scale);
-                if(Math.abs(near-goal)<ROOM)name=near+(goal<=near?-ROOM:ROOM);
-            }
-            return new Guides(List.copyOf(lines),goal,name);
+            // The goal says its name above its line and its value below. "2 h" right above "Goal" would read as a goal of two hours.
+            for(long value=step;value<=scale;value+=step)if(goal<0||Math.abs(height(value,scale)-goal)>=1.5*ROOM)lines.add(value);
+            return new Guides(List.copyOf(lines),goal);
         }
+    }
+    /** The goal in one short unit, like 1.5 h. */
+    static String goal(int minutes){
+        if(minutes<60)return minutes+Ui.t(" dk");
+        return String.format(Ui.format(),minutes%60==0?"%.0f":minutes%30==0?"%.1f":"%.2f",minutes/60.)+Ui.t(" sa");
     }
     private static String value(long ms){return ms<60*MINUTE?ms/MINUTE+Ui.t(" dk"):ms/(60*MINUTE)+Ui.t(" sa");}
 
@@ -109,9 +109,9 @@ final class RhythmPlot extends JPanel {
         if(hourly)byHour(g);else byDay(g);
         g.dispose();
     }
-    private void guide(Graphics2D g,double y,String words,Color color){
+    private void guide(Graphics2D g,double y,String words){
         g.setColor(new Color(255,255,255,24));g.fill(new Rectangle2D.Double(0,y-.5,DAYS,1));
-        mark(g,words,color,y);
+        mark(g,words,SUB,y);
     }
     /** Ends at the right edge of the card's text. */
     private static void mark(Graphics2D g,String words,Color color,double y){
@@ -123,7 +123,7 @@ final class RhythmPlot extends JPanel {
         var m=g.getFontMetrics();
         g.drawString(words,(float)(x-g.getFont().getStringBounds(words,g.getFontRenderContext()).getWidth()/2),(float)(y+(m.getAscent()-m.getDescent())/2.));
     }
-    private void notice(Graphics2D g){g.setFont(CardStyle.font(Font.PLAIN,12));g.setColor(SUB);center(g,CardStyle.fit(g.getFontMetrics(),note,DAYS),DAYS/2.,46);}
+    private void notice(Graphics2D g){g.setFont(CardStyle.font(Font.PLAIN,12));g.setColor(SUB);center(g,CardStyle.fit(g.getFontMetrics(),note,DAYS),DAYS/2.,54);}
     private void byDay(Graphics2D g){
         long scale=scale(week,goal);var guides=Guides.of(scale,goal);
         double at=STEP*between(from,index(picked),slide);
@@ -132,9 +132,7 @@ final class RhythmPlot extends JPanel {
         var light=new Path2D.Double();light.append(new RoundRectangle2D.Double(at+1,12,STEP-2,GROUND-12+9,18,18),false);
         var lit=new Area(light);lit.intersect(new Area(new Rectangle2D.Double(at,0,STEP,GROUND)));g.fill(lit);
         if(note.isEmpty())for(long line:guides.lines()){
-            double y=Guides.height(line,scale);
-            // A goal on the line shares its color with the value, so the two read as one.
-            guide(g,y,value(line),Math.abs(y-guides.goal())<.5?GOAL:SUB);
+            guide(g,Guides.height(line,scale),value(line));
         }else notice(g);
         for(var column:columns)column.bar(g,scale);
         if(guides.goal()>=0){
@@ -142,7 +140,7 @@ final class RhythmPlot extends JPanel {
             // A dark line below keeps the goal readable on a bar of any color.
             g.setColor(NIGHT);g.draw(new Line2D.Double(0,guides.goal()+1.2,DAYS,guides.goal()+1.2));
             g.setColor(GOAL);g.draw(new Line2D.Double(0,guides.goal(),DAYS,guides.goal()));
-            mark(g,Ui.t("Hedef"),GOAL,note.isEmpty()?guides.name():guides.goal());
+            mark(g,Ui.t("Hedef"),GOAL,guides.goal()-Guides.ROOM/2.);mark(g,goal(goal),GOAL,guides.goal()+Guides.ROOM/2.);
         }
         for(var column:columns)column.name(g,false);
         // A number turns dark where the light lies on it, also while that is on its way to another day.
@@ -152,7 +150,7 @@ final class RhythmPlot extends JPanel {
     }
     private void byHour(Graphics2D g){
         if(!note.isEmpty()){notice(g);}
-        else guide(g,GROUND-TALLEST,value(60*MINUTE),SUB);
+        else guide(g,GROUND-TALLEST,value(60*MINUTE));
         double step=(double)DAYS/hours.all.size();
         long now=Tools.time.millis();
         for(int i=0;i<hours.all.size();i++){
