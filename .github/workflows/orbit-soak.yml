@@ -1,4 +1,4 @@
-# Takes the river card apart on a disposable Mac and measures each part. Changes nothing.
+# Tries the cards with real key events on a disposable Mac: who has the keyboard after every step? Changes nothing.
 name: Orbit soak
 on:
   push:
@@ -10,29 +10,32 @@ concurrency:
   group: orbit-soak-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  river:
+  keys:
     if: github.repository == 'bedirhancceylan/Orbit'
-    strategy:
-      fail-fast: false
-      matrix:
-        hour: [4, 9]
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - env:
+      - name: Do clicks and keys arrive?
+        timeout-minutes: 5
+        env:
           ORBIT_MEASURE: ${{ runner.temp }}/measure
-        run: |
-          mkdir -p "$ORBIT_MEASURE"
-          swiftc -swift-version 5 -O .github/measure/desk.swift -o /tmp/desk && /tmp/desk mode
-          bash .github/measure/river.sh ${{ matrix.hour }} 451010880eee796f7efe59817630ea50d4456eec 4cd34cb5591127685a6dcde499109f33c7239eac 3
+        run: python3 -I .github/measure/keys.py prove orbit-mac-134
+      - name: Build this branch
+        env:
+          ORBIT_BUILD_NUMBER: 999
+        run: bash Scripts/build.sh --stage
+      - name: Try the cards
+        timeout-minutes: 15
+        env:
+          ORBIT_MEASURE: ${{ runner.temp }}/measure
+        run: python3 -I .github/measure/keys.py try "$GITHUB_WORKSPACE/.build/Staged/Orbit.app"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: orbit-river-${{ matrix.hour }}
+          name: orbit-keys
           path: ${{ runner.temp }}/measure
           if-no-files-found: warn
           retention-days: 1

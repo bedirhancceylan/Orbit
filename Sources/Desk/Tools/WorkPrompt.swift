@@ -248,10 +248,10 @@ struct WorkPrompt: View {
     @ViewBuilder private func exact(_ output: WorkOutputPage) -> some View {
         let text = Text(verbatim: output.text).font(.system(size: output.points, design: .monospaced)).foregroundStyle(WorkInk.white)
         if output.fits {
-            text.fixedSize().textSelection(.enabled).widgetInput()
+            text.fixedSize().textSelection(.enabled).widgetInput().takesKeys()
         } else {
             ScrollView([.vertical, .horizontal]) {
-                text.fixedSize().textSelection(.enabled).widgetInput().frame(minWidth: 288, minHeight: 208, alignment: .topLeading)
+                text.fixedSize().textSelection(.enabled).widgetInput().takesKeys().frame(minWidth: 288, minHeight: 208, alignment: .topLeading)
             }
             .onScrollGeometryChange(for: WorkEdges.self) { WorkEdges($0) } action: { _, now in edges = now }
             .workFade(edges).widgetInput(scrollOnly: true)

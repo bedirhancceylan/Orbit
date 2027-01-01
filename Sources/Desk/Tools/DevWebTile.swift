@@ -77,7 +77,7 @@ struct DevWebTile: View {
                 if tile.isPreview {
                     if visit.shown { ExamplePage() }
                 } else if let token = visit.token {
-                    DevWebPage(url: url, zoom: Double(zoom) / 100, token: token, report: receive).opacity(visit.shown ? 1 : 0)
+                    DevWebPage(url: url, zoom: Double(zoom) / 100, token: token, report: receive).takesKeys().opacity(visit.shown ? 1 : 0)
                 }
             }
             .frame(height: 244).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).workChange(visit.shown)
