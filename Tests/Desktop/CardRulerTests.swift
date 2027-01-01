@@ -59,6 +59,15 @@ final class CardRulerTests: XCTestCase {
         desk.panels.values.forEach { $0.dispose() }
         desk.panels.removeAll()
     }
+    /// An application that runs reads its events all the time, a test never does. Until the first look at
+    /// them the window server reports no window as visible, and no card on the desktop takes a reading.
+    @MainActor private func takeEvents(for time: TimeInterval = 0) {
+        let end = Date.now + time
+        repeat {
+            let pause: Date = min(end, Date.now + 0.1)
+            if let event = NSApp.nextEvent(matching: .any, until: pause, inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+        } while Date.now < end
+    }
     private func words(_ size: CGSize) -> String { "\((size.width * 10).rounded() / 10)×\((size.height * 10).rounded() / 10)" }
 
     @MainActor func testEveryCardAsARealWindow() throws {
@@ -74,6 +83,7 @@ final class CardRulerTests: XCTestCase {
             while NSScreen.screens.count < 2, Date.now < end { RunLoop.main.run(until: .now + 0.1) }
         }
         defer { if helper.isRunning { helper.terminate() } }
+        takeEvents()
         let screens = NSScreen.screens
         var rows = ["screen\tpoints per pixel\tcard\twindow\tseen by macOS\tvisible\tcorner residue\troundness\tafter a new start\tfrom an old layout"]
         func note() { try? rows.joined(separator: "\n").write(to: folder.appendingPathComponent("ruler.tsv"), atomically: true, encoding: .utf8) }
@@ -152,22 +162,28 @@ final class CardRulerTests: XCTestCase {
         desk.restore()
         defer { close(desk) }
         let usage = try XCTUnwrap(desk.panels[above.id]), neighbour = try XCTUnwrap(desk.panels[under.id])
-        @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
-        let end = Date.now + 10
-        while !measured(), Date.now < end { RunLoop.main.run(until: .now + 0.1) }
-        XCTAssertTrue(measured(), "The card never got a reading")
         let frame = usage.frame, other = neighbour.frame, zoom = frame.width / 320
+        /// Presses the card, in points of its usual size from the top left corner.
+        @MainActor func press(_ x: CGFloat, _ y: CGFloat) throws {
+            let place = CGPoint(x: x * zoom, y: frame.height - y * zoom)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                usage.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                                 windowNumber: usage.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+        }
+        @MainActor func measured() -> Bool { usage.tile.meterSession.snapshot?.system.contains { $0.number != nil } == true }
+        // On the tab that is chosen already. A card takes its first reading once its window has read an event.
+        try press(168, 31)
+        let end = Date.now + 10
+        while !measured(), Date.now < end { takeEvents(for: 0.1) }
+        XCTAssertTrue(measured(), "The card never got a reading")
         XCTAssertEqual(frame.minX, other.minX)
         XCTAssertEqual(frame.minY - other.maxY, 12, accuracy: 0.5)
         var rows = ["tab\twindow\tvisible\tcorner residue\troundness\tneighbour"]
         for (name, x) in [("now", CGFloat(168)), ("minute", CGFloat(256))] {
             // The middle of one half of the switch at the top of the card.
-            let place = CGPoint(x: x * zoom, y: frame.height - 31 * zoom)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                usage.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                                 windowNumber: usage.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            }
-            RunLoop.main.run(until: .now + 0.5)
+            try press(x, 31)
+            takeEvents(for: 0.5)
             let file = folder.appendingPathComponent("usage-" + name + ".png")
             let picture = try shot(usage, radius: usage.tile.cardRadius * usage.tile.scale, to: file)
             // Beside the words of the right half: light when it is chosen.
