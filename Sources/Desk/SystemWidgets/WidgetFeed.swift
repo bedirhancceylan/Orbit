@@ -47,6 +47,32 @@ struct WidgetFeed: Codable, Equatable {
         var own: Bool
     }
     struct Limit: Codable, Equatable {
+        /// Compare the number and its warning without formatting text on every save.
+        struct Gauge: Equatable {
+            enum Warning { case critical, caution }
+            private enum Amount: Equatable { case whole(Double), tenths(Double), belowTenth }
+            private let amount: Amount
+            let warning: Warning?
+
+            init(_ left: Double) {
+                warning = left <= 10 ? .critical : left <= 30 ? .caution : nil
+                // Keep rounding down, but reserve zero for an exhausted allowance.
+                if left == 0 || left >= 1 { amount = .whole(left.rounded(.down)) }
+                else {
+                    // The feed carries 100 - used, which can put an exact tenth just below its boundary.
+                    let tenths = min(9, ((left + 100.0.ulp / 2) * 10).rounded(.down))
+                    amount = tenths > 0 ? .tenths(tenths) : .belowTenth
+                }
+            }
+
+            func text(_ format: OrbitFormat = .current) -> String {
+                switch amount {
+                case .whole(let value): return format.percent(value)
+                case .tenths(let value): return format.percent(value / 10, digits: 1)
+                case .belowTenth: return "<" + format.percent(0.1, digits: 1)
+                }
+            }
+        }
         struct Window: Codable, Equatable {
             /// As on the card, for example "Oturum".
             var title: String
@@ -55,6 +81,10 @@ struct WidgetFeed: Codable, Equatable {
             var reset: Date?
             /// The period of this reading is over. What the next one holds is not known yet.
             func ended(_ now: Date) -> Bool { reset.map { $0 <= now } ?? false }
+            func gauge(at now: Date) -> Gauge? {
+                guard !ended(now), let left, (0...100).contains(left) else { return nil }
+                return Gauge(left)
+            }
         }
         /// A younger reading counts as new. An older one shows its time. macOS
         /// allows only so many new pictures a day, so this is not shorter.
@@ -254,7 +284,7 @@ enum SystemWidget: String, CaseIterable, Codable {
             return old.limits.count == new.limits.count && zip(old.limits, new.limits).allSatisfy { a, b in
                 // An unchanged reading only has to prove from time to time that it is new.
                 a.name == b.name && near(a.read.timeIntervalSince(b.read), 0, WidgetFeed.Limit.fresh - 300) && a.windows.count == b.windows.count && zip(a.windows, b.windows).allSatisfy {
-                    $0.title == $1.title && $0.left.map { $0.rounded() } == $1.left.map { $0.rounded() } &&
+                    $0.title == $1.title && $0.gauge(at: new.written) == $1.gauge(at: new.written) &&
                         ($0.reset == $1.reset || near($0.reset?.timeIntervalSince($1.reset ?? .distantPast) ?? .infinity, 0, 60))
                 }
             }

@@ -475,6 +475,16 @@ struct TasksWidgetFace: View {
 
 // MARK: AI limits
 
+private extension WidgetFeed.Limit.Gauge {
+    var tone: WidgetTone? {
+        switch warning {
+        case .critical: return .critical
+        case .caution: return .caution
+        case nil: return nil
+        }
+    }
+}
+
 struct LimitsWidgetFace: View {
     let feed: WidgetFeed
     let now: Date
@@ -492,20 +502,12 @@ struct LimitsWidgetFace: View {
             }
         }.widgetInset(textBelow: feed.limits.isEmpty)
     }
-    /// What is left, or nothing once the period of the reading is over.
-    private func left(_ window: WidgetFeed.Limit.Window) -> Double? { window.ended(now) ? nil : window.left }
     private func read(_ limit: WidgetFeed.Limit) -> String {
         let format = OrbitFormat.current
         return WidgetFeed.calendar().isDate(limit.read, inSameDayAs: now) ? format.time(limit.read) : format.date(limit.read, template: "d MMM")
     }
-    private func percent(_ window: WidgetFeed.Limit.Window) -> String { left(window).map { OrbitFormat.current.percent($0.rounded(.down)) } ?? "—" }
-    /// Amber and red say that little is left. Everything else is a plain reading.
-    private func warning(_ window: WidgetFeed.Limit.Window) -> WidgetTone? {
-        guard let left = left(window) else { return nil }
-        return left <= 10 ? .critical : left <= 30 ? .caution : nil
-    }
-    private func bar(_ window: WidgetFeed.Limit.Window, _ height: CGFloat) -> some View {
-        PlainBar(share: (left(window) ?? 0) / 100, tone: warning(window) ?? .data, height: height)
+    private func bar(_ window: WidgetFeed.Limit.Window, _ gauge: WidgetFeed.Limit.Gauge?, _ height: CGFloat) -> some View {
+        PlainBar(share: gauge == nil ? 0 : (window.left ?? 0) / 100, tone: gauge?.tone ?? .data, height: height)
     }
     /// The shorter window leads with a number, each further one has a line of its own.
     private func account(_ limit: WidgetFeed.Limit, _ large: Int) -> some View {
@@ -528,10 +530,11 @@ struct LimitsWidgetFace: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     private func lead(_ window: WidgetFeed.Limit.Window) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if left(window) == nil { WidgetFigure([.init(words: "—", number: true)], tone: .faint) }
-            else { WidgetFigure(percent(window), tone: warning(window) ?? .text) }
-            bar(window, 6)
+        let gauge = window.gauge(at: now)
+        return VStack(alignment: .leading, spacing: 4) {
+            if let gauge { WidgetFigure(gauge.text(), tone: gauge.tone ?? .text) }
+            else { WidgetFigure([.init(words: "—", number: true)], tone: .faint) }
+            bar(window, gauge, 6)
             HStack(spacing: 4) {
                 Text(verbatim: window.title).widgetText(.note, .quiet).layoutPriority(1)
                 Spacer(minLength: 2)
@@ -547,13 +550,14 @@ struct LimitsWidgetFace: View {
         }
     }
     private func further(_ window: WidgetFeed.Limit.Window) -> some View {
-        VStack(spacing: 3) {
+        let gauge = window.gauge(at: now)
+        return VStack(spacing: 3) {
             HStack(spacing: 6) {
                 Text(verbatim: window.title).widgetText(.note, .quiet)
                 Spacer(minLength: 2)
-                Text(verbatim: percent(window)).widgetText(.note, warning(window) ?? .text).contentTransition(.opacity).layoutPriority(1)
+                Text(verbatim: gauge?.text() ?? "—").widgetText(.note, gauge?.tone ?? .text).contentTransition(.opacity).layoutPriority(1)
             }
-            bar(window, 4)
+            bar(window, gauge, 4)
         }
     }
 }

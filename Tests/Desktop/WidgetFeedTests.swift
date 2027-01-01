@@ -219,6 +219,43 @@ final class WidgetFeedTests: XCTestCase {
         XCTAssertFalse(WidgetFeed.Limit.Window(title: "A", left: 4).ended(now))
     }
 
+    func testLimitGaugeReservesZeroForAnExhaustedAllowance() {
+        let tr = OrbitFormat(choice: .turkish), en = OrbitFormat(choice: .english, region: Locale(identifier: "en_US"))
+        let cases: [(Double, String, String)] = [
+            (0, "%0", "0%"), (0.01, "<%0,1", "<0.1%"), (100 - 99.9, "%0,1", "0.1%"),
+            (0.5, "%0,5", "0.5%"), (0.99, "%0,9", "0.9%"), (1, "%1", "1%"),
+            (9.9, "%9", "9%"), (10.1, "%10", "10%"), (99.99, "%99", "99%"), (100, "%100", "100%")
+        ]
+        for (left, turkish, english) in cases {
+            let window = WidgetFeed.Limit.Window(title: "A", left: left, reset: now + 1)
+            XCTAssertEqual(window.gauge(at: now)?.text(tr), turkish, "left = \(left)")
+            XCTAssertEqual(window.gauge(at: now)?.text(en), english, "left = \(left)")
+            XCTAssertNil(window.gauge(at: now + 1))
+        }
+        XCTAssertNil(WidgetFeed.Limit.Window(title: "A", left: nil).gauge(at: now))
+    }
+
+    func testLimitReloadFollowsBothTheDisplayedNumberAndTheWarning() {
+        func reading(_ left: Double?) -> WidgetFeed {
+            var data = feed()
+            data.limits = [.init(name: "Codex", windows: [.init(title: "A", left: 68),
+                                                        .init(title: "B", left: left, reset: now + 600)], read: now)]
+            return data
+        }
+        let limits = SystemWidget.limits
+        XCTAssertFalse(limits.same(reading(10.1), reading(9.9)))
+        XCTAssertFalse(limits.same(reading(41.1), reading(40.9)), "The number alone changes")
+        XCTAssertFalse(limits.same(reading(10.1), reading(10)), "Only the critical warning changes")
+        XCTAssertFalse(limits.same(reading(30.1), reading(30)), "Only the caution warning changes")
+        XCTAssertFalse(limits.same(reading(1), reading(0.5)))
+        XCTAssertFalse(limits.same(reading(0.4), reading(0.3)))
+        XCTAssertFalse(limits.same(reading(0.01), reading(0)))
+        XCTAssertFalse(limits.same(reading(0), reading(nil)))
+        XCTAssertTrue(limits.same(reading(40.2), reading(40.9)))
+        XCTAssertTrue(limits.same(reading(0.5), reading(0.59)))
+        XCTAssertTrue(limits.same(reading(0.01), reading(0.09)))
+    }
+
     /// Orbit saves every few seconds. A widget may not be drawn anew each time.
     func testOnlyAVisibleChangeAsksForANewPicture() {
         let old = feed(topic: a), later = old.at(now + 40)
