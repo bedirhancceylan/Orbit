@@ -475,6 +475,25 @@ final class CardStateTests: XCTestCase {
         }
     }
 
+    @MainActor func testProcessorCardStates() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        func face(held: Bool = false, _ change: (inout MeterReadings) -> Void = { _ in }) -> AnyView {
+            var data = SystemPreview.sample
+            change(&data)
+            return AnyView(ProcessorCard(data: data, held: held ? data : nil).environment(\.colorScheme, .dark))
+        }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            try export("processor-card-" + (english ? "en" : "tr"), columns: 3, cell: .init(width: 320, height: 168), [
+                ("Usual", face()), ("Held, with its time", face(held: true)),
+                ("Two busy cores", face { $0.cpu = 0.56; $0.cores = [0.97, 0.94, 0.9, 0.62, 0.41, 0.22, 0.08, 0] }),
+                ("All busy, 24 cores", face { $0.cpu = 1; $0.cores = .init(repeating: 1, count: 24); $0.memoryUsed = 137_438_953_472; $0.memoryTotal = 137_438_953_472 }),
+                ("No first load yet", face { $0.cpu = nil; $0.cores = [] }), ("Not available", face { $0 = .init(); $0.unavailable = true })
+            ])
+        }
+    }
+
     @MainActor func testTemperatureStates() throws {
         let previous = OrbitLanguage.snapshot
         defer { OrbitLanguage.snapshot = previous }

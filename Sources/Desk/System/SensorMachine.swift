@@ -153,105 +153,53 @@ enum CoreWords {
 
 struct SensorCores: View {
     let cores: [Double]
-    var ink = false
+    /// Where the arrival of the card stands. The columns rise one after the other.
+    var run = 1.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.cardIsLive) private var live
     @Environment(\.displayScale) private var density
+    /// A core that has hardly any room left.
+    nonisolated static func busy(_ share: Double) -> Bool { share > 0.9 }
+
     var body: some View {
         let p = SystemPalette(scheme)
-        let colors = ink ? [InkColor.hex(0xE3D7FF), InkColor.hex(0x8454D5)] : [p.aqua, p.lilac]
         GeometryReader { proxy in
             if live {
                 // Layers know where a pixel begins on a card of any size.
-                ReadingBars(shares: cores, colors: colors, plate: p.plate, upright: true, duration: reduced ? nil : 0.20)
+                ReadingBars(shares: cores, color: p.lilac, busy: p.warm, plate: p.plate, upright: true, grown: run > 0,
+                            duration: reduced ? nil : CardLook.Pace.change.rawValue)
             } else {
                 let size = proxy.size, far = CGPoint(x: size.width * density, y: size.height * density)
                 let columns = ReadingColumns(cores.count, in: size, from: .zero, to: far)
                 HStack(spacing: columns.step - columns.width) {
                     ForEach(cores.indices, id: \.self) { index in
                         ZStack(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: min(4, columns.width / 3)).fill(p.plate)
-                            RoundedRectangle(cornerRadius: min(4, columns.width / 3))
-                                .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                            RoundedRectangle(cornerRadius: min(3, columns.width / 3)).fill(p.plate)
+                            RoundedRectangle(cornerRadius: min(3, columns.width / 3))
+                                .fill(Self.busy(cores[index]) ? p.warm : p.lilac)
                                 .frame(height: columns.length(cores[index]))
                         }.frame(width: columns.width, height: columns.height)
                     }
                 }.offset(x: columns.first, y: columns.top)
             }
-        }.animation(reduced || live ? nil : .brief(0.20), value: cores)
+        }.animation(reduced || live ? nil : CardLook.motion(.change, reduced: false), value: cores)
             .accessibilityHidden(true)
     }
 }
 
+/// The panel with the load of the last minutes.
 struct SensorCPU: View {
     let data: MeterReadings
-    let ink: Bool
     @State var held: MeterReadings?
     @Environment(\.colorScheme) private var scheme
     private var p: SystemPalette { .init(scheme) }
-
-    @State private var processes = false
-    private enum Control: Hashable { case resume, load }
-    @FocusState private var focused: Control?
     private var action: String { held == nil ? orbitText("Ölçümü incele", "Inspect sample") : SystemText.resume }
     private func toggle() { held = held == nil ? data : nil }
-    private func headline(_ value: MeterReadings, size: CGFloat) -> some View {
-        Text(SystemText.percent(value.cpu)).font(.system(size: size, weight: .bold))
-            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68)
-    }
-    private func named(_ cores: [Double], held: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SensorCores(cores: cores, ink: true)
-            if !cores.isEmpty {
-                Text(CoreWords.caption(held: held)).font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(p.sub).lineLimit(1).fixedSize()
-            }
-        }
-    }
-    private func resume(_ stamp: Date) -> some View {
-        HStack {
-            Text(OrbitFormat.current.time(stamp)).font(.system(size: 15, weight: .bold))
-            Spacer()
-            Text(SystemText.resume).font(.system(size: 13, weight: .bold))
-                .foregroundStyle(p.onMint).frame(width: 98, height: 26).background(p.mint, in: Capsule())
-        }
-    }
     var body: some View {
         let value = held ?? data
         Group {
-            if ink {
-                VStack(spacing: held == nil ? 13 : 8) {
-                    if let stamp = held?.measuredAt {
-                        Button(action: toggle) { resume(stamp).contentShape(Rectangle()) }.focused($focused, equals: .resume)
-                    }
-                    HStack(spacing: 16) {
-                        Button(action: toggle) {
-                            VStack(alignment: .leading, spacing: held == nil ? 8 : 2) {
-                                Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(p.lilac)
-                                headline(value, size: held == nil ? 42 : 27)
-                            }.frame(width: 114, alignment: .leading).contentShape(Rectangle())
-                        }.accessibilityHint(action).disabled(value.cpu == nil).focused($focused, equals: .load)
-                        if value.cpu == nil {
-                            Text(value.unavailable ? SystemText.unavailable : SystemText.wait)
-                                .font(.system(size: 13, weight: .medium)).foregroundStyle(p.sub)
-                                .frame(maxWidth: .infinity)
-                        } else if held == nil {
-                            Button { processes = true } label: {
-                                named(value.cores, held: false).contentShape(Rectangle())
-                            }.accessibilityLabel(CoreWords.cores).accessibilityHint(SystemText.processes)
-                                .popover(isPresented: $processes) { SensorProcesses() }
-                        } else { named(value.cores, held: true) }
-                    }.frame(height: held == nil ? 72 : 46)
-                    HStack {
-                        Text(SystemText.memory).foregroundStyle(p.sub)
-                        Spacer()
-                        Text(SystemText.memory(value))
-                    }.font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    SystemBar(value: value.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 10)
-                }.padding(.horizontal, 19)
-            } else if value.cpu != nil {
+            if value.cpu != nil {
                 Button(action: toggle) {
                     VStack(spacing: 4) {
                         HStack(spacing: 6) {
@@ -265,7 +213,8 @@ struct SensorCPU: View {
                                 Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 15, weight: .bold))
                             }
                             Spacer(minLength: 0)
-                            headline(value, size: 22).foregroundStyle(p.aqua)
+                            Text(SystemText.percent(value.cpu)).font(.system(size: 22, weight: .bold))
+                                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.68).foregroundStyle(p.aqua)
                         }
                         SystemHistory(timeline: value.observations, key: "CPU", tint: p.aqua)
                         HStack {
@@ -280,17 +229,13 @@ struct SensorCPU: View {
                 }.accessibilityHint(action)
             } else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait) }
         }.foregroundStyle(p.text).buttonStyle(.plain)
-            // The line that goes on with the reading goes away. The load below it holds the next one.
-            .keyboardPass($focused, when: held == nil) { $0 == .resume && held == nil ? .load : nil }
-            .frame(width: ink ? WidgetSize.width : WidgetSize.sheetWidth,
-                   height: ink ? WidgetSize.wide.height : WidgetSize.wide.sheet.height)
-            .background(ink ? p.background : Color.clear)
+            .frame(width: WidgetSize.sheetWidth, height: WidgetSize.wide.sheet.height)
     }
 }
 
 /// Process names are requested only while the dedicated detail is visible.
 /// Plain CPU tiles never subscribe to them.
-private struct SensorProcesses: View {
+struct SensorProcesses: View {
     @StateObject private var session = MeterSession()
     @State private var client = UUID()
     @State private var visible = false
@@ -381,24 +326,25 @@ struct SensorActivity: View {
     /// A process that is looked at takes the place of the list. Nothing above it moves.
     private var square: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(orbitText("İşlemci yükü", "CPU load")).font(.system(size: 13, weight: .semibold)).foregroundStyle(p.sub).frame(height: 18)
-                    Text(SystemText.percent(data.cpu)).clockType(46, p.aqua, .bold, minimum: 0.6).workReading(SystemText.percent(data.cpu)).frame(height: 50)
-                }.frame(width: 128, alignment: .leading).accessibilityElement(children: .combine)
-                if !data.cores.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        SensorCores(cores: data.cores).frame(height: 48)
-                        Text(CoreWords.caption(held: false)).font(.system(size: 12, weight: .medium)).foregroundStyle(p.sub)
-                    }.padding(.top, 2).accessibilityHidden(true)
+            Arriving(ready: data.cpu != nil) { run in
+                VStack(spacing: 0) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(orbitText("İşlemci yükü", "CPU load")).cardText(.label, p.sub)
+                            if let cpu = data.cpu { ProcessorLoad(load: cpu, run: run) }
+                            else { Text(data.unavailable ? SystemText.unavailable : SystemText.wait).cardText(.title, p.text).frame(height: 44) }
+                        }.accessibilityElement(children: .combine)
+                        Spacer(minLength: 0)
+                        if !data.cores.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                SensorCores(cores: data.cores, run: run)
+                                Text(CoreWords.caption(held: false)).cardText(.note, p.faint)
+                            }.frame(width: 148, height: 63).padding(.top, 3).accessibilityHidden(true)
+                        }
+                    }.padding(.bottom, 18)
+                    MemoryLine(data: data, run: run)
                 }
-            }.frame(height: 72, alignment: .top)
-            HStack(alignment: .firstTextBaseline) {
-                Text(SystemText.memory).font(.system(size: 14, weight: .semibold))
-                Spacer()
-                Text(SystemText.memory(data)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(p.sub)
-            }.frame(height: 20).padding(.top, 14).accessibilityElement(children: .combine)
-            SystemBar(value: data.system.first(where: { $0.name == "RAM" })?.number, color: p.lilac, height: 6).padding(.top, 4)
+            }
             HStack(spacing: 8) {
                 Button {
                     if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") {
@@ -419,7 +365,9 @@ struct SensorActivity: View {
                 if let selected { sample(selected) } else { processRows }
             }.padding(.top, 12)
             Spacer(minLength: 0)
-        }.frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height)
+        // The card already leaves 16 points around its content.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, 1)
+            .frame(width: WidgetSize.square.content.width, height: WidgetSize.square.content.height)
     }
     private var close: some View {
         Button { selected = nil } label: {

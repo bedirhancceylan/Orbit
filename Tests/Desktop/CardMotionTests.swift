@@ -96,6 +96,23 @@ final class CardMotionTests: XCTestCase {
         }
     }
 
+    // MARK: Processor
+
+    func testOnlyACoreWithoutRoomIsAmber() {
+        XCTAssertTrue(SensorCores.busy(0.91) && SensorCores.busy(1))
+        XCTAssertFalse(SensorCores.busy(0.9) || SensorCores.busy(0))
+    }
+    @MainActor func testTheProcessorKeepsItsDistanceToTheEdge() throws {
+        let previous = OrbitLanguage.snapshot
+        defer { OrbitLanguage.snapshot = previous }
+        for english in [false, true] {
+            OrbitLanguage.english = english
+            for held in [nil, SystemPreview.sample] {
+                Self.check(try Self.ink(ProcessorCard(data: SystemPreview.sample, held: held).environment(\.colorScheme, .dark)), "processor \(english) \(held != nil)")
+            }
+        }
+    }
+
     @MainActor func testTheBatteryKeepsItsDistanceToTheEdge() throws {
         for english in [false, true] {
             let previous = OrbitLanguage.snapshot
