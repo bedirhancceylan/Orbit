@@ -401,7 +401,8 @@ final class Gallery extends JPanel {
         final Map<String,Integer> sections=new LinkedHashMap<>();
         /** How far a card that stays still is from its new place. The others are new. */
         private final Map<Target,Point> away=new HashMap<>();
-        private final Map<Component,BufferedImage> pictures=new HashMap<>();
+        private record Picture(BufferedImage image,AffineTransform toTile){}
+        private final Map<Component,Picture> pictures=new HashMap<>();
         private boolean passing;
         private double passed;
         Shelf(){super(null);setOpaque(false);}
@@ -431,22 +432,30 @@ final class Gallery extends JPanel {
         }
         void passed(double share){if(passing){passed=CardLook.ease(share);if(share>=1)settle();repaint();}}
         void settle(){away.clear();pictures.clear();passing=false;passed=1;}
-        /** A card is drawn once for the whole way, however many pictures the way has. */
-        private BufferedImage picture(Component tile,double scale){
-            return pictures.computeIfAbsent(tile,part->{
-                var image=new BufferedImage((int)Math.ceil(part.getWidth()*scale),(int)Math.ceil(part.getHeight()*scale),BufferedImage.TYPE_INT_ARGB);
-                var g=image.createGraphics();Cards.quality(g);g.scale(scale,scale);part.print(g);g.dispose();return image;
-            });
+        /** Keep the same fractional device-pixel origin as Swing will use when the card arrives. */
+        private Picture picture(Component tile,AffineTransform device){
+            double sx=device.getScaleX(),sy=device.getScaleY();
+            double x=device.getTranslateX()+tile.getX()*sx,y=device.getTranslateY()+tile.getY()*sy;
+            double dx=x-Math.floor(x),dy=y-Math.floor(y);
+            int w=(int)Math.ceil(dx+tile.getWidth()*sx),h=(int)Math.ceil(dy+tile.getHeight()*sy);
+            var toTile=new AffineTransform(1/sx,0,0,1/sy,-dx/sx,-dy/sy);
+            var saved=pictures.get(tile);
+            if(saved!=null&&saved.toTile.equals(toTile)&&saved.image.getWidth()==w&&saved.image.getHeight()==h)return saved;
+            var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();
+            try{Cards.quality(g);g.translate(dx,dy);g.scale(sx,sy);tile.print(g);}
+            finally{g.dispose();}
+            var picture=new Picture(image,toTile);pictures.put(tile,picture);return picture;
         }
         @Override protected void paintChildren(Graphics context){
             if(!passing||covers.size()!=getComponentCount()){super.paintChildren(context);return;}
-            var whole=(Graphics2D)context;double scale=whole.getTransform().getScaleX();var clip=context.getClipBounds();
+            var device=((Graphics2D)context).getTransform();var clip=context.getClipBounds();
             if(pictures.isEmpty()){
                 var view=catalog.getViewport().getViewRect();
                 for(int i=0;i<covers.size();i++){
                     var tile=getComponent(i);var place=tile.getBounds();var from=away.get(covers.get(i).entry);
                     if(from!=null)place.add(new Rectangle(place.x+from.x,place.y+from.y,place.width,place.height));
-                    if(view.intersects(place))picture(tile,scale);
+                    if(view.intersects(place))picture(tile,device);
                 }
                 // The way begins when the pictures are there, or nobody would see its first half.
                 transitionStart=now();passed=0;
@@ -461,7 +470,7 @@ final class Gallery extends JPanel {
                     double size=.96+.04*passed;g.setComposite(AlphaComposite.SrcOver.derive((float)passed));
                     g.translate(x+tile.getWidth()/2.,y+tile.getHeight()/2.);g.scale(size,size);g.translate(-tile.getWidth()/2.,-tile.getHeight()/2.);
                 }else g.translate(x,y);
-                g.drawImage(picture(tile,scale),AffineTransform.getScaleInstance(1/scale,1/scale),null);g.dispose();
+                var picture=picture(tile,device);g.drawImage(picture.image,picture.toTile,null);g.dispose();
             }
         }
         @Override protected void paintComponent(Graphics context){
