@@ -1591,8 +1591,13 @@ extension Desktop:NSWindowDelegate {
     }
     func windowWillClose(_ notification:Notification){
         guard let closing=notification.object as? NSWindow else{return}
-        if closing===settingsPanel {settingsPanel=nil;closing.contentView=nil;return}
-        if closing===cardPanel {cardPanel=nil;closing.contentView=nil;return}
+        if closing===settingsPanel || closing===cardPanel {
+            if closing===settingsPanel {settingsPanel=nil} else {cardPanel=nil}
+            closing.contentView=nil
+            // Esc and Command W come here. The panel still has the keys until it is gone.
+            DispatchQueue.main.async {(closing as? CardPanel)?.restoreCaller()}
+            return
+        }
         if closing===historyWindow {historyWindow=nil;closing.contentView=nil;return}
         guard closing===window else{return}
         if placement != nil {interruptPlacement()}
