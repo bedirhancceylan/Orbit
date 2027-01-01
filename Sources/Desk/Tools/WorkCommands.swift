@@ -243,7 +243,7 @@ struct WorkGit:View {
                 WorkGitSummary(status:status,commits:commits)
             } else {
                 HStack {
-                    Text(name).workType(18,WorkInk.white,.bold).truncationMode(.middle)
+                    Text(name).cardText(.title,WorkInk.white).truncationMode(.middle)
                     Spacer(minLength:2)
                     if !path.isEmpty {
                         WorkButton(orbitText("Yenile","Refresh"),symbol:"arrow.clockwise",iconOnly:true) {
