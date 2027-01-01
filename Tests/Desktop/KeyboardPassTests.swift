@@ -48,5 +48,9 @@ import XCTest
         list.remove("/c")
         XCTAssertEqual(list.notice?.keyboard, true)
         XCTAssertEqual(list.notice?.button, orbitText("Geri al", "Undo"))
+        // It came back and leaves again, this time with the pointer.
+        list.notice?.action()
+        list.remove("/c")
+        XCTAssertEqual(list.notice?.keyboard, false)
     }
 }

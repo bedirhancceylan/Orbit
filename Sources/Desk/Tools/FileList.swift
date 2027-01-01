@@ -96,7 +96,10 @@ import UniformTypeIdentifiers
         missing.remove(path)
         page = min(page, max(0, list.count - 1) / room)
         let text = apps ? orbitText("\(title) çıkarıldı", "\(title) removed") : orbitText("\(title) raftan çıkarıldı", "\(title) taken off the shelf")
-        notice = .undo(text, keyboard: keyboard == path) { [weak self] in self?.restore(path, at: index) }
+        // An entry that is gone cannot say that the keyboard has left it.
+        let held = keyboard == path
+        if held { keyboard = nil }
+        notice = .undo(text, keyboard: held) { [weak self] in self?.restore(path, at: index) }
     }
     func restore(_ path: String, at index: Int) {
         let list = WorkFileIndex.restoring(path, at: index, in: tile.workItems)
@@ -312,6 +315,8 @@ struct FileKeyboard: ViewModifier {
         content.focused($within).onChange(of: within) { _, now in
             if now { list.keyboard = path } else if list.keyboard == path { list.keyboard = nil }
         }
+        // Another page takes the entry away with the keyboard on it.
+        .onDisappear { if list.keyboard == path { list.keyboard = nil } }
     }
 }
 
