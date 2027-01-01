@@ -223,8 +223,8 @@ struct FootballFace<Panel: View>: View {
                     SourceAttribution(credit: .football, hasResult: false, close: {}, open: follow).frame(height: 22)
                 }
             }
-        // The card already leaves 16 points around its content.
-        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset)
+        // The card already leaves 16 points around its content, and the header two above its button.
+        }.padding(.horizontal, CardLook.inset - WidgetSize.inset).padding(.top, CardLook.inset - WidgetSize.inset - 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
