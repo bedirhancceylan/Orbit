@@ -116,6 +116,22 @@ final class DeskKeysTests:XCTestCase {
             XCTAssertTrue(second.isKeyWindow || page.view.window?.isKeyWindow==true,"Esc closes the popover")
         }
     }
+    @MainActor func testTheFirstClickAfterAnotherAppReadsTheCardsAgain() {
+        let file=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let desk=Desktop(file:LayoutFile(url:file))
+        var visits=0
+        let watch=NotificationCenter.default.publisher(for:.orbitVisited,object:desk).sink {_ in visits += 1}
+        defer {watch.cancel()}
+        desk.arrive(active:false)
+        XCTAssertEqual(visits,0,"Nobody was in another app")
+        desk.anotherAppCame()
+        for _ in 0..<2 {desk.arrive(active:false)}
+        XCTAssertEqual(visits,1)
+        desk.anotherAppCame()
+        desk.arrive(active:true)
+        desk.arrive(active:false)
+        XCTAssertEqual(visits,1,"macOS has told that Orbit is active")
+    }
     @MainActor func testAPlaceWithKeysOfItsOwnAsksForThem() throws {
         try card(navigation:false) {first,second in
             for panel in [first,second] {
