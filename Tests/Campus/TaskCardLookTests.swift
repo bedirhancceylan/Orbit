@@ -28,6 +28,25 @@ import XCTest
         }
     }
 
+    func testTheBooksKeepTheirDistanceToTheEdge() throws {
+        try inBothLanguages {
+            let ink=try CardMotionTests.ink(InkSurface(state:InkDesign.tasks.sample))
+            XCTAssertEqual(ink.minX,CardLook.inset,accuracy:2)
+            XCTAssertEqual(WidgetSize.width-ink.maxX,CardLook.inset,accuracy:2)
+        }
+    }
+
+    /// The first task leaves. The others close the gap with the books they had, and a new one gets the free cover.
+    func testABookKeepsItsCover() {
+        let three=InkTaskList.tones([:],["a","b","c"])
+        XCTAssertEqual(three,["a":0,"b":1,"c":2])
+        let two=InkTaskList.tones(three,["b","c"])
+        XCTAssertEqual(two,["b":1,"c":2])
+        XCTAssertEqual(InkTaskList.tones(two,["b","c","d"]),["b":1,"c":2,"d":0])
+        XCTAssertEqual(InkTaskList.tones(two,["b","c"]),two)
+        XCTAssertEqual(Set([InkTask(title:"A",course:"",id:"1"),InkTask(title:"A",course:"",id:"2")].map(\.key)).count,2)
+    }
+
     func testEveryFinishedTaskFillsOneStep() {
         let room=CGRect(x:0,y:0,width:280,height:4),width=(room.width-2*TaskSteps.gap)/3
         func end(_ done:Double,_ run:Double=1) -> CGFloat {TaskSteps(done:done,run:run,count:3).path(in:room).boundingRect.maxX}

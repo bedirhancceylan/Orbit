@@ -12,6 +12,11 @@ private struct PartArrival:ViewModifier,Animatable {
     }
 }
 
+extension EnvironmentValues {
+    /// Where the arrival of a card stands, for a face that is drawn by a surface between both.
+    @Entry var campusRun = 1.0
+}
+
 extension View {
     /// `run` is where the arrival of the card stands.
     func arrives(_ run:Double,_ index:Int,of count:Int) -> some View {modifier(PartArrival(run:run,index:index,count:count))}
