@@ -16,6 +16,30 @@ final class CadenceTests: XCTestCase {
         for speed in [7.6, -40, .infinity] { XCTAssertEqual(Cadence.pace(speed), 30, "\(speed)") }
     }
 
+    /// The steps of a short change lie on `easeOut`. There are as many as thirty frames a second
+    /// have, however often the display asks.
+    func testAShortChangeTakesFewSteps() throws {
+        for display in [60.0, 120, 144] {
+            for (duration, most) in [(0.14, 5), (0.18, 6), (0.20, 6)] {
+                let ease = BriefEase(duration: duration, frames: 30)
+                var steps: [Double] = [], time = 0.0
+                while let share = ease.share(time) {
+                    if share != steps.last { steps.append(share) }
+                    XCTAssertGreaterThanOrEqual(share, min(1, time / duration) - 0.02, "A step is never late")
+                    XCTAssertLessThanOrEqual(share, min(1, time / duration + 1 / (30 * duration)) + 1e-9)
+                    time += 1 / display
+                }
+                XCTAssertEqual(steps.first, 0)
+                XCTAssertEqual(steps, steps.sorted())
+                XCTAssertGreaterThanOrEqual(try XCTUnwrap(steps.last), 0.9)
+                XCTAssertLessThanOrEqual(steps.count - 1, most, "\(duration) at \(display)")
+                XCTAssertGreaterThanOrEqual(time, duration - 1e-9)
+                XCTAssertEqual(BriefEase.way(0), 0, accuracy: 1e-6)
+                XCTAssertEqual(BriefEase.way(1), 1, accuracy: 1e-6)
+            }
+        }
+    }
+
     /// A schedule without a limit runs as fast as the display, up to 144 times a second.
     func testNoEndlessMotionRunsAtThePaceOfTheDisplay() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

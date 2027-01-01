@@ -4,6 +4,21 @@ import SwiftUI
 import XCTest
 @testable import Desk
 
+/// Counts how often SwiftUI asks for its picture.
+private struct CountedPatch: View, Animatable {
+    final class Paints { var count = 0 }
+    var amount: Double
+    let paints: Paints
+    var animatableData: Double {
+        get { amount }
+        set { amount = newValue }
+    }
+    var body: some View {
+        paints.count += 1
+        return Color.white.opacity(amount)
+    }
+}
+
 /// Layers that play by themselves show the same picture as the painted cards.
 @MainActor final class MovingLayersTests: XCTestCase {
     private func picture<V: View>(_ view: V, _ size: CGSize) throws -> NSBitmapImageRep {
@@ -263,6 +278,34 @@ import XCTest
         XCTAssertNotNil(trail.animation(forKey: "opacity"))
         _ = try show(31, 1, 304)
         XCTAssertNil(trail.contents)
+    }
+
+    /// SwiftUI asks a short change for its value with every frame of the display. Where the value
+    /// stayed the same, nothing may be painted. The line in the log says how often it was.
+    func testAStepThatStaysIsNotPaintedAgain() throws {
+        guard ProcessInfo.processInfo.environment["CI"] != nil else { throw XCTSkip("Shows a small window, so it runs on a disposable Mac.") }
+        Cadence.held = false
+        defer { Cadence.held = nil }
+        func paints(_ change: Animation) -> Int {
+            let paints = CountedPatch.Paints()
+            func view(_ amount: Double) -> some View {
+                CountedPatch(amount: amount, paints: paints).frame(width: 40, height: 40).animation(change, value: amount)
+            }
+            let host = NSHostingView(rootView: view(0)), window = NSWindow(contentRect: CGRect(x: 60, y: 60, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.orderFrontRegardless()
+            defer { window.contentView = nil; window.close() }
+            RunLoop.main.run(until: .now + 0.2)
+            let before = paints.count
+            host.rootView = view(1)
+            RunLoop.main.run(until: .now + 1.3)
+            return paints.count - before
+        }
+        let even = paints(.easeOut(duration: 1)), brief = paints(.brief(1))
+        print("ORBIT PAINTS in a change of one second: \(even) with easeOut, \(brief) with the frames of a scene")
+        guard even > 45 else { throw XCTSkip("This display plays \(even) frames a second, too few to tell the two apart.") }
+        XCTAssertLessThanOrEqual(brief, 34)
     }
 
     func testTheHandsOfTheDialPointLikeThePaintedHands() throws {
