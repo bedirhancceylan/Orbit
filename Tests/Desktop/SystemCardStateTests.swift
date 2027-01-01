@@ -125,6 +125,24 @@ final class SystemCardInsetTests: XCTestCase {
         }
     }
 
+    @MainActor func testThePowerCardKeepsItsDistanceToTheEdge() throws {
+        func card(_ historical: Bool) -> AnyView {
+            CardStateTests.card(SensorEnergy(source: SystemPreview.sample.powerSource ?? .init(), timeline: SystemPreview.sample.observations, historical: historical)
+                .frame(width: 288, height: 136).padding(WidgetSize.inset))
+        }
+        try check([("power", card(false)), ("power, minute", card(true))])
+    }
+    @MainActor func testPowerNamesItsDirectionAndKeepsOneScale() {
+        // The words follow the language, the numbers follow this Mac.
+        let half = OrbitFormat.current.number(21.5, digits: 1), tenth = OrbitFormat.current.number(0.1, digits: 1)
+        CardStateTests.each { _ in
+            XCTAssertEqual([21.5, -12, 0, 0.04, -0.04].map { SensorEnergy.amount($0) }, ["+" + half, "−12", "0", "+<" + tenth, "−<" + tenth])
+            XCTAssertEqual(Set([5.0, -5, 0].map { SensorEnergy.direction($0) }).count, 3)
+        }
+        XCTAssertEqual([0, 21.5, -50, 50.1, 140].map { SensorEnergy.bound($0) }, [50, 50, 50, 100, 150])
+        XCTAssertEqual(SensorEnergy.bound(12, 96), 100, "A former peak stays on the chart")
+    }
+
     func testOnlyAFullPartIsAmber() {
         for light in [false, true] {
             let palette = SystemPalette(light ? .light : .dark)
