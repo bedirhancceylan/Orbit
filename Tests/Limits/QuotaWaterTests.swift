@@ -161,7 +161,7 @@ final class QuotaWaterTests: XCTestCase {
                 let name: String = try XCTUnwrap(item.accessibilityLabel?())
                 let value: String = try XCTUnwrap(item.accessibilityValue?())
                 if index == 0 {
-                    XCTAssertEqual(name, english ? "Codex weekly allowance remaining" : "Codex haftalık kalan hak")
+                    XCTAssertEqual(name, english ? "Chat (Codex) weekly allowance remaining" : "Chat (Codex) haftalık kalan hak")
                     XCTAssertTrue(value.hasPrefix(english ? "42%" : "%42"))
                 } else {
                     XCTAssertTrue(name.contains("Claude"))
