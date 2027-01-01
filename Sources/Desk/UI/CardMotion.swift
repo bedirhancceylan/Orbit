@@ -38,7 +38,8 @@ struct Arriving<Content: View>: View {
             .opacity(reduced && live && ready && !there ? 0 : 1)
             .onChange(of: ready, initial: true) { _, ready in
                 guard ready, live, !there else { return }
-                withAnimation(.linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length)) { arrived = true }
+                // What a key brought is there at once.
+                withAnimation(WorkKeys.pressed ? nil : .linear(duration: reduced ? CardLook.Pace.press.rawValue : CardArrival.length)) { arrived = true }
                 memory?.done = true
             }
     }
