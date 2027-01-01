@@ -41,6 +41,17 @@ final class ShellTests:XCTestCase {
         XCTAssertTrue(desk.items.isEmpty && desk.panels.isEmpty && desk.current.placements.isEmpty)
     }
 
+    /// The order of the side list: the collection, favorites, the desktop, all categories and then each of them.
+    func testAPageComesFromTheSideOfItsButton() {
+        let list=[CatalogPage.place(.all,collection:true)]+[.favorites,.desktop,.all,.study,.campus,.visuals].map {CatalogPage.place($0,collection:false)}
+        XCTAssertEqual(list,list.sorted())
+        XCTAssertEqual(Set(list).count,list.count)
+        XCTAssertGreaterThan(CatalogPage.side(from:0,to:2,opens:false).height,0,"A button below brings its page from below")
+        XCTAssertLessThan(CatalogPage.side(from:2,to:0,opens:false).height,0)
+        XCTAssertEqual(CatalogPage.side(from:3,to:9,opens:true),CGSize(width:PagePassage.room,height:0),"A category opens like its arrow points")
+        XCTAssertEqual(CatalogPage.row(from:2,to:1).width,-CatalogPage.row(from:1,to:2).width)
+    }
+
     @MainActor func testMixedResultsKeepStableOrderInsideVisibleGroups() {
         let desk=model()
         let list:[CatalogEntry]=[.panel(.timer),.ink(.timer),.tool(.word),.ink(.study),.panel(.three)]
