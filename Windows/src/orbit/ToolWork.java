@@ -59,6 +59,28 @@ final class ToolWork {
             var g=(Graphics2D)original.create();Cards.quality(g);g.setColor(c.getForeground());tick(g,x+1,y+5.5,8,ResultMotion.of(owner).fraction());g.dispose();
         }
     }
+    /** A number in words that rolls to its next value. What the keyboard writes stands there at once, and words without a digit too. */
+    static final class Rolling extends CardStyle.Words {
+        private final RollingDigits digits=new RollingDigits();
+        private final ResultMotion motion=ResultMotion.of(this);
+        Rolling(int size,Color color){
+            putClientProperty("html.disable",true);setFont(font(size));setForeground(color);
+            addPropertyChangeListener("text",e->{
+                var cause=EventQueue.getCurrentEvent();
+                if(cause instanceof java.awt.event.KeyEvent||cause instanceof java.awt.event.InputMethodEvent)motion.stop();else motion.start();
+            });
+        }
+        boolean moving(){return motion.running();}
+        @Override protected void paintComponent(Graphics original){
+            String text=getText();var g=(Graphics2D)original.create();Cards.quality(g);
+            double wide=text==null||text.chars().noneMatch(Character::isDigit)?-1:RollingDigits.width(g,getFont(),text);
+            if(wide<0||wide>getWidth()-getInsets().right+1){g.dispose();super.paintComponent(original);return;}
+            long now=System.nanoTime();digits.set(g,getFont(),text,now,motion.running());
+            var metrics=getFontMetrics(getFont());int align=getHorizontalAlignment();
+            int room=getWidth()-getInsets().right;double x=align==SwingConstants.CENTER?(room-wide)/2:align==SwingConstants.RIGHT?room-wide:0;
+            digits.paint(g,getForeground(),x,(getHeight()+metrics.getAscent()-metrics.getDescent())/2.,now);g.dispose();
+        }
+    }
     /** Says "Kopyalandı" only when the clipboard has taken the text. */
     private static JButton copyButton(Card c,String title,Supplier<String> value,Runnable after){
         var button=button(title,()->{});var back=new javax.swing.Timer(1400,e->{button.setText(Ui.t(title));button.setForeground(white);});back.setRepeats(false);
@@ -533,26 +555,32 @@ final class ToolWork {
     static double evaluate(String raw){return Expressions.evaluate(raw,tr).doubleValue();}
     private static void calculator(Card c){
         JTextField field=input(c.preview?"128 + 24":"","İşlem");field.setFont(font(22));field.setHorizontalAlignment(SwingConstants.RIGHT);
-        JLabel result=result("Hesap makinesi",18,faint);
+        // The result is the one number of the card. It stands over the last digit that was written.
+        var result=new Rolling(15,faint);result.setHorizontalAlignment(SwingConstants.RIGHT);
         Locale[] editing={Ui.format()};
         Runnable preview=()->{
             String raw=field.getText();
-            if(raw.isBlank()){editing[0]=Ui.format();result.setFont(font(18));result.setToolTipText(null);result.setText(Ui.t("Hesap makinesi"));result.setForeground(faint);return;}
+            if(raw.isBlank()){editing[0]=Ui.format();result.setFont(font(15));result.setToolTipText(null);result.setText(Ui.t("Hesap makinesi"));result.setForeground(faint);return;}
             try{
                 String computed="= "+Expressions.display(Expressions.evaluate(raw,editing[0]),Ui.format());
-                int size=25;while(size>13&&field.getFontMetrics(font(size)).stringWidth(computed)>310)size--;
+                int size=CardLook.Role.FIGURE.size;while(size>13&&field.getFontMetrics(font(size)).stringWidth(computed)>CardLook.ROOM-8)size--;
                 result.setFont(font(size));result.setText(computed);result.setToolTipText(computed);
-                result.setForeground(green);
-            }catch(IllegalArgumentException ex){result.setToolTipText(null);result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+                result.setForeground(white);
+            }catch(IllegalArgumentException ex){
+                result.setToolTipText(null);
+                // An expression that only waits for its next number is no mistake. The last result steps back until then.
+                if(raw.strip().matches(".*[-+−×÷*/(]")&&result.getText().startsWith("= ")){result.setForeground(faint);return;}
+                result.setFont(font(15));result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);
+            }
         };
         JButton eq=button("=",()->{
             try{
                 BigDecimal value=Expressions.evaluate(field.getText(),editing[0]);
                 editing[0]=Ui.format();
-                field.setText(Expressions.display(value,editing[0]));ResultMotion.of(result).start();
-            }catch(IllegalArgumentException e){result.setToolTipText(null);result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
+                field.setText(Expressions.display(value,editing[0]));
+            }catch(IllegalArgumentException e){result.setToolTipText(null);result.setFont(font(15));result.setText(Ui.t("İşlemi kontrol et"));result.setForeground(coral);}
         });
-        JPanel top=panel(new BorderLayout(0,6));result.setPreferredSize(new Dimension(280,31));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
+        JPanel top=panel(new BorderLayout(0,6));result.setPreferredSize(new Dimension(CardLook.ROOM,34));result.setBorder(BorderFactory.createEmptyBorder(0,0,0,8));top.add(result,BorderLayout.NORTH);top.add(field);c.top(top);
         field.addActionListener(e->eq.doClick(0));
         Ui.on(c,preview);listen(field,preview);preview.run();
         JPanel keys=grid(5,4);
