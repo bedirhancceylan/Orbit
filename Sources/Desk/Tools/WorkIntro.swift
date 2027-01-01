@@ -60,7 +60,7 @@ struct WorkIntro<Slot: View>: View {
                 Text(verbatim: command.title)
             }.workType(13, color == nil ? WorkInk.white : WorkInk.black)
                 .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
-                .background(color ?? WorkInk.plate, in: CardLook.corner(WidgetSize.buttonHeight)).contentShape(Rectangle())
+                .workPlate(color ?? WorkInk.plate).contentShape(Rectangle())
         }.buttonStyle(ClockPressure()).accessibilityLabel(command.title)
     }
     @ViewBuilder private var picture: some View {
