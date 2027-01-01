@@ -272,4 +272,18 @@ extension CardStateTests {
             return cells
         }
     }
+
+    /// The time and the buttons have to stand in the same place in all four.
+    @MainActor func testStopwatchStates() throws {
+        try sheet("stopwatch", .square) { _ in
+            let stamp = "2026-12-29T14:05:00", running = String((ISO8601DateFormatter().date(from: stamp + "Z") ?? .distantPast).timeIntervalSince1970)
+            let laps = "34.24,78.95,117.85,150.87,192.07"
+            var cells = [(String, AnyView)]()
+            cells.append(("Before the start", self.clock(.stopwatch, stamp)))
+            cells.append(("Running", self.clock(.stopwatch, stamp, ["elapsed": "83.46", "anchor": running])))
+            cells.append(("Running with laps", self.clock(.stopwatch, stamp, ["elapsed": "200.51", "anchor": running, "laps": laps])))
+            cells.append(("Stopped after hours", self.clock(.stopwatch, stamp, ["elapsed": "36200.51", "laps": "34.24,78.95"])))
+            return cells
+        }
+    }
 }
