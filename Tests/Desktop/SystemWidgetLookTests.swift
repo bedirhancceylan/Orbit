@@ -38,6 +38,15 @@ final class SystemWidgetLookTests: XCTestCase {
         XCTAssertEqual(large("—"), [])
     }
 
+    /// Digits are about 0.72 as high as their font. The frame around them must not make them smaller.
+    @MainActor func testALargeNumberKeepsItsSize() throws {
+        let sizes: [(WidgetInk.Role, CGFloat)] = [(.hero, 44), (.figure, 28)]
+        for (role, size) in sizes {
+            let ink = try CardInk.bounds(WidgetFigure("88", role: role), CGSize(width: 164, height: 80))
+            XCTAssertEqual(ink.height, size * 0.72, accuracy: 1.5)
+        }
+    }
+
     /// Letters and shapes begin 20 points from the edge and come no closer to any side.
     @MainActor func testEveryFaceKeepsTheInset() throws {
         let saved = OrbitLanguage.snapshot
