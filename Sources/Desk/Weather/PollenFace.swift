@@ -9,6 +9,8 @@ struct PollenFace: View {
     @State private var day: Date?
     /// The English name, so the choice stays when the rows change their order.
     @State private var plant: String?
+    @Environment(\.workStill) private var still
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     init(reading: Reading, now: Date, preview: Bool = false, day: Date? = nil, plant: String? = nil) {
         self.reading = reading
@@ -24,25 +26,37 @@ struct PollenFace: View {
     private var column: Int { day.flatMap { days.firstIndex(of: $0) } ?? PollenTable.column(days, today: today) }
 
     var body: some View {
+        Arriving(ready: true) { run in card(run) }
+            .onExitCommand(perform: plant == nil ? nil : { plant = nil })
+    }
+    private func card(_ run: Double) -> some View {
         let order = PollenTable.order(reading.plants), largest = PollenTable.largest(reading.plants)
         let answer = chosen.map { PollenAnswer.plant($0, days: days, today: today) } ?? PollenAnswer.day(column, plants: reading.plants, days: days, today: today)
         // The head follows the sentence, also while it speaks about one plant.
         let shown = chosen.map { PollenTable.peak($0)?.column ?? column } ?? column
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             PollenSentence(answer: answer).frame(height: 48, alignment: .top)
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { head($0, selected: $0 == shown) }
-            }.frame(height: 22).padding(.leading, PollenRow.name).padding(.top, 6)
+            }.frame(height: 22).background(alignment: .leading) { plate(shown) }.padding(.leading, PollenRow.name).padding(.top, 6)
             VStack(spacing: 0) {
                 ForEach(order.prefix(6), id: \.self) { index in
-                    let row = reading.plants[index]
-                    PollenRow(plant: row, days: days, today: today, largest: largest, named: chosen.map { $0.labelEN == row.labelEN } ?? (leader == index),
-                              chosen: plant == row.labelEN, preview: preview) { plant = plant == row.labelEN ? nil : row.labelEN }
+                    row(reading.plants[index], leads: leader == index, largest: largest).skyPart(run, order.firstIndex(of: index) ?? 0, of: min(6, order.count))
                 }
             }.padding(.top, 4)
         }
-        .frame(width: 288, alignment: .leading).workChange(shown)
-        .onExitCommand(perform: plant == nil ? nil : { plant = nil })
+        .frame(width: 288, alignment: .leading)
+    }
+    private func row(_ forecast: PlantForecast, leads: Bool, largest: Double) -> some View {
+        let name = forecast.labelEN
+        return PollenRow(plant: forecast, days: days, today: today, largest: largest, named: chosen.map { $0.labelEN == name } ?? leads,
+                         chosen: plant == name, preview: preview) { plant = plant == name ? nil : name }
+    }
+    /// The plate of the chosen day. It slides under its word and can change its way at any time.
+    private func plate(_ column: Int) -> some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(WorkInk.track).frame(width: PollenRow.cell, height: 22)
+            .offset(x: CGFloat(column) * (PollenRow.cell + 3)).opacity(days.indices.contains(column) ? 1 : 0)
+            .animation(CardLook.travel(reduced: still || reduced), value: column).accessibilityHidden(true)
     }
     /// The plant that the sentence names for the chosen day.
     private var leader: Int? {
@@ -56,8 +70,8 @@ struct PollenFace: View {
                 day = days[index]
                 plant = nil
             } label: {
-                Text(verbatim: title).workType(12, selected ? WorkInk.black : WorkInk.gray, .semibold, minimum: 0.92)
-                    .frame(width: PollenRow.cell, height: 22).background(selected ? WorkInk.white : .clear, in: Capsule()).contentShape(Capsule())
+                Text(verbatim: title).workType(12, selected ? WorkInk.white : WorkInk.gray, minimum: 0.92)
+                    .frame(width: PollenRow.cell, height: 22).contentShape(Rectangle()).workChange(selected)
             }
             .buttonStyle(ClockPressure())
             .accessibilityLabel(PlaceDay.name(days[index], first: days.first, today: today, long: true)).accessibilityAddTraits(selected ? .isSelected : [])
@@ -71,10 +85,10 @@ private struct PollenSentence: View {
     let answer: PollenAnswer
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: answer.caption).workType(12, WorkInk.gray, minimum: 0.92).workReading(answer.caption, numeric: false).frame(height: 16)
+            Text(verbatim: answer.caption).cardText(.label, WorkInk.gray, minimum: 0.86).workReading(answer.caption, numeric: false).frame(height: 16)
             Group {
                 if let words = answer.words {
-                    Text(verbatim: words).clockType(28, WorkInk.white, minimum: 1).workReading(words, numeric: false)
+                    Text(verbatim: words).cardText(.figure, WorkInk.white, minimum: 1).workReading(words, numeric: false)
                 } else {
                     // A long weekday beside a large amount becomes its short form, never a smaller one.
                     ViewThatFits(in: .horizontal) {
@@ -92,10 +106,10 @@ private struct PollenSentence: View {
     private func line(_ name: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let name { Text(verbatim: name).clockType(28, WorkInk.white, minimum: 1).workReading(name, numeric: false) }
-                Text(verbatim: answer.amount ?? "–").clockType(28, WorkInk.white, minimum: 1).workReading(answer.amount)
+                if let name { Text(verbatim: name).cardText(.figure, WorkInk.white, minimum: 1).workReading(name, numeric: false) }
+                Text(verbatim: answer.amount ?? "–").cardText(.figure, WorkInk.white, minimum: 1).workReading(answer.amount)
             }
-            Text(verbatim: PollenRow.unit).workType(13, WorkInk.gray, minimum: 1)
+            Text(verbatim: PollenRow.unit).cardText(.label, WorkInk.gray, minimum: 1)
         }
     }
 }
@@ -121,7 +135,7 @@ private struct PollenRow: View {
     var body: some View {
         ForecastSelection(preview: preview, action: select) {
             HStack(spacing: 3) {
-                Text(verbatim: label).workType(13, WorkInk.white, named ? .semibold : .medium, minimum: 0.85).frame(width: Self.name - 3, alignment: .leading)
+                Text(verbatim: label).cardText(.label, named ? WorkInk.white : WorkInk.gray, minimum: 0.85).frame(width: Self.name - 3, alignment: .leading)
                 ForEach(0..<3, id: \.self) { cell($0) }
             }.frame(width: 288, height: 24, alignment: .leading).contentShape(Rectangle())
         }
@@ -136,7 +150,7 @@ private struct PollenRow: View {
         let value = amount(index), strength = PollenTable.strength(value, largest: largest)
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         return Text(verbatim: value.map { PlaceText.amount($0) } ?? "–")
-            .workType(13, strength > 0 ? WorkInk.white : WorkInk.gray, strength > 0 ? .semibold : .medium, minimum: 0.85).monospacedDigit()
+            .cardText(.label, strength > 0 ? WorkInk.white : WorkInk.gray, minimum: 0.85)
             .frame(width: Self.cell, height: 22)
             // A solid ground keeps the number readable, also on glass.
             .background { if strength > 0 { shape.fill(WorkInk.black).overlay { shape.fill(WorkInk.ice.opacity(strength)) } } }
