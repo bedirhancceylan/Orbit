@@ -57,7 +57,7 @@ struct CatalogConfirmation:View {
                     ForEach(plan.entries){entry in
                         let installed=known.contains(entry)
                         HStack(spacing:9) {
-                            Image(systemName:entry.symbol).frame(width:24).foregroundStyle(style.cyan)
+                            Image(systemName:entry.symbol).frame(width:24).foregroundStyle(style.muted)
                             Text(entry.name).font(ShellStyle.action)
                             Spacer(minLength:4)
                             Label(installed ? orbitText("Mevcut","Existing"):orbitText("Yeni","New"),
