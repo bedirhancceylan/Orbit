@@ -176,6 +176,8 @@ struct InkLayers:NSViewRepresentable {
         motion.beginTime=layer.convertTime(CACurrentMediaTime(),from:nil)-delay
         motion.timingFunction=CAMediaTimingFunction(name:.linear)
         motion.preferredFrameRateRange=Self.range
+        // Without this, macOS takes the motion away whenever the card stands in no window for a moment.
+        motion.isRemovedOnCompletion=false
         layer.add(motion,forKey:key)
     }
     /// Called with every second of the counter. The hand goes round once in a minute and the
