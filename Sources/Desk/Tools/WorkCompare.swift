@@ -80,7 +80,7 @@ struct WorkCompare: View {
                 }
                 Spacer(minLength: 0)
                 WorkButton(state.oneBlank && !state.tooLong ? orbitText("Boş metinle karşılaştır", "Compare with empty text") : orbitText("Karşılaştır", "Compare"),
-                           WorkInk.ice, symbol: "arrow.left.arrow.right", size: .regular, busy: slow) { if request == nil { request = UUID() } }
+                           WorkInk.ice, symbol: "arrow.left.arrow.right", size: .regular, busy: request != nil) { if request == nil { request = UUID() } }
                     .fixedSize().disabled(state.empty || state.tooLong).keyboardShortcut(.return, modifiers: .command)
             }.frame(height: 32)
         }
