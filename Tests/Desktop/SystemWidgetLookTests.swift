@@ -12,8 +12,8 @@ final class SystemWidgetLookTests: XCTestCase {
             XCTAssertEqual(widget.tracking, card.tracking, "\(card)")
             XCTAssertEqual(widget.tone.hex, card.color, "\(card)")
         }
-        let tones: [(WidgetTone, Int)] = [(.ground, CardLook.ground), (.active, CardLook.active), (.track, CardLook.track), (.text, CardLook.text),
-                                          (.quiet, CardLook.quiet), (.faint, CardLook.faint), (.accent, CardLook.accent), (.onAccent, CardLook.onAccent),
+        let tones: [(WidgetTone, Int)] = [(.ground, CardLook.ground), (.raised, CardLook.raised), (.active, CardLook.active), (.track, CardLook.track),
+                                          (.text, CardLook.text), (.quiet, CardLook.quiet), (.faint, CardLook.faint), (.accent, CardLook.accent), (.onAccent, CardLook.onAccent),
                                           (.caution, CardLook.caution), (.critical, CardLook.critical)]
         for (tone, hex) in tones { XCTAssertEqual(tone.hex, hex) }
         XCTAssertEqual(WidgetInk.pace, CardLook.Pace.arrive.rawValue)
@@ -61,6 +61,12 @@ final class SystemWidgetLookTests: XCTestCase {
         }
     }
     @MainActor private func faces(_ feed: WidgetFeed, _ now: Date, _ space: WidgetSpace) -> [(String, AnyView)] {
-        [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space)))]
+        var all = [("study", AnyView(StudyWidgetFace(feed: feed, now: now, space: space)))]
+        guard space != .large else { return all }
+        var paused = feed
+        paused.session = .init(topic: feed.recent[0], ends: nil, left: 960, total: 1500)
+        all += [("nova", AnyView(NovaWidgetFace(feed: feed, now: now, space: space))),
+                ("nova paused", AnyView(NovaWidgetFace(feed: paused, now: now, space: space)))]
+        return all
     }
 }
