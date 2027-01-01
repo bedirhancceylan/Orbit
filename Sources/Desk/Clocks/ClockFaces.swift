@@ -248,23 +248,31 @@ struct PrecisionDial:View {
     var run=1.0
     var body:some View {
         ZStack {
-            Canvas {ctx,size in
-                let r=size.width/2
-                ctx.translateBy(x:r,y:r)
-                ctx.fill(Path(ellipseIn:.init(x:-r,y:-r,width:2*r,height:2*r)),with:.color(C.plate))
-                for i in 0..<60 {
-                    let major=i%5==0
-                    var path=Path()
-                    path.move(to:.init(x:0,y:major ? -r+13:-r+8))
-                    path.addLine(to:.init(x:0,y:-r+4))
-                    ctx.stroke(path,with:.color(major ? C.white:C.gray.opacity(0.45)),
-                               style:.init(lineWidth:major ? 2:1,lineCap:.round))
-                    ctx.rotate(by:.degrees(6))
-                }
-            }
+            DialPlate()
             DialArms(run:run,now:now,seconds:seconds,moving:moving)
             Circle().fill(C.mint).frame(width:8,height:8)
             Circle().fill(C.black).frame(width:3,height:3)
+        }
+    }
+}
+
+/// Everything of the dial that never moves. Without anything that changes it is painted once and not with every second.
+private struct DialPlate:View {
+    typealias C=ClockInk
+    var body:some View {
+        Canvas {ctx,size in
+            let r=size.width/2
+            ctx.translateBy(x:r,y:r)
+            ctx.fill(Path(ellipseIn:.init(x:-r,y:-r,width:2*r,height:2*r)),with:.color(C.plate))
+            for i in 0..<60 {
+                let major=i%5==0
+                var path=Path()
+                path.move(to:.init(x:0,y:major ? -r+13:-r+8))
+                path.addLine(to:.init(x:0,y:-r+4))
+                ctx.stroke(path,with:.color(major ? C.white:C.gray.opacity(0.45)),
+                           style:.init(lineWidth:major ? 2:1,lineCap:.round))
+                ctx.rotate(by:.degrees(6))
+            }
         }
     }
 }
