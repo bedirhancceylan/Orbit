@@ -10,7 +10,7 @@
 
 Sütunların yüksekliği her gün aynı ölçeği kullanır: az yağış alçak, sağanak yüksek görünür. Bir saatte 2,5 mm’nin altı **Hafif**, 2,5–10 mm **Orta**, 10 mm ve üstü **Kuvvetli** sayılır. Bu sınırlar Dünya Meteoroloji Örgütü’nündür. Her bölüm üç eşit adımdır ve en küçük yağış bile bir blok gösterir. Seçtiğin saatin bölümü sağda beyaz yazar. Hareketi Azalt açıkken sütunların üstünde damla çizilmez.
 
-**İlk yağış** görünen saatler içinde yağış beklenen ilk saati belirtir. Önceki saatlerde eksik ölçüm varsa kart yalnızca **Yağış** yazar. Bütün saatler kuruysa **22:00’ye kadar yağmur yok** yazar. **–** işareti o saat için veri olmadığını gösterir.
+**İlk yağış** görünen saatler içinde yağış beklenen ilk saati belirtir. Önceki saatlerde eksik ölçüm varsa kart yalnızca **Yağış** yazar. Bütün saatler kuruysa **22:00’ye kadar yağış yok** yazar. **–** işareti o saat için veri olmadığını gösterir.
 
 İçinde bulunduğun saatte yağış bekleniyorsa aynı satır, sonraki saatlerin en sakinini yazar: **16:00 – 17:00 en sakin, 0 mm**. Grafikte o saatin çevresinde ince bir çerçeve durur. Cümleye tıklarsan o saat seçilir. Eşit saatlerden en erken olanı yazılır.
 

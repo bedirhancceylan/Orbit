@@ -8,14 +8,14 @@ final class WeatherWindowTests:XCTestCase {
         let hours=["11:00","12:00","13:00","14:00"]
         func say(_ amounts:[Double?])->String {RainWindow.summary(hours:hours,amounts:amounts)}
         OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
-        XCTAssertEqual(say([0,0,0,0]),"14:00’e kadar yağmur yok")
+        XCTAssertEqual(say([0,0,0,0]),"14:00’e kadar yağış yok")
         XCTAssertEqual(say([0,0,3.2,nil]),"İlk yağış 13:00 · 3,2 mm")
         XCTAssertEqual(say([0.4,0,0,0]),"Bu saatte yağış · 0,4 mm")
         XCTAssertEqual(say([0,nil,0,1]),"Yağış 14:00 · 1 mm","The hour that is missing may be wet too")
-        XCTAssertEqual(say([0,nil,0,0]),"12:00’ye kadar yağmur yok","Nothing is promised beyond the gap")
+        XCTAssertEqual(say([0,nil,0,0]),"12:00’ye kadar yağış yok","Nothing is promised beyond the gap")
         XCTAssertEqual(say([nil,0,0,0]),"Yağış bilgisi eksik")
         XCTAssertEqual(say([0,0]),"Yağış bilgisi eksik")
-        XCTAssertEqual(RainWindow.summary(hours:["21:00","22:00"],amounts:[0,0]),"22:00’ye kadar yağmur yok")
+        XCTAssertEqual(RainWindow.summary(hours:["21:00","22:00"],amounts:[0,0]),"22:00’ye kadar yağış yok")
         XCTAssertEqual(RainWindow.summary(hours:["21:00","2x:00"],amounts:[0,0]),"Yağış bilgisi eksik")
         XCTAssertEqual(RainWindow.amount(nil),"–")
         XCTAssertEqual(RainWindow.amount(0),"0 mm")

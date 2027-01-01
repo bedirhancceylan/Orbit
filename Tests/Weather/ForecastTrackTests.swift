@@ -49,7 +49,7 @@ final class ForecastTrackTests:XCTestCase {
         defer {OrbitLanguage.snapshot=saved}
         OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
         XCTAssertEqual(RainWindow.hour(nil),"Yağış bilgisi yok")
-        XCTAssertEqual(RainWindow.hour(0),"Bu saatte yağmur yok")
+        XCTAssertEqual(RainWindow.hour(0),"Bu saatte yağış yok")
         XCTAssertEqual(RainWindow.hour(2.1),"Hafif yağış · 2,1 mm")
         OrbitLanguage.snapshot=OrbitFormat(choice:.english,region:Locale(identifier:"en_US"))
         XCTAssertEqual(RainWindow.hour(nil),"No rain data")

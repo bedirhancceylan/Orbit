@@ -344,7 +344,7 @@ enum RainWindow {
     /// The rain of one hour in words: how strong it is and how much falls.
     static func hour(_ mm:Double?) -> String {
         guard let mm else {return orbitText("Yağış bilgisi yok","No rain data")}
-        guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağmur yok","No rain this hour")}
+        guard let strength=RainScale.strength(mm) else {return orbitText("Bu saatte yağış yok","No rain this hour")}
         return strength.name+orbitText(" yağış"," rain")+" · "+amount(mm)
     }
 
@@ -364,12 +364,12 @@ enum RainWindow {
         guard gap != 0 else {return unknown}
         return dry(until:hours[gap ?? hours.count-1]) ?? unknown
     }
-    /// 22:00’ye kadar yağmur yok, No rain until 10:00 PM. The label is a wall time of the chosen place.
+    /// 22:00’ye kadar yağış yok, No rain until 10:00 PM. The label is a wall time of the chosen place.
     private static func dry(until hour:String)->String? {
         let parts=hour.split(separator:":",omittingEmptySubsequences:false).map {Int($0) ?? -1}
         guard parts.count==2,(0...23).contains(parts[0]),(0...59).contains(parts[1]) else {return nil}
         let date=Date(timeIntervalSince1970:Double(parts[0]*3600+parts[1]*60)),format=OrbitFormat.current
-        return format.english ? "No rain until "+format.time(date,zone:.gmt):format.until(date,zone:.gmt)+" yağmur yok"
+        return format.english ? "No rain until "+format.time(date,zone:.gmt):format.until(date,zone:.gmt)+" yağış yok"
     }
 
     /// The chosen hour after a refresh. The new list starts at the present hour,
