@@ -21,8 +21,6 @@ enum WidgetInk {
     /// From the edge of a widget to everything on it, on all four sides.
     static let inset: CGFloat = 20
     static let card = Color.rgb(WidgetTone.ground.hex)
-    static let ice = Color.rgb(0x79CDFF), mint = Color.rgb(0x77EAD2), nova = Color.rgb(0x5FF0D2), rose = Color.rgb(0xFF8FA6), sand = Color.rgb(0xFFC98A)
-    static let quiet = Color.white.opacity(0.66)
 
     /// The five roles of text. Size makes the order, weight does not.
     enum Role {

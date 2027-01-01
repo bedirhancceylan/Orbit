@@ -68,7 +68,8 @@ final class SystemWidgetLookTests: XCTestCase {
         all += [("nova", AnyView(NovaWidgetFace(feed: feed, now: now, space: space))),
                 ("nova paused", AnyView(NovaWidgetFace(feed: paused, now: now, space: space))),
                 ("tasks", AnyView(TasksWidgetFace(feed: feed, space: space))),
-                ("limits", AnyView(LimitsWidgetFace(feed: feed, now: now, space: space)))]
+                ("limits", AnyView(LimitsWidgetFace(feed: feed, now: now, space: space))),
+                ("countdown", AnyView(CountdownWidgetFace(feed: feed, now: now, space: space)))]
         return all
     }
 }
