@@ -158,7 +158,7 @@ extension ClockTile {
             HStack {
                 placeMenu(city)
                 Spacer(minLength:8)
-                Text(time(now,zone:city.zone)).clockType(15,C.gray).help(orbitText("Şehirdeki saat","Time in the city"))
+                Text(time(now,zone:city.zone)).clockType(15,C.gray).fixedSize().help(orbitText("Şehirdeki saat","Time in the city"))
             }.frame(height:32)
             if let interval {
                 let shown=ClockSolarDisplay(interval),up=interval.contains(now)
@@ -259,36 +259,37 @@ extension ClockTile {
         let daylight=sky.elevation(city.lat,city.lon)>0
         let local=TimeZone.current
         let selectedDay=ClockMapDay(at:now,in:city.zone,relativeTo:local)
-        return VStack(spacing:7) {
-            HStack {
-                Text(orbitText("Yerel saat","Local time")+"  "+time(now,zone:local)).clockType(15)
-                Spacer()
-                Text("UTC  "+time(now,zone:.gmt)).clockType(15,C.gray,.medium)
-            }.frame(height:22)
+        let clock=time(now,zone:city.zone),light=daylight ? orbitText("gündüz","daytime"):orbitText("gece","night")
+        // The chosen city leads. This Mac and UTC stand below, because the Mac shows its own time anyway.
+        return VStack(alignment:.leading,spacing:0) {
+            HStack(alignment:.top,spacing:8) {
+                placeMenu(city)
+                Spacer(minLength:0)
+                VStack(alignment:.trailing,spacing:0) {
+                    HStack(spacing:7) {
+                        Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").font(.system(size:13,weight:.semibold)).foregroundStyle(daylight ? C.gold:C.violet)
+                        Text(clock).clockType(24,C.white,.bold,minimum:1)
+                    }.frame(height:30)
+                    Text(selectedDay.badge ?? "").clockType(12,C.ice,.medium).frame(height:14)
+                }.fixedSize().accessibilityElement(children:.ignore)
+                    .accessibilityLabel([city.title,selectedDay.fullDate,clock,light].joined(separator:" · "))
+            }.frame(height:46,alignment:.top)
             ClockEarth(sky:sky,place:city,accent:C.ice).frame(width:WidgetSize.square.content.width,height:WidgetSize.square.content.width/2)
                 .background(C.plate,in:RoundedRectangle(cornerRadius:15)).accessibilityHidden(true)
-            HStack(spacing:6) {
-                placeMenu(city)
-                Spacer(minLength:3)
-                Image(systemName:daylight ? "sun.max.fill":"moon.stars.fill").foregroundStyle(daylight ? C.gold:C.violet)
-                VStack(alignment:.trailing,spacing:0) {
-                    Text(time(now,zone:city.zone)).clockType(22)
-                    if let badge=selectedDay.badge {Text(badge).clockType(12,C.ice,.medium)}
-                }.accessibilityElement(children:.ignore)
-                    .accessibilityLabel(city.title+" · "+selectedDay.fullDate+" · "+time(now,zone:city.zone))
-            }
-            HStack(spacing:2) {
+            HStack(alignment:.top,spacing:2) {
                 ForEach([6,10,17],id:\.self) {i in
                     let city=ClockPlace.places[i]
                     let day=ClockMapDay(at:now,in:city.zone,relativeTo:local)
                     VStack(spacing:1) {
-                        Text(city.title).clockType(13,C.gray,.medium)
-                        Text(time(now,zone:city.zone)).clockType(19)
+                        Text(city.title).clockType(13,C.gray,.medium).frame(height:17)
+                        Text(time(now,zone:city.zone)).clockType(18).frame(height:22)
                         Text(day.badge ?? "").clockType(12,C.ice,.medium).frame(height:15)
                     }.frame(maxWidth:.infinity).accessibilityElement(children:.ignore)
                         .accessibilityLabel(city.title+" · "+day.fullDate+" · "+time(now,zone:city.zone))
                 }
-            }
+            }.padding(.top,12)
+            Spacer(minLength:0)
+            Text(orbitText("Bu Mac ","This Mac ")+time(now,zone:local)+" · UTC "+time(now,zone:.gmt)).clockType(11,C.gray,.medium)
         }
     }
 }

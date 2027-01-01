@@ -252,4 +252,14 @@ extension CardStateTests {
                     ("Running until stopped", face(0, display: true, start: true)), ("Refused", face(120, start: true, denied: true))]
         }
     }
+
+    @MainActor func testWorldMapStates() throws {
+        try sheet("map", .square) { _ in
+            var cells = [(String, AnyView)]()
+            cells.append(("Day", self.clock(.map, "2026-12-29T14:05:00")))
+            cells.append(("Another day, long name", self.clock(.map, "2026-12-29T22:05:00", self.city("Petropavlovsk-Kamchatski", "Asia/Kamchatka", "53.02, 158.65"))))
+            cells.append(("Yesterday", self.clock(.map, "2026-06-21T02:05:00", self.city("Honolulu", "Pacific/Honolulu", "21.3, -157.86"))))
+            return cells
+        }
+    }
 }
