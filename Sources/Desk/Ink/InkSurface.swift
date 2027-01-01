@@ -174,12 +174,15 @@ struct InkSurface: View {
         }
         let bud=0.33+0.645*smooth(p/0.69)+0.025*p
         let radius=bud*(0.70+0.30*smooth((p-0.345)/0.324))
-        let scale=(0.78+0.22*p)/radius
-        return CGRect(x:230-73*scale,y:84-75*scale,width:146*scale,height:150*scale)
+        let scale=(0.78+0.22*p)/radius*InkDrawing.bloom,x=Double(InkDrawing.dial.x),y=Double(InkDrawing.dial.y)
+        return CGRect(x:x-73*scale,y:y-75*scale,width:146*scale,height:150*scale)
     }
     /// The dial and the flower are drawn up to their value once, when the card comes to the desktop.
     @ViewBuilder private var art:some View {
-        if case .timer=state {Arriving(ready:true) {run in InkArrivingArt(run:run) {drawing($0)}}} else {drawing(1)}
+        switch state {
+        case .timer,.music:Arriving(ready:true) {run in InkArrivingArt(run:run) {drawing($0)}}
+        default:drawing(1)
+        }
     }
     private func drawing(_ run:Double)->some View {
         Canvas { ctx,_ in
@@ -192,14 +195,14 @@ struct InkSurface: View {
                 let fraction=min(1,max(0,left/max(total,1)))
                 if study {
                     guard animatedAt == nil else{return}
-                    let p=rest ? 1:1-fraction
+                    let p=(rest ? 1:1-fraction)*CardArrival.share(run)
                     InkArtwork.bloom(&ctx,in:Self.bloomRect(p),time:time,progress:p)
                 } else {d.dial(left:left,fraction:fraction*CardArrival.share(run),running:running,needle:animatedAt == nil)}
             case let .battery(level,charging,_):d.battery(level:level,charging:animatedAt == nil && charging && level<1)
             case let .rain(_,values,selected,calm):d.rain(values,selected:selected,calm:calm,highlight:!transitions)
             case let .music(_,_,playing,position,_):
-                if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:.init(x:10,y:16,width:136,height:136),time:time,progress:position ?? 0,playing:playing)}
-                d.waveform(position)
+                if animatedAt == nil && !showRecordLayer {InkArtwork.vinyl(&ctx,in:InkDrawing.platter,time:time,progress:position ?? 0,playing:playing)}
+                d.waveform(position,run:run)
             case let .cpu(load,cores,_,ram,_):d.cpu(cores:cores.isEmpty ? [load]:cores,memory:ram)
             case .shuttle,.limits:break
             case .network:break
@@ -275,30 +278,21 @@ struct InkSurface: View {
         // Neither a ready interval nor a finished alarm is a paused run.
         let paused = !running && !canSet && left > 0
         if study {
-            label(caption,21,paused ? 23:31,138,17,C.lime)
-            if paused {label(orbitText("Duraklatıldı","Paused"),21,42,138,13,C.white)}
-            label(clock(left),18,77,142,48)
-            Button {action(.toggle)} label:{
-                Text(title).font(.system(size:16,weight:.semibold)).foregroundStyle(C.black)
-                    .padding(.horizontal,14).frame(height:34).background(C.lime,in:Capsule())
-                    .frame(width:103,height:44,alignment:.leading).contentShape(Rectangle())
-            }.focused($focusControl).position(x:72,y:129)
-                .onReceive(NotificationCenter.default.publisher(for:.inkFocusControl)){note in
-                    if let tile=note.object as? Tile,tile.id==focusID {focusControl=true}
-                }
-            Menu {
-                if canSet {
-                    Button(orbitText("25 dakika","25 minutes")){action(.minutes(25))}
-                    Button(orbitText("50 dakika","50 minutes")){action(.minutes(50))}
-                } else {
-                    if !rest && left>0 {Button(orbitText("Bitir","Finish")){action(.finish)}}
-                    if !rest {Button(orbitText("5 dk mola","5 min break")){action(.shortBreak)}}
-                    Button(orbitText("Sıfırla","Reset")){action(.reset)}
-                }
-                Button(orbitText("Ayarlar","Settings")){action(.configure)}
-            } label:{Color.clear.frame(width:34,height:38).contentShape(Rectangle())}
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:34,height:38).inkMenuIcon()
-                .accessibilityLabel(orbitText("Odak seçenekleri","Focus options")).widgetInput().position(x:137,y:129)
+            column(left,title,caption,paused) {
+                Menu {
+                    if canSet {
+                        Button(orbitText("25 dakika","25 minutes")){action(.minutes(25))}
+                        Button(orbitText("50 dakika","50 minutes")){action(.minutes(50))}
+                    } else {
+                        if !rest && left>0 {Button(orbitText("Bitir","Finish")){action(.finish)}}
+                        if !rest {Button(orbitText("5 dk mola","5 min break")){action(.shortBreak)}}
+                        Button(orbitText("Sıfırla","Reset")){action(.reset)}
+                    }
+                    Button(orbitText("Ayarlar","Settings")){action(.configure)}
+                } label:{Color.clear.frame(width:36,height:36).contentShape(Rectangle())}
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width:36,height:36).inkMenuIcon().modifier(GapPlate(fill:C.hex(CardLook.raised)))
+                    .accessibilityLabel(orbitText("Odak seçenekleri","Focus options")).widgetInput()
+            }
         } else {
             column(left,title,caption,paused) {
                 Button {action(.reset)} label:{
@@ -391,20 +385,35 @@ struct InkSurface: View {
         }
     }
     @ViewBuilder private func music(_ title:String,_ artist:String,_ playing:Bool,_ position:Double?,_ canSeek:Bool)->some View {
-        label(title,160,34,143,23)
-        label(artist,161,61,141,16,C.gray)
+        // The record stands at the left, and everything that is said about it keeps the other inset.
+        Arriving(ready:true) {run in
+            VStack(alignment:.leading,spacing:2) {
+                Text(title).cardText(.title).help(title)
+                Text(artist).cardText(.label).help(artist)
+            }.frame(width:132,height:38,alignment:.topLeading).opacity(CardArrival.share(run)).offset(y:6*(1-CardArrival.share(run)))
+        }.position(x:234,y:36)
         if canSeek,let position {
-            Color.clear.frame(width:143,height:38).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance:0).onEnded{action(.seek(max(0,min(1,$0.location.x/143))))})
+            Color.clear.frame(width:132,height:38).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).onEnded{action(.seek(max(0,min(1,$0.location.x/132))))})
                 .accessibilityElement().accessibilityLabel(orbitText("Parça konumu","Track position"))
                 .accessibilityValue("\(Int(position*100))%")
                 .accessibilityAdjustableAction{action(.seek(min(1,max(0,position+($0 == .increment ? 0.05:-0.05)))))}
                 // The keyboard never stands here, so it can rest at once.
-                .disabled(resting).widgetInput().position(x:231,y:89)
+                .disabled(resting).widgetInput().position(x:234,y:80)
         }
-        control("backward.end.fill",orbitText("Önceki","Previous"),180,130,39,C.white,.clear,.previous)
-        control(playing ? "pause.fill":"play.fill",playing ? orbitText("Duraklat","Pause"):orbitText("Oynat","Play"),230,130,36,C.black,C.red,.toggle)
-        control("forward.end.fill",orbitText("Sonraki","Next"),281,130,39,C.white,.clear,.next)
+        HStack(spacing:12) {
+            step(orbitText("Önceki","Previous"),.previous) {Image(systemName:"backward.fill").font(.system(size:18,weight:.semibold))}
+            step(playing ? orbitText("Duraklat","Pause"):orbitText("Oynat","Play"),.toggle) {
+                let mark=PlayMark(bars:playing ? 1:0)
+                ZStack {mark.fill();mark.stroke(style:.init(lineWidth:2,lineJoin:.round))}.frame(width:15,height:18)
+                    .animation(CardLook.motion(.change,reduced:!transitions),value:playing)
+            }
+            step(orbitText("Sonraki","Next"),.next) {Image(systemName:"forward.fill").font(.system(size:18,weight:.semibold))}
+        }.position(x:234,y:138)
+    }
+    private func step<Sign:View>(_ title:String,_ event:InkAction,@ViewBuilder _ sign:()->Sign)->some View {
+        Button {action(event)} label:{sign().frame(width:36,height:36).contentShape(Rectangle())}
+            .buttonStyle(TransportPress()).keyboardRest(resting).accessibilityLabel(title).help(title)
     }
     private func quota(_ i:Int,_ value:InkQuota)->some View {
         let window=value.window ?? i

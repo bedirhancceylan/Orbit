@@ -46,8 +46,11 @@ struct InkDrawing {
     }
     func random(_ i:Double)->Double {Self.noise(i)}
     private static func noise(_ i:Double)->Double {let v=sin(i*43.871+52.31)*8274.23; return v-floor(v)}
-    /// The dial ends at the inset of the card on the right, above and below.
+    /// The dial and the open flower end at the inset of the card on the right, above and below. The record does on the left.
     static let dial=CGPoint(x:236,y:84)
+    static let platter=CGRect(x:19,y:14,width:136,height:136)
+    /// The flower against its artwork, whose petals are 136 points wide.
+    static let bloom=128.0/136
     /// What is left of the time is lit. It has the accent only while it runs.
     func dial(left: Double, fraction: Double,running:Bool,needle:Bool=true) {
         let u=Self.dial.x,v=Self.dial.y
@@ -99,11 +102,12 @@ struct InkDrawing {
             }
         }
     }
-    func waveform(_ fraction:Double?) {
+    /// The bars grow from their middle as a wave when the card arrives.
+    func waveform(_ fraction:Double?,run:Double=1) {
         for i in 0..<36 {
-            let x=161+Double(i)*3.84, played=Double(i)/36 < (fraction ?? 0)
-            let h=(3+random(Double(i))*16)*(played ? 1+0.22*sin(time*5+Double(i)):1)
-            line(x,89-h/2,x,89+h/2,played ? C.red:C.hex(0x505055),2.6)
+            let x=169.3+Double(i)*3.7, played=Double(i)/36 < (fraction ?? 0)
+            let h=(3+random(Double(i))*16)*(played ? 1+0.22*sin(time*5+Double(i)):1)*CardArrival.share(run,i,of:36)
+            line(x,80-h/2,x,80+h/2,played ? C.red:C.hex(0x505055),2.6)
         }
     }
     func cpu(cores:[Double],memory:Double?) {

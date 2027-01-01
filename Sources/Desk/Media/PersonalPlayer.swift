@@ -346,7 +346,7 @@ private struct DeckAction:ButtonStyle {
             .modifier(DeckTouch(pressed:configuration.isPressed))
     }
 }
-private struct TransportPress:ButtonStyle {
+struct TransportPress:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label.modifier(DeckTouch(pressed:configuration.isPressed,plate:12))
     }

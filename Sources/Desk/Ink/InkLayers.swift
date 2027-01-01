@@ -104,7 +104,7 @@ struct InkLayers:NSViewRepresentable {
                     let image=Self.image("flower-\(ring)",size:CGSize(width:160,height:160)) { g in
                         InkArtwork.bloom(&g,in:CGRect(x:7,y:5,width:146,height:150),time:0,progress:1,ring:ring)
                     }
-                    moving.append(sprite(image,center:CGPoint(x:230,y:84),size:CGSize(width:160,height:160)))
+                    moving.append(sprite(image,center:InkDrawing.dial,size:CGSize(width:160*InkDrawing.bloom,height:160*InkDrawing.bloom)))
                 }
             } else {
                 let hand=CALayer()
@@ -121,7 +121,8 @@ struct InkLayers:NSViewRepresentable {
             let image=Self.image("vinyl",size:CGSize(width:130,height:130)) { g in
                 InkArtwork.vinyl(&g,in:CGRect(x:1,y:-4,width:136,height:136),time:0,progress:0,playing:true,arm:false)
             }
-            let disc=sprite(image,center:CGPoint(x:74,y:85),size:CGSize(width:130,height:130))
+            let place=InkDrawing.platter.origin
+            let disc=sprite(image,center:CGPoint(x:place.x+64,y:place.y+69),size:CGSize(width:130,height:130))
             record=disc
             loop(disc,"transform.rotation",0,2 * .pi,3.6)
             InkRecordTransport.setPlaying(playing,on:disc)
@@ -129,10 +130,10 @@ struct InkLayers:NSViewRepresentable {
                 g.translateBy(x:-99,y:0)
                 InkArtwork.tonearm(g,angle:0)
             }
-            let stylus=sprite(arm,center:CGPoint(x:134,y:66),size:CGSize(width:50,height:100))
+            let stylus=sprite(arm,center:CGPoint(x:place.x+124,y:place.y+50),size:CGSize(width:50,height:100))
             self.arm=stylus
             stylus.anchorPoint=CGPoint(x:0.5,y:0.15)
-            stylus.position=CGPoint(x:134,y:31)
+            stylus.position=CGPoint(x:place.x+124,y:place.y+15)
             stylus.setAffineTransform(.init(rotationAngle:-0.08+(position ?? 0)*0.336))
         case .rain(_,let values,_,_):rain(values)
         case .battery(let level,_,_):power(level)
