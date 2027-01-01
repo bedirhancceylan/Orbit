@@ -156,14 +156,16 @@ final class GapWindowTests:XCTestCase {
                 let plan=s.plan,origin=mirrored.map{CounterTimeline($0,now:s.now).origin} ?? plan.origin
                 let face=InkGapFace(tile:s.tile,desk:s.desk,plan:plan,now:s.now,minutes:25,reference:s.now,visible:false,
                                     refresh:{},typing:state.typing,inspecting:state.inspecting,naming:state.naming,picking:state.picking)
+                // The row ends the axis, and it has its own place under the line of another counter.
+                let middle=mirrored == nil ? GapLead.axis+20:GapCounterStrip.hours
                 let hours=ZStack {
                     colors.card
-                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:96)
+                    GapHourRow(origin:origin,colors:colors,twelveHour:OrbitFormat.current.usesTwelveHour(nil)).position(x:160,y:middle)
                 }
                 let card=try CardSheetTests.image(face,size,scale:2),alone=try CardSheetTests.image(hours,size,scale:2)
                 let a=try XCTUnwrap(card.bitmapData),b=try XCTUnwrap(alone.bitmapData)
                 var ink=0,visible=0
-                for y in 176..<208 {
+                for y in Int((middle-8)*2)..<Int((middle+8)*2) {
                     for x in 0..<card.pixelsWide where b[y*alone.bytesPerRow+x*4]>110 {
                         ink+=1
                         if abs(Int(a[y*card.bytesPerRow+x*4])-Int(b[y*alone.bytesPerRow+x*4]))<48 {visible+=1}
