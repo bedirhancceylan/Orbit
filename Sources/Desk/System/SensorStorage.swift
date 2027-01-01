@@ -201,7 +201,8 @@ struct SensorStorage: View {
     /// The only drive of a Mac has the whole card for its number.
     private func lead(_ disk: MeterReadings.Disk, _ run: Double) -> some View {
         let parts = disk.freeLabel.split(separator: " ").map(String.init), unit = parts.count > 1 ? parts[1] : ""
-        let size = ["TB": 1e12, "GB": 1e9, "MB": 1e6, "kB": 1e3][unit] ?? 1, free = Double(disk.free ?? 0) / size
+        let sizes: [String: Double] = ["TB": 1e12, "GB": 1e9, "MB": 1e6, "kB": 1e3]
+        let free = Double(disk.free ?? 0) / (sizes[unit] ?? 1)
         return VStack(alignment: .leading, spacing: 0) {
             Text(disk.name).cardText(.label, p.sub).truncationMode(.middle)
             CardNumber(run: run, value: free, unit: unit, color: Self.scarce(disk.freeFraction) ? p.warm : p.text, quiet: p.sub) {

@@ -52,8 +52,8 @@ enum InkDesign: String, CaseIterable, Identifiable {
         case .shuttle:return .shuttle("Kadıköy",orbitText("12 dk","12 min"),0.6,scheduled:true,note:CampusPlan.Window.departs(CampusClock.date(2026,12,28,18,30)))
         case .limits:
             return .limits([
-                .init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:nil,countdown:"00:39:10"),
-                .init(label:orbitText("Haftalık","Weekly"),remaining:42,renewal:nil,countdown:"12:05:10")
+                .init(label:orbitText("5 saat","5 hours"),remaining:68,renewal:nil,countdown:orbitText("39 dk","39 min")),
+                .init(label:orbitText("Haftalık","Weekly"),remaining:42,renewal:nil,countdown:orbitText("12 sa 5 dk","12 h 5 min"))
             ])
         case .network:return .network(.example)
         }
@@ -237,7 +237,7 @@ struct InkSurface: View {
                 control("arrow.left.arrow.right",orbitText("Hat seç","Choose route"),282,30,42,C.gold,.clear,.route)
             case let .limits(values):
                 ForEach(Array(values.prefix(2).enumerated()),id:\.offset){ i,q in
-                    quota(i,q).position(x:QuotaRing.center(i,count:values.count),y:84)
+                    quota(i,q).position(x:QuotaRing.center(i,count:values.count),y:80)
                 }
             case .network(let frame):
                 NetworkTrafficFace(frame: frame, style: .ink)
@@ -329,41 +329,16 @@ struct InkSurface: View {
     }
     private func quota(_ i:Int,_ value:InkQuota)->some View {
         let window=value.window ?? i
-        let percentage=LimitWindowDisplay.percentage(value.remaining)
         let pending=value.refreshing
         let showingReset = !pending && (revealed.contains(window) || hoveredQuota==window) && value.renewal != nil
-        let content=VStack(spacing:0) {
-                Group {
-                    if pending {
-                        Text(value.renewal ?? "—").font(.system(size:16,weight:.semibold))
-                    } else if showingReset {
-                        QuotaDetail(remaining:value.remaining,renewal:value.renewal).transition(.opacity)
-                    } else {
-                        // The word stands closer to the number than the countdown does.
-                        VStack(spacing:5) {
-                            VStack(spacing:0) {
-                                Text(percentage).font(.system(size:30,weight:.bold,design:.rounded))
-                                    .readingChange(percentage,numbers:true)
-                                if LimitWindowDisplay.left(value.remaining) != nil {
-                                    Text(LimitWindowDisplay.leftWord).font(.system(size:12,weight:.semibold))
-                                }
-                            }
-                            if let countdown=value.countdown {
-                                Text(countdown).font(.system(size:12,weight:.semibold))
-                            }
-                        }.monospacedDigit().shadow(color:.black.opacity(0.78),radius:2,y:1)
-                    }
-                }.frame(width:94,height:112)
-                    .background {
-                        QuotaLegibility(detail:showingReset)
-                    }
-                Text(value.label).font(.system(size:15,weight:.semibold)).foregroundStyle(value.provider.ringTint)
-                Text(value.provider.name).font(.system(size:12,weight:.semibold))
-            }.padding(.top,9).frame(width:133,height:154,alignment:.top).lineLimit(1).minimumScaleFactor(0.65)
+        // The name of the provider, and under it which of its periods this is and how long it lasts.
+        let content=QuotaFace(title:value.provider.name,remaining:pending ? nil:value.remaining,
+                              lines:showingReset ? [.init(text:value.label)]+QuotaFace.detail(value.remaining,value.renewal).prefix(1):
+                                [.init(text:[value.label,pending ? value.renewal:value.countdown].compactMap{$0}.joined(separator:" · "))])
         return Group {
             if pending || value.renewal == nil {content.accessibilityElement(children:.combine)}
             else {
-                QuotaButton {
+                QuotaButton(ring:QuotaFace.side+6,top:QuotaFace.middle-QuotaFace.side/2-3) {
                     if !revealed.insert(window).inserted {revealed.remove(window);hoveredQuota=nil}
                 } label:{content}
                 .onHover {inside in

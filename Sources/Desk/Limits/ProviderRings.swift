@@ -106,7 +106,7 @@ struct PairedLimits: View {
         return window.label + " " + window.percentage
     }
     /// The rings stand 150 points apart.
-    static let captionWidth: CGFloat = 148
+    static let captionWidth = QuotaFace.caption
 
     var rings: [QuotaRing] {
         LimitProvider.ringOrder(providers).map { provider in
@@ -156,55 +156,27 @@ struct PairedLimits: View {
         return action == LimitProvider.installAction ? "arrow.down.circle" : "person.crop.circle"
     }
 
-    /// Middle and side of a vessel. It begins at the inset of the card, and the last line under it ends there.
-    static let middle: CGFloat = 60, side: CGFloat = 80
-
     /// Under the name: which period it is and how long it lasts, or what there is to do. The pointer brings the moment of
     /// the reset and the share that is gone to the same two places, so nothing ever lies over the number.
-    private func lines(_ provider: LimitProvider, over: Bool) -> [(text: String, color: Color?)] {
+    private func lines(_ provider: LimitProvider, over: Bool) -> [QuotaFace.Line] {
         let value = weekly(provider), entry = data[provider]
-        if let action = action(provider) { return [(action, InkColor.mint)] }
-        if over { return [value?.renewal.map { orbitText("Yenilenir ", "Resets ") + $0.replacingOccurrences(of: " · ", with: " ") }, QuotaDetail.used(value?.remaining)]
-            .compactMap { $0 }.map { ($0, nil) } }
-        let first: (String, Color?)
-        if let retry = entry?.retry { first = (retry, InkColor.hex(CardLook.caution)) }
-        else if value?.refreshing == true { first = (orbitText("Yenileniyor", "Refreshing"), nil) }
-        else { first = ([period(provider), LimitClock.span(until: value?.reset, at: date)].compactMap { $0 }.joined(separator: " · "), nil) }
-        return [first] + (session(provider).map { [($0, nil)] } ?? [])
-    }
-
-    /// Only the number stands in the vessel. It counts up with the first reading and rolls to every later one.
-    @ViewBuilder private func number(_ provider: LimitProvider) -> some View {
-        if let action = action(provider) {
-            Image(systemName: symbol(provider, action)).font(.system(size: 20, weight: .medium)).foregroundStyle(provider.ringTint)
-        } else if let value = weekly(provider), let left = value.remaining, let level = LimitGauge.fraction(value) {
-            Arriving(ready: true) { run in
-                CardNumber(run: run, value: left, unit: "%", unitFirst: !OrbitFormat.current.english, role: .figure,
-                           color: QuotaPalette.alarm(level).map(InkColor.hex), quiet: InkColor.hex(CardLook.text).opacity(0.8)) { shown in
-                    LimitWindowDisplay.percentage(shown == left ? left : shown.rounded()).filter { $0 != "%" && !$0.isWhitespace }
-                }
-            }
-        } else {
-            Text("—").cardText(.figure, InkColor.hex(CardLook.faint))
-        }
+        if let action = action(provider) { return [.init(text: action, color: InkColor.mint)] }
+        if over { return QuotaFace.detail(value?.remaining, value?.renewal) }
+        let first: QuotaFace.Line
+        if let retry = entry?.retry { first = .init(text: retry, color: InkColor.hex(CardLook.caution)) }
+        else if value?.refreshing == true { first = .init(text: orbitText("Yenileniyor", "Refreshing")) }
+        else { first = .init(text: [period(provider), LimitClock.span(until: value?.reset, at: date)].compactMap { $0 }.joined(separator: " · ")) }
+        return [first] + (session(provider).map { [.init(text: $0)] } ?? [])
     }
 
     @ViewBuilder private func content(_ provider: LimitProvider) -> some View {
         let value = weekly(provider), entry = data[provider]
         let over = hovered == provider && value?.remaining != nil && value?.refreshing != true && action(provider) == nil
-        let rows = lines(provider, over: over)
         let help = [label(provider), reading(provider), entry?.measured.map { LimitClock.age($0, at: date) }]
             .compactMap { $0 }.joined(separator: " · ")
-        QuotaButton(ring: Self.side + 6, top: Self.middle - Self.side / 2 - 3) { select(provider) } label: {
-            ZStack {
-                number(provider).frame(width: Self.side - 8).position(x: 66, y: Self.middle)
-                Text(provider.ringName).cardText(.title).frame(width: Self.captionWidth).position(x: 66, y: 111)
-                ForEach(rows.indices, id: \.self) { i in
-                    Text(rows[i].text).cardText(.note, rows[i].color, minimum: 0.73).contentTransition(.number)
-                        .frame(width: Self.captionWidth).position(x: 66, y: 127.5 + 16 * CGFloat(i))
-                }
-            }
-            .frame(width: 132, height: 160).contentShape(Rectangle())
+        QuotaButton(ring: QuotaFace.side + 6, top: QuotaFace.middle - QuotaFace.side / 2 - 3) { select(provider) } label: {
+            QuotaFace(title: provider.ringName, remaining: value?.refreshing == true ? nil : value?.remaining, lines: lines(provider, over: over),
+                      symbol: action(provider).map { symbol(provider, $0) }, tint: provider.ringTint)
         }
         .onHover { inside in
             guard live else { return }
@@ -223,7 +195,7 @@ struct PairedLimits: View {
         let gauges = rings
         ZStack {
             InkColor.black
-            QuotaWater(rings: gauges, y: Self.middle, time: time, live: live && !reduced, zoom: Self.side / 112, fills: true).equatable()
+            QuotaWater(rings: gauges, y: QuotaFace.middle, time: time, live: live && !reduced, zoom: QuotaFace.side / 112).equatable()
             ForEach(Array(gauges.enumerated()), id: \.element.provider) { index, gauge in
                 content(gauge.provider)
                     .position(x: QuotaRing.center(index, count: providers.count), y: 80)
@@ -231,6 +203,66 @@ struct PairedLimits: View {
         }
         .frame(width: 320, height: 168)
         .lineLimit(1).foregroundStyle(InkColor.white)
+    }
+}
+
+/// What stands at one vessel: its number, whose it is, and up to two lines. Nothing else ever lies over the water.
+struct QuotaFace: View {
+    struct Line: Equatable {
+        let text: String
+        var color: Color?
+    }
+    /// Middle and side of a vessel. It begins at the inset of the card, and the last line under it ends there.
+    static let middle: CGFloat = 60, side: CGFloat = 80, caption: CGFloat = 148
+    let title: String
+    let remaining: Double?
+    let lines: [Line]
+    /// A step that comes before any number.
+    var symbol: String?
+    var tint = InkColor.mint
+
+    /// The moment of the reset and the share that is gone, while the pointer asks for them.
+    static func detail(_ remaining: Double?, _ renewal: String?) -> [Line] {
+        [renewal.map { orbitText("Yenilenir ", "Resets ") + $0.replacingOccurrences(of: " · ", with: " ") }, used(remaining)].compactMap { $0 }.map { .init(text: $0) }
+    }
+    static func used(_ remaining: Double?) -> String? {
+        guard let remaining, remaining.isFinite, (0...100).contains(remaining) else { return nil }
+        let share = LimitWindowDisplay.percentage(100 - remaining)
+        return orbitText("\(share) kullanıldı", "\(share) used")
+    }
+    var body: some View {
+        ZStack {
+            number.frame(width: Self.side - 8).position(x: 66, y: Self.middle)
+            Text(title).cardText(.title).frame(width: Self.caption).position(x: 66, y: 111)
+            ForEach(lines.indices, id: \.self) { i in
+                Text(lines[i].text).cardText(.note, lines[i].color, minimum: 0.73).contentTransition(.number)
+                    .frame(width: Self.caption).position(x: 66, y: 127.5 + 16 * CGFloat(i))
+            }
+        }
+        .frame(width: 132, height: 160).contentShape(Rectangle())
+    }
+    @ViewBuilder private var number: some View {
+        if let symbol {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(tint)
+        } else if let remaining, remaining.isFinite, (0...100).contains(remaining) {
+            LimitNumber(remaining: remaining, role: .figure)
+        } else {
+            Text("—").cardText(.figure, InkColor.hex(CardLook.faint))
+        }
+    }
+}
+
+/// What is left, in percent. It counts up with the first reading and rolls to every later one. Only little left has a colour.
+struct LimitNumber: View {
+    let remaining: Double
+    let role: CardLook.Role
+    var body: some View {
+        Arriving(ready: true) { run in
+            CardNumber(run: run, value: remaining, unit: "%", unitFirst: !OrbitFormat.current.english, role: role,
+                       color: QuotaPalette.alarm(remaining / 100).map(InkColor.hex)) { shown in
+                LimitWindowDisplay.percentage(shown == remaining ? remaining : shown.rounded()).filter { $0 != "%" && !$0.isWhitespace }
+            }
+        }
     }
 }
 

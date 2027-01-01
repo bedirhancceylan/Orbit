@@ -32,7 +32,8 @@ struct InkMotion:View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var start=Date.now
     var body:some View {
-        let active=state.animate(visible:visible,reduced:reduced)
+        // The drops of the rain card rest when the person stops its motion.
+        let active=state.animate(visible:visible && forecastTile?.motionPaused != true,reduced:reduced)
         if preview,case .network(let frame)=state {
             NetworkTrafficFace(frame:frame,style:.ink).allowsHitTesting(false)
         } else if preview,case .cpu=state {
@@ -270,6 +271,7 @@ private struct InkWeather: View {
         .onChange(of:visible,initial:true){_,shown in
             if shown && !listening {listening=true;feed.appear(.weather,place:tile.forecastPlace)}
             if !shown && listening {listening=false;feed.disappear()}
+        }.onChange(of:state.moves,initial:true){_,moves in tile.motionAvailable=moves
         }.onChange(of:hours){old,new in index=RainWindow.follow(index,from:old,to:new)
         }.onChange(of:tile.forecastPlace?.coordinates){_,_ in
             index=0
@@ -373,7 +375,7 @@ extension LimitReading {
         let rows=presentation(at:date),start=min(max(0,page),ringPages-1)*Self.ringsPerPage
         return .limits(rows.dropFirst(start).prefix(Self.ringsPerPage).map {
             InkQuota(label:$0.label,remaining:$0.remaining,renewal:$0.renewal,window:$0.id,refreshing:$0.refreshing,
-                     countdown:LimitClock.remaining(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
+                     countdown:LimitClock.span(until:$0.reset,at:date),age:LimitClock.age(self.date,at:date),
                      cycleEnd:$0.reset,provider:provider,busy:busy)
         })
     }
