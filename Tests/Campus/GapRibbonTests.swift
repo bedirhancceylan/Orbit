@@ -20,6 +20,37 @@ final class GapRibbonTests:XCTestCase {
         try CardInk.check(GapCatalogArtwork().environment(\.colorScheme,.dark),"Nova")
     }
 
+    /// The Mac that runs the tests has one language and one clock. The hours keep the inset in all of them,
+    /// also where AM and PM stand on two neighbours.
+    @MainActor func testTheHoursOfNovaKeepTheInsetWithEveryClock() throws {
+        let previous=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=previous}
+        for english in [false,true] {
+            OrbitLanguage.snapshot=OrbitFormat(choice:english ? .english:.turkish,region:Locale(identifier:english ? "en_US":"tr_TR"))
+            for twelve in [false,true] {
+                for (hour,minute) in [(20,36),(11,55),(8,55)] {
+                    let date=try XCTUnwrap(Calendar.current.date(from:DateComponents(year:2026,month:12,day:28,hour:hour,minute:minute)))
+                    let name="\(english ? "en":"tr") \(twelve ? 12:24) \(hour):\(minute)"
+                    let row=GapHourRow(origin:date,colors:GapPalette(dark:true),twelveHour:twelve).position(x:160,y:96)
+                    // A 1 is narrower than its place, so only hours with full digits are measured at the edge.
+                    if hour==20 {
+                        let ink=try CardInk.bounds(row)
+                        XCTAssertEqual(ink.minX,CardLook.inset,accuracy:1.5,name+" left")
+                        XCTAssertEqual(WidgetSize.wide.size.width-ink.maxX,CardLook.inset,accuracy:1.5,name+" right")
+                    }
+                    let picture=try CardSheetTests.image(row.background(InkColor.hex(CardLook.ground)),WidgetSize.wide.size,scale:2)
+                    // Nothing is drawn between the first two hours, nor between the last two.
+                    for x in [129,510] {
+                        for y in 88*2..<104*2 {
+                            let pixel=try XCTUnwrap(picture.colorAt(x:x,y:y)?.usingColorSpace(.deviceRGB))
+                            XCTAssertLessThan(max(pixel.redComponent,pixel.greenComponent,pixel.blueComponent),0.22,"\(name) neighbours at \(x)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testB17FloorBeforeSelectionLimitWithoutMovingTheEndpoint() throws {
         let base=Date(timeIntervalSinceReferenceDate:19*60)
         let limit=base+53*60
