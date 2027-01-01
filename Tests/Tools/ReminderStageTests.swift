@@ -184,6 +184,12 @@ final class ReminderStageTests: XCTestCase {
             if value < 0 { XCTAssertEqual(done.check, 0, "A text that comes has nothing to check") }
             if done.check > 0, done.check < 1 { XCTAssertEqual(done.text, 1, accuracy: 1e-9) }
         }
+        let leave = ReminderLeave(), question = ReminderQuestion(identifier: "a", title: "A", old: nil, change: .complete, plan: nil)
+        XCTAssertFalse(leave.recent)
+        XCTAssertNil(leave.key)
+        leave.finish(question)
+        XCTAssertTrue(leave.recent)
+        XCTAssertEqual(leave.key, question.id.uuidString)
         for finished in [false, true] {
             XCTAssertEqual(ReminderMove.parts(0, finished: finished).text, 1)
             XCTAssertEqual(ReminderMove.parts(0, finished: finished).check, 0)

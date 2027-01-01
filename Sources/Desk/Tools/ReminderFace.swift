@@ -93,14 +93,12 @@ struct ReminderFace: View {
     private func stageText(_ stage: ReminderStage) -> some View {
         let words = question.map { ReminderWords($0, now: now) } ?? ReminderWords(stage, byPriority: byPriority, now: now)
         let key = question?.id.uuidString ?? stage.item.id
-        let change: Animation? = leave.finished && !calm ? .linear(duration: ReminderPassage.length) : CardLook.motion(.change, reduced: calm)
+        let change: Animation? = leave.recent && !calm ? .linear(duration: ReminderPassage.length) : CardLook.motion(.change, reduced: calm)
         return ZStack(alignment: .leading) {
-            ReminderText(words: words).frame(maxWidth: .infinity, alignment: .leading).id(key).transition(ReminderPassage(leave: leave))
+            ReminderText(words: words).frame(maxWidth: .infinity, alignment: .leading).id(key).transition(ReminderPassage(leave: leave, key: key))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(Rectangle()).animation(change, value: key).help(help(stage.item))
-        // Only the one that was finished shows a check. The next change is a plain one again.
-        .onChange(of: key, initial: true) { _, _ in leave.finished = false }
         .accessibilityElement(children: .ignore).accessibilityLabel(words.spoken).accessibilityFocused($spoken)
     }
 
@@ -180,17 +178,30 @@ struct ReminderFace: View {
     }
 }
 
-/// Told by the card in the moment in which a finished reminder was saved.
-final class ReminderLeave { var finished = false }
+/// Remembers which question was saved as finished. The list is read again right after it, so the card cannot tell it from
+/// its own values any more while the text still leaves.
+final class ReminderLeave {
+    private(set) var key: String?
+    /// A clock that nobody can set.
+    private var moment = -Double.infinity
+    func finish(_ question: ReminderQuestion) {
+        key = question.id.uuidString
+        moment = ProcessInfo.processInfo.systemUptime
+    }
+    /// The next text waits for the one that leaves with its check.
+    var recent: Bool { ProcessInfo.processInfo.systemUptime - moment < ReminderPassage.length }
+}
 
 /// One text of the stage follows another. A reminder that was just finished draws its check, leaves with it and then lets
 /// the next one in.
 struct ReminderPassage: Transition {
     /// For a finished one. The others take the time of every change.
-    static let length = 0.6
+    nonisolated static let length = 0.6
     let leave: ReminderLeave
+    /// Of the text that this one moves. Only the question that was saved draws a check.
+    let key: String
     func body(content: Content, phase: TransitionPhase) -> some View {
-        content.modifier(ReminderMove(value: phase.value, finished: leave.finished))
+        content.modifier(ReminderMove(value: phase.value, finished: phase == .didDisappear ? leave.key == key : leave.recent))
     }
 }
 
