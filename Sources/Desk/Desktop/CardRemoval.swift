@@ -65,6 +65,8 @@ extension Desktop {
                                         orbitText("Her yerden sil","Delete from all profiles"))
             accept.keyEquivalent=""
             accept.hasDestructiveAction=true
+            // The menu of a card leaves the keys in the app in front, and there Return could send something.
+            DeskPanel.askForKeys()
             guard alert.runModal() == .alertSecondButtonReturn,
                   board.active==profile,token==tile.timer.runID,active==tile.hasOpenGap else{return}
         }
