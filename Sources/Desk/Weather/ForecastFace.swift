@@ -18,6 +18,7 @@ struct ForecastFace: View {
     @State private var visible=false
     @State private var choosing=false
     @State private var listening=false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @ObservedObject var feed:ForecastSession
     init(tile:Tile,id:PanelID){self.tile=tile;self.id=id;self.feed=tile.forecasts}
     var body:some View {
@@ -46,10 +47,13 @@ struct ForecastFace: View {
                         }
                     } else {
                         VStack(spacing:12) {
-                            if feed.error.isEmpty {ProgressView().controlSize(.small)}
-                            else {
-                                Image(systemName:"exclamationmark.icloud").font(.system(size:28)).foregroundStyle(InkColor.hex(CardLook.caution)).accessibilityHidden(true)
-                            }
+                            // Both stand in the same room. Only the buttons of a failure move the name, and they come softly.
+                            ZStack {
+                                if feed.error.isEmpty {ProgressView().controlSize(.small).lateSign()}
+                                else {
+                                    Image(systemName:"exclamationmark.icloud").font(.system(size:28)).foregroundStyle(InkColor.hex(CardLook.caution)).accessibilityHidden(true)
+                                }
+                            }.frame(height:34)
                             VStack(spacing:4) {
                                 Text(place.displayName).cardText(.title)
                                 // An error may need more than one line.
@@ -68,6 +72,8 @@ struct ForecastFace: View {
                     }
                 } else {ForecastConnectFace(tile:tile,id:id)}
             }.frame(width:id.size.width,height:id.size.height)
+            .animation(CardLook.motion(.change,reduced:reduced),value:feed.value != nil && feed.location == tile.forecastPlace?.coordinates)
+            .animation(CardLook.motion(.change,reduced:reduced),value:feed.error)
             // It opens from the name of the place.
             .popover(isPresented:$choosing,attachmentAnchor:.point(UnitPoint(x:0.15,y:0.1)),arrowEdge:.bottom) {
                 ForecastSettings(tile:tile,id:id).frame(width:276).padding(16)
