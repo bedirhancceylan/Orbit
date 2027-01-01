@@ -206,6 +206,8 @@ struct NetworkTrafficFrame: Equatable {
     var last: Reading? { status == .active || status == .quiet ? samples.last : nil }
     var hasActivity: Bool { samples.contains { $0.peak > 0 } }
     var hasHistory: Bool { samples.contains { $0.span > 0 } }
+    /// Keep the window selector available while either period has a measurement.
+    var hasHistoryInEitherWindow: Bool { hasHistory || minute.contains { $0.span > 0 } }
 
     init(samples: [Reading] = [], now: TimeInterval = 0, status: Status = .warming,
          ceiling: Double? = nil, previousScale: Scale? = nil, window: TimeInterval = Self.seconds,
