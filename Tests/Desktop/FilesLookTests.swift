@@ -37,4 +37,31 @@ final class FilesLookTests: XCTestCase {
     func testTheLastPageHoldsANewFile() {
         for count in 1...9 { XCTAssertTrue(PersonalFilePage(items: count, selected: count).range.contains(count - 1)) }
     }
+
+    // MARK: Reading list
+
+    func testOnlyALinkThatWasReadGetsALine() {
+        for way in stride(from: -1.0, through: 1, by: 0.05) {
+            let read = ReadingStep.look(way, read: true), other = ReadingStep.look(way, read: false)
+            XCTAssertEqual(other.strike, 0, "A link that only steps aside was not read")
+            XCTAssertTrue((0...1).contains(read.strike) && (0...1).contains(read.opacity) && (0...1).contains(other.opacity))
+        }
+        XCTAssertEqual(ReadingStep.look(0, read: true).opacity, 1)
+        XCTAssertEqual(ReadingStep.look(0, read: true).strike, 0)
+        XCTAssertEqual(ReadingStep.look(0.35, read: true).strike, 1, accuracy: 1e-9)
+        XCTAssertGreaterThan(ReadingStep.look(0.35, read: true).opacity, 0.7, "The line is complete while the words can still be read")
+        XCTAssertEqual(ReadingStep.look(1, read: true).opacity, 0)
+        XCTAssertEqual(ReadingStep.look(1, read: false).opacity, 0)
+    }
+    /// Two titles on top of each other cannot be read.
+    func testTheNextLinkComesWhenTheLastOneHasGone() {
+        for step in stride(from: 0.0, through: 1, by: 0.02) {
+            let next = ReadingStep.look(step - 1, read: false).opacity
+            XCTAssertLessThan(min(next, ReadingStep.look(step, read: true).opacity), 0.35)
+            XCTAssertLessThan(min(next, ReadingStep.look(step, read: false).opacity), 0.35)
+        }
+        XCTAssertEqual(ReadingStep.look(-1, read: false).opacity, 0)
+        XCTAssertEqual(ReadingStep.look(-1, read: false).shift, 14)
+        XCTAssertEqual(ReadingStep.look(-1e-12, read: false).shift, 0, accuracy: 1e-6)
+    }
 }
