@@ -97,6 +97,11 @@ extension OverlapCity {
         guard first != shown || last != first else { return nil }
         return first + (last == first ? "" : "–" + last)
     }
+    /// What a city says beside its name and beside one time: another day, and which of the two it is
+    /// when the clocks go back and an hour comes twice. Both can be true at once.
+    func remarks(_ date: Date, shown: String) -> (day: String?, offset: String?) {
+        (note(date, date, shown: shown), repeated(date) ? offset(date) : nil)
+    }
 }
 
 struct InkOverlapFace: View {
@@ -128,15 +133,13 @@ struct InkOverlapFace: View {
     private func city(_ item: OverlapCity, first: Bool) -> some View {
         let tint = first ? InkColor.hex(0xffd47f) : InkColor.hex(0x85eacc)
         let text = localLabel(item)
-        let range = selected ?? DateInterval(start: date, duration: 0)
-        let day = item.note(range.start, range.end, shown: self.day.pair.left.dayName(date))
-        // A wall time that comes twice says which one it is.
-        let twice = selected == nil && item.repeated(date) ? item.offset(date) : nil
+        let shown = day.pair.left.dayName(date), now = item.remarks(date, shown: shown)
+        let note = selected.map { item.note($0.start, $0.end, shown: shown) } ?? now.day
         return Button { action(first ? .left : .right) } label: {
             VStack(alignment: first ? .leading : .trailing, spacing: 0) {
                 HStack(spacing: 4) {
                     Text(item.title).foregroundStyle(tint).truncationMode(.tail)
-                    if let note = [day, twice].compactMap({ $0 }).first { Text("· " + note).foregroundStyle(InkColor.gray).fixedSize() }
+                    if let note { Text("· " + note).foregroundStyle(InkColor.gray).fixedSize() }
                 }.font(.system(size: 13, weight: .semibold)).frame(height: 17)
                 Group {
                     if let selected, item.needsOffsets(selected) {
@@ -146,8 +149,13 @@ struct InkOverlapFace: View {
                             }
                         }
                     } else {
-                        Text(selected.map { item.timeRange($0) } ?? item.time(date))
-                            .font(.system(size: selected == nil ? 25 : 19, weight: .semibold, design: .rounded))
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(selected.map { item.timeRange($0) } ?? item.time(date))
+                                .font(.system(size: selected == nil ? 25 : 19, weight: .semibold, design: .rounded))
+                            if selected == nil, let offset = now.offset {
+                                Text(offset).font(.system(size: 12, weight: .semibold)).foregroundStyle(InkColor.gray).fixedSize()
+                            }
+                        }
                     }
                 }.minimumScaleFactor(0.55).frame(height: 30)
             }.lineLimit(1).monospacedDigit().frame(width: 124, height: 47, alignment: first ? .topLeading : .topTrailing)

@@ -245,7 +245,7 @@ struct QuotaButton<Label: View>: View {
             .focusable(true, interactions: .edit)
             .focusEffectDisabled()
             .focused($focused)
-            .onChange(of: focused) { _, now in ring = now && NSApp?.currentEvent?.type == .keyDown }
+            .keyboardMark($ring, focused: focused)
             .overlay(alignment: .top) {
                 if ring {
                     Circle().stroke(InkColor.white, lineWidth: 1.5)

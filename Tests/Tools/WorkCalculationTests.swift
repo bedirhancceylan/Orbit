@@ -88,6 +88,7 @@ final class WorkCalculationTests:XCTestCase {
         XCTAssertEqual(shown(-20,0,1),"-4")
         XCTAssertEqual(shown(200,0,1),"392")
         XCTAssertEqual(shown(0.1,2,2),"0.1")
+        XCTAssertEqual(shown(-17.7777777777778,0,1),"0","A hair below zero is zero and has no sign")
         for value in stride(from:-100.0,through:400,by:1) {
             XCTAssertEqual(shown(value,1,1),WorkConversion(value,format:en)?.full)
         }

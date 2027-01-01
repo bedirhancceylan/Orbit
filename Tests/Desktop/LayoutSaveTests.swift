@@ -25,6 +25,10 @@ final class LayoutSaveTests:XCTestCase {
         return (desk,tile)
     }
 
+    /// A card tells the desk about a change three milliseconds later. On a slow Mac that could fall into
+    /// the middle of a save, which then rightly needs a second one.
+    @MainActor private func told() async throws {try await Task.sleep(for:.milliseconds(40))}
+
     @MainActor private func until(_ check:()->Bool) async throws {
         for _ in 0..<500 {
             if check() {return}
@@ -47,6 +51,7 @@ final class LayoutSaveTests:XCTestCase {
         desk.scheduleSave()
         XCTAssertEqual(sequence,desk.sequence)
         XCTAssertEqual(try Data(contentsOf:file.url),original)
+        try await told()
         desk.retrySave()
         let retry=desk.sequence
         desk.retrySave()
@@ -70,6 +75,7 @@ final class LayoutSaveTests:XCTestCase {
             tile.label="C"
             file.inject=nil
             XCTAssertEqual(try Data(contentsOf:file.url),original)
+            try await told()
             desk.retrySave()
             try await until {!desk.retryingSave}
             XCTAssertNil(desk.saveIssue)
@@ -165,6 +171,7 @@ final class LayoutSaveTests:XCTestCase {
                 if release.wait(timeout:.now()+10) != .success {throw LayoutFile.Problem.temporary}
             }
         }
+        try await told()
         desk.retrySave()
         try await until {staged.wait(timeout:.now()) == .success}
         tile.label="C"

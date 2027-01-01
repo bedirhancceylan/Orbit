@@ -30,4 +30,28 @@ final class LimitClockTests:XCTestCase {
         XCTAssertNil(LimitClock.retry(now,at:now))
         XCTAssertTrue(LimitClock.retry(now+12,at:now)?.contains("12")==true)
     }
+
+    /// A reading from yesterday must not look like one from today.
+    @MainActor func testAnOldReadingNamesItsDay() throws {
+        let saved=OrbitLanguage.snapshot
+        defer {OrbitLanguage.snapshot=saved}
+        let zone=try XCTUnwrap(TimeZone(identifier:"Europe/Istanbul"))
+        func at(_ text:String) throws->Date {try XCTUnwrap(ISO8601DateFormatter().date(from:text+"+03:00"))}
+        let read=try at("2026-12-28T14:32:00")
+        func stamp(_ now:String) throws->String {LimitClock.stamp(read,at:try at(now),zone:zone)}
+        OrbitLanguage.snapshot=OrbitFormat(choice:.turkish)
+        XCTAssertEqual(try stamp("2026-12-28T23:59:59"),"14:32")
+        XCTAssertEqual(try stamp("2026-12-29T00:00:00"),"dün 14:32")
+        XCTAssertEqual(try stamp("2026-12-29T14:32:00"),"dün 14:32")
+        XCTAssertEqual(try stamp("2026-12-30T09:00:00"),"28 Ara 14:32")
+        XCTAssertEqual(try stamp("2027-01-02T09:00:00"),"28 Ara 2026 14:32")
+        OrbitLanguage.snapshot=OrbitFormat(choice:.english)
+        XCTAssertTrue(try stamp("2026-12-29T09:00:00").hasPrefix("yesterday "))
+        // The region decides which of the two comes first.
+        let words=try stamp("2026-12-30T09:00:00")
+        XCTAssertTrue(words.hasPrefix("Dec 28 ") || words.hasPrefix("28 Dec "),words)
+        // The help of the rings says the same.
+        XCTAssertEqual(LimitClock.age(read,at:read+2*86400),LimitClock.stamp(read,at:read+2*86400))
+        XCTAssertEqual(LimitClock.age(read,at:read+12),"12s ago")
+    }
 }

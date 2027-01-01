@@ -136,17 +136,18 @@ private struct ServerColumn: View {
     let open: (LocalServer) -> Void
     @State private var over = false
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     var body: some View {
         if opens, let url = server.url {
             // The fill leaves four points of air around the words. The words keep their place.
             Button { open(server) } label: { words.padding(.vertical, 4).contentShape(Rectangle()) }
-                .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
+                .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
                 .accessibilityLabel(server.spoken)
                 .workHover($over, inset: 4)
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2)
-                        .padding(.horizontal, -4).opacity(focused ? 1 : 0).allowsHitTesting(false)
+                        .padding(.horizontal, -4).opacity(ring ? 1 : 0).allowsHitTesting(false)
                 }
                 .padding(.vertical, -4)
                 .help(ServersFace.hint(url) + "\n" + server.detail)
@@ -164,7 +165,7 @@ private struct ServerColumn: View {
                 Text(verbatim: server.program).workType(15, WorkInk.white, .semibold, minimum: 1)
                 // Tells which port has a page. Without it only the pointer would find out.
                 if opens {
-                    Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(over || focused ? WorkInk.white : WorkInk.gray)
+                    Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(over || ring ? WorkInk.white : WorkInk.gray)
                 }
             }.frame(height: 18)
             Text(verbatim: server.reach).workType(12, server.shared ? WorkInk.gold : WorkInk.gray, minimum: 0.92).frame(height: 16)

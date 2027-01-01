@@ -108,6 +108,7 @@ extension CardStateTests {
             cells.append(("No room today", face("Europe/Istanbul", "Europe/London", "2026-12-29T14:50:00", none: true)))
             cells.append(("Never together", face("Europe/Istanbul", "Pacific/Honolulu", "2026-12-29T11:05:00", live: true)))
             cells.append(("An hour comes twice, copied", face("Europe/Berlin", "America/New_York", "2026-10-25T00:30:00", copied: true)))
+            cells.append(("An hour comes twice on another day", face("Pacific/Honolulu", "America/New_York", "2026-11-01T05:30:00")))
             return cells
         }
     }

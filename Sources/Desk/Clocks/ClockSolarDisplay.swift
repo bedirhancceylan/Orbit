@@ -63,13 +63,14 @@ struct ClockSolarDisplay {
 struct ClockNextSun:Equatable {
     let rises:Bool
     let date:Date
-    /// Near the poles the Sun of yesterday can set after midnight.
+    /// The daylight around this moment while the Sun is up. Near the poles that of yesterday
+    /// can last beyond midnight, and that of tomorrow can begin before it.
+    let light:DateInterval?
     init?(_ now:Date,yesterday:DateInterval?,today:DateInterval,tomorrow:DateInterval?) {
-        if let yesterday,yesterday.start<=now,now<yesterday.end {rises=false;date=yesterday.end}
-        else if now<today.start {rises=true;date=today.start}
-        else if now<today.end {rises=false;date=today.end}
-        else if let tomorrow,now<tomorrow.start {rises=true;date=tomorrow.start}
-        else {return nil}
+        light=[yesterday,today,tomorrow].compactMap {$0}.first {$0.start<=now && now<$0.end}
+        guard let event=light?.end ?? [today.start,tomorrow?.start].compactMap({$0}).first(where:{now<$0}) else {return nil}
+        rises=light==nil
+        date=event
     }
     /// The minutes between the two times that stand on the card, so nobody finds another number.
     func minutes(from now:Date)->Int {
