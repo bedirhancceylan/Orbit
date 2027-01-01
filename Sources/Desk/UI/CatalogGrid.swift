@@ -26,8 +26,9 @@ struct CatalogGrid:View {
                             selected:entry==selection || entry.matches(desk.editing)).id(entry)
             }
         }
-        // A card that the next letter of a search still finds goes to its new place, so nobody has to look for it again.
-        .animation(CardLook.motion(.change,reduced:reduced),value:entries)
+        // A card that is still there goes to its new place, so nobody has to look for it again. While somebody types a search
+        // the cards stand at once. A letter comes faster than they could get there.
+        .animation(CatalogPage.keyed ? nil:CardLook.motion(.change,reduced:reduced),value:entries)
         .frame(width:layout.span,alignment:.leading).frame(maxWidth:.infinity,alignment:.leading)
     }
 }
