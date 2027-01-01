@@ -6,17 +6,17 @@ struct ShellStyle {
     init(_ scheme:ColorScheme) {dark=scheme == .dark}
     /// A little above the ground of a card, so that the examples stand out on it.
     var window:Color {.rgb(dark ? 0x141517:0xf5f6f8)}
-    var sidebar:Color {.rgb(dark ? CardLook.raised:0xebedf1)}
+    var sidebar:Color {.rgb(dark ? CardLook.raised:CardLook.Light.raised)}
     var panel:Color {.rgb(dark ? CardLook.track:0xffffff)}
     var input:Color {.rgb(dark ? CardLook.ground:0xffffff)}
     /// A button, the plate of a choice and a row under the pointer. One step above a panel.
-    var control:Color {.rgb(dark ? CardLook.active:0xe4e9f1)}
-    var text:Color {.rgb(dark ? CardLook.text:0x151920)}
-    var muted:Color {.rgb(dark ? CardLook.quiet:0x505969)}
-    var accent:Color {.rgb(dark ? CardLook.accent:0x096b58)}
-    var onAccent:Color {.rgb(dark ? CardLook.onAccent:0xffffff)}
-    var warning:Color {.rgb(dark ? CardLook.caution:0x904107)}
-    var danger:Color {.rgb(dark ? CardLook.critical:0xb62b24)}
+    var control:Color {.rgb(dark ? CardLook.active:CardLook.Light.track)}
+    var text:Color {.rgb(dark ? CardLook.text:CardLook.Light.text)}
+    var muted:Color {.rgb(dark ? CardLook.quiet:CardLook.Light.quiet)}
+    var accent:Color {.rgb(dark ? CardLook.accent:CardLook.Light.accent)}
+    var onAccent:Color {.rgb(dark ? CardLook.onAccent:CardLook.Light.onAccent)}
+    var warning:Color {.rgb(dark ? CardLook.caution:CardLook.Light.caution)}
+    var danger:Color {.rgb(dark ? CardLook.critical:CardLook.Light.critical)}
     var edge:Color {text.opacity(dark ? 0.10:0.11)}
     var scrim:Color {Color.rgb(dark ? 0x05070a:0x11161f).opacity(dark ? 0.54:0.32)}
     static let heading=CardLook.Role.figure.font

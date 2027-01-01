@@ -3,13 +3,13 @@ import SwiftUI
 struct GapPalette {
     let dark:Bool
     var card:Color { .rgb(dark ? CardLook.ground:0xfcfdfd) }
-    var text:Color { .rgb(dark ? CardLook.text:0x151920) }
+    var text:Color { .rgb(dark ? CardLook.text:CardLook.Light.text) }
     var sub:Color { .rgb(dark ? CardLook.quiet:0x4d5869) }
-    var ink:Color { .rgb(dark ? CardLook.accent:0x096b58) }
-    var onInk:Color { .rgb(dark ? CardLook.onAccent:0xffffff) }
+    var ink:Color { .rgb(dark ? CardLook.accent:CardLook.Light.accent) }
+    var onInk:Color { .rgb(dark ? CardLook.onAccent:CardLook.Light.onAccent) }
     var bar:Color { .rgb(dark ? CardLook.active:0xdfe4ea) }
     var ruler:Color { .rgb(dark ? CardLook.faint:0x627086) }
-    var warning:Color { .rgb(dark ? CardLook.caution:0x8e4000) }
+    var warning:Color { .rgb(dark ? CardLook.caution:CardLook.Light.caution) }
     var step:Color { .rgb(dark ? CardLook.raised:0xecf0f4) }
 }
 
