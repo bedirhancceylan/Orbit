@@ -19,6 +19,7 @@ struct WorkIntro<Slot: View>: View {
     var busy = false
     var menu: [WorkCommand] = []
     @ViewBuilder var slot: () -> Slot
+    @Environment(\.colorScheme) private var scheme
     private var hasSlot: Bool { Slot.self != EmptyView.self }
 
     var body: some View {
@@ -55,7 +56,8 @@ struct WorkIntro<Slot: View>: View {
     private func button(_ command: Command, _ color: Color?) -> some View {
         Button(action: command.perform) {
             HStack(spacing: 6) {
-                if busy, color != nil { ProgressView().controlSize(.small).environment(\.colorScheme, .light) }
+                // The plate of the main action is bright on a dark card and dark on a light one.
+                if busy, color != nil { ProgressView().controlSize(.small).environment(\.colorScheme, scheme == .light ? .dark : .light) }
                 else if let symbol = command.symbol { Image(systemName: symbol) }
                 Text(verbatim: command.title)
             }.workType(13, color == nil ? WorkInk.white : WorkInk.black)

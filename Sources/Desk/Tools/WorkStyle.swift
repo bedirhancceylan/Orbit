@@ -68,6 +68,7 @@ struct WorkButton:View {
     @State private var over=false
     @Environment(\.workStill) private var still
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
     init(_ title:String,_ color:Color?=nil,symbol:String?=nil,iconOnly:Bool=false,size:Size = .classic,
          quiet:Bool=false,plate:Color=WorkInk.plate,busy:Bool=false,automatic:Bool=false,hint:String?=nil,action:@escaping ()->Void) {
         self.title=title
@@ -95,7 +96,11 @@ struct WorkButton:View {
         let shape=CardLook.corner(size.drawn)
         Button {if !busy {action()}} label:{
             HStack(spacing:5) {
-                if busy {ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)}
+                if busy {
+                    // A coloured plate is bright on a dark card and dark on a light one.
+                    ProgressView().controlSize(size == .small ? .mini:.small).frame(width:16,height:16)
+                        .environment(\.colorScheme,(color == nil) == (scheme == .light) ? .light:.dark)
+                }
                 else if let symbol {
                     Image(systemName:symbol).font(.system(size:iconOnly ? size.symbol:13,weight:.medium))
                         .offset(x:iconOnly && symbol=="play.fill" ? 1:0)
