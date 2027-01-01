@@ -77,10 +77,10 @@ public final class TimeCards {
     public static void dispose(JComponent card) {
         if (card instanceof Card c) c.dispose();
     }
-    /** What a study card keeps for now and then. Empty for the other clocks, which show all they have. */
+    /** What a countdown keeps for now and then. Empty for the stopwatch, which shows all it has. */
     static JPopupMenu more(JComponent card){
         var menu=new JPopupMenu();
-        if(card instanceof Card c&&c.m.focus)for(int command:new int[]{Card.EDIT,Card.SKIP,Card.RESET}){
+        if(card instanceof Card c&&!c.m.watch)for(int command:c.m.focus?new int[]{Card.EDIT,Card.SKIP,Card.RESET}:new int[]{Card.EDIT,Card.RESET}){
             // Starting over stands apart, so nobody meets it by accident.
             if(command==Card.RESET)menu.addSeparator();
             menu.add(c.description(command)).addActionListener(e->c.action(command));
@@ -154,9 +154,9 @@ public final class TimeCards {
             if(!m.watch){
                 registerKeyboardAction(e->action(EDIT),KeyStroke.getKeyStroke("ENTER"),WHEN_FOCUSED);
                 registerKeyboardAction(e->action(TOPIC),KeyStroke.getKeyStroke("F2"),WHEN_FOCUSED);
+                for(String key:new String[]{"CONTEXT_MENU","shift F10"})
+                    registerKeyboardAction(e->action(MORE),KeyStroke.getKeyStroke(key),WHEN_FOCUSED);
             }
-            if(m.focus)for(String key:new String[]{"CONTEXT_MENU","shift F10"})
-                registerKeyboardAction(e->action(MORE),KeyStroke.getKeyStroke(key),WHEN_FOCUSED);
             addFocusListener(new FocusAdapter(){
                 public void focusGained(FocusEvent e){
                     if(e.getCause()==FocusEvent.Cause.TRAVERSAL_FORWARD||e.getCause()==FocusEvent.Cause.TRAVERSAL_BACKWARD)keyed=true;
@@ -245,7 +245,7 @@ public final class TimeCards {
             if(y<9||y>159||x<10||x>310)return false;
             if(onTopic(x,y))return true;
             if(Ink.active(this)&&!m.watch)return y>=104||x<=176&&y>=18;
-            return y>=111||x<=102&&y<98||x>=268&&!m.focus||!m.watch&&y>=23&&y<=76;
+            return y>=111||x<=102&&y<98||x>=268&&m.watch||!m.watch&&y>=23&&y<=76;
         }
         /** The place of the topic. Ring, time, icons and pills start outside it. */
         private boolean onTopic(int x,int y){
@@ -261,17 +261,15 @@ public final class TimeCards {
                 if(y<104)return EDIT;
                 if(x<104)return TOGGLE;
                 if(m.focus)return x<143?PRESET:x<176?PRESET+1:x<262?HISTORY:MORE;
-                if(x<136)return RESET;
-                if(x<167)return EDIT;
-                return PRESET+Math.min(4,(x-167)/27);
+                return x>=262?MORE:PRESET+Math.max(0,Math.min(4,(x-111)/29));
             }
             if (y>=111) {
                 if (m.watch) return x<109 ? LAP:x<205 ? LAPS:RESET;
                 if (m.focus) return x<83 ? PRESET:x<153 ? PRESET+1:x<249 ? HISTORY:MORE;
-                return PRESET+Math.max(0,Math.min(4,(x-13)/59));
+                int place=Math.max(0,Math.min(5,(x-13)/49));return place==5?MORE:PRESET+place;
             }
             if (x<104) return TOGGLE;
-            if (x>=268&&!m.focus) return y<54 && !m.watch ? EDIT:RESET;
+            if (x>=268&&m.watch) return RESET;
             return m.watch ? TOGGLE:EDIT;
         }
         @Override public String getToolTipText(MouseEvent e) {
@@ -389,9 +387,8 @@ public final class TimeCards {
                     label+="  ·  "+Ui.t(TimeChime.NAMES[option("sound",TimeChime.NAMES.length)]);
                 if (!m.watch) {
                     if (m.focus) topic(g,111,9,22,156,13,null);
-                    else text(g,m.topic().isEmpty()?Ui.t("Zamanlayıcı"):m.topic(),113,24,160,13,false,MUTED);
-                    if(!m.focus){icon(g,290,29,true);icon(g,290,81,false);}
-                } else icon(g,290,55,false);
+                    else text(g,m.topic().isEmpty()?Ui.t("Zamanlayıcı"):m.topic(),113,24,186,13,false,MUTED);
+                } else icon(g,290,55);
                 text(g,label,113,m.focus?86:83,160,14,false,alarm.active()?accent:MUTED);
                 if (m.focus) {
                     for(int i=0;i<4;i++) {
@@ -407,7 +404,8 @@ public final class TimeCards {
                     pill(g,111,92,Ui.t("Turlar · ")+m.laps().size(),LAPS,false);
                     pill(g,207,99,Ui.t("Sıfırla"),RESET,false);
                 } else {
-                    for (int i=0;i<5;i++) pill(g,15+i*59,55,Integer.toString(PRESETS[i]),PRESET+i,m.length()==PRESETS[i]*60000L);
+                    for (int i=0;i<5;i++) pill(g,15+i*49,45,Integer.toString(PRESETS[i]),PRESET+i,m.length()==PRESETS[i]*60000L);
+                    pill(g,260,45,"",MORE,false);dots(g,282.5,133);
                 }
             } finally {g.dispose();}
         }
@@ -439,11 +437,8 @@ public final class TimeCards {
                 text(g,"25",112,136,30,15,true,m.duration(0)==1500000?tint:WHITE);
                 text(g,"50",144,136,30,15,true,m.duration(0)==3000000?tint:WHITE);
                 text(g,Ui.t("Geçmiş"),182,136,76,14,true,WHITE);
-                g.setColor(new Color(255,255,255,pressed==MORE?90:hover==MORE?54:18));g.fillRoundRect(266,113,36,36,36,36);dots(g,284,131);
-                return;
-            }
-            icon(g,120,131,false);icon(g,151,131,true);
-            for(int i=0;i<5;i++)text(g,""+PRESETS[i],167+i*27,136,27,14,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
+            }else for(int i=0;i<5;i++)text(g,""+PRESETS[i],111+i*29,136,29,15,true,m.length()==PRESETS[i]*60000L?tint:WHITE);
+            g.setColor(new Color(255,255,255,pressed==MORE?90:hover==MORE?54:18));g.fillRoundRect(266,113,36,36,36,36);dots(g,284,131);
         }
         /** What the time is for, or the break that is running. The shape says that it can be pressed. */
         private void topic(Graphics2D g,int x,int y,int height,int most,int size,Color rest){
@@ -493,19 +488,12 @@ public final class TimeCards {
         private static void dots(Graphics2D g,double x,double y){
             g.setColor(WHITE);for(int i=-1;i<=1;i++)g.fill(new Ellipse2D.Double(x+6*i-1.9,y-1.9,3.8,3.8));
         }
-        void icon(Graphics2D g,int x,int y,boolean edit) {
-            g.setColor(new Color(255,255,255,pressed==(edit?EDIT:RESET)?90:hover==(edit?EDIT:RESET)?54:18));
+        private void icon(Graphics2D g,int x,int y) {
+            g.setColor(new Color(255,255,255,pressed==RESET?90:hover==RESET?54:18));
             g.fillOval(x-14,y-14,28,28);
             g.setColor(WHITE);g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            if (edit) {
-                for(int j=-1;j<=1;j++) {
-                    int k=j==0 ? 3:-3;
-                    g.drawLine(x-7,y+j*5,x+7,y+j*5);g.fillOval(x+k-2,y+j*5-2,4,4);
-                }
-            } else {
-                g.drawArc(x-6,y-6,12,12,85,-300);
-                g.drawPolyline(new int[]{x+2,x-1,x+2},new int[]{y-9,y-6,y-3},3);
-            }
+            g.drawArc(x-6,y-6,12,12,85,-300);
+            g.drawPolyline(new int[]{x+2,x-1,x+2},new int[]{y-9,y-6,y-3},3);
         }
         void pill(Graphics2D g,int x,int w,String title,int cmd,boolean selected) {
             Color tint=m.watch?BLUE:m.focus?MINT:CardStyle.GOLD;
