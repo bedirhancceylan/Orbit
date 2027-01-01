@@ -274,6 +274,47 @@ final class ShelfCheckTests: XCTestCase {
         XCTAssertTrue(ShelfRules(formats: ["jpg"]).accepts("jpeg"))
         XCTAssertFalse(ShelfRules(formats: ["doc"]).accepts("docx"))
     }
+    /// The same signs mean different sizes in different number formats. The field says which one it took.
+    func testATypedSizeMeansWhatTheNumberFormatSays() {
+        func read(_ text: String) -> [String] {
+            var draft = ShelfRuleDraft()
+            draft.limit = text
+            return [draft.rules?.limit.map(String.init) ?? "-", draft.understood ?? "-"]
+        }
+        let formats: [(OrbitFormat, String, String)] = [
+            (OrbitFormat(choice: .turkish), ",", "."), (OrbitFormat(choice: .english, region: Locale(identifier: "en_US")), ".", ","),
+            // The language and the numbers of a Mac can come from different places.
+            (OrbitFormat(choice: .system, languages: ["en"], region: Locale(identifier: "de_DE")), ",", "."),
+            (OrbitFormat(choice: .system, languages: ["tr"], region: Locale(identifier: "en_US")), ".", ",")
+        ]
+        for (format, decimal, group) in formats {
+            OrbitLanguage.snapshot = format
+            func text(_ sample: String) -> String { String(sample.map { $0 == "d" ? Character(decimal) : $0 == "g" ? Character(group) : $0 }) }
+            func check(_ typed: String, _ bytes: Int64, _ shown: String, line: UInt = #line) {
+                XCTAssertEqual(read(text(typed)), [String(bytes), text(shown)], text(typed), line: line)
+            }
+            check("10", 10_000_000, "= 10 MB")
+            check("10d125", 10_125_000, "= 10d125 MB")
+            check("10g125", 10_125_000_000, "= 10d125 GB")
+            check("1d024", 1_024_000, "= 1d024 MB")
+            check("1g024", 1_024_000_000, "= 1d024 GB")
+            // Either sign alone is a decimal mark before any other number of digits.
+            for sign in ["d", "g"] {
+                check("2\(sign)5", 2_500_000, "= 2d5 MB")
+                check("10\(sign)1250", 10_125_000, "= 10d125 MB")
+                check("0\(sign)125", 125_000, "= 125 KB")
+                check("1234\(sign)567", 1_234_567_000, "= 1d234567 GB".replacingOccurrences(of: "= 1d234567", with: "≈ 1d235"))
+                // Three zeros are a thousand, whoever writes them.
+                check("1\(sign)000", 1_000_000_000, "= 1 GB")
+                check("2\(sign)", 2_000_000, "= 2 MB")
+            }
+            check("1g234d5", 1_234_500_000, "≈ 1d235 GB")
+            check("1d234g5", 1_234_500_000, "≈ 1d235 GB")
+            check("1g000g000", 1_000_000_000_000, "= 1000 GB")
+            check("10 MB", 10_000_000, "= 10 MB")
+            for wrong in ["", "on", "0", "1d2d3", "1g23d4", "12g34g567", "1000001"] { XCTAssertEqual(read(text(wrong))[1], "-", text(wrong)) }
+        }
+    }
     /// Whatever somebody typed, the field shows a number that means the same size when it is saved again.
     func testAWrittenLimitReadsBackAsTheSameSize() {
         for english in [false, true] {

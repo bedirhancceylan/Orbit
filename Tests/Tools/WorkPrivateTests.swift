@@ -7,8 +7,10 @@ final class WorkPrivateTests:XCTestCase {
         defer {OrbitLanguage.snapshot=saved}
         OrbitLanguage.english=false
         XCTAssertEqual(WorkSecret.count(20),"20 karakter")
+        XCTAssertEqual(WorkSecret.label(20),"20 karakter")
         OrbitLanguage.english=true
         XCTAssertEqual(WorkSecret.count(32),"32 characters")
+        XCTAssertEqual(WorkSecret.label(32),"32 chars","The whole word was cut off on the card")
         XCTAssertEqual(WorkSecret.lengths,8...32)
     }
 

@@ -22,7 +22,10 @@ struct WorkNotice: Identifiable {
     static func undo(_ text: String, _ action: @escaping () -> Void) -> WorkNotice {
         .init(text, .plain, 6, button: orbitText("Geri al", "Undo"), action: action)
     }
+    var undoes: Bool { tone == .plain && button != nil }
     static func done(_ text: String) -> WorkNotice { .init(text, .good, 3) }
+    /// Something that goes on and will have another message or none at its end.
+    static func note(_ text: String) -> WorkNotice { .init(text, .plain, 10) }
     static func failed(_ text: String, button: String? = nil, action: @escaping () -> Void = {}) -> WorkNotice {
         .init(text, .bad, 10, button: button, action: action)
     }

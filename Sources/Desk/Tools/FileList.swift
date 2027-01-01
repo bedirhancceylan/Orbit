@@ -26,11 +26,16 @@ import UniformTypeIdentifiers
     private(set) var given = Set<String>()
     private var names = [String: String]()
     @ObservationIgnored private var click = SingleClick()
+    private let reach: FileReach
+    /// Somebody looks at the apps now, and something has started or ended since.
+    @ObservationIgnored private var looking = false
+    @ObservationIgnored private var stale = false
     private var apps: Bool { tile.kind == .apps }
 
-    init(_ tile: Tile, room: Int) {
+    init(_ tile: Tile, room: Int, reach: FileReach = .shared) {
         self.tile = tile
         self.room = room
+        self.reach = reach
         if tile.showsExample, tile.kind == .apps { running = CardSamples.running }
     }
 
@@ -127,12 +132,12 @@ import UniformTypeIdentifiers
 
     func open(_ path: String) {
         guard !tile.isPreview, !opening.contains(path), click.counts(path) else { return }
+        let app: FileReach.Check = { FileReach.exists($0) && WorkFileIndex.application(URL(fileURLWithPath: $0)) }
+        find(path, apps ? app : FileReach.exists) { [weak self] in self?.start(path) }
+    }
+    /// The disk has just answered, so nothing here has to wait for it.
+    private func start(_ path: String) {
         let url = URL(fileURLWithPath: path)
-        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path), !apps || WorkFileIndex.application(url) else {
-            lose(path)
-            return
-        }
-        found(path)
         guard apps else {
             if !NSWorkspace.shared.open(url) { fail(path) }
             return
@@ -155,13 +160,35 @@ import UniformTypeIdentifiers
     }
     func reveal(_ path: String) {
         guard !tile.isPreview else { return }
-        guard path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) else {
+        find(path, FileReach.exists) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+    }
+    /// Goes on when the file is there. The disk is asked away from the main thread, because it may not answer.
+    private func find(_ path: String, _ check: @escaping FileReach.Check, then go: @escaping () -> Void) {
+        guard path.hasPrefix("/") else {
             lose(path)
             return
         }
-        found(path)
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+        let note = WorkNotice.waiting(name(path)), before = notice?.id
+        reach.press(path, on: tile.id, check, slow: { [weak self] in
+            if let self, !undoes(since: before) { notice = note }
+        }, then: { [weak self] answer in
+            guard let self else { return }
+            if notice?.id == note.id { notice = nil }
+            // Taken off the card in the meantime.
+            guard tile.workItems.contains(path) else { return }
+            let quiet = undoes(since: before)
+            switch answer {
+            case .yes:
+                found(path)
+                go()
+            case .no where quiet: missing.insert(path)
+            case .no: lose(path)
+            case .silent: if !quiet { notice = .unreachable(name(path), app: apps) }
+            }
+        })
     }
+    /// Another entry was taken off while the disk was asked. Only this line can bring it back, so a late answer leaves it.
+    private func undoes(since press: UUID?) -> Bool { notice.map { $0.undoes && $0.id != press } ?? false }
     private func found(_ path: String) {
         missing.remove(path)
         if notice?.tone == .bad { notice = nil }
@@ -185,8 +212,21 @@ import UniformTypeIdentifiers
     /// macOS tells when an app starts or quits. Nothing asks for it on a timer.
     func look() {
         guard apps, !tile.isPreview else { return }
-        let now = Self.running(tile.workItems, open: NSWorkspace.shared.runningApplications.compactMap(\.bundleURL))
-        if now != running { running = now }
+        stale = true
+        guard !looking else { return }
+        looking = true
+        // Following the links asks the disk of every app, so it must not happen on the main thread.
+        Task {
+            while stale {
+                stale = false
+                let paths = tile.workItems, open = NSWorkspace.shared.runningApplications.compactMap(\.bundleURL)
+                let now = await withCheckedContinuation { done in
+                    DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: Self.running(paths, open: open)) }
+                }
+                if now != running { running = now }
+            }
+            looking = false
+        }
     }
     /// Safari stands in the Applications folder as a link, and macOS names the place behind it.
     nonisolated static func running(_ paths: [String], open: [URL]) -> Set<String> {
@@ -230,6 +270,17 @@ struct SingleClick {
         self.path = path
         date = now
         return !again
+    }
+}
+
+/// What a card says about a disk that takes long or does not answer.
+extension WorkNotice {
+    static func waiting(_ name: String) -> WorkNotice {
+        .note(orbitText("\(name) için diskin yanıtı bekleniyor", "Waiting for the disk with \(name)"))
+    }
+    static func unreachable(_ name: String, app: Bool = false) -> WorkNotice {
+        .failed(app ? orbitText("\(name) uygulamasına ulaşılamıyor", "\(name) can’t be reached")
+                    : orbitText("\(name) dosyasına ulaşılamıyor", "\(name) can’t be reached"))
     }
 }
 

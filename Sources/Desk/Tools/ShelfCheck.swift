@@ -78,12 +78,12 @@ struct ShelfRuleDraft: Equatable {
             rules.count = value
         }
         if let text = filled(limit) {
-            guard let value = Self.megabytes(text), (0.001...1_000_000).contains(value) else { return nil }
-            rules.limit = Int64((value * 1_000_000).rounded())
+            guard let size = Self.size(text) else { return nil }
+            rules.limit = size
         }
         return rules
     }
-    /// The size as it can be read back. 10,125 would come back as ten thousand, so it ends with a zero: 10,1250.
+    /// The size as it can be read back in every number format. 10,125 is ten thousand in some, so it ends with a zero: 10,1250.
     static func written(_ limit: Int64, format: OrbitFormat = .current) -> String {
         let whole = String(limit / 1_000_000)
         var rest = String(format: "%06d", Int(limit % 1_000_000))
@@ -92,14 +92,44 @@ struct ShelfRuleDraft: Equatable {
         // Only these digits and marks can be read, whatever the region writes.
         return whole + (format.numberLocale.decimalSeparator == "," ? "," : ".") + rest + (rest.count == 3 && whole != "0" ? "0" : "")
     }
-    /// 2,5 and 2.5 are the same size. 1.000 is a thousand, 0.125 is not.
-    private static func megabytes(_ text: String) -> Double? {
+    /// 2,5 and 2.5 are the same size. Only a mark before three digits can mean two things. The one that
+    /// the number format puts before decimals does so here too, 10,125 in Turkish and 10.125 in English.
+    /// The other one parts thousands. Nobody writes three zeros as decimals, so 1.000 and 1,000 are a thousand.
+    private static func megabytes(_ text: String, _ format: OrbitFormat) -> Double? {
         var text = text
         if text.uppercased().hasSuffix("MB") { text = String(text.dropLast(2)).trimmingCharacters(in: .whitespaces) }
-        let parts = text.split(omittingEmptySubsequences: false) { $0 == "," || $0 == "." }
-        guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
-        if parts.count == 2, parts[1].count == 3, parts[0] != "0" { return Double(parts.joined()) }
-        return Double(parts.joined(separator: "."))
+        // The decimals are still to come.
+        if let end = text.last, end == "," || end == "." { text.removeLast() }
+        let marks = text.filter { $0 == "," || $0 == "." }, parts = text.split(omittingEmptySubsequences: false) { $0 == "," || $0 == "." }
+        guard parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
+        guard let last = marks.last else { return Double(text) }
+        /// 1.234 or 1.234.567, never 0.125 or 1234.567.
+        func grouped(_ parts: ArraySlice<Substring>) -> Bool {
+            guard let first = parts.first, first.count < 4, !first.hasPrefix("0") else { return false }
+            return parts.dropFirst().allSatisfy { $0.count == 3 }
+        }
+        // Both marks: the last one stands before the decimals, 1.234,5 and 1,234.5.
+        if marks.contains(where: { $0 != last }) {
+            guard marks.filter({ $0 == last }).count == 1, grouped(parts.dropLast()) else { return nil }
+            return Double(parts.dropLast().joined() + "." + parts[parts.count - 1])
+        }
+        if marks.count > 1 { return grouped(parts[...]) ? Double(parts.joined()) : nil }
+        let decimal: Character = format.numberLocale.decimalSeparator == "," ? "," : "."
+        return grouped(parts[...]) && (last != decimal || parts[1] == "000") ? Double(parts.joined()) : Double(parts.joined(separator: "."))
+    }
+    /// The size that stands beside the field: = 10,125 MB, = 10,125 GB. Nothing while there is no size.
+    var understood: String? { Self.size(limit).map { Self.shown($0) } }
+    private static func shown(_ bytes: Int64) -> String {
+        let (unit, name): (Int64, String) = bytes < 1_000_000 ? (1_000, "KB") : bytes < 1_000_000_000 ? (1_000_000, "MB") : (1_000_000_000, "GB")
+        // Three decimals are enough to tell sizes apart. What they leave out is said.
+        let thousandths = (Double(bytes) / Double(unit) * 1_000).rounded(), exact = Int64(thousandths) * (unit / 1_000) == bytes
+        let steps: [Int64] = [1_000, 100, 10, 1], digits = steps.firstIndex { Int64(thousandths) % $0 == 0 } ?? 3
+        return (exact ? "= " : "≈ ") + OrbitFormat.current.number(thousandths / 1_000, digits: digits) + " " + name
+    }
+    /// The bytes that a typed limit stands for.
+    private static func size(_ text: String) -> Int64? {
+        guard let value = megabytes(text.trimmingCharacters(in: .whitespacesAndNewlines), .current), (0.001...1_000_000).contains(value) else { return nil }
+        return Int64((value * 1_000_000).rounded())
     }
 }
 
