@@ -194,6 +194,13 @@ struct RiverLayers: NSViewRepresentable {
             if fresh { sheet.children.append(Node(part.kind)) }
             let node = sheet.children[i]
             dress(node.layer, part, &delivery.piece)
+            // Nobody sees an empty picture move. Another light can fill it.
+            node.layer.isHidden = part.kind == .picture && part.image == nil
+            if node.layer.isHidden {
+                if !node.tracks.isEmpty { node.layer.removeAllAnimations(); node.tracks = [] }
+                if fresh { sheet.layer.addSublayer(node.layer) }
+                continue
+            }
             let moved = reel.period > 0 && abs(remainder(began - node.began, reel.period)) > 0.05
             if node.tracks != part.tracks || node.saving != saving || moved {
                 node.layer.removeAllAnimations()
@@ -230,7 +237,10 @@ struct RiverLayers: NSViewRepresentable {
                 piece.pixels += part.image.map { $0.width * $0.height } ?? 0
             }
             layer.bounds = CGRect(origin: .zero, size: part.rect.size)
-        case .reel: layer.anchorPoint = .zero
+        case .reel:
+            layer.anchorPoint = .zero
+            // The painted marks fade one by one. As a group they would need a picture of their own for every frame.
+            layer.allowsGroupOpacity = false
         case .window:
             layer.anchorPoint = .zero
             layer.masksToBounds = true
