@@ -101,7 +101,7 @@ extension ClockTile {
         if let city=ClockPlace.resolve(tile.options) {
             switch tile.kind {
             case .sun:Arriving(ready:true) {run in sun(now,city:city,run:run)}
-            case .moon:moon(now,city:city)
+            case .moon:Arriving(ready:true) {run in moon(now,city:city,run:run)}
             case .map:map(now,city:city)
             default:EmptyView()
             }
@@ -213,7 +213,7 @@ extension ClockTile {
         }.frame(height:22).accessibilityElement(children:.combine)
     }
 
-    private func moon(_ now:Date,city:ClockPlace)->some View {
+    private func moon(_ now:Date,city:ClockPlace,run:Double)->some View {
         let phase=ClockMoon(now).phase
         let lit=0.5*(1-cos(2 * .pi*phase))
         let day=city.calendar.dateInterval(of:.day,for:now) ?? DateInterval(start:now,duration:86400)
@@ -221,25 +221,24 @@ extension ClockTile {
         let amount=OrbitFormat.current.percent(lit*100,digits:1)
         return VStack(alignment:.leading,spacing:0) {
             placeMenu(city).frame(height:32)
-            HStack(spacing:18) {
-                ClockMoonDisk(fraction:phase,south:city.lat<0).frame(width:108,height:108)
+            HStack(spacing:16) {
+                ClockMoonDisk(fraction:phase,south:city.lat<0,run:run).frame(width:108,height:108)
                     .accessibilityHidden(true)
-                VStack(alignment:.leading,spacing:5) {
+                VStack(alignment:.leading,spacing:4) {
                     // Two lines: the longest names do not fit beside the Moon in one.
-                    Text(ClockMath.moonName(phase)).font(.system(size:21,weight:.bold)).foregroundStyle(C.white)
+                    Text(ClockMath.moonName(phase)).font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).foregroundStyle(C.white)
                         .lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal:false,vertical:true)
-                    Text(amount+orbitText(" aydınlık"," illuminated"))
-                        .clockType(14,C.violet,.semibold)
+                    Text(amount+orbitText(" aydınlık"," illuminated")).cardText(.label,C.gray)
                 }.frame(maxWidth:.infinity,alignment:.leading)
-            }.padding(.top,10)
+            }.padding(.top,8)
             VStack(spacing:0) {
-                skyRow(orbitText("Ay doğuşu","Moonrise"),Self.crossing(crossing.rise.map {time($0,zone:city.zone)}))
-                skyRow(orbitText("Ay batışı","Moonset"),Self.crossing(crossing.set.map {time($0,zone:city.zone)}))
-                skyRow(orbitText("Sonraki dolunay","Next full moon"),monthDay(ClockMoon.next(0.5,after:now),city))
-                skyRow(orbitText("Sonraki yeni ay","Next new moon"),monthDay(ClockMoon.next(0,after:now),city))
-            }.padding(.top,14)
+                skyRow(orbitText("Ay doğuşu","Moonrise"),Self.crossing(crossing.rise.map {time($0,zone:city.zone)})).skyPart(run,1,of:5)
+                skyRow(orbitText("Ay batışı","Moonset"),Self.crossing(crossing.set.map {time($0,zone:city.zone)})).skyPart(run,2,of:5)
+                skyRow(orbitText("Sonraki dolunay","Next full moon"),monthDay(ClockMoon.next(0.5,after:now),city)).skyPart(run,3,of:5)
+                skyRow(orbitText("Sonraki yeni ay","Next new moon"),monthDay(ClockMoon.next(0,after:now),city)).skyPart(run,4,of:5)
+            }.padding(.top,16)
             Spacer(minLength:0)
-            Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).clockType(11,C.gray,.medium)
+            Text(orbitText("Yaklaşık yerel saatler","Approximate local times")).cardText(.note,C.gray)
         }
     }
     /// About once a month the Moon skips a rise or a set. The row says so in words.
@@ -347,10 +346,23 @@ struct SunWay:View,Animatable {
     }
 }
 
-private struct ClockMoonDisk: View {
+struct ClockMoonDisk: View, Animatable {
     let fraction: Double
     let south: Bool
+    /// Where the arrival of the card stands.
+    var run = 1.0
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    /// The light comes once, from the side on which it stands today: the first half of the month grows out of the
+    /// new Moon behind it, the second half out of the one that follows.
+    nonisolated static func light(_ fraction: Double, share: Double) -> Double {
+        let dark = fraction > 0.5 ? 1.0 : 0.0
+        return dark + (fraction - dark) * share
+    }
     var body: some View {
+        let phase = Self.light(fraction, share: CardArrival.share(run))
         Canvas { context, size in
             let r = size.width / 2 - 1
             context.translateBy(x: size.width/2, y: size.height/2)
@@ -362,7 +374,7 @@ private struct ClockMoonDisk: View {
             lit.addArc(center: .zero, radius: r, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
             for n in 0...60 {
                 let a = Double(n) * .pi / 60
-                lit.addLine(to: CGPoint(x: r * sin(a) * cos(fraction * 2 * .pi), y: r*cos(a)))
+                lit.addLine(to: CGPoint(x: r * sin(a) * cos(phase * 2 * .pi), y: r*cos(a)))
             }
             lit.closeSubpath()
             context.fill(lit, with: .linearGradient(Gradient(colors: [.white, Color(red:0.82,green:0.8,blue:0.68)]),
@@ -373,7 +385,7 @@ private struct ClockMoonDisk: View {
                 let radius = Double(i%6+1) * 1.5
                 context.fill(Path(ellipseIn: CGRect(x:x-radius,y:y-radius,width: 2*radius,height:2*radius)),with: .color(.gray.opacity(0.14)))
             }
-        }.shadow(color: .white.opacity(0.18),radius: 8)
+        }
     }
 }
 
