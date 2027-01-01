@@ -274,8 +274,8 @@ struct PersonalPlayer: View {
                 notice(issue.title,issue.reason(source))
                 HStack {
                     sourceMenu.padding(.leading,-DeckSource.room)
-                    Spacer(minLength:CardLook.steps[2])
-                    Button(issue.remedy(source)){player.resolve()}.buttonStyle(DeckAction()).disabled(player.pending)
+                    Spacer(minLength:12)
+                    Button(issue.remedy(source)){player.resolve()}.buttonStyle(PlateButton(main:true)).disabled(player.pending)
                 }.frame(width:WidgetSize.width-2*CardLook.inset,height:28).position(x:WidgetSize.width/2,y:134)
             } else {
                 notice(tile.musicSource==nil ? orbitText("Oynatıcı seç","Choose player"):orbitText("Bağlanıyor…","Connecting…"),"Music · Spotify")
@@ -340,14 +340,6 @@ private struct DeckSource:View {
     }
 }
 
-/// The one step that brings a player back.
-private struct DeckAction:ButtonStyle {
-    func makeBody(configuration:Configuration)->some View {
-        configuration.label.cardText(.label,InkColor.hex(CardLook.onAccent)).padding(.horizontal,12).frame(height:28)
-            .background(InkColor.hex(CardLook.accent),in:RoundedRectangle(cornerRadius:9,style:.continuous))
-            .modifier(DeckTouch(pressed:configuration.isPressed))
-    }
-}
 private struct TransportPress:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label.modifier(DeckTouch(pressed:configuration.isPressed,plate:12))

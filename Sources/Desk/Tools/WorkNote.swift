@@ -81,7 +81,7 @@ struct WorkNote: View {
                 .animation(NSApp?.currentEvent?.type == .keyDown ? nil : CardLook.travel(reduced: still), value: index)
                 .animation(CardLook.motion(.press, reduced: still), value: over)
         }
-        .buttonStyle(ClockPressure()).onHover { over = $0 }.help(title)
+        .buttonStyle(CardPress(dims: true)).onHover { over = $0 }.help(title)
         .accessibilityLabel(orbitText("Sonraki not, ", "Next note, ") + title)
         .accessibilityValue("\(index + 1) / \(values.count)")
         .accessibilityAdjustableAction { show(WorkPager.turned(index, by: $0 == .decrement ? -1 : 1, of: values.count)) }

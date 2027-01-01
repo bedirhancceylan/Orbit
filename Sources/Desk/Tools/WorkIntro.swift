@@ -74,7 +74,7 @@ struct WorkIntro<Slot: View>: View {
             }.workType(13, color == nil ? WorkInk.white : WorkInk.black)
                 .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
                 .workPlate(color ?? WorkInk.plate).contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).accessibilityLabel(command.title)
+        }.buttonStyle(CardPress(dims: true)).accessibilityLabel(command.title)
     }
     @ViewBuilder private var picture: some View {
         switch art {

@@ -14,7 +14,7 @@ extension CardStateTests {
         }
     }
     @MainActor private func card(light: Bool = false, _ content: some View) -> AnyView {
-        AnyView(content.buttonStyle(ClockPressure()).padding(16).background(light ? Color(white: 0.98) : Color.rgb(0x090B10))
+        AnyView(content.buttonStyle(CardPress(dims: true)).padding(16).background(light ? Color(white: 0.98) : Color.rgb(0x090B10))
             .environment(\.colorScheme, light ? .light : .dark))
     }
 

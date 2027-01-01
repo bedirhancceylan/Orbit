@@ -219,7 +219,7 @@ extension ClockTile {
                         let fastest=best != worst && laps.splits[i]==best
                         let slowest=best != worst && laps.splits[i]==worst
                         LapRow(number:i+1,split:durationText(laps.splits[i]),total:durationText(laps.totals[i]),fastest:fastest,slowest:slowest)
-                            .modifier(WaveIn(run:arrival,index:count-1-i,count:min(count,4)))
+                            .arrives(arrival,count-1-i,of:min(count,4))
                             // A new lap comes from above and pushes the others down.
                             .transition(.asymmetric(insertion:.offset(y:-20).combined(with:.opacity),removal:.opacity))
                     }
@@ -575,54 +575,6 @@ private struct PhaseRing:View,Animatable {
     }
 }
 
-struct ClockArc:View {
-    let fraction:Double
-    let solar:Bool
-    /// The Sun stands on the arc only while it is up.
-    var marked=true
-    var body:some View {
-        Canvas {ctx,size in
-            let amount=min(1,max(0,fraction))
-            let inset:CGFloat=solar ? 15:8
-            let w=max(0,size.width-inset*2),h=max(0,size.height-inset*2)
-            let base=size.height-inset
-            func point(_ p:Double)->CGPoint {
-                CGPoint(x:inset+w*p,y:base-h*sin(p*Double.pi))
-            }
-            func path(_ progress:Double)->Path {
-                var p=Path()
-                p.move(to:point(0))
-                for n in 1...180 {p.addLine(to:point(Double(n)/180*progress))}
-                return p
-            }
-            let colors=solar ? [ClockInk.gold,ClockInk.ember]:[ClockInk.ice,ClockInk.violet]
-            let gradient=Gradient(colors:colors)
-            if solar {
-                var shade=path(1)
-                shade.closeSubpath()
-                let light=Gradient(colors:[ClockInk.gold.opacity(0.17),ClockInk.gold.opacity(0)])
-                ctx.fill(shade,with:.linearGradient(light,startPoint:point(0.5),endPoint:CGPoint(x:size.width/2,y:base)))
-            }
-            let stroke=StrokeStyle(lineWidth:solar ? 3.5:4.5,lineCap:.round)
-            ctx.stroke(path(1),with:.color(ClockInk.track),style:stroke)
-            if amount>0 {
-                ctx.stroke(path(amount),with:.linearGradient(gradient,startPoint:point(0),endPoint:point(1)),style:stroke)
-            }
-            guard marked else {return}
-            let cursor=point(amount)
-            let r:CGFloat=solar ? 7.5:5.5
-            let disc=Path(ellipseIn:CGRect(x:cursor.x-r,y:cursor.y-r,width:r*2,height:r*2))
-            if solar {
-                let halo=Path(ellipseIn:CGRect(x:cursor.x-15,y:cursor.y-15,width:30,height:30))
-                let glow=Gradient(colors:[ClockInk.gold.opacity(0.54),.clear])
-                ctx.fill(halo,with:.radialGradient(glow,center:cursor,startRadius:2,endRadius:15))
-            }
-            ctx.stroke(disc,with:.color(ClockInk.black),lineWidth:3)
-            ctx.fill(disc,with:.color(solar ? ClockInk.gold:ClockInk.white))
-        }.accessibilityHidden(true)
-    }
-}
-
 /// The marks of a minute. Another one lights up with every second, so it is painted once in
 /// a second. Only the hand over it moves in between.
 private struct StopwatchTicks:View,Equatable {
@@ -735,18 +687,6 @@ private struct LapRow:View {
             Text(split).cardText(.title,fastest ? ClockInk.mint:ClockInk.white)
             Text(total).cardText(.label,ClockInk.gray).frame(width:98,alignment:.trailing)
         }.frame(height:20)
-    }
-}
-
-/// One part of a group that arrives as a wave.
-private struct WaveIn:ViewModifier,Animatable {
-    var run:Double
-    let index:Int
-    let count:Int
-    var animatableData:Double {get{run} set{run=newValue}}
-    func body(content:Content)->some View {
-        let share=CardArrival.share(run,index,of:count)
-        content.opacity(share).offset(y:8*(1-share))
     }
 }
 

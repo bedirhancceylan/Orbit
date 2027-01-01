@@ -54,6 +54,28 @@ struct Arriving<Content: View>: View {
     }
 }
 
+/// One part of a card that comes with the wave: it appears and rises a little. The lead is the first part.
+private struct PartArrival: ViewModifier, Animatable {
+    var run: Double
+    let index: Int
+    let count: Int
+    var animatableData: Double {
+        get { run }
+        set { run = newValue }
+    }
+    func body(content: Content) -> some View {
+        let share = CardArrival.share(run, index, of: count)
+        content.opacity(share).offset(y: 8 * (1 - share))
+    }
+}
+
+extension View {
+    /// `run` is the one of `Arriving`, so examples and pictures show the end.
+    func arrives(_ run: Double, _ index: Int, of count: Int) -> some View {
+        modifier(PartArrival(run: run, index: index, count: count))
+    }
+}
+
 /// The number of a card with its quiet unit on the same line. It counts up while the card arrives. Later only the digits
 /// that differ roll on, up for more and down for less.
 struct CardNumber: View, Animatable {
@@ -108,10 +130,14 @@ struct CardNumber: View, Animatable {
 
 /// Answers a press at once.
 struct CardPress: ButtonStyle {
+    /// Dims what cannot be pressed now.
+    var dims = false
+    @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1).opacity(configuration.isPressed && reduced ? 0.74 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
+            .opacity(dims && !enabled ? 0.42 : configuration.isPressed && reduced ? 0.74 : 1)
             .animation(CardLook.motion(.press, reduced: reduced), value: configuration.isPressed)
     }
 }

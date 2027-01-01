@@ -157,7 +157,7 @@ struct TypefacePanel: View {
                 .foregroundStyle(WorkInk.white).frame(width: 54, height: 40).background(WorkInk.plate, in: shape)
                 .overlay { shape.strokeBorder(WorkInk.ice, lineWidth: 2).opacity(selected ? 1 : 0) }.contentShape(shape)
         }
-        .buttonStyle(ClockPressure()).focusable(false)
+        .buttonStyle(CardPress(dims: true)).focusable(false)
         .help(ClockTypeChoice.title(index)).accessibilityLabel(ClockTypeChoice.title(index)).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

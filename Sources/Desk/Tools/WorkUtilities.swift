@@ -130,7 +130,7 @@ struct WorkClipboard:View {
             }.padding(.vertical,8).frame(minHeight:38)
                 .overlay(alignment:.bottom) {if item != history.items.last {Rectangle().fill(WorkInk.track).frame(height:1)}}
                 .contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).privacySensitive()
+        }.buttonStyle(CardPress(dims: true)).privacySensitive()
             .help(orbitText("Kopyala · \(length) karakter","Copy · \(length) "+(length==1 ? "character":"characters")))
             .accessibilityHint(orbitText("Kopyalar","Copies it")).accessibilityValue(done ? WorkSecret.copyTitle(true):"")
     }

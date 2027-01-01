@@ -104,9 +104,9 @@ private struct WorkCompareResult: View {
     var body: some View {
         Arriving(ready: true) { run in
             VStack(alignment: .leading, spacing: 0) {
-                answer.workPart(run, 0, of: 3)
-                list.frame(width: 288, height: 184).padding(.top, 10).workPart(run, 1, of: 3)
-                steps.workPart(run, 2, of: 3)
+                answer.arrives(run, 0, of: 3)
+                list.frame(width: 288, height: 184).padding(.top, 10).arrives(run, 1, of: 3)
+                steps.arrives(run, 2, of: 3)
             }
         }
     }
@@ -223,7 +223,7 @@ private struct WorkFoldRow: View {
         Button(action: open) {
             Text(WorkDiffResult.fold(count)).workType(12, over ? WorkInk.white : WorkInk.gray).monospacedDigit()
                 .frame(maxWidth: .infinity).frame(height: 22).contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).onHover { over = $0 }.accessibilityHint(orbitText("Bu satırları gösterir", "Shows these lines"))
+        }.buttonStyle(CardPress(dims: true)).onHover { over = $0 }.accessibilityHint(orbitText("Bu satırları gösterir", "Shows these lines"))
     }
 }
 

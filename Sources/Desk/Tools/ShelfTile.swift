@@ -307,7 +307,7 @@ private struct ShelfSlot: View {
             .font(.system(size: 12, weight: .medium)).truncationMode(.middle).multilineTextAlignment(.center)
             .frame(width: ShelfBoards.slot.width - 8, height: 31, alignment: .top).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
+        .buttonStyle(CardPress(dims: true)).focused($focused).focusEffectDisabled()
         .onDeleteCommand { list.remove(path) }
         .help(problem == nil ? workPath(path) : workPath(path) + "\n" + result).accessibilityLabel(caption.spoken)
         .accessibilityValue(result)

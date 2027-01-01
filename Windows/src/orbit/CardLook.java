@@ -13,8 +13,6 @@ final class CardLook {
     static final int INSET=20;
     /** What is left between the insets of a card. */
     static final int ROOM=WidgetSize.WIDTH-2*INSET;
-    /** Steps between the parts of a card. Inside a group the smaller ones, between two groups the larger ones. */
-    static final int[] STEPS={4,8,12,16,20,24};
 
     /** One neutral ramp, three roles of text, one accent. Amber and red only mean something: too hot, late, failed. */
     static final Color GROUND=new Color(0x0c0d0f),RAISED=new Color(0x1a1b1e),ACTIVE=new Color(0x2c2e32),TRACK=new Color(0x1f2124),

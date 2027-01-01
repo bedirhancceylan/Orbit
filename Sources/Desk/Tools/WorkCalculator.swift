@@ -65,7 +65,7 @@ struct WorkCalculator:View {
                 }.padding(CardLook.inset-WidgetSize.inset)
                     .background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
             }
-        }.buttonStyle(ClockPressure()).takesKeys(!example)
+        }.buttonStyle(CardPress(dims: true)).takesKeys(!example)
             .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;copied=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
             .task(id:copied) {

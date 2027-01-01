@@ -331,7 +331,7 @@ struct WorkImages:View {
         let possible=(1...max(1,pages)).contains(target)
         return Button {if possible,!busy {page=target}} label:{
             Image(systemName:symbol).font(.system(size:12,weight:.semibold)).foregroundStyle(WorkInk.white).frame(width:26,height:24).contentShape(Rectangle())
-        }.buttonStyle(ClockPressure()).keyboardRest(busy || !possible).accessibilityLabel(title).help(title)
+        }.buttonStyle(CardPress(dims: true)).keyboardRest(busy || !possible).accessibilityLabel(title).help(title)
     }
     @ViewBuilder private var next:some View {
         if let text=result?.text,!text.isEmpty {

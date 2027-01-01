@@ -142,17 +142,17 @@ struct WorkConverter:View {
             VStack(spacing:0) {
                 title
                 source(plate,room).modifier(WorkTurn(turns:turns,goal:turns,way:Self.way))
-                    .workPart(run,0,of:4).padding(.top,12)
+                    .arrives(run,0,of:4).padding(.top,12)
                 HStack(spacing:4) {
                     line
                     turn(output != nil)
                     line
-                }.workPart(run,1,of:4).padding(.top,6)
+                }.arrives(run,1,of:4).padding(.top,6)
                 result(output,plate,room).modifier(WorkTurn(turns:turns,goal:turns,way:-Self.way))
-                    .workPart(run,2,of:4).padding(.top,4)
+                    .arrives(run,2,of:4).padding(.top,4)
                 Text(verbatim:Self.sentence(sourceText,from,output,to)).font(CardLook.Role.label.font).foregroundStyle(WorkInk.gray)
                     .monospacedDigit().lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth:.infinity,alignment:.leading)
-                    .workPart(run,3,of:4).padding(.top,12)
+                    .arrives(run,3,of:4).padding(.top,12)
                 Spacer(minLength:0)
                 HStack {
                     Spacer(minLength:0)

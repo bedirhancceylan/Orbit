@@ -79,22 +79,6 @@ enum RowKeys {
     }
 }
 
-/// One row of a list that comes as a wave, with the first one in the lead.
-struct RowWave: ViewModifier, Animatable {
-    /// Where the arrival of the card stands.
-    var run: Double
-    let index: Int
-    let count: Int
-    var animatableData: Double {
-        get { run }
-        set { run = newValue }
-    }
-    func body(content: Content) -> some View {
-        let share = CardArrival.share(run, index, of: count)
-        content.opacity(share).offset(y: 8 * (1 - share))
-    }
-}
-
 struct SensorStorage: View {
     let data: MeterReadings
     let compact: Bool
@@ -186,7 +170,7 @@ struct SensorStorage: View {
                         if single { lead(row.1, run) } else { line(row.1, run) }
                     }.contentShape(Rectangle())
                 }.disabled(MountedVolume(row.1) == nil).accessibilityLabel(row.1.spoken)
-                    .modifier(RowWave(run: run, index: index, count: rows.count))
+                    .arrives(run, index, of: rows.count)
                     .transition(.offset(x: PagePassage.room).combined(with: .opacity))
             }
         }.animation(CardLook.travel(reduced: reduced), value: keys)
@@ -426,7 +410,7 @@ struct SensorDevices: View {
         let shown = Array(Array(zip(keys, all))[first..<last])
         return VStack(spacing: compact ? (count > 1 ? 13 : 21) : 8) {
             ForEach(Array(shown.enumerated()), id: \.element.0) { index, row in
-                line(row.1).modifier(RowWave(run: run, index: index, count: shown.count))
+                line(row.1).arrives(run, index, of: shown.count)
                     .transition(.offset(x: PagePassage.room).combined(with: .opacity))
             }
         }.animation(CardLook.travel(reduced: reduced), value: keys)
@@ -534,9 +518,9 @@ struct SensorPrivacyFace: View {
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
                     // Green and orange are the lights that macOS itself shows for the two.
-                    indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint).modifier(RowWave(run: run, index: 0, count: 2))
+                    indicator(.camera, orbitText("Kamera", "Camera"), "video", privacy.camera, p.mint).arrives(run, 0, of: 2)
                     Rectangle().fill(p.plate).frame(width: 1, height: 88)
-                    indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm).modifier(RowWave(run: run, index: 1, count: 2))
+                    indicator(.microphone, orbitText("Mikrofon", "Microphone"), "mic", privacy.microphone, p.warm).arrives(run, 1, of: 2)
                 }
             }
         // The card already leaves 16 points around its content.

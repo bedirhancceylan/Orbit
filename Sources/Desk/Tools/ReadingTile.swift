@@ -149,7 +149,7 @@ struct ReadingTile: View {
                     .font(CardLook.Role.figure.font).tracking(CardLook.Role.figure.tracking).lineLimit(2).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
             }
-            .buttonStyle(ClockPressure()).disabled(entry.url == nil).frame(height: 70).help(entry.address)
+            .buttonStyle(CardPress(dims: true)).disabled(entry.url == nil).frame(height: 70).help(entry.address)
             .accessibilityLabel([entry.headline, entry.detail].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityValue(entry.address)
             .accessibilityHint(orbitText("Tarayıcıda açar", "Opens in the browser"))
         }
@@ -294,7 +294,7 @@ private struct ReadingAction: View {
                 .frame(maxWidth: .infinity).frame(height: WidgetSize.buttonHeight)
                 .background(main ? WorkInk.ice : WorkInk.white.opacity(over ? 0.16 : 0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous)).contentShape(Rectangle())
                 .animation(CardLook.motion(.press, reduced: still), value: over)
-        }.buttonStyle(ClockPressure()).onHover { over = $0 }.help(hint).accessibilityLabel(title)
+        }.buttonStyle(CardPress(dims: true)).onHover { over = $0 }.help(hint).accessibilityLabel(title)
     }
 }
 
@@ -330,7 +330,7 @@ private struct ReadingRow: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).disabled(entry.url == nil).focused(focus, equals: entry.id).focusEffectDisabled().onDeleteCommand { read(true) }
+        .buttonStyle(CardPress(dims: true)).disabled(entry.url == nil).focused(focus, equals: entry.id).focusEffectDisabled().onDeleteCommand { read(true) }
         .accessibilityLabel([entry.headline, entry.detail].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityHint(orbitText("Tarayıcıda açar", "Opens in the browser"))
         .overlay(alignment: .trailing) { check }
@@ -352,7 +352,7 @@ private struct ReadingRow: View {
     private var check: some View {
         let title = orbitText("Okundu", "Mark as read")
         return Button { read(checking) } label: { Color.clear.frame(width: 28, height: 28).contentShape(Circle()) }
-            .buttonStyle(ClockPressure()).focused($checking).focusEffectDisabled()
+            .buttonStyle(CardPress(dims: true)).focused($checking).focusEffectDisabled()
             .overlay {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(WorkInk.white)
                     .frame(width: 24, height: 24).background(WorkInk.plate, in: Circle())
