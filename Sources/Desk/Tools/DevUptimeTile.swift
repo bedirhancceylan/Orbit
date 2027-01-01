@@ -94,6 +94,7 @@ private struct SiteInterval: View {
     @Binding var period: Int
     @State private var over = false
     @FocusState private var focused: Bool
+    @State private var ring = false
     private let size = CGSize(width: 78, height: WidgetSize.buttonHeight)
 
     var body: some View {
@@ -103,14 +104,14 @@ private struct SiteInterval: View {
             }
         } label: { Color.clear.frame(width: size.width, height: size.height).contentShape(Rectangle()) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: size.width, height: size.height)
-            .focused($focused)
+            .focused($focused).keyboardMark($ring, focused: focused)
             .overlay {
                 HStack(spacing: 5) {
                     Text(OrbitFormat.current.minutes(period))
                     Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
                 }.workType(13, WorkInk.white, .semibold).frame(width: size.width, height: size.height)
                     .background(over ? WorkInk.track : WorkInk.plate, in: Capsule())
-                    .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0) }
+                    .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             .widgetInput().onHover { over = $0 }

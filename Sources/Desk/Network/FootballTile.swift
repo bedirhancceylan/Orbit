@@ -343,6 +343,7 @@ private struct FootballRow: View {
     let choose: () -> Void
     @State private var over = false
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     var body: some View {
         Button(action: choose) {
@@ -357,11 +358,11 @@ private struct FootballRow: View {
                 FootballName(name: match.away, short: match.awayShort, size: 13).frame(width: 90, alignment: .trailing)
             }.padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled()
+        .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().keyboardMark($ring, focused: focused)
         .accessibilityLabel(FootballWords.spoken(match, phase, clock: clock)).accessibilityAddTraits(selected ? .isSelected : [])
         .background { if selected { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(WorkInk.ice.opacity(0.12)) } }
         .workHover($over, inset: 0)
-        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0).allowsHitTesting(false) }
+        .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0).allowsHitTesting(false) }
         .help(FootballWords.help(match, clock: clock))
     }
 }

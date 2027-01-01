@@ -12,6 +12,7 @@ struct MarketFace: View {
     /// The sample under the pointer or chosen with the arrow keys.
     @State private var chosen: Int?
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     init(tile: Tile, data: Reading, code: String, session: SourceSession, chosen: Int? = nil, open: @escaping () -> Void, refresh: @escaping () -> Void) {
         self.tile = tile
@@ -106,7 +107,7 @@ struct MarketFace: View {
 
     private func chart(_ plot: MarketPlot) -> some View {
         MarketDrawing(plot: plot, tint: tile.tint, chosen: chosen)
-            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-3).opacity(focused ? 1 : 0).allowsHitTesting(false) }
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).padding(-3).opacity(ring ? 1 : 0).allowsHitTesting(false) }
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 switch phase {
@@ -114,13 +115,15 @@ struct MarketFace: View {
                 case .ended: chosen = nil
                 }
             }
-            .focusable(!tile.isPreview).focusEffectDisabled().focused($focused)
+            .focusable(!tile.isPreview).focusEffectDisabled().focused($focused).keyboardMark($ring, focused: focused)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .escape]) { press in
                 guard press.key != .escape else {
                     guard chosen != nil else { return .ignored }
                     chosen = nil
                     return .handled
                 }
+                // The keyboard is used now, also when a click brought the focus.
+                ring = true
                 chosen = plot.step(chosen, press.key == .leftArrow ? -1 : 1)
                 return .handled
             }

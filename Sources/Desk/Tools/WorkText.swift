@@ -77,12 +77,13 @@ struct WorkTextArea: View {
     /// Escape leaves the field. This happens in addition.
     var leave: () -> Void = {}
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if titled { Text(verbatim: label).workType(12, WorkInk.gray, .semibold).padding(.leading, 4).accessibilityHidden(true) }
             TextEditor(text: $text).scrollContentBackground(.hidden).font(font).foregroundStyle(WorkInk.white)
-                .focused($focused).widgetInput().textEntry()
+                .focused($focused).keyboardMark($ring, focused: focused).widgetInput().textEntry()
                 .onExitCommand { focused = false; leave() }
                 .accessibilityLabel(label).accessibilityHint(prompt)
                 .overlay(alignment: .topLeading) {
@@ -94,7 +95,7 @@ struct WorkTextArea: View {
                 }
         }
         .padding(8).background(WorkInk.plate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0).allowsHitTesting(false) }
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0).allowsHitTesting(false) }
         .onAppear { if opens { focused = true } }
     }
 }
