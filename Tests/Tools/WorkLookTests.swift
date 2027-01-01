@@ -32,4 +32,7 @@ final class WorkLookTests: XCTestCase {
     @MainActor func testThePasswordKeepsItsDistanceToTheEdge() throws {
         try inBothLanguages { try check(WorkSecret(example: true), "password " + $0, .wide) }
     }
+    @MainActor func testThePhotosKeepTheirDistanceToTheEdge() throws {
+        try inBothLanguages { try check(WorkPhotos(tile: Tile(Record(kind: .photos), preview: true, example: true)), "photos " + $0, .square) }
+    }
 }
