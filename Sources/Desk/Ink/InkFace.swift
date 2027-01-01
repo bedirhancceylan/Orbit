@@ -218,7 +218,7 @@ private struct InkMeter:View {
             } else {
                 VStack(alignment:.leading,spacing:6) {
                     Text(design == .battery ? orbitText("Pil","Battery"):orbitText("İşlemci","CPU")).cardText(.label)
-                    Text(SystemText.wait).cardText(.title).frame(height:44)
+                    Text(SystemText.wait).cardText(.title).frame(height:44).lateSign()
                 }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).background(InkColor.hex(CardLook.ground))
             }
         }.onChange(of:visible,initial:true){_,enabled in
@@ -294,6 +294,7 @@ private struct InkMusic:View {
     @ObservedObject var player:PersonalMusicSession
     let visible:Bool
     @State private var client=UUID()
+    @Environment(\.accessibilityReduceMotion) private var reduced
     private var track:PersonalMusicTrack? {
         guard let track=player.track,player.issue==nil,tile.musicSource==track.identity.source else{return nil}
         return track
@@ -326,7 +327,9 @@ private struct InkMusic:View {
                 InkSurface(state:.empty(.music,none ? orbitText("Oynatıcı seçilmedi","No player selected"):orbitText("Bağlanıyor…","Connecting…"),
                                         action:none ? orbitText("Oynatıcı seç","Choose a player"):nil)){_ in tile.desktop?.show(tile)}
             }
-        }.onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
+        // Both sides paint their own ground. Without one behind them the desktop shines through half way.
+        }.background(InkColor.black).animation(CardLook.motion(.change,reduced:reduced),value:track == nil)
+        .onChange(of:visible,initial:true){_,shown in player.display(client,visible:shown)}
         .onChange(of:tile.musicSource){_,_ in player.display(client,visible:visible)}
         .onDisappear {player.display(client,visible:false)}
     }

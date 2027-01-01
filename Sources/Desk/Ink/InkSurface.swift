@@ -131,8 +131,14 @@ struct InkSurface: View {
     @Environment(\.inkShowcaseActive) private var active
     @Environment(\.inkLiveTransitions) private var transitions
     @Environment(\.inkResting) private var resting
+    @Environment(\.cardIsLive) private var live
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var revealed=Set<Int>()
     @State private var hoveredQuota:Int?
+    private var blank:Bool {
+        if case .empty=state {return true}
+        return false
+    }
     private var showRecordLayer:Bool {
         if case .music=state {return transitions}
         return false
@@ -248,7 +254,9 @@ struct InkSurface: View {
             case let .empty(kind,message,option):
                 VStack(alignment:.leading,spacing:4) {
                     Text(kind.name).cardText(.title)
+                    // A word of waiting ends with three dots. Data that comes soon is there before it.
                     Text(message).font(CardLook.Role.label.font).foregroundStyle(C.gray).lineLimit(3).minimumScaleFactor(0.85)
+                        .lateSign(message.hasSuffix("…"))
                     Spacer(minLength:0)
                     if let option {
                         Button {action(.configure)} label:{
@@ -259,6 +267,8 @@ struct InkSurface: View {
                 }.cardInset().frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
             }
         }.foregroundStyle(C.white).buttonStyle(.plain).frame(width:320,height:168)
+            // The first data and the words that stood there fade into each other.
+            .animation(CardLook.motion(.change,reduced:reduced || !live),value:blank)
             .clipShape(RoundedRectangle(cornerRadius:36,style:.continuous))
     }
     @ViewBuilder private func timer(_ left:Double,_ running:Bool,_ caption:String,_ study:Bool,_ rest:Bool,_ canSet:Bool)->some View {
