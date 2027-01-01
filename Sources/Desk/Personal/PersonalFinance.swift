@@ -271,6 +271,7 @@ private struct MoneyBase: View {
     let choose: (String) -> Void
     @State private var over = false
     @FocusState private var focused: Bool
+    @State private var ring = false
 
     var body: some View {
         if fixed { picture.accessibilityElement(children: .ignore).accessibilityLabel("1 " + code) } else {
@@ -280,7 +281,7 @@ private struct MoneyBase: View {
                 })
             } label: { Color.clear.frame(width: 72, height: 104).contentShape(Rectangle()) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 72, height: 104)
-                .focused($focused)
+                .focused($focused).keyboardMark($ring, focused: focused)
                 .overlay { picture.allowsHitTesting(false).accessibilityHidden(true) }
                 .widgetInput().onHover { over = $0 }
                 .accessibilityLabel(orbitText("Baz para", "Base currency")).accessibilityValue(code + ", " + MoneyPair.name(code))
@@ -295,7 +296,7 @@ private struct MoneyBase: View {
                 if !fixed { Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(WorkInk.gray) }
             }
             .frame(width: 72, height: 24).background(over ? WorkInk.track : .clear, in: Capsule())
-            .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(focused ? 1 : 0) }
+            .overlay { Capsule().strokeBorder(WorkInk.ice, lineWidth: 2).opacity(ring ? 1 : 0) }
         }.padding(.top, 4).frame(width: 72, height: 104, alignment: .top)
     }
 }

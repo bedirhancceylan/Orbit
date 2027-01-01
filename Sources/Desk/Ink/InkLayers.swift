@@ -11,7 +11,7 @@ struct InkLayers:NSViewRepresentable {
     static func dismantleNSView(_ view:InkLayerHost,coordinator:()){view.clear()}
 }
 
-@MainActor final class InkLayerHost:NSView {
+@MainActor final class InkLayerHost:LayerStage {
     private let scene=CALayer()
     /// The run that the hand or the flower shows. `lead` is the distance of the two clocks.
     private var timer:(end:Date,lead:Double,progress:Double)?
@@ -24,12 +24,9 @@ struct InkLayers:NSViewRepresentable {
         cache.totalCostLimit=32*1024*1024
         return cache
     }()
-    override var isFlipped:Bool {true}
     override var isOpaque:Bool {false}
-    override func hitTest(_ point:NSPoint)->NSView? {nil}
     override init(frame:NSRect) {
         super.init(frame:frame)
-        wantsLayer=true
         layer?.isOpaque=false
         scene.bounds=CGRect(x:0,y:0,width:320,height:168)
         scene.anchorPoint = .zero
@@ -44,6 +41,8 @@ struct InkLayers:NSViewRepresentable {
         scene.setAffineTransform(CGAffineTransform(scaleX:bounds.width/320,y:bounds.height/168))
         CATransaction.commit()
     }
+    /// The next second of the counter starts its motion in the new pace.
+    override func changePace() {timer=nil}
     func clear(){
         timer=nil
         signature=""

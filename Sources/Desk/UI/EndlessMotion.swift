@@ -62,9 +62,15 @@ class LayerStage: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        // The Mac may tell it on any thread.
+        NotificationCenter.default.addObserver(self, selector: #selector(powerChanged), name: .NSProcessInfoPowerStateDidChange, object: nil)
     }
     required init?(coder: NSCoder) { fatalError() }
+    @objc nonisolated private func powerChanged() { DispatchQueue.main.async { [weak self] in self?.changePace() } }
     func compose() {}
+    /// Low Power Mode began or ended. A motion keeps the frames that it was started with, so
+    /// it has to be played again.
+    func changePace() { rebuild() }
     /// Pixels for one point of a layer.
     var density: CGFloat { window?.backingScaleFactor ?? 2 }
     /// Rebuilds without the implicit fades of new layers.

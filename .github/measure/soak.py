@@ -29,9 +29,11 @@ def run(*words, check=False):
     return subprocess.run(words, capture_output=True, text=True, check=check).stdout
 
 
-def seed(count, hidden=False):
+def seed(count, hidden=False, only=None):
     now, items = time.time() - EPOCH, []
     for n, (kind, panel, options) in enumerate(CARDS[:count]):
+        if only is not None and n != only:
+            continue
         timer = {"minutes": 25, "activeMinutes": 25, "tone": "Sessiz", "length": "Bir kez", "phase": {"ready": {}}}
         if n == 6:  # One plain counter runs through every measurement.
             timer.update(minutes=90, activeMinutes=90, runID="0A3F3C11-5B0E-4C55-9A43-0D6B4C1C0001", phase={"running": {"until": now + 5000}})
@@ -90,10 +92,10 @@ def watch(name, length, work=None):
     run("screencapture", "-x", os.path.join(out, re.sub(r"\W+", "-", name) + ".png"))
 
 
-def restart(count, hidden=False, warm=22):
+def restart(count, hidden=False, warm=22, only=None):
     run("pkill", "-x", "Orbit")
     time.sleep(2)
-    seed(count, hidden)
+    seed(count, hidden, only)
     run("open", APP)
     time.sleep(warm)
     if not pid("Orbit"):
@@ -127,24 +129,7 @@ run("defaults", "write", "local.kiyi.desktop", "Orbit.Active.Declined", "-bool",
 print(run("sw_vers").replace("\n", " "), run("sysctl", "-n", "machdep.cpu.brand_string").strip(), run("sysctl", "-n", "hw.ncpu").strip(), "cores", tag)
 print("state\tOrbit CPU %\tWindowServer CPU %\tmemory MB\tthreads\topen files", flush=True)
 restart(1)  # The first start of the installed app is slower than any later one.
-length = float(sys.argv[2])
-for count in (1, 5, 10, 20, 34):
-    restart(count)
-    run("osascript", "-e", 'tell application "Orbit" to activate', "-e", 'tell application "Finder" to activate')
-    watch(f"{count} cards", 40)
-restart(34)
-run("osascript", "-e", 'tell application "Orbit" to activate', "-e", 'tell application "Finder" to activate')
-begin, last = time.time(), 0.0
-print("minute\tOrbit CPU %\tmemory MB\tparts", flush=True)
-rows = []
-while True:
-    orbit = pid("Orbit")
-    used, start = seconds(orbit), time.time()
-    time.sleep(110)
-    row = [round((time.time() - begin) / 60, 1), round((seconds(orbit) - used) / (time.time() - start) * 100, 2), round(memory(orbit), 1), parts(orbit)]
-    rows.append(row)
-    print("\t".join(map(str, row)), flush=True)
-    if time.time() - begin > length * 60:
-        break
-run("screencapture", "-x", os.path.join(out, "end.png"))
-run("sh", "-c", f"heap -s {pid('Orbit')} | head -60 > {out}/heap.txt")
+for n in range(len(CARDS)):
+    restart(len(CARDS), warm=11, only=n)
+    run("osascript", "-e", 'tell application "Finder" to activate')
+    watch(f"{n} {CARDS[n][0]} {CARDS[n][1] or '-'} {'ink' if CARDS[n][2] else ''}", 18)

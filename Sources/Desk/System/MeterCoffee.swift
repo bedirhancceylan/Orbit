@@ -247,7 +247,7 @@ struct SleepControlAction: View {
         if enabled {
             Button(action: action) { label }
                 .buttonStyle(ClockPressure()).focused($focused).focusEffectDisabled().onHover { hover = $0 }
-                .onChange(of:focused) { _,now in ring = now && NSApp?.currentEvent?.type == .keyDown }
+                .keyboardMark($ring,focused:focused)
                 .accessibilityLabel(title).help(title)
         } else {
             label

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [release, branch]
+        what: [branch]
     runs-on: macos-26
     timeout-minutes: 80
     steps:

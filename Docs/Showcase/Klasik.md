@@ -66,7 +66,7 @@
 
 ### Klasör, Çöp Sepeti ve Pano
 
-**macOS** · **Klasör** kartında seçtiğin klasörün içeriğini, **Çöp Sepeti**’nde Finder’ın bildirdiği öğe sayısını gör. Pano izlemeyi kendin başlatırsın. **Son iki kopya** kartı son iki metni, **Pano geçmişi** en fazla 20 farklı metni bellekte tutar. Durdurduğunda liste temizlenir. Hassas metinler her zaman ayırt edilemez.
+**macOS** · **Klasör** kartında seçtiğin klasörün içeriğini, **Çöp Sepeti**’nde Finder’ın bildirdiği öğe sayısını gör. Pano izlemeyi kendin başlatırsın. **Son iki kopya** kartı son iki metni, **Pano geçmişi** en fazla 20 farklı metni bellekte tutar. **Son iki kopya** durdurulunca temizlenir. **Pano geçmişi** durdurulunca listesini korur, **Listeyi sil** ile silersin. Hassas metinler her zaman ayırt edilemez.
 
 [Dosyalar ve pano](../Personal.md) · [Araç seçenekleri](../Work.md)
 

@@ -138,7 +138,7 @@ struct AirTrack:View {
                 selected=selected == hour ? nil:hour
             })
             .focusable(true,interactions:.edit).focusEffectDisabled().focused($focused)
-            .onChange(of:focused) {_,now in ring=now && NSApp?.currentEvent?.type == .keyDown}
+            .keyboardMark($ring,focused:focused)
             .onKeyPress(keys:[.leftArrow,.rightArrow,.home,.end]) {press in
                 switch press.key {
                 case .home:pick(0)

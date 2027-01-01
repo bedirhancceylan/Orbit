@@ -127,7 +127,7 @@ struct WorkGit:View {
     private struct Selection:Equatable {let path:String;let visible:Bool;let version:UUID}
     private var path:String {tile.options["source"] ?? ""}
     private var key:Selection {Selection(path:path,visible:visible && !tile.isPreview,version:revision)}
-    private var name:String {path.isEmpty ? orbitText("Yerel Git durumu","Local Git status"):URL(fileURLWithPath:path).lastPathComponent}
+    private var name:String {path.isEmpty ? orbitText("Yerel Git durumu","Local Git status"):(path as NSString).lastPathComponent}
     private func choose() {
         guard let dir=workChoose([],folders:true).first else{return}
         tile.options["source"]=dir.path

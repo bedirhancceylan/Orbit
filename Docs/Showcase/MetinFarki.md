@@ -17,7 +17,7 @@ Bir tarafı özellikle boş bıraktıysan düğme **Boş metinle karşılaştır
 
 ## Kopyaladığın metne geri dön
 
-**Pano geçmişi** kartında **İzlemeyi başlat**’ı seç. Sonrasında kopyaladığın en fazla 20 farklı metin bellekte tutulur. Bir metni yeniden kopyalamak için listeden seç. **Durdur** izlemeyi sonlandırır ve kartın geçmişini temizler.
+**Pano geçmişi** kartında **İzlemeyi başlat**’ı seç. Sonrasında kopyaladığın en fazla 20 farklı metin bellekte tutulur. Bir metni yeniden kopyalamak için listeden seç. **…** menüsündeki **Durdur, liste kalsın** izlemeyi durdurur, **Listeyi sil** kartın geçmişini temizler.
 
 **Her hassas metin tanınamayabilir.** Parola veya özel bilgi kopyalamadan önce izlemeyi durdur.
 

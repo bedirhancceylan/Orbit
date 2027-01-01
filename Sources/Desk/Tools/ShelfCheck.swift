@@ -56,7 +56,7 @@ struct ShelfRuleDraft: Equatable {
         guard let rules else { return }
         formats = rules.formats.joined(separator: ", ")
         count = rules.count.map(String.init) ?? ""
-        limit = rules.limit.map { ShelfRules.megabytes($0, format: format) } ?? ""
+        limit = rules.limit.map { Self.written($0, format: format) } ?? ""
     }
     /// Empty rules for empty fields, nothing while a field cannot be understood.
     var rules: ShelfRules? {
@@ -78,19 +78,58 @@ struct ShelfRuleDraft: Equatable {
             rules.count = value
         }
         if let text = filled(limit) {
-            guard let value = Self.megabytes(text), (0.001...1_000_000).contains(value) else { return nil }
-            rules.limit = Int64((value * 1_000_000).rounded())
+            guard let size = Self.size(text) else { return nil }
+            rules.limit = size
         }
         return rules
     }
-    /// 2,5 and 2.5 are the same size. 1.000 is a thousand, 0.125 is not.
-    private static func megabytes(_ text: String) -> Double? {
+    /// The size as it can be read back in every number format. 10,125 is ten thousand in some, so it ends with a zero: 10,1250.
+    static func written(_ limit: Int64, format: OrbitFormat = .current) -> String {
+        let whole = String(limit / 1_000_000)
+        var rest = String(format: "%06d", Int(limit % 1_000_000))
+        while rest.hasSuffix("0") { rest.removeLast() }
+        guard !rest.isEmpty else { return whole }
+        // Only these digits and marks can be read, whatever the region writes.
+        return whole + (format.numberLocale.decimalSeparator == "," ? "," : ".") + rest + (rest.count == 3 && whole != "0" ? "0" : "")
+    }
+    /// 2,5 and 2.5 are the same size. Only a mark before three digits can mean two things. The one that
+    /// the number format puts before decimals does so here too, 10,125 in Turkish and 10.125 in English.
+    /// The other one parts thousands. Nobody writes three zeros as decimals, so 1.000 and 1,000 are a thousand.
+    private static func megabytes(_ text: String, _ format: OrbitFormat) -> Double? {
         var text = text
         if text.uppercased().hasSuffix("MB") { text = String(text.dropLast(2)).trimmingCharacters(in: .whitespaces) }
-        let parts = text.split(omittingEmptySubsequences: false) { $0 == "," || $0 == "." }
-        guard parts.count <= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
-        if parts.count == 2, parts[1].count == 3, parts[0] != "0" { return Double(parts.joined()) }
-        return Double(parts.joined(separator: "."))
+        // The decimals are still to come.
+        if let end = text.last, end == "," || end == "." { text.removeLast() }
+        let marks = text.filter { $0 == "," || $0 == "." }, parts = text.split(omittingEmptySubsequences: false) { $0 == "," || $0 == "." }
+        guard parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
+        guard let last = marks.last else { return Double(text) }
+        /// 1.234 or 1.234.567, never 0.125 or 1234.567.
+        func grouped(_ parts: ArraySlice<Substring>) -> Bool {
+            guard let first = parts.first, first.count < 4, !first.hasPrefix("0") else { return false }
+            return parts.dropFirst().allSatisfy { $0.count == 3 }
+        }
+        // Both marks: the last one stands before the decimals, 1.234,5 and 1,234.5.
+        if marks.contains(where: { $0 != last }) {
+            guard marks.filter({ $0 == last }).count == 1, grouped(parts.dropLast()) else { return nil }
+            return Double(parts.dropLast().joined() + "." + parts[parts.count - 1])
+        }
+        if marks.count > 1 { return grouped(parts[...]) ? Double(parts.joined()) : nil }
+        let decimal: Character = format.numberLocale.decimalSeparator == "," ? "," : "."
+        return grouped(parts[...]) && (last != decimal || parts[1] == "000") ? Double(parts.joined()) : Double(parts.joined(separator: "."))
+    }
+    /// The size that stands beside the field: = 10,125 MB, = 10,125 GB. Nothing while there is no size.
+    var understood: String? { Self.size(limit).map { Self.shown($0) } }
+    private static func shown(_ bytes: Int64) -> String {
+        let (unit, name): (Int64, String) = bytes < 1_000_000 ? (1_000, "KB") : bytes < 1_000_000_000 ? (1_000_000, "MB") : (1_000_000_000, "GB")
+        // Three decimals are enough to tell sizes apart. What they leave out is said.
+        let thousandths = (Double(bytes) / Double(unit) * 1_000).rounded(), exact = Int64(thousandths) * (unit / 1_000) == bytes
+        let steps: [Int64] = [1_000, 100, 10, 1], digits = steps.firstIndex { Int64(thousandths) % $0 == 0 } ?? 3
+        return (exact ? "= " : "≈ ") + OrbitFormat.current.number(thousandths / 1_000, digits: digits) + " " + name
+    }
+    /// The bytes that a typed limit stands for.
+    private static func size(_ text: String) -> Int64? {
+        guard let value = megabytes(text.trimmingCharacters(in: .whitespacesAndNewlines), .current), (0.001...1_000_000).contains(value) else { return nil }
+        return Int64((value * 1_000_000).rounded())
     }
 }
 
@@ -163,6 +202,10 @@ struct ShelfFacts: Equatable, Sendable {
         case away
         /// Another file has taken the place of the one that was read.
         case replaced
+        /// Nobody was at the card yet, so nothing has looked inside.
+        case waiting
+        /// The disk or the server it lies on does not answer.
+        case unreachable
         case unreadable
     }
     struct Stamp: Equatable, Sendable {
@@ -173,24 +216,31 @@ struct ShelfFacts: Equatable, Sendable {
     var size: Int64?
     var inside = ShelfInside.other
     var stamp: Stamp?
+    /// The number of the file that Orbit last tried to open. macOS has asked about it then, if it asks at all.
+    var opened: UInt64?
 
-    static func read(_ paths: [String], known: [String: ShelfFacts] = [:], atHand: Bool = true) -> [String: ShelfFacts] {
-        var all = [String: ShelfFacts]()
-        for path in paths { all[path] = read(path, known: known[path], atHand: atHand) }
-        return all
+    /// The disk gave no answer. What was known may not be true any more, only which file was opened.
+    static func unanswered(_ path: String, known: ShelfFacts?, _ state: State) -> ShelfFacts {
+        ShelfFacts(state: state, ending: ending(path), opened: known?.opened)
+    }
+    private static func ending(_ path: String) -> String { ShelfRules.ending(URL(fileURLWithPath: path, isDirectory: false).pathExtension) }
+    /// The ways in which macOS says that the other side of a network has gone.
+    static func isGone(_ reason: Int32) -> Bool {
+        [ETIMEDOUT, EHOSTDOWN, EHOSTUNREACH, ENETDOWN, ENETUNREACH, ENOTCONN, ESTALE].contains(reason)
     }
     /// Looks at the size each time, but into a file only when it has changed.
-    /// A replaced file is a new one that nobody has given to Orbit, and macOS may
-    /// ask before it opens. So it waits until the person is at the card.
+    /// macOS may ask before a file opens that nobody has given to Orbit since it started,
+    /// and a replaced file is such a one too. So these wait until the person is at the card.
     static func read(_ path: String, known: ShelfFacts? = nil, atHand: Bool = true) -> ShelfFacts {
-        var facts = ShelfFacts(state: .unreadable, ending: ShelfRules.ending(URL(fileURLWithPath: path, isDirectory: false).pathExtension))
+        var facts = ShelfFacts(state: .unreadable, ending: ending(path))
         guard path.hasPrefix("/") else { return facts }
+        // A disk that comes back still has the same file.
+        facts.opened = known?.opened
         var info = stat()
         guard stat(path, &info) == 0 else {
             let reason = errno
             if reason == ENOENT || reason == ENOTDIR { facts.state = .missing }
-            // A disk that comes back still has the same file.
-            facts.stamp = known?.stamp
+            if isGone(reason) { facts.state = .unreachable }
             return facts
         }
         let form = info.st_mode & S_IFMT
@@ -205,20 +255,33 @@ struct ShelfFacts: Equatable, Sendable {
             facts.state = .away
             return facts
         }
-        if let known, !atHand, known.state == .replaced || known.stamp?.number != stamp.number {
-            facts.state = .replaced
+        // Neither a pipe nor a device.
+        guard form == S_IFREG else { return facts }
+        // Nothing is inside, and nobody has to open it to know that.
+        if info.st_size == 0 {
+            facts.state = .read
+            facts.inside = .nothing
+            return facts
+        }
+        if !atHand, facts.opened != stamp.number {
+            facts.state = facts.opened == nil ? .waiting : .replaced
             return facts
         }
         if let known, known.stamp == stamp, known.state == .read || known.state == .unreadable && !atHand { return known }
-        // Neither a pipe nor a device. Without O_NONBLOCK a pipe would never open.
-        let file = form == S_IFREG ? open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC) : -1
-        guard file >= 0 else { return facts }
+        facts.opened = stamp.number
+        // Without O_NONBLOCK a file that has just become a pipe would never open.
+        let file = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard file >= 0 else {
+            if isGone(errno) { facts.state = .unreachable }
+            return facts
+        }
         let handle = FileHandle(fileDescriptor: file, closeOnDealloc: true)
         defer { try? handle.close() }
         // The size and the content have to come from the same file.
         guard fstat(file, &info) == 0, let inside = look(handle, size: Int64(info.st_size), ending: facts.ending) else { return facts }
         facts.size = Int64(info.st_size)
         facts.stamp = Self.stamp(info)
+        facts.opened = facts.stamp?.number
         facts.inside = inside
         facts.state = .read
         return facts
@@ -284,13 +347,13 @@ struct ShelfFacts: Equatable, Sendable {
 enum ShelfNote: Equatable, Sendable {
     case missing, empty, alias
     case format(String), content(String), size(Int64)
-    case unread, away, folder, replaced
+    case unread, away, folder, replaced, waiting, unreachable
 
     /// The others only say that nobody knows. Such a file has not passed either.
     var isProblem: Bool {
         switch self {
         case .missing, .empty, .alias, .format, .content, .size: return true
-        case .unread, .away, .folder, .replaced: return false
+        case .unread, .away, .folder, .replaced, .waiting, .unreachable: return false
         }
     }
 }
@@ -317,6 +380,8 @@ extension ShelfRules {
         case .away: notes.append(.away)
         case .folder: notes.append(.folder)
         case .replaced: notes.append(.replaced)
+        case .waiting: notes.append(.waiting)
+        case .unreachable: notes.append(.unreachable)
         }
         return notes
     }
@@ -328,8 +393,12 @@ struct ShelfVerdict: Equatable {
     let total: Int
     /// Files with a problem, and files that could not be checked and show no problem.
     let wrong: Int, open: Int
-    /// All open files only wait for a new look.
+    /// The open files whose disk does not answer.
+    let unreachable: Int
+    /// All other open files only wait for a new look.
     let replaced: Bool
+    /// All other open files wait to be looked at, some of them for the first time.
+    let waits: Bool
     /// Below zero when files are missing, above when there are too many.
     let difference: Int
 
@@ -340,7 +409,10 @@ struct ShelfVerdict: Equatable {
         total = files.count
         wrong = notes.filter { $0.contains(where: \.isProblem) }.count
         open = waiting.count
-        replaced = waiting.allSatisfy { $0 == [.replaced] }
+        let others = waiting.filter { $0 != [.unreachable] }
+        unreachable = waiting.count - others.count
+        replaced = others.allSatisfy { $0 == [.replaced] }
+        waits = others.allSatisfy { $0 == [.replaced] || $0 == [.waiting] }
         difference = rules.count.map { files.count - $0 } ?? 0
     }
     var tone: Tone { wrong > 0 || difference != 0 ? .bad : open > 0 ? .open : .good }
@@ -359,9 +431,15 @@ struct ShelfVerdict: Equatable {
         let gap = abs(difference), files = gap == 1 ? "1 file" : "\(gap) files"
         if difference < 0 { list.append(orbitText("\(gap) dosya eksik", files + " missing")) }
         if difference > 0 { list.append(orbitText("\(gap) dosya fazla", files + " too many")) }
-        if open > 0 {
-            let files = open == 1 ? "1 file" : "\(open) files"
-            list.append(replaced ? orbitText("\(open) dosya değişti", files + " changed") : orbitText("\(open) dosya kontrol edilemedi", files + " not checked"))
+        if unreachable > 0 {
+            list.append(orbitText("\(unreachable) dosyaya ulaşılamıyor", (unreachable == 1 ? "1 file" : "\(unreachable) files") + " can’t be reached"))
+        }
+        let rest = open - unreachable
+        if rest > 0 {
+            let files = rest == 1 ? "1 file" : "\(rest) files"
+            list.append(replaced ? orbitText("\(rest) dosya değişti", files + " changed")
+                        : waits ? orbitText("\(rest) dosya kontrol bekliyor", files + " waiting for a check")
+                        : orbitText("\(rest) dosya kontrol edilemedi", files + " not checked"))
         }
         return list
     }
@@ -412,6 +490,8 @@ extension ShelfRules {
         case .away: return orbitText("İndirilmemiş", "Not downloaded")
         case .folder: return orbitText("Klasör", "Folder")
         case .replaced: return orbitText("Değişti", "Changed")
+        case .waiting: return orbitText("Bekliyor", "Waiting")
+        case .unreachable: return orbitText("Ulaşılamıyor", "Out of reach")
         }
     }
     /// For the pointer and for VoiceOver.
@@ -436,6 +516,8 @@ extension ShelfRules {
         case .away: return orbitText("Bu Mac’e indirilmemiş, kontrol edilemedi", "Not downloaded to this Mac, not checked")
         case .folder: return orbitText("Klasör, kontrol edilemedi", "A folder, not checked")
         case .replaced: return orbitText("Kontrolden sonra değişti", "Changed since the check")
+        case .waiting: return orbitText("Kontrol bekliyor", "Waiting for a check")
+        case .unreachable: return orbitText("Dosyanın diski yanıt vermiyor, kontrol edilemedi", "The disk of the file doesn’t answer, not checked")
         }
     }
 }
