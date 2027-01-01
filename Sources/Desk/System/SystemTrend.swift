@@ -23,7 +23,7 @@ struct SystemTrend: View {
             HStack(spacing: 8) {
                 if let span = Self.span(timeline, key) { Text(span).cardText(.note, p.faint) }
                 Spacer(minLength: 0)
-                if let peak { Text(orbitText("Tepe ", "Peak ") + SystemText.percent(peak)).cardText(.note, p.faint) }
+                if let peak { Text(orbitText("En yüksek ", "Peak ") + SystemText.percent(peak)).cardText(.note, p.faint) }
             }.frame(height: 15)
         }
     }

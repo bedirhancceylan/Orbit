@@ -185,7 +185,7 @@ struct NetworkTrafficFace: View {
         if frame.last != nil, let link = frame.link?.label { parts.append(link) }
         if let peak = frame.summary?.peak, peak.peak > 0 {
             let top = NetworkRatePair(.init(end: 0, span: 0, down: peak.peak, up: 0), bits: bits).down
-            parts.append(orbitText("Tepe ", "Peak ") + top.number + " " + top.unit)
+            parts.append(orbitText("En yüksek ", "Peak ") + top.number + " " + top.unit)
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -223,7 +223,7 @@ struct NetworkTrafficDetail: View {
             }.font(.system(size: 13, weight: .medium)).monospacedDigit()
             HStack {
                 Text(frame.scale.knee == nil ? orbitText("Ölçek", "Scale") :
-                     orbitText("Zirveler sıkıştırıldı", "Peaks compressed"))
+                     orbitText("Tepeler sıkıştırıldı", "Peaks compressed"))
                 Spacer()
                 Text("0 – \(bound.number) \(bound.unit)").monospacedDigit()
             }.font(.system(size: 12)).foregroundStyle(colors.secondary)

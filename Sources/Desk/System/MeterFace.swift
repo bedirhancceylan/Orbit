@@ -32,8 +32,8 @@ struct MeterSettings: View {
             return orbitText("Çubuklar ve sayılar boş alanı gösterir. Bir diski seçip Finder’da aç.",
                              "Bars and labels show free space. Select a drive to open it in Finder.")
         case .network:
-            return orbitText("Ortadaki çizginin üstü indirmeyi, altı yüklemeyi gösterir. Son 30 ya da 60 saniye bu Mac’te ölçülür.",
-                             "Downloads stand above the middle line and uploads below it, over the last 30 or 60 seconds on this Mac.")
+            return orbitText("Ortadaki çizginin üstü alınan, altı gönderilen veriyi gösterir. Son 30 veya 60 saniye bu Mac’te ölçülür.",
+                             "Received data stands above the middle line and sent data below it, over the last 30 or 60 seconds on this Mac.")
         case .batteries:
             return orbitText("Pili olan aygıtlar arasında ilerlemek için karta tıkla.",
                              "Click the card to see more devices with batteries.")
