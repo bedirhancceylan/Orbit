@@ -132,14 +132,17 @@ final class WorkFilesTests: XCTestCase {
         let tile = Tile(Record(kind: .dropZone))
         tile.workItems = (1...6).map { "/Ders/\($0).pdf" }
         let list = FileList(tile, room: ShelfBoards.perPage)
+        XCTAssertTrue(list.given.isEmpty, "Files from before the start are only remembered")
         let new = [URL(fileURLWithPath: "/Ders/9.pdf"), URL(fileURLWithPath: "/Ders/8.pdf")]
         list.add(new)
+        XCTAssertEqual(list.given, ["/Ders/9.pdf", "/Ders/8.pdf"])
         XCTAssertEqual(Array(tile.workItems.suffix(2)), ["/Ders/9.pdf", "/Ders/8.pdf"])
         XCTAssertEqual(list.arrived, ["/Ders/9.pdf", "/Ders/8.pdf"])
         XCTAssertEqual(list.page, 1)
         list.add([URL(fileURLWithPath: "/Ders/2.pdf")])
         XCTAssertEqual(tile.workItems.count, 8)
         XCTAssertEqual(list.pointed, "/Ders/2.pdf")
+        XCTAssertTrue(list.given.contains("/Ders/2.pdf"), "Dropped again, so it is checked at once")
         XCTAssertEqual(list.page, 0)
         XCTAssertEqual(list.notice?.tone, .bad)
     }
@@ -154,6 +157,7 @@ final class WorkFilesTests: XCTestCase {
         XCTAssertEqual(tile.workItems, ["/a.pdf", "/b.pdf", "/c.pdf"])
         list.put(URL(fileURLWithPath: "/d.pdf"), for: "/b.pdf")
         XCTAssertEqual(tile.workItems, ["/a.pdf", "/d.pdf", "/c.pdf"])
+        XCTAssertEqual(list.given, ["/d.pdf"])
         XCTAssertTrue(list.missing.isEmpty)
         XCTAssertNil(list.notice)
     }

@@ -36,6 +36,7 @@ struct ShelfTile: View {
         /// The pointer is on the card.
         let near: Bool
         let asked: Int
+        let given: Set<String>
     }
     @ObservedObject var tile: Tile
     @State private var list: FileList
@@ -66,7 +67,7 @@ struct ShelfTile: View {
 
     var body: some View {
         let files = tile.workItems, rules = tile.shelfRules
-        let key = Key(files: rules == nil || tile.isPreview ? [] : files, visible: visible, near: near, asked: asked)
+        let key = Key(files: rules == nil || tile.isPreview ? [] : files, visible: visible, near: near, asked: asked, given: rules == nil ? [] : list.given)
         let waiting = key.files.contains { facts[$0] == nil }
         ZStack(alignment: .top) {
             if files.isEmpty { empty(rules) } else { shelf(files, rules) }
@@ -98,7 +99,7 @@ struct ShelfTile: View {
     private func shelf(_ all: [String], _ rules: ShelfRules?) -> some View {
         let notes = all.reduce(into: [String: [ShelfNote]]()) { found, path in found[path] = facts[path].flatMap { rules?.notes($0) } }
         let verdict = rules.flatMap { ShelfVerdict($0, all.map { facts[$0] }) }
-        let marked = all.filter { notes[$0]?.isEmpty == false }
+        let marked = all.filter { notes[$0]?.isEmpty == false }, untouched = all.allSatisfy { notes[$0]?.contains(.waiting) == true }
         // On one page they are all in sight anyway.
         let choice = ShelfBoards.pages(all.count) > 1 && !marked.isEmpty && marked.count < all.count
         let files = choice && narrowed ? marked : all
@@ -119,7 +120,7 @@ struct ShelfTile: View {
                 ForEach(Array(files[range].enumerated()), id: \.element) { place, path in
                     let origin = ShelfBoards.origin(place)
                     ShelfSlot(path: path, caption: captions[range.lowerBound + place], scale: CGFloat(tile.scale), list: list,
-                              rules: rules, notes: notes[path], more: checks(rules, separated: true))
+                              rules: rules, notes: notes[path], untouched: untouched, more: checks(rules, separated: true))
                         .offset(x: origin.x, y: origin.y - 2)
                         .transition(list.arrived.contains(path) ? Self.fall : AnyTransition.opacity)
                 }
@@ -197,12 +198,13 @@ struct ShelfTile: View {
                 }, close: { editing = false })
             }
     }
-    /// Every five seconds while the card is in sight, mostly without opening a file.
+    /// Every five seconds while the card is in sight, mostly without opening a file. Without the
+    /// person at the card nothing is opened that was not opened before.
     private func watch(_ key: Key) async {
         guard key.visible, !key.files.isEmpty else { return }
         while !Task.isCancelled {
             let known = facts, wanted = key.asked != answered
-            let fresh = await Task.detached(priority: .utility) { ShelfFacts.read(key.files, known: known, atHand: key.near || wanted) }.value
+            let fresh = await Task.detached(priority: .utility) { ShelfFacts.read(key.files, known: known, atHand: key.near || wanted, given: key.given) }.value
             guard !Task.isCancelled else { return }
             // The same answer again draws nothing.
             if fresh != facts { facts = fresh }
@@ -224,6 +226,8 @@ private struct ShelfSlot: View {
     let rules: ShelfRules?
     /// Nothing without rules or before the first look. Empty means that the file passed.
     let notes: [ShelfNote]?
+    /// Every file waits for its first check. The title says that once, so no file repeats it.
+    let untouched: Bool
     let more: [WorkCommand]
     @State private var over = false
     @State private var picture: CGImage?
@@ -234,7 +238,7 @@ private struct ShelfSlot: View {
     private var shown: Bool { over || focused }
     /// The first problem, and how many more there are.
     private var problem: (text: String, color: Color)? {
-        guard let rules, let notes, let first = notes.first else { return nil }
+        guard let rules, let notes = untouched ? notes?.filter({ $0 != .waiting }) : notes, let first = notes.first else { return nil }
         return (rules.short(first) + (notes.count > 1 ? " +\(notes.count - 1)" : ""), first.isProblem ? WorkInk.ember : WorkInk.gold)
     }
     private var result: String {

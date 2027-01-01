@@ -24,6 +24,7 @@ Yanlış, eksik veya çok büyük dosyayı yüklemeden önce gör. Kuralları bi
 - **İçine de bakar.** Adı `Rapor.pdf` olan bir Word dosyası **İçi PDF değil** diye işaretlenir. Bu, PDF, Office, iWork, ZIP, yaygın görsel ve metin biçimlerinde yapılır. Diğer uzantılarda yalnız ad karşılaştırılır. Dosyanın açılıp açılmadığını veya içeriğinin doğruluğunu kontrol etmez.
 - **Okunamayan dosya geçmiş sayılmaz.** Klasörler, paketler, iCloud’dan indirilmemiş ve okunamayan dosyalar sarı görünür ve başlıkta **kontrol edilemedi** diye sayılır. Orbit bir dosyayı kontrol etmek için indirmez.
 - **Kendini yeniler.** Kart görünürken beş saniyede bir boyutlara ve adlara bakar, değişen dosyayı yeniden okur. Yerine başka bir dosya kaydedildiyse **Değişti** yazar ve imleç karta gelince veya **Yeniden kontrol et** ile yeniden bakar.
+- **Sen gelmeden dosya açmaz.** Orbit yeniden açıldığında raftaki dosyaların yalnız yerine ve boyutuna bakar, başlıkta **3 dosya kontrol bekliyor** yazar. İmleç karta gelince veya **Yeniden kontrol et** ile içlerine de bakar. macOS klasör izni soracaksa o zaman sorar. Yeni bıraktığın dosya hemen kontrol edilir.
 - **Hiçbir şeyi değiştirmez.** Dosyalar ve sıraları aynı kalır, hiçbir şey Mac’inden çıkmaz. **Kuralları kaldır** kartı eski hâline döndürür ve altı saniye içinde geri alınabilir.
 
 1 MB, Finder’daki gibi bir milyon bayttır. Yükleyeceğin sayfanın sınırına yakınsan o sayfanın kuralını esas al.
@@ -52,6 +53,7 @@ See a wrong, missing or oversized file before you upload it. You enter the rules
 - **It looks inside too.** A Word file named `Report.pdf` is marked **Not PDF inside**. This works for PDF, Office, iWork, ZIP, common image and text formats. For other endings only the name is compared. It does not check whether a file opens or whether its content is right.
 - **A file that can’t be read has not passed.** Folders, packages, files that are not downloaded from iCloud and unreadable files turn yellow and count as **not checked** in the title. Orbit never downloads a file to check it.
 - **It stays current.** While the card is in sight it looks at names and sizes every five seconds and reads a file again after a change. If another file was saved in its place, the card says **Changed** and looks again when the pointer reaches the card or when you choose **Check again**.
+- **It opens no file without you.** After Orbit starts again it only looks at the place and the size of the files, and the title says **3 files waiting for a check**. It looks inside when the pointer reaches the card or when you choose **Check again**. If macOS has to ask for a folder, it asks then. A file that you have just dropped is checked at once.
 - **It changes nothing.** Files and their order stay as they are, and nothing leaves your Mac. **Remove rules** brings the plain shelf back and can be undone for six seconds.
 
 1 MB is one million bytes, as in Finder. If you are close to the limit, follow the rule of the page you upload to.
