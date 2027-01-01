@@ -155,7 +155,7 @@ import XCTest
     func testTheLightsOfTheStageBreatheLikeThePaintedLights() throws {
         let size = CGSize(width: 288, height: 150)
         for pearl in [false, true] {
-            let moment = hold(), moving = try picture(StageLight(active: true, pearl: pearl), size)
+            let moment = hold(820_497_600), moving = try picture(StageLight(active: true, pearl: pearl), size)
             let result = distance(moving, try picture(StageLight(active: true, pearl: pearl, moment: moment.media), size))
             XCTAssertLessThan(result.worst, 0.05)
             XCTAssertLessThan(result.mean, 0.01)
@@ -163,7 +163,7 @@ import XCTest
     }
 
     func testTheRecordTurnsLikeThePaintedRecord() throws {
-        let size = CGSize(width: TurningLabel.side, height: TurningLabel.side), moment = hold()
+        let size = CGSize(width: TurningLabel.side, height: TurningLabel.side), moment = hold(820_497_600)
         let start = Date(timeIntervalSinceReferenceDate: moment.date - 2.4), angle = 15 + 2.4 * TurningLabel.speed
         let moving = try picture(ZStack { RecordPlate(); TurningLabel(image: nil, phase: 15, start: start) }, size)
         let result = distance(moving, try picture(ZStack { RecordPlate(); RecordLabel().rotationEffect(.degrees(angle)) }, size))
@@ -187,7 +187,7 @@ import XCTest
     }
 
     func testTheHandsOfTheClockCardPointLikeThePaintedHands() throws {
-        for stamp in [820_497_601.0, 820_497_600 + 3 * 3600 + 27 * 60 + 41] {
+        for stamp: Double in [820_497_601, 820_497_600 + 3 * 3600 + 27 * 60 + 41] {
             let model = PersonalDateModel(date: Date(timeIntervalSinceReferenceDate: stamp), preview: false, options: ["pZone": "UTC"])
             func dial(_ reduced: Bool) throws -> NSBitmapImageRep { try picture(PersonalTick(date: model, reduced: reduced), CGSize(width: 96, height: 96)) }
             let result = distance(try dial(false), try dial(true))
