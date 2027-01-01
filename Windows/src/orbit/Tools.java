@@ -61,7 +61,7 @@ public final class Tools {
     public static void dispose(JComponent card){if(card instanceof Card c)c.dispose();}
 
     static final Color white=CardStyle.FG, faint=CardStyle.SUB, blue=CardStyle.BLUE,
-        green=CardStyle.MINT, coral=CardStyle.ROSE, violet=CardStyle.VIOLET, ink=CardStyle.FIELD;
+        green=CardStyle.MINT, coral=CardStyle.ROSE, ink=CardStyle.FIELD;
     /** What the cards call now. Replaced only by a test that needs the same day every time. */
     static java.time.Clock time=java.time.Clock.systemDefaultZone();
     static final Locale tr=Locale.forLanguageTag("tr-TR");
@@ -159,11 +159,11 @@ public final class Tools {
         var field=new CardStyle.Field(value){
             protected void paintComponent(Graphics context){
                 var g=(Graphics2D)context.create();Cards.quality(g);
-                g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),16,16);
-                if(isFocusOwner()){g.setColor(blue);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,16,16);}
+                g.setColor(getBackground());int arc=CardStyle.arc(getHeight());g.fillRoundRect(0,0,getWidth(),getHeight(),arc,arc);
+                if(isFocusOwner()){g.setColor(green);g.setStroke(new BasicStroke(2));g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,arc-2,arc-2);}
                 if(wrong(this)){
-                    g.setColor(new Color(0xffad97));g.setStroke(new BasicStroke(2));
-                    g.drawRoundRect(4,4,getWidth()-8,getHeight()-8,10,10);
+                    g.setColor(coral);g.setStroke(new BasicStroke(2));
+                    g.drawRoundRect(1,1,getWidth()-2,getHeight()-2,arc-2,arc-2);
                 }
                 super.paintComponent(g);
                 if(getDocument().getLength()==0&&(!isFocusOwner()||getClientProperty(HINT)!=null)&&!placeholder.isBlank()){
@@ -181,19 +181,19 @@ public final class Tools {
         return field;
     }
     static <T extends JTextComponent>T edit(T field) {
-        field.setOpaque(true);field.setBackground(ink);field.setForeground(white);field.setCaretColor(blue);
-        field.setSelectionColor(new Color(55,92,149));field.setSelectedTextColor(white);field.setFont(font(14));
+        field.setOpaque(true);field.setBackground(ink);field.setForeground(white);field.setCaretColor(green);
+        field.setSelectionColor(CardLook.mix(CardLook.GROUND,CardLook.ACCENT,.35));field.setSelectedTextColor(white);field.setFont(font(14));
         field.setBorder(BorderFactory.createEmptyBorder(6,8,6,8));return field;
     }
     static JTextArea area(String value,String hint){
         var a=edit(new CardStyle.Area(value){
             @Override protected void paintComponent(Graphics original){
                 Graphics2D g=(Graphics2D)original.create();Cards.quality(g);
-                g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),19,19);
+                g.setColor(getBackground());g.fillRoundRect(0,0,getWidth(),getHeight(),24,24);
                 double changed=ResultMotion.of(this).rest();
                 if(changed>0||isFocusOwner()){
-                    g.setColor(changed>0?CardStyle.CYAN:blue);
-                    g.setStroke(new BasicStroke(1.4f));g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,17,17);
+                    g.setColor(green);
+                    g.setStroke(new BasicStroke(1.4f));g.drawRoundRect(1,1,getWidth()-3,getHeight()-3,22,22);
                 }
                 if(getDocument().getLength()==0&&!isFocusOwner()){
                     g.setFont(font(13));g.setColor(faint);g.drawString(Ui.t(hint),10,23);
@@ -263,7 +263,7 @@ public final class Tools {
         }
         Card(String kind,Properties data,Runnable changed,boolean preview){
             super(new BorderLayout(9,8));this.kind=kind;this.data=data;this.changed=changed;this.preview=preview;
-            setOpaque(false);setBorder(BorderFactory.createEmptyBorder(14,18,14,18));setPreferredSize(Tools.size(kind));
+            setOpaque(false);setBorder(BorderFactory.createEmptyBorder(CardLook.INSET,CardLook.INSET,CardLook.INSET,CardLook.INSET));setPreferredSize(Tools.size(kind));
             if(!preview)addHierarchyListener(e->{
                 if((e.getChangeFlags()&HierarchyEvent.SHOWING_CHANGED)!=0)
                     for(Timer t:pulses){if(isShowing()&&!closed&&!paused.contains(t))t.restart();else t.stop();}
@@ -319,7 +319,7 @@ public final class Tools {
         }
         boolean closed(){return closed;}
         boolean busy(){return job!=null;}
-        void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
+        void dispose(){closed=true;receipt=null;ResultMotion.dispose(this);CardMotion.dispose(this);TaskFocus.dispose(this);MetricHub.shared.leave(this);HeatHub.shared.leave(this);for(Timer t:pulses)t.stop();pulses.clear();paused.clear();if(job!=null)job.cancel(true);}
         void error(String message){CardSheet.tell(this,message);}
     }
 }

@@ -580,7 +580,7 @@ public final class StudyTopicsTest {
         var view=list(new TimeHistory(null),List.of(),new long[]{at(0,9,0)});
         for(String name:List.of("strip","before","after")){
             var tip=RhythmTest.find(view,name).createToolTip();
-            same(0x1b212b,tip.getBackground().getRGB()&0xffffff,"surface of a tooltip, "+name);same(0xf7f9fc,tip.getForeground().getRGB()&0xffffff,"its words, "+name);
+            same(CardLook.RAISED,tip.getBackground(),"surface of a tooltip, "+name);same(CardLook.TEXT,tip.getForeground(),"its words, "+name);
         }
         check(!RhythmTest.find(view,"after").isEnabled(),"one of them is disabled");
     }

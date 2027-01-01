@@ -448,7 +448,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
         }.execute();
     }
 
-    private static final Color WHITE=new Color(247,249,255),SOFT=new Color(197,209,235);
+    private static final Color WHITE=CardLook.TEXT,SOFT=CardLook.QUIET;
     static void label(Graphics2D g,String text,int x,int y,int width,int size,Color color) {
         g.setColor(color);g.setFont(CardStyle.font(size<15?Font.PLAIN:Font.BOLD,size));
         FontMetrics metrics=g.getFontMetrics();
@@ -527,10 +527,10 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                 }
             }else{
             g.setColor(new Color(255,255,255,66));g.fillRoundRect(LEFT,top,SPAN,height,height,height);
-            g.setColor(scrubbing?new Color(137,213,255):WHITE);g.fill(new RoundRectangle2D.Double(LEFT,top,progress,height,height,height));
+            g.setColor(scrubbing?CardLook.ACCENT:WHITE);g.fill(new RoundRectangle2D.Double(LEFT,top,progress,height,height,height));
             }
             int radius=scrubbing?6:4;
-            g.setColor(scrubbing?new Color(0x89d5ff):WHITE);
+            g.setColor(scrubbing?CardLook.ACCENT:WHITE);
             if(s.enabled(4)&&!catalogPreview)g.fill(new Ellipse2D.Double(LEFT+progress-radius,81-radius,radius*2+1,radius*2+1));
                 label(g,mmss(pos),LEFT,101,70,12,SOFT);
                 String remaining="−"+mmss(remaining(pos,s.length));
@@ -540,7 +540,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
             if(catalogPreview)return;
             for (int a=1;a<=3;a++) {
                 int x=LEFT+SPAN/2+(a-2)*52;
-                if(pressed==a&&s.enabled(a)){g.setColor(CardStyle.TRACK);g.fillOval(x-23,103,46,46);}
+                if(pressed==a&&s.enabled(a)){g.setColor(CardLook.ACTIVE);g.fillOval(x-23,103,46,46);}
                 g.setColor(s.enabled(a)&&!busy?WHITE:new Color(255,255,255,85));
                 if(a==2 && s.enabled(a) && !busy){
                     g.setColor(ink?new Color(0xff715d):CardStyle.FG);g.fillOval(x-20,106,40,40);g.setColor(Ink.black);
@@ -553,7 +553,7 @@ public final class MediaCard extends JComponent implements CardGestures.DragRegi
                     if (a!=2) g.fillRoundRect(x+10*d-2,116,4,20,3,3);
                 }
             }
-            if (!s.accepted) label(g,Ui.t("Komut uygulanamadı"),LEFT,159,SPAN,12,new Color(255,199,126));
+            if (!s.accepted) label(g,Ui.t("Komut uygulanamadı"),LEFT,159,SPAN,12,CardLook.CAUTION);
         } finally {g.dispose();}
     }
 }

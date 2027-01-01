@@ -7,7 +7,7 @@ import javax.swing.*;
 /** A bounded interpolation on the EDT. The result itself is committed before
  * painting. No sampling, retained content, model writes, or background loop. */
 final class ResultMotion {
-    static final long DURATION=192_000_000L;
+    static final long DURATION=CardLook.CHANGE;
     private final JComponent target;
     private Timer clock;
     private long since;
@@ -31,8 +31,7 @@ final class ResultMotion {
         if(root instanceof Container parent)for(var child:parent.getComponents())dispose(child);
     }
     static double ease(long elapsed){
-        double u=Math.max(0,Math.min(1,elapsed/(double)DURATION));
-        return u*u*(3-2*u);
+        return CardLook.ease(elapsed/(double)DURATION);
     }
     static double between(double old,double next,double t){
         if(old<0||next<0||t>=1||!Double.isFinite(old))return next;

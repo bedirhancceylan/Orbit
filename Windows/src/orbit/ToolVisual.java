@@ -11,6 +11,8 @@ import javax.swing.*;
 import static orbit.Tools.*;
 
 final class ToolVisual {
+    /** Two stars of the sky and the far edge of the cube. These pictures keep their own colors. */
+    private static final Color STAR=new Color(0x87b9ff),VIOLET=new Color(0xc0a8ff);
     static void build(Card c){
         switch(c.kind){
             case "system","ram","cpu","disks" -> monitor(c);
@@ -20,11 +22,7 @@ final class ToolVisual {
         }
     }
     private static void bar(Graphics2D g,int y,int w,double pct,Color tint){
-        g.setColor(new Color(255,255,255,33));g.fillRoundRect(0,y,w,9,9,9);
-        if(!(pct>0&&pct<=1))return;
-        double width=pct*w;
-        g.setPaint(new GradientPaint(0,y,tint.darker(),(float)width,y,tint));
-        g.fill(new RoundRectangle2D.Double(0,y,width,9,9,9));
+        CardLook.bar(g,0,y,w,8,pct,tint);
     }
     // One unavailable counter must not blank the other two. A negative value is unknown, zero is a valid sample.
     record Capacity(long total,long free){
@@ -149,7 +147,7 @@ final class ToolVisual {
     static void monitor(Card c,String drive){
         boolean all=c.kind.equals("system");
         int index=switch(c.kind){case "ram"->1;case "disks"->2;default->0;};
-        Color[] tones={blue,violet,green};
+        Color[] tones={blue,blue,blue};
         boolean[] measured={c.preview};
         double[][] state={c.preview?new double[]{0.38,9.8/16,0.75,9.8,16,128,512}:new double[]{-1,-1,-1,-1,-1,-1,-1}};
         double[] samples=history(c.preview,state[0][0]);
@@ -270,7 +268,7 @@ final class ToolVisual {
                 prior[0]=ResultMotion.between(prior[0],previous,pour.fraction());pour.start();
             }
         }));
-        CardStyle.accent((JButton)actions.getComponent(1),blue);
+        CardStyle.accent((JButton)actions.getComponent(1),green);
         if(!c.preview)c.foot(actions);update.run();c.tick(30000,update);
     }
     static double moonPhase(Instant instant){
@@ -328,7 +326,7 @@ final class ToolVisual {
             }
             texture.dispose();
             label(g,lit(target),MOON,37,22,white);label(g,stage(target),MOON,63,13,faint);
-            label(g,Ui.shortDate(today.plusDays(offset)),MOON,91,14,blue);
+            label(g,Ui.shortDate(today.plusDays(offset)),MOON,91,14,faint);
         });
         // The arrows stand on both sides of the date that they change. The way back is only there on another day.
         var arrows=new JButton[2];
@@ -459,7 +457,7 @@ final class ToolVisual {
         var edge=new Line2D.Double();
         for(int pass=0;pass<2;pass++){
             g.setStroke(new BasicStroke(pass==0?1.3f:2.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,violet));
+            g.setPaint(pass==0?new Color(127,158,208,133):new GradientPaint(w/2-55,14,green,w/2+55,h-14,VIOLET));
             for(int vertex=0;vertex<8;vertex++)for(int axis=0;axis<3;axis++){
                 int bit=1<<axis;if((vertex&bit)!=0)continue;
                 boolean front=false;
@@ -481,7 +479,7 @@ final class ToolVisual {
             double x=w*.5+w*.52*Math.sin(i*4.46+layer*1.32)/(z*2.46);
             double y=h*.5+h*.52*Math.cos(i*8.91+layer*2.73)/(z*2.46);
             if(x<0||x>w||y<0||y>h)continue;
-            Color hue=i%3==0?blue:i%5==0?violet:white;
+            Color hue=i%3==0?STAR:i%5==0?VIOLET:white;
             double fade=Math.min(1,(1-z)*7)*Math.min(1,z*20);
             int alpha=(int)((layer==0?103+115*highlight:232)*fade);
             g.setColor(new Color(hue.getRed(),hue.getGreen(),hue.getBlue(),alpha));

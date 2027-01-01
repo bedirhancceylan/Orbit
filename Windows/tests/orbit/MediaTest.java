@@ -50,7 +50,7 @@ public final class MediaTest {
                 for(int i=160;i<300;i++)card.dispatchEvent(event(card,MOUSE_DRAGGED,i,120));
                 BufferedImage image=new BufferedImage(320,168,BufferedImage.TYPE_INT_ARGB);
                 var g=image.createGraphics();card.paint(g);g.dispose();
-                check((image.getRGB(298,81)&0xffffff)==0x89d5ff);
+                check(image.getRGB(298,81)==CardLook.ACCENT.getRGB());
                 check(commands.isEmpty());
                 check(card.cancelScrub());
                 card.dispatchEvent(event(card,MOUSE_RELEASED,290,85));
