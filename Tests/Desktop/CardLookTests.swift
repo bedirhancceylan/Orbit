@@ -73,6 +73,17 @@ final class CardLookTests: XCTestCase {
         }
     }
 
+    /// Glass lets a part of the desktop through. The worst one for off white words is plain white.
+    func testWordsStayReadableOnGlassAboveAWhiteDesktop() {
+        for stop in DesktopTint.glass + DesktopTint.frost {
+            let parts = [16, 8, 0].map { Int((Double(stop.ink >> $0 & 255) * stop.cover + 255 * (1 - stop.cover)).rounded()) }
+            let ground = parts[0] << 16 | parts[1] << 8 | parts[2]
+            for word in [CardLook.text, CardLook.quiet, CardLook.accent, CardLook.caution, CardLook.critical] {
+                XCTAssertGreaterThan(contrast(word, ground), 4.5, "\(String(word, radix: 16)) on \(String(ground, radix: 16))")
+            }
+        }
+    }
+
     /// The colour of a provider is a bar on the card and a plate under a word.
     func testEveryProviderIsSeenInBothFinishes() {
         for provider in LimitProvider.allCases {

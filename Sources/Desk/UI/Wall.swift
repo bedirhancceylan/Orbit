@@ -57,13 +57,14 @@ struct GlassFinish: View {
     }
 }
 
-/// Keep the lightest glass stop dark enough above a plain white desktop.
+/// Keep the lightest glass stop dark enough above a plain white desktop, so that a quiet word and a red one keep 4.5 to 1.
 /// A single fill avoids accumulating hardware-dependent backdrop highlights.
 struct DesktopTint: View {
     var frosted = false
+    nonisolated static let glass = [(ink: 0x131923, cover: 0.86), (ink: 0x080B10, cover: 0.90)]
+    nonisolated static let frost = [(ink: 0x131923, cover: 0.91), (ink: 0x080B10, cover: 0.95)]
     var body: some View {
-        LinearGradient(colors: [Color.rgb(0x131923).opacity(frosted ? 0.91 : 0.84),
-                                Color.rgb(0x080B10).opacity(frosted ? 0.95 : 0.90)],
+        LinearGradient(colors: (frosted ? Self.frost : Self.glass).map { Color.rgb($0.ink).opacity($0.cover) },
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
