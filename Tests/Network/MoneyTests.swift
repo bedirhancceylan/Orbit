@@ -240,6 +240,12 @@ final class MoneyTests: XCTestCase {
         XCTAssertEqual(new.coming(from: former, 1).points, new.points)
         XCTAssertEqual(new.coming(from: [], 0).points, new.points)
     }
+    func testOnlyAPriceAboveAllOthersIsAPeak() {
+        func peaks(_ values: [Double?]) -> Bool { MarketPlot(reading(prices(values)), crypto: false, size: CGSize(width: 210, height: 122)).peaks }
+        XCTAssertTrue(peaks([1, 2, nil, 1.5, 2.1]))
+        XCTAssertFalse(peaks([1, 2, 1.5, 2]))
+        XCTAssertFalse(peaks([2, 2]) || peaks([2]) || peaks([]))
+    }
     func testTheSmallLineMovesLikeTheLargeOne() {
         let size = CGSize(width: 200, height: 40), runs = [[CGPoint(x: 1, y: 30), CGPoint(x: 51, y: 10)], [CGPoint(x: 101, y: 20)], [CGPoint(x: 151, y: 12), CGPoint(x: 196, y: 4)]]
         let plot = MarketPlot(runs, size: size)

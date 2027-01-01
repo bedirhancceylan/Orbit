@@ -126,6 +126,11 @@ struct MarketPlot {
         let x = first.x + (last.x - first.x) * CGFloat(max(0, share))
         return height(at: x).map { CGPoint(x: x, y: $0) }
     }
+    /// The last price stands above every other one.
+    var peaks: Bool {
+        guard points.count > 1, let last = points.last else { return false }
+        return points.dropLast().allSatisfy { $0.y > last.y }
+    }
     /// The same samples on their way from the heights of another line. Only heights travel, so no sample ever stands at
     /// another time, and one that had nothing behind it begins at its goal.
     func coming(from former: [CGFloat?], _ share: Double) -> MarketPlot {
