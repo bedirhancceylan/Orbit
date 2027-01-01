@@ -137,10 +137,16 @@ final class ToolOnline {
             c.async(()->{Desktop.getDesktop().browse(URI.create("https://open-meteo.com/en/license"));return true;},
                 result->{},()->c.error(Ui.t("Tarayıcı açılamadı.")));
         });
-        credit.setBorder(BorderFactory.createEmptyBorder(2,4,2,4));credit.setFont(font(11));credit.setForeground(faint);
+        // A link and no command, so it has no plate.
+        credit.setBorder(null);credit.setFont(CardStyle.font(Font.PLAIN,12));credit.setForeground(faint);credit.setBackground(new Color(0,0,0,0));
         String details="Open-Meteo · CC BY 4.0 · Değerler yuvarlandı. Kaynak ve lisans";
         Ui.tip(credit,details);
-        c.top(c.preview?title:row(title,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
+        // The name of the city is the way to another one.
+        JButton place=button("",()->{});place.setIcon(new Glyph("Aşağı",13));place.setHorizontalTextPosition(SwingConstants.LEADING);place.setIconTextGap(5);
+        place.setHorizontalAlignment(SwingConstants.LEFT);place.setBorder(null);place.setFont(font(15));place.setBackground(new Color(0,0,0,0));place.setVisible(false);
+        place.putClientProperty("html.disable",true);
+        JPanel lead=panel(new BorderLayout());lead.add(title);lead.add(place,BorderLayout.WEST);
+        c.top(c.preview?title:row(lead,weather?row(action,reload):action));c.add(body);c.foot(row(caption,weather?credit:stamp));
         class Fetch{
             ForecastStrip strip;
             final java.util.List<JLabel> ratesShown=new java.util.ArrayList<>();
@@ -155,18 +161,29 @@ final class ToolOnline {
                 if(weather){
                     String city=c.get("city",Ui.t("Hava durumu"));
                     String shortName=city.split("[,·]",2)[0].strip();
-                    reload.setVisible(ready);action.setText(Ui.t("Şehir seç"));
-                    // The name takes what the buttons leave.
-                    int room=c.preview?284:276-action.getPreferredSize().width-(ready?8+reload.getPreferredSize().width:0);
+                    boolean chosen=ready&&!c.preview;
+                    reload.setVisible(ready);action.setVisible(!chosen);title.setVisible(!chosen);place.setVisible(chosen);action.setText(Ui.t("Şehir seç"));
+                    // The name takes what the button leaves.
+                    int room=c.preview?284:chosen?258-reload.getPreferredSize().width:276-action.getPreferredSize().width;
                     title.setText(CardStyle.fit(title.getFontMetrics(title.getFont()),shortName,room));
+                    place.setText(title.getText());place.setToolTipText(" "+city+" · "+Ui.t("Şehir seç"));
+                    place.getAccessibleContext().setAccessibleName(city+", "+Ui.t("Şehir seç"));
                     title.setToolTipText(" "+city);title.getAccessibleContext().setAccessibleName(city);
                     if(ready){
                         var hours=ForecastStrip.unpack(c.get("hours",""));
                         if(hours.size()>1){
                             var overview=panel(new BorderLayout(12,0));
                             var now=panel(new BorderLayout(0,0));
-                            now.add(text(number(c.get("temp","")),30,white));
-                            now.add(grid(2,1,text(humidity(c.get("humidity","")),12,blue),text(wind(c.get("wind","")),12,faint)),BorderLayout.SOUTH);
+                            var lines=panel(new GridLayout(2,1,0,1));
+                            lines.add(text(humidity(c.get("humidity","")),12,faint));lines.add(text(wind(c.get("wind","")),12,faint));now.add(lines,BorderLayout.SOUTH);
+                            String degrees=number(c.get("temp",""));
+                            // As large as the room above the two lines allows, with the comma below the line.
+                            double high=68-lines.getPreferredSize().height;int size=34;
+                            for(;size>24;size--){
+                                var m=title.getFontMetrics(font(size));
+                                if(m.stringWidth(degrees)<=106&&m.getAscent()-m.getHeight()/2.+size*.17<=high/2)break;
+                            }
+                            now.add(text(degrees,size,white));
                             now.setPreferredSize(new Dimension(106,72));overview.add(now,BorderLayout.WEST);
                             strip=new ForecastStrip(c,hours);strip.select(point);overview.add(strip);body.add(overview);
                         }else body.add(grid(1,2,center(number(c.get("temp","")),33,white),grid(2,1,text(humidity(c.get("humidity","")),13,blue),text(wind(c.get("wind","")),13,faint))));
@@ -188,7 +205,7 @@ final class ToolOnline {
                 }
                 body.revalidate();body.repaint();
             }
-            void enabled(boolean on){action.setEnabled(on);reload.setEnabled(on);}
+            void enabled(boolean on){action.setEnabled(on);reload.setEnabled(on);place.setEnabled(on);}
             <T> void run(Callable<T> work, Consumer<T> done){
                 if(c.preview||c.busy())return;caption.setText(Ui.t("Bağlanıyor…"));enabled(false);
                 c.async(work,data->{enabled(true);show();done.accept(data);},
@@ -248,6 +265,7 @@ final class ToolOnline {
                 }
             });
         });
+        place.addActionListener(e->f.search());
         reload.addActionListener(e->{
             try{f.fetch(new City(c.get("city",""),Double.parseDouble(c.get("lat","")),Double.parseDouble(c.get("lon",""))));}
             catch(IllegalArgumentException ex){f.search();}
