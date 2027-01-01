@@ -94,6 +94,8 @@ final class DeskPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     /// Keyboard navigation of macOS. A test sets its own.
     static var navigation:@MainActor ()->Bool = {NSApp.isFullKeyboardAccessEnabled}
+    /// Somebody has clicked this card or brought the keys to it since it came on the screen.
+    private var visited=false
 
     init(_ tile: Tile, desk: Desktop, show: Bool = true, avoiding:[CGRect]?=nil) {
         self.tile = tile
@@ -112,6 +114,7 @@ final class DeskPanel: NSPanel {
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         level = Self.desktopLevel
+        NotificationCenter.default.addObserver(self,selector:#selector(keysMoved),name:NSWindow.didResignKeyNotification,object:nil)
         chrome.refresh(desk,tile.id)
         let host = DesktopHost(rootView: DesktopFace(tile:tile,desk:desk,chrome:chrome))
         host.sizingOptions = []
@@ -133,8 +136,10 @@ final class DeskPanel: NSPanel {
         }
         orderFrontRegardless()
         updateShadow()
+        if !visited,!isKeyWindow,Self.navigation() {makeFirstResponder(nil)}
     }
     func conceal() {
+        visited=false
         desk?.closeCardPanel(for:tile.id)
         cancelDrag()
         orderOut(nil)
@@ -327,6 +332,7 @@ final class DeskPanel: NSPanel {
     /// A click brings the keys along, so Tab goes on from here. Orbit stays behind the app in front. No control is
     /// marked before Tab, so a Space that was meant for the other app presses nothing.
     private func takeKeys() {
+        visited=true
         guard DeskKeys.take(navigation:Self.navigation(),key:isKeyWindow,covered:tile.covered,arranging:chrome.arranging) else{return}
         makeKey()
         if !(firstResponder is NSText) {makeFirstResponder(nil)}
@@ -337,6 +343,28 @@ final class DeskPanel: NSPanel {
         makeFirstResponder(nil)
         KeyReturn.run()
         return true
+    }
+
+    override func becomeKey() {
+        visited=true
+        super.becomeKey()
+    }
+    /// AppKit offers the first control of a new window the focus. On a desk of cards that marked one on every card,
+    /// although Space would not have pressed any of them.
+    @discardableResult override func makeFirstResponder(_ responder:NSResponder?)->Bool {
+        if responder != nil,DeskKeys.refuse(navigation:Self.navigation(),visited:visited) {return false}
+        return super.makeFirstResponder(responder)
+    }
+    /// The next key window is known only after this one has let go.
+    @objc private func keysMoved() {
+        DispatchQueue.main.async {[weak self] in self?.unmark()}
+    }
+    /// The keys went to another app, another card or the catalog, so no control of this one is marked any more. A
+    /// popover, a menu or a question of the card takes them only for a while. A text that is half written stays open.
+    private func unmark() {
+        guard !isKeyWindow,firstResponder !== self,!(firstResponder is NSText) else{return}
+        let other=NSApp.keyWindow
+        if other==nil || other is DeskPanel || other===desk?.window {makeFirstResponder(nil)}
     }
 
     /// Native menus can start a nested tracking loop on mouse-down. Keep the

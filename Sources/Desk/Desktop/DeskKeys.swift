@@ -7,6 +7,8 @@ enum DeskKeys {
     static func take(navigation:Bool,key:Bool,covered:Bool,arranging:Bool)->Bool {
         navigation && !key && !covered && !arranging
     }
+    /// Nobody has come to the card, so none of its controls may look as if the next Space would press it.
+    static func refuse(navigation:Bool,visited:Bool)->Bool {navigation && !visited}
     /// While Orbit is in front itself, there is no other app to give them to.
     static func giveBack(navigation:Bool,key:Bool,active:Bool)->Bool {navigation && key && !active}
 }
