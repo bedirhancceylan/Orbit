@@ -97,14 +97,7 @@ final class WindowsDesktop implements AWTEventListener {
             if(active){cancel();finishArrange();select(Set.of());}return active;
         });
         for(Board.Item item:owner.board.items)if(Cards.list.contains(item.kind))install(item);
-        var grown=owner.board.grown();
-        if(!grown.isEmpty()){
-            var known=screens();
-            if(!known.isEmpty()){
-                DesktopLayout.spread(installedItems(),known,grown);
-                owner.board.sized();owner.changed();
-            }
-        }
+        if(DesktopLayout.seat(owner.board,screens()))owner.changed();
         var paused=TimerGate.recover(System.currentTimeMillis());
         if(!paused.isEmpty()){
             owner.changed();
@@ -126,6 +119,8 @@ final class WindowsDesktop implements AWTEventListener {
         finishArrange();
         cancel();
         if(!awaitingScreens){
+            // A card that has grown may have waited for the screen that is here now.
+            if(DesktopLayout.seat(owner.board,current))owner.changed();
             reflow();
             readIcons();
         }
@@ -238,7 +233,6 @@ final class WindowsDesktop implements AWTEventListener {
         if(current.isEmpty())return;
         lastScreens=current;
         pendingLayout=false;
-        if(DesktopLayout.settle(installedItems(),current))owner.changed();
         List<Board.Item> items=new ArrayList<>();
         for(Tile t:tiles.values())if(!hiddenCards||placed(t))items.add(t.data);
         if(hiddenCards)for(Tile t:tiles.values())if(!placed(t))items.add(t.data);
