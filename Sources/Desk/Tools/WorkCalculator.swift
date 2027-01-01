@@ -22,6 +22,8 @@ struct WorkCalculator:View {
     @State private var rolls=false
     /// Where the keys and the history come from.
     @State private var way=PageWay()
+    /// The result that was just copied. Its button says so for a moment.
+    @State private var copied:Decimal?
     @FocusState private var keys:Bool
     @Environment(\.cardExample) private var example
     @Environment(\.workStill) private var still
@@ -64,8 +66,13 @@ struct WorkCalculator:View {
                     .background {if !example {Color.clear.contentShape(Rectangle()).onTapGesture(perform:listen)}}
             }
         }.buttonStyle(ClockPressure()).takesKeys(!example)
-            .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;error=nil;showTape=false;tape.removeAll()}
+            .workHideSensitive {column=nil;input="";editing=nil;confirmed=nil;copied=nil;error=nil;showTape=false;tape.removeAll()}
             .onDisappear {column=nil}
+            .task(id:copied) {
+                guard copied != nil else{return}
+                do {try await Task.sleep(for:.seconds(1.7))} catch{return}
+                copied=nil
+            }
     }
 
     /// What was typed, and below it the number that matters. Both end at the same edge.
@@ -85,8 +92,9 @@ struct WorkCalculator:View {
             }.frame(height:22)
             HStack(spacing:8) {
                 if let confirmed {
-                    WorkButton(orbitText("Kopyala","Copy"),symbol:"doc.on.doc",iconOnly:true) {
-                        workCopy(WorkMath.render(confirmed))
+                    let done=copied==confirmed
+                    WorkButton(WorkSecret.copyTitle(done ? true:nil),symbol:done ? "checkmark":"doc.on.doc",iconOnly:true) {
+                        copied=workCopyConfirmed(WorkMath.render(confirmed)) ? confirmed:nil
                     }
                     Spacer(minLength:0)
                     answer(WorkMath.render(confirmed)).onTapGesture(perform:listen)
